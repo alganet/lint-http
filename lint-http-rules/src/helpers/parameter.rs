@@ -270,7 +270,9 @@ pub fn validate_ext_value(val: &str) -> Result<(), String> {
 /// the same tag in `Content-Language` or in `Link`'s `hreflang` is reported by
 /// the entries that reader names. That walk said "we don't strictly validate
 /// language tags here" and nothing else did either, so `UTF-8'en_US'a.txt`
-/// drew nothing in any of the three fields that carry an `ext-value`.
+/// drew nothing wherever an `ext-value` is read: `Content-Disposition`, `Link`
+/// and Digest's `username*`. (RFC 8187 Appendix B names a fourth field using
+/// the encoding, RFC 8053's `Authentication-Control`, which no rule reads.)
 ///
 /// Asked only of a value the grammar has accepted, like the charset question
 /// below: both separators are there, so what lies between them is the whole of

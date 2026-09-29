@@ -5953,7 +5953,7 @@ sources:
     snippet: Inside the value part, characters not contained in attr-char are encoded into an octet sequence using the specified character encoding.
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 315
+      line: 317
     - file: lint-http-rules/src/violations/ext_value.rs
       line: 139
   - label: folding
@@ -5961,7 +5961,7 @@ sources:
     snippet: Note that both character encoding names and language tags are restricted to the US-ASCII coded character set and are matched case-insensitively
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 299
+      line: 301
     - file: lint-http-rules/src/violations/ext_value.rs
       line: 105
   - label: producers
@@ -5969,9 +5969,9 @@ sources:
     snippet: Producers MUST use the "UTF-8" ([RFC3629]) character encoding.
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 298
+      line: 300
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 316
+      line: 318
     - file: lint-http-rules/src/violations/ext_value.rs
       line: 103
     - file: lint-http-rules/src/violations/ext_value.rs
@@ -5993,7 +5993,7 @@ sources:
     snippet: language      = <Language-Tag, see [RFC5646], Section 2.1>
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 280
+      line: 282
   - label: mime-charset
     section: § 3.2.1
     snippet: mime-charset  = 1*mime-charsetc
