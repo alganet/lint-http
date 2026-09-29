@@ -1561,6 +1561,25 @@ impl RenderOpts {
     fn collapse(&self) -> bool {
         self.group || self.detail == Detail::Brief
     }
+
+    /// What a collapsed row shows of a finding beside its severity and entry,
+    /// and so what two findings of one entry must share to be one row.
+    ///
+    /// **The key is the line, and the two tiers draw different lines.**
+    /// `--group` prints the message under the entry's name, so two messages are
+    /// two rows a reader can tell apart. `-q` prints the catalogue title and
+    /// nothing else, and every title is its own entry's: keyed on the message
+    /// there, one defect reported on eleven values and on eight came out as two
+    /// rows reading alike, `×11` and `×8`, with neither the count of the defect
+    /// the row names. A finding the catalogue has no title for shows its
+    /// message on that row instead, so the message is what it is keyed on.
+    fn collapse_key(&self, v: &lint::Violation) -> String {
+        if self.detail == Detail::Brief {
+            violation_title(v)
+        } else {
+            v.message.clone()
+        }
+    }
 }
 
 /// `n` of something, with the plural the sentence actually needs.
@@ -1900,14 +1919,16 @@ struct Group<'a> {
 
 /// Collapse a report into one entry per defect that reads identically.
 ///
-/// The key is the whole rendered identity — severity, name, and message — so
-/// two findings collapse only when a reader could not have told them apart on
-/// the line anyway. A parameterised message that named two different header
-/// values stays two entries, which is the behaviour that makes this safe to
-/// switch on without reading the catalogue first.
-fn group_findings(findings: &[FindingsBlock]) -> Vec<Group<'_>> {
+/// The key is the whole rendered identity — severity, name, and what the row
+/// shows of the finding ([`RenderOpts::collapse_key`]) — so two findings
+/// collapse only when a reader could not have told them apart on the line
+/// anyway. Under `--group` a parameterised message that named two different
+/// header values stays two entries, which is the behaviour that makes this
+/// safe to switch on without reading the catalogue first; under `-q` the row
+/// names the defect alone, and so does the key.
+fn group_findings(findings: &[FindingsBlock], opts: RenderOpts) -> Vec<Group<'_>> {
     let mut order: Vec<Group<'_>> = Vec::new();
-    let mut index: std::collections::HashMap<(lint::Severity, &str, &str), usize> =
+    let mut index: std::collections::HashMap<(lint::Severity, &str, String), usize> =
         std::collections::HashMap::new();
 
     for block in findings {
@@ -1919,7 +1940,7 @@ fn group_findings(findings: &[FindingsBlock]) -> Vec<Group<'_>> {
             }
         };
         for v in block.violations() {
-            let key = (v.severity, violation_name(v), v.message.as_str());
+            let key = (v.severity, violation_name(v), opts.collapse_key(v));
             let slot = *index.entry(key).or_insert_with(|| {
                 order.push(Group {
                     severity: v.severity,
@@ -2077,7 +2098,7 @@ fn render_lint_report(
 /// The body of a text report — grouped or in capture order, as asked.
 fn render_findings(findings: &[FindingsBlock], opts: RenderOpts) -> anyhow::Result<String> {
     if opts.collapse() {
-        return Ok(render_groups(&group_findings(findings), opts));
+        return Ok(render_groups(&group_findings(findings, opts), opts));
     }
     let mut out = String::new();
     for block in findings {
@@ -2960,7 +2981,7 @@ async fn live_reporter(
         }
         if opts.collapse() {
             block.retain_violations(|v| {
-                seen.insert((violation_name(v).to_string(), v.message.clone()))
+                seen.insert((violation_name(v).to_string(), opts.collapse_key(v)))
             });
             if block.violations().is_empty() {
                 continue;
@@ -4363,10 +4384,88 @@ enabled = false
             answered_by_this_proxy: false,
             violations: vec![sample_violation(), other],
         })];
-        let groups = group_findings(&findings);
+        let groups = group_findings(&findings, RenderOpts::plain());
         assert_eq!(groups.len(), 2);
         assert!(groups.iter().all(|g| g.count == 1));
         Ok(())
+    }
+
+    /// Findings of one catalogue entry, each naming its own value.
+    fn one_entry_on(id: &str, messages: &[&str]) -> Vec<FindingsBlock> {
+        let violations = messages
+            .iter()
+            .map(|message| {
+                let mut v = sample_violation();
+                v.violation = id.to_string();
+                v.message = message.to_string();
+                v
+            })
+            .collect();
+        vec![FindingsBlock::HttpTransaction(TransactionFindings {
+            id: Uuid::nil(),
+            method: "GET".to_string(),
+            uri: "http://example.test/".to_string(),
+            status: Some(200),
+            answered_by_this_proxy: false,
+            violations,
+        })]
+    }
+
+    /// **`-q` names the defect, so it counts the defect.** Its row is the
+    /// catalogue title, which is its entry's alone, so findings of one entry
+    /// naming different values are one row carrying all of them — not a row per
+    /// value reading alike, each with a share of the count. `--group` keeps them
+    /// apart, because its row prints the message.
+    #[test]
+    fn the_brief_tier_counts_one_defect_on_one_row() -> anyhow::Result<()> {
+        let id = "cache_control_missing";
+        let def = violations::by_id(id).expect("a catalogue entry for a real id");
+        let findings = one_entry_on(id, &["on '/a'", "on '/b'", "on '/a'"]);
+
+        let brief = RenderOpts {
+            detail: Detail::Brief,
+            ..RenderOpts::plain()
+        };
+        let out = render_findings(&findings, brief)?;
+        assert_eq!(out, format!("warn  ×3  {}\n", def.title), "{out}");
+
+        let grouped = RenderOpts {
+            group: true,
+            ..RenderOpts::plain()
+        };
+        let counts: Vec<usize> = group_findings(&findings, grouped)
+            .iter()
+            .map(|g| g.count)
+            .collect();
+        assert_eq!(counts, vec![2, 1]);
+        Ok(())
+    }
+
+    /// The live stream collapses on the same key the report does. Under `-q`
+    /// two values of one entry are one row, and a finding the catalogue has no
+    /// title for is shown by its message, so two of those stay two.
+    #[test]
+    fn the_live_stream_collapses_on_what_the_row_shows() {
+        let brief = RenderOpts {
+            detail: Detail::Brief,
+            ..RenderOpts::plain()
+        };
+        let grouped = RenderOpts {
+            group: true,
+            ..RenderOpts::plain()
+        };
+        let titled = one_entry_on("cache_control_missing", &["on '/a'", "on '/b'"]);
+        let [a, b] = titled[0].violations() else {
+            panic!("two findings")
+        };
+        assert_eq!(brief.collapse_key(a), brief.collapse_key(b));
+        assert_ne!(grouped.collapse_key(a), grouped.collapse_key(b));
+
+        let untitled = one_entry_on("no_such_entry", &["on '/a'", "on '/b'"]);
+        let [c, d] = untitled[0].violations() else {
+            panic!("two findings")
+        };
+        assert_ne!(brief.collapse_key(c), brief.collapse_key(d));
     }
 
     /// The loudest defect leads, whatever order the capture held them in.
@@ -4383,7 +4482,7 @@ enabled = false
             answered_by_this_proxy: false,
             violations: vec![sample_violation(), loud],
         })];
-        let groups = group_findings(&findings);
+        let groups = group_findings(&findings, RenderOpts::plain());
         assert_eq!(groups[0].severity, lint::Severity::Error);
     }
 
