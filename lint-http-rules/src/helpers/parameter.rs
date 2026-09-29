@@ -302,6 +302,46 @@ pub fn ext_value_charset_reserved(val: &str) -> Option<&str> {
     (!charset.eq_ignore_ascii_case("UTF-8")).then_some(charset)
 }
 
+/// The first run of percent-escapes in an `ext-value` naming `UTF-8` that
+/// decodes to no UTF-8, as written: `%FF`, the `%C0` of an overlong `%C0%AF`,
+/// or the `%E2%82` of a sequence cut short.
+///
+/// The third of § 3.2.1's claims about a value, asked after the grammar has
+/// accepted it: each `%` is then followed by two hex digits and everything else
+/// is an ASCII `attr-char`, so the escapes decode without a question left. A
+/// value naming another charset is `None` -- its octets are that encoding's,
+/// and naming the encoding is [`ext_value_charset_reserved`]'s finding.
+///
+// cite(RFC 8187 § 3.2.1, label: encoded): "Inside the value part, characters not contained in attr-char are encoded into an octet sequence using the specified character encoding."
+// cite(RFC 8187 § 3.2.1, label: producers): "Producers MUST use the "UTF-8" ([RFC3629]) character encoding."
+pub fn ext_value_utf8_invalid(val: &str) -> Option<&str> {
+    let (charset, rest) = val.split_once('\'')?;
+    if !charset.eq_ignore_ascii_case("UTF-8") {
+        return None;
+    }
+    let (_, value_chars) = rest.split_once('\'')?;
+    let text = value_chars.as_bytes();
+    // Each decoded octet, beside where the text that wrote it starts.
+    let mut octets = Vec::with_capacity(text.len());
+    let mut starts = Vec::with_capacity(text.len());
+    let mut i = 0;
+    while i < text.len() {
+        starts.push(i);
+        if text[i] == b'%' {
+            octets.push(u8::from_str_radix(value_chars.get(i + 1..i + 3)?, 16).ok()?);
+            i += 3;
+        } else {
+            octets.push(text[i]);
+            i += 1;
+        }
+    }
+    let bad = std::str::from_utf8(&octets).err()?;
+    let from = bad.valid_up_to();
+    let to = bad.error_len().map_or(octets.len(), |n| from + n);
+    let end = starts.get(to).copied().unwrap_or(text.len());
+    value_chars.get(starts[from]..end)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -436,6 +476,22 @@ mod tests {
         #[case] language: Option<&str>,
     ) {
         assert_eq!(ext_value_language(value), language);
+    }
+
+    /// The escapes that break the sequence, as written, and nothing for a
+    /// value that decodes or names another charset.
+    #[rstest::rstest]
+    #[case::begins_nothing("UTF-8''%FF.txt", Some("%FF"))]
+    #[case::overlong("utf-8''%C0%AF", Some("%C0"))]
+    #[case::cut_short_at_the_end("UTF-8''a%E2%82", Some("%E2%82"))]
+    #[case::cut_short_by_ascii("UTF-8'en'%E2%82b", Some("%E2%82"))]
+    #[case::lone_continuation("UTF-8''ok%80", Some("%80"))]
+    #[case::three_octets("UTF-8''%e2%82%ac%20rates", None)]
+    #[case::four_octets("UTF-8''%F0%9F%98%80", None)]
+    #[case::ascii_only("UTF-8''a.txt", None)]
+    #[case::another_charset("iso-8859-1''%E9", None)]
+    fn escapes_that_decode_to_no_utf8_are_named(#[case] value: &str, #[case] bad: Option<&str>) {
+        assert_eq!(ext_value_utf8_invalid(value), bad);
     }
 
     /// An octet above %x7F is named as the octet. The value arrives one `char`

@@ -40,6 +40,7 @@ Parses the `Link` field of a request and of a response — every field line of o
 - [bws_forbidden](../violations/bws_forbidden.md) — Whitespace written where the grammar admits BWS
 - [ext_value_charset_forbidden](../violations/ext_value_charset_forbidden.md) — An extended parameter value names a character encoding reserved for future use
 - [ext_value_malformed](../violations/ext_value_malformed.md) — An extended parameter value is no ext-value
+- [ext_value_utf8_invalid](../violations/ext_value_utf8_invalid.md) — An extended parameter value's percent-escapes decode to no UTF-8
 - [language_tag_character_forbidden](../violations/language_tag_character_forbidden.md) — Language tag holds a character outside letters, digits and hyphen
 - [language_tag_edge_hyphen_forbidden](../violations/language_tag_edge_hyphen_forbidden.md) — Language tag starts or ends with a hyphen
 - [language_tag_empty](../violations/language_tag_empty.md) — Language tag is empty

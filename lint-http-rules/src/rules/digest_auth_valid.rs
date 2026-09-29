@@ -11,7 +11,7 @@ use crate::violations::digest_credentials::{
     DIGEST_CREDENTIALS_QUOTING_INVALID, RFC_2617_3_2_2, RFC_7616_3_4,
 };
 use crate::violations::ext_value::{
-    EXT_VALUE_CHARSET_FORBIDDEN, EXT_VALUE_MALFORMED, RFC_8187_3_2_1,
+    EXT_VALUE_CHARSET_FORBIDDEN, EXT_VALUE_MALFORMED, EXT_VALUE_UTF8_INVALID, RFC_8187_3_2_1,
 };
 use crate::violations::language::{
     tag_defect, LANGUAGE_TAG_CHARACTER_FORBIDDEN, LANGUAGE_TAG_EDGE_HYPHEN_FORBIDDEN,
@@ -81,6 +81,7 @@ static DECLARED: &[&ViolationDef] = &[
     &QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
     &EXT_VALUE_MALFORMED,
     &EXT_VALUE_CHARSET_FORBIDDEN,
+    &EXT_VALUE_UTF8_INVALID,
     &LANGUAGE_TAG_EMPTY,
     &LANGUAGE_TAG_WHITESPACE_OR_CONTROL_FORBIDDEN,
     &LANGUAGE_TAG_CHARACTER_FORBIDDEN,
@@ -481,6 +482,16 @@ fn parameter_defect(
                 ),
             ));
         }
+        if let Some(escapes) = crate::helpers::parameter::ext_value_utf8_invalid(v) {
+            return Some(ctx.report_with(
+                &EXT_VALUE_UTF8_INVALID,
+                format!(
+                    "Digest {shown} sends username*='{v_shown}', naming \
+                     UTF-8, and its escapes {escapes} decode to no UTF-8 \
+                     sequence; RFC 8187 §3.2.1 has a producer encode in UTF-8"
+                ),
+            ));
+        }
     }
 
     // A value that opens with a quote is validated as a quoted-string
@@ -705,6 +716,10 @@ mod tests {
     #[case::username_star_language(
         "Digest username*=UTF-8'en_US'u, realm=\"r\", nonce=\"n\", uri=\"/\", response=\"d\"",
         "language_tag_character_forbidden"
+    )]
+    #[case::username_star_not_utf8(
+        "Digest username*=UTF-8''%E2%82, realm=\"r\", nonce=\"n\", uri=\"/\", response=\"d\"",
+        "ext_value_utf8_invalid"
     )]
     #[case::username_star_language_long(
         "Digest username*=UTF-8'abcdefghi'u, realm=\"r\", nonce=\"n\", uri=\"/\", response=\"d\"",

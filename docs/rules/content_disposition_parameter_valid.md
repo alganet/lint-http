@@ -24,6 +24,7 @@ When a parameter value is syntactically invalid, the rule raises a `warn`-level 
 - [content_disposition_size_invalid](../violations/content_disposition_size_invalid.md) — A Content-Disposition size parameter is not a number
 - [ext_value_charset_forbidden](../violations/ext_value_charset_forbidden.md) — An extended parameter value names a character encoding reserved for future use
 - [ext_value_malformed](../violations/ext_value_malformed.md) — An extended parameter value is no ext-value
+- [ext_value_utf8_invalid](../violations/ext_value_utf8_invalid.md) — An extended parameter value's percent-escapes decode to no UTF-8
 - [language_tag_character_forbidden](../violations/language_tag_character_forbidden.md) — Language tag holds a character outside letters, digits and hyphen
 - [language_tag_edge_hyphen_forbidden](../violations/language_tag_edge_hyphen_forbidden.md) — Language tag starts or ends with a hyphen
 - [language_tag_empty](../violations/language_tag_empty.md) — Language tag is empty
@@ -87,6 +88,12 @@ Content-Disposition: attachment; filename*=iso-8859-1'en'%A3%20rates
 
 ```http
 Content-Disposition: attachment; filename*=UTF-8'en_US'%e2%82%ac%20rates
+```
+
+### ❌ Bad (escapes that decode to no UTF-8, in a value naming UTF-8)
+
+```http
+Content-Disposition: attachment; filename*=UTF-8''%C0%AFetc%2Fpasswd
 ```
 
 ### ✅ Good — whitespace beside the '=', which RFC 6266's implied whitespace admits

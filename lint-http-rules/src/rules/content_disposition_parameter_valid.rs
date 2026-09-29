@@ -10,7 +10,7 @@ use crate::violations::content_disposition::{
     CONTENT_DISPOSITION_PARAMETER_DUPLICATED, CONTENT_DISPOSITION_SIZE_INVALID, RFC_6266_4_1,
 };
 use crate::violations::ext_value::{
-    EXT_VALUE_CHARSET_FORBIDDEN, EXT_VALUE_MALFORMED, RFC_8187_3_2_1,
+    EXT_VALUE_CHARSET_FORBIDDEN, EXT_VALUE_MALFORMED, EXT_VALUE_UTF8_INVALID, RFC_8187_3_2_1,
 };
 use crate::violations::language::{
     tag_defect, LANGUAGE_TAG_CHARACTER_FORBIDDEN, LANGUAGE_TAG_EDGE_HYPHEN_FORBIDDEN,
@@ -58,6 +58,7 @@ static DECLARED: &[&ViolationDef] = &[
     &CONTENT_DISPOSITION_SIZE_INVALID,
     &EXT_VALUE_MALFORMED,
     &EXT_VALUE_CHARSET_FORBIDDEN,
+    &EXT_VALUE_UTF8_INVALID,
     &LANGUAGE_TAG_EMPTY,
     &LANGUAGE_TAG_WHITESPACE_OR_CONTROL_FORBIDDEN,
     &LANGUAGE_TAG_CHARACTER_FORBIDDEN,
@@ -152,6 +153,11 @@ impl RuleMeta for ContentDispositionParameterValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(a language between the quotes that is no Language-Tag)"),
                 snippet: "Content-Disposition: attachment; filename*=UTF-8'en_US'%e2%82%ac%20rates",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(escapes that decode to no UTF-8, in a value naming UTF-8)"),
+                snippet: "Content-Disposition: attachment; filename*=UTF-8''%C0%AFetc%2Fpasswd",
             },
             Example {
                 compliance: Compliance::Compliant,
@@ -266,24 +272,37 @@ impl Rule for ContentDispositionParameterValid {
     }
 }
 
-/// The language an accepted `ext-value` names, read as the `Language-Tag` RFC
-/// 8187 § 3.2.1 says it is, by the reader and the entries `Content-Language`
-/// and `Link`'s `hreflang` use. Asked after the grammar and before the
-/// charset: the tag is part of the production, and the charset is a choice.
-fn ext_value_language_defect(
+/// What an accepted `ext-value` holds that its grammar does not decide: the
+/// language, read as the `Language-Tag` RFC 8187 § 3.2.1 says it is by the
+/// reader and the entries `Content-Language` and `Link`'s `hreflang` use; and,
+/// under `UTF-8`, whether the escapes decode to it. Asked after the grammar.
+/// The escapes and the reserved-charset question are never both open about one
+/// value -- one is asked of `UTF-8` alone and the other of everything else -- so
+/// the caller's charset check may come after this without hiding either.
+fn ext_value_content_defect(
     hdr_name: &str,
     param: &str,
     val: &str,
 ) -> Option<(&'static ViolationDef, String)> {
-    let language = crate::helpers::parameter::ext_value_language(val)?;
-    let why = crate::helpers::language::validate_language_tag(language).err()?;
+    if let Some(language) = crate::helpers::parameter::ext_value_language(val) {
+        if let Err(why) = crate::helpers::language::validate_language_tag(language) {
+            return Some((
+                tag_defect(why),
+                format!(
+                    "{hdr_name} {param} names the language '{}', which does not derive from \
+                     Language-Tag: {}",
+                    crate::helpers::shown::shown_in_finding(language),
+                    why.message()
+                ),
+            ));
+        }
+    }
+    let escapes = crate::helpers::parameter::ext_value_utf8_invalid(val)?;
     Some((
-        tag_defect(why),
+        &EXT_VALUE_UTF8_INVALID,
         format!(
-            "{hdr_name} {param} names the language '{}', which does not derive from \
-             Language-Tag: {}",
-            crate::helpers::shown::shown_in_finding(language),
-            why.message()
+            "{hdr_name} {param} names UTF-8, and its escapes {escapes} decode to no UTF-8 \
+             sequence; RFC 8187 §3.2.1 has a producer encode in UTF-8"
         ),
     ))
 }
@@ -421,7 +440,7 @@ fn parameter_defect(
                 format!("{} filename* extended value invalid: {}", hdr_name, e),
             ));
         }
-        if let Some(found) = ext_value_language_defect(hdr_name, "filename*", val) {
+        if let Some(found) = ext_value_content_defect(hdr_name, "filename*", val) {
             return Some(found);
         }
         // The grammar first, then the choice: a value deriving
@@ -474,7 +493,7 @@ fn parameter_defect(
                 ));
             }
             let label = format!("extended parameter '{name}'");
-            if let Some(found) = ext_value_language_defect(hdr_name, &label, val) {
+            if let Some(found) = ext_value_content_defect(hdr_name, &label, val) {
                 return Some(found);
             }
             if let Some(charset) = crate::helpers::parameter::ext_value_charset_reserved(val) {
@@ -583,6 +602,11 @@ mod tests {
         "attachment; filename*=iso-8859-1'en--US'x",
         Some("language_tag_subtag_empty")
     )]
+    // Escapes that are `pct-encoded` and decode to no UTF-8, under the one
+    // charset a producer may name; the same octet under a reserved charset is
+    // that charset's finding, one row up.
+    #[case("attachment; filename*=UTF-8''%FF.txt", Some("ext_value_utf8_invalid"))]
+    #[case("attachment; example*=utf-8''%E2%82", Some("ext_value_utf8_invalid"))]
     fn a_disposition_parameter_reports_the_productions_it_borrows(
         #[case] value: &str,
         #[case] id: Option<&str>,
@@ -624,6 +648,7 @@ mod tests {
     #[case(Some("attachment; filename*=utf-8''%e2%82%ac"), false)]
     // A language with a script, a region and a variant is a `Language-Tag`.
     #[case(Some("attachment; filename*=UTF-8'zh-Hant-TW'%e2%82%ac"), false)]
+    #[case(Some("attachment; filename*=UTF-8''%F0%9F%98%80.txt"), false)]
     #[case(Some("attachment; filename=example.txt; size=12345"), false)]
     #[case(
         Some("attachment; filename=example.txt; filename*=UTF-8''%e2%82%ac%20rates"),

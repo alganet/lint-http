@@ -12,7 +12,7 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::bws::{BWS_FORBIDDEN, RFC_9110_5_6_3};
 use crate::violations::ext_value::{
-    EXT_VALUE_CHARSET_FORBIDDEN, EXT_VALUE_MALFORMED, RFC_8187_3_2_1,
+    EXT_VALUE_CHARSET_FORBIDDEN, EXT_VALUE_MALFORMED, EXT_VALUE_UTF8_INVALID, RFC_8187_3_2_1,
 };
 use crate::violations::language::{
     tag_defect, LANGUAGE_TAG_CHARACTER_FORBIDDEN, LANGUAGE_TAG_EDGE_HYPHEN_FORBIDDEN,
@@ -145,6 +145,7 @@ static DECLARED: &[&ViolationDef] = &[
     &LANGUAGE_TAG_SUBTAG_LENGTH_INVALID,
     &EXT_VALUE_MALFORMED,
     &EXT_VALUE_CHARSET_FORBIDDEN,
+    &EXT_VALUE_UTF8_INVALID,
 ];
 
 /// One finding from the reading, and the entry it reports as.
@@ -1028,6 +1029,17 @@ fn ext_value_defects(param: &str, value: &str) -> Vec<Defect> {
                     ),
                 ));
             }
+            if let Some(escapes) = crate::helpers::parameter::ext_value_utf8_invalid(value) {
+                out.push(Defect::named(
+                    &EXT_VALUE_UTF8_INVALID,
+                    format!(
+                        "writes {}='{}', naming UTF-8, and its escapes {escapes} decode to no \
+                         UTF-8 sequence; RFC 8187 §3.2.1 has a producer encode in UTF-8",
+                        param,
+                        shown_in_finding(value)
+                    ),
+                ));
+            }
         }
     }
     out
@@ -1869,6 +1881,7 @@ mod tests {
     // The fold § 3.2.1 requires: `utf-8` is `UTF-8` and neither is reported.
     #[case(b"<https://example.com/>; rel=next; title*=utf-8''x")]
     #[case(b"<https://example.com/>; rel=next; title*=UTF-8'de-CH-1996'x")]
+    #[case(b"<https://example.com/>; rel=next; title*=UTF-8''%F0%9F%98%80")]
     fn conforming_values_draw_nothing(#[case] value: &[u8]) {
         assert_eq!(
             judge_response(200, value),
@@ -2152,6 +2165,7 @@ mod tests {
         b"</a>; rel=next; title*=\"UTF-8'\xe9n'x\"",
         "language_tag_character_forbidden"
     )]
+    #[case(b"</a>; rel=next; title*=UTF-8''%C0%AF", "ext_value_utf8_invalid")]
     // The target's own authority, which is `uri-host [ ":" port ]` and is the
     // production this field borrowed last. The empty host is the one row here
     // that is not a grammar finding: the generic syntax generates it and the

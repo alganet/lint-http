@@ -11,14 +11,17 @@
 //! derives an `ext-value`, which is why a field defining one has to say so in
 //! its own grammar.
 //!
-//! **Two entries, and § 3.2.1 states them in consecutive paragraphs.** The
+//! **Three entries, and § 3.2.1 states them in consecutive paragraphs.** The
 //! production is one claim and the encoding a producer may choose is another:
 //! `iso-8859-1'en'%A3%20rates` derives from `ext-value` — `mime-charset` is an
 //! alternative of `charset` and admits every octet in it — and the paragraph
 //! after the ABNF forbids a producer to write it. So a value can be well formed
 //! and still be one no sender may generate, which is why
 //! [`EXT_VALUE_CHARSET_FORBIDDEN`] is not a verdict
-//! [`EXT_VALUE_MALFORMED`] could carry.
+//! [`EXT_VALUE_MALFORMED`] could carry. The third is the same paragraph read
+//! of the octets rather than the name: `UTF-8''%FF` names the encoding the
+//! producer must use and escapes an octet that encoding never writes, which is
+//! [`EXT_VALUE_UTF8_INVALID`] and neither of the other two.
 //!
 //! **One entry, and it is coarser than the reader behind it.**
 //! [`crate::helpers::parameter::validate_ext_value`] distinguishes seven ways
@@ -108,6 +111,41 @@ defects! {
         spec: &[RFC_8187_3_2_1],
         strength: Strength::Must,
     }
+
+    /// An `ext-value` naming `UTF-8` whose percent-escapes decode to octets no
+    /// UTF-8 encoder writes: an octet that begins no sequence (`%FF`), an
+    /// overlong spelling (`%C0%AF`, a `/` in two octets), or a sequence cut
+    /// short (`%E2%82`).
+    ///
+    /// **Not [`EXT_VALUE_MALFORMED`]**: every escape is a `pct-encoded`, so the
+    /// value derives from the production. **Not
+    /// [`EXT_VALUE_CHARSET_FORBIDDEN`]**: the charset it names is the one the
+    /// producer must use. What is wrong is that the octets are not in it --
+    /// § 3.2.1 has the characters outside `attr-char` encoded "using the
+    /// specified character encoding", and has that encoding be UTF-8.
+    ///
+    /// **Asked only of a value naming `UTF-8`.** Under a reserved charset the
+    /// octets are that encoding's, which this catalogue does not decode, and
+    /// what is wrong with such a value is the charset entry's claim.
+    ///
+    /// What it costs a recipient is what a malformed value costs: a decoder
+    /// meeting an invalid sequence substitutes a replacement character, showing
+    /// a name the sender did not write, or discards the parameter and falls
+    /// back to the plain `filename` where there is one.
+    ///
+    /// `error`, from the `MUST` binding the producer of the message being
+    /// reported, as its sibling's.
+    ///
+    // cite(RFC 8187 § 3.2.1, label: encoded): "Inside the value part, characters not contained in attr-char are encoded into an octet sequence using the specified character encoding."
+    // cite(RFC 8187 § 3.2.1, label: producers): "Producers MUST use the "UTF-8" ([RFC3629]) character encoding."
+    EXT_VALUE_UTF8_INVALID = {
+        id: "ext_value_utf8_invalid",
+        title: "An extended parameter value's percent-escapes decode to no UTF-8",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_8187_3_2_1],
+        strength: Strength::Must,
+    }
 }
 
 #[cfg(test)]
@@ -126,6 +164,7 @@ mod tests {
     fn the_grammar_and_the_producer_are_two_claims() {
         assert_eq!(EXT_VALUE_MALFORMED.strength, Strength::Grammar);
         assert_eq!(EXT_VALUE_CHARSET_FORBIDDEN.strength, Strength::Must);
+        assert_eq!(EXT_VALUE_UTF8_INVALID.strength, Strength::Must);
     }
 
     #[test]

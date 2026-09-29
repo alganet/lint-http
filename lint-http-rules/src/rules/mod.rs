@@ -3889,6 +3889,13 @@ enabled = "true"
     /// existing shared id's costs one here and buys the seam nothing it did
     /// not already have.
     ///
+    /// **121 is the third of that paragraph's readings.**
+    /// `ext_value_utf8_invalid` is § 3.2.1's same sentence read of the octets
+    /// rather than the name: a value naming `UTF-8` whose escapes decode to no
+    /// UTF-8. Its declarers are exactly `ext_value_malformed`'s three
+    /// (`Content-Disposition`, `Link`, Digest's `username*`), so it is the seam
+    /// 113 and 114 opened, costing one here for the same reason 114 did.
+    ///
     /// **116, and both are `cookie_attribute_consistent` finally reading the
     /// other half of a production it already had one declarer of.**
     /// `cookie_pair_valid` reads `cookie-pair = cookie-name "=" cookie-value`
@@ -3943,7 +3950,7 @@ enabled = "true"
     #[test]
     fn no_violation_is_emitted_by_two_rules() {
         /// Read from what the assertion prints, never incremented.
-        const CEILING: usize = 120;
+        const CEILING: usize = 121;
 
         let mut declarers: std::collections::BTreeMap<&str, Vec<&str>> =
             std::collections::BTreeMap::new();
