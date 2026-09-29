@@ -245,8 +245,13 @@ fn comparable(listed: &[String], current: &str) -> bool {
     check_entity_tag(current).is_ok() && listed.iter().all(|t| check_entity_tag(t).is_ok())
 }
 
+/// `weak = %s"W/"`: case-sensitive, and asked of the string rather than of
+/// its first two bytes. A tag is read one `char` per octet, so an `obs-text`
+/// second octet is a two-byte `char` and a `[..2]` cut it in half -- `"<%x80>v2"`
+/// is an entity tag, and it panicked the linter.
+// cite(RFC 9110 § 8.8.3, label: weak indicator): "entity-tag = [ weak ] opaque-tag weak       = %s"W/""
 fn is_weak(tag: &str) -> bool {
-    tag.len() >= 2 && tag[..2].eq_ignore_ascii_case("W/")
+    tag.starts_with("W/")
 }
 
 /// § 13.1.1's evaluation, with the strong comparison it mandates: a weak tag
@@ -2264,6 +2269,59 @@ mod tests {
         #[case] expected: Option<&str>,
     ) {
         let ids = story(seen, "GET", 200, "PUT", req, 200, &[("etag", "\"v3\"")]);
+        let drawn: Vec<&str> = ids
+            .iter()
+            .map(String::as_str)
+            .filter(|id| id.starts_with("status_412_"))
+            .collect();
+        assert_eq!(drawn, Vec::from_iter(expected), "{ids:?}");
+    }
+
+    /// An `obs-text` octet is an `etagc`, so a tag whose *second* octet is one
+    /// is compared like any other: read one `char` per octet, it puts byte
+    /// index 2 inside a character, and the weakness test sliced there. Each
+    /// side is held once, and the matching row is the control.
+    #[rstest]
+    #[case::the_stored_tag(b"\"\x80v2\"", b"\"v1\"", Some("status_412_missing"))]
+    #[case::the_listed_tag(b"\"v2\"", b"\"\x80v1\"", Some("status_412_missing"))]
+    #[case::both_the_same_tag(b"\"\x80v2\"", b"\"\x80v2\"", None)]
+    fn an_obs_text_second_octet_is_compared_not_sliced(
+        #[case] seen: &[u8],
+        #[case] listed: &[u8],
+        #[case] expected: Option<&str>,
+    ) {
+        use hyper::header::{HeaderName, HeaderValue};
+        let tag = |octets: &[u8]| {
+            HeaderValue::from_bytes(octets).expect("obs-text is a legal field value")
+        };
+        let mut earlier = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        earlier.request.method = "GET".to_string();
+        earlier
+            .response
+            .as_mut()
+            .expect("a response")
+            .headers
+            .insert(HeaderName::from_static("etag"), tag(seen));
+        let mut tx =
+            crate::test_helpers::make_test_transaction_with_response(200, &[("etag", "\"v3\"")]);
+        tx.request.method = "PUT".to_string();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[]);
+        tx.request
+            .headers
+            .insert(HeaderName::from_static("if-match"), tag(listed));
+        let ids: Vec<String> = crate::test_helpers::run_rule_all(
+            &ConditionalRequestHandling,
+            &tx,
+            &crate::transaction_history::TransactionHistory::from_transactions(vec![aged(
+                earlier, 1,
+            )]),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "conditional_request_handling",
+            ]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
         let drawn: Vec<&str> = ids
             .iter()
             .map(String::as_str)
