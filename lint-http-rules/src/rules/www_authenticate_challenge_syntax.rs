@@ -258,6 +258,34 @@ mod tests {
         }
     }
 
+    /// One word closing on one `=` is a `token68` for a scheme whose challenge
+    /// writes no parameters -- unless whitespace stands before the `=`, which
+    /// no `token68` holds. Then only `auth-param` derives it, and its value is
+    /// missing: the finding the same member draws second in a list, which is
+    /// the third row. Alone it drew nothing, and with a tab it drew the
+    /// `token68` entry for an octet that is `BWS` where it stands. The last row
+    /// is the control.
+    #[rstest]
+    #[case("NewScheme abc =", &["auth_param_value_empty"])]
+    #[case("NewScheme abc\t=", &["auth_param_value_empty"])]
+    #[case("NewScheme a=1, abc =", &["auth_param_value_empty"])]
+    #[case("NewScheme abc=", &[])]
+    fn whitespace_before_a_lone_equals_leaves_only_a_parameter(
+        #[case] value: &str,
+        #[case] expected: &[&str],
+    ) {
+        let all = crate::test_helpers::run_rule_all(
+            &WwwAuthenticateChallengeSyntax,
+            &make_resp(value),
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "www_authenticate_challenge_syntax",
+            ]),
+        );
+        let ids: Vec<&str> = all.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, expected, "{value:?}");
+    }
+
     /// Fifteen names where the rule had one, and two severities among the rows
     /// below where it had one: the bare word after a scheme is `info`, because
     /// `token68` admits it and only this crate finds it suspicious, while

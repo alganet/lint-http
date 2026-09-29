@@ -752,11 +752,23 @@ pub fn validate_scheme_tail(
                 // is `user:pass12`, and about a third of all base64 closes on
                 // exactly one padding octet.
                 // cite(RFC 9110 § 11.2): "token68    = 1*( ALPHA / DIGIT / "-" / "." / "_" / "~" / "+" / "/" ) *"=""
+                //
+                // **Whitespace before the `=` settles it without the side.** SP
+                // and HTAB are no `token68` octets, so `abc =` is derived by the
+                // `auth-param` alternative alone, as a parameter whose value was
+                // left off -- which is what the same member draws second in a
+                // list. Read as a `token68`, it drew nothing, and with a tab it
+                // drew the `token68` entry for an octet that is `BWS` here.
+                // cite(RFC 9110 § 11.2): "auth-param     = token BWS "=" BWS ( token / quoted-string )"
+                let bws_before_equals = rest
+                    .split('=')
+                    .next()
+                    .is_some_and(|word| word.ends_with(is_sp_or_htab));
                 let scheme_writes_params = scheme.eq_ignore_ascii_case("digest")
                     || (side == Side::Challenge
                         && (scheme.eq_ignore_ascii_case("basic")
                             || scheme.eq_ignore_ascii_case("bearer")));
-                if !scheme_writes_params {
+                if !bws_before_equals && !scheme_writes_params {
                     if has_control(rest) {
                         out.push(AuthDefect::Token68ControlCharacter);
                     }

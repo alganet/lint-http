@@ -436,6 +436,13 @@ mod tests {
     // `token68` reading refuses it under an id this rule has to declare.
     #[case("X-MyAuth a\tbc", Some("token68_whitespace_or_control_forbidden"))]
     #[case("Bearer a\tbc", Some("token68_whitespace_or_control_forbidden"))]
+    // A lone final `=` is a credential's padding, but not after whitespace:
+    // no `token68` holds it, so what is left is an `auth-param` missing its
+    // value -- what the same member draws second in a list. The tab is `BWS`
+    // there and not the `token68` entry's octet.
+    #[case("X-MyAuth abc =", Some("auth_param_value_empty"))]
+    #[case("X-MyAuth abc\t=", Some("auth_param_value_empty"))]
+    #[case("X-MyAuth a=1, abc =", Some("auth_param_value_empty"))]
     fn the_production_after_the_scheme_is_read(
         #[case] value: &str,
         #[case] expected: Option<&str>,
