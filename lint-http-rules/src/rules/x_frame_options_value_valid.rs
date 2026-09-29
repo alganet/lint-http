@@ -554,10 +554,10 @@ mod tests {
     }
 
     /// An enforced `frame-ancestors` has HTML's model return before it reads
-    /// the field, so no sentence may say what the values do. Two agreeing
-    /// `SAMEORIGIN` lines beside `'self'` were told they "apply", in a
-    /// response where nothing reads them; a report-only policy decides
-    /// nothing and leaves the reading standing.
+    /// the field, so no sentence may say what the values do: two agreeing
+    /// `SAMEORIGIN` lines beside `'self'` are lines nothing reads, and a
+    /// sentence saying they apply would be untrue of that response. A
+    /// report-only policy decides nothing and leaves the reading standing.
     #[rstest]
     #[case("content-security-policy", &["SAMEORIGIN", "SAMEORIGIN"], "reads none of the lines")]
     #[case("content-security-policy", &["DENY", "SAMEORIGIN"], "reads none of the lines")]
