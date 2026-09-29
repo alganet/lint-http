@@ -1573,11 +1573,15 @@ impl RenderOpts {
     /// rows reading alike, `×11` and `×8`, with neither the count of the defect
     /// the row names. A finding the catalogue has no title for shows its
     /// message on that row instead, so the message is what it is keyed on.
+    ///
+    /// `-v` prints the rule under the row as well, and one entry can be drawn by
+    /// two rules in the same words: keyed on the message alone there, a row
+    /// counted both rules' findings under the name of whichever came first.
     fn collapse_key(&self, v: &lint::Violation) -> String {
-        if self.detail == Detail::Brief {
-            violation_title(v)
-        } else {
-            v.message.clone()
+        match self.detail {
+            Detail::Brief => violation_title(v),
+            Detail::Normal => v.message.clone(),
+            Detail::Full => format!("{}\n{}", v.rule, v.message),
         }
     }
 }
@@ -4466,6 +4470,35 @@ enabled = false
             panic!("two findings")
         };
         assert_ne!(brief.collapse_key(c), brief.collapse_key(d));
+    }
+
+    /// **`-v` names the rule, so a row is one rule's.** One entry drawn by two
+    /// rules in the same words is one row without `-v`, where nothing on it
+    /// tells them apart, and one row per rule with it, each counting only the
+    /// findings the rule it names reported.
+    #[test]
+    fn the_full_tier_keeps_two_rules_apart() -> anyhow::Result<()> {
+        let mut findings = one_entry_on("cache_control_missing", &["same words", "same words"]);
+        let FindingsBlock::HttpTransaction(block) = &mut findings[0] else {
+            panic!("a transaction block")
+        };
+        block.violations[1].rule = "another_rule".to_string();
+
+        let grouped = RenderOpts {
+            group: true,
+            ..RenderOpts::plain()
+        };
+        assert_eq!(group_findings(&findings, grouped).len(), 1);
+
+        let full = RenderOpts {
+            detail: Detail::Full,
+            ..grouped
+        };
+        let out = render_findings(&findings, full)?;
+        assert_eq!(out.matches("×1").count(), 2, "{out}");
+        assert!(out.contains("rule  cache_control_present"), "{out}");
+        assert!(out.contains("rule  another_rule"), "{out}");
+        Ok(())
     }
 
     /// The loudest defect leads, whatever order the capture held them in.
