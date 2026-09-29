@@ -162,6 +162,11 @@ pub fn parameter_of(segment: &str) -> Option<Result<Parameter<'_>, ParameterDefe
 ///
 // cite(RFC 8187 § 3.2.1): "ext-value = charset  "'" [ language ] "'" value-chars"
 pub fn validate_ext_value(val: &str) -> Result<(), String> {
+    // Said in its own words, because the first separator's absence would be
+    // true of it and would describe a value with a charset and no quote.
+    if val.is_empty() {
+        return Err("ext-value is empty, where it has a charset and two single quotes".into());
+    }
     // Must contain at least two single quotes separating charset, optional language, and value-chars
     let first_quote = val
         .find('\'')
@@ -456,6 +461,11 @@ mod tests {
 
         // Invalid: missing quotes
         assert!(validate_ext_value("UTF-8%e2%82%ac").is_err());
+        // Invalid: nothing at all, named as nothing
+        assert_eq!(
+            validate_ext_value(""),
+            Err("ext-value is empty, where it has a charset and two single quotes".to_string())
+        );
         // Invalid: incomplete percent
         assert!(validate_ext_value("UTF-8''%e2%2").is_err());
         // Invalid: bad hex

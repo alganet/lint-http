@@ -370,7 +370,12 @@ fn parameter_defect(
     seen.insert(name_lc);
 
     let val = value;
-    if val.is_empty() {
+    // Not an `ext-token`'s: RFC 6266 § 4.1 gives it an `ext-value`, not the
+    // `value` whose `( token / quoted-string )` this entry cites, and an empty
+    // one is that production's defect -- it has no charset and neither
+    // separator -- which the `ext-value` reader below names.
+    // cite(RFC 6266 § 4.1): "| ext-token "=" ext-value"
+    if val.is_empty() && !is_ext {
         return Some((
             &PARAMETER_VALUE_EMPTY,
             format!("{} parameter '{}' has empty value", hdr_name, name),
@@ -547,6 +552,11 @@ mod tests {
     )]
     #[case("attachment; size=12a", Some("content_disposition_size_invalid"))]
     #[case("attachment; filename*=no-separators", Some("ext_value_malformed"))]
+    // Nothing after the `=` of an `ext-token` is no `ext-value`; the
+    // `( token / quoted-string )` production `parameter_value_empty` cites is
+    // not the one this parameter takes.
+    #[case("attachment; filename*=", Some("ext_value_malformed"))]
+    #[case("attachment; example*=", Some("ext_value_malformed"))]
     #[case("attachment; filename*=UTF-8.1''x", Some("ext_value_malformed"))]
     // Well formed and still forbidden: `mime-charset` derives `iso-8859-1`, so
     // the grammar's entry would be untrue of this value. The `example*` row is

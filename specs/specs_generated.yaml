@@ -3880,6 +3880,12 @@ sources:
       line: 194
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
       line: 286
+  - label: content_disposition_parameter_valid (3)
+    section: § 4.1
+    snippet: '| ext-token "=" ext-value'
+    cited_by:
+    - file: lint-http-rules/src/rules/content_disposition_parameter_valid.rs
+      line: 377
   - label: content_disposition_token_valid
     section: § 1
     snippet: This document does not apply to Content-Disposition header fields appearing in payload bodies transmitted over HTTP, such as when using the media type "multipart/form-data" ([RFC2388]).
@@ -5947,7 +5953,7 @@ sources:
     snippet: Note that both character encoding names and language tags are restricted to the US-ASCII coded character set and are matched case-insensitively
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 294
+      line: 299
     - file: lint-http-rules/src/violations/ext_value.rs
       line: 102
   - label: producers
@@ -5955,7 +5961,7 @@ sources:
     snippet: Producers MUST use the "UTF-8" ([RFC3629]) character encoding.
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 293
+      line: 298
     - file: lint-http-rules/src/violations/ext_value.rs
       line: 100
   - label: lint-http-rules/src/helpers/parameter.rs
@@ -5963,7 +5969,7 @@ sources:
     snippet: attr-char     = ALPHA / DIGIT / "!" / "#" / "$" / "&" / "+" / "-" / "." / "^" / "_" / "`" / "|" / "~" ; token except ( "*" / "'" / "%" )
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 242
+      line: 247
   - label: lint-http-rules/src/helpers/parameter.rs (2)
     section: § 3.2.1
     snippet: ext-value = charset  "'" [ language ] "'" value-chars
@@ -5975,37 +5981,37 @@ sources:
     snippet: language      = <Language-Tag, see [RFC5646], Section 2.1>
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 275
+      line: 280
   - label: mime-charset
     section: § 3.2.1
     snippet: mime-charset  = 1*mime-charsetc
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 188
+      line: 193
   - label: mime-charsetc
     section: § 3.2.1
     snippet: mime-charsetc = ALPHA / DIGIT
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 189
+      line: 194
   - label: lint-http-rules/src/helpers/parameter.rs (3)
     section: § 3.2.1
     snippet: pct-encoded   = "%" HEXDIG HEXDIG
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 226
+      line: 231
   - label: lint-http-rules/src/helpers/parameter.rs (4)
     section: § 3.2.1
     snippet: value-chars   = *( pct-encoded / attr-char )
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 220
+      line: 225
   - label: lint-http-rules/src/helpers/parameter.rs (5)
     section: § 3.2.2
     snippet: The <mime-charset> ABNF defined here differs from the one in Section 2.3 of [RFC2978] in that it does not allow the single quote character
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 190
+      line: 195
 - label: RFC 8246
   url: https://www.rfc-editor.org/rfc/rfc8246.html
   fragments:
