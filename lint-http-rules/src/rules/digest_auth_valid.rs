@@ -13,6 +13,11 @@ use crate::violations::digest_credentials::{
 use crate::violations::ext_value::{
     EXT_VALUE_CHARSET_FORBIDDEN, EXT_VALUE_MALFORMED, RFC_8187_3_2_1,
 };
+use crate::violations::language::{
+    tag_defect, LANGUAGE_TAG_CHARACTER_FORBIDDEN, LANGUAGE_TAG_EDGE_HYPHEN_FORBIDDEN,
+    LANGUAGE_TAG_EMPTY, LANGUAGE_TAG_LEADING_LETTER_MISSING, LANGUAGE_TAG_SUBTAG_EMPTY,
+    LANGUAGE_TAG_SUBTAG_LENGTH_INVALID, LANGUAGE_TAG_WHITESPACE_OR_CONTROL_FORBIDDEN, RFC_5646_2_1,
+};
 use crate::violations::list::{auth_param_member, LIST_MEMBER_EMPTY, RFC_9110_5_6_1_1};
 use crate::violations::quoted_pair::QUOTED_PAIR_MALFORMED;
 use crate::violations::quoted_string::{
@@ -76,6 +81,13 @@ static DECLARED: &[&ViolationDef] = &[
     &QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
     &EXT_VALUE_MALFORMED,
     &EXT_VALUE_CHARSET_FORBIDDEN,
+    &LANGUAGE_TAG_EMPTY,
+    &LANGUAGE_TAG_WHITESPACE_OR_CONTROL_FORBIDDEN,
+    &LANGUAGE_TAG_CHARACTER_FORBIDDEN,
+    &LANGUAGE_TAG_EDGE_HYPHEN_FORBIDDEN,
+    &LANGUAGE_TAG_LEADING_LETTER_MISSING,
+    &LANGUAGE_TAG_SUBTAG_EMPTY,
+    &LANGUAGE_TAG_SUBTAG_LENGTH_INVALID,
 ];
 
 impl RuleMeta for DigestAuthValid {
@@ -98,6 +110,7 @@ impl RuleMeta for DigestAuthValid {
             RFC_2617_3_2_2,
             RFC_8187_3_2_1,
             RFC_8187_B,
+            RFC_5646_2_1,
             RFC_9110_11_2,
             RFC_9110_5_6_1_1,
             RFC_9110_5_6_2,
@@ -440,6 +453,22 @@ fn parameter_defect(
                 ),
             ));
         }
+        // The tag between the separators is RFC 5646's production, read by the
+        // reader every other `Language-Tag` in the catalogue goes through; it is
+        // part of the value's grammar, so it is asked before the charset choice.
+        if let Some(language) = crate::helpers::parameter::ext_value_language(v) {
+            if let Err(why) = crate::helpers::language::validate_language_tag(language) {
+                return Some(ctx.report_with(
+                    tag_defect(why),
+                    format!(
+                        "Digest {shown} sends username*='{v_shown}', whose language '{}' \
+                         does not derive from Language-Tag: {}",
+                        crate::helpers::shown::shown_in_finding(language),
+                        why.message()
+                    ),
+                ));
+            }
+        }
         if let Some(charset) = crate::helpers::parameter::ext_value_charset_reserved(v) {
             return Some(ctx.report_with(
                 &EXT_VALUE_CHARSET_FORBIDDEN,
@@ -670,6 +699,16 @@ mod tests {
     #[case::username_star_charset(
         "Digest username*=iso-8859-1'en'%A3, realm=\"r\", nonce=\"n\", uri=\"/\", response=\"d\"",
         "ext_value_charset_forbidden"
+    )]
+    // RFC 8187's `language` is RFC 5646's `Language-Tag`, and the reader of
+    // the value used to take it on trust.
+    #[case::username_star_language(
+        "Digest username*=UTF-8'en_US'u, realm=\"r\", nonce=\"n\", uri=\"/\", response=\"d\"",
+        "language_tag_character_forbidden"
+    )]
+    #[case::username_star_language_long(
+        "Digest username*=UTF-8'abcdefghi'u, realm=\"r\", nonce=\"n\", uri=\"/\", response=\"d\"",
+        "language_tag_subtag_length_invalid"
     )]
     fn the_auth_params_grammar_is_not_digests(#[case] header: &str, #[case] violation: &str) {
         let mut tx = crate::test_helpers::make_test_transaction();

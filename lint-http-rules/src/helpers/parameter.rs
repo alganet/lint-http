@@ -201,7 +201,9 @@ pub fn validate_ext_value(val: &str) -> Result<(), String> {
         ));
     }
 
-    // Language part may be empty; we don't strictly validate language tags here
+    // The language between the two separators is RFC 5646's production and
+    // not this one's, so it is read by [`ext_value_language`] and the tag reader
+    // every other field carrying a `Language-Tag` uses.
     let value_chars = &val[second_quote + 1..];
     if value_chars.is_empty() {
         // empty value is allowed
@@ -253,6 +255,28 @@ pub fn validate_ext_value(val: &str) -> Result<(), String> {
     }
 
     Ok(())
+}
+
+/// The `language` an `ext-value` names, when it names one.
+///
+/// `language` is RFC 5646's `Language-Tag`, which is why [`validate_ext_value`]
+/// does not read it and why this hands it back rather than judging it: the
+/// tag's defects are [`crate::helpers::language::validate_language_tag`]'s, and
+/// the same tag in `Content-Language` or in `Link`'s `hreflang` is reported by
+/// the entries that reader names. That walk said "we don't strictly validate
+/// language tags here" and nothing else did either, so `UTF-8'en_US'a.txt`
+/// drew nothing in any of the three fields that carry an `ext-value`.
+///
+/// Asked only of a value the grammar has accepted, like the charset question
+/// below: both separators are there, so what lies between them is the whole of
+/// what the sender wrote. Nothing between them is `[ language ]` left out,
+/// which the production allows, and is `None`.
+///
+// cite(RFC 8187 § 3.2.1, label: language): "language      = <Language-Tag, see [RFC5646], Section 2.1>"
+pub fn ext_value_language(val: &str) -> Option<&str> {
+    let (_, rest) = val.split_once('\'')?;
+    let (language, _) = rest.split_once('\'')?;
+    (!language.is_empty()).then_some(language)
 }
 
 /// The `charset` an `ext-value` names, when it is not `UTF-8`.
@@ -391,6 +415,22 @@ mod tests {
         // And a charset is one word: the space is nothing either production
         // admits, and it was the plainest of the values that used to pass.
         assert!(validate_ext_value("iso 8859-1''x").is_err());
+    }
+
+    /// The text between the two separators, and `None` where there is none --
+    /// either because the sender left `[ language ]` out or because the value
+    /// has no second separator for the grammar to have accepted.
+    #[rstest::rstest]
+    #[case::none_written("UTF-8''a.txt", None)]
+    #[case::a_tag("UTF-8'en'a.txt", Some("en"))]
+    #[case::read_as_written("UTF-8'en_US'a.txt", Some("en_US"))]
+    #[case::not_the_value("UTF-8'de-CH-1996'%27", Some("de-CH-1996"))]
+    #[case::one_separator("UTF-8'en", None)]
+    fn the_language_is_what_the_two_separators_enclose(
+        #[case] value: &str,
+        #[case] language: Option<&str>,
+    ) {
+        assert_eq!(ext_value_language(value), language);
     }
 
     /// An octet above %x7F is named as the octet. The value arrives one `char`

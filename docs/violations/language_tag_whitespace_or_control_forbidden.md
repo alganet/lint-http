@@ -31,5 +31,7 @@ severity = "error"
 
 ## Reported By
 
+- [content_disposition_parameter_valid](../rules/content_disposition_parameter_valid.md)
+- [digest_auth_valid](../rules/digest_auth_valid.md)
 - [language_tag_syntax](../rules/language_tag_syntax.md)
 - [link_header_valid](../rules/link_header_valid.md)

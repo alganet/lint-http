@@ -622,6 +622,11 @@ impl RuleMeta for LinkHeaderValid {
                 label: Some("(a well-formed ext-value in an encoding a producer may not use)"),
                 snippet: "HTTP/1.1 200 OK\nLink: </a>; rel=next; title*=iso-8859-1'en'%A3%20rates",
             },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(a title* whose language between the quotes is no Language-Tag)"),
+                snippet: "HTTP/1.1 200 OK\nLink: </a>; rel=next; title*=UTF-8'en_US'x",
+            },
         ]
     }
 }
@@ -973,6 +978,61 @@ fn link_uri_reference_defect(what: &str, target: &str) -> Option<Defect> {
     None
 }
 
+/// The two readings RFC 8187 § 3.2.1 makes of a `name*` value beyond its
+/// grammar, and the grammar itself.
+fn ext_value_defects(param: &str, value: &str) -> Vec<Defect> {
+    let mut out = Vec::new();
+    // The grammar first, then what it holds, and the `Ok` arm is what
+    // says so now the walk collects: a value deriving from no
+    // `ext-value` named no language to read and no encoding to be
+    // forbidden, so both readings are chained to the first. They
+    // are not chained to each other: the tag is RFC 5646's
+    // production, read by the reader `hreflang` uses below, and the
+    // charset is a choice § 3.2.1 forbids, so a value can carry both.
+    match crate::helpers::parameter::validate_ext_value(value) {
+        Err(why) => out.push(Defect::named(
+            &EXT_VALUE_MALFORMED,
+            format!(
+                "writes {}='{}', which does not derive from ext-value: {why}",
+                param,
+                shown_in_finding(value)
+            ),
+        )),
+        Ok(()) => {
+            if let Some(language) = crate::helpers::parameter::ext_value_language(value) {
+                if let Err(why) = crate::helpers::language::validate_language_tag(language) {
+                    out.push(Defect::named(
+                        tag_defect(why),
+                        format!(
+                            "writes {}='{}', whose language '{}' does not derive \
+                             from Language-Tag: {}",
+                            param,
+                            shown_in_finding(value),
+                            shown_in_finding(language),
+                            why.message()
+                        ),
+                    ));
+                }
+            }
+            if let Some(charset) = crate::helpers::parameter::ext_value_charset_reserved(value) {
+                out.push(Defect::named(
+                    &EXT_VALUE_CHARSET_FORBIDDEN,
+                    format!(
+                        "writes {}='{}', naming the character encoding '{}', which \
+                         RFC 8187 §3.2.1 reserves for future use and forbids a \
+                         producer to write; a recipient built to that document \
+                         decodes UTF-8 alone",
+                        param,
+                        shown_in_finding(value),
+                        shown_in_finding(charset)
+                    ),
+                ));
+            }
+        }
+    }
+    out
+}
+
 /// Validate one `link-value`, parameter by parameter.
 ///
 /// **The same masking the member walk carried, one level down.** The
@@ -1190,34 +1250,7 @@ fn validate_link_value(member: &str, is_response: bool) -> Vec<Defect> {
         // cite(RFC 8288 § 3.4.1): "The "title*" link-param can be used to encode this attribute in a different character set and/or contain language information as per [RFC8187]."
         if name.ends_with('*') {
             if let Some(value) = parsed.value.as_deref() {
-                // The grammar first, then the choice, and the `else` is what
-                // says so now the walk collects: a value deriving from no
-                // `ext-value` named no encoding to be forbidden, so the second
-                // reading is chained to the first and to nothing else.
-                if let Err(why) = crate::helpers::parameter::validate_ext_value(value) {
-                    out.push(Defect::named(
-                        &EXT_VALUE_MALFORMED,
-                        format!(
-                            "writes {}='{}', which does not derive from ext-value: {why}",
-                            parsed.name,
-                            shown_in_finding(value)
-                        ),
-                    ));
-                } else if let Some(charset) =
-                    crate::helpers::parameter::ext_value_charset_reserved(value)
-                {
-                    out.push(Defect::named(
-                        &EXT_VALUE_CHARSET_FORBIDDEN,
-                        format!(
-                            "writes {}='{}', naming the character encoding '{}', which \
-                             RFC 8187 §3.2.1 reserves for future use and forbids a producer \
-                             to write; a recipient built to that document decodes UTF-8 alone",
-                            parsed.name,
-                            shown_in_finding(value),
-                            shown_in_finding(charset)
-                        ),
-                    ));
-                }
+                out.extend(ext_value_defects(parsed.name, value));
             }
         }
 
@@ -1835,6 +1868,7 @@ mod tests {
     #[case(b"<https://example.com/>; rel=next; example*")]
     // The fold § 3.2.1 requires: `utf-8` is `UTF-8` and neither is reported.
     #[case(b"<https://example.com/>; rel=next; title*=utf-8''x")]
+    #[case(b"<https://example.com/>; rel=next; title*=UTF-8'de-CH-1996'x")]
     fn conforming_values_draw_nothing(#[case] value: &[u8]) {
         assert_eq!(
             judge_response(200, value),
@@ -2103,6 +2137,20 @@ mod tests {
     #[case(
         b"</a>; rel=next; title*=iso-8859-1'en'%A3%20rates",
         "ext_value_charset_forbidden"
+    )]
+    // The language between the two quotes, read by the reader `hreflang`
+    // uses; quoted and unquoted reach it alike.
+    #[case(
+        b"</a>; rel=next; title*=UTF-8'en-'x",
+        "language_tag_edge_hyphen_forbidden"
+    )]
+    #[case(
+        b"</a>; rel=next; example*=\"UTF-8'e n'x\"",
+        "language_tag_whitespace_or_control_forbidden"
+    )]
+    #[case(
+        b"</a>; rel=next; title*=\"UTF-8'\xe9n'x\"",
+        "language_tag_character_forbidden"
     )]
     // The target's own authority, which is `uri-host [ ":" port ]` and is the
     // production this field borrowed last. The empty host is the one row here

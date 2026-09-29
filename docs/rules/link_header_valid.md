@@ -282,3 +282,10 @@ Link: </a>; rel=next; example*=UTF-8x
 HTTP/1.1 200 OK
 Link: </a>; rel=next; title*=iso-8859-1'en'%A3%20rates
 ```
+
+### ❌ Bad (a title* whose language between the quotes is no Language-Tag)
+
+```http
+HTTP/1.1 200 OK
+Link: </a>; rel=next; title*=UTF-8'en_US'x
+```
