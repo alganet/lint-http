@@ -21,6 +21,7 @@ use crate::violations::quoted_string::{
     QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN, QUOTED_STRING_DELIMITER_MISSING,
     QUOTED_STRING_QUOTE_ESCAPE_MISSING, RFC_9110_5_6_4,
 };
+use crate::violations::token68::TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN;
 use crate::violations::ViolationDef;
 
 /// `Authorization`'s framework grammar: an `auth-scheme`, and the credentials
@@ -56,11 +57,16 @@ pub struct AuthorizationCredentialsValid;
 /// `credentials` is one value with no list around it. The `#auth-param` inside
 /// it *is* a list, and its empty member is `list_member_empty`, which is here.
 ///
-/// **`token68_whitespace_or_control_forbidden` is not here either**, and the
-/// reason is the order rather than the production: a control octet in the
-/// credentials is refused by both alternatives, so this rule answers it before
-/// the alternative is chosen and reports the id an operator has already
-/// configured.
+/// **`token68_whitespace_or_control_forbidden` is here for one octet.** A
+/// control octet in the credentials is refused by both alternatives, so this
+/// rule answers it before the alternative is chosen, as
+/// `credentials_control_character_forbidden`. HTAB is the exception that
+/// reading makes, because `#auth-param` prints `OWS` beside every comma, so a
+/// tab anywhere else -- inside `a<HTAB>bc`, which is no `token68` and no
+/// `#auth-param` -- is answered by the `token68` reading instead, under this
+/// id. It was left off the list while that exception already sent it here, and
+/// a report under an undeclared id keeps neither the severity nor the `enabled`
+/// flag configured for it.
 ///
 /// **There is no non-UTF-8 finding.** The verdict that once stood here named an
 /// encoding where the defect is an octet the field's grammar does not admit;
@@ -83,6 +89,7 @@ static DECLARED: &[&ViolationDef] = &[
     &QUOTED_PAIR_MALFORMED,
     &QUOTED_STRING_QUOTE_ESCAPE_MISSING,
     &QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
+    &TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN,
 ];
 
 /// The specification references this rule declares, each named so a finding
@@ -424,6 +431,11 @@ mod tests {
     // no `token68` form in either direction, so an `=` with nothing after it is
     // a parameter missing its value here as much as in a challenge.
     #[case("Digest username=\"u\", realm=", Some("auth_param_value_empty"))]
+    // HTAB is the one control octet a field value carries, and beside an
+    // `#auth-param` comma it is `OWS`. Inside one word it is neither, and the
+    // `token68` reading refuses it under an id this rule has to declare.
+    #[case("X-MyAuth a\tbc", Some("token68_whitespace_or_control_forbidden"))]
+    #[case("Bearer a\tbc", Some("token68_whitespace_or_control_forbidden"))]
     fn the_production_after_the_scheme_is_read(
         #[case] value: &str,
         #[case] expected: Option<&str>,
@@ -475,9 +487,10 @@ mod tests {
         assert_eq!(found.violation, "credentials_missing", "{}", found.message);
     }
 
-    /// A control octet cannot reach the rule through a `HeaderValue`, which
-    /// refuses to hold one — so the defect is declared, reported by the helper,
-    /// and asserted where it is constructible.
+    /// A control octet other than HTAB cannot reach the rule through a
+    /// `HeaderValue`, which refuses to hold one — so the defect is declared,
+    /// reported by the helper, and asserted where it is constructible. HTAB
+    /// does reach it, and is not this defect: see the `token68` cases above.
     #[test]
     fn a_control_octet_in_the_credentials_is_the_helpers_to_find() {
         assert!(hyper::header::HeaderValue::from_bytes(b"Basic ab\x01c").is_err());

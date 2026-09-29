@@ -7316,7 +7316,7 @@ sources:
     snippet: Its value consists of credentials containing the authentication information of the user agent for the realm of the resource being requested
     cited_by:
     - file: lint-http-rules/src/rules/authorization_credentials_valid.rs
-      line: 257
+      line: 264
     - file: lint-http-rules/src/violations/credentials.rs
       line: 84
   - label: cache_coherence

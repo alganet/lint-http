@@ -31,6 +31,7 @@ severity = "error"
 
 ## Reported By
 
+- [authorization_credentials_valid](../rules/authorization_credentials_valid.md)
 - [bearer_token_syntax](../rules/bearer_token_syntax.md)
 - [proxy_authenticate_challenge_syntax](../rules/proxy_authenticate_challenge_syntax.md)
 - [www_authenticate_challenge_syntax](../rules/www_authenticate_challenge_syntax.md)
