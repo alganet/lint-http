@@ -255,19 +255,18 @@ impl Rule for FormDataContentDispositionValid {
                 None
             };
 
-            // A value holding an octet outside visible US-ASCII is skipped
-            // rather than reported, and the reason is no longer that a
-            // neighbour owns the finding — nobody does. RFC 6266 § 4.3 makes a
-            // `filename` exactly as wide as ISO-8859-1, so such an octet is one
-            // of its characters and the `quoted-string` carrying it admits it
-            // as `obs-text`. The verdict this replaced named an encoding about
-            // a value where none had been applied.
+            // Each line is read as written, one `char` per octet. A line
+            // `to_str` refused used to be skipped, on the argument that RFC
+            // 6266 § 4.3 makes a quoted `filename` as wide as ISO-8859-1 --
+            // true of the octet, and no reason to leave the rest of the line
+            // unread: `form-data; filename="caf<%xE9>.txt"` has no `name`, and
+            // drew nothing. The octet itself is still nobody's finding here.
             if let Some(resp) = &tx.response {
                 out.extend((|| -> Option<Violation> {
                     for hv in resp.headers.get_all("content-disposition").iter() {
-                        let Ok(s) = hv.to_str() else { continue };
+                        let s = crate::helpers::headers::field_line_as_written(hv);
                         if let Some(v) =
-                            check_value("Content-Disposition", s, crate::lint::Party::Server)
+                            check_value("Content-Disposition", &s, crate::lint::Party::Server)
                         {
                             return Some(v);
                         }
@@ -279,9 +278,9 @@ impl Rule for FormDataContentDispositionValid {
             // Check request headers (multipart/form-data parts may present Content-Disposition in requests)
             out.extend((|| -> Option<Violation> {
                 for hv in tx.request.headers.get_all("content-disposition").iter() {
-                    let Ok(s) = hv.to_str() else { continue };
+                    let s = crate::helpers::headers::field_line_as_written(hv);
                     if let Some(v) =
-                        check_value("Content-Disposition", s, crate::lint::Party::Client)
+                        check_value("Content-Disposition", &s, crate::lint::Party::Client)
                     {
                         return Some(v);
                     }
@@ -452,7 +451,8 @@ mod tests {
     /// as wide as ISO-8859-1, so an octet at or above %x80 is one of its
     /// characters and the `quoted-string` admits it as `obs-text`. This rule
     /// used to report it as an encoding, and the neighbour it deferred to
-    /// stopped reporting it too.
+    /// stopped reporting it too. A lone octet is no `form-data` value, so
+    /// nothing here is this rule's.
     fn an_octet_outside_us_ascii_is_nobodys_finding() -> anyhow::Result<()> {
         use hyper::header::HeaderValue;
         let rule = FormDataContentDispositionValid;
@@ -473,6 +473,42 @@ mod tests {
         );
         assert!(v.is_none());
         Ok(())
+    }
+
+    /// The same octet inside a `form-data` value that names no field: the
+    /// line is read as written, so the missing `name` is found, and the quoted
+    /// `filename` holding the octet is not what is reported.
+    #[test]
+    fn a_latin1_filename_does_not_hide_a_missing_name() {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.headers = crate::test_helpers::make_headers_from_octet_pairs(&[(
+            "content-disposition",
+            b"form-data; filename=\"caf\xe9.txt\"",
+        )]);
+        let found = crate::test_helpers::run_rule(
+            &FormDataContentDispositionValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "form_data_content_disposition_valid",
+            ]),
+        )
+        .expect("a finding");
+        assert_eq!(found.violation, "content_disposition_name_missing");
+
+        tx.request.headers = crate::test_helpers::make_headers_from_octet_pairs(&[(
+            "content-disposition",
+            b"form-data; name=\"f\"; filename=\"caf\xe9.txt\"",
+        )]);
+        assert!(crate::test_helpers::run_rule(
+            &FormDataContentDispositionValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "form_data_content_disposition_valid",
+            ]),
+        )
+        .is_none());
     }
 
     #[test]

@@ -102,7 +102,7 @@ impl RuleMeta for ContentDispositionParameterValid {
     }
 
     fn description(&self) -> &'static str {
-        "`Content-Disposition` parameters provide metadata about how to handle a payload (for example, the suggested filename). Malformed parameters can break user agents or enable confusing behavior. This rule validates parameter name syntax and performs focused checks on common parameters:\n\n- `filename` — must be a `token` or a valid `quoted-string`.\n- `filename*` — must be a valid RFC 8187 `ext-value` (e.g., `UTF-8''%e2%82%ac%20rates`).\n- `size` — must be a numeric value (digits only), optionally quoted.\n\nWhen a parameter value is syntactically invalid, the rule raises a `warn`-level violation by default.\n\n**Scope:** this rule covers `disposition-parm` and nothing above it. An empty field value, a missing `disposition-type` and more than one `Content-Disposition` field line are all reported by `content_disposition_token_valid`, which owns that part of the grammar. Those inputs leave no parameters to inspect, so this rule stays silent on them rather than emitting a second, identical finding. Whitespace beside a parameter's `=` is not reported: RFC 6266 is written under RFC 2616's implied linear whitespace, and §4.1 says *\"OPTIONAL whitespace can appear between words (token or quoted-string) and separator characters\"*, so `filename = \"a.txt\"` conforms. RFC 9110 §5.6.6's *\"not even 'bad' whitespace\"* is about its own `parameters` production, which this field does not use. A value carrying octets outside visible US-ASCII is not decoded here either, and no rule reports it: RFC 6266 §4.3 makes a `filename` exactly as wide as ISO-8859-1, so such an octet is one of its characters and the `quoted-string` carrying it admits it as `obs-text`."
+        "`Content-Disposition` parameters provide metadata about how to handle a payload (for example, the suggested filename). Malformed parameters can break user agents or enable confusing behavior. This rule validates parameter name syntax and performs focused checks on common parameters:\n\n- `filename` — must be a `token` or a valid `quoted-string`.\n- `filename*` — must be a valid RFC 8187 `ext-value` (e.g., `UTF-8''%e2%82%ac%20rates`).\n- `size` — must be a numeric value (digits only), optionally quoted.\n\nWhen a parameter value is syntactically invalid, the rule raises a `warn`-level violation by default.\n\n**Scope:** this rule covers `disposition-parm` and nothing above it. An empty field value, a missing `disposition-type` and more than one `Content-Disposition` field line are all reported by `content_disposition_token_valid`, which owns that part of the grammar. Those inputs leave no parameters to inspect, so this rule stays silent on them rather than emitting a second, identical finding. Whitespace beside a parameter's `=` is not reported: RFC 6266 is written under RFC 2616's implied linear whitespace, and §4.1 says *\"OPTIONAL whitespace can appear between words (token or quoted-string) and separator characters\"*, so `filename = \"a.txt\"` conforms. RFC 9110 §5.6.6's *\"not even 'bad' whitespace\"* is about its own `parameters` production, which this field does not use. A value carrying an octet outside visible US-ASCII is read as written. RFC 6266 §4.3 makes a `filename` exactly as wide as ISO-8859-1, so inside a quoted `filename` such an octet is one of its characters and the `quoted-string` admits it as `obs-text`; in a `token` or an `ext-value` it is the octet neither production admits, and is reported as that. Either way the line's other parameters are judged."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -225,13 +225,16 @@ impl Rule for ContentDispositionParameterValid {
                 out
             };
 
-            // A value outside visible US-ASCII is not decoded here, so there are
-            // no parameters to inspect — and no rule reports the octet, because
-            // it is not a defect: RFC 6266 § 4.3 makes a `filename` exactly as
-            // wide as ISO-8859-1, and the `quoted-string` carrying it admits
-            // every octet at or above %x80 as `obs-text`. Reading this field's
-            // parameters as written is a conversion this rule has not made; the
-            // silence is a conforming value, not a neighbour speaking.
+            // Each line is read as written, one `char` per octet, as the
+            // neighbouring rule that reads the disposition type reads it. This
+            // used to `continue` past any line `to_str` refused, on the argument
+            // that RFC 6266 § 4.3 makes a quoted `filename` as wide as
+            // ISO-8859-1 -- which is true of that one place an octet above %x7F
+            // may stand and silenced the line whatever else it carried: an
+            // octet no `token` or `ext-value` admits, and every other
+            // parameter's defect beside a legal one. The `quoted-string` reader
+            // admits the octet as `obs-text` where the argument said it would,
+            // so the conforming case is still silent, now by being read.
             // The first field line that has anything wrong with it, and every
             // defect *that* line carries. `Content-Disposition` is not a list
             // field and § 5.3 gives no way to recombine two of its lines, so a
@@ -241,8 +244,8 @@ impl Rule for ContentDispositionParameterValid {
             let check_section =
                 |headers: &hyper::HeaderMap, party: crate::lint::Party| -> Vec<Violation> {
                     for hv in headers.get_all("content-disposition").iter() {
-                        let Ok(s) = hv.to_str() else { continue };
-                        let found = check_value("Content-Disposition", s, party);
+                        let s = crate::helpers::headers::field_line_as_written(hv);
+                        let found = check_value("Content-Disposition", &s, party);
                         if !found.is_empty() {
                             return found;
                         }
@@ -350,8 +353,9 @@ fn parameter_defect(
         return Some((
             token_character(c),
             format!(
-                "{} parameter name contains invalid token character: '{}'",
-                hdr_name, c
+                "{} parameter name contains invalid token character: {}",
+                hdr_name,
+                crate::helpers::shown::describe_char(c)
             ),
         ));
     }
@@ -396,8 +400,9 @@ fn parameter_defect(
             return Some((
                 token_character(c),
                 format!(
-                    "{} filename parameter contains invalid token character: '{}'",
-                    hdr_name, c
+                    "{} filename parameter contains invalid token character: {}",
+                    hdr_name,
+                    crate::helpers::shown::describe_char(c)
                 ),
             ));
         }
@@ -495,8 +500,10 @@ fn parameter_defect(
             return Some((
                 token_character(c),
                 format!(
-                    "{} parameter '{}' contains invalid token character: '{}'",
-                    hdr_name, name, c
+                    "{} parameter '{}' contains invalid token character: {}",
+                    hdr_name,
+                    name,
+                    crate::helpers::shown::describe_char(c)
                 ),
             ));
         }
@@ -739,7 +746,7 @@ mod tests {
     }
 
     #[test]
-    fn undecodable_value_is_left_to_its_owner() -> anyhow::Result<()> {
+    fn a_lone_octet_is_the_disposition_types() -> anyhow::Result<()> {
         use hyper::header::HeaderValue;
         let rule = ContentDispositionParameterValid;
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
@@ -756,14 +763,60 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &config,
         );
-        // A value outside visible US-ASCII cannot be decoded, so this rule
-        // has no parameters to inspect — and nothing else reports it either:
-        // RFC 6266 § 4.3 makes a `filename` exactly as wide as ISO-8859-1, so
-        // an octet at or above %x80 is one of its characters and the
-        // `quoted-string` admits it as `obs-text`. The silence here is the
-        // value conforming, not a neighbour speaking.
+        // A lone octet is a disposition type with no parameters after it, and
+        // the type is `content_disposition_token_valid`'s. This rule reads the
+        // line as written and finds no `disposition-parm` to judge.
         assert!(v.is_none(), "{v:?}");
         Ok(())
+    }
+
+    /// A line holding one Latin-1 octet is read, and the octet is judged by
+    /// the production it stands in. Inside a quoted `filename` it is
+    /// `obs-text` and conforms (RFC 6266 § 4.3); in a `token` or an
+    /// `ext-value` it is refused and named as the octet; and beside a legal
+    /// one, another parameter's defect is still found. The line used to be
+    /// skipped whole the moment `to_str` refused it.
+    #[rstest]
+    #[case(b"attachment; filename=\"caf\xe9.txt\"", None, None)]
+    #[case(
+        b"attachment; filename=caf\xe9.txt",
+        Some("token_character_forbidden"),
+        Some("0xE9")
+    )]
+    #[case(
+        b"attachment; filename*=UTF-8''caf\xe9.txt",
+        Some("ext_value_malformed"),
+        Some("0xE9")
+    )]
+    #[case(
+        b"attachment; filename=\"caf\xe9.txt\"; size=big",
+        Some("content_disposition_size_invalid"),
+        None
+    )]
+    fn a_latin1_octet_is_judged_where_it_stands(
+        #[case] value: &[u8],
+        #[case] id: Option<&str>,
+        #[case] named: Option<&str>,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().expect("a response").headers =
+            crate::test_helpers::make_headers_from_octet_pairs(&[("content-disposition", value)]);
+        let found = crate::test_helpers::run_rule(
+            &ContentDispositionParameterValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "content_disposition_parameter_valid",
+            ]),
+        );
+        assert_eq!(
+            found.as_ref().map(|v| v.violation.as_str()),
+            id,
+            "{found:?}"
+        );
+        if let (Some(v), Some(named)) = (&found, named) {
+            assert!(v.message.contains(named), "{}", v.message);
+        }
     }
 
     #[test]
@@ -813,7 +866,7 @@ mod tests {
     }
 
     #[test]
-    fn undecodable_request_value_is_left_to_its_owner() -> anyhow::Result<()> {
+    fn a_lone_octet_in_a_request_is_the_disposition_types() -> anyhow::Result<()> {
         use hyper::header::HeaderValue;
         let rule = ContentDispositionParameterValid;
         let mut tx = crate::test_helpers::make_test_transaction();
@@ -830,12 +883,9 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &config,
         );
-        // A value outside visible US-ASCII cannot be decoded, so this rule
-        // has no parameters to inspect — and nothing else reports it either:
-        // RFC 6266 § 4.3 makes a `filename` exactly as wide as ISO-8859-1, so
-        // an octet at or above %x80 is one of its characters and the
-        // `quoted-string` admits it as `obs-text`. The silence here is the
-        // value conforming, not a neighbour speaking.
+        // A lone octet is a disposition type with no parameters after it, and
+        // the type is `content_disposition_token_valid`'s. This rule reads the
+        // line as written and finds no `disposition-parm` to judge.
         assert!(v.is_none(), "{v:?}");
         Ok(())
     }
