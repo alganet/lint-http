@@ -341,6 +341,7 @@ under `--format json`, so one reader serves all three:
   "findings": [
     {
       "kind": "http_transaction",
+      "id": "915600b0-d273-4d70-97ab-ae4b40f9d3ec",
       "method": "GET",
       "uri": "https://example.com/",
       "status": 200,
@@ -365,9 +366,12 @@ under `--format json`, so one reader serves all three:
 
 `records_read` and `records_unread` are there because a reader cannot recover
 them from the array: an unreadable line leaves nothing behind to count. Each
-entry in `findings` is tagged by `kind`: an `http_transaction` carries `method`,
-`uri`, `status` (`null` when the transaction got no response) and
-`answered_by_this_proxy` when it did not reach an origin; a
+entry in `findings` is tagged by `kind`: an `http_transaction` carries `id`,
+the record's own as its capture line has it, then `method`, `uri`, `status`
+(`null` when the transaction got no response) and `answered_by_this_proxy` when
+it did not reach an origin. The `id` is what tells apart two records that read
+alike on the request line, a URL fetched twice and answered `200` both times,
+and it is the id a `websocket_session`'s `transaction_id` names. A
 `websocket_session` carries `session_id`, `transaction_id` and `close_code`; a
 `protocol_event` carries `connection_id` and `event`, the frame's name. All
 three carry `violations`, each with `rule`, `severity`, `message`, and, when

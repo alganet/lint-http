@@ -896,6 +896,7 @@ fn gated_block(
             Gated {
                 block: (!violations.is_empty()).then(|| {
                     FindingsBlock::HttpTransaction(TransactionFindings {
+                        id: tx.id,
                         method: tx.request.method.clone(),
                         uri: tx.request.uri.clone(),
                         status: tx.response.as_ref().map(|r| r.status),
@@ -1075,6 +1076,7 @@ fn lint_records(
                 }
                 // The record is owned, so the report fields move out of it.
                 findings.push(FindingsBlock::HttpTransaction(TransactionFindings {
+                    id: tx.id,
                     status: tx.response.as_ref().map(|r| r.status),
                     answered_by_this_proxy: tx.upstream_never_answered,
                     method: tx.request.method,
@@ -1238,6 +1240,17 @@ impl FindingsBlock {
 /// (`status` is `null` for transactions that never got a response).
 #[derive(serde::Serialize)]
 struct TransactionFindings {
+    /// The record's own `id`, as the capture line carries it.
+    ///
+    /// **Method, target and status do not name a record.** A client that
+    /// fetches one URL several times writes several records that read alike
+    /// there: the plain `GET`, the one carrying `Origin`, the range the origin
+    /// ignored and answered `200`. Each is its own block, two of them can draw
+    /// the same sentence, and a report that stopped at the request line left
+    /// the reader to guess which line of the file a finding was about. The
+    /// WebSocket block already named its upgrade by this id, and no block
+    /// printed it, so that reference led nowhere either.
+    id: uuid::Uuid,
     method: String,
     uri: String,
     status: Option<u16>,
@@ -1823,13 +1836,26 @@ fn render_findings_block(block: &FindingsBlock, opts: RenderOpts) -> anyhow::Res
                 true => " (this proxy's own reply)",
                 false => "",
             };
+            // And which record it is, last and dimmed: the request line says
+            // what was asked, and the id says which of the file's lines asked
+            // it, the way the two headers below name their session and
+            // connection. Under a width it takes a line of its own when the
+            // header has no room left for it, since a terminal would otherwise
+            // break it at whatever column it reached.
+            let record = format!("record {}", f.id);
+            let request_line = format!("{} {} -> {status}{whose}", f.method, f.uri);
+            let apart = opts.wrap.is_some_and(|width| {
+                request_line.chars().count() + 2 + record.chars().count() > width
+            });
             writeln!(
                 out,
-                "{} {} -> {}{}",
+                "{} {} -> {}{}{}{}",
                 opts.styles.paint(opts.styles.name(), &f.method),
                 f.uri,
                 opts.styles.paint(opts.styles.status(f.status), &status),
                 opts.styles.paint(opts.styles.dim(), whose),
+                if apart { "\n  " } else { "  " },
+                opts.styles.paint(opts.styles.dim(), &record),
             )?;
         }
         FindingsBlock::WebsocketSession(f) => {
@@ -3837,6 +3863,80 @@ enabled = false
         Ok(())
     }
 
+    /// Two records that read alike on the request line are told apart by the
+    /// record each block names.
+    ///
+    /// The shape an ordinary capture is full of: one URL fetched twice, both
+    /// answered `200`, both drawing the same sentence. The header used to be
+    /// `GET http://example.com/ -> 200` twice over, so a reader holding either
+    /// finding could not say which line of the file it came from. Both paths
+    /// that build a block are asked -- the replay `lint-captures` runs and the
+    /// recorded findings `run` and `use` print -- in both formats.
+    #[tokio::test]
+    async fn two_records_alike_on_the_request_line_name_their_own_record() -> anyhow::Result<()> {
+        use lint_http_core::test_helpers::make_test_transaction_with_response;
+
+        let mut temp = crate::temp_files::TempFiles::new();
+        let cfg = load_validated_config(
+            write_config_enabling("cache_control_present", &mut temp)
+                .await?
+                .to_str(),
+        )
+        .await?;
+        let record = |id: Uuid| {
+            let mut tx = make_test_transaction_with_response(200, &[]);
+            tx.id = id;
+            tx.violations = vec![sample_violation()];
+            capture::CaptureRecord::HttpTransaction(Box::new(tx))
+        };
+        let (first, second) = (Uuid::from_u128(1), Uuid::from_u128(2));
+
+        let replayed = lint_records(
+            &cfg,
+            vec![record(first), record(second)],
+            lint::Severity::Info,
+            AboutScope::all(),
+        )?
+        .findings;
+        let recorded = recorded_findings(
+            &[record(first), record(second)],
+            lint::Severity::Info,
+            AboutScope::all(),
+        )
+        .findings;
+
+        for (path, findings) in [("replayed", &replayed), ("recorded", &recorded)] {
+            assert_eq!(findings.len(), 2, "{path}: one block per record");
+            let summary = Summary::counted(findings, 2, 0, 0);
+
+            let json =
+                render_lint_report(findings, &summary, OutputFormat::Json, RenderOpts::plain())?;
+            let doc: serde_json::Value = serde_json::from_str(&json)?;
+            let ids: Vec<&str> = doc["findings"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|block| block["id"].as_str())
+                .collect();
+            assert_eq!(
+                ids,
+                [first.to_string(), second.to_string()],
+                "{path}: each block names its own record: {json}"
+            );
+
+            let text =
+                render_lint_report(findings, &summary, OutputFormat::Text, RenderOpts::plain())?;
+            for id in [first, second] {
+                assert_eq!(
+                    text.matches(&format!("-> 200  record {id}\n")).count(),
+                    1,
+                    "{path}: the header ends with the record it is about: {text}"
+                );
+            }
+        }
+        Ok(())
+    }
+
     /// A protocol event is linted from the event, and the reader's config
     /// decides what the rule gets to say.
     ///
@@ -4087,6 +4187,7 @@ enabled = false
 
     fn sample_findings() -> Vec<FindingsBlock> {
         vec![FindingsBlock::HttpTransaction(TransactionFindings {
+            id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
             status: Some(200),
@@ -4101,6 +4202,7 @@ enabled = false
         (0..n)
             .map(|i| {
                 FindingsBlock::HttpTransaction(TransactionFindings {
+                    id: Uuid::nil(),
                     method: "GET".to_string(),
                     uri: format!("http://example.test/{i}"),
                     status: Some(200),
@@ -4125,6 +4227,7 @@ enabled = false
             ..Default::default()
         };
         let mine = FindingsBlock::HttpTransaction(TransactionFindings {
+            id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://unreachable.test/".to_string(),
             status: Some(502),
@@ -4147,7 +4250,8 @@ enabled = false
     /// **The shape a pipe gets has not changed.** One line per finding,
     /// severity padded to five, the name, the message, the citation in
     /// brackets with its URL — everything a script or a `grep` has ever read
-    /// out of this tool. The new shapes are all behind a width, a flag, or a
+    /// out of this tool. The block header gained one thing, at its end: the
+    /// record it is about, which a request line alone cannot name. The new shapes are all behind a width, a flag, or a
     /// terminal; none of them is behind a default that would break a pipeline
     /// nobody was asked about.
     #[test]
@@ -4159,6 +4263,7 @@ enabled = false
             url: "https://example.test/rfc9111#section-5.2".to_string(),
         });
         let findings = vec![FindingsBlock::HttpTransaction(TransactionFindings {
+            id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
             status: Some(200),
@@ -4168,7 +4273,8 @@ enabled = false
         let out = render_findings(&findings, RenderOpts::plain())?;
         assert_eq!(
             out,
-            "GET http://example.test/ -> 200\n  warn  cache_control_present  missing Cache-Control  \
+            "GET http://example.test/ -> 200  record 00000000-0000-0000-0000-000000000000\n  \
+             warn  cache_control_present  missing Cache-Control  \
              [RFC 9111 §5.2 https://example.test/rfc9111#section-5.2]\n",
             "{out}"
         );
@@ -4191,6 +4297,27 @@ enabled = false
         for line in out.lines() {
             assert!(line.chars().count() <= 48, "too wide: {line:?}");
         }
+        // The record the header names moves under it rather than past the
+        // width, and stays beside it where there is room.
+        assert!(
+            out.starts_with(
+                "GET http://example.test/ -> 200\n  record 00000000-0000-0000-0000-000000000000\n"
+            ),
+            "{out}"
+        );
+        let roomy = render_findings(
+            &sample_findings(),
+            RenderOpts {
+                wrap: Some(80),
+                ..RenderOpts::plain()
+            },
+        )?;
+        assert!(
+            roomy.starts_with(
+                "GET http://example.test/ -> 200  record 00000000-0000-0000-0000-000000000000\n"
+            ),
+            "{roomy}"
+        );
         Ok(())
     }
 
@@ -4229,6 +4356,7 @@ enabled = false
         let mut other = sample_violation();
         other.message = "missing Expires".to_string();
         let findings = vec![FindingsBlock::HttpTransaction(TransactionFindings {
+            id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
             status: Some(200),
@@ -4248,6 +4376,7 @@ enabled = false
         loud.severity = lint::Severity::Error;
         loud.message = "malformed".to_string();
         let findings = vec![FindingsBlock::HttpTransaction(TransactionFindings {
+            id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
             status: Some(200),
@@ -4269,6 +4398,7 @@ enabled = false
         let mut v = sample_violation();
         v.violation = id.to_string();
         let findings = vec![FindingsBlock::HttpTransaction(TransactionFindings {
+            id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
             status: Some(200),
@@ -4337,6 +4467,7 @@ enabled = false
         let mut v = sample_violation();
         v.violation = "cache_control_missing".to_string();
         let findings = vec![FindingsBlock::HttpTransaction(TransactionFindings {
+            id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
             status: Some(200),
@@ -4387,6 +4518,7 @@ enabled = false
         v.violation = two.id.to_string();
         v.cite = None;
         let findings = vec![FindingsBlock::HttpTransaction(TransactionFindings {
+            id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
             status: Some(200),
@@ -4591,6 +4723,7 @@ enabled = false
         let mut v = sample_violation();
         v.severity = lint::Severity::Error;
         let findings = vec![FindingsBlock::HttpTransaction(TransactionFindings {
+            id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
             status: Some(200),
@@ -4618,6 +4751,7 @@ enabled = false
     fn hosts_are_counted_only_when_there_are_several() {
         let findings = vec![
             FindingsBlock::HttpTransaction(TransactionFindings {
+                id: Uuid::nil(),
                 method: "GET".to_string(),
                 uri: "http://a.test/".to_string(),
                 status: Some(200),
@@ -4625,6 +4759,7 @@ enabled = false
                 violations: vec![sample_violation()],
             }),
             FindingsBlock::HttpTransaction(TransactionFindings {
+                id: Uuid::nil(),
                 method: "GET".to_string(),
                 uri: "http://b.test/".to_string(),
                 status: Some(200),
@@ -4738,6 +4873,7 @@ enabled = false
     #[test]
     fn render_lint_report_json_null_status_for_no_response() -> anyhow::Result<()> {
         let findings = vec![FindingsBlock::HttpTransaction(TransactionFindings {
+            id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
             status: None,
@@ -4764,6 +4900,7 @@ enabled = false
             url: "https://www.rfc-editor.org/rfc/rfc9111.html#section-5.2".to_string(),
         });
         let findings = vec![FindingsBlock::HttpTransaction(TransactionFindings {
+            id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
             status: Some(200),
@@ -4794,6 +4931,7 @@ enabled = false
         let mut v = sample_violation();
         v.violation = "cache_control_missing".to_string();
         let findings = vec![FindingsBlock::HttpTransaction(TransactionFindings {
+            id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
             status: Some(200),
@@ -5314,6 +5452,7 @@ enabled = false
     #[test]
     fn apply_counts_the_findings_it_left_out() {
         let mine = FindingsBlock::HttpTransaction(TransactionFindings {
+            id: Uuid::nil(),
             method: "GET".into(),
             uri: "https://example.com/".into(),
             status: Some(200),
@@ -5321,6 +5460,7 @@ enabled = false
             violations: vec![sample_violation()],
         });
         let theirs = FindingsBlock::HttpTransaction(TransactionFindings {
+            id: Uuid::nil(),
             method: "GET".into(),
             uri: "https://cdn.other.net/x.js".into(),
             status: Some(200),

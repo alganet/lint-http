@@ -22,8 +22,9 @@ lint-http use curl https://example.com
 ```
 
 ```
-curl through 127.0.0.1:39125 — reporting example.com
+curl through 127.0.0.1:43979 — reporting example.com
 CONNECT example.com:443 -> 200 (this proxy's own reply)
+  record a13ee2e0-191b-4c72-8e62-049a533ecda7
   info  proxy_connection_obsolete (induced by this proxy)
         Request carries a Proxy-Connection header field: 'Keep-Alive'. RFC 9112
         Appendix C.2.2 encourages clients not to send it in any request — it was
@@ -32,7 +33,7 @@ CONNECT example.com:443 -> 200 (this proxy's own reply)
         multiple layers, which brings the same hung connection back. The section
         states this as advice and not as a requirement
         [RFC 9112 §C.2.2 https://www.rfc-editor.org/rfc/rfc9112.html#appendix-C.2.2]
-GET https://example.com/ -> 200
+GET https://example.com/ -> 200  record cbaa1fd7-836a-443a-b967-e72751864e2c
   info  accept_encoding_missing
         Request expresses no content-coding preference (no Accept-Encoding
         header); any coding is acceptable, but most servers will not compress
@@ -42,13 +43,6 @@ GET https://example.com/ -> 200
         Response 200 carries neither Cache-Control nor Expires, so every cache
         that stores it may assign a heuristic freshness lifetime of its own
         [RFC 9111 §4.2.2 https://www.rfc-editor.org/rfc/rfc9111.html#section-4.2.2]
-  info  content_type_charset_missing
-        Content-Type 'text/html' names no charset, so HTML requires the page
-        itself to declare its encoding, with a byte order mark or a `<meta
-        charset>` element, which a reader of the header fields cannot see;
-        naming it here, as in `text/html; charset=utf-8` for a UTF-8 page,
-        declares it without relying on the markup
-        [RFC 9110 §8.3.2 https://www.rfc-editor.org/rfc/rfc9110.html#section-8.3.2]
   info  x_content_type_options_missing
         Response of type 'text/html' carries no `X-Content-Type-Options:
         nosniff`; with it, Fetch §3.6.1 would refuse the response to a script
@@ -56,7 +50,7 @@ GET https://example.com/ -> 200
         JavaScript MIME type and only `text/css`
         [Fetch §3.6 https://fetch.spec.whatwg.org/#x-content-type-options-header]
 
-5 findings (5 info) in 2 transactions
+4 findings (4 info) in 2 transactions
 ```
 
 curl ran exactly as typed and printed the page to stdout; the report went to
