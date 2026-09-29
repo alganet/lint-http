@@ -23,6 +23,10 @@ use crate::violations::ViolationDef;
 
 pub struct RangeAndContentRangeConsistent;
 
+/// `u128::MAX + 1` in decimal: the length of a range from 0 to the widest
+/// position the reader holds, which is the one count its integer cannot.
+const U128_PAST_MAX: &str = "340282366920938463463374607431768211456";
+
 /// The defects this rule reports so far. Eleven of them are the ways
 /// `Content-Range = range-unit SP ( range-resp / unsatisfied-range )` is not
 /// that, read out of the value. They are the *field's* rather than this rule's
@@ -382,8 +386,20 @@ impl Rule for RangeAndContentRangeConsistent {
                         match crate::helpers::content_length::validate_content_length(&resp.headers)
                         {
                             Ok(Some(cl_v)) => {
-                                let expected = (last - first) + 1;
-                                if cl_v != expected {
+                                // The count is `last - first + 1`, and only the `+ 1` can
+                                // leave the integer: the reader refuses a `first-pos` past
+                                // its `last-pos`, and at exactly one range -- 0 to the
+                                // widest value it holds -- the count is one past that.
+                                // Summed, it wrapped to 0 and agreed with a
+                                // `Content-Length: 0`. Compared one lower, no count is
+                                // computed that cannot be held, and the one that cannot is
+                                // written out for the sentence.
+                                let span = last - first;
+                                if cl_v.checked_sub(1) != Some(span) {
+                                    let expected = span.checked_add(1).map_or_else(
+                                        || U128_PAST_MAX.to_string(),
+                                        |n| n.to_string(),
+                                    );
                                     return Some(ctx.report_with(&CONTENT_RANGE_LENGTH_CONFLICTING, format!("Content-Length ({}) does not match Content-Range length ({})", cl_v, expected)));
                                 }
                             }
@@ -710,6 +726,75 @@ mod tests {
             &cfg_with_units(&["bytes"]),
         );
         assert!(v.is_none());
+    }
+
+    /// The count is `last - first + 1`, and for a range from 0 to the widest
+    /// position the reader holds it is one past that integer. Summed, it
+    /// wrapped to 0: `Content-Length: 0` agreed with 2^128 octets, and `5` was
+    /// told the range was 0 long. The row below the widest fits, and the last
+    /// two are a one-octet range either way.
+    #[rstest]
+    #[case(
+        "bytes 0-340282366920938463463374607431768211455/*",
+        "0",
+        Some("340282366920938463463374607431768211456")
+    )]
+    #[case(
+        "bytes 0-340282366920938463463374607431768211455/*",
+        "5",
+        Some("340282366920938463463374607431768211456")
+    )]
+    #[case(
+        "bytes 1-340282366920938463463374607431768211455/*",
+        "340282366920938463463374607431768211455",
+        None
+    )]
+    #[case("bytes 0-0/1", "1", None)]
+    #[case("bytes 0-0/1", "0", Some("1"))]
+    fn a_range_count_is_compared_without_leaving_its_integer(
+        #[case] content_range: &str,
+        #[case] content_length: &str,
+        #[case] counted: Option<&str>,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            206,
+            &[
+                ("content-range", content_range),
+                ("content-length", content_length),
+            ],
+        );
+        tx.request
+            .headers
+            .insert("range", "bytes=0-".parse().unwrap());
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &RangeAndContentRangeConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg_with_units(&["bytes"]),
+        )
+        .into_iter()
+        .filter(|v| v.violation == "content_range_length_conflicting")
+        .collect();
+        match counted {
+            None => assert!(
+                found.is_empty(),
+                "{content_range} / {content_length}: {found:?}"
+            ),
+            Some(n) => {
+                assert_eq!(
+                    found.len(),
+                    1,
+                    "{content_range} / {content_length}: {found:?}"
+                );
+                assert!(
+                    found[0]
+                        .message
+                        .contains(&format!("Content-Range length ({n})")),
+                    "{}",
+                    found[0].message
+                );
+            }
+        }
     }
 
     #[rstest]
