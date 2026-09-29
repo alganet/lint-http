@@ -14,7 +14,7 @@ This security header prevents browsers from "MIME-sniffing" a response away from
 
 A header that is present but whose first value is not `nosniff` (matched case-insensitively, per the Fetch standard's determine-nosniff algorithm) is also flagged: it does not enable the protection.
 
-A response writing the field on more than one line is flagged too, whether or not the lines agree. Fetch §3.6 defines the value as the single literal `nosniff` and gives it no comma-separated-list alternative, so RFC 9110 §5.3's exception does not reach it; the splitting in *determine-nosniff* is a recipient recovering a first member from a value it should not have been sent, which is a recipient's rule and not a sender's licence. The repetition is reported in place of the value verdict, as it is for every other singleton field in this catalogue.
+A response writing the field on more than one line is flagged too, whether or not the lines agree. Fetch §3.6 defines the value as the single literal `nosniff` and gives it no comma-separated-list alternative, so RFC 9110 §5.3's exception does not reach it; the splitting in *determine-nosniff* is a recipient recovering a first member from a value it should not have been sent, which is a recipient's rule and not a sender's licence. The repetition is reported in place of the value verdict, as it is for every other singleton field in this catalogue, and the finding says what that verdict would have been: *determine-nosniff* reads only the first value of the list the lines join into, so `sniff` before `nosniff` leaves the protection off.
 
 ## Violations
 

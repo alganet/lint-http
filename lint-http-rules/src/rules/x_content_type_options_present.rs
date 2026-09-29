@@ -126,7 +126,7 @@ content_types = ["text/html", "text/javascript", "application/javascript", "appl
     }
 
     fn description(&self) -> &'static str {
-        "This rule checks if responses include the `X-Content-Type-Options: nosniff` header.\n\nThis security header prevents browsers from \"MIME-sniffing\" a response away from the declared `Content-Type`. This reduces exposure to drive-by download attacks and cross-site scripting (XSS) vulnerabilities where a browser might execute a file as HTML/JavaScript even if the server served it as an image or text.\n\nA header that is present but whose first value is not `nosniff` (matched case-insensitively, per the Fetch standard's determine-nosniff algorithm) is also flagged: it does not enable the protection.\n\nA response writing the field on more than one line is flagged too, whether or not the lines agree. Fetch \u{a7}3.6 defines the value as the single literal `nosniff` and gives it no comma-separated-list alternative, so RFC 9110 \u{a7}5.3's exception does not reach it; the splitting in *determine-nosniff* is a recipient recovering a first member from a value it should not have been sent, which is a recipient's rule and not a sender's licence. The repetition is reported in place of the value verdict, as it is for every other singleton field in this catalogue."
+        "This rule checks if responses include the `X-Content-Type-Options: nosniff` header.\n\nThis security header prevents browsers from \"MIME-sniffing\" a response away from the declared `Content-Type`. This reduces exposure to drive-by download attacks and cross-site scripting (XSS) vulnerabilities where a browser might execute a file as HTML/JavaScript even if the server served it as an image or text.\n\nA header that is present but whose first value is not `nosniff` (matched case-insensitively, per the Fetch standard's determine-nosniff algorithm) is also flagged: it does not enable the protection.\n\nA response writing the field on more than one line is flagged too, whether or not the lines agree. Fetch \u{a7}3.6 defines the value as the single literal `nosniff` and gives it no comma-separated-list alternative, so RFC 9110 \u{a7}5.3's exception does not reach it; the splitting in *determine-nosniff* is a recipient recovering a first member from a value it should not have been sent, which is a recipient's rule and not a sender's licence. The repetition is reported in place of the value verdict, as it is for every other singleton field in this catalogue, and the finding says what that verdict would have been: *determine-nosniff* reads only the first value of the list the lines join into, so `sniff` before `nosniff` leaves the protection off."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -229,18 +229,44 @@ impl Rule for XContentTypeOptionsPresent {
                 .get_all("x-content-type-options")
                 .iter()
                 .count();
+            //
+            // What the finding cannot leave out is whether the protection is on,
+            // since that is the one thing the lines decide: determine-nosniff
+            // reads the first value of the list they join into, and nothing
+            // after it, so `sniff` before `nosniff` is a response nothing
+            // protects.
+            // cite(Fetch § 3.6): "If values[0] is an ASCII case-insensitive match for "nosniff", then return true."
             if lines > 1 {
+                let combined = crate::helpers::headers::combined_field_value_as_written(
+                    &resp.headers,
+                    "x-content-type-options",
+                )?;
+                let first = crate::helpers::list::split_commas_respecting_quotes(&combined)
+                    .first()
+                    .copied()
+                    .unwrap_or("");
+                let effect = if first.eq_ignore_ascii_case("nosniff") {
+                    "so the protection is in force and every later line adds nothing: delete it"
+                } else {
+                    "which is not `nosniff`, so the protection is off whatever the later lines \
+                     say: write the one line `X-Content-Type-Options: nosniff`"
+                };
                 return Some(ctx.report_with(
                     &FIELD_LINE_DUPLICATED,
-                    crate::helpers::headers::singleton_field_preamble(
-                        "X-Content-Type-Options",
-                        lines,
-                        &crate::helpers::headers::joined_field_lines_shown(
-                            &resp.headers,
-                            "x-content-type-options",
+                    format!(
+                        "{}. Fetch's determine-nosniff reads only the first value, '{}', {}",
+                        crate::helpers::headers::singleton_field_preamble(
+                            "X-Content-Type-Options",
+                            lines,
+                            &crate::helpers::headers::joined_field_lines_shown(
+                                &resp.headers,
+                                "x-content-type-options",
+                            ),
+                            "`X-Content-Type-Options = \"nosniff\"` (Fetch §3.6) is one literal \
+                             and not a list",
                         ),
-                        "`X-Content-Type-Options = \"nosniff\"` (Fetch §3.6) is one literal \
-                         and not a list",
+                        crate::helpers::shown::shown_in_finding(first),
+                        effect
                     ),
                 ));
             }
@@ -414,6 +440,15 @@ mod tests {
         );
         assert_eq!(found.len(), 1, "one field, one finding: {found:?}");
         assert_eq!(found[0].violation, "field_line_duplicated");
+        // The one finding still says the protection is off: determine-nosniff
+        // reads `sniff` and stops.
+        assert!(
+            found[0]
+                .message
+                .contains("reads only the first value, 'sniff', which is not `nosniff`, so the protection is off"),
+            "{}",
+            found[0].message
+        );
     }
 
     #[rstest]
@@ -452,8 +487,8 @@ mod tests {
     // does not reach it. The first pair is the shape a real origin sends —
     // both lines agreeing, so nothing is lost but the line — and the second is
     // the one that pins which finding wins when they disagree.
-    #[case(200, vec![("content-type", "text/html"), ("x-content-type-options", "nosniff"), ("x-content-type-options", "nosniff")], vec!["text/html"], true, Some("X-Content-Type-Options is written on 2 header lines, which recombine into the one value 'nosniff, nosniff'; the field is a singleton \u{2014} `X-Content-Type-Options = \"nosniff\"` (Fetch \u{a7}3.6) is one literal and not a list \u{2014} so a sender must not generate more than one field line for it (RFC 9110 \u{a7}5.3)"))]
-    #[case(200, vec![("content-type", "text/html"), ("x-content-type-options", "sniff"), ("x-content-type-options", "nosniff")], vec!["text/html"], true, Some("X-Content-Type-Options is written on 2 header lines, which recombine into the one value 'sniff, nosniff'; the field is a singleton \u{2014} `X-Content-Type-Options = \"nosniff\"` (Fetch \u{a7}3.6) is one literal and not a list \u{2014} so a sender must not generate more than one field line for it (RFC 9110 \u{a7}5.3)"))]
+    #[case(200, vec![("content-type", "text/html"), ("x-content-type-options", "nosniff"), ("x-content-type-options", "nosniff")], vec!["text/html"], true, Some("X-Content-Type-Options is written on 2 header lines, which recombine into the one value 'nosniff, nosniff'; the field is a singleton \u{2014} `X-Content-Type-Options = \"nosniff\"` (Fetch \u{a7}3.6) is one literal and not a list \u{2014} so a sender must not generate more than one field line for it (RFC 9110 \u{a7}5.3). Fetch's determine-nosniff reads only the first value, 'nosniff', so the protection is in force and every later line adds nothing: delete it"))]
+    #[case(200, vec![("content-type", "text/html"), ("x-content-type-options", "sniff"), ("x-content-type-options", "nosniff")], vec!["text/html"], true, Some("X-Content-Type-Options is written on 2 header lines, which recombine into the one value 'sniff, nosniff'; the field is a singleton \u{2014} `X-Content-Type-Options = \"nosniff\"` (Fetch \u{a7}3.6) is one literal and not a list \u{2014} so a sender must not generate more than one field line for it (RFC 9110 \u{a7}5.3). Fetch's determine-nosniff reads only the first value, 'sniff', which is not `nosniff`, so the protection is off whatever the later lines say: write the one line `X-Content-Type-Options: nosniff`"))]
     fn check_response_cases(
         #[case] status: u16,
         #[case] header_pairs: Vec<(&str, &str)>,
