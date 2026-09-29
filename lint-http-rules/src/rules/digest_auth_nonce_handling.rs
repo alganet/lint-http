@@ -71,16 +71,20 @@ fn find_last_digest_challenge(
         if resp.status != exchange.status {
             continue;
         }
+        // As written, one `char` per octet. A line `to_str` refused used to be
+        // skipped, and a challenge line may hold an octet above %x7F legally --
+        // `obs-text` in a quoted-string -- so `Basic realm="caf<%xE9>", Digest
+        // realm="x", nonce="abc"` hid its Digest challenge and the credentials
+        // answering it were reported as having none.
         for hv2 in resp.headers.get_all(exchange.challenge.key).iter() {
-            let Ok(val2) = hv2.to_str() else { continue };
-            let (challs, _) = crate::helpers::auth::split_and_group_challenges(val2);
+            let val2 = crate::helpers::headers::field_line_as_written(hv2);
+            let (challs, _) = crate::helpers::auth::split_and_group_challenges(&val2);
             for chall in challs {
-                let mut parts2 = chall.splitn(2, char::is_whitespace);
-                let scheme2 = parts2.next().unwrap_or("");
+                let (scheme2, rest2) = crate::helpers::auth::split_scheme_and_tail(&chall);
                 if !scheme2.eq_ignore_ascii_case("digest") {
                     continue;
                 }
-                let rest2 = parts2.next().unwrap_or("").trim();
+                let rest2 = rest2.unwrap_or("");
                 let (map2, _) = crate::helpers::auth::parse_auth_params(rest2);
                 if nonce.is_none() {
                     if let Some(n) = map2.get("nonce") {
@@ -113,13 +117,12 @@ fn highest_nc_for_nonce(
     let mut highest = 0u64;
     for prev in history.iter() {
         for hv3 in prev.request.headers.get_all(credentials.key).iter() {
-            let Ok(val3) = hv3.to_str() else { continue };
-            let mut parts3 = val3.trim().splitn(2, char::is_whitespace);
-            let scheme3 = parts3.next().unwrap_or("");
+            let val3 = crate::helpers::headers::field_line_as_written(hv3);
+            let (scheme3, rest3) = crate::helpers::auth::split_scheme_and_tail(&val3);
             if !scheme3.eq_ignore_ascii_case("digest") {
                 continue;
             }
-            let rest3 = parts3.next().unwrap_or("").trim();
+            let rest3 = rest3.unwrap_or("");
             let (map3, _) = crate::helpers::auth::parse_auth_params(rest3);
             let Some(prev_nonce) = map3.get("nonce") else {
                 continue;
@@ -228,19 +231,17 @@ impl Rule for DigestAuthNonceHandling {
                     .map(move |hv| (e, hv))
             }) {
                 let shown = exchange.credentials.shown;
-                let s = match hv.to_str() {
-                    Ok(v) => v,
-                    Err(_) => continue, // non-UTF8 header; other rules may catch this
-                };
-                let mut parts = s.trim().splitn(2, char::is_whitespace);
-                let scheme = parts.next().unwrap_or("");
+                // As written: a `username="caf<%xE9>"` is `obs-text` in a
+                // quoted-string and no other rule's finding, and skipping the
+                // line left its nonce, opaque and count unread.
+                let s = crate::helpers::headers::field_line_as_written(hv);
+                let (scheme, rest) = crate::helpers::auth::split_scheme_and_tail(&s);
                 if !scheme.eq_ignore_ascii_case("digest") {
                     continue;
                 }
-                let rest = parts.next().unwrap_or("").trim();
-                if rest.is_empty() {
+                let Some(rest) = rest.filter(|r| !r.is_empty()) else {
                     continue;
-                }
+                };
 
                 // A malformed member is `digest_auth_valid`'s finding. The
                 // members that parse are still a nonce, an opaque and a count,
@@ -570,6 +571,75 @@ mod tests {
             .unwrap()
             .message
             .contains("used without a prior Digest WWW-Authenticate challenge"));
+    }
+
+    /// A line holding an octet above %x7F is read, since a quoted-string may
+    /// carry one as `obs-text`. Each of the three lines this rule reads used to
+    /// be skipped when `to_str` refused it.
+    ///
+    /// The challenge: a Digest challenge beside a Basic one whose realm is
+    /// Latin-1 was never seen, and credentials answering its nonce were
+    /// reported as having no challenge before them. The credentials, now and
+    /// earlier: a Latin-1 `username` left the nonce-count unread, so a replay
+    /// drew nothing.
+    #[test]
+    fn a_latin1_octet_in_a_quoted_string_hides_no_line() {
+        use hyper::header::HeaderValue;
+        let config = crate::test_helpers::make_test_config_with_enabled_rules(&[
+            "digest_auth_nonce_handling",
+        ]);
+        let nonce = random_nonce();
+
+        let mut challenge = crate::test_helpers::make_test_transaction_with_response(401, &[]);
+        challenge
+            .response
+            .as_mut()
+            .expect("a response")
+            .headers
+            .insert(
+                "www-authenticate",
+                HeaderValue::from_bytes(
+                    format!(
+                        "Basic realm=\"caf\u{e9}\", {}",
+                        make_challenge(&nonce, None, None)
+                    )
+                    .chars()
+                    .map(|c| c as u8)
+                    .collect::<Vec<u8>>()
+                    .as_slice(),
+                )
+                .expect("obs-text is a field value"),
+            );
+        let history =
+            crate::transaction_history::TransactionHistory::from_transactions(vec![challenge]);
+        let answer = tx_req_with_auth(&make_auth(&nonce, Some("00000001"), None));
+        let v = crate::test_helpers::run_rule(&DigestAuthNonceHandling, &answer, &history, &config);
+        assert!(v.is_none(), "{v:?}");
+
+        let latin1_auth = |nc: &str| {
+            let mut tx = crate::test_helpers::make_test_transaction();
+            let value =
+                make_auth(&nonce, Some(nc), None).replace("username=U", "username=\"caf\u{e9}\"");
+            tx.request.headers.insert(
+                "authorization",
+                HeaderValue::from_bytes(&value.chars().map(|c| c as u8).collect::<Vec<u8>>())
+                    .expect("obs-text is a field value"),
+            );
+            tx
+        };
+        let offered = tx_resp_with_challenge(&make_challenge(&nonce, None, None));
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
+            latin1_auth("00000001"),
+            offered,
+        ]);
+        let v = crate::test_helpers::run_rule(
+            &DigestAuthNonceHandling,
+            &latin1_auth("00000001"),
+            &history,
+            &config,
+        )
+        .expect("a replayed count");
+        assert_eq!(v.violation, "digest_credentials_nc_invalid");
     }
 
     #[test]
