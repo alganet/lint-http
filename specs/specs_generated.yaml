@@ -321,17 +321,77 @@ sources:
     snippet: The `X-Frame-Options` HTTP response header is a way of controlling whether and how a Document may be loaded inside of a child navigable.
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 115
+      line: 42
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 540
+      line: 476
   - label: content_security_policy_and_frame_options_consistent (2)
     section: § 7.7
     snippet: X-Frame-Options = "DENY" / "SAMEORIGIN"
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 559
+      line: 518
     - file: lint-http-rules/src/violations/x_frame_options.rs
-      line: 60
+      line: 68
+  - label: lint-http-rules/src/helpers/framing.rs
+    section: § 7.7
+    snippet: For each value of rawXFrameOptions, append value, converted to ASCII lowercase, to xFrameOptions.
+    cited_by:
+    - file: lint-http-rules/src/helpers/framing.rs
+      line: 26
+    - file: lint-http-rules/src/violations/x_frame_options.rs
+      line: 69
+  - label: lint-http-rules/src/helpers/framing.rs (2)
+    section: § 7.7
+    snippet: If policy's directive set contains a frame-ancestors directive, then return true.
+    cited_by:
+    - file: lint-http-rules/src/helpers/framing.rs
+      line: 28
+    - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
+      line: 222
+  - label: lint-http-rules/src/helpers/framing.rs (3)
+    section: § 7.7
+    snippet: If xFrameOptions's size is greater than 1, and xFrameOptions contains any of "deny", "allowall", or "sameorigin", then return false.
+    cited_by:
+    - file: lint-http-rules/src/helpers/framing.rs
+      line: 87
+    - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
+      line: 224
+    - file: lint-http-rules/src/violations/x_frame_options.rs
+      line: 70
+  - label: lint-http-rules/src/helpers/framing.rs (4)
+    section: § 7.7
+    snippet: If xFrameOptions's size is greater than 1, then return true.
+    cited_by:
+    - file: lint-http-rules/src/helpers/framing.rs
+      line: 88
+  - label: lint-http-rules/src/helpers/framing.rs (5)
+    section: § 7.7
+    snippet: If xFrameOptions[0] is "deny", then return false.
+    cited_by:
+    - file: lint-http-rules/src/helpers/framing.rs
+      line: 89
+  - label: lint-http-rules/src/helpers/framing.rs (6)
+    section: § 7.7
+    snippet: Let rawXFrameOptions be the result of getting, decoding, and splitting `X-Frame-Options` from response's header list.
+    cited_by:
+    - file: lint-http-rules/src/helpers/framing.rs
+      line: 25
+  - label: lint-http-rules/src/helpers/framing.rs (7)
+    section: § 7.7
+    snippet: The same results are obtained whether the values are delivered in a single header whose value is comma-delimited, or in multiple headers.
+    cited_by:
+    - file: lint-http-rules/src/helpers/framing.rs
+      line: 27
+    - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
+      line: 487
+  - label: lint-http-rules/src/helpers/framing.rs (8)
+    section: § 7.7
+    snippet: These are treated as if the header were omitted entirely.
+    cited_by:
+    - file: lint-http-rules/src/helpers/framing.rs
+      line: 90
+    - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
+      line: 226
   - label: refresh_header_syntax
     section: § 7.8
     snippet: It takes the same value and works largely the same.
@@ -348,28 +408,28 @@ sources:
       line: 301
   - label: x_frame_options
     section: § 7.7
-    snippet: For each value of rawXFrameOptions, append value, converted to ASCII lowercase, to xFrameOptions.
-    cited_by:
-    - file: lint-http-rules/src/violations/x_frame_options.rs
-      line: 61
-  - label: x_frame_options (2)
-    section: § 7.7
     snippet: In particular, HTTP Header Field X-Frame-Options specified an `ALLOW-FROM` variant of the header, but that is not to be implemented.
     cited_by:
     - file: lint-http-rules/src/violations/x_frame_options.rs
-      line: 92
+      line: 101
   - label: x_frame_options_value_valid
     section: § 7.7
     snippet: HTTP response header is a way of controlling whether and how a Document may be loaded inside of a child navigable
     cited_by:
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 110
+      line: 115
   - label: x_frame_options_value_valid (2)
     section: § 7.7
     snippet: It was originally defined in HTTP Header Field X-Frame-Options, but the definition and processing model here supersedes that document.
     cited_by:
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 109
+      line: 114
+  - label: x_frame_options_value_valid (3)
+    section: § 7.7
+    snippet: This means it contains multiple invalid values, which we treat the same way as if the header was omitted entirely.
+    cited_by:
+    - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
+      line: 225
 - label: HTML Semantics
   url: https://html.spec.whatwg.org/multipage/semantics.html
   type: text/html
@@ -639,165 +699,139 @@ sources:
     - file: lint-http-rules/src/violations/content_security_policy.rs
       line: 365
   - label: content_security_policy_and_frame_options_consistent
-    section: § 2.2
-    snippet: a comma-delimited series of serialized CSPs
-    cited_by:
-    - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 71
-    - file: lint-http-rules/src/rules/content_security_policy_report_to_named.rs
-      line: 136
-    - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 408
-  - label: content_security_policy_and_frame_options_consistent (2)
-    section: § 2.2.1
-    snippet: directive set contains a directive whose name is directive name
-    cited_by:
-    - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 72
-    - file: lint-http-rules/src/rules/content_security_policy_report_to_named.rs
-      line: 169
-  - label: content_security_policy_and_frame_options_consistent (3)
-    section: § 6.4.2
-    snippet: The frame-ancestors directive restricts the URLs which can embed the resource using frame, iframe, object, or embed.
-    cited_by:
-    - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 59
-    - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 539
-    - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 316
-  - label: content_security_policy_and_frame_options_consistent (4)
     section: § 6.4.2.1
     snippet: If § 6.7.2.7 Does url match source list in origin with redirect count? returns Does Not Match when executed upon origin, this directive’s value, self-origin, and 0, return "Blocked".
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 169
-  - label: content_security_policy_and_frame_options_consistent (5)
+      line: 105
+  - label: content_security_policy_and_frame_options_consistent (2)
     section: § 6.4.2.1
     snippet: Let origin be the result of executing the URL parser on the ASCII serialization of document’s origin.
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 168
-  - label: content_security_policy_and_frame_options_consistent (6)
+      line: 104
+  - label: content_security_policy_and_frame_options_consistent (3)
     section: § 6.4.2.2
     snippet: In order to allow backwards-compatible deployment, the frame-ancestors directive overrides the ``X-Frame-Options`` header.
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 560
-  - label: content_security_policy_and_frame_options_consistent (7)
+      line: 519
+    - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
+      line: 223
+  - label: content_security_policy_and_frame_options_consistent (4)
     section: § 6.4.2.2
     snippet: the frame-ancestors directive overrides the ``X-Frame-Options`` header.
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 538
-  - label: content_security_policy_and_frame_options_consistent (8)
+      line: 474
+  - label: content_security_policy_and_frame_options_consistent (5)
     section: § 6.7.2.10
     snippet: If host is not a domain, return "Does Not Match".
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 392
-  - label: content_security_policy_and_frame_options_consistent (9)
+      line: 328
+  - label: content_security_policy_and_frame_options_consistent (6)
     section: § 6.7.2.10
     snippet: Let remaining be pattern with the leading U+002A (*) removed and ASCII lowercased.
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 393
-  - label: content_security_policy_and_frame_options_consistent (10)
+      line: 329
+  - label: content_security_policy_and_frame_options_consistent (7)
     section: § 6.7.2.11
     snippet: If input is equal to "*", return "Matches".
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 412
-  - label: content_security_policy_and_frame_options_consistent (11)
+      line: 348
+  - label: content_security_policy_and_frame_options_consistent (8)
     section: § 6.7.2.11
     snippet: If normalizedInput equals defaultPort, return "Matches".
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 414
-  - label: content_security_policy_and_frame_options_consistent (12)
+      line: 350
+  - label: content_security_policy_and_frame_options_consistent (9)
     section: § 6.7.2.11
     snippet: If normalizedInput equals url’s port, return "Matches".
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 413
-  - label: content_security_policy_and_frame_options_consistent (13)
+      line: 349
+  - label: content_security_policy_and_frame_options_consistent (10)
     section: § 6.7.2.12
     snippet: If path A is the empty string, return "Matches".
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 432
-  - label: content_security_policy_and_frame_options_consistent (14)
+      line: 368
+  - label: content_security_policy_and_frame_options_consistent (11)
     section: § 6.7.2.12
     snippet: If path list A has more items than path list B, return "Does Not Match".
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 434
-  - label: content_security_policy_and_frame_options_consistent (15)
+      line: 370
+  - label: content_security_policy_and_frame_options_consistent (12)
     section: § 6.7.2.12
     snippet: Let exact match be false if the final character of path A is the U+002F SOLIDUS character (/), and true otherwise.
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 433
-  - label: content_security_policy_and_frame_options_consistent (16)
+      line: 369
+  - label: content_security_policy_and_frame_options_consistent (13)
     section: § 6.7.2.8
     snippet: If expression does not have a scheme-part, and origin’s scheme does not scheme-part match url’s scheme, return "Does Not Match".
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 330
-  - label: content_security_policy_and_frame_options_consistent (17)
+      line: 266
+  - label: content_security_policy_and_frame_options_consistent (14)
     section: § 6.7.2.8
     snippet: If expression has a scheme-part, and it does not scheme-part match url’s scheme, return "Does Not Match".
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 328
-  - label: content_security_policy_and_frame_options_consistent (18)
+      line: 264
+  - label: content_security_policy_and_frame_options_consistent (15)
     section: § 6.7.2.8
     snippet: 'If expression is the string "*", return "Matches" if one or more of the following conditions is met:'
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 327
-  - label: content_security_policy_and_frame_options_consistent (19)
+      line: 263
+  - label: content_security_policy_and_frame_options_consistent (16)
     section: § 6.7.2.8
     snippet: If expression matches the scheme-source grammar, return "Matches".
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 329
-  - label: content_security_policy_and_frame_options_consistent (20)
+      line: 265
+  - label: content_security_policy_and_frame_options_consistent (17)
     section: § 6.7.2.8
     snippet: If expression’s host-part does not host-part match url’s host, return "Does Not Match".
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 331
-  - label: content_security_policy_and_frame_options_consistent (21)
+      line: 267
+  - label: content_security_policy_and_frame_options_consistent (18)
     section: § 6.7.2.8
     snippet: If port-part does not port-part match url, return "Does Not Match".
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 332
-  - label: content_security_policy_and_frame_options_consistent (22)
+      line: 268
+  - label: content_security_policy_and_frame_options_consistent (19)
     section: § 6.7.2.8
     snippet: origin and url’s origin are same origin
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 304
-  - label: content_security_policy_and_frame_options_consistent (23)
+      line: 240
+  - label: content_security_policy_and_frame_options_consistent (20)
     section: § 6.7.2.8
     snippet: 'origin’s host is the same as url’s host, origin’s port and url’s port are either the same or the default ports for their respective schemes, and one or more of the following conditions is met:'
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 305
-  - label: content_security_policy_and_frame_options_consistent (24)
+      line: 241
+  - label: content_security_policy_and_frame_options_consistent (21)
     section: § 6.7.2.8
     snippet: origin’s scheme is "http" and url’s scheme is "http" or "ws"
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 306
-  - label: content_security_policy_and_frame_options_consistent (25)
+      line: 242
+  - label: content_security_policy_and_frame_options_consistent (22)
     section: § 6.7.2.9
     snippet: A is an ASCII case-insensitive match for "http", and B is an ASCII case-insensitive match for "https".
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 382
+      line: 318
   - label: content_security_policy_report_to_named
     section: § 2.2.1
     snippet: Directive names are case-insensitive
@@ -852,6 +886,34 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
       line: 393
+  - label: lint-http-rules/src/helpers/framing.rs
+    section: § 2.2
+    snippet: a comma-delimited series of serialized CSPs
+    cited_by:
+    - file: lint-http-rules/src/helpers/framing.rs
+      line: 139
+    - file: lint-http-rules/src/rules/content_security_policy_report_to_named.rs
+      line: 136
+    - file: lint-http-rules/src/rules/content_security_policy_valid.rs
+      line: 408
+  - label: lint-http-rules/src/helpers/framing.rs (2)
+    section: § 2.2.1
+    snippet: directive set contains a directive whose name is directive name
+    cited_by:
+    - file: lint-http-rules/src/helpers/framing.rs
+      line: 140
+    - file: lint-http-rules/src/rules/content_security_policy_report_to_named.rs
+      line: 169
+  - label: lint-http-rules/src/helpers/framing.rs (3)
+    section: § 6.4.2
+    snippet: The frame-ancestors directive restricts the URLs which can embed the resource using frame, iframe, object, or embed.
+    cited_by:
+    - file: lint-http-rules/src/helpers/framing.rs
+      line: 127
+    - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
+      line: 475
+    - file: lint-http-rules/src/violations/content_security_policy.rs
+      line: 316
 - label: Clear-Site-Data
   url: https://www.w3.org/TR/clear-site-data/
   type: text/html
@@ -9646,7 +9708,7 @@ sources:
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
       line: 226
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 122
+      line: 127
     - file: lint-http-rules/src/rules/x_xss_protection_value_valid.rs
       line: 131
     - file: lint-http-rules/src/violations/field.rs

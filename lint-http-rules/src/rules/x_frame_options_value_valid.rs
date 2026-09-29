@@ -43,7 +43,7 @@ impl RuleMeta for XFrameOptionsValueValid {
     }
 
     fn description(&self) -> &'static str {
-        "The `X-Frame-Options` response header protects content from being embedded in frames by other origins. This rule validates that the header, when present, uses one of the two values in the HTML Standard's conformance ABNF: `DENY` or `SAMEORIGIN` (matched case-insensitively). The `ALLOW-FROM` variant from RFC 7034 is flagged: the HTML Standard supersedes that document, browsers do not implement it, and a resource relying on it is unprotected — use the CSP `frame-ancestors` directive instead. Multiple header occurrences are also rejected."
+        "The `X-Frame-Options` response header protects content from being embedded in frames by other origins. This rule validates that the header, when present, uses one of the two values in the HTML Standard's conformance ABNF: `DENY` or `SAMEORIGIN` (matched case-insensitively). The `ALLOW-FROM` variant from RFC 7034 is flagged: the HTML Standard supersedes that document, browsers do not implement it, and a resource relying on it is unprotected — use the CSP `frame-ancestors` directive instead. Multiple header occurrences are also rejected.\n\n**Every finding says what a browser applies**, because HTML's processing model answers for any value, not only a conforming one. It reads several lines as the one comma-separated list they join into, and folds the list into a set of distinct values: more than one naming `DENY`, `SAMEORIGIN` or `ALLOWALL` refuses every frame, more than one naming none of them is treated as an absent field, and a lone unrecognised value is too. So `DENY` and `SAMEORIGIN` on two lines leave the resource unframeable from any origin, which is `DENY`'s policy, and two `SAMEORIGIN` lines are one `SAMEORIGIN`. Where an enforced Content-Security-Policy `frame-ancestors` directive sits beside the field, the model returns before it reads the field at all, and the finding says that instead: the field then speaks only to a user agent that predates the directive."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -78,8 +78,13 @@ impl RuleMeta for XFrameOptionsValueValid {
             },
             Example {
                 compliance: Compliance::NonCompliant,
-                label: None,
+                label: Some("— a list, which a browser reads as refusing every frame"),
                 snippet: "HTTP/1.1 200 OK\nX-Frame-Options: DENY, SAMEORIGIN\n\n...response body...",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— the same list on two lines, and the same policy"),
+                snippet: "HTTP/1.1 200 OK\nX-Frame-Options: DENY\nX-Frame-Options: SAMEORIGIN\n\n...response body...",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -120,14 +125,17 @@ impl Rule for XFrameOptionsValueValid {
             // The value ABNF is a single token, not a list, so a sender may not repeat
             // the field.
             // cite(RFC 9110 § 5.3): "a sender MUST NOT generate multiple field lines with the same name in a message (whether in the headers or trailers) or append a field line when a field line of the same name already exists in the message, unless that field's definition allows multiple field line values to be recombined as a comma-separated list"
+            //
+            // What the lines leave in force is not a matter of reading them
+            // against each other: HTML's model reads them as the one list their
+            // join spells, and says what that list does.
+            let read = crate::helpers::framing::frame_options(headers)?;
+            let overridden = crate::helpers::framing::FrameAncestors::of(headers).is_some();
             if count > 1 {
                 return Some(ctx.report_with(
                     &FIELD_LINE_DUPLICATED,
                     format!(
-                        "{}. Read the two values above against each other: where \
-                         they differ, the framing policy in force is one neither \
-                         line states, and where they agree the field is a line \
-                         written twice",
+                        "{}. {}",
                         crate::helpers::headers::singleton_field_preamble(
                             "X-Frame-Options",
                             count,
@@ -136,7 +144,8 @@ impl Rule for XFrameOptionsValueValid {
                                 "x-frame-options",
                             ),
                             "the value is a single keyword and not a comma-separated list",
-                        )
+                        ),
+                        what_a_user_agent_applies(&read, true, overridden)
                     ),
                 ));
             }
@@ -173,8 +182,10 @@ impl Rule for XFrameOptionsValueValid {
                     &X_FRAME_OPTIONS_ALLOW_FROM_OBSOLETE,
                     format!(
                         "X-Frame-Options: ALLOW-FROM is obsolete and not implemented by browsers \
-                         (use the Content-Security-Policy frame-ancestors directive instead): '{}'",
-                        crate::helpers::shown::shown_in_finding(val)
+                         (use the Content-Security-Policy frame-ancestors directive instead): '{}', \
+                         {}",
+                        crate::helpers::shown::shown_in_finding(val),
+                        what_a_user_agent_applies(&read, false, overridden)
                     ),
                 ));
             }
@@ -182,13 +193,93 @@ impl Rule for XFrameOptionsValueValid {
             Some(ctx.report_with(
                 &X_FRAME_OPTIONS_INVALID,
                 format!(
-                    "X-Frame-Options contains unsupported value: '{}'",
-                    crate::helpers::shown::shown_in_finding(val)
+                    "X-Frame-Options contains unsupported value: '{}', {}",
+                    crate::helpers::shown::shown_in_finding(val),
+                    what_a_user_agent_applies(&read, false, overridden)
                 ),
             ))
         };
         Vec::from_iter(finding())
     }
+}
+
+/// What a user agent does with the field as it arrived, for a finding to say
+/// in place of leaving the operator to work it out.
+///
+/// **The model decides it, and the lines do not have to agree for there to be
+/// an answer.** A list of more than one distinct value naming `DENY`,
+/// `SAMEORIGIN` or `ALLOWALL` refuses every frame — which is `DENY`'s policy
+/// where `DENY` is one of the values, and nobody's where it is not — and one
+/// naming none of them is the field left out. `repeated` says whether the
+/// sender wrote several lines, which the clause opens by naming, or one value,
+/// which the finding has just quoted and the clause continues.
+///
+/// **And where an enforced `frame-ancestors` sits beside it, the model reads
+/// none of this.** It returns before it gets the field, so what the values
+/// would have done is true of no browser that follows it; `overridden` says
+/// so, and the clause says what decides instead. CSP3 keeps the field for the
+/// user agent that predates the directive, which is the only reader left.
+// cite(HTML Speculative Loading § 7.7): "If policy's directive set contains a frame-ancestors directive, then return true."
+// cite(CSP3 § 6.4.2.2): "In order to allow backwards-compatible deployment, the frame-ancestors directive overrides the ``X-Frame-Options`` header."
+// cite(HTML Speculative Loading § 7.7): "If xFrameOptions's size is greater than 1, and xFrameOptions contains any of "deny", "allowall", or "sameorigin", then return false."
+// cite(HTML Speculative Loading § 7.7): "This means it contains multiple invalid values, which we treat the same way as if the header was omitted entirely."
+// cite(HTML Speculative Loading § 7.7): "These are treated as if the header were omitted entirely."
+fn what_a_user_agent_applies(
+    read: &crate::helpers::framing::FrameOptions,
+    repeated: bool,
+    overridden: bool,
+) -> String {
+    use crate::helpers::framing::Framing;
+    if overridden {
+        let (subject, beside) = if repeated {
+            ("HTML's processing model reads none of the lines", "them")
+        } else {
+            ("which HTML's processing model does not read", "it")
+        };
+        return format!(
+            "{subject}: an enforced Content-Security-Policy frame-ancestors directive beside \
+             {beside} decides the framing instead, and this field speaks only to a user agent \
+             that predates that directive"
+        );
+    }
+    const LEFT_OUT: &str =
+        "treats as if the field were left out, so any origin may embed this response";
+    let n = read.values.len();
+    let opening = match (repeated, read.is_list()) {
+        (true, false) => "Every line writes the same value, ".to_string(),
+        (true, true) => format!("The lines join into one list of {n} distinct values, "),
+        (false, false) => String::new(),
+        (false, true) => format!("a list of {n} distinct values, "),
+    };
+    let only = crate::helpers::shown::shown_in_finding(
+        read.values.first().map(String::as_str).unwrap_or(""),
+    );
+    let rest = match (read.is_list(), read.framing) {
+        (false, Framing::Unrestricted) => format!(
+            "which HTML's processing model reads as '{only}' alone, neither DENY nor \
+             SAMEORIGIN, and {LEFT_OUT}"
+        ),
+        (false, _) => {
+            format!(
+                "which HTML's processing model reads as '{only}' alone and applies: write it once"
+            )
+        }
+        (true, Framing::Unrestricted) => format!(
+            "which HTML's processing model, finding none of DENY, SAMEORIGIN or ALLOWALL among \
+             them, {LEFT_OUT}"
+        ),
+        (true, _) => format!(
+            "which HTML's processing model reads as refusing embedding from every origin, as it \
+             does any list of more than one value naming DENY, SAMEORIGIN or ALLOWALL: {}. Write \
+             the one value meant, once",
+            if read.names_deny() {
+                "that is the policy DENY states on its own, whatever the other values permit"
+            } else {
+                "a policy none of the values states"
+            }
+        ),
+    };
+    format!("{opening}{rest}")
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -254,6 +345,12 @@ mod tests {
     /// The retired variant and the value that was never one report two ids at
     /// one rank, which is the pair's whole argument: the resource is equally
     /// embeddable either way, and only the repair differs.
+    ///
+    /// A list on one line reports the unsupported-value id too, at the same
+    /// rank, and is *not* embeddable: HTML reads `DENY, SAMEORIGIN` as refusing
+    /// every frame. The rank is the grammar's, which admits neither; what the
+    /// value does is the sentence's, and
+    /// `each_sentence_says_what_a_browser_applies` holds that.
     #[rstest]
     #[case(
         "ALLOW-FROM https://example.com",
@@ -364,13 +461,16 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
-        // Both values, because DENY beside SAMEORIGIN is the case worth
-        // seeing: neither line is the policy, and a report that said only
-        // "written twice" left the operator to go and look.
+        // Both values, and what a browser makes of them: HTML reads the two
+        // lines as one list, and a list naming DENY refuses every frame, as
+        // DENY on its own does. This comment used to say that neither line was
+        // the policy, and the sentence said so on every such response.
         let msg = v.expect("must be reported").message;
         assert!(
             msg.contains("X-Frame-Options is written on 2 header lines")
-                && msg.contains("'DENY, SAMEORIGIN'"),
+                && msg.contains("'DENY, SAMEORIGIN'")
+                && msg.contains("refusing embedding from every origin")
+                && msg.contains("the policy DENY states on its own"),
             "{msg}"
         );
     }
@@ -405,8 +505,93 @@ mod tests {
         );
         assert_eq!(
             v.expect("a finding").message,
-            "X-Frame-Options contains unsupported value: 'ÿ'"
+            "X-Frame-Options contains unsupported value: 'ÿ', which HTML's processing model \
+             reads as 'ÿ' alone, neither DENY nor SAMEORIGIN, and treats as if the field were \
+             left out, so any origin may embed this response"
         );
+    }
+
+    /// One row per answer HTML's model gives, on one line and on several: the
+    /// sentence names the policy a browser applies, and never leaves the
+    /// operator to read the values against each other.
+    #[rstest]
+    #[case(&["DENY", "SAMEORIGIN"], "field_line_duplicated", "the policy DENY states on its own")]
+    #[case(&["SAMEORIGIN", "ALLOWALL"], "field_line_duplicated", "a policy none of the values states")]
+    #[case(&["INVALID", "OTHER"], "field_line_duplicated", "any origin may embed this response")]
+    #[case(&["SAMEORIGIN", "sameorigin"], "field_line_duplicated", "reads as 'SAMEORIGIN' alone and applies")]
+    #[case(&["ALLOWALL", "ALLOWALL"], "field_line_duplicated", "any origin may embed this response")]
+    #[case(&["DENY, SAMEORIGIN"], "x_frame_options_invalid", "the policy DENY states on its own")]
+    #[case(&["SAMEORIGIN,"], "x_frame_options_invalid", "a policy none of the values states")]
+    #[case(&["SAMEORIGIN, SAMEORIGIN"], "x_frame_options_invalid", "reads as 'SAMEORIGIN' alone and applies")]
+    #[case(&["ALLOWALL"], "x_frame_options_invalid", "any origin may embed this response")]
+    #[case(&["ALLOW-FROM https://a"], "x_frame_options_allow_from_obsolete", "any origin may embed this response")]
+    #[case(&["ALLOW-FROM https://a, SAMEORIGIN"], "x_frame_options_allow_from_obsolete", "refusing embedding from every origin")]
+    fn each_sentence_says_what_a_browser_applies(
+        #[case] lines: &[&str],
+        #[case] id: &str,
+        #[case] says: &str,
+    ) {
+        use hyper::header::HeaderValue;
+
+        let rule = XFrameOptionsValueValid;
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        let headers = &mut tx.response.as_mut().expect("a response").headers;
+        for line in lines {
+            headers.append(
+                "x-frame-options",
+                HeaderValue::from_str(line).expect("a line"),
+            );
+        }
+        let found = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        )
+        .expect("a finding");
+        assert_eq!(found.violation, id, "{lines:?}");
+        assert!(found.message.contains(says), "{lines:?}: {}", found.message);
+    }
+
+    /// An enforced `frame-ancestors` has HTML's model return before it reads
+    /// the field, so no sentence may say what the values do. Two agreeing
+    /// `SAMEORIGIN` lines beside `'self'` were told they "apply", in a
+    /// response where nothing reads them; a report-only policy decides
+    /// nothing and leaves the reading standing.
+    #[rstest]
+    #[case("content-security-policy", &["SAMEORIGIN", "SAMEORIGIN"], "reads none of the lines")]
+    #[case("content-security-policy", &["DENY", "SAMEORIGIN"], "reads none of the lines")]
+    #[case("content-security-policy", &["ALLOWALL"], "which HTML's processing model does not read")]
+    #[case("content-security-policy-report-only", &["SAMEORIGIN", "SAMEORIGIN"], "alone and applies")]
+    fn a_frame_ancestors_beside_it_is_what_decides(
+        #[case] policy_field: &str,
+        #[case] lines: &[&str],
+        #[case] says: &str,
+    ) {
+        use hyper::header::HeaderValue;
+
+        let rule = XFrameOptionsValueValid;
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        let headers = &mut tx.response.as_mut().expect("a response").headers;
+        *headers = crate::test_helpers::make_headers_from_pairs(&[(
+            policy_field,
+            "default-src 'self'; frame-ancestors 'self'",
+        )]);
+        for line in lines {
+            headers.append(
+                "x-frame-options",
+                HeaderValue::from_str(line).expect("a line"),
+            );
+        }
+        let message = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        )
+        .expect("a finding")
+        .message;
+        assert!(message.contains(says), "{lines:?}: {message}");
     }
 
     #[test]

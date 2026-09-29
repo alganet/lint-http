@@ -96,6 +96,7 @@ pub mod cookie;
 pub mod domain;
 pub mod field_placement;
 pub mod forwarded_node;
+pub mod framing;
 pub mod headers;
 pub mod ipv6;
 pub mod language;

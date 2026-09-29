@@ -14,6 +14,8 @@ A `DENY` beside a policy that names any origin other than `'self'` is not report
 
 **An `ALLOW-FROM` origin is matched the way CSP matches it**, not compared as text: a user agent parses the ancestor's origin into a URL and asks whether any source expression matches it (CSP3 §6.4.2.1, §6.7.2.8). So a wildcard host (`https://*.example.com`), a source with no scheme, a scheme alone (`https:`), `*`, a default port written out on either side, and a `'self'` whose `http` origin the `https` origin upgrades are all agreement, while a source carrying a path never matches an origin, whose path is `/`. `'self'` is the request target's origin; where the target does not state its scheme, a disagreement is reported only if it holds under both `http` and `https`.
 
+**`X-Frame-Options` is read as a browser reads it**, as one comma-separated list however many lines carry it (HTML §7.7). A list of more than one distinct value naming `DENY`, `SAMEORIGIN` or `ALLOWALL` refuses every frame, and is compared as `DENY` is; lines that agree are the one value they write; a list naming none of them is treated as an absent field and compared with nothing. That the field was repeated, or listed on one line, is `x_frame_options_value_valid`'s finding.
+
 Note: this check considers only enforceable header-delivered CSP policies (`Content-Security-Policy`); `Content-Security-Policy-Report-Only` is ignored because it does not itself change framing enforcement.
 
 ## Violations

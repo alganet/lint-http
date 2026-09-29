@@ -52,13 +52,22 @@ defects! {
     /// `SAMEORIGIN` does and reporting it would report a spelling nothing reads.
     ///
     /// `error`, from the production, which generates two values and no others.
-    /// A server that wrote this field meant to refuse being framed, and a value
-    /// the algorithm does not recognise leaves the resource embeddable by
+    /// A server that wrote this field meant to refuse being framed, and a lone
+    /// value the algorithm does not recognise leaves the resource embeddable by
     /// anyone — the deployment believes it has a protection it does not
     /// have.
     ///
+    /// **A list is outside the production too, and the level does not rest on
+    /// what it does.** The model splits the value before it compares, so
+    /// `DENY, SAMEORIGIN` is two values, and more than one naming `DENY`,
+    /// `SAMEORIGIN` or `ALLOWALL` refuses every frame: a policy stricter than
+    /// the sender may have meant, where the lone unrecognised value is none at
+    /// all. Both are values the grammar does not generate, and each finding
+    /// says which of the two the browser applies.
+    ///
     // cite(HTML Speculative Loading § 7.7): "X-Frame-Options = "DENY" / "SAMEORIGIN""
     // cite(HTML Speculative Loading § 7.7): "For each value of rawXFrameOptions, append value, converted to ASCII lowercase, to xFrameOptions."
+    // cite(HTML Speculative Loading § 7.7): "If xFrameOptions's size is greater than 1, and xFrameOptions contains any of "deny", "allowall", or "sameorigin", then return false."
     X_FRAME_OPTIONS_INVALID = {
         id: "x_frame_options_invalid",
         title: "X-Frame-Options carries neither DENY nor SAMEORIGIN",

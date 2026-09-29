@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
+use crate::helpers::framing::FrameAncestors;
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::content_security_policy::{
@@ -36,80 +37,6 @@ const MDN_X_FRAME_OPTIONS: crate::rules::SpecRef = crate::rules::SpecRef {
     url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Frame-Options",
     note: "`X-Frame-Options` — legacy header with values `DENY`, `SAMEORIGIN`, and the obsolete `ALLOW-FROM`. Note: `ALLOW-FROM` is deprecated and not supported by most modern browsers — prefer using CSP's `frame-ancestors` for origin-specific framing policies",
 };
-
-/// What a `frame-ancestors` directive permits, across every enforced policy in
-/// the response.
-#[derive(Default)]
-struct FrameAncestors {
-    /// `'none'` was listed: nothing may frame the resource.
-    none: bool,
-    /// `'self'` was listed: the resource's own origin may frame it.
-    own_origin: bool,
-    /// Every other source expression listed, as written: a host-source or a
-    /// scheme-source, matched by [`source_matches`].
-    origins: Vec<String>,
-}
-
-impl FrameAncestors {
-    /// Read the directive from the response, or `None` where no enforced policy
-    /// names it.
-    ///
-    /// Report-only policies are not read: they change no framing decision, so a
-    /// disagreement with one is not a disagreement about what happens.
-    // cite(CSP3 § 6.4.2): "The frame-ancestors directive restricts the URLs which can embed the resource using frame, iframe, object, or embed."
-    fn of(headers: &hyper::HeaderMap) -> Option<Self> {
-        let mut policy = Self::default();
-        let mut named = false;
-
-        // Policies before directives, and one directive per policy. A line is
-        // a comma-delimited series of policies -- two lines a recipient joined
-        // with a comma are one -- so a `;` split alone read the `'none'` of a
-        // second policy's `default-src` as a frame-ancestors source. Within a
-        // policy only the first `frame-ancestors` is kept: a user agent skips a
-        // directive whose name the policy already holds.
-        //
-        // cite(CSP3 § 2.2): "a comma-delimited series of serialized CSPs"
-        // cite(CSP3 § 2.2.1): "directive set contains a directive whose name is directive name"
-        for directive in crate::helpers::headers::field_lines(headers, "content-security-policy")
-            .flat_map(crate::helpers::list::list_members)
-            .filter_map(|policy| {
-                crate::helpers::list::parse_semicolon_list(policy).find(|directive| {
-                    directive
-                        .split_ascii_whitespace()
-                        .next()
-                        .is_some_and(|name| name.eq_ignore_ascii_case("frame-ancestors"))
-                })
-            })
-        {
-            let mut parts = directive.split_ascii_whitespace();
-            parts.next();
-            // The directive is named even when it lists nothing, and a
-            // `frame-ancestors` with no source expression permits no framing at
-            // all — which is a finding for the rule that owns the grammar, not a
-            // reason to read the header as absent here.
-            named = true;
-
-            for member in parts {
-                // Keyword sources are written in single quotes; a serialized
-                // origin is not. An unbalanced quote is left as written, since
-                // it matches no keyword either way.
-                let source = member
-                    .strip_prefix('\'')
-                    .and_then(|rest| rest.strip_suffix('\''))
-                    .unwrap_or(member);
-                if source.eq_ignore_ascii_case("none") {
-                    policy.none = true;
-                } else if source.eq_ignore_ascii_case("self") {
-                    policy.own_origin = true;
-                } else {
-                    policy.origins.push(source.to_string());
-                }
-            }
-        }
-
-        named.then_some(policy)
-    }
-}
 
 /// The framing policy an `X-Frame-Options` field value states.
 // cite(HTML Speculative Loading § 7.7): "The `X-Frame-Options` HTTP response header is a way of controlling whether and how a Document may be loaded inside of a child navigable."
@@ -149,6 +76,15 @@ impl<'a> FrameOptions<'a> {
 }
 
 impl ContentSecurityPolicyAndFrameOptionsConsistent {
+    /// Whether an `X-Frame-Options` that refuses every frame contradicts the
+    /// policy: only where the policy is `'self'` alone, the one policy
+    /// `SAMEORIGIN` states. A policy naming another origin has no
+    /// `X-Frame-Options` that states it, and a refusal is the fallback that
+    /// permits nothing it forbids.
+    fn refusal_contradicts(csp: &FrameAncestors) -> bool {
+        !csp.none && csp.own_origin && csp.origins.is_empty()
+    }
+
     /// Whether the one origin `ALLOW-FROM` permits is an origin the policy
     /// permits too.
     ///
@@ -458,7 +394,7 @@ impl RuleMeta for ContentSecurityPolicyAndFrameOptionsConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Detect contradictory framing directives between `Content-Security-Policy` (the `frame-ancestors` directive) and `X-Frame-Options`. These headers express framing restrictions; when they conflict, they create ambiguity that may cause different user agents to allow or block framing inconsistently.\n\nA `DENY` beside a policy that names any origin other than `'self'` is not reported: no conforming `X-Frame-Options` value states such a policy, and `DENY` is the fallback that permits a user agent predating `frame-ancestors` nothing the policy forbids.\n\n**An `ALLOW-FROM` origin is matched the way CSP matches it**, not compared as text: a user agent parses the ancestor's origin into a URL and asks whether any source expression matches it (CSP3 §6.4.2.1, §6.7.2.8). So a wildcard host (`https://*.example.com`), a source with no scheme, a scheme alone (`https:`), `*`, a default port written out on either side, and a `'self'` whose `http` origin the `https` origin upgrades are all agreement, while a source carrying a path never matches an origin, whose path is `/`. `'self'` is the request target's origin; where the target does not state its scheme, a disagreement is reported only if it holds under both `http` and `https`.\n\nNote: this check considers only enforceable header-delivered CSP policies (`Content-Security-Policy`); `Content-Security-Policy-Report-Only` is ignored because it does not itself change framing enforcement."
+        "Detect contradictory framing directives between `Content-Security-Policy` (the `frame-ancestors` directive) and `X-Frame-Options`. These headers express framing restrictions; when they conflict, they create ambiguity that may cause different user agents to allow or block framing inconsistently.\n\nA `DENY` beside a policy that names any origin other than `'self'` is not reported: no conforming `X-Frame-Options` value states such a policy, and `DENY` is the fallback that permits a user agent predating `frame-ancestors` nothing the policy forbids.\n\n**An `ALLOW-FROM` origin is matched the way CSP matches it**, not compared as text: a user agent parses the ancestor's origin into a URL and asks whether any source expression matches it (CSP3 §6.4.2.1, §6.7.2.8). So a wildcard host (`https://*.example.com`), a source with no scheme, a scheme alone (`https:`), `*`, a default port written out on either side, and a `'self'` whose `http` origin the `https` origin upgrades are all agreement, while a source carrying a path never matches an origin, whose path is `/`. `'self'` is the request target's origin; where the target does not state its scheme, a disagreement is reported only if it holds under both `http` and `https`.\n\n**`X-Frame-Options` is read as a browser reads it**, as one comma-separated list however many lines carry it (HTML §7.7). A list of more than one distinct value naming `DENY`, `SAMEORIGIN` or `ALLOWALL` refuses every frame, and is compared as `DENY` is; lines that agree are the one value they write; a list naming none of them is treated as an absent field and compared with nothing. That the field was repeated, or listed on one line, is `x_frame_options_value_valid`'s finding.\n\nNote: this check considers only enforceable header-delivered CSP policies (`Content-Security-Policy`); `Content-Security-Policy-Report-Only` is ignored because it does not itself change framing enforcement."
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -539,14 +475,37 @@ impl Rule for ContentSecurityPolicyAndFrameOptionsConsistent {
             // cite(CSP3 § 6.4.2): "The frame-ancestors directive restricts the URLs which can embed the resource using frame, iframe, object, or embed."
             // cite(HTML Speculative Loading § 7.7): "The `X-Frame-Options` HTTP response header is a way of controlling whether and how a Document may be loaded inside of a child navigable."
             //
-            // A repeated X-Frame-Options is the duplicate-header rule's finding, and
-            // an unreadable one belongs to the rule that owns the field: either way
-            // there is no single policy here to compare.
-            if resp.headers.get_all("x-frame-options").iter().count() != 1 {
-                return None;
+            // The older header is read as a browser reads it, which is as one
+            // list however many lines carry it. A repetition is the duplicate
+            // rule's finding and a value outside the grammar the field rule's,
+            // but neither leaves a browser without a policy, and that policy is
+            // what this rule compares: this used to decline every repeated line
+            // as having "no single policy here to compare", and to read a
+            // comma-listed value as one no user agent implements, so `DENY` and
+            // `SAMEORIGIN` beside `'self'` drew nothing, where HTML reads them as
+            // the refusal a lone `DENY` is.
+            // cite(HTML Speculative Loading § 7.7): "The same results are obtained whether the values are delivered in a single header whose value is comma-delimited, or in multiple headers."
+            let read = crate::helpers::framing::frame_options(&resp.headers)?;
+            if read.is_list() {
+                return (read.framing == crate::helpers::framing::Framing::Refused
+                    && Self::refusal_contradicts(&csp))
+                .then(|| {
+                    ctx.report_with(
+                        &CONTENT_SECURITY_POLICY_FRAME_ANCESTORS_CONFLICTING,
+                        format!(
+                            "X-Frame-Options '{}' is a list a browser reads as refusing every \
+                                 frame, as DENY does, and forbids the same-origin framing \
+                                 Content-Security-Policy frame-ancestors 'self' permits; \
+                                 SAMEORIGIN, written once, states the same policy as 'self'",
+                            crate::helpers::headers::joined_field_lines_shown(
+                                &resp.headers,
+                                "x-frame-options",
+                            )
+                        ),
+                    )
+                });
             }
-            let xfo =
-                crate::helpers::headers::get_header_str(&resp.headers, "x-frame-options")?.trim();
+            let xfo = read.values.first()?;
 
             match FrameOptions::of(xfo) {
                 // DENY forbids framing, so it contradicts a policy that permits
@@ -559,7 +518,7 @@ impl Rule for ContentSecurityPolicyAndFrameOptionsConsistent {
                 // cite(HTML Speculative Loading § 7.7): "X-Frame-Options = "DENY" / "SAMEORIGIN""
                 // cite(CSP3 § 6.4.2.2): "In order to allow backwards-compatible deployment, the frame-ancestors directive overrides the ``X-Frame-Options`` header."
                 FrameOptions::Deny => {
-                    (!csp.none && csp.own_origin && csp.origins.is_empty()).then(|| {
+                    Self::refusal_contradicts(&csp).then(|| {
                         ctx.report_with(&CONTENT_SECURITY_POLICY_FRAME_ANCESTORS_CONFLICTING, "X-Frame-Options: DENY forbids the same-origin framing Content-Security-Policy frame-ancestors 'self' permits; SAMEORIGIN states the same policy as 'self'".into())
                     })
                 }
@@ -654,6 +613,44 @@ mod tests {
                 xfo
             );
         }
+    }
+
+    /// The older header as a browser reads it: one list, however many lines.
+    /// A list of more than one value naming `DENY` or `SAMEORIGIN` refuses
+    /// every frame, as a lone `DENY` does, so it contradicts `'self'` and
+    /// agrees with `'none'`; lines that agree are the one value they write; a
+    /// list naming neither keyword is an absent field, with nothing to
+    /// contradict.
+    #[rstest]
+    #[case("frame-ancestors 'self'", &["DENY", "SAMEORIGIN"], true)]
+    #[case("frame-ancestors 'self'", &["DENY, SAMEORIGIN"], true)]
+    #[case("frame-ancestors 'self'", &["SAMEORIGIN", "ALLOWALL"], true)]
+    #[case("frame-ancestors 'self'", &["DENY", "DENY"], true)]
+    #[case("frame-ancestors 'none'", &["SAMEORIGIN", "SAMEORIGIN"], true)]
+    #[case("frame-ancestors 'self'", &["SAMEORIGIN", "sameorigin"], false)]
+    #[case("frame-ancestors 'none'", &["DENY", "SAMEORIGIN"], false)]
+    #[case("frame-ancestors https://partner", &["DENY", "SAMEORIGIN"], false)]
+    #[case("frame-ancestors 'self'", &["INVALID", "OTHER"], false)]
+    fn a_repeated_or_listed_field_is_one_policy(
+        #[case] csp: &str,
+        #[case] lines: &[&str],
+        #[case] expect_violation: bool,
+    ) {
+        let rule = ContentSecurityPolicyAndFrameOptionsConsistent;
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        let headers = &mut tx.response.as_mut().unwrap().headers;
+        *headers =
+            crate::test_helpers::make_headers_from_pairs(&[("content-security-policy", csp)]);
+        for line in lines {
+            headers.append("x-frame-options", HeaderValue::from_str(line).unwrap());
+        }
+        let v = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        );
+        assert_eq!(v.is_some(), expect_violation, "{csp} {lines:?}: {v:?}");
     }
 
     #[test]
@@ -839,29 +836,6 @@ mod tests {
             ("x-frame-options", "DENY"),
         ]);
         // since the directive is malformed (no members) we treat as absent and no violation
-        let v = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &cfg,
-        );
-        assert!(v.is_none());
-    }
-
-    #[test]
-    fn multiple_xfo_headers_are_ignored() {
-        let rule = ContentSecurityPolicyAndFrameOptionsConsistent;
-        let cfg = make_cfg();
-
-        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
-        let mut headers = crate::test_helpers::make_headers_from_pairs(&[
-            ("content-security-policy", "frame-ancestors 'self'"),
-            ("x-frame-options", "DENY"),
-        ]);
-        // add a second XFO header to simulate duplicates
-        headers.append("x-frame-options", "DENY".parse().unwrap());
-        tx.response.as_mut().unwrap().headers = headers;
-
         let v = crate::test_helpers::run_rule(
             &rule,
             &tx,
