@@ -427,11 +427,15 @@ fn parameter_defect(
     // cite(RFC 7616 § 3.4, label: username-star): "If the userhash parameter value is set "false" and the username contains characters not allowed inside the ABNF quoted-string production, the user's name can be sent with this parameter, using the extended notation defined in [RFC5987]."
     // cite(RFC 8187 § B): ""Authorization" (as used in HTTP Digest Authentication, defined in [RFC7616]),"
     if k == "username*" {
+        // Escaped, because the value is read one `char` per octet and `obs-text`
+        // is what this parameter exists to carry: %x82 printed as itself is an
+        // invisible C1 control in the operator's terminal.
+        let v_shown = crate::helpers::shown::shown_in_finding(v);
         if let Err(why) = crate::helpers::parameter::validate_ext_value(v) {
             return Some(ctx.report_with(
                 &EXT_VALUE_MALFORMED,
                 format!(
-                    "Digest {shown} sends username*='{v}', which \
+                    "Digest {shown} sends username*='{v_shown}', which \
                      does not derive from ext-value: {why}"
                 ),
             ));
@@ -440,7 +444,7 @@ fn parameter_defect(
             return Some(ctx.report_with(
                 &EXT_VALUE_CHARSET_FORBIDDEN,
                 format!(
-                    "Digest {shown} sends username*='{v}', naming \
+                    "Digest {shown} sends username*='{v_shown}', naming \
                      the character encoding '{charset}', which RFC 8187 \
                      §3.2.1 reserves for future use and forbids a \
                      producer to write; a recipient built to that \
@@ -680,6 +684,41 @@ mod tests {
         )
         .unwrap_or_else(|| panic!("expected a finding for {header:?}"));
         assert_eq!(finding.violation, violation, "for {header:?}");
+    }
+
+    /// `username*` is the parameter that carries what a `quoted-string` cannot,
+    /// and the value is read one `char` per octet, so the sentence meets
+    /// `obs-text` here more than anywhere. %x82 is a C1 control: printed as
+    /// itself it is invisible, and the octet the ext-value refuses is named as
+    /// the octet (%xE2), not as the first byte of its UTF-8 spelling.
+    #[test]
+    fn username_star_octets_are_shown_and_named_as_octets() {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.headers.append(
+            "authorization",
+            hyper::header::HeaderValue::from_bytes(
+                b"Digest username*=UTF-8''\xe2\x82\xac, realm=\"r\", nonce=\"n\", uri=\"/\", response=\"d\"",
+            )
+            .expect("obs-text is a field value"),
+        );
+        let finding = crate::test_helpers::run_rule(
+            &DigestAuthValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["digest_auth_valid"]),
+        )
+        .expect("a finding");
+        assert_eq!(finding.violation, "ext_value_malformed");
+        assert!(
+            finding
+                .message
+                .contains("username*='UTF-8''\u{e2}\\u{82}\u{ac}'")
+                && finding
+                    .message
+                    .ends_with("invalid character 0xE2 in ext-value"),
+            "{}",
+            finding.message
+        );
     }
 
     #[test]

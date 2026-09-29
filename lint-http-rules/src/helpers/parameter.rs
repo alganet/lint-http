@@ -208,30 +208,29 @@ pub fn validate_ext_value(val: &str) -> Result<(), String> {
         return Ok(());
     }
 
-    let mut i = 0usize;
-    let bytes = value_chars.as_bytes();
+    // By `char` and not by byte, because every caller hands over a value read
+    // one `char` per octet: an octet above %x7F is two bytes here, and a byte
+    // walk named the first of them -- %xE2 came out as 'Ã', and so did every
+    // octet from %xC0 up, where the neighbouring `token` reader names the same
+    // octet as it is. What is named is the octet, by the helper every other
+    // reader of an as-written value uses.
+    let mut chars = value_chars.chars();
     // cite(RFC 8187 § 3.2.1): "value-chars   = *( pct-encoded / attr-char )"
-    while i < bytes.len() {
-        let b = bytes[i];
+    while let Some(c) = chars.next() {
         // This branch is why `%` is absent from the attr-char table below rather
         // than merely unreachable in it: a `%` here is always the start of an
         // escape, and the two productions do not overlap.
         //
         // cite(RFC 8187 § 3.2.1): "pct-encoded   = "%" HEXDIG HEXDIG"
-        if b == b'%' {
-            // Expect two hex digits
-            if i + 2 >= bytes.len() {
+        if c == '%' {
+            let (Some(hi), Some(lo)) = (chars.next(), chars.next()) else {
                 return Err("incomplete percent-encoding in ext-value".into());
-            }
-            let hi = bytes[i + 1];
-            let lo = bytes[i + 2];
-            if !((hi as char).is_ascii_hexdigit() && (lo as char).is_ascii_hexdigit()) {
+            };
+            if !(hi.is_ascii_hexdigit() && lo.is_ascii_hexdigit()) {
                 return Err("invalid percent-encoding in ext-value".into());
             }
-            i += 3;
             continue;
         }
-        let ch = bytes[i] as char;
         // The table carried a `'%'` for as long as it has existed, under a comment
         // claiming it was RFC 5987's attr-char. It was not: both documents spell
         // this production identically and both exclude `%`, along with `*` and `'`.
@@ -239,16 +238,18 @@ pub fn validate_ext_value(val: &str) -> Result<(), String> {
         // this arm is reached -- so removing it moved no test.
         //
         // cite(RFC 8187 § 3.2.1): "attr-char     = ALPHA / DIGIT / "!" / "#" / "$" / "&" / "+" / "-" / "." / "^" / "_" / "`" / "|" / "~" ; token except ( "*" / "'" / "%" )"
-        if ch.is_ascii_alphanumeric()
+        if c.is_ascii_alphanumeric()
             || matches!(
-                ch,
+                c,
                 '!' | '#' | '$' | '&' | '+' | '-' | '.' | '^' | '_' | '`' | '|' | '~'
             )
         {
-            i += 1;
             continue;
         }
-        return Err(format!("invalid character '{}' in ext-value", ch));
+        return Err(format!(
+            "invalid character {} in ext-value",
+            crate::helpers::shown::describe_char(c)
+        ));
     }
 
     Ok(())
@@ -390,6 +391,19 @@ mod tests {
         // And a charset is one word: the space is nothing either production
         // admits, and it was the plainest of the values that used to pass.
         assert!(validate_ext_value("iso 8859-1''x").is_err());
+    }
+
+    /// An octet above %x7F is named as the octet. The value arrives one `char`
+    /// per octet, so %xE2 is `'\u{e2}'` here and two bytes long; the walk read
+    /// bytes and printed the first, which is 'Ã' for every octet from %xC0 up.
+    #[rstest::rstest]
+    #[case::euro_first_octet("UTF-8''\u{e2}\u{82}\u{ac}", "0xE2")]
+    #[case::latin1_e_acute("UTF-8''caf\u{e9}", "0xE9")]
+    #[case::c1_control("UTF-8''a\u{85}", "0x85")]
+    #[case::ascii_still_quoted("UTF-8''a@b", "'@'")]
+    fn an_octet_outside_attr_char_is_named_as_itself(#[case] value: &str, #[case] named: &str) {
+        let why = validate_ext_value(value).unwrap_err();
+        assert_eq!(why, format!("invalid character {named} in ext-value"));
     }
 
     #[test]
