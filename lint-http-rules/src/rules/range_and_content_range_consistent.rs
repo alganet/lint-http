@@ -1527,6 +1527,8 @@ mod tests {
     #[case::multipart_one_range(206, "bytes=0-1", "content-type", b"multipart/byteranges; boundary=SEP; x=\"caf\xE9\"".as_slice(), Some("status_206_multipart_forbidden"))]
     #[case::single_part(206, "bytes=0-9", "content-range", b"bytes 0-9/1\xE9".as_slice(), Some("content_range_numeral_malformed"))]
     #[case::not_satisfiable(416, "bytes=50-60", "content-range", b"bytes */1\xE9".as_slice(), Some("content_range_numeral_malformed"))]
+    #[case::trailing_nbsp(206, "bytes=0-9", "content-range", b"bytes 0-9/10\xA0".as_slice(), Some("content_range_numeral_malformed"))]
+    #[case::leading_nel(206, "bytes=0-9", "content-range", b"\x85bytes 0-9/10".as_slice(), Some("content_range_unit_malformed"))]
     fn a_latin1_octet_is_not_an_absent_field(
         #[case] status: u16,
         #[case] range: &str,

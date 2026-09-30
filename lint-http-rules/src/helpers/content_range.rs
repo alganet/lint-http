@@ -243,7 +243,10 @@ impl ContentRangeDefect<'_> {
 /// neither was reachable. They went when the failures were enumerated; a
 /// variant nothing constructs is a claim this module cannot back.
 pub fn parse_content_range(s: &str) -> Result<ContentRange, ContentRangeDefect<'_>> {
-    let s = s.trim();
+    // OWS, not Unicode whitespace: a caller holding the line as written hands
+    // over %xA0 and %x85 as characters `str::trim` would remove, and an octet
+    // the sender wrote is not one this parser may discard.
+    let s = crate::helpers::headers::trim_ows(s);
     if s.is_empty() {
         return Err(ContentRangeDefect::Empty);
     }
