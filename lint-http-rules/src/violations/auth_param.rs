@@ -51,14 +51,13 @@ use crate::violations::defects;
 /// § 11.5 opens "The "realm" authentication parameter is reserved for use by
 /// authentication schemes that wish to indicate a scope of protection" and
 /// closes with a MUST about how to spell its value; a challenge is one of the
-/// four things that carry it, and [`challenge`](crate::violations::challenge)
-/// imports the reference from here for the entry that reads realms across a
-/// response.
+/// four things that carry it, and the rules reading each of them import the
+/// reference from here.
 pub const RFC_9110_11_5: SpecRef = SpecRef {
     spec: "RFC 9110",
     section: Some("11.5"),
     url: "https://www.rfc-editor.org/rfc/rfc9110.html#section-11.5",
-    note: "Establishing a Protection Space (Realm) — a realm names one protection space, each with its own authentication scheme, and a response may carry several challenges of one scheme with different realms; the section closes by admitting one spelling of the value",
+    note: "Establishing a Protection Space (Realm) — a protection space is the origin together with the realm, and a response may carry several challenges of one scheme with different realms; the section closes by admitting one spelling of the value",
 };
 
 defects! {

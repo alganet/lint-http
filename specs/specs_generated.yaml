@@ -7410,24 +7410,6 @@ sources:
     cited_by:
     - file: lint-http-rules/src/violations/auth_scheme.rs
       line: 78
-  - label: authentication_challenge_valid
-    section: § 11.5
-    snippet: Note that a response can have multiple challenges with the same auth-scheme but with different realms.
-    cited_by:
-    - file: lint-http-rules/src/rules/authentication_challenge_valid.rs
-      line: 175
-  - label: authentication_challenge_valid (2)
-    section: § 11.5
-    snippet: Recipients might have to support both token and quoted-string syntax for maximum interoperability with existing clients that have been accepting both notations for a long time.
-    cited_by:
-    - file: lint-http-rules/src/rules/authentication_challenge_valid.rs
-      line: 145
-  - label: authentication_challenge_valid (3)
-    section: § 11.5
-    snippet: The realm value is a string, generally assigned by the origin server, that can have additional semantics specific to the authentication scheme.
-    cited_by:
-    - file: lint-http-rules/src/rules/authentication_challenge_valid.rs
-      line: 109
   - label: authentication_failure_loop
     section: § 11.6.2
     snippet: The "Authorization" header field allows a user agent to authenticate itself with an origin server -- usually, but not necessarily, after receiving a 401 (Unauthorized) response.
@@ -7555,17 +7537,11 @@ sources:
     - file: lint-http-rules/src/violations/status.rs
       line: 798
   - label: challenge
-    section: § 11.5
-    snippet: These realms allow the protected resources on a server to be partitioned into a set of protection spaces, each with its own authentication scheme and/or authorization database.
-    cited_by:
-    - file: lint-http-rules/src/violations/challenge.rs
-      line: 195
-  - label: challenge (2)
     section: § 11.7.1
     snippet: 'Proxy-Authenticate = #challenge'
     cited_by:
     - file: lint-http-rules/src/violations/challenge.rs
-      line: 252
+      line: 214
   - label: charset
     section: § 8.3.2
     snippet: In the fields defined by this document, charset names appear either in parameters (Content-Type), or, for Accept-Encoding, in the form of a plain token.
@@ -9055,7 +9031,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 927
     - file: lint-http-rules/src/violations/challenge.rs
-      line: 157
+      line: 156
   - label: auth-param grammar
     section: § 11.2
     snippet: auth-param     = token BWS "=" BWS ( token / quoted-string )
@@ -9071,15 +9047,15 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1437
     - file: lint-http-rules/src/violations/auth_param.rs
-      line: 88
+      line: 87
     - file: lint-http-rules/src/violations/auth_param.rs
-      line: 103
+      line: 102
     - file: lint-http-rules/src/violations/auth_param.rs
-      line: 123
+      line: 122
     - file: lint-http-rules/src/violations/auth_param.rs
-      line: 143
+      line: 142
     - file: lint-http-rules/src/violations/auth_param.rs
-      line: 158
+      line: 157
   - label: lint-http-rules/src/helpers/auth.rs (3)
     section: § 11.2
     snippet: token68    = 1*( ALPHA / DIGIT / "-" / "." / "_" / "~" / "+" / "/" ) *"="
@@ -9105,7 +9081,7 @@ sources:
     - file: lint-http-rules/src/rules/auth_scheme_registered.rs
       line: 238
     - file: lint-http-rules/src/violations/challenge.rs
-      line: 97
+      line: 96
   - label: credentials grammar
     section: § 11.4
     snippet: 'credentials = auth-scheme [ 1*SP ( token68 / #auth-param ) ]'
@@ -9129,7 +9105,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 907
     - file: lint-http-rules/src/violations/auth_param.rs
-      line: 205
+      line: 204
   - label: lint-http-rules/src/helpers/auth.rs (7)
     section: § 11.6.1
     snippet: 'WWW-Authenticate = #challenge'
@@ -9137,9 +9113,9 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 303
     - file: lint-http-rules/src/violations/challenge.rs
-      line: 83
+      line: 82
     - file: lint-http-rules/src/violations/challenge.rs
-      line: 251
+      line: 213
   - label: lint-http-rules/src/helpers/auth.rs (8)
     section: § 11.7.1
     snippet: A proxy MUST send at least one Proxy-Authenticate header field in each 407 (Proxy Authentication Required) response that it generates.

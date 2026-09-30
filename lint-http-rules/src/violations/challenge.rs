@@ -48,7 +48,6 @@ use crate::rules::SpecRef;
 use crate::violations::auth_param::{
     AUTH_PARAM_EQUALS_MISSING, AUTH_PARAM_NAME_CHARACTER_FORBIDDEN, AUTH_PARAM_NAME_EMPTY,
     AUTH_PARAM_REALM_QUOTING_INVALID, AUTH_PARAM_VALUE_CHARACTER_FORBIDDEN, AUTH_PARAM_VALUE_EMPTY,
-    RFC_9110_11_5,
 };
 use crate::violations::auth_scheme::{AUTH_SCHEME_CHARACTER_FORBIDDEN, RFC_9110_11_2};
 use crate::violations::list::LIST_MEMBER_EMPTY;
@@ -162,43 +161,6 @@ defects! {
         default_severity: Severity::Error,
         spec: &[RFC_9110_11_2],
         strength: Strength::Must,
-    }
-
-    /// One `realm` value carried by challenges of two different auth-schemes in
-    /// one response.
-    ///
-    /// **The third entry here that is the list's rather than one challenge's**,
-    /// and the only one that is not about how the list was written: the two
-    /// above are visible at a member boundary, this one is visible only across
-    /// members, because a realm advertised once is nothing at all.
-    ///
-    /// **`_ambiguous`, and the ending's own words are the argument**: the
-    /// report is about the ambiguity and not about a defect the message can be
-    /// shown to have. § 11.5 partitions a server's resources into protection
-    /// spaces, each with its own authentication scheme, so a realm spanning two
-    /// schemes names one space twice over — and a client selecting stored
-    /// credentials for that realm has nothing in the response to tell it which
-    /// space it is authenticating to.
-    ///
-    /// **The converse is explicitly permitted and is not this**: § 11.5 says a
-    /// response may carry several challenges of one scheme with *different*
-    /// realms, which is a server offering several spaces rather than blurring
-    /// one. That is why the count is schemes-per-realm and never the other way
-    /// round.
-    ///
-    /// **Nothing forbids it**, which is what keeps the entry at the ending it
-    /// has: no MUST, no SHOULD, and two responses that differ only in this are
-    /// both conforming. `warn`, which is where this ending sits and where it
-    /// stops — an `error` would claim a defect the message cannot be shown to
-    /// have.
-    ///
-    // cite(RFC 9110 § 11.5): "These realms allow the protected resources on a server to be partitioned into a set of protection spaces, each with its own authentication scheme and/or authorization database."
-    CHALLENGE_REALM_AMBIGUOUS = {
-        id: "challenge_realm_ambiguous",
-        title: "One realm is advertised by two authentication schemes",
-        message: "",
-        default_severity: Severity::Warn,
-        spec: &[RFC_9110_11_5],
     }
 }
 

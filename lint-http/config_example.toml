@@ -197,9 +197,6 @@ enabled = true
 # uses beyond it, and adds to the registry rather than replacing it.
 allowed = []
 
-[rules.authentication_challenge_valid]
-enabled = true
-
 [rules.authentication_failure_loop]
 enabled = true
 
@@ -1392,10 +1389,6 @@ severity = "error"
 # Authentication challenge names one parameter more than once
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
-
-[violations.challenge_realm_ambiguous]
-# One realm is advertised by two authentication schemes
-severity = "warn"
 
 [violations.challenge_scheme_missing]
 # Authentication parameter arrives before any scheme
