@@ -138,9 +138,9 @@ impl Rule for PrivateCacheVisibility {
             };
             let private_etags: Vec<String> = private_responses()
                 .filter_map(|(_, resp)| {
-                    crate::helpers::headers::get_header_str(&resp.headers, "etag")
+                    crate::helpers::validator::extract_validators_from_response(&resp.headers).0
                 })
-                .map(crate::helpers::validator::normalize_etag)
+                .map(|etag| crate::helpers::validator::normalize_etag(&etag))
                 .collect();
             let private_last_modified: Vec<chrono::DateTime<chrono::Utc>> = private_responses()
                 .filter_map(|(_, resp)| {
@@ -162,9 +162,9 @@ impl Rule for PrivateCacheVisibility {
             };
             let own_etags: Vec<String> = own()
                 .filter_map(|(_, resp)| {
-                    crate::helpers::headers::get_header_str(&resp.headers, "etag")
+                    crate::helpers::validator::extract_validators_from_response(&resp.headers).0
                 })
-                .map(crate::helpers::validator::normalize_etag)
+                .map(|etag| crate::helpers::validator::normalize_etag(&etag))
                 .collect();
             let own_last_modified: Vec<chrono::DateTime<chrono::Utc>> = own()
                 .filter_map(|(_, resp)| {
@@ -186,13 +186,16 @@ impl Rule for PrivateCacheVisibility {
             // user, so two clients that fetched the same private representation
             // directly from the origin share it legitimately.
             // cite(RFC 9111 § 5.2.2.7): "The unqualified private response directive indicates that a shared cache MUST NOT store the response (i.e., the response is intended for a single user)."
-            for member in tx
-                .request
-                .headers
-                .get_all("if-none-match")
+            // Every request line as written, as the tags above are: `etagc`
+            // admits `obs-text`, and a line `to_str` refused hid the tag.
+            // cite(RFC 9110 § 8.8.3): "etagc      = %x21 / %x23-7E / obs-text ; VCHAR except double quotes, plus obs-text"
+            let if_none_match = crate::helpers::headers::field_lines_as_written(
+                &tx.request.headers,
+                "if-none-match",
+            );
+            for member in if_none_match
                 .iter()
-                .filter_map(|hv| hv.to_str().ok())
-                .flat_map(crate::helpers::list::list_members)
+                .flat_map(|line| crate::helpers::list::list_members(line))
             {
                 if leaked_etag(member) {
                     out.push(ctx.report_with(
@@ -243,13 +246,11 @@ impl Rule for PrivateCacheVisibility {
             // Walked rather than read once: `If-Range` is a singleton, but a
             // sender that repeats it has written a second value, and the leak
             // this entry is about may be the one on the second line.
-            for candidate in tx
-                .request
-                .headers
-                .get_all("if-range")
+            let if_range =
+                crate::helpers::headers::field_lines_as_written(&tx.request.headers, "if-range");
+            for candidate in if_range
                 .iter()
-                .filter_map(|hv| hv.to_str().ok())
-                .map(str::trim)
+                .map(|line| crate::helpers::headers::trim_ows(line))
             {
                 let tag = leaked_etag(candidate);
                 let date = crate::http_date::parse_http_date_to_datetime(candidate)
@@ -552,6 +553,52 @@ mod tests {
         .is_none());
     }
 
+    /// `etagc` admits `obs-text`, so a tag holding one is a validator: handed to one
+    /// client by a private response and sent by another, it is the same leak.
+    /// `octet` is `e` for the ASCII control, which draws the same entry.
+    #[rstest::rstest]
+    #[case::latin1(0xE9)]
+    #[case::ascii(b'e')]
+    fn a_latin1_entity_tag_is_a_validator(#[case] octet: u8) {
+        let value = |before: &str, after: &str| {
+            let mut v = before.as_bytes().to_vec();
+            v.push(octet);
+            v.extend_from_slice(after.as_bytes());
+            hyper::header::HeaderValue::from_bytes(&v).expect("obs-text is a field value")
+        };
+        let ts = Utc::now();
+        let client = crate::test_helpers::make_test_client();
+        let mut other = client.clone();
+        other.user_agent = "other".to_string();
+        let mut prev = make_prev(other, Some("private"), None, None, ts);
+        prev.response
+            .as_mut()
+            .unwrap()
+            .headers
+            .insert("etag", value("\"caf", "\""));
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.client = client;
+        tx.request.uri = "/resource".to_string();
+        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.request
+            .headers
+            .insert("if-none-match", value("\"caf", "\""));
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
+        let found = crate::test_helpers::run_rule_all(
+            &PrivateCacheVisibility,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "private_cache_visibility",
+            ]),
+        );
+        assert!(
+            found
+                .iter()
+                .any(|v| v.violation == "cache_control_private_ignored"),
+            "{found:?}"
+        );
+    }
     /// Every leaked validator is its own finding. The walk used to end at the
     /// first, so a request naming two tags another client was handed, or a
     /// tag and a date, said one.

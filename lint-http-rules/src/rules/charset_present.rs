@@ -146,15 +146,17 @@ impl Rule for CharsetPresent {
                 return None;
             }
 
+            // As written: a parameter may carry `obs-text` in a quoted-string,
+            // and a line `to_str` refused read as no Content-Type at all.
             if let Some(ct_str) =
-                crate::helpers::headers::get_header_str(&resp.headers, "content-type")
+                crate::helpers::headers::first_field_line_as_written(&resp.headers, "content-type")
             {
                 // Parse content-type to inspect type and parameters reliably
                 // The `media-type` grammar itself is owned by the helper; what matters
                 // here is that the top-level type compares case-insensitively, so
                 // `TEXT/HTML` is in scope exactly as `text/html` is.
                 // cite(RFC 9110 § 8.3.1): "The type and subtype tokens are case-insensitive."
-                if let Ok(parsed) = crate::helpers::media_type::parse_media_type(ct_str) {
+                if let Ok(parsed) = crate::helpers::media_type::parse_media_type(&ct_str) {
                     let essence = format!(
                         "{}/{}",
                         parsed.type_.to_ascii_lowercase(),
@@ -194,10 +196,11 @@ impl Rule for CharsetPresent {
                             crate::helpers::list::split_semicolons_respecting_quotes(params)
                                 .into_iter()
                                 .any(|p| {
-                                    let p = p.trim();
-                                    p.split_once('=')
-                                        .map(|(k, _)| k.trim().eq_ignore_ascii_case("charset"))
-                                        .unwrap_or(false)
+                                    let p = crate::helpers::headers::trim_ows(p);
+                                    p.split_once('=').is_some_and(|(k, _)| {
+                                        crate::helpers::headers::trim_ows(k)
+                                            .eq_ignore_ascii_case("charset")
+                                    })
                                 });
 
                         // No specification requires `charset` on a `text/*` response — searched
@@ -209,7 +212,7 @@ impl Rule for CharsetPresent {
                         if !has_charset {
                             return Some(ctx.report_with(
                                 &CONTENT_TYPE_CHARSET_MISSING,
-                                missing_sentence(ct_str, &essence),
+                                missing_sentence(&ct_str, &essence),
                             ));
                         }
                     }
@@ -445,5 +448,39 @@ mod tests {
         );
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0].violation, "content_type_charset_missing");
+    }
+
+    /// A `Content-Type` parameter may carry `obs-text` in a quoted-string, and the
+    /// type beside it is still the type: a line `to_str` refused used to be skipped.
+    /// `octet` is `e` for the ASCII control, which draws the same entry.
+    #[rstest::rstest]
+    #[case::latin1(0xE9)]
+    #[case::ascii(b'e')]
+    fn a_quoted_latin1_octet_leaves_the_type_read(#[case] octet: u8) {
+        let value = |before: &str, after: &str| {
+            let mut v = before.as_bytes().to_vec();
+            v.push(octet);
+            v.extend_from_slice(after.as_bytes());
+            hyper::header::HeaderValue::from_bytes(&v).expect("obs-text is a field value")
+        };
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response
+            .as_mut()
+            .unwrap()
+            .headers
+            .insert("content-type", value("text/html; x=\"caf", "\""));
+        let history = crate::transaction_history::TransactionHistory::empty();
+        let found = crate::test_helpers::run_rule_all(
+            &CharsetPresent,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["charset_present"]),
+        );
+        assert!(
+            found
+                .iter()
+                .any(|v| v.violation == "content_type_charset_missing"),
+            "{found:?}"
+        );
     }
 }

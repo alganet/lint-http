@@ -191,7 +191,7 @@ sources:
     snippet: The `X-Content-Type-Options` response header can be used to require checking of a response’s `Content-Type` header against the destination of a request.
     cited_by:
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
-      line: 303
+      line: 304
   - label: x_content_type_options_present (3)
     section: § 3.6
     snippet: X-Content-Type-Options = "nosniff" ; case-insensitive
@@ -207,7 +207,7 @@ sources:
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
       line: 107
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
-      line: 369
+      line: 370
   - label: x_content_type_options_present (5)
     section: § 3.6.1
     snippet: If destination is script-like and mimeType is failure or is not a JavaScript MIME type, then return blocked.
@@ -215,13 +215,13 @@ sources:
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
       line: 106
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
-      line: 368
+      line: 369
   - label: x_content_type_options_present (6)
     section: § 3.6.1
     snippet: Only request destinations that are script-like or "style" are considered as any exploits pertain to them.
     cited_by:
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
-      line: 315
+      line: 316
 - label: HTML
   url: https://html.spec.whatwg.org/multipage/browsers.html
   type: text/html
@@ -441,7 +441,7 @@ sources:
     snippet: If an HTML document does not start with a BOM, and its encoding is not explicitly given by Content-Type metadata, and the document is not an iframe srcdoc document, then the encoding must be specified using a meta element with a charset attribute or a meta element with an http-equiv attribute in the Encoding declaration state.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 264
+      line: 267
   - label: link_header_valid
     section: § 4.2.4
     snippet: The as attribute specifies either a preload destination or a module preload destination for a preload request for the resource given by the href attribute. It is an enumerated attribute.
@@ -645,7 +645,7 @@ sources:
     snippet: 'A JavaScript MIME type is any MIME type whose essence is one of the following:'
     cited_by:
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
-      line: 339
+      line: 340
 - label: CSP3
   url: https://www.w3.org/TR/CSP3/
   type: text/html
@@ -1602,7 +1602,7 @@ sources:
     snippet: Indicates the character encoding standard used. The value is case insensitive but lowercase is preferred.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 208
+      line: 211
 - label: MDN Expect-CT
   url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Expect-CT
   fragments:
@@ -2898,7 +2898,7 @@ sources:
     snippet: CTL            =  %x00-1F / %x7F
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 371
+      line: 383
   - label: lint-http-rules/src/helpers/mailbox.rs
     section: § B.1
     snippet: WSP            =  SP / HTAB ; white space
@@ -5488,13 +5488,13 @@ sources:
     snippet: The media types application/xml or text/xml, or a more specific media type (see Section 9.6), SHOULD be used.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 153
+      line: 157
   - label: problem_details_content_type (2)
     section: § 9.2
     snippet: The registration information for text/xml is in all respects the same as that given for application/xml above (Section 9.1), except that the "Type name" is "text".
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 154
+      line: 158
 - label: RFC 7578
   url: https://www.rfc-editor.org/rfc/rfc7578.html
   fragments:
@@ -6071,13 +6071,13 @@ sources:
     snippet: The media type for JSON text is application/json.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 152
+      line: 156
   - label: problem_details_structure_valid
     section: § 8.1
     snippet: JSON text exchanged between systems that are not part of a closed ecosystem MUST be encoded using UTF-8
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 280
+      line: 284
 - label: RFC 8288
   url: https://www.rfc-editor.org/rfc/rfc8288.html
   fragments:
@@ -6654,7 +6654,7 @@ sources:
     snippet: For each of the content negotiation fields, a request that does not contain the field implies that the sender has no preference on that dimension of negotiation.
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 188
+      line: 191
   - label: accept_and_content_type_negotiation (3)
     section: § 12.4.1
     snippet: If a content negotiation header field is present in a request and none of the available representations for the response can be considered acceptable according to it, the origin server can either honor the header field by sending a 406 (Not Acceptable) response or disregard the header field by treating the response as if it is not subject to content negotiation for that request header field.
@@ -6668,13 +6668,13 @@ sources:
     snippet: If no "q" parameter is present, the default weight is 1.
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 282
+      line: 285
   - label: accept_and_content_type_negotiation (5)
     section: § 12.4.2
     snippet: The weight is normalized to a real number in the range 0 through 1, where 0.001 is the least preferred and 1 is the most preferred; a value of 0 means "not acceptable".
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 281
+      line: 284
   - label: accept_and_content_type_negotiation (6)
     section: § 12.5.1
     snippet: 'Accept = #( media-range [ weight ] )'
@@ -6688,13 +6688,13 @@ sources:
     snippet: If more than one media range applies to a given type, the most specific reference has precedence.
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 306
+      line: 309
   - label: accept_and_content_type_negotiation (8)
     section: § 12.5.1
     snippet: Recipients SHOULD process any parameter named "q" as weight, regardless of parameter ordering.
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 258
+      line: 261
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 400
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
@@ -6712,7 +6712,7 @@ sources:
     snippet: The asterisk "*" character is used to group media types into ranges, with "*/*" indicating all media types and "type/*" indicating all subtypes of that type.
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 247
+      line: 250
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 279
     - file: lint-http-rules/src/violations/media_range.rs
@@ -6724,13 +6724,13 @@ sources:
     snippet: The media-range can include media type parameters that are applicable to that range.
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 305
+      line: 308
   - label: accept_and_content_type_negotiation (12)
     section: § 12.5.1
     snippet: media-range    = ( "*/*" / ( type "/" "*" ) / ( type "/" subtype ) ) parameters
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 246
+      line: 249
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 253
   - label: accept_and_content_type_negotiation (13)
@@ -6738,13 +6738,13 @@ sources:
     snippet: The 406 (Not Acceptable) status code indicates that the target resource does not have a current representation that would be acceptable to the user agent
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 180
+      line: 183
   - label: accept_and_content_type_negotiation (14)
     section: § 8.3
     snippet: Recipients often attempt to handle this error by using the last syntactically valid member of the list, leading to potential interoperability and security issues if different implementations have different error handling behaviors.
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 169
+      line: 171
     - file: lint-http-rules/src/rules/content_type_valid.rs
       line: 231
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
@@ -7154,7 +7154,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 172
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 530
+      line: 526
   - label: accept_ranges_on_partial_content (2)
     section: § 14.2
     snippet: An origin server MUST ignore a Range header field that contains a range unit it does not understand.
@@ -7304,13 +7304,13 @@ sources:
     snippet: Note that a response can have multiple challenges with the same auth-scheme but with different realms.
     cited_by:
     - file: lint-http-rules/src/rules/authentication_challenge_valid.rs
-      line: 171
+      line: 175
   - label: authentication_challenge_valid (2)
     section: § 11.5
     snippet: Recipients might have to support both token and quoted-string syntax for maximum interoperability with existing clients that have been accepting both notations for a long time.
     cited_by:
     - file: lint-http-rules/src/rules/authentication_challenge_valid.rs
-      line: 143
+      line: 145
   - label: authentication_challenge_valid (3)
     section: § 11.5
     snippet: The realm value is a string, generally assigned by the origin server, that can have additional semantics specific to the authentication scheme.
@@ -7428,7 +7428,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 126
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 563
+      line: 559
   - label: cached_validators_reused (4)
     section: § 15.4.5
     snippet: The 304 (Not Modified) status code indicates that a conditional GET or HEAD request has been received and would have resulted in a 200 (OK) response if it were not for the fact that the condition evaluated to false.
@@ -7478,7 +7478,7 @@ sources:
     snippet: HTTP uses "charset" names to indicate or negotiate the character encoding scheme
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 171
+      line: 173
     - file: lint-http-rules/src/violations/content_type.rs
       line: 88
   - label: charset_registered
@@ -7624,7 +7624,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
       line: 279
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 636
+      line: 632
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
       line: 309
   - label: If-Range grammar
@@ -7638,7 +7638,7 @@ sources:
     - file: lint-http-rules/src/rules/no_cache_revalidation.rs
       line: 226
     - file: lint-http-rules/src/rules/no_store_enforced.rs
-      line: 266
+      line: 275
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
       line: 113
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
@@ -7880,7 +7880,7 @@ sources:
     - file: lint-http-rules/src/rules/content_length_valid.rs
       line: 112
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 318
+      line: 322
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 185
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
@@ -8566,9 +8566,9 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1142
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 343
+      line: 355
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 370
+      line: 382
     - file: lint-http-rules/src/helpers/list.rs
       line: 36
     - file: lint-http-rules/src/helpers/list.rs
@@ -8576,11 +8576,11 @@ sources:
     - file: lint-http-rules/src/helpers/list.rs
       line: 124
     - file: lint-http-rules/src/helpers/list.rs
-      line: 198
+      line: 200
     - file: lint-http-rules/src/helpers/list.rs
-      line: 227
+      line: 229
     - file: lint-http-rules/src/helpers/list.rs
-      line: 251
+      line: 253
     - file: lint-http-rules/src/helpers/parameter.rs
       line: 86
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
@@ -8884,7 +8884,7 @@ sources:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 431
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 576
+      line: 572
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
       line: 270
     - file: lint-http-rules/src/rules/status_code_semantics.rs
@@ -9066,9 +9066,9 @@ sources:
     - file: lint-http-rules/src/helpers/list.rs
       line: 35
     - file: lint-http-rules/src/helpers/list.rs
-      line: 197
+      line: 199
     - file: lint-http-rules/src/helpers/list.rs
-      line: 226
+      line: 228
     - file: lint-http-rules/src/rules/accept_encoding_parameter_valid.rs
       line: 257
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
@@ -9280,9 +9280,9 @@ sources:
     - file: lint-http-rules/src/helpers/headers.rs
       line: 144
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 392
+      line: 404
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 474
+      line: 486
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 392
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
@@ -9510,7 +9510,7 @@ sources:
     - file: lint-http-rules/src/helpers/content_range.rs
       line: 314
     - file: lint-http-rules/src/helpers/response_content.rs
-      line: 102
+      line: 100
     - file: lint-http-rules/src/violations/content_range.rs
       line: 164
   - label: lint-http-rules/src/helpers/content_range.rs (7)
@@ -9520,7 +9520,7 @@ sources:
     - file: lint-http-rules/src/helpers/content_range.rs
       line: 313
     - file: lint-http-rules/src/helpers/response_content.rs
-      line: 101
+      line: 99
     - file: lint-http-rules/src/violations/content_range.rs
       line: 136
   - label: lint-http-rules/src/helpers/content_range.rs (8)
@@ -9666,7 +9666,7 @@ sources:
     - file: lint-http-rules/src/rules/etag_syntax.rs
       line: 125
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 640
+      line: 636
     - file: lint-http-rules/src/rules/trailer_fields_valid.rs
       line: 881
   - label: lint-http-rules/src/helpers/headers.rs
@@ -9674,7 +9674,7 @@ sources:
     snippet: Fields are sent and received within the header and trailer sections of messages
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 282
+      line: 294
     - file: lint-http-rules/src/rules/extension_headers_registered.rs
       line: 99
     - file: lint-http-rules/src/rules/header_field_names_token_valid.rs
@@ -9708,7 +9708,7 @@ sources:
     snippet: a sender MUST NOT generate multiple field lines with the same name in a message (whether in the headers or trailers) or append a field line when a field line of the same name already exists in the message, unless that field's definition allows multiple field line values to be recombined as a comma-separated list
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 475
+      line: 487
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 41
     - file: lint-http-rules/src/rules/alt_used_valid.rs
@@ -9786,7 +9786,7 @@ sources:
     snippet: Fields that only anticipate a single member as the field value are referred to as "singleton fields".
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 472
+      line: 484
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
       line: 287
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
@@ -9796,7 +9796,7 @@ sources:
     snippet: This is true for both list-based and singleton fields, since a singleton field might be erroneously sent with multiple members and detecting such errors improves interoperability.
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 473
+      line: 485
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 471
   - label: lint-http-rules/src/helpers/headers.rs (8)
@@ -9810,15 +9810,15 @@ sources:
     snippet: The OWS rule is used where zero or more linear whitespace octets might appear.
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 342
+      line: 354
   - label: lint-http-rules/src/helpers/headers.rs (10)
     section: § 6.5
     snippet: Fields (Section 5) that are located within a "trailer section" are referred to as "trailer fields"
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 226
+      line: 238
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 283
+      line: 295
     - file: lint-http-rules/src/rules/extension_headers_registered.rs
       line: 165
     - file: lint-http-rules/src/rules/header_field_names_token_valid.rs
@@ -9866,7 +9866,7 @@ sources:
     snippet: quoted-pair    = "\" ( HTAB / SP / VCHAR / obs-text )
     cited_by:
     - file: lint-http-rules/src/helpers/list.rs
-      line: 314
+      line: 316
     - file: lint-http-rules/src/helpers/quoted_string.rs
       line: 47
     - file: lint-http-rules/src/helpers/quoted_string.rs
@@ -9884,9 +9884,9 @@ sources:
     snippet: quoted-string  = DQUOTE *( qdtext / quoted-pair ) DQUOTE
     cited_by:
     - file: lint-http-rules/src/helpers/list.rs
-      line: 199
+      line: 201
     - file: lint-http-rules/src/helpers/list.rs
-      line: 250
+      line: 252
     - file: lint-http-rules/src/helpers/quoted_string.rs
       line: 46
     - file: lint-http-rules/src/helpers/quoted_string.rs
@@ -9964,7 +9964,7 @@ sources:
     - file: lint-http-rules/src/helpers/media_type.rs
       line: 399
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 259
+      line: 262
     - file: lint-http-rules/src/rules/charset_registered.rs
       line: 223
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
@@ -10020,13 +10020,13 @@ sources:
     - file: lint-http-rules/src/helpers/media_type.rs
       line: 289
     - file: lint-http-rules/src/helpers/response_content.rs
-      line: 93
+      line: 91
     - file: lint-http-rules/src/registries/mod.rs
       line: 35
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 307
+      line: 310
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 156
+      line: 158
     - file: lint-http-rules/src/rules/content_type_registered.rs
       line: 145
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
@@ -10038,9 +10038,9 @@ sources:
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 50
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 131
+      line: 135
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 199
+      line: 203
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 139
   - label: lint-http-rules/src/helpers/media_type.rs (7)
@@ -10254,7 +10254,7 @@ sources:
     - file: lint-http-rules/src/helpers/response_content.rs
       line: 83
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 336
+      line: 332
   - label: lint-http-rules/src/helpers/response_content.rs (4)
     section: § 9.1
     snippet: The method token is case-sensitive because it might be used as a gateway to object-based systems with case-sensitive method names.
@@ -10539,6 +10539,10 @@ sources:
       line: 215
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
       line: 240
+    - file: lint-http-rules/src/rules/no_store_enforced.rs
+      line: 179
+    - file: lint-http-rules/src/rules/private_cache_visibility.rs
+      line: 191
     - file: lint-http-rules/src/violations/etag.rs
       line: 100
   - label: lint-http-rules/src/helpers/validator.rs (4)
@@ -10554,7 +10558,7 @@ sources:
     - file: lint-http-rules/src/rules/etag_and_content_encoding_consistent.rs
       line: 125
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 638
+      line: 634
   - label: lint-http-rules/src/helpers/validator.rs (5)
     section: § 8.8.3.2
     snippet: two entity tags are equivalent if their opaque-tags match character-by-character, regardless of either or both being tagged as "weak".
@@ -10952,7 +10956,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 195
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 293
+      line: 297
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
       line: 234
   - label: no_body_for_1xx_204_304 (5)
@@ -11146,73 +11150,73 @@ sources:
     snippet: If the HTTP-date validator provided exactly matches the Last-Modified field value for the selected representation, the condition is true.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 639
+      line: 635
   - label: range_and_content_range_consistent (2)
     section: § 13.1.5
     snippet: If the entity-tag validator provided exactly matches the ETag field value for the selected representation using the strong comparison function (Section 8.8.3.2), the condition is true.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 637
+      line: 633
   - label: range_and_content_range_consistent (3)
     section: § 14.1.2
     snippet: If the representation data has a content coding applied, each byte range is calculated with respect to the encoded sequence of bytes, not the sequence of underlying bytes that would be obtained after decoding.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 398
+      line: 394
   - label: range_and_content_range_consistent (4)
     section: § 14.1.2
     snippet: The first-pos value in a bytes int-range gives the offset of the first byte in a range.  The last-pos value gives the offset of the last byte in the range; that is, the byte positions specified are inclusive.  Byte offsets start at zero.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 385
+      line: 381
   - label: range_and_content_range_consistent (5)
     section: § 14.2
     snippet: For this specification, GET is the only method for which range handling is defined.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 531
+      line: 527
   - label: range_and_content_range_consistent (6)
     section: § 14.4
     snippet: 'A server generating a 416 (Range Not Satisfiable) response to a byte-range request SHOULD send a Content-Range header field with an unsatisfied-range value, as in the following example:'
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 463
+      line: 459
   - label: range_and_content_range_consistent (7)
     section: § 14.4
     snippet: If a 206 (Partial Content) response contains a Content-Range header field with a range unit (Section 14.1) that the recipient does not understand, the recipient MUST NOT attempt to recombine it with a stored representation.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 386
+      line: 382
   - label: range_and_content_range_consistent (8)
     section: § 14.4
     snippet: The Content-Range header field has no meaning for status codes that do not explicitly describe its semantic.  For this specification, only the 206 (Partial Content) and 416 (Range Not Satisfiable) status codes describe a meaning for Content-Range.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 287
+      line: 283
   - label: range_and_content_range_consistent (9)
     section: § 14.4
     snippet: The complete-length in a 416 response indicates the current length of the selected representation.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 482
+      line: 478
   - label: range_and_content_range_consistent (10)
     section: § 14.5
     snippet: Some origin servers support PUT of a partial representation when the user agent sends a Content-Range header field (Section 14.4) in the request, though such support is inconsistent and depends on private agreements with user agents.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 597
+      line: 593
   - label: range_and_content_range_consistent (11)
     section: § 15.3.7.2
     snippet: Within the header area of each body part in the multipart content, the server MUST generate a Content-Range header field corresponding to the range being enclosed in that body part.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 347
+      line: 343
   - label: range_and_content_range_consistent (12)
     section: § 15.5.17
     snippet: A server that generates a 416 response to a byte-range request SHOULD generate a Content-Range header field specifying the current length of the selected representation (Section 14.4).
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 462
+      line: 458
   - label: range_header_syntax
     section: § 14.1.1
     snippet: A ranges-specifier is invalid if it contains any range-spec that is invalid or undefined for the indicated range-unit.
@@ -12791,9 +12795,9 @@ sources:
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
       line: 188
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
-      line: 210
+      line: 213
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
-      line: 242
+      line: 245
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
       line: 89
     - file: lint-http-rules/src/violations/cache_control.rs
@@ -13041,11 +13045,11 @@ sources:
     - file: lint-http-rules/src/rules/caching_directive_interaction.rs
       line: 191
     - file: lint-http-rules/src/rules/no_store_enforced.rs
-      line: 216
+      line: 225
     - file: lint-http-rules/src/rules/no_store_enforced.rs
-      line: 240
+      line: 249
     - file: lint-http-rules/src/rules/no_store_enforced.rs
-      line: 267
+      line: 276
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 564
     - file: lint-http-rules/src/violations/cache_control.rs
@@ -13458,7 +13462,7 @@ sources:
     - file: lint-http-rules/src/rules/content_length_vs_transfer_encoding.rs
       line: 107
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 316
+      line: 320
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 140
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
@@ -13792,7 +13796,7 @@ sources:
     snippet: If a valid Content-Length header field is present without Transfer-Encoding, its decimal value defines the expected message body length in octets.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 317
+      line: 321
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 135
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
@@ -14864,25 +14868,25 @@ sources:
     snippet: In order to ensure interoperability and align with widespread implementation practices, the charset parameter is optional rather than required, despite the recommendation in BCP 13 [RFC6838] for text/* types.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 236
+      line: 239
   - label: charset_present (2)
     section: § 4.1
     snippet: The charset parameter is only used when processing a Script goal source; Module goal sources MUST always be processed as UTF-8.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 237
+      line: 240
   - label: charset_present (3)
     section: § 4.2
     snippet: Else, the character encoding scheme is assumed to be UTF-8.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 238
+      line: 241
   - label: charset_present (4)
     section: § 6.1.1
     snippet: 'Deprecated alias names for this type: application/javascript, application/x-javascript, text/javascript1.0'
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 239
+      line: 242
 - label: RFC 9457
   url: https://www.rfc-editor.org/rfc/rfc9457.html
   fragments:
@@ -14903,7 +14907,7 @@ sources:
     snippet: If the response is still a representation of a resource, for example, it's often preferable to describe the relevant details in that application's format.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 158
+      line: 162
   - label: problem_details_content_type (2)
     section: § 1
     snippet: Problem details can be used with any HTTP status code, but they most naturally fit the semantics of 4xx and 5xx responses.
@@ -14915,41 +14919,41 @@ sources:
     snippet: When serialized in a JSON document, that format is identified with the "application/problem+json" media type.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 138
+      line: 142
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 208
+      line: 212
   - label: problem_details_content_type (4)
     section: § 4
     snippet: Problem details are intended to avoid the necessity of establishing new "fault" or "error" document formats, not to replace existing domain-specific formats.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 159
+      line: 163
   - label: problem_details_content_type (5)
     section: § B
     snippet: The media type for this format is "application/problem+xml".
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 139
+      line: 143
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 209
+      line: 213
   - label: problem_details_structure_valid
     section: § 3.1
     snippet: Problem detail objects can have the following members.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 264
+      line: 268
   - label: problem_details_structure_valid (2)
     section: § 3.1.1
     snippet: When this member is not present, its value is assumed to be "about:blank".
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 265
+      line: 269
   - label: problem_details_structure_valid (3)
     section: § 4.2.1
     snippet: Consequently, any problem details object not carrying an explicit "type" member implicitly uses this URI.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 266
+      line: 270
 - label: RFC 9530
   url: https://www.rfc-editor.org/rfc/rfc9530.html
   fragments:

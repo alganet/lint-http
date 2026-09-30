@@ -199,13 +199,16 @@ impl Rule for ContentTypeRegistered {
                 ))
             };
 
-            // Check request Content-Type
-            if let Some(val) =
-                crate::helpers::headers::get_header_str(&tx.request.headers, "content-type")
-            {
+            // Check request Content-Type. As written, both sides: a parameter
+            // may carry `obs-text` in a quoted-string, and the type beside it is
+            // still the type.
+            if let Some(val) = crate::helpers::headers::first_field_line_as_written(
+                &tx.request.headers,
+                "content-type",
+            ) {
                 out.extend(check_media_type(
                     "Content-Type",
-                    val,
+                    &val,
                     &config.allowed,
                     crate::lint::Party::Client,
                 ));
@@ -213,12 +216,13 @@ impl Rule for ContentTypeRegistered {
 
             // Check response Content-Type
             if let Some(resp) = &tx.response {
-                if let Some(val) =
-                    crate::helpers::headers::get_header_str(&resp.headers, "content-type")
-                {
+                if let Some(val) = crate::helpers::headers::first_field_line_as_written(
+                    &resp.headers,
+                    "content-type",
+                ) {
                     out.extend(check_media_type(
                         "Content-Type",
-                        val,
+                        &val,
                         &config.allowed,
                         crate::lint::Party::Server,
                     ));
@@ -716,5 +720,38 @@ mod tests {
     fn needs_no_response() {
         let rule = ContentTypeRegistered;
         assert!(!rule.needs_response());
+    }
+
+    /// A `Content-Type` parameter may carry `obs-text` in a quoted-string, and the
+    /// type beside it is still the type: a line `to_str` refused used to be skipped.
+    /// `octet` is `e` for the ASCII control, which draws the same entry.
+    #[rstest::rstest]
+    #[case::latin1(0xE9)]
+    #[case::ascii(b'e')]
+    fn a_quoted_latin1_octet_leaves_the_type_read(#[case] octet: u8) {
+        let value = |before: &str, after: &str| {
+            let mut v = before.as_bytes().to_vec();
+            v.push(octet);
+            v.extend_from_slice(after.as_bytes());
+            hyper::header::HeaderValue::from_bytes(&v).expect("obs-text is a field value")
+        };
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().unwrap().headers.insert(
+            "content-type",
+            value("text/htmlz; charset=utf-8; x=\"caf", "\""),
+        );
+        let history = crate::transaction_history::TransactionHistory::empty();
+        let found = crate::test_helpers::run_rule_all(
+            &ContentTypeRegistered,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["content_type_registered"]),
+        );
+        assert!(
+            found
+                .iter()
+                .any(|v| v.violation == "media_type_unregistered"),
+            "{found:?}"
+        );
     }
 }

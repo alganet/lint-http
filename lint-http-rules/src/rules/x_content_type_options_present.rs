@@ -290,14 +290,15 @@ impl Rule for XContentTypeOptionsPresent {
             }
 
             // Get the response's content-type (without parameters)
+            // As written: a parameter may carry `obs-text` in a quoted-string,
+            // and the type before it is the one the configured list names.
             let content_type_header =
-                crate::helpers::headers::get_header_str(&resp.headers, "content-type").and_then(
-                    |s| {
-                        crate::helpers::list::parse_semicolon_list(s)
+                crate::helpers::headers::first_field_line_as_written(&resp.headers, "content-type")
+                    .and_then(|s| {
+                        crate::helpers::list::parse_semicolon_list(&s)
                             .next()
                             .map(|v| v.to_ascii_lowercase())
-                    },
-                );
+                    });
 
             if let Some(content_type) = content_type_header {
                 // cite(Fetch § 3.6): "The `X-Content-Type-Options` response header can be used to require checking of a response’s `Content-Type` header against the destination of a request."
@@ -838,5 +839,47 @@ mod tests {
         let rule = XContentTypeOptionsPresent;
         assert_eq!(rule.id(), "x_content_type_options_present");
         assert!(rule.needs_response());
+    }
+
+    /// A `Content-Type` parameter may carry `obs-text` in a quoted-string, and the
+    /// type beside it is still the type: a line `to_str` refused used to be skipped.
+    /// `octet` is `e` for the ASCII control, which draws the same entry.
+    #[rstest::rstest]
+    #[case::latin1(0xE9)]
+    #[case::ascii(b'e')]
+    fn a_quoted_latin1_octet_leaves_the_type_read(#[case] octet: u8) {
+        let mut config = crate::config::Config::default();
+        config.rules.insert(
+            "x_content_type_options_present".into(),
+            toml::Value::Table({
+                let mut t = toml::map::Map::new();
+                t.insert("enabled".into(), toml::Value::Boolean(true));
+                t.insert(
+                    "content_types".into(),
+                    toml::Value::Array(vec![toml::Value::String("text/html".into())]),
+                );
+                t
+            }),
+        );
+        let mut line = b"text/html; charset=utf-8; x=\"caf".to_vec();
+        line.push(octet);
+        line.push(b'"');
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().unwrap().headers.insert(
+            "content-type",
+            hyper::header::HeaderValue::from_bytes(&line).expect("obs-text is a field value"),
+        );
+        let found = crate::test_helpers::run_rule_all(
+            &XContentTypeOptionsPresent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &config,
+        );
+        assert!(
+            found
+                .iter()
+                .any(|v| v.violation == "x_content_type_options_missing"),
+            "{found:?}"
+        );
     }
 }

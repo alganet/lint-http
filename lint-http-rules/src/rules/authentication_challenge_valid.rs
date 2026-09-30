@@ -113,24 +113,26 @@ impl Rule for AuthenticationChallengeValid {
                 // Map of normalized_realm -> set of auth-schemes that advertise it
                 let mut realms: HashMap<String, HashSet<String>> = HashMap::new();
 
-                for s in crate::helpers::headers::field_lines(&resp.headers, field.key) {
+                // Each line as written: a realm is a quoted-string, which may
+                // carry `obs-text`, and a line `to_str` refused took every
+                // challenge on it out of the comparison. Split at SP and HTAB,
+                // since %x85 and %xA0 read one `char` per octet are Unicode
+                // whitespace and are not the separator.
+                for s in crate::helpers::headers::field_lines_as_written(&resp.headers, field.key) {
                     // split assembled challenges
                     // The list's own defects are the framework reader's; the
                     // challenges beside them are still challenges.
-                    let (challenges, _) = crate::helpers::auth::split_and_group_challenges(s);
+                    let (challenges, _) = crate::helpers::auth::split_and_group_challenges(&s);
 
                     for ch in challenges.iter() {
-                        let ch = ch.trim();
-                        if ch.is_empty() {
+                        let (scheme, rest) = crate::helpers::auth::split_scheme_and_tail(ch);
+                        if scheme.is_empty() {
                             continue;
                         }
-                        // extract scheme (first token before whitespace)
-                        let mut parts = ch.splitn(2, char::is_whitespace);
-                        let scheme = parts.next().unwrap_or("").trim().to_ascii_lowercase();
+                        let scheme = scheme.to_ascii_lowercase();
 
                         let mut realm_opt: Option<String> = None;
-                        if let Some(rest) = parts.next() {
-                            let rest = rest.trim();
+                        if let Some(rest) = rest {
                             if rest.contains('=') {
                                 {
                                     let (params, _) = crate::helpers::auth::parse_auth_params(rest);
@@ -148,7 +150,9 @@ impl Rule for AuthenticationChallengeValid {
                                                 realm_opt = Some(unq);
                                             }
                                         } else {
-                                            realm_opt = Some(r.trim().to_string());
+                                            realm_opt = Some(
+                                                crate::helpers::headers::trim_ows(r).to_string(),
+                                            );
                                         }
                                     }
                                 }
@@ -462,5 +466,46 @@ mod tests {
         let rule = AuthenticationChallengeValid;
         assert_eq!(rule.id(), "authentication_challenge_valid");
         assert!(rule.needs_response());
+    }
+
+    /// A realm is a quoted-string, which may carry `obs-text`, and every challenge
+    /// on a line `to_str` refused was out of the comparison.
+    /// `octet` is `e` for the ASCII control, which draws the same entry.
+    #[rstest::rstest]
+    #[case::latin1(0xE9)]
+    #[case::ascii(b'e')]
+    fn a_quoted_latin1_octet_leaves_the_challenges_read(#[case] octet: u8) {
+        let value = |before: &str, after: &str| {
+            let mut v = before.as_bytes().to_vec();
+            v.push(octet);
+            v.extend_from_slice(after.as_bytes());
+            hyper::header::HeaderValue::from_bytes(&v).expect("obs-text is a field value")
+        };
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(401, &[]);
+        let mut line = b"Basic realm=\"caf".to_vec();
+        line.push(octet);
+        line.extend_from_slice(b"\", Digest realm=\"caf");
+        line.push(octet);
+        line.extend_from_slice(b"\", nonce=\"n\"");
+        let _ = value;
+        tx.response.as_mut().unwrap().headers.insert(
+            "www-authenticate",
+            hyper::header::HeaderValue::from_bytes(&line).expect("obs-text is a field value"),
+        );
+        let history = crate::transaction_history::TransactionHistory::empty();
+        let found = crate::test_helpers::run_rule_all(
+            &AuthenticationChallengeValid,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "authentication_challenge_valid",
+            ]),
+        );
+        assert!(
+            found
+                .iter()
+                .any(|v| v.violation == "challenge_realm_ambiguous"),
+            "{found:?}"
+        );
     }
 }

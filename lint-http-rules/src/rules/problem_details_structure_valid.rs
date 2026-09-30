@@ -192,8 +192,12 @@ impl Rule for ProblemDetailsStructureValid {
             // finding and `content_type_present`'s. A value that is not a
             // media type is `content_type_valid`'s.
             // cite(RFC 9110 § 8.3): "If a Content-Type header field is not present, the recipient MAY either assume a media type of "application/octet-stream" ([RFC2046], Section 4.5.1) or examine the data to determine its type."
-            let ct_str = crate::helpers::headers::get_header_str(&resp.headers, "content-type")?;
-            let parsed = crate::helpers::media_type::parse_media_type(ct_str).ok()?;
+            // As written: a parameter may carry `obs-text` in a quoted-string.
+            let ct_str = crate::helpers::headers::first_field_line_as_written(
+                &resp.headers,
+                "content-type",
+            )?;
+            let parsed = crate::helpers::media_type::parse_media_type(&ct_str).ok()?;
 
             // Folded once, here, rather than at the comparison below.
             // cite(RFC 9110 § 8.3.1): "The type and subtype tokens are case-insensitive."
@@ -763,5 +767,40 @@ mod tests {
             }
         }
         assert!(saw_a_finding, "no published example produced a finding");
+    }
+
+    /// A `Content-Type` parameter may carry `obs-text` in a quoted-string, and the
+    /// type beside it is still the type: a line `to_str` refused used to be skipped.
+    /// `octet` is `e` for the ASCII control, which draws the same entry.
+    #[rstest::rstest]
+    #[case::latin1(0xE9)]
+    #[case::ascii(b'e')]
+    fn a_quoted_latin1_octet_leaves_the_type_read(#[case] octet: u8) {
+        let value = |before: &str, after: &str| {
+            let mut v = before.as_bytes().to_vec();
+            v.push(octet);
+            v.extend_from_slice(after.as_bytes());
+            hyper::header::HeaderValue::from_bytes(&v).expect("obs-text is a field value")
+        };
+        let mut tx = fixture(404, &[], Some(b"ok"), Some(2));
+        tx.response.as_mut().unwrap().headers.insert(
+            "content-type",
+            value("application/problem+json; x=\"caf", "\""),
+        );
+        let history = crate::transaction_history::TransactionHistory::empty();
+        let found = crate::test_helpers::run_rule_all(
+            &ProblemDetailsStructureValid,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "problem_details_structure_valid",
+            ]),
+        );
+        assert!(
+            found
+                .iter()
+                .any(|v| v.violation == "problem_details_malformed"),
+            "{found:?}"
+        );
     }
 }

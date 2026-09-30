@@ -183,6 +183,18 @@ pub fn field_line_as_written(hv: &hyper::header::HeaderValue) -> String {
     hv.as_bytes().iter().copied().map(char::from).collect()
 }
 
+/// The first field line for `name`, one `char` per octet, if there is one.
+///
+/// [`get_header_str`]'s as-written twin, for the caller that reads one line:
+/// that one answers `None` for a line holding an octet above %x7F, which a
+/// field whose grammar reaches a `quoted-string` or a `comment` may carry
+/// legally, and a caller asking what the field says then heard that it was not
+/// there. The usual warning applies: `str::trim` removes %xA0 and %x85 from a
+/// value read this way, so a caller trims with [`trim_ows`].
+pub fn first_field_line_as_written(headers: &HeaderMap, name: &str) -> Option<String> {
+    headers.get(name).map(field_line_as_written)
+}
+
 /// The octets an as-written value stands for, or `None` if it is not one.
 ///
 /// The inverse of [`field_line_as_written`] and of

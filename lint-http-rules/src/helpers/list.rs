@@ -128,7 +128,9 @@ pub fn sender_list_members(val: &str) -> impl Iterator<Item = &str> {
 
 /// Parse a semicolon-separated list of directive values.
 ///
-/// This iterator splits by semicolon, trims whitespace, and skips empty parts.
+/// This iterator splits by semicolon, trims `OWS`, and skips empty parts. `OWS`
+/// and not `str::trim`, which also removes %xA0 and %x85 from a value read as
+/// written.
 /// IMPORTANT: This is a *naive* splitter that simply calls `split(';')` and does
 /// NOT respect quoted-strings. Do NOT use this helper for header parameter
 /// parsing where quoted-string values may themselves contain semicolons
@@ -139,7 +141,7 @@ pub fn sender_list_members(val: &str) -> impl Iterator<Item = &str> {
 /// Use `parse_semicolon_list` only for simple cases where you are certain
 /// values cannot include quoted semicolons.
 pub fn parse_semicolon_list(val: &str) -> impl Iterator<Item = &str> {
-    val.split(';').map(|s| s.trim()).filter(|s| !s.is_empty())
+    val.split(';').map(trim_ows).filter(|s| !s.is_empty())
 }
 
 /// Every member of a `#element` list, `OWS`-trimmed, **with the empty ones

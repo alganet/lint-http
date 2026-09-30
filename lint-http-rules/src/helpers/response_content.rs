@@ -85,9 +85,7 @@ fn encloses_what_content_type_names(headers: &HeaderMap) -> bool {
     // Both fields as written. A `Content-Type` whose extra parameter carries
     // `obs-text` in a quoted-string names multipart/byteranges all the same, and
     // `to_str` refusing it left the body unread by every rule asking here.
-    let byteranges = headers
-        .get("content-type")
-        .map(crate::helpers::headers::field_line_as_written)
+    let byteranges = crate::helpers::headers::first_field_line_as_written(headers, "content-type")
         .is_some_and(|ct| {
             crate::helpers::media_type::parse_media_type(&ct).is_ok_and(|mt| {
                 // cite(RFC 9110 § 8.3.1): "The type and subtype tokens are case-insensitive."
@@ -100,10 +98,8 @@ fn encloses_what_content_type_names(headers: &HeaderMap) -> bool {
     }
     // cite(RFC 9110 § 14.4): "range-resp = incl-range "/" ( complete-length / "*" )"
     // cite(RFC 9110 § 14.4): "incl-range = first-pos "-" last-pos"
-    headers
-        .get("content-range")
-        .map(crate::helpers::headers::field_line_as_written)
-        .is_some_and(|cr| {
+    crate::helpers::headers::first_field_line_as_written(headers, "content-range").is_some_and(
+        |cr| {
             matches!(
                 crate::helpers::content_range::parse_content_range(&cr),
                 Ok(crate::helpers::content_range::ContentRange::Satisfied {
@@ -113,7 +109,8 @@ fn encloses_what_content_type_names(headers: &HeaderMap) -> bool {
                     ..
                 }) if last.checked_add(1) == Some(n)
             )
-        })
+        },
+    )
 }
 
 #[cfg(test)]

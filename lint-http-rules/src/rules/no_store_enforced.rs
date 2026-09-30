@@ -173,8 +173,14 @@ impl Rule for NoStoreEnforced {
                     &resp.headers,
                 );
 
-                if let Some(etag) = crate::helpers::headers::get_header_str(&resp.headers, "etag") {
-                    let normalized = crate::helpers::validator::normalize_etag(etag);
+                // As written, on both sides of the comparison: `etagc` admits
+                // `obs-text`, and a tag `to_str` refused was a validator neither
+                // collection held nor any request could be matched against.
+                // cite(RFC 9110 § 8.8.3): "etagc      = %x21 / %x23-7E / obs-text ; VCHAR except double quotes, plus obs-text"
+                let (etag, _) =
+                    crate::helpers::validator::extract_validators_from_response(&resp.headers);
+                if let Some(etag) = etag {
+                    let normalized = crate::helpers::validator::normalize_etag(&etag);
                     if stored {
                         storable_etags.insert(normalized);
                     } else {
@@ -208,8 +214,11 @@ impl Rule for NoStoreEnforced {
             // helper to check If-None-Match header members against bad etags.  RFC
             // dictates that multiple header fields are concatenated with commas, and
             // HeaderMap.get_all() returns all values in order.
-            for s in crate::helpers::headers::field_lines(&tx.request.headers, "if-none-match") {
-                for member in crate::helpers::list::list_members(s) {
+            for s in crate::helpers::headers::field_lines_as_written(
+                &tx.request.headers,
+                "if-none-match",
+            ) {
+                for member in crate::helpers::list::list_members(&s) {
                     let normalized = crate::helpers::validator::normalize_etag(member);
                     // A validator echoed back from a no-store response is proof the client
                     // stored the thing it was told not to store.
@@ -265,8 +274,10 @@ impl Rule for NoStoreEnforced {
             // validator came back at all.
             // cite(RFC 9110 § 13.1.5): "If-Range = entity-tag / HTTP-date"
             // cite(RFC 9111 § 5.2.2.5): "The no-store response directive indicates that a cache MUST NOT store any part of either the immediate request or the response and MUST NOT use the response to satisfy any other request."
-            for line in crate::helpers::headers::field_lines(&tx.request.headers, "if-range") {
-                let candidate = line.trim();
+            for line in
+                crate::helpers::headers::field_lines_as_written(&tx.request.headers, "if-range")
+            {
+                let candidate = crate::helpers::headers::trim_ows(&line);
                 if no_store_etags.contains(&crate::helpers::validator::normalize_etag(candidate)) {
                     out.push(ctx.report_with(
                         &CACHE_CONTROL_NO_STORE_IGNORED,
@@ -815,5 +826,43 @@ mod tests {
         let mut cfg = crate::config::Config::default();
         crate::test_helpers::enable_rule(&mut cfg, "no_store_enforced");
         crate::rules::validate_rules(&cfg).unwrap();
+    }
+
+    /// `etagc` admits `obs-text`, so a tag holding one is a validator: handed out
+    /// by a no-store response and sent back, it is the same proof of storage.
+    /// `octet` is `e` for the ASCII control, which draws the same entry.
+    #[rstest::rstest]
+    #[case::latin1(0xE9)]
+    #[case::ascii(b'e')]
+    fn a_latin1_entity_tag_is_a_validator(#[case] octet: u8) {
+        let value = |before: &str, after: &str| {
+            let mut v = before.as_bytes().to_vec();
+            v.push(octet);
+            v.extend_from_slice(after.as_bytes());
+            hyper::header::HeaderValue::from_bytes(&v).expect("obs-text is a field value")
+        };
+        let mut stored = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        let headers = &mut stored.response.as_mut().unwrap().headers;
+        headers.insert("cache-control", "no-store".parse().unwrap());
+        headers.insert("etag", value("\"caf", "\""));
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request
+            .headers
+            .insert("if-none-match", value("\"caf", "\""));
+        tx.timestamp = stored.timestamp + chrono::Duration::seconds(10);
+        let history =
+            crate::transaction_history::TransactionHistory::from_transactions(vec![stored]);
+        let found = crate::test_helpers::run_rule_all(
+            &NoStoreEnforced,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["no_store_enforced"]),
+        );
+        assert!(
+            found
+                .iter()
+                .any(|v| v.violation == "cache_control_no_store_ignored"),
+            "{found:?}"
+        );
     }
 }

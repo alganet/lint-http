@@ -144,9 +144,7 @@ fn parse_units_config(
 /// `get_header_str` answered `None` for such a line, and both statuses that
 /// give the field a meaning then reported it as missing.
 fn content_range_as_written(headers: &hyper::HeaderMap) -> Option<String> {
-    headers
-        .get("content-range")
-        .map(crate::helpers::headers::field_line_as_written)
+    crate::helpers::headers::first_field_line_as_written(headers, "content-range")
 }
 
 fn response_is_multipart_byteranges(headers: &hyper::HeaderMap) -> bool {
@@ -154,9 +152,7 @@ fn response_is_multipart_byteranges(headers: &hyper::HeaderMap) -> bool {
     // quoted-string, and a line `to_str` refused read as no Content-Type at all,
     // so the response was judged single-part and reported for lacking the one
     // field this form must not carry.
-    let Some(ct) = headers
-        .get("content-type")
-        .map(crate::helpers::headers::field_line_as_written)
+    let Some(ct) = crate::helpers::headers::first_field_line_as_written(headers, "content-type")
     else {
         return false;
     };

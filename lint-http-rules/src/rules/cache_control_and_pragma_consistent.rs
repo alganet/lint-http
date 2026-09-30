@@ -98,12 +98,12 @@ impl Rule for CacheControlAndPragmaConsistent {
         // is the one that means anything now. A message carrying both is asking to be
         // read by two generations of cache and had better say the same thing to each.
         // cite(RFC 9111 § 5.4): "The "Pragma" request header field was defined for HTTP/1.0 caches, so that clients could specify a "no-cache" request"
-        for hv in tx.request.headers.get_all("pragma").iter() {
-            let Ok(s) = hv.to_str() else {
-                // Ignore non-UTF8 header values here and let dedicated
-                // syntax/token rules (e.g., `pragma_token_valid`) handle encoding errors.
-                continue;
-            };
+        //
+        // Each line as written. A directive's argument may be a quoted-string
+        // (RFC 7234 § 5.4's `extension-pragma`, the shape `pragma_token_valid`
+        // reads), which may carry `obs-text`, and a line `to_str` refused was
+        // skipped with the `no-cache` beside it.
+        for s in crate::helpers::headers::field_lines_as_written(&tx.request.headers, "pragma") {
             // The members are searched rather than walked, and the
             // difference is what the finding is about. This one is not a
             // member's defect -- it is the disagreement between two
@@ -117,7 +117,7 @@ impl Rule for CacheControlAndPragmaConsistent {
             // only-if-cached asks it to serve from cache or fail. Recorded
             // in the tracker.
             let asks_for_revalidation =
-                crate::helpers::list::list_members(s).any(|m| m.eq_ignore_ascii_case("no-cache"));
+                crate::helpers::list::list_members(&s).any(|m| m.eq_ignore_ascii_case("no-cache"));
             if asks_for_revalidation
                 && crate::helpers::cache_control::has(&tx.request.headers, "only-if-cached")
             {
@@ -503,5 +503,40 @@ mod tests {
             &cfg,
         );
         assert!(v.is_some());
+    }
+
+    /// A `Pragma` directive's argument may be a quoted-string carrying `obs-text`,
+    /// and the `no-cache` beside it was skipped with the line.
+    /// `octet` is `e` for the ASCII control, which draws the same entry.
+    #[rstest::rstest]
+    #[case::latin1(0xE9)]
+    #[case::ascii(b'e')]
+    fn a_quoted_latin1_octet_leaves_the_pragma_read(#[case] octet: u8) {
+        let value = |before: &str, after: &str| {
+            let mut v = before.as_bytes().to_vec();
+            v.push(octet);
+            v.extend_from_slice(after.as_bytes());
+            hyper::header::HeaderValue::from_bytes(&v).expect("obs-text is a field value")
+        };
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request
+            .headers
+            .insert("pragma", value("no-cache, x=\"caf", "\""));
+        tx.request
+            .headers
+            .insert("cache-control", "only-if-cached".parse().unwrap());
+        let history = crate::transaction_history::TransactionHistory::empty();
+        let found = crate::test_helpers::run_rule_all(
+            &CacheControlAndPragmaConsistent,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "cache_control_and_pragma_consistent",
+            ]),
+        );
+        assert!(
+            found.iter().any(|v| v.violation == "pragma_conflicting"),
+            "{found:?}"
+        );
     }
 }

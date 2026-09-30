@@ -151,12 +151,14 @@ impl Rule for AcceptAndContentTypeNegotiation {
             // recipient recombines them into one comma-separated list — reading
             // only the first announced that a response was unacceptable to a client
             // that had listed it on the second. The helper performs exactly the
-            // §5.3 recombination, joining the lines with comma-SP; it returns None
-            // for a value carrying obs-text, which only ever suppresses an advisory
-            // finding and never produces one.
+            // §5.3 recombination, and reads the lines as written: a parameter may
+            // carry `obs-text` in a quoted-string, and a decode refusing it took
+            // every media range written beside it out of the comparison.
             // cite(RFC 9110 § 12.5.1): "Accept = #( media-range [ weight ] )"
-            let accept =
-                crate::helpers::headers::get_all_header_values(&tx.request.headers, "accept");
+            let accept = crate::helpers::headers::combined_field_value_as_written(
+                &tx.request.headers,
+                "accept",
+            );
             let accept = accept.as_deref();
             let resp = tx.response.as_ref()?;
 
@@ -168,7 +170,8 @@ impl Rule for AcceptAndContentTypeNegotiation {
             // duplication itself is `content_type_valid`'s to report.
             // cite(RFC 9110 § 8.3): "Recipients often attempt to handle this error by using the last syntactically valid member of the list, leading to potential interoperability and security issues if different implementations have different error handling behaviors."
             let mut cts = resp.headers.get_all("content-type").iter();
-            let content_type = cts.next()?.to_str().ok()?;
+            // As written, for the same reason as `Accept` above.
+            let content_type = &crate::helpers::headers::field_line_as_written(cts.next()?);
             if cts.next().is_some() {
                 return None;
             }
@@ -762,5 +765,50 @@ mod tests {
             &cfg,
         );
         assert!(v.is_none());
+    }
+
+    /// Both fields as written: a parameter of either may carry `obs-text` in a
+    /// quoted-string, and a line `to_str` refused took the comparison with it.
+    /// `octet` is `e` for the ASCII control, which draws the same entry.
+    #[rstest::rstest]
+    #[case::latin1(0xE9)]
+    #[case::ascii(b'e')]
+    fn a_quoted_latin1_octet_leaves_either_field_read(#[case] octet: u8) {
+        let value = |before: &str, after: &str| {
+            let mut v = before.as_bytes().to_vec();
+            v.push(octet);
+            v.extend_from_slice(after.as_bytes());
+            hyper::header::HeaderValue::from_bytes(&v).expect("obs-text is a field value")
+        };
+        for (accept, content_type) in [
+            (
+                value("application/json; x=\"caf", "\""),
+                "text/html".parse().unwrap(),
+            ),
+            (
+                "application/json".parse().unwrap(),
+                value("text/html; x=\"caf", "\""),
+            ),
+        ] {
+            let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+            tx.request.headers.insert("accept", accept);
+            tx.response
+                .as_mut()
+                .unwrap()
+                .headers
+                .insert("content-type", content_type);
+            let found = crate::test_helpers::run_rule_all(
+                &AcceptAndContentTypeNegotiation,
+                &tx,
+                &crate::transaction_history::TransactionHistory::empty(),
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                    "accept_and_content_type_negotiation",
+                ]),
+            );
+            assert!(
+                found.iter().any(|v| v.violation == "accept_ignored"),
+                "{found:?}"
+            );
+        }
     }
 }
