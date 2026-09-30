@@ -293,11 +293,17 @@ fn parse_headers(lines: &[String]) -> Result<HeaderMap, String> {
 }
 
 /// `...500 bytes...`, `<chunked body>`, `(body)`: a stand-in for content the
-/// example does not spell out, which is no content at all.
+/// example does not spell out, which is no content at all. An XML declaration
+/// is bracketed the same way and is content: read as a stand-in, it made the
+/// document under it a trailer section.
 fn is_placeholder_body(body: &str) -> bool {
     let t = body.trim();
     let bracketed = |open: char, close: char| {
-        t.starts_with(open) && t.ends_with(close) && !t.contains('\n') && !t.starts_with("<html")
+        t.starts_with(open)
+            && t.ends_with(close)
+            && !t.contains('\n')
+            && !t.starts_with("<html")
+            && !t.starts_with("<?xml")
     };
     t.starts_with("...") || t.starts_with('…') || bracketed('<', '>') || bracketed('(', ')')
 }

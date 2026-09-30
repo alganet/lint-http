@@ -34,6 +34,19 @@ const RFC_9110_8_3: crate::rules::SpecRef = crate::rules::SpecRef {
     note: "The field this rule reads: that it is a singleton and what recipients do when it is sent twice (the reason a duplicated field line is declined), and, in §8.3.1, that its type and subtype tokens are case-insensitive",
 };
 
+const RFC_4918_16: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "RFC 4918",
+    section: Some("16"),
+    url: "https://www.rfc-editor.org/rfc/rfc4918.html#section-16",
+    note: "WebDAV's error format: a top-level `error` element in the \"DAV:\" namespace, which a server SHOULD use for the conditions the document defines, served as `application/xml` (§8.2) -- the reason an error body in that format is not advised",
+};
+const SOAP_1_1_6_2: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "SOAP 1.1",
+    section: Some("6.2"),
+    url: "https://www.w3.org/TR/2000/NOTE-SOAP-20000508/#_Toc478383529",
+    note: "A SOAP 1.1 error is a 500 carrying a SOAP Fault in an `Envelope`, served as `text/xml` (§6) -- the reason an error body in that format is not advised",
+};
+
 impl RuleMeta for ProblemDetailsContentType {
     fn id(&self) -> &'static str {
         "problem_details_content_type"
@@ -45,11 +58,18 @@ impl RuleMeta for ProblemDetailsContentType {
     }
 
     fn description(&self) -> &'static str {
-        "Reports an error response (4xx or 5xx) whose `Content-Type` is one of the three **generic** JSON or XML media types — `application/json`, `application/xml`, `text/xml` — as a candidate for problem details, the format RFC 9457 defines to carry machine-readable details of an error as `application/problem+json` or `application/problem+xml`. RFC 9457 obsoletes RFC 7807.\n\n**The finding is advisory: no RFC requires problem details.** RFC 9457 says they \"can be used with any HTTP status code, but they most naturally fit the semantics of 4xx and 5xx responses\", which is where this rule looks, and it twice says that a sender with a format of its own should keep it: §1 notes that where the response is still a representation of a resource \"it's often preferable to describe the relevant details in that application's format\", and §4 that problem details are \"intended to avoid the necessity of establishing new 'fault' or 'error' document formats, not to replace existing domain-specific formats\". A finding means this error response carries no error format at all, not that its sender did anything wrong.\n\nThat is why the reported set stops at the three generic media types. A subtype ending in `+json` or `+xml` (`application/hal+json`, `application/vnd.api+json`) names a specific format, so the sender has the one RFC 9457 prefers and the rule says nothing. It also says nothing about a `Content-Type` it cannot parse, which is `content_type_valid`'s finding, nor about a response carrying no `Content-Type` at all, which is `content_type_present`'s. A response carrying **two** `Content-Type` field lines is declined for a third reason: RFC 9110 §8.3 says recipients often act on the last syntactically valid member, so which media type the peer reads is not knowable, and `content_type_valid` reports the duplication itself."
+        "Reports an error response (4xx or 5xx) whose `Content-Type` is one of the three **generic** JSON or XML media types — `application/json`, `application/xml`, `text/xml` — as a candidate for problem details, the format RFC 9457 defines to carry machine-readable details of an error as `application/problem+json` or `application/problem+xml`. RFC 9457 obsoletes RFC 7807.\n\n**The finding is advisory: no RFC requires problem details.** RFC 9457 says they \"can be used with any HTTP status code, but they most naturally fit the semantics of 4xx and 5xx responses\", which is where this rule looks, and it twice says that a sender with a format of its own should keep it: §1 notes that where the response is still a representation of a resource \"it's often preferable to describe the relevant details in that application's format\", and §4 that problem details are \"intended to avoid the necessity of establishing new 'fault' or 'error' document formats, not to replace existing domain-specific formats\". A finding means this error response carries no error format at all, not that its sender did anything wrong.\n\nThat is why the reported set stops at the three generic media types. A subtype ending in `+json` or `+xml` (`application/hal+json`, `application/vnd.api+json`) names a specific format, so the sender has the one RFC 9457 prefers and the rule says nothing. An XML document names its format in its document element, and two protocols fix the one their errors carry under a generic XML type: RFC 4918 §16's top-level `error` element in the \"DAV:\" namespace, which a WebDAV server SHOULD use and serves as `application/xml`, and SOAP 1.1 §6.2's `Envelope` holding a fault, which a SOAP 1.1 server MUST send on a 500 as `text/xml`. An error whose content is either is not reported: problem details in its place would break the sentence its client reads errors by. The document element is read from the captured octets, so content under a content coding is not read and the advice stands. It also says nothing about a `Content-Type` it cannot parse, which is `content_type_valid`'s finding, nor about a response carrying no `Content-Type` at all, which is `content_type_present`'s. A response carrying **two** `Content-Type` field lines is declined for a third reason: RFC 9110 §8.3 says recipients often act on the last syntactically valid member, so which media type the peer reads is not knowable, and `content_type_valid` reports the duplication itself."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[RFC_9457_1, RFC_9457_3, RFC_9457_B, RFC_9110_8_3]
+        &[
+            RFC_9457_1,
+            RFC_9457_3,
+            RFC_9457_B,
+            RFC_9110_8_3,
+            RFC_4918_16,
+            SOAP_1_1_6_2,
+        ]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -72,6 +92,11 @@ impl RuleMeta for ProblemDetailsContentType {
                 compliance: Compliance::Compliant,
                 label: Some("an application's own error format — RFC 9457 §4 says to keep it"),
                 snippet: "HTTP/1.1 422 Unprocessable Content\nContent-Type: application/vnd.api+json\n\n{\"errors\":[{\"status\":\"422\",\"title\":\"must be a positive integer\"}]}",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("WebDAV's own error format, which RFC 4918 §16 asks a server to use"),
+                snippet: "HTTP/1.1 403 Forbidden\nContent-Type: application/xml; charset=\"utf-8\"\n\n<?xml version=\"1.0\" encoding=\"utf-8\" ?>\n<D:error xmlns:D=\"DAV:\"><D:need-privileges/></D:error>",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -168,6 +193,44 @@ impl Rule for ProblemDetailsContentType {
                 return None;
             }
 
+            // An XML document names its format in its document element, and two
+            // protocols fix the one their errors carry under a generic XML type.
+            // WebDAV's is a top-level `error` in the "DAV:" namespace, served as
+            // `application/xml` (and as `text/xml`, deprecated and still accepted).
+            // SOAP 1.1's is an `Envelope` holding a fault, served as `text/xml` on a
+            // 500. Advice to replace either with problem details is advice to break
+            // the sentence the client reads its errors by, and the finding's premise,
+            // an error with no format at all, is untrue of both.
+            // cite(RFC 4918 § 16): "A server supporting this specification SHOULD use the XML error whenever a precondition or postcondition defined in this document is violated."
+            // cite(RFC 4918 § 16): "In all other error responses where this specification's 'error' body is used, the precondition/postcondition XML element MUST be returned as the child of a top-level 'error' element in the response body, unless otherwise negotiated by the request, along with an appropriate response status."
+            // cite(RFC 4918 § 14): "All elements defined here are in the "DAV:" namespace."
+            // cite(RFC 4918 § 8.2): "When XML is used for a request or response body, the Content-Type type SHOULD be application/xml."
+            // cite(SOAP 1.1 § 6.2): "In case of a SOAP error while processing the request, the SOAP HTTP server MUST issue an HTTP 500 "Internal Server Error" response and include a SOAP message in the response containing a SOAP Fault element (see section 4.4) indicating the SOAP processing error."
+            // cite(SOAP 1.1 § 6): "HTTP applications MUST use the media type "text/xml" according to RFC 2376 [3] when including SOAP entity bodies in HTTP messages."
+            // cite(SOAP 1.1 § 4.1.2): "A SOAP message MUST have an Envelope element associated with the "http://schemas.xmlsoap.org/soap/envelope/" namespace."
+            //
+            // Read only where the octets are the document the type labels. A
+            // content coding leaves them the coded form, and a response to HEAD has
+            // none to read; in either the advice stands, as it did before any octet
+            // was read.
+            if sub == "xml" {
+                let labelled = crate::helpers::response_content::response_content(
+                    &tx.request.method,
+                    resp.status,
+                    &resp.headers,
+                ) == crate::helpers::response_content::ResponseContent::Labelled;
+                let octets = tx.response_body.as_ref().filter(|_| {
+                    labelled
+                        && !crate::helpers::content_coding::captured_octets_coded(&resp.headers)
+                });
+                if octets
+                    .and_then(|b| document_element(b))
+                    .is_some_and(|(ns, local)| names_a_protocols_error_format(ns, local))
+                {
+                    return None;
+                }
+            }
+
             // No sentence in RFC 9457 is violated by any of this: what is left once
             // the document's own exemptions are honoured is the case it was written
             // for, an application with no error format of its own. So the finding is
@@ -178,6 +241,138 @@ impl Rule for ProblemDetailsContentType {
                 )))
         };
         Vec::from_iter(finding())
+    }
+}
+
+/// Whether a document element's expanded name is one of the two error formats
+/// a protocol fixes: WebDAV's `error` and SOAP 1.1's `Envelope`.
+fn names_a_protocols_error_format(ns: Option<&[u8]>, local: &[u8]) -> bool {
+    // cite(SOAP 1.1 § 4): "The Envelope is the top element of the XML document representing the message."
+    matches!(
+        (ns, local),
+        (Some(b"DAV:"), b"error")
+            | (
+                Some(b"http://schemas.xmlsoap.org/soap/envelope/"),
+                b"Envelope"
+            )
+    )
+}
+
+/// The document element of an XML document, as its namespace name and local
+/// part: the one question this rule asks of the octets, and not a parser.
+///
+/// `None` wherever the answer is not in hand -- a start tag that does not close
+/// inside the octets, a prefix no attribute on it binds, octets that are not an
+/// XML document. The document element is the first element, so its own
+/// attributes are the only namespace declarations in scope. A `None` leaves the
+/// advice standing, which is what this rule said before it read any octet.
+fn document_element(octets: &[u8]) -> Option<(Option<&[u8]>, &[u8])> {
+    // cite(XML 1.0 § 2.8): "prolog ::= XMLDecl? Misc* (doctypedecl Misc*)?"
+    let tag =
+        skip_prolog(octets.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(octets))?.strip_prefix(b"<")?;
+    let name_end = tag
+        .iter()
+        .position(|&b| is_xml_space(b) || b == b'/' || b == b'>')?;
+    let (qname, attributes) = tag.split_at(name_end);
+    let declared = namespace_declarations(attributes)?;
+    // cite(Namespaces in XML § 6.2): "If there is a default namespace declaration in scope, the expanded name corresponding to an unprefixed element name has the URI of the default namespace as its namespace name."
+    match qname.iter().position(|&b| b == b':') {
+        Some(colon) => {
+            let (prefix, local) = (&qname[..colon], &qname[colon + 1..]);
+            let (_, ns) = declared.iter().find(|(p, _)| *p == Some(prefix))?;
+            Some((Some(*ns), local))
+        }
+        None => {
+            // cite(Namespaces in XML § 6.2): "The attribute value in a default namespace declaration MAY be empty. This has the same effect, within the scope of the declaration, of there being no default namespace."
+            let ns = declared
+                .iter()
+                .find(|(p, _)| p.is_none())
+                .map(|(_, ns)| *ns)
+                .filter(|ns| !ns.is_empty());
+            Some((ns, qname))
+        }
+    }
+}
+
+// cite(XML 1.0 § 2.3): "S ::= (#x20 | #x9 | #xD | #xA)+"
+fn is_xml_space(b: u8) -> bool {
+    matches!(b, b' ' | b'\t' | b'\r' | b'\n')
+}
+
+fn trim_xml_space(octets: &[u8]) -> &[u8] {
+    let start = octets
+        .iter()
+        .position(|&b| !is_xml_space(b))
+        .unwrap_or(octets.len());
+    let end = octets
+        .iter()
+        .rposition(|&b| !is_xml_space(b))
+        .map_or(start, |i| i + 1);
+    octets.get(start..end).unwrap_or_default()
+}
+
+/// What follows `open` and the first `close` after it, or `None` when it does
+/// not start with `open` or `close` never comes.
+fn past<'a>(octets: &'a [u8], open: &[u8], close: &[u8]) -> Option<&'a [u8]> {
+    let after = octets.strip_prefix(open)?;
+    let at = after.windows(close.len()).position(|w| w == close)?;
+    after.get(at + close.len()..)
+}
+
+/// The octets from the document element's `<` on: the XML declaration, comments,
+/// processing instructions, white space and a document type declaration skipped.
+// cite(XML 1.0 § 2.8): "Misc ::= Comment | PI | S"
+fn skip_prolog(mut rest: &[u8]) -> Option<&[u8]> {
+    loop {
+        rest = trim_xml_space(rest);
+        if rest.starts_with(b"<!DOCTYPE") {
+            // An internal subset holds `>` inside its brackets.
+            let mut depth = 0usize;
+            let end = rest.iter().position(|&b| {
+                if b == b'[' {
+                    depth += 1;
+                } else if b == b']' {
+                    depth = depth.saturating_sub(1);
+                }
+                b == b'>' && depth == 0
+            })?;
+            rest = rest.get(end + 1..)?;
+        } else if let Some(after) = past(rest, b"<?", b"?>").or_else(|| past(rest, b"<!--", b"-->"))
+        {
+            rest = after;
+        } else {
+            return Some(rest);
+        }
+    }
+}
+
+/// One namespace declaration: the prefix it binds, `None` for the default
+/// namespace, and the namespace name.
+type Declaration<'a> = (Option<&'a [u8]>, &'a [u8]);
+
+/// The namespace declarations on a start tag, as `(prefix, namespace name)`,
+/// with `None` for the default namespace; `None` for the whole when the tag
+/// does not close inside the octets or an attribute is not `name = "value"`.
+// cite(XML 1.0 § 3.1): "Attribute ::= Name Eq AttValue"
+// cite(Namespaces in XML § 3): "PrefixedAttName ::= 'xmlns:' NCName"
+fn namespace_declarations(mut rest: &[u8]) -> Option<Vec<Declaration<'_>>> {
+    let mut declared = Vec::new();
+    loop {
+        rest = trim_xml_space(rest);
+        if matches!(rest.first()?, b'>' | b'/') {
+            return Some(declared);
+        }
+        let eq = rest.iter().position(|&b| b == b'=')?;
+        let name = trim_xml_space(&rest[..eq]);
+        let value = trim_xml_space(&rest[eq + 1..]);
+        let quote = *value.first().filter(|q| matches!(q, b'"' | b'\''))?;
+        let close = value[1..].iter().position(|&b| b == quote)? + 1;
+        if name == b"xmlns" {
+            declared.push((None, &value[1..close]));
+        } else if let Some(prefix) = name.strip_prefix(b"xmlns:") {
+            declared.push((Some(prefix), &value[1..close]));
+        }
+        rest = &value[close + 1..];
     }
 }
 
@@ -352,14 +547,19 @@ mod tests {
                     )
                 });
             let headers: Vec<(&str, &str)> = lines
+                .by_ref()
                 .take_while(|l| !l.trim().is_empty())
                 .map(|l| {
                     l.split_once(": ")
                         .unwrap_or_else(|| panic!("not a field line: {l:?}"))
                 })
                 .collect();
+            // The content is judged too: a WebDAV error is compliant for what its
+            // document element says, not for its media type.
+            let body = lines.collect::<Vec<_>>().join("\n");
 
-            let tx = crate::test_helpers::make_test_transaction_with_response(status, &headers);
+            let mut tx = crate::test_helpers::make_test_transaction_with_response(status, &headers);
+            tx.response_body = Some(bytes::Bytes::from(body));
             let v = crate::test_helpers::run_rule(
                 &rule,
                 &tx,
@@ -375,6 +575,71 @@ mod tests {
             }
         }
         assert!(saw_a_finding, "no published example reaches the finding");
+    }
+
+    /// An error whose document element is WebDAV's `error` or SOAP 1.1's
+    /// `Envelope` carries the format its protocol fixes, and is not advised to
+    /// replace it. Everything else under a generic XML type keeps the advice:
+    /// an element of that name in another namespace, a prefix nothing binds, an
+    /// application's own `<Error>`, content under a coding, and octets in which
+    /// the start tag never closes.
+    #[rstest]
+    #[case::dav_prefixed("application/xml; charset=\"utf-8\"", &[], "<?xml version=\"1.0\" encoding=\"utf-8\" ?>\n<D:error xmlns:D=\"DAV:\"><D:need-privileges/></D:error>", false)]
+    #[case::dav_default("application/xml", &[], "<error xmlns=\"DAV:\"><no-conflicting-lock/></error>", false)]
+    #[case::dav_single_quotes("text/xml", &[], "<d:error xmlns:s='http://sabredav.org/ns' xmlns:d='DAV:'><s:exception>NotFound</s:exception></d:error>", false)]
+    #[case::dav_bom_comment_pi("application/xml", &[], "\u{feff}<?xml version=\"1.0\"?>\n<!-- held -->\n<?proc x?>\n<D:error\n  xmlns:D = \"DAV:\"\n><D:lock-token-submitted/></D:error>", false)]
+    #[case::dav_doctype_subset("application/xml", &[], "<?xml version=\"1.0\"?><!DOCTYPE error [ <!ELEMENT error ANY> ]><error xmlns=\"DAV:\"/>", false)]
+    #[case::soap11_fault("text/xml; charset=utf-8", &[], "<?xml version=\"1.0\"?><soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><soap:Fault><faultcode>soap:Server</faultcode><faultstring>x</faultstring></soap:Fault></soap:Body></soap:Envelope>", false)]
+    #[case::other_namespace("application/xml", &[], "<D:error xmlns:D=\"urn:example:\"><D:x/></D:error>", true)]
+    #[case::unbound_prefix("application/xml", &[], "<D:error><D:need-privileges/></D:error>", true)]
+    #[case::undeclared_default("application/xml", &[], "<error><x/></error>", true)]
+    #[case::emptied_default("application/xml", &[], "<error xmlns=\"\"><x/></error>", true)]
+    #[case::dav_child_not_root("application/xml", &[], "<wrap xmlns:D=\"DAV:\"><D:error/></wrap>", true)]
+    #[case::soap12_namespace("application/xml", &[], "<env:Envelope xmlns:env=\"http://www.w3.org/2003/05/soap-envelope\"/>", true)]
+    #[case::s3_own_format("application/xml", &[], "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>NoSuchKey</Code></Error>", true)]
+    #[case::coded("application/xml", &[("content-encoding", "gzip")], "<error xmlns=\"DAV:\"/>", true)]
+    #[case::tag_never_closes("application/xml", &[], "<D:error xmlns:D=\"DAV:", true)]
+    #[case::json_is_not_read("application/json", &[], "<error xmlns=\"DAV:\"/>", true)]
+    fn an_error_format_named_by_its_document_element(
+        #[case] content_type: &str,
+        #[case] extra: &[(&str, &str)],
+        #[case] body: &str,
+        #[case] expect_violation: bool,
+    ) {
+        let mut fields = vec![("content-type", content_type)];
+        fields.extend_from_slice(extra);
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(403, &fields);
+        tx.response_body = Some(bytes::Bytes::copy_from_slice(body.as_bytes()));
+        let v = crate::test_helpers::run_rule(
+            &ProblemDetailsContentType,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "problem_details_content_type",
+            ]),
+        );
+        assert_eq!(v.is_some(), expect_violation, "{body}: {v:?}");
+    }
+
+    /// A response to HEAD has no content, so octets a capture holds beside one
+    /// are not the document its type labels, and the advice stands.
+    #[test]
+    fn a_head_response_has_no_document_element_to_read() {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            404,
+            &[("content-type", "application/xml")],
+        );
+        tx.request.method = "HEAD".into();
+        tx.response_body = Some(bytes::Bytes::from_static(b"<error xmlns=\"DAV:\"/>"));
+        let v = crate::test_helpers::run_rule(
+            &ProblemDetailsContentType,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "problem_details_content_type",
+            ]),
+        );
+        assert!(v.is_some());
     }
 
     /// A `Content-Type` parameter may carry `obs-text` in a quoted-string, and the

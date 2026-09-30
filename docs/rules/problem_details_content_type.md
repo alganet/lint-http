@@ -12,7 +12,7 @@ Reports an error response (4xx or 5xx) whose `Content-Type` is one of the three 
 
 **The finding is advisory: no RFC requires problem details.** RFC 9457 says they "can be used with any HTTP status code, but they most naturally fit the semantics of 4xx and 5xx responses", which is where this rule looks, and it twice says that a sender with a format of its own should keep it: §1 notes that where the response is still a representation of a resource "it's often preferable to describe the relevant details in that application's format", and §4 that problem details are "intended to avoid the necessity of establishing new 'fault' or 'error' document formats, not to replace existing domain-specific formats". A finding means this error response carries no error format at all, not that its sender did anything wrong.
 
-That is why the reported set stops at the three generic media types. A subtype ending in `+json` or `+xml` (`application/hal+json`, `application/vnd.api+json`) names a specific format, so the sender has the one RFC 9457 prefers and the rule says nothing. It also says nothing about a `Content-Type` it cannot parse, which is `content_type_valid`'s finding, nor about a response carrying no `Content-Type` at all, which is `content_type_present`'s. A response carrying **two** `Content-Type` field lines is declined for a third reason: RFC 9110 §8.3 says recipients often act on the last syntactically valid member, so which media type the peer reads is not knowable, and `content_type_valid` reports the duplication itself.
+That is why the reported set stops at the three generic media types. A subtype ending in `+json` or `+xml` (`application/hal+json`, `application/vnd.api+json`) names a specific format, so the sender has the one RFC 9457 prefers and the rule says nothing. An XML document names its format in its document element, and two protocols fix the one their errors carry under a generic XML type: RFC 4918 §16's top-level `error` element in the "DAV:" namespace, which a WebDAV server SHOULD use and serves as `application/xml`, and SOAP 1.1 §6.2's `Envelope` holding a fault, which a SOAP 1.1 server MUST send on a 500 as `text/xml`. An error whose content is either is not reported: problem details in its place would break the sentence its client reads errors by. The document element is read from the captured octets, so content under a content coding is not read and the advice stands. It also says nothing about a `Content-Type` it cannot parse, which is `content_type_valid`'s finding, nor about a response carrying no `Content-Type` at all, which is `content_type_present`'s. A response carrying **two** `Content-Type` field lines is declined for a third reason: RFC 9110 §8.3 says recipients often act on the last syntactically valid member, so which media type the peer reads is not knowable, and `content_type_valid` reports the duplication itself.
 
 ## Violations
 
@@ -24,6 +24,8 @@ That is why the reported set stops at the three generic media types. A subtype e
 - [RFC 9457 §3](https://www.rfc-editor.org/rfc/rfc9457.html#section-3): The problem details JSON object, and the media type that identifies it: `application/problem+json`
 - [RFC 9457 §B](https://www.rfc-editor.org/rfc/rfc9457.html#appendix-B): The equivalent XML format and its media type, `application/problem+xml` — the second value this rule accepts is defined in an appendix, not in the body of the document
 - [RFC 9110 §8.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.3): The field this rule reads: that it is a singleton and what recipients do when it is sent twice (the reason a duplicated field line is declined), and, in §8.3.1, that its type and subtype tokens are case-insensitive
+- [RFC 4918 §16](https://www.rfc-editor.org/rfc/rfc4918.html#section-16): WebDAV's error format: a top-level `error` element in the "DAV:" namespace, which a server SHOULD use for the conditions the document defines, served as `application/xml` (§8.2) -- the reason an error body in that format is not advised
+- [SOAP 1.1 §6.2](https://www.w3.org/TR/2000/NOTE-SOAP-20000508/#_Toc478383529): A SOAP 1.1 error is a 500 carrying a SOAP Fault in an `Envelope`, served as `text/xml` (§6) -- the reason an error body in that format is not advised
 
 ## Configuration
 
@@ -50,6 +52,16 @@ HTTP/1.1 422 Unprocessable Content
 Content-Type: application/vnd.api+json
 
 {"errors":[{"status":"422","title":"must be a positive integer"}]}
+```
+
+### ✅ Good WebDAV's own error format, which RFC 4918 §16 asks a server to use
+
+```http
+HTTP/1.1 403 Forbidden
+Content-Type: application/xml; charset="utf-8"
+
+<?xml version="1.0" encoding="utf-8" ?>
+<D:error xmlns:D="DAV:"><D:need-privileges/></D:error>
 ```
 
 ### ❌ Bad the content is problem details; the media type does not say so

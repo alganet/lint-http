@@ -160,6 +160,26 @@ sources:
     # Status section. That is what makes the field citable to its own
     # specification rather than to a third party describing it.
 
+  - label: XML 1.0
+    url: https://www.w3.org/TR/xml/
+    type: text/html
+    # Cited for the productions a reader walks to find a document element: the
+    # prolog before it, the white space, and the attribute syntax on its tag.
+
+  - label: Namespaces in XML
+    url: https://www.w3.org/TR/xml-names/
+    type: text/html
+    # How a prefix, or no prefix, on an element name resolves to the namespace
+    # an XML error format is identified by.
+
+  - label: SOAP 1.1
+    url: https://www.w3.org/TR/2000/NOTE-SOAP-20000508/
+    type: text/html
+    # A Note, never a Recommendation, and cited as one: SOAP 1.2 is the
+    # Recommendation and moved to `application/soap+xml`, but the 1.1 binding is
+    # still what a `text/xml` SOAP service speaks, and § 6.2 is the sentence that
+    # puts its fault envelope on a 500. The dated URL is the only rendition.
+
   - label: Referrer Policy
     url: https://www.w3.org/TR/referrer-policy/
     type: text/html
