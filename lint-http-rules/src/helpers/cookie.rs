@@ -604,6 +604,22 @@ pub fn find_invalid_cookie_octet(value: &str) -> Option<char> {
     inner.chars().find(|&c| !is_cookie_octet(c))
 }
 
+/// Every name and value the `Cookie` lines of a request carry, in order.
+///
+/// **As written, because the store they are compared with is.** § 5.4 has the
+/// user agent output each stored value as it was stored, so a value carrying
+/// an octet above %x7F comes back carrying it, and it has to compare equal to
+/// the `Set-Cookie` [`build_cookie_store`] read it from. One reader for the
+/// three rules that ask, which each skipped a line `to_str` refused and so
+/// every pair written beside such a value.
+// cite(RFC 6265 § 5.4): "Output the cookie's name, the %x3D ("=") character, and the cookie's value."
+pub fn pairs_sent(request_headers: &hyper::HeaderMap) -> Vec<(String, String)> {
+    crate::helpers::headers::field_lines_as_written(request_headers, "cookie")
+        .iter()
+        .flat_map(|line| parse_cookie_header(line))
+        .collect()
+}
+
 /// Parse a `Cookie` request header value into name/value pairs.
 /// Does not attempt to enforce stronger syntax rules; caller should trim.
 pub fn parse_cookie_header(s: &str) -> Vec<(String, String)> {
@@ -662,9 +678,16 @@ pub fn build_cookie_store(
 
     for prev in history_items.iter().rev() {
         if let Some(resp) = &prev.response {
-            for s in crate::helpers::headers::field_lines(&resp.headers, "set-cookie") {
+            // As written, for `pairs_handed`'s reason. The store stands in for
+            // a user agent that keeps what it is sent, and that one parses
+            // the line whatever its octets: § 5.2's algorithm reads no
+            // `CHAR`, so `id=2; Path=/; X=caf<%xE9>` stores `id=2`. A line
+            // `to_str` refused used to be skipped, and the store kept the
+            // `id=1` it replaced and reported the client for sending `id=2`.
+            // cite(RFC 6265 § 5.2): "If the user agent does not ignore the Set-Cookie header field in its entirety, the user agent MUST parse the field-value of the Set-Cookie header field as a set-cookie-string (defined below)."
+            for s in crate::helpers::headers::field_lines_as_written(&resp.headers, "set-cookie") {
                 if let Some(cookie) =
-                    parse_set_cookie(s, &prev.request.uri, &prev.request.headers, prev.timestamp)
+                    parse_set_cookie(&s, &prev.request.uri, &prev.request.headers, prev.timestamp)
                 {
                     live_cookies.retain(|c| {
                         !(c.name == cookie.name

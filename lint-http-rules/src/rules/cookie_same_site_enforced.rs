@@ -104,8 +104,7 @@ impl Rule for CookieSameSiteEnforced {
         // allow, so a cross-site request carrying two of them named one.
         let findings = || -> Vec<Violation> {
             // only care about outgoing requests that carry Cookie headers
-            let cookie_headers: Vec<_> = tx.request.headers.get_all("cookie").iter().collect();
-            if cookie_headers.is_empty() {
+            if !tx.request.headers.contains_key("cookie") {
                 return Vec::new();
             }
 
@@ -159,12 +158,7 @@ impl Rule for CookieSameSiteEnforced {
             let live_cookies = crate::helpers::cookie::build_cookie_store(history, tx.timestamp);
 
             // parse sent cookies into pairs
-            let mut sent_pairs: Vec<(String, String)> = Vec::new();
-            for hv in cookie_headers.iter() {
-                if let Ok(s) = hv.to_str() {
-                    sent_pairs.extend(crate::helpers::cookie::parse_cookie_header(s));
-                }
-            }
+            let sent_pairs = crate::helpers::cookie::pairs_sent(&tx.request.headers);
 
             // examine each sent cookie against its stored metadata
             let mut out = Vec::new();
@@ -668,6 +662,80 @@ mod tests {
             ]),
         )
         .is_none());
+    }
+
+    /// A `Set-Cookie` line holding an octet above %x7F still sets its cookie,
+    /// since § 5.2 parses the line whatever its octets. The store used to skip
+    /// it, so a `Strict` cookie set again as `None` on such a line was still
+    /// `Strict` to this rule, and a `Strict` cookie set on one was never seen.
+    /// `octet` is `e` for the ASCII control.
+    #[rstest::rstest]
+    #[case::set_again_as_none(
+        0xE9,
+        Some("pref=1; Path=/; SameSite=Strict; Secure"),
+        "SameSite=None; Secure",
+        None
+    )]
+    #[case::set_as_strict(
+        0xE9,
+        None,
+        "SameSite=Strict; Secure",
+        Some("cookie_same_site_ignored")
+    )]
+    #[case::set_again_as_none_ascii(
+        b'e',
+        Some("pref=1; Path=/; SameSite=Strict; Secure"),
+        "SameSite=None; Secure",
+        None
+    )]
+    #[case::set_as_strict_ascii(
+        b'e',
+        None,
+        "SameSite=Strict; Secure",
+        Some("cookie_same_site_ignored")
+    )]
+    fn a_latin1_octet_does_not_unset_the_cookie_its_line_sets(
+        #[case] octet: u8,
+        #[case] earlier: Option<&str>,
+        #[case] attributes: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let ts = Utc::now();
+        let mut history = Vec::new();
+        let mut last = make_resp_tx(
+            "https://example.com/",
+            None,
+            Some(ts + chrono::Duration::seconds(5)),
+        );
+        let mut line = format!("pref=1; Path=/; {attributes}; X=caf").into_bytes();
+        line.push(octet);
+        last.response.as_mut().unwrap().headers.append(
+            "set-cookie",
+            HeaderValue::from_bytes(&line).expect("obs-text is a field value"),
+        );
+        history.push(last);
+        if let Some(earlier) = earlier {
+            history.push(make_resp_tx(
+                "https://example.com/",
+                Some(earlier),
+                Some(ts),
+            ));
+        }
+        let history = crate::transaction_history::TransactionHistory::from_transactions(history);
+        let mut tx = make_tx_with_req("https://example.com/", Some("pref=1"));
+        tx.timestamp = ts + chrono::Duration::seconds(10);
+        tx.request
+            .headers
+            .append("sec-fetch-site", HeaderValue::from_static("cross-site"));
+        let v = crate::test_helpers::run_rule(
+            &CookieSameSiteEnforced,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "cookie_same_site_enforced",
+            ]),
+        );
+        assert_eq!(v.as_ref().map(|v| v.violation.as_str()), expected);
     }
 
     #[test]

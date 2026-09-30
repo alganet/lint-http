@@ -100,8 +100,7 @@ impl Rule for CookieDomainMatching {
         // carrying two cookies scoped to another host named one of them.
         let findings = || -> Vec<Violation> {
             // only care about outgoing requests that carry Cookie headers
-            let cookie_headers: Vec<_> = tx.request.headers.get_all("cookie").iter().collect();
-            if cookie_headers.is_empty() {
+            if !tx.request.headers.contains_key("cookie") {
                 return Vec::new();
             }
 
@@ -130,12 +129,7 @@ impl Rule for CookieDomainMatching {
             let live_cookies = crate::helpers::cookie::build_cookie_store(history, tx.timestamp);
 
             // parse Cookie headers into name/value pairs
-            let mut sent_pairs: Vec<(String, String)> = Vec::new();
-            for hv in cookie_headers.iter() {
-                if let Ok(s) = hv.to_str() {
-                    sent_pairs.extend(crate::helpers::cookie::parse_cookie_header(s));
-                }
-            }
+            let sent_pairs = crate::helpers::cookie::pairs_sent(&tx.request.headers);
 
             let mut out = Vec::new();
             for (name, value) in sent_pairs {
@@ -522,6 +516,47 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_domain_matching"]),
         )
         .is_none());
+    }
+
+    /// A `Set-Cookie` line holding an octet above %x7F still sets its cookie,
+    /// since § 5.2 parses the line whatever its octets. The store used to skip
+    /// it, so a cookie this host set on such a line and another host also set
+    /// read as the other host's alone, and one only another host set, on such
+    /// a line, was never there to be sent where it did not belong. `octet` is
+    /// `e` for the ASCII control.
+    #[rstest::rstest]
+    #[case::set_here_too(0xE9, Some("pref=1; Path=/"), "https://example.com/", None)]
+    #[case::set_there_only(0xE9, None, "https://other.test/", Some("cookie_scope_ignored"))]
+    #[case::set_here_too_ascii(b'e', Some("pref=1; Path=/"), "https://example.com/", None)]
+    #[case::set_there_only_ascii(b'e', None, "https://other.test/", Some("cookie_scope_ignored"))]
+    fn a_latin1_octet_does_not_unset_the_cookie_its_line_sets(
+        #[case] octet: u8,
+        #[case] set_on_other_test: Option<&str>,
+        #[case] line_host: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let ts = Utc::now();
+        let mut last = make_resp_tx(line_host, None, Some(ts + chrono::Duration::seconds(5)));
+        let mut line = b"pref=1; Path=/; X=caf".to_vec();
+        line.push(octet);
+        last.response.as_mut().unwrap().headers.append(
+            "set-cookie",
+            hyper::header::HeaderValue::from_bytes(&line).expect("obs-text is a field value"),
+        );
+        let mut history = vec![last];
+        if let Some(earlier) = set_on_other_test {
+            history.push(make_resp_tx("https://other.test/", Some(earlier), Some(ts)));
+        }
+        let mut tx = make_tx_with_req("https://example.com/", Some("pref=1"));
+        tx.timestamp = ts + chrono::Duration::seconds(10);
+        let history = crate::transaction_history::TransactionHistory::from_transactions(history);
+        let v = crate::test_helpers::run_rule(
+            &CookieDomainMatching,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_domain_matching"]),
+        );
+        assert_eq!(v.as_ref().map(|v| v.violation.as_str()), expected);
     }
 
     #[test]

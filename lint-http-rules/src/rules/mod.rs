@@ -2280,7 +2280,7 @@ enabled = "true"
         // without deciding which — the previous form was an allowlist nobody
         // was obliged to keep current, and `cache_control::members_of` walked
         // the most repeated list on the web without appearing in it.
-        const WALKS: [&str; 13] = [
+        const WALKS: [&str; 14] = [
             "list_members(",
             "sender_list_members(",
             "list_members_as_written(",
@@ -2310,6 +2310,8 @@ enabled = "true"
             // *( ";" SP cookie-pair )`, which is the same repetition on the
             // other side of the exchange.
             "parse_cookie_header(",
+            // The same pairs over every `Cookie` line of a request.
+            "pairs_sent(",
         ];
         // The rest of what those two modules export, and none of it yields
         // repeated same-kind parts. Everything here answers a question about

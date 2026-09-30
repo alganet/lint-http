@@ -101,9 +101,12 @@ fn previously_set(
 ) -> PreviouslySet {
     let mut for_another_path = false;
     for (past, resp) in history.responses() {
-        for line in crate::helpers::headers::field_lines(&resp.headers, "set-cookie") {
+        // As written, as the store is: a line skipped here is a cookie this
+        // answers `Never` or `ForAnotherPath` about while the user agent set
+        // it for this path.
+        for line in crate::helpers::headers::field_lines_as_written(&resp.headers, "set-cookie") {
             let Some(cookie) = crate::helpers::cookie::parse_set_cookie(
-                line,
+                &line,
                 &past.request.uri,
                 &past.request.headers,
                 past.timestamp,
@@ -254,10 +257,7 @@ impl Rule for CookieLifecycle {
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
         // Only requests that carry cookies say anything about the store.
-        let sent: Vec<(String, String)> =
-            crate::helpers::headers::field_lines(&tx.request.headers, "cookie")
-                .flat_map(crate::helpers::cookie::parse_cookie_header)
-                .collect();
+        let sent = crate::helpers::cookie::pairs_sent(&tx.request.headers);
         if sent.is_empty() {
             return Vec::new();
         }
@@ -793,6 +793,117 @@ mod tests {
         );
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].violation, "cookie_secure_ignored");
+    }
+
+    /// A `Set-Cookie` line holding an octet above %x7F still sets its cookie:
+    /// § 5.2 parses the line whatever its octets. The store used to skip such a
+    /// line, so the client sending the value it set was reported and the one
+    /// sending the value it replaced was not. `octet` is `e` for the ASCII
+    /// control, the same history with nothing refused.
+    #[rstest::rstest]
+    #[case::sends_the_new_value(0xE9, "id=2", None)]
+    #[case::sends_the_old_value(0xE9, "id=1", Some("cookie_value_conflicting"))]
+    #[case::sends_the_new_value_ascii(b'e', "id=2", None)]
+    #[case::sends_the_old_value_ascii(b'e', "id=1", Some("cookie_value_conflicting"))]
+    fn a_latin1_octet_does_not_unset_the_cookie_its_line_sets(
+        #[case] octet: u8,
+        #[case] sent: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let ts = Utc::now();
+        let first = make_resp_tx("https://example.com/", Some("id=1; Path=/"), Some(ts));
+        let mut second = make_resp_tx(
+            "https://example.com/",
+            None,
+            Some(ts + chrono::Duration::seconds(10)),
+        );
+        let mut line = b"id=2; Path=/; X=caf".to_vec();
+        line.push(octet);
+        second.response.as_mut().unwrap().headers.append(
+            "set-cookie",
+            hyper::header::HeaderValue::from_bytes(&line).expect("obs-text is a field value"),
+        );
+        let mut tx = make_tx_with_req("https://example.com/", Some(sent));
+        tx.timestamp = ts + chrono::Duration::seconds(20);
+        let history =
+            crate::transaction_history::TransactionHistory::from_transactions(vec![second, first]);
+        let v = crate::test_helpers::run_rule(
+            &CookieLifecycle,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_lifecycle"]),
+        );
+        assert_eq!(v.as_ref().map(|v| v.violation.as_str()), expected, "{sent}");
+    }
+
+    /// The other half of the same skip: a cookie deleted and then set again on
+    /// a line holding an octet above %x7F is live, and sending it is not
+    /// sending an evicted cookie.
+    #[rstest::rstest]
+    #[case::latin1(0xE9)]
+    #[case::ascii(b'e')]
+    fn a_latin1_octet_does_not_leave_a_deleted_cookie_deleted(#[case] octet: u8) {
+        let ts = Utc::now();
+        let set = make_resp_tx("https://example.com/", Some("s=1; Path=/"), Some(ts));
+        let deleted = make_resp_tx(
+            "https://example.com/",
+            Some("s=1; Path=/; Max-Age=0"),
+            Some(ts + chrono::Duration::seconds(5)),
+        );
+        let mut set_again = make_resp_tx(
+            "https://example.com/",
+            None,
+            Some(ts + chrono::Duration::seconds(10)),
+        );
+        let mut line = b"s=1; Path=/; X=caf".to_vec();
+        line.push(octet);
+        set_again.response.as_mut().unwrap().headers.append(
+            "set-cookie",
+            hyper::header::HeaderValue::from_bytes(&line).expect("obs-text is a field value"),
+        );
+        let mut tx = make_tx_with_req("https://example.com/", Some("s=1"));
+        tx.timestamp = ts + chrono::Duration::seconds(20);
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
+            set_again, deleted, set,
+        ]);
+        let v = crate::test_helpers::run_rule(
+            &CookieLifecycle,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_lifecycle"]),
+        );
+        assert!(v.is_none(), "{v:?}");
+    }
+
+    /// A value carrying an octet above %x7F is stored as written and sent back
+    /// as written (§ 5.4), so the two compare equal; and a `Cookie` line holding
+    /// one is read, so the pair beside it is judged. Both used to be skipped.
+    #[rstest::rstest]
+    #[case::the_value_it_set(b"city=caf\xE9".as_slice(), None)]
+    #[case::another_spelling(b"city=cafe".as_slice(), Some("cookie_value_conflicting"))]
+    #[case::a_stale_pair_beside_it(b"city=caf\xE9; id=1".as_slice(), Some("cookie_value_conflicting"))]
+    fn a_latin1_value_is_compared_as_written(#[case] sent: &[u8], #[case] expected: Option<&str>) {
+        let ts = Utc::now();
+        let mut set = make_resp_tx("https://example.com/", Some("id=2; Path=/"), Some(ts));
+        set.response.as_mut().unwrap().headers.append(
+            "set-cookie",
+            hyper::header::HeaderValue::from_bytes(b"city=caf\xE9; Path=/")
+                .expect("obs-text is a field value"),
+        );
+        let mut tx = make_tx_with_req("https://example.com/", None);
+        tx.request.headers.append(
+            "cookie",
+            hyper::header::HeaderValue::from_bytes(sent).expect("obs-text is a field value"),
+        );
+        tx.timestamp = ts + chrono::Duration::seconds(10);
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![set]);
+        let v = crate::test_helpers::run_rule(
+            &CookieLifecycle,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_lifecycle"]),
+        );
+        assert_eq!(v.as_ref().map(|v| v.violation.as_str()), expected);
     }
 
     #[test]
