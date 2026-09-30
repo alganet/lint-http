@@ -82,28 +82,38 @@ pub fn response_content(method: &str, status: u16, headers: &HeaderMap) -> Respo
 // cite(RFC 9110 § 15.3.7.1): "If a single part is being transferred, the server generating the 206 response MUST generate a Content-Range header field, describing what range of the selected representation is enclosed, and a content consisting of the range."
 // cite(RFC 9110 § 15.3.7.2): "If multiple parts are being transferred, the server generating the 206 response MUST generate "multipart/byteranges" content, as defined in Section 14.6, and a Content-Type header field containing the "multipart/byteranges" media type and its required boundary parameter."
 fn encloses_what_content_type_names(headers: &HeaderMap) -> bool {
-    let byteranges = crate::helpers::headers::get_header_str(headers, "content-type")
-        .and_then(|ct| crate::helpers::media_type::parse_media_type(ct).ok())
-        .is_some_and(|mt| {
-            // cite(RFC 9110 § 8.3.1): "The type and subtype tokens are case-insensitive."
-            mt.type_.eq_ignore_ascii_case("multipart")
-                && mt.subtype.eq_ignore_ascii_case("byteranges")
+    // Both fields as written. A `Content-Type` whose extra parameter carries
+    // `obs-text` in a quoted-string names multipart/byteranges all the same, and
+    // `to_str` refusing it left the body unread by every rule asking here.
+    let byteranges = headers
+        .get("content-type")
+        .map(crate::helpers::headers::field_line_as_written)
+        .is_some_and(|ct| {
+            crate::helpers::media_type::parse_media_type(&ct).is_ok_and(|mt| {
+                // cite(RFC 9110 § 8.3.1): "The type and subtype tokens are case-insensitive."
+                mt.type_.eq_ignore_ascii_case("multipart")
+                    && mt.subtype.eq_ignore_ascii_case("byteranges")
+            })
         });
     if byteranges {
         return true;
     }
     // cite(RFC 9110 § 14.4): "range-resp = incl-range "/" ( complete-length / "*" )"
     // cite(RFC 9110 § 14.4): "incl-range = first-pos "-" last-pos"
-    matches!(
-        crate::helpers::headers::get_header_str(headers, "content-range")
-            .map(crate::helpers::content_range::parse_content_range),
-        Some(Ok(crate::helpers::content_range::ContentRange::Satisfied {
-            first: 0,
-            last,
-            instance_length: Some(n),
-            ..
-        })) if last.checked_add(1) == Some(n)
-    )
+    headers
+        .get("content-range")
+        .map(crate::helpers::headers::field_line_as_written)
+        .is_some_and(|cr| {
+            matches!(
+                crate::helpers::content_range::parse_content_range(&cr),
+                Ok(crate::helpers::content_range::ContentRange::Satisfied {
+                    first: 0,
+                    last,
+                    instance_length: Some(n),
+                    ..
+                }) if last.checked_add(1) == Some(n)
+            )
+        })
 }
 
 #[cfg(test)]
@@ -111,12 +121,14 @@ mod tests {
     use super::*;
     use rstest::rstest;
 
+    /// One octet per `char`, so a row can write `\u{e9}` for the octet %xE9.
     fn headers(fields: &[(&str, &str)]) -> HeaderMap {
         let mut h = HeaderMap::new();
         for (k, v) in fields {
+            let octets: Vec<u8> = v.chars().map(|c| c as u8).collect();
             h.append(
                 hyper::header::HeaderName::from_bytes(k.as_bytes()).unwrap(),
-                hyper::header::HeaderValue::from_str(v).unwrap(),
+                hyper::header::HeaderValue::from_bytes(&octets).unwrap(),
             );
         }
         h
@@ -146,6 +158,10 @@ mod tests {
     #[case::unreadable_content_range("GET", 206, &[("content-range", "bytes 0-4")], ResponseContent::Range)]
     #[case::byteranges("GET", 206, &[("content-type", "multipart/byteranges; boundary=B")], ResponseContent::Labelled)]
     #[case::byteranges_folded("GET", 206, &[("content-type", "Multipart/ByteRanges; boundary=B")], ResponseContent::Labelled)]
+    // An octet above %x7F: `obs-text` in a quoted parameter leaves the type
+    // multipart/byteranges, and a whole range holding one is no range at all.
+    #[case::byteranges_quoted_latin1("GET", 206, &[("content-type", "multipart/byteranges; boundary=B; x=\"caf\u{e9}\"")], ResponseContent::Labelled)]
+    #[case::whole_range_latin1("GET", 206, &[("content-range", "bytes 0-9/1\u{e9}")], ResponseContent::Range)]
     #[case::multipart_mixed_range("GET", 206, &[("content-type", "multipart/mixed; boundary=B"), ("content-range", "bytes 0-4/10")], ResponseContent::Range)]
     fn the_exchange_decides_what_the_content_is(
         #[case] method: &str,

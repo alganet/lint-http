@@ -137,11 +137,30 @@ fn parse_units_config(
 /// because it is being kind: `multipart/byteranges` and `Multipart/ByteRanges`
 /// are one media type.
 // cite(RFC 9110 § 8.3.1): "The type and subtype tokens are case-insensitive."
+/// The first `Content-Range` field line, one `char` per octet.
+///
+/// The field's grammar is inside visible US-ASCII, so an octet above %x7F is a
+/// defect of whichever production it lands in, and the parser names it there.
+/// `get_header_str` answered `None` for such a line, and both statuses that
+/// give the field a meaning then reported it as missing.
+fn content_range_as_written(headers: &hyper::HeaderMap) -> Option<String> {
+    headers
+        .get("content-range")
+        .map(crate::helpers::headers::field_line_as_written)
+}
+
 fn response_is_multipart_byteranges(headers: &hyper::HeaderMap) -> bool {
-    let Some(ct) = crate::helpers::headers::get_header_str(headers, "content-type") else {
+    // As written: a parameter beside `boundary` may carry `obs-text` in a
+    // quoted-string, and a line `to_str` refused read as no Content-Type at all,
+    // so the response was judged single-part and reported for lacking the one
+    // field this form must not carry.
+    let Some(ct) = headers
+        .get("content-type")
+        .map(crate::helpers::headers::field_line_as_written)
+    else {
         return false;
     };
-    match crate::helpers::media_type::parse_media_type(ct) {
+    match crate::helpers::media_type::parse_media_type(&ct) {
         Ok(mt) => {
             mt.type_.eq_ignore_ascii_case("multipart")
                 && mt.subtype.eq_ignore_ascii_case("byteranges")
@@ -302,7 +321,10 @@ impl Rule for RangeAndContentRangeConsistent {
             // meaning -- is § 14.4's opening sentence, and it is quoted on
             // `content_range_form_invalid`, the entry that enforces it.
             if status == 206 {
-                let cr = crate::helpers::headers::get_header_str(&resp.headers, "content-range");
+                // As written, so a field holding an octet above %x7F is the
+                // malformed value it is and not the absent one it was read as.
+                let cr = content_range_as_written(&resp.headers);
+                let cr = cr.as_deref();
 
                 // Which half of § 15.3.7 governs is decided by the response's own
                 // Content-Type, and the two halves want opposite things of this header
@@ -428,7 +450,8 @@ impl Rule for RangeAndContentRangeConsistent {
 
             // 416 Range Not Satisfiable rules
             if status == 416 {
-                let cr = crate::helpers::headers::get_header_str(&resp.headers, "content-range");
+                let cr = content_range_as_written(&resp.headers);
+                let cr = cr.as_deref();
                 if cr.is_none() {
                     // Both sentences asking for the field say SHOULD, and both say it
                     // of a *byte*-range request only. For any other unit nothing asks
@@ -1492,6 +1515,38 @@ mod tests {
             .unwrap()
             .message
             .contains("must not carry a Content-Range"));
+    }
+
+    /// A field line holding an octet above %x7F is read as written. A
+    /// `Content-Type` parameter may carry one as `obs-text` in a quoted-string,
+    /// and the response is multipart/byteranges all the same; a `Content-Range`
+    /// holding one is present and malformed. Both used to be read as absent, so
+    /// each drew `content_range_missing`.
+    #[rstest]
+    #[case::multipart(206, "bytes=0-1,5-6", "content-type", b"multipart/byteranges; boundary=SEP; x=\"caf\xE9\"".as_slice(), None)]
+    #[case::multipart_one_range(206, "bytes=0-1", "content-type", b"multipart/byteranges; boundary=SEP; x=\"caf\xE9\"".as_slice(), Some("status_206_multipart_forbidden"))]
+    #[case::single_part(206, "bytes=0-9", "content-range", b"bytes 0-9/1\xE9".as_slice(), Some("content_range_numeral_malformed"))]
+    #[case::not_satisfiable(416, "bytes=50-60", "content-range", b"bytes */1\xE9".as_slice(), Some("content_range_numeral_malformed"))]
+    fn a_latin1_octet_is_not_an_absent_field(
+        #[case] status: u16,
+        #[case] range: &str,
+        #[case] name: &str,
+        #[case] value: &[u8],
+        #[case] expected: Option<&str>,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(status, &[]);
+        tx.response.as_mut().unwrap().headers.insert(
+            hyper::header::HeaderName::from_bytes(name.as_bytes()).unwrap(),
+            hyper::header::HeaderValue::from_bytes(value).expect("obs-text is a field value"),
+        );
+        tx.request.headers.insert("range", range.parse().unwrap());
+        let v = crate::test_helpers::run_rule(
+            &RangeAndContentRangeConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg_with_units(&["bytes"]),
+        );
+        assert_eq!(v.as_ref().map(|v| v.violation.as_str()), expected, "{v:?}");
     }
 
     /// A client that asked for one range might not be able to read a multipart
