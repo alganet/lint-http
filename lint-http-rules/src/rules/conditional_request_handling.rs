@@ -545,7 +545,9 @@ impl ConditionalRequestHandling {
     /// anything an origin emits without an `ETag` — makes a client conditioning
     /// on exactly the tag it was given read as a client that invented one.
     /// History is already scoped to this (client, resource) pair by the rule's
-    /// `ByResource` query, so every response here is one for this resource.
+    /// `ByResource` query, so every response here answered a request for this
+    /// resource; [`Self::about_the_target`] leaves out the one kind whose
+    /// validators describe another.
     fn entity_tag_was_provided(
         headers: &hyper::HeaderMap,
         history: &crate::transaction_history::TransactionHistory,
@@ -555,7 +557,7 @@ impl ConditionalRequestHandling {
             .flat_map(|name| crate::helpers::headers::field_lines_as_written(headers, name))
             .collect();
         !lines.is_empty()
-            && history.responses().any(|(_, resp)| {
+            && Self::about_the_target(history).any(|(_, resp)| {
                 crate::helpers::validator::extract_validators_from_response(&resp.headers)
                     .0
                     .is_some_and(|known| {
@@ -564,6 +566,23 @@ impl ConditionalRequestHandling {
                             .any(|line| crate::helpers::validator::inm_matches_known(line, &known))
                     })
             })
+    }
+
+    /// The responses whose validators are the target's: every one but a `201`
+    /// that created a resource elsewhere, whose tag and date describe that
+    /// resource (see [`created_elsewhere`]). A client conditioning the target
+    /// on one names a validator no response for the target carried.
+    fn about_the_target(
+        history: &crate::transaction_history::TransactionHistory,
+    ) -> impl Iterator<
+        Item = (
+            &crate::http_transaction::HttpTransaction,
+            &crate::http_transaction::ResponseInfo,
+        ),
+    > {
+        history
+            .responses()
+            .filter(|(tx, resp)| !created_elsewhere(tx, resp))
     }
 
     /// [`Self::entity_tag_was_provided`]'s other half. Two spellings of one
@@ -579,7 +598,7 @@ impl ConditionalRequestHandling {
             .map(|v| v.trim().to_string())
             .collect();
         !sent.is_empty()
-            && history.responses().any(|(_, resp)| {
+            && Self::about_the_target(history).any(|(_, resp)| {
                 crate::helpers::validator::extract_validators_from_response(&resp.headers)
                     .1
                     .is_some_and(|known| {
@@ -686,7 +705,7 @@ impl ConditionalRequestHandling {
 
         // The newest response's `ETag` (`true`) or `Last-Modified` (`false`).
         let latest = |etag: bool| {
-            history.responses().find_map(|(_, resp)| {
+            Self::about_the_target(history).find_map(|(_, resp)| {
                 let (tag, date) =
                     crate::helpers::validator::extract_validators_from_response(&resp.headers);
                 if etag {
@@ -2371,6 +2390,46 @@ mod tests {
         .filter(|id| id.starts_with("status_412_"))
         .collect();
         assert_eq!(drawn, Vec::from_iter(expected.map(String::from)));
+    }
+
+    /// A `201` whose `Location` names another resource handed out that
+    /// resource's tag, so a conditional request for the target naming it names
+    /// a tag no response for the target carried; one for the target itself, or
+    /// with no `Location`, handed out the target's.
+    #[rstest]
+    #[case::created_elsewhere(&[("location", "/r/7"), ("etag", "\"i7\"")], true)]
+    #[case::created_at_the_target(&[("location", "/"), ("etag", "\"i7\"")], false)]
+    #[case::created_with_no_location(&[("etag", "\"i7\"")], false)]
+    fn a_tag_a_201_handed_out_for_another_resource_is_not_the_targets(
+        #[case] created: &[(&str, &str)],
+        #[case] reported: bool,
+    ) {
+        let first = make_prev_with_headers(&[("etag", "\"v1\"")]);
+        let mut post = crate::test_helpers::make_test_transaction_with_response(201, created);
+        post.request.method = "POST".to_string();
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"i7\"")]);
+        let found = crate::test_helpers::run_rule_all(
+            &ConditionalRequestHandling,
+            &tx,
+            &crate::transaction_history::TransactionHistory::from_transactions(vec![
+                aged(post, 1),
+                aged(first, 2),
+            ]),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "conditional_request_handling",
+            ]),
+        );
+        let missing: Vec<&str> = found
+            .iter()
+            .filter(|v| v.violation == "conditional_validator_missing")
+            .map(|v| v.message.as_str())
+            .collect();
+        assert_eq!(missing.len(), usize::from(reported), "{missing:?}");
+        if reported {
+            assert!(missing[0].contains("\"v1\""), "{}", missing[0]);
+        }
     }
 
     /// § 8.8.3.2 compares `opaque-tag`s, so a value with no DQUOTE, on the
