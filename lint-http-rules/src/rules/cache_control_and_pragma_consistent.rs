@@ -4,6 +4,7 @@
 
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
+use crate::violations::oauth2::RFC_6749_5_1;
 use crate::violations::pragma::{PRAGMA_CONFLICTING, PRAGMA_OBSOLETE, RFC_9111_5_4};
 use crate::violations::ViolationDef;
 
@@ -16,14 +17,6 @@ pub struct CacheControlAndPragmaConsistent;
 
 // The sections this rule names now live on the subject beside the entries that
 // quote them, and are imported back for `specifications()`.
-
-/// The one sender a later specification obliges to write the field.
-const RFC_6749_5_1: crate::rules::SpecRef = crate::rules::SpecRef {
-    spec: "RFC 6749",
-    section: Some("5.1"),
-    url: "https://www.rfc-editor.org/rfc/rfc6749.html#section-5.1",
-    note: "OAuth 2.0 token response: the authorization server MUST write `Pragma: no-cache` beside `Cache-Control: no-store` on a response carrying a token, which is why that response is not reported",
-};
 
 impl RuleMeta for CacheControlAndPragmaConsistent {
     fn id(&self) -> &'static str {
@@ -192,18 +185,10 @@ impl Rule for CacheControlAndPragmaConsistent {
 /// authorization server to write: the field says `no-cache` and nothing else,
 /// and the content is a token response.
 ///
-/// **The token is read from the content, because the sentence is about the
-/// content**: "any response containing tokens". § 5.1 puts the parameters at the
-/// top level of a JSON object and makes two of them REQUIRED, so an object
-/// carrying `access_token` and `token_type` is that response whatever its
-/// status or its `Content-Type` say. Anything the capture cannot read as that
-/// object -- content the exchange does not carry, a coded or cut-short body, a
-/// body that is not a JSON object -- is not shown to be one, and the finding
-/// stands as it did. A `Pragma` holding anything but `no-cache` is not the
-/// value the sentence asks for, so it is reported on a token response too.
-// cite(RFC 6749 § 5.1): "The parameters are serialized into a JavaScript Object Notation (JSON) structure by adding each parameter at the highest structure level."
-// cite(RFC 6749 § 5.1): "access_token REQUIRED."
-// cite(RFC 6749 § 5.1): "token_type REQUIRED."
+/// What counts as a token response is `access_token::issued_in`'s answer, read
+/// from the content; a capture it cannot read as one leaves the finding
+/// standing. A `Pragma` holding anything but `no-cache` is not the value the
+/// sentence asks for, so it is reported on a token response too.
 fn pragma_owed_to_a_token(
     tx: &crate::http_transaction::HttpTransaction,
     resp: &crate::http_transaction::ResponseInfo,
@@ -214,27 +199,7 @@ fn pragma_owed_to_a_token(
             .iter()
             .all(|m| m.eq_ignore_ascii_case("no-cache"))
     });
-    if !only_no_cache {
-        return false;
-    }
-    let readable = crate::helpers::response_content::response_content(
-        &tx.request.method,
-        resp.status,
-        &resp.headers,
-    ) == crate::helpers::response_content::ResponseContent::Labelled
-        && !tx.response_body_over_limit
-        && !resp.body_interrupted
-        && !crate::helpers::content_coding::captured_octets_coded(&resp.headers);
-    if !readable {
-        return false;
-    }
-    tx.response_body.as_ref().is_some_and(|b| {
-        matches!(
-            serde_json::from_slice::<serde_json::Value>(b),
-            Ok(serde_json::Value::Object(ref o))
-                if o.contains_key("access_token") && o.contains_key("token_type")
-        )
-    })
+    only_no_cache && crate::helpers::access_token::issued_in(tx, resp)
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -383,9 +348,9 @@ mod tests {
 
     /// RFC 6749 § 5.1 obliges an authorization server to write `Pragma:
     /// no-cache` on a response carrying a token, so that response is not told
-    /// to drop it. The token is read from the content, and anything short of
-    /// § 5.1's object carrying both required members, or a `Pragma` other than
-    /// `no-cache`, is reported as before.
+    /// to drop it. A response carrying no token, or a `Pragma` other than
+    /// `no-cache`, is reported as before; what a token response is, is
+    /// `access_token::issued_in`'s to answer and its cases hold.
     #[rstest]
     #[case::token_response(
         "POST",
@@ -403,52 +368,11 @@ mod tests {
         br#"{"access_token":"a","token_type":"bearer"}"#,
         false
     )]
-    #[case::whatever_the_status(
-        "POST",
-        400,
-        "no-cache",
-        None,
-        br#"{"access_token":"a","token_type":"bearer"}"#,
-        false
-    )]
     #[case::error_response("POST", 400, "no-cache", None, br#"{"error":"invalid_request"}"#, true)]
-    #[case::one_required_member("POST", 200, "no-cache", None, br#"{"access_token":"a"}"#, true)]
-    #[case::nested_not_top_level(
-        "POST",
-        200,
-        "no-cache",
-        None,
-        br#"{"data":{"access_token":"a","token_type":"bearer"}}"#,
-        true
-    )]
-    #[case::not_an_object(
-        "POST",
-        200,
-        "no-cache",
-        None,
-        br#"["access_token","token_type"]"#,
-        true
-    )]
     #[case::another_directive(
         "POST",
         200,
         "no-cache, x-other",
-        None,
-        br#"{"access_token":"a","token_type":"bearer"}"#,
-        true
-    )]
-    #[case::coded_octets(
-        "POST",
-        200,
-        "no-cache",
-        Some("gzip"),
-        br#"{"access_token":"a","token_type":"bearer"}"#,
-        true
-    )]
-    #[case::head_carries_no_content(
-        "HEAD",
-        200,
-        "no-cache",
         None,
         br#"{"access_token":"a","token_type":"bearer"}"#,
         true

@@ -26,7 +26,7 @@ What a `Pragma` value may contain is `pragma_token_valid`'s question, not this r
 ## Specifications
 
 - [RFC 9111 §5.4](https://www.rfc-editor.org/rfc/rfc9111.html#section-5.4): Pragma — defined for HTTP/1.0 caches so a client could ask for `no-cache`, superseded by `Cache-Control`, deprecated by this specification, and never given a meaning in a response at all
-- [RFC 6749 §5.1](https://www.rfc-editor.org/rfc/rfc6749.html#section-5.1): OAuth 2.0 token response: the authorization server MUST write `Pragma: no-cache` beside `Cache-Control: no-store` on a response carrying a token, which is why that response is not reported
+- [RFC 6749 §5.1](https://www.rfc-editor.org/rfc/rfc6749.html#section-5.1): Successful Response — the token parameters at the top level of a JSON object, and the authorization server's MUST to write `Cache-Control: no-store` and `Pragma: no-cache` on any response containing tokens
 
 ## Configuration
 

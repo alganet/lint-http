@@ -364,6 +364,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [oauth2_callback_state_missing](violations/oauth2_callback_state_missing.md) — An authorization callback carries a code and no state
 - [oauth2_request_state_missing](violations/oauth2_request_state_missing.md) — An authorization request carries no state to bind against
 - [oauth2_state_conflicting](violations/oauth2_state_conflicting.md) — A callback's state matches no request that was seen
+- [oauth2_token_no_store_missing](violations/oauth2_token_no_store_missing.md) — A token response does not forbid caches to store it
 - [origin_agent_cluster_empty](violations/origin_agent_cluster_empty.md) — Origin-Agent-Cluster is written with no boolean on it
 - [origin_agent_cluster_invalid](violations/origin_agent_cluster_invalid.md) — Origin-Agent-Cluster states the boolean's false value
 - [origin_agent_cluster_malformed](violations/origin_agent_cluster_malformed.md) — Origin-Agent-Cluster carries something that is not a boolean

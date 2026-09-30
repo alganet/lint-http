@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: ISC
 
-//! OAuth 2.0 authorization-code defects — the `state` parameter, and the
-//! binding it exists to make.
+//! OAuth 2.0 defects — the authorization code flow's `state` parameter and the
+//! binding it exists to make, and the token response's caching fields.
 //!
 //! **A subject about a query parameter rather than a field**, which is a first
 //! for this catalogue: `state` travels in the authorization request's query
@@ -31,6 +31,12 @@
 //! ever made where the evidence for it is in hand, which is what lets it
 //! rank at `error` on § 4.1.2's MUST. The other two stay at `warn` —
 //! one quotes a SHOULD, and the other has nothing binding the sender at all.
+//!
+//! **The token response is the one entry about a field**, and the one whose
+//! evidence is a single message: § 5.1 binds the authorization server to what
+//! it writes beside a token, and the token is in the same response. So
+//! [`OAUTH2_TOKEN_NO_STORE_MISSING`] needs no history and ranks at `error` on
+//! that section's MUST.
 //
 // cite(RFC 6749 § 10.12): "The client MUST implement CSRF protection for its redirection URI."
 
@@ -56,6 +62,15 @@ pub const RFC_6749_4_1_2: SpecRef = SpecRef {
     section: Some("4.1.2"),
     url: "https://www.rfc-editor.org/rfc/rfc6749.html#section-4.1.2",
     note: "Authorization Response — the callback carries the code, and echoes the exact state if the request had one",
+};
+
+/// The token response: its content, and the two caching fields the
+/// authorization server MUST write beside it.
+pub const RFC_6749_5_1: SpecRef = SpecRef {
+    spec: "RFC 6749",
+    section: Some("5.1"),
+    url: "https://www.rfc-editor.org/rfc/rfc6749.html#section-5.1",
+    note: "Successful Response — the token parameters at the top level of a JSON object, and the authorization server's MUST to write `Cache-Control: no-store` and `Pragma: no-cache` on any response containing tokens",
 };
 
 /// Cross-site request forgery: the MUST these entries rest on, and the sentence
@@ -138,5 +153,37 @@ defects! {
         default_severity: Severity::Warn,
         spec: &[RFC_6749_4_1_1],
         strength: Strength::Unstated,
+    }
+
+    /// A response carrying an OAuth 2.0 access token whose `Cache-Control`
+    /// holds no `no-store`: the field absent, or present with other directives.
+    ///
+    /// **The token is a bearer credential, and `no-store` is the one directive
+    /// that keeps it out of every cache.** Without it a response that is
+    /// otherwise storable -- a `max-age`, a `public` -- can leave the token
+    /// with a cache that hands it to the next client asking. § 5.1 asks for the
+    /// directive whatever else the response says, so a response that is not
+    /// storable today still draws the finding: the MUST is about what the
+    /// server writes.
+    ///
+    /// **One half of the sentence.** The same MUST asks for `Pragma: no-cache`,
+    /// which RFC 9111 § 5.4 deprecates and never defined for a response; no
+    /// entry reports its absence, and `pragma_obsolete` declines it where it is
+    /// written on a token response.
+    ///
+    /// **What a token response is, is read from the content**: a JSON object
+    /// carrying `access_token` and `token_type`, the two members § 5.1 makes
+    /// REQUIRED. A body the capture cannot read that way is not reported.
+    ///
+    /// `error`, on § 5.1's MUST.
+    ///
+    // cite(RFC 6749 § 5.1): "The authorization server MUST include the HTTP "Cache-Control" response header field [RFC2616] with a value of "no-store" in any response containing tokens, credentials, or other sensitive information, as well as the "Pragma" response header field [RFC2616] with a value of "no-cache"."
+    OAUTH2_TOKEN_NO_STORE_MISSING = {
+        id: "oauth2_token_no_store_missing",
+        title: "A token response does not forbid caches to store it",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_6749_5_1],
+        strength: Strength::Must,
     }
 }

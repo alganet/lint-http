@@ -613,6 +613,9 @@ enabled = true
 [rules.oauth2_code_flow]
 enabled = true
 
+[rules.oauth2_token_no_store]
+enabled = true
+
 [rules.options_method_capabilities]
 enabled = true
 
@@ -2628,6 +2631,11 @@ severity = "warn"
 [violations.oauth2_state_conflicting]
 # A callback's state matches no request that was seen
 severity = "warn"
+
+[violations.oauth2_token_no_store_missing]
+# A token response does not forbid caches to store it
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.origin_agent_cluster_empty]
 # Origin-Agent-Cluster is written with no boolean on it
