@@ -10,7 +10,7 @@ SPDX-License-Identifier: ISC
 
 Responses tagged with a `Cache-Control` `max-age=<seconds>` directive promise that the representation may safely be reused without revalidation for `<seconds>` seconds after it was stored.
 
-This rule reconstructs a very small piece of cache state for a given client+resource by examining the most recent prior response that included a parseable `max-age` directive.  It then computes an approximate "age" for that stored response using any `Age` header it carried plus the time elapsed since it was observed.
+This rule reconstructs a very small piece of cache state for a given client+resource by examining the most recent prior response the request now presented could have been answered from, and reading a parseable `max-age` directive off it: when more than one stored response suits, §4 has a cache use the most recent, so an older fresh response behind a newer entry that carries none, or carries `no-cache`, is not the one the request met.  It then computes an approximate "age" for that stored response using any `Age` header it carried plus the time elapsed since it was observed.
 
 One thing is reported: sending a **conditional request** (`If-None-Match` or `If-Modified-Since`) while the cached copy is still fresh (age < max‑age).  Revalidation at this point is a redundant round‑trip — a fresh response can be reused without contacting the origin at all.
 

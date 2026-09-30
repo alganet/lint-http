@@ -6040,7 +6040,7 @@ sources:
     snippet: Clients SHOULD NOT issue a conditional request during the response's freshness lifetime (e.g., upon a reload) unless explicitly overridden by the user (e.g., a force reload).
     cited_by:
     - file: lint-http-rules/src/rules/immutable_cache_never_stale.rs
-      line: 194
+      line: 199
     - file: lint-http-rules/src/rules/immutable_requires_freshness.rs
       line: 163
     - file: lint-http-rules/src/violations/cache_control.rs
@@ -6050,7 +6050,7 @@ sources:
     snippet: The immutable extension only applies during the freshness lifetime of the stored response.
     cited_by:
     - file: lint-http-rules/src/rules/immutable_cache_never_stale.rs
-      line: 195
+      line: 200
     - file: lint-http-rules/src/rules/immutable_requires_freshness.rs
       line: 162
     - file: lint-http-rules/src/violations/cache_control.rs
@@ -12873,17 +12873,31 @@ sources:
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
       line: 179
   - label: immutable_cache_never_stale
+    section: § 4
+    snippet: When more than one suitable response is stored, a cache MUST use the most recent one (as determined by the Date header field).
+    cited_by:
+    - file: lint-http-rules/src/rules/immutable_cache_never_stale.rs
+      line: 170
+    - file: lint-http-rules/src/rules/max_age_directive_valid.rs
+      line: 173
+    - file: lint-http-rules/src/rules/must_revalidate_enforced.rs
+      line: 234
+    - file: lint-http-rules/src/rules/no_cache_revalidation.rs
+      line: 210
+    - file: lint-http-rules/src/rules/s_max_age_enforced.rs
+      line: 143
+  - label: immutable_cache_never_stale (2)
     section: § 5.2.2.4
     snippet: the response MUST NOT be used to satisfy any other request without forwarding it for validation and receiving a successful response
     cited_by:
     - file: lint-http-rules/src/rules/immutable_cache_never_stale.rs
-      line: 234
-  - label: immutable_cache_never_stale (2)
+      line: 239
+  - label: immutable_cache_never_stale (3)
     section: § 5.2.2.5
     snippet: The no-store response directive indicates that a cache MUST NOT store any part of either the immediate request or the response and MUST NOT use the response to satisfy any other request
     cited_by:
     - file: lint-http-rules/src/rules/immutable_cache_never_stale.rs
-      line: 233
+      line: 238
   - label: lint-http-rules/src/helpers/cache_control.rs
     section: § 1.2.2
     snippet: If a cache receives a delta-seconds value greater than the greatest integer it can represent, or if any of its subsequent calculations overflows, the cache MUST consider the value to be 2147483648
@@ -12977,7 +12991,7 @@ sources:
     - file: lint-http-rules/src/rules/age_header_numeric.rs
       line: 89
     - file: lint-http-rules/src/rules/max_age_directive_valid.rs
-      line: 184
+      line: 189
   - label: lint-http-rules/src/helpers/cache_control.rs (10)
     section: § 5.2
     snippet: Cache directives are identified by a token, to be compared case-insensitively
@@ -13027,7 +13041,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 507
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
-      line: 172
+      line: 176
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 825
   - label: lint-http-rules/src/helpers/cache_control.rs (15)
@@ -13297,30 +13311,22 @@ sources:
     snippet: A "fresh" response is one whose age has not yet exceeded its freshness lifetime
     cited_by:
     - file: lint-http-rules/src/rules/max_age_directive_valid.rs
-      line: 215
+      line: 220
   - label: max_age_directive_valid (2)
     section: § 4.2
     snippet: When a response is fresh, it can be used to satisfy subsequent requests without contacting the origin server, thereby improving efficiency
     cited_by:
     - file: lint-http-rules/src/rules/max_age_directive_valid.rs
-      line: 221
+      line: 226
   - label: max_age_directive_valid (3)
     section: § 5.2.2.1
     snippet: The max-age response directive indicates that the response is to be considered stale after its age is greater than the specified number of seconds.
     cited_by:
     - file: lint-http-rules/src/rules/max_age_directive_valid.rs
-      line: 214
+      line: 219
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 467
   - label: must_revalidate_enforced
-    section: § 4
-    snippet: When more than one suitable response is stored, a cache MUST use the most recent one (as determined by the Date header field).
-    cited_by:
-    - file: lint-http-rules/src/rules/must_revalidate_enforced.rs
-      line: 234
-    - file: lint-http-rules/src/rules/no_cache_revalidation.rs
-      line: 210
-  - label: must_revalidate_enforced (2)
     section: § 4.3.1
     snippet: It then updates that request with one or more precondition header fields.
     cited_by:
@@ -13331,8 +13337,8 @@ sources:
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
       line: 112
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
-      line: 163
-  - label: must_revalidate_enforced (3)
+      line: 167
+  - label: must_revalidate_enforced (2)
     section: § 5.2.2.2
     snippet: The must-revalidate response directive indicates that once the response has become stale, a cache MUST NOT reuse that response to satisfy another request until it has been successfully validated by the origin, as defined by Section 4.3.
     cited_by:

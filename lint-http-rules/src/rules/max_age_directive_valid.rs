@@ -59,7 +59,7 @@ impl RuleMeta for MaxAgeDirectiveValid {
     }
 
     fn description(&self) -> &'static str {
-        "Responses tagged with a `Cache-Control` `max-age=<seconds>` directive promise that the representation may safely be reused without revalidation for `<seconds>` seconds after it was stored.\n\nThis rule reconstructs a very small piece of cache state for a given client+resource by examining the most recent prior response that included a parseable `max-age` directive.  It then computes an approximate \"age\" for that stored response using any `Age` header it carried plus the time elapsed since it was observed.\n\nOne thing is reported: sending a **conditional request** (`If-None-Match` or `If-Modified-Since`) while the cached copy is still fresh (age < max‑age).  Revalidation at this point is a redundant round‑trip — a fresh response can be reused without contacting the origin at all.\n\n**Unless the request refused the stored response itself.** A request carrying `no-cache` (or `Pragma: no-cache` with no `Cache-Control`), a `max-age` the entry has outlived, or a `min-fresh` it cannot meet has told the cache not to reuse the entry unvalidated (RFC 9111 §5.2.1). That is what a browser sends on a reload, and it is not reported: the round-trip is the one the client asked for.\n\nIt is an efficiency finding rather than a protocol violation: RFC 9111 §4.2 frames fresh reuse as something a cache *can* do, not an obligation, so the entry names no sentence.  The exception is `Cache-Control: immutable`, which does turn early revalidation into a SHOULD NOT; that is [a separate rule](immutable_cache_never_stale.md).\n\n**The other side of the comparison is not reported here.** A stale entry refetched without a conditional request is [`cached_validators_reused`](cached_validators_reused.md)'s finding, from the same evidence: that rule asks for a validator on the stored response and no precondition on this request, without consulting freshness at all, so it makes every report this rule could make and does not need the freshness estimate to make it.\n\n**Nor is a revalidation after the client's own write.** A `2xx` or `3xx` answer to an unsafe method — `POST`, `PUT`, `PATCH`, `DELETE`, or any method whose safety is unknown — sent by the same client to the same URI makes its cache invalidate the stored responses for that URI (RFC 9111 §4.4): remove them, or mark them as needing validation before they are used. Either way the fresh entry is not one the next request could be served from, and the conditional request is owed. An entry stored after the write is fresh again and is read as before."
+        "Responses tagged with a `Cache-Control` `max-age=<seconds>` directive promise that the representation may safely be reused without revalidation for `<seconds>` seconds after it was stored.\n\nThis rule reconstructs a very small piece of cache state for a given client+resource by examining the most recent prior response the request now presented could have been answered from, and reading a parseable `max-age` directive off it: when more than one stored response suits, §4 has a cache use the most recent, so an older fresh response behind a newer entry that carries none, or carries `no-cache`, is not the one the request met.  It then computes an approximate \"age\" for that stored response using any `Age` header it carried plus the time elapsed since it was observed.\n\nOne thing is reported: sending a **conditional request** (`If-None-Match` or `If-Modified-Since`) while the cached copy is still fresh (age < max‑age).  Revalidation at this point is a redundant round‑trip — a fresh response can be reused without contacting the origin at all.\n\n**Unless the request refused the stored response itself.** A request carrying `no-cache` (or `Pragma: no-cache` with no `Cache-Control`), a `max-age` the entry has outlived, or a `min-fresh` it cannot meet has told the cache not to reuse the entry unvalidated (RFC 9111 §5.2.1). That is what a browser sends on a reload, and it is not reported: the round-trip is the one the client asked for.\n\nIt is an efficiency finding rather than a protocol violation: RFC 9111 §4.2 frames fresh reuse as something a cache *can* do, not an obligation, so the entry names no sentence.  The exception is `Cache-Control: immutable`, which does turn early revalidation into a SHOULD NOT; that is [a separate rule](immutable_cache_never_stale.md).\n\n**The other side of the comparison is not reported here.** A stale entry refetched without a conditional request is [`cached_validators_reused`](cached_validators_reused.md)'s finding, from the same evidence: that rule asks for a validator on the stored response and no precondition on this request, without consulting freshness at all, so it makes every report this rule could make and does not need the freshness estimate to make it.\n\n**Nor is a revalidation after the client's own write.** A `2xx` or `3xx` answer to an unsafe method — `POST`, `PUT`, `PATCH`, `DELETE`, or any method whose safety is unknown — sent by the same client to the same URI makes its cache invalidate the stored responses for that URI (RFC 9111 §4.4): remove them, or mark them as needing validation before they are used. Either way the fresh entry is not one the next request could be served from, and the conditional request is owed. An entry stored after the write is fresh again and is read as before."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -152,16 +152,8 @@ impl Rule for MaxAgeDirectiveValid {
             // it, and a revalidation of one of those is owed, not early.
             let mut entries =
                 crate::helpers::stored_response::responses_since_invalidation(history);
-            // The helper owns the directive parse. Two of its behaviours matter
-            // here: it returns None when no-cache or no-store is also present —
-            // which is what this rule wants, since under those directives
-            // revalidating is required rather than wasteful — and it reads the
-            // value with an integer parse, so a max-age too large for i64 yields
-            // None and the resource is skipped rather than treated as long-lived.
-            let (prev_tx, max_age) = entries.find_map(|(prev_tx, resp)| {
-                let max_age =
-                    crate::helpers::cache_control::get_cache_control_max_age(&resp.headers)?;
-                (crate::helpers::stored_response::storage_allowed(
+            let (prev_tx, prev_resp) = entries.find(|(prev_tx, resp)| {
+                crate::helpers::stored_response::storage_allowed(
                     &prev_tx.request.headers,
                     resp.status,
                     &resp.headers,
@@ -172,9 +164,22 @@ impl Rule for MaxAgeDirectiveValid {
                     &prev_tx.request.headers,
                     &resp.headers,
                     &tx.request.headers,
-                ))
-                .then_some((prev_tx, max_age))
+                )
             })?;
+            // The directive is asked of the entry the search found, and not
+            // searched for: § 4 has a cache use the most recent suitable stored
+            // response, so an earlier one carrying the directive, behind a
+            // newer entry that does not, is not the entry this request met.
+            // cite(RFC 9111 § 4): "When more than one suitable response is stored, a cache MUST use the most recent one (as determined by the Date header field)."
+            //
+            // The helper owns the directive parse. Two of its behaviours matter
+            // here: it returns None when no-cache or no-store is also present —
+            // which is what this rule wants, since under those directives
+            // revalidating is required rather than wasteful — and it reads the
+            // value with an integer parse, so a max-age too large for i64 yields
+            // None and the resource is skipped rather than treated as long-lived.
+            let max_age =
+                crate::helpers::cache_control::get_cache_control_max_age(&prev_resp.headers)?;
 
             // Seed the age from the stored response's Age field. The i64 parse is more
             // permissive than `delta-seconds` (it accepts a leading "+", which `1*DIGIT`
@@ -891,5 +896,55 @@ mod tests {
         crate::test_helpers::enable_rule(&mut cfg, "max_age_directive_valid");
         crate::rules::validate_rules(&cfg)?;
         Ok(())
+    }
+
+    /// RFC 9111 § 4: a cache uses the most recent suitable stored response, so
+    /// the directive is read off the newest entry this request could have been
+    /// answered from. A newer entry under `no-cache`, or with no lifetime at
+    /// all, owes the revalidation this rule would call early. A response that
+    /// stores nothing in between (an `OPTIONS`, a `412` with no lifetime)
+    /// leaves the directive's entry the newest, and the finding stands.
+    #[rstest::rstest]
+    #[case::a_newer_entry_under_no_cache("GET", 200, &[("cache-control", "no-cache"), ("etag", "\"b\"")], false)]
+    #[case::a_newer_entry_with_no_lifetime("GET", 200, &[("cache-control", "private"), ("etag", "\"b\"")], false)]
+    #[case::an_options_between("OPTIONS", 200, &[("cache-control", "no-cache")], true)]
+    #[case::an_unstorable_412_between("GET", 412, &[("etag", "\"b\"")], true)]
+    fn the_directive_is_read_off_the_newest_entry(
+        #[case] method: &str,
+        #[case] status: u16,
+        #[case] between: &[(&str, &str)],
+        #[case] expect_finding: bool,
+    ) {
+        let base = chrono::Utc::now();
+        let mut first = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("cache-control", "max-age=60"), ("etag", "\"a\"")],
+        );
+        first.request.method = "GET".to_string();
+        first.timestamp = base;
+        let mut newer = crate::test_helpers::make_test_transaction_with_response(status, between);
+        newer.request.method = method.to_string();
+        newer.timestamp = base + chrono::Duration::seconds(1);
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(304, &[]);
+        tx.request.method = "GET".to_string();
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"a\"")]);
+        tx.timestamp = base + chrono::Duration::seconds(10);
+        let history =
+            crate::transaction_history::TransactionHistory::from_transactions(vec![newer, first]);
+        let found: Vec<String> = crate::test_helpers::run_rule_all(
+            &MaxAgeDirectiveValid,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["max_age_directive_valid"]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(
+            found.iter().any(|id| id == "conditional_redundant"),
+            expect_finding,
+            "{found:?}"
+        );
     }
 }
