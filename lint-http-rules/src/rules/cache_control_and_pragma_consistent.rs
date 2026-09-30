@@ -17,6 +17,14 @@ pub struct CacheControlAndPragmaConsistent;
 // The sections this rule names now live on the subject beside the entries that
 // quote them, and are imported back for `specifications()`.
 
+/// The one sender a later specification obliges to write the field.
+const RFC_6749_5_1: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "RFC 6749",
+    section: Some("5.1"),
+    url: "https://www.rfc-editor.org/rfc/rfc6749.html#section-5.1",
+    note: "OAuth 2.0 token response: the authorization server MUST write `Pragma: no-cache` beside `Cache-Control: no-store` on a response carrying a token, which is why that response is not reported",
+};
+
 impl RuleMeta for CacheControlAndPragmaConsistent {
     fn id(&self) -> &'static str {
         "cache_control_and_pragma_consistent"
@@ -28,11 +36,11 @@ impl RuleMeta for CacheControlAndPragmaConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Reports the deprecated `Pragma` field wherever it appears, and one contradiction it takes part in.\n\n**The deprecation is not direction-specific.** RFC 9111 § 5.4 opens by naming the `Pragma` *request* header field and closes with \"this specification deprecates Pragma\"; the field registry in § 11 records its status as `deprecated` with no direction attached. So a request carrying one is reported, which is the deprecated thing being done, and a response carrying one is reported too — there the field was never given a meaning at all, which § 5.4's Note states when it says `Pragma: no-cache` cannot stand in for `Cache-Control: no-cache` in a response. One entry, one retired field, and the message names which side wrote it.\n\n**The contradiction is a heuristic and says so.** `Pragma: no-cache` asks a cache to validate with the origin and `Cache-Control: only-if-cached` asks it to answer from what it holds or fail, so a request carrying both asks for opposite things. No sentence forbids the combination.\n\nWhat a `Pragma` value may contain is `pragma_token_valid`'s question, not this rule's."
+        "Reports the deprecated `Pragma` field wherever it appears, and one contradiction it takes part in.\n\n**The deprecation is not direction-specific.** RFC 9111 § 5.4 opens by naming the `Pragma` *request* header field and closes with \"this specification deprecates Pragma\"; the field registry in § 11 records its status as `deprecated` with no direction attached. So a request carrying one is reported, which is the deprecated thing being done, and a response carrying one is reported too — there the field was never given a meaning at all, which § 5.4's Note states when it says `Pragma: no-cache` cannot stand in for `Cache-Control: no-cache` in a response. One entry, one retired field, and the message names which side wrote it.\n\n**Except where a later specification requires it.** RFC 6749 § 5.1 obliges an OAuth 2.0 authorization server to write `Pragma: no-cache` beside `Cache-Control: no-store` on any response containing tokens, and RFC 9111 deprecates the field without updating that sentence. So a response whose content is a token response, a JSON object carrying the `access_token` and `token_type` members § 5.1 makes required, is not reported for a `Pragma` of `no-cache`. A token response whose `Pragma` says something else is still reported, and so is one the capture cannot read as that object.\n\n**The contradiction is a heuristic and says so.** `Pragma: no-cache` asks a cache to validate with the origin and `Cache-Control: only-if-cached` asks it to answer from what it holds or fail, so a request carrying both asks for opposite things. No sentence forbids the combination.\n\nWhat a `Pragma` value may contain is `pragma_token_valid`'s question, not this rule's."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[RFC_9111_5_4]
+        &[RFC_9111_5_4, RFC_6749_5_1]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -55,6 +63,11 @@ impl RuleMeta for CacheControlAndPragmaConsistent {
                 compliance: Compliance::Compliant,
                 label: None,
                 snippet: "GET /resource HTTP/1.1\nHost: example.com\nCache-Control: no-cache, max-age=0\n\nHTTP/1.1 200 OK\nCache-Control: no-cache",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("(an OAuth 2.0 token response, which RFC 6749 § 5.1 requires to carry the field)"),
+                snippet: "HTTP/1.1 200 OK\nContent-Type: application/json;charset=UTF-8\nCache-Control: no-store\nPragma: no-cache\n\n{\"access_token\":\"2YotnFZFEjr1zCsicMWpAA\",\"token_type\":\"example\",\"expires_in\":3600}",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -157,14 +170,71 @@ impl Rule for CacheControlAndPragmaConsistent {
         // it arrived in. § 5.4's gutter Note says so — it cannot be
         // machine-cited, because the `|` gutter markers break extraction, so it
         // is paraphrased in the message rather than quoted.
+        //
+        // Except the one response a later specification obliges to carry it. An
+        // OAuth 2.0 authorization server MUST write `Pragma: no-cache` beside
+        // `Cache-Control: no-store` on any response carrying a token, and RFC
+        // 9111 deprecates the field without updating RFC 6749, so "use
+        // `Cache-Control` instead" asked that server to break a MUST it was
+        // keeping. RFC 9700, which does update RFC 6749, prints the same response.
+        // cite(RFC 6749 § 5.1): "The authorization server MUST include the HTTP "Cache-Control" response header field [RFC2616] with a value of "no-store" in any response containing tokens, credentials, or other sensitive information, as well as the "Pragma" response header field [RFC2616] with a value of "no-cache"."
         if let Some(resp) = &tx.response {
-            if resp.headers.contains_key("pragma") {
+            if resp.headers.contains_key("pragma") && !pragma_owed_to_a_token(tx, resp) {
                 out.push(ctx.by_server().report_with(&PRAGMA_OBSOLETE, "Response contains 'Pragma' header; its meaning in responses was never specified and Pragma is deprecated — use 'Cache-Control' instead".into()));
             }
         }
 
         out
     }
+}
+
+/// Whether a response's `Pragma` is the one RFC 6749 § 5.1 obliges an
+/// authorization server to write: the field says `no-cache` and nothing else,
+/// and the content is a token response.
+///
+/// **The token is read from the content, because the sentence is about the
+/// content**: "any response containing tokens". § 5.1 puts the parameters at the
+/// top level of a JSON object and makes two of them REQUIRED, so an object
+/// carrying `access_token` and `token_type` is that response whatever its
+/// status or its `Content-Type` say. Anything the capture cannot read as that
+/// object -- content the exchange does not carry, a coded or cut-short body, a
+/// body that is not a JSON object -- is not shown to be one, and the finding
+/// stands as it did. A `Pragma` holding anything but `no-cache` is not the
+/// value the sentence asks for, so it is reported on a token response too.
+// cite(RFC 6749 § 5.1): "The parameters are serialized into a JavaScript Object Notation (JSON) structure by adding each parameter at the highest structure level."
+// cite(RFC 6749 § 5.1): "access_token REQUIRED."
+// cite(RFC 6749 § 5.1): "token_type REQUIRED."
+fn pragma_owed_to_a_token(
+    tx: &crate::http_transaction::HttpTransaction,
+    resp: &crate::http_transaction::ResponseInfo,
+) -> bool {
+    let lines = crate::helpers::headers::field_lines_as_written(&resp.headers, "pragma");
+    let only_no_cache = lines.iter().all(|line| {
+        crate::helpers::list::list_members_as_written(line)
+            .iter()
+            .all(|m| m.eq_ignore_ascii_case("no-cache"))
+    });
+    if !only_no_cache {
+        return false;
+    }
+    let readable = crate::helpers::response_content::response_content(
+        &tx.request.method,
+        resp.status,
+        &resp.headers,
+    ) == crate::helpers::response_content::ResponseContent::Labelled
+        && !tx.response_body_over_limit
+        && !resp.body_interrupted
+        && !crate::helpers::content_coding::captured_octets_coded(&resp.headers);
+    if !readable {
+        return false;
+    }
+    tx.response_body.as_ref().is_some_and(|b| {
+        matches!(
+            serde_json::from_slice::<serde_json::Value>(b),
+            Ok(serde_json::Value::Object(ref o))
+                if o.contains_key("access_token") && o.contains_key("token_type")
+        )
+    })
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -309,6 +379,115 @@ mod tests {
         assert_eq!(v.violation, "pragma_obsolete");
         assert_eq!(v.severity, crate::lint::Severity::Info);
         assert!(v.message.contains("Pragma"));
+    }
+
+    /// RFC 6749 § 5.1 obliges an authorization server to write `Pragma:
+    /// no-cache` on a response carrying a token, so that response is not told
+    /// to drop it. The token is read from the content, and anything short of
+    /// § 5.1's object carrying both required members, or a `Pragma` other than
+    /// `no-cache`, is reported as before.
+    #[rstest]
+    #[case::token_response(
+        "POST",
+        200,
+        "no-cache",
+        None,
+        br#"{"access_token":"2YotnFZFEjr1zCsicMWpAA","token_type":"example","expires_in":3600}"#,
+        false
+    )]
+    #[case::directive_folds_case(
+        "POST",
+        200,
+        "No-Cache",
+        None,
+        br#"{"access_token":"a","token_type":"bearer"}"#,
+        false
+    )]
+    #[case::whatever_the_status(
+        "POST",
+        400,
+        "no-cache",
+        None,
+        br#"{"access_token":"a","token_type":"bearer"}"#,
+        false
+    )]
+    #[case::error_response("POST", 400, "no-cache", None, br#"{"error":"invalid_request"}"#, true)]
+    #[case::one_required_member("POST", 200, "no-cache", None, br#"{"access_token":"a"}"#, true)]
+    #[case::nested_not_top_level(
+        "POST",
+        200,
+        "no-cache",
+        None,
+        br#"{"data":{"access_token":"a","token_type":"bearer"}}"#,
+        true
+    )]
+    #[case::not_an_object(
+        "POST",
+        200,
+        "no-cache",
+        None,
+        br#"["access_token","token_type"]"#,
+        true
+    )]
+    #[case::another_directive(
+        "POST",
+        200,
+        "no-cache, x-other",
+        None,
+        br#"{"access_token":"a","token_type":"bearer"}"#,
+        true
+    )]
+    #[case::coded_octets(
+        "POST",
+        200,
+        "no-cache",
+        Some("gzip"),
+        br#"{"access_token":"a","token_type":"bearer"}"#,
+        true
+    )]
+    #[case::head_carries_no_content(
+        "HEAD",
+        200,
+        "no-cache",
+        None,
+        br#"{"access_token":"a","token_type":"bearer"}"#,
+        true
+    )]
+    fn a_token_response_owes_its_pragma(
+        #[case] method: &str,
+        #[case] status: u16,
+        #[case] pragma: &str,
+        #[case] content_encoding: Option<&str>,
+        #[case] body: &[u8],
+        #[case] expect_finding: bool,
+    ) {
+        let rule = CacheControlAndPragmaConsistent;
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(status, &[]);
+        tx.request.method = method.into();
+        let mut pairs = vec![
+            ("content-type", "application/json;charset=UTF-8"),
+            ("cache-control", "no-store"),
+            ("pragma", pragma),
+        ];
+        if let Some(coding) = content_encoding {
+            pairs.push(("content-encoding", coding));
+        }
+        tx.response.as_mut().unwrap().headers =
+            crate::test_helpers::make_headers_from_pairs(&pairs);
+        tx.response_body = Some(bytes::Bytes::copy_from_slice(body));
+        let found = crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg,
+        );
+        assert_eq!(
+            found.iter().any(|v| v.violation == "pragma_obsolete"),
+            expect_finding,
+            "{method} {status} Pragma: {pragma} {:?} -> {found:?}",
+            String::from_utf8_lossy(body)
+        );
     }
 
     /// The other entry: the client asked for a fresh copy in the field a cache

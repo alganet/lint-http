@@ -4744,6 +4744,30 @@ sources:
 - label: RFC 6749
   url: https://www.rfc-editor.org/rfc/rfc6749.html
   fragments:
+  - label: cache_control_and_pragma_consistent
+    section: § 5.1
+    snippet: The authorization server MUST include the HTTP "Cache-Control" response header field [RFC2616] with a value of "no-store" in any response containing tokens, credentials, or other sensitive information, as well as the "Pragma" response header field [RFC2616] with a value of "no-cache".
+    cited_by:
+    - file: lint-http-rules/src/rules/cache_control_and_pragma_consistent.rs
+      line: 180
+  - label: cache_control_and_pragma_consistent (2)
+    section: § 5.1
+    snippet: The parameters are serialized into a JavaScript Object Notation (JSON) structure by adding each parameter at the highest structure level.
+    cited_by:
+    - file: lint-http-rules/src/rules/cache_control_and_pragma_consistent.rs
+      line: 204
+  - label: cache_control_and_pragma_consistent (3)
+    section: § 5.1
+    snippet: access_token REQUIRED.
+    cited_by:
+    - file: lint-http-rules/src/rules/cache_control_and_pragma_consistent.rs
+      line: 205
+  - label: cache_control_and_pragma_consistent (4)
+    section: § 5.1
+    snippet: token_type REQUIRED.
+    cited_by:
+    - file: lint-http-rules/src/rules/cache_control_and_pragma_consistent.rs
+      line: 206
   - label: oauth2_code_flow
     section: § 10.12
     snippet: The client MUST implement CSRF protection for its redirection URI.
@@ -12708,7 +12732,7 @@ sources:
     snippet: However, support for Cache-Control is now widespread.  As a result, this specification deprecates Pragma.
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_and_pragma_consistent.rs
-      line: 143
+      line: 156
     - file: lint-http-rules/src/violations/pragma.rs
       line: 53
   - label: cache_control_directive_registered
@@ -13374,9 +13398,9 @@ sources:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 385
     - file: lint-http-rules/src/rules/cache_control_and_pragma_consistent.rs
-      line: 100
+      line: 113
     - file: lint-http-rules/src/rules/cache_control_and_pragma_consistent.rs
-      line: 142
+      line: 155
     - file: lint-http-rules/src/rules/pragma_token_valid.rs
       line: 135
     - file: lint-http-rules/src/violations/pragma.rs
