@@ -157,6 +157,43 @@ fn describes_representation(tx: &crate::http_transaction::HttpTransaction) -> bo
     })
 }
 
+/// Whether a `201` created a resource other than the target: the one its
+/// `Location` names, where it carries one. Absent, the created resource is the
+/// target; resolved to the target's path under no other authority, it is the
+/// target too. A `Location` this cannot compare counts as elsewhere, which only
+/// ends [`LastSeen`]'s walk sooner and leaves a precondition unevaluated.
+fn created_elsewhere(
+    tx: &crate::http_transaction::HttpTransaction,
+    resp: &crate::http_transaction::ResponseInfo,
+) -> bool {
+    if resp.status != 201 {
+        return false;
+    }
+    let Some(location) = crate::helpers::headers::field_lines_as_written(&resp.headers, "location")
+        .into_iter()
+        .next()
+    else {
+        return false;
+    };
+    let Some(target) =
+        crate::helpers::request_target::extract_path_and_query_from_request_target(&tx.request.uri)
+    else {
+        return true;
+    };
+    let target = crate::helpers::reference::normalize_path_and_query(&target);
+    let same_path = crate::helpers::reference::resolve_reference_path_and_query(&target, &location)
+        .is_some_and(|resolved| resolved == target);
+    let same_authority =
+        crate::helpers::reference::reference_authority(&location).is_none_or(|named| {
+            crate::helpers::request_target::target_uri_authority(
+                &tx.request.uri,
+                &tx.request.headers,
+            )
+            .is_some_and(|authority| authority.eq_ignore_ascii_case(&named))
+        });
+    !(same_path && same_authority)
+}
+
 /// What the resource was last seen with, which is the state a precondition is
 /// evaluated against: the validators of the newest earlier response that
 /// carried them, and whether the newest earlier answer said a representation
@@ -171,6 +208,22 @@ struct LastSeen {
 }
 
 impl LastSeen {
+    /// Newest first. A `GET` or `HEAD` changes nothing, so where its `2xx` or
+    /// `304` carries no validator the walk reads on to one that did, and an
+    /// error to any method changed nothing either. A write that succeeded is
+    /// where the walk ends: its validators describe the representation that
+    /// replaced the one before it, and only where it carries the field and
+    /// that representation is the target's does it name the new one. A `201`
+    /// whose `Location` names another resource described that resource, a
+    /// `3xx` or a `2xx` carrying no validator says the representation moved
+    /// without saying to what, and a `412` says the condition it answered was
+    /// false, so the tag it named is not the resource's any more. From any of
+    /// those back, the validator is unknown, and a precondition evaluated
+    /// against the one before it would be evaluated against a value the
+    /// history has already contradicted.
+    // cite(RFC 9110 § 8.8): "In a successful response to a state-changing request, validator fields describe the new representation that has replaced the prior selected representation as a result of processing the request."
+    // cite(RFC 9110 § 8.8): "For example, an ETag field in a 201 (Created) response communicates the entity tag of the newly created resource's representation"
+    // cite(RFC 9110 § 15.3.2): "The primary resource created by the request is identified by either a Location header field in the response or, if no Location header field is received, by the target URI."
     fn of(history: &crate::transaction_history::TransactionHistory) -> Self {
         let describing = || {
             history.responses().filter(|(tx, _)| {
@@ -178,14 +231,28 @@ impl LastSeen {
             })
         };
         let seen_with = |name: &str| {
-            describing()
-                .filter(|(tx, _)| describes_representation(tx))
-                .find_map(|(_, resp)| {
-                    crate::helpers::headers::field_lines_as_written(&resp.headers, name)
-                        .into_iter()
-                        .next()
-                        .map(|line| crate::helpers::headers::trim_ows(&line).to_string())
-                })
+            let field = |resp: &crate::http_transaction::ResponseInfo| {
+                crate::helpers::headers::field_lines_as_written(&resp.headers, name)
+                    .into_iter()
+                    .next()
+                    .map(|line| crate::helpers::headers::trim_ows(&line).to_string())
+            };
+            for (tx, resp) in describing() {
+                if is_state_changing(&tx.request.method) {
+                    match resp.status {
+                        412 | 300..=399 => return None,
+                        200..=299 if created_elsewhere(tx, resp) => return None,
+                        200..=299 => return field(resp),
+                        _ => continue,
+                    }
+                }
+                if describes_representation(tx) {
+                    if let Some(value) = field(resp) {
+                        return Some(value);
+                    }
+                }
+            }
+            None
         };
         Self {
             etag: seen_with("etag"),
@@ -2250,6 +2317,60 @@ mod tests {
             .filter(|id| id.starts_with("status_412_"))
             .collect();
         assert_eq!(drawn, Vec::from_iter(expected), "{ids:?}");
+    }
+
+    /// A `GET` handed out `"v1"`, a response came between, and a `PUT` named a
+    /// tag in `If-Match` and was answered `204` with a tag of its own. What came
+    /// between decides the tag the condition met. A write's own `2xx` names the
+    /// new one where it carries it and the representation is the target's; a
+    /// `201` for a resource `Location` puts elsewhere, a write answered with no
+    /// tag or a `3xx`, and a `412` leave it unknown, so nothing is evaluated;
+    /// an error to a write and a `GET` without a tag change nothing, and
+    /// `"v1"` stands.
+    #[rstest]
+    #[case::retry_naming_the_tag_a_412_handed_back("PUT", 412, &[("etag", "\"v2\"")], "\"v2\"", None)]
+    #[case::after_a_412_with_no_tag("PUT", 412, &[], "\"v0\"", None)]
+    #[case::after_a_201_for_a_resource_elsewhere("POST", 201, &[("location", "/r/7"), ("etag", "\"i7\"")], "\"v1\"", None)]
+    #[case::after_a_201_for_one_on_another_host("PUT", 201, &[("location", "http://elsewhere/"), ("etag", "\"v2\"")], "\"v1\"", None)]
+    #[case::after_a_write_answered_with_no_tag("PUT", 204, &[], "\"v0\"", None)]
+    #[case::after_a_303("POST", 303, &[("location", "/done")], "\"v0\"", None)]
+    #[case::after_a_201_with_no_location("PUT", 201, &[("etag", "\"v2\"")], "\"v1\"", Some("status_412_missing"))]
+    #[case::after_a_201_whose_location_is_the_target("PUT", 201, &[("location", "/"), ("etag", "\"v2\"")], "\"v1\"", Some("status_412_missing"))]
+    #[case::after_a_write_whose_answer_named_the_new_tag("PUT", 204, &[("etag", "\"v2\"")], "\"v1\"", Some("status_412_missing"))]
+    #[case::after_a_write_that_failed("PUT", 500, &[], "\"v0\"", Some("status_412_missing"))]
+    #[case::after_a_get_with_no_tag("GET", 200, &[], "\"v0\"", Some("status_412_missing"))]
+    fn what_came_between_decides_the_tag_a_write_condition_meets(
+        #[case] between_method: &str,
+        #[case] between_status: u16,
+        #[case] between: &[(&str, &str)],
+        #[case] if_match: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let first = make_prev_with_headers(&[("etag", "\"v1\"")]);
+        let mut write =
+            crate::test_helpers::make_test_transaction_with_response(between_status, between);
+        write.request.method = between_method.to_string();
+        let mut tx =
+            crate::test_helpers::make_test_transaction_with_response(204, &[("etag", "\"v9\"")]);
+        tx.request.method = "PUT".to_string();
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("if-match", if_match)]);
+        let drawn: Vec<String> = crate::test_helpers::run_rule_all(
+            &ConditionalRequestHandling,
+            &tx,
+            &crate::transaction_history::TransactionHistory::from_transactions(vec![
+                aged(write, 1),
+                aged(first, 2),
+            ]),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "conditional_request_handling",
+            ]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .filter(|id| id.starts_with("status_412_"))
+        .collect();
+        assert_eq!(drawn, Vec::from_iter(expected.map(String::from)));
     }
 
     /// § 8.8.3.2 compares `opaque-tag`s, so a value with no DQUOTE, on the

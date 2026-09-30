@@ -7436,7 +7436,7 @@ sources:
     - file: lint-http-rules/src/rules/cached_validators_reused.rs
       line: 135
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 890
+      line: 957
     - file: lint-http-rules/src/rules/must_revalidate_enforced.rs
       line: 275
     - file: lint-http-rules/src/rules/no_cache_revalidation.rs
@@ -7564,7 +7564,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
       line: 193
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 542
+      line: 609
   - label: conditional_headers_consistent
     section: § 13.1.3
     snippet: A recipient MUST ignore If-Modified-Since if the request contains an If-None-Match header field
@@ -7590,7 +7590,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
       line: 382
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 296
+      line: 363
     - file: lint-http-rules/src/violations/conditional.rs
       line: 90
   - label: conditional_headers_consistent (4)
@@ -7654,19 +7654,19 @@ sources:
     snippet: An origin server MUST use the strong comparison function when comparing entity tags for If-Match (Section 8.8.3.2), since the client intends this precondition to prevent the method from being applied if there have been any changes to the representation data.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 261
+      line: 328
   - label: conditional_request_handling (2)
     section: § 13.1.1
     snippet: If the field value is a list of entity tags, the condition is true if any of the listed tags match the entity tag of the selected representation.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 260
+      line: 327
   - label: conditional_request_handling (3)
     section: § 13.1.2
     snippet: An origin server that evaluates an If-None-Match condition MUST NOT perform the requested method if the condition evaluates to false; instead, the origin server MUST respond with either a) the 304 (Not Modified) status code if the request method is GET or HEAD or b) the 412 (Precondition Failed) status code for all other request methods.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 712
+      line: 779
     - file: lint-http-rules/src/violations/status.rs
       line: 851
     - file: lint-http-rules/src/violations/status.rs
@@ -7676,17 +7676,17 @@ sources:
     snippet: If the field value is "*", the condition is false if the origin server has a current representation for the target resource.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 317
+      line: 384
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 713
+      line: 780
   - label: conditional_request_handling (5)
     section: § 13.1.2
     snippet: If the field value is a list of entity tags, the condition is false if one of the listed tags matches the entity tag of the selected representation.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 318
+      line: 385
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 356
+      line: 423
   - label: conditional_request_handling (6)
     section: § 13.1.2
     snippet: the 304 (Not Modified) status code if the request method is GET or HEAD
@@ -7694,37 +7694,37 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 104
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 832
+      line: 899
   - label: conditional_request_handling (7)
     section: § 13.1.3
     snippet: An origin server that evaluates an If-Modified-Since condition SHOULD NOT perform the requested method if the condition evaluates to false; instead, the origin server SHOULD generate a 304 (Not Modified) response
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 770
+      line: 837
   - label: conditional_request_handling (8)
     section: § 13.1.3
     snippet: If the selected representation's last modification date is earlier or equal to the date provided in the field value, the condition is false.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 357
+      line: 424
   - label: conditional_request_handling (9)
     section: § 13.1.3
     snippet: recipient MUST ignore the If-Modified-Since header field if the received field value is not a valid HTTP-date, the field value has more than one member, or if the request method is neither GET nor HEAD.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 891
+      line: 958
   - label: conditional_request_handling (10)
     section: § 13.1.4
     snippet: A recipient MUST ignore the If-Unmodified-Since header field if the resource does not have a modification date available.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 297
+      line: 364
   - label: conditional_request_handling (11)
     section: § 13.1.4
     snippet: If the selected representation's last modification date is earlier than or equal to the date provided in the field value, the condition is true.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 298
+      line: 365
   - label: conditional_request_handling (12)
     section: § 13.2.1
     snippet: Likewise, a server MUST ignore the conditional request header fields defined by this specification when received with a request method that does not involve the selection or modification of a selected representation, such as CONNECT, OPTIONS, or TRACE.
@@ -7736,21 +7736,21 @@ sources:
     snippet: 'A recipient cache or origin server MUST evaluate the request preconditions defined by this specification in the following order:'
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 411
+      line: 478
   - label: conditional_request_handling (14)
     section: § 13.2.2
     snippet: Any extension to HTTP that defines additional conditional request header fields ought to define the order for evaluating such fields in relation to those defined in this document and other conditionals that might be found in practice.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 831
+      line: 898
   - label: conditional_request_handling (15)
     section: § 13.2.2
     snippet: When the method is GET or HEAD, If-None-Match is not present, and If-Modified-Since is present, evaluate the If-Modified-Since precondition
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 358
+      line: 425
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 771
+      line: 838
   - label: conditional_request_handling (16)
     section: § 13.2.2
     snippet: if false for GET/HEAD, respond 304 (Not Modified)
@@ -7772,27 +7772,47 @@ sources:
     - file: lint-http-rules/src/rules/status_code_valid_range.rs
       line: 152
   - label: conditional_request_handling (18)
+    section: § 15.3.2
+    snippet: The primary resource created by the request is identified by either a Location header field in the response or, if no Location header field is received, by the target URI.
+    cited_by:
+    - file: lint-http-rules/src/rules/conditional_request_handling.rs
+      line: 226
+    - file: lint-http-rules/src/rules/location_on_redirect_present.rs
+      line: 36
+    - file: lint-http-rules/src/rules/post_creates_resource.rs
+      line: 144
+    - file: lint-http-rules/src/rules/redirect_chain_valid.rs
+      line: 95
+    - file: lint-http-rules/src/rules/redirect_status_and_location_valid.rs
+      line: 40
+  - label: conditional_request_handling (19)
     section: § 15.5.13
     snippet: The 412 (Precondition Failed) status code indicates that one or more conditions given in the request header fields evaluated to false when tested on the server
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 830
+      line: 897
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
       line: 234
+  - label: conditional_request_handling (20)
+    section: § 8.8
+    snippet: For example, an ETag field in a 201 (Created) response communicates the entity tag of the newly created resource's representation
+    cited_by:
+    - file: lint-http-rules/src/rules/conditional_request_handling.rs
+      line: 225
   - label: weak indicator
     section: § 8.8.3
     snippet: entity-tag = [ weak ] opaque-tag weak       = %s"W/"
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 252
+      line: 319
     - file: lint-http-rules/src/violations/etag.rs
       line: 63
-  - label: conditional_request_handling (19)
+  - label: conditional_request_handling (21)
     section: § 8.8.3.2
     snippet: two entity tags are equivalent if their opaque-tags match character-by-character, regardless of either or both being tagged as
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 242
+      line: 309
   - label: connect_response_framing_valid
     section: § 5.3
     snippet: A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma
@@ -10276,7 +10296,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 109
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 923
+      line: 990
     - file: lint-http-rules/src/rules/connect_response_framing_valid.rs
       line: 122
     - file: lint-http-rules/src/rules/cors_request_header_syntax.rs
@@ -10427,6 +10447,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 71
+    - file: lint-http-rules/src/rules/conditional_request_handling.rs
+      line: 224
   - label: lint-http-rules/src/helpers/stored_response.rs (2)
     section: § 9.2.1
     snippet: Of the request methods defined by this specification, the GET, HEAD, OPTIONS, and TRACE methods are defined to be safe.
@@ -10506,7 +10528,7 @@ sources:
     - file: lint-http-rules/src/helpers/validator.rs
       line: 40
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 714
+      line: 781
   - label: lint-http-rules/src/helpers/validator.rs
     section: § 13.1.2
     snippet: 'If-None-Match = "*" / #entity-tag'
@@ -10516,9 +10538,9 @@ sources:
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
       line: 194
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 241
+      line: 308
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 543
+      line: 610
   - label: lint-http-rules/src/helpers/validator.rs (2)
     section: § 8.8.3
     snippet: An entity tag consists of an opaque quoted string, possibly prefixed by a weakness indicator.
@@ -10560,7 +10582,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
       line: 295
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 262
+      line: 329
     - file: lint-http-rules/src/rules/etag_and_content_encoding_consistent.rs
       line: 125
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
@@ -10742,18 +10764,6 @@ sources:
     - file: lint-http-rules/src/rules/redirect_status_and_location_valid.rs
       line: 49
   - label: location_on_redirect_present (3)
-    section: § 15.3.2
-    snippet: The primary resource created by the request is identified by either a Location header field in the response or, if no Location header field is received, by the target URI.
-    cited_by:
-    - file: lint-http-rules/src/rules/location_on_redirect_present.rs
-      line: 36
-    - file: lint-http-rules/src/rules/post_creates_resource.rs
-      line: 144
-    - file: lint-http-rules/src/rules/redirect_chain_valid.rs
-      line: 95
-    - file: lint-http-rules/src/rules/redirect_status_and_location_valid.rs
-      line: 40
-  - label: location_on_redirect_present (4)
     section: § 15.4
     snippet: If a Location header field (Section 10.2.2) is provided, the user agent MAY automatically redirect its request to the URI referenced by the Location field value, even if the specific status code is not understood.
     cited_by:
@@ -10765,13 +10775,13 @@ sources:
       line: 51
     - file: lint-http-rules/src/rules/status_3xx_vs_request_method.rs
       line: 193
-  - label: location_on_redirect_present (5)
+  - label: location_on_redirect_present (4)
     section: § 15.4.1
     snippet: For request methods other than HEAD, the server SHOULD generate content in the 300 response containing a list of representation metadata and URI reference(s) from which the user or user agent can choose the one most preferred.
     cited_by:
     - file: lint-http-rules/src/rules/location_on_redirect_present.rs
       line: 47
-  - label: location_on_redirect_present (6)
+  - label: location_on_redirect_present (5)
     section: § 15.4.1
     snippet: If the server has a preferred choice, the server SHOULD generate a Location header field containing a preferred choice's URI reference.
     cited_by:
@@ -10779,19 +10789,19 @@ sources:
       line: 46
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 40
-  - label: location_on_redirect_present (7)
+  - label: location_on_redirect_present (6)
     section: § 15.4.2
     snippet: The server SHOULD generate a Location header field in the response containing a preferred URI reference for the new permanent URI.
     cited_by:
     - file: lint-http-rules/src/rules/location_on_redirect_present.rs
       line: 52
-  - label: location_on_redirect_present (8)
+  - label: location_on_redirect_present (7)
     section: § 15.4.3
     snippet: The server SHOULD generate a Location header field in the response containing a URI reference for the different URI.
     cited_by:
     - file: lint-http-rules/src/rules/location_on_redirect_present.rs
       line: 59
-  - label: location_on_redirect_present (9)
+  - label: location_on_redirect_present (8)
     section: § 15.4.4
     snippet: The 303 (See Other) status code indicates that the server is redirecting the user agent to a different resource, as indicated by a URI in the Location header field, which is intended to provide an indirect response to the original request.
     cited_by:
@@ -10803,13 +10813,13 @@ sources:
       line: 52
     - file: lint-http-rules/src/violations/location.rs
       line: 114
-  - label: location_on_redirect_present (10)
+  - label: location_on_redirect_present (9)
     section: § 15.4.8
     snippet: The server SHOULD generate a Location header field in the response containing a URI reference for the different URI.
     cited_by:
     - file: lint-http-rules/src/rules/location_on_redirect_present.rs
       line: 77
-  - label: location_on_redirect_present (11)
+  - label: location_on_redirect_present (10)
     section: § 15.4.9
     snippet: The server SHOULD generate a Location header field in the response containing a preferred URI reference for the new permanent URI.
     cited_by:
