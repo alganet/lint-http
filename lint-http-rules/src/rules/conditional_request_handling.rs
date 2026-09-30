@@ -22,7 +22,8 @@ use crate::violations::ViolationDef;
 /// - For `If-None-Match` / `If-Modified-Since` on `GET`/`HEAD`, a response that
 ///   matches the validator SHOULD be `304 Not Modified` rather than a `2xx`.
 /// - For any other method, a precondition that evaluated false against the
-///   validators the resource was last seen with must not have been performed:
+///   validators the resource was last seen with, by this client or in any
+///   client's write, must not have been performed:
 ///   a `2xx` to a false `If-None-Match` owes a `412`, and a `2xx` to a false
 ///   `If-Match` / `If-Unmodified-Since` whose validator moved was performed.
 /// - A false `If-None-Match` on `GET` or `HEAD` is answered `304`, so a `412`
@@ -223,13 +224,26 @@ impl LastSeen {
     /// those back, the validator is unknown, and a precondition evaluated
     /// against the one before it would be evaluated against a value the
     /// history has already contradicted.
+    ///
+    /// **A write is read whoever sent it, and a read only where `client` did.**
+    /// The history holds every client's exchanges with the target, because
+    /// the replacement § 8.8 describes is the resource's: another client's
+    /// `DELETE` left nothing current, and its `PUT` answered with a tag is
+    /// the tag the resource has now. Another client's `GET` is no such
+    /// evidence. It may have selected another variant, and this client was
+    /// never sent what it was, so the state a read describes is taken from
+    /// this client's own.
     // cite(RFC 9110 § 8.8): "In a successful response to a state-changing request, validator fields describe the new representation that has replaced the prior selected representation as a result of processing the request."
     // cite(RFC 9110 § 8.8): "For example, an ETag field in a 201 (Created) response communicates the entity tag of the newly created resource's representation"
     // cite(RFC 9110 § 15.3.2): "The primary resource created by the request is identified by either a Location header field in the response or, if no Location header field is received, by the target URI."
-    fn of(history: &crate::transaction_history::TransactionHistory) -> Self {
+    fn of(
+        history: &crate::transaction_history::TransactionHistory,
+        client: &crate::state::ClientIdentifier,
+    ) -> Self {
         let describing = || {
             history.responses().filter(|(tx, _)| {
-                is_get_or_head(&tx.request.method) || is_state_changing(&tx.request.method)
+                is_state_changing(&tx.request.method)
+                    || (is_get_or_head(&tx.request.method) && &tx.client == client)
             })
         };
         let seen_with = |name: &str| {
@@ -546,20 +560,21 @@ impl ConditionalRequestHandling {
     /// response between the store and the revalidation — a `503`, a redirect,
     /// anything an origin emits without an `ETag` — makes a client conditioning
     /// on exactly the tag it was given read as a client that invented one.
-    /// History is already scoped to this (client, resource) pair by the rule's
-    /// `ByResource` query, so every response here answered a request for this
-    /// resource; [`Self::about_the_target`] leaves out the one kind whose
-    /// validators describe another.
+    /// History is already scoped to this resource by the rule's
+    /// `ByResourceAll` query, so every response here answered a request for
+    /// this resource; [`Self::about_the_target`] keeps this client's and
+    /// leaves out the one kind whose validators describe another.
     fn entity_tag_was_provided(
         headers: &hyper::HeaderMap,
         history: &crate::transaction_history::TransactionHistory,
+        client: &crate::state::ClientIdentifier,
     ) -> bool {
         let lines: Vec<String> = ["if-none-match", "if-match"]
             .iter()
             .flat_map(|name| crate::helpers::headers::field_lines_as_written(headers, name))
             .collect();
         !lines.is_empty()
-            && Self::about_the_target(history).any(|(_, resp)| {
+            && Self::about_the_target(history, client).any(|(_, resp)| {
                 crate::helpers::validator::extract_validators_from_response(&resp.headers)
                     .0
                     .is_some_and(|known| {
@@ -570,21 +585,27 @@ impl ConditionalRequestHandling {
             })
     }
 
-    /// The responses whose validators are the target's: every one but a `201`
-    /// that created a resource elsewhere, whose tag and date describe that
-    /// resource (see [`created_elsewhere`]). A client conditioning the target
-    /// on one names a validator no response for the target carried.
-    fn about_the_target(
-        history: &crate::transaction_history::TransactionHistory,
+    /// The responses this client was sent whose validators are the target's:
+    /// every one but a `201` that created a resource elsewhere, whose tag and
+    /// date describe that resource (see [`created_elsewhere`]). A client
+    /// conditioning the target on one names a validator no response for the
+    /// target carried.
+    ///
+    /// Only `client`'s, though the history holds every client's: the entry
+    /// asks what this client was handed, and a tag another client was sent
+    /// is one this client could have had only from somewhere else.
+    fn about_the_target<'h>(
+        history: &'h crate::transaction_history::TransactionHistory,
+        client: &'h crate::state::ClientIdentifier,
     ) -> impl Iterator<
         Item = (
-            &crate::http_transaction::HttpTransaction,
-            &crate::http_transaction::ResponseInfo,
+            &'h crate::http_transaction::HttpTransaction,
+            &'h crate::http_transaction::ResponseInfo,
         ),
     > {
         history
             .responses()
-            .filter(|(tx, resp)| !created_elsewhere(tx, resp))
+            .filter(move |(tx, resp)| &tx.client == client && !created_elsewhere(tx, resp))
     }
 
     /// [`Self::entity_tag_was_provided`]'s other half. Two spellings of one
@@ -593,6 +614,7 @@ impl ConditionalRequestHandling {
     fn last_modified_was_provided(
         headers: &hyper::HeaderMap,
         history: &crate::transaction_history::TransactionHistory,
+        client: &crate::state::ClientIdentifier,
     ) -> bool {
         let sent: Vec<String> = ["if-modified-since", "if-unmodified-since"]
             .iter()
@@ -600,7 +622,7 @@ impl ConditionalRequestHandling {
             .map(|v| v.trim().to_string())
             .collect();
         !sent.is_empty()
-            && Self::about_the_target(history).any(|(_, resp)| {
+            && Self::about_the_target(history, client).any(|(_, resp)| {
                 crate::helpers::validator::extract_validators_from_response(&resp.headers)
                     .1
                     .is_some_and(|known| {
@@ -664,8 +686,9 @@ impl ConditionalRequestHandling {
 
         // A validator this exchange did provide is not one it never provided,
         // whatever the most recent response happens to carry.
-        if (names_tag && Self::entity_tag_was_provided(&tx.request.headers, history))
-            || (sent.date() && Self::last_modified_was_provided(&tx.request.headers, history))
+        if (names_tag && Self::entity_tag_was_provided(&tx.request.headers, history, &tx.client))
+            || (sent.date()
+                && Self::last_modified_was_provided(&tx.request.headers, history, &tx.client))
         {
             return None;
         }
@@ -690,7 +713,7 @@ impl ConditionalRequestHandling {
         // The one statement here about the observer rather than the sender:
         // nothing was recorded for this resource, so there was nothing for a
         // validator to have come from.
-        if history.responses().next().is_none() {
+        if !history.responses().any(|(t, _)| t.client == tx.client) {
             let fields: Vec<(&str, &str)> = [(names_tag, TAGS), (sent.date(), DATES)]
                 .into_iter()
                 .filter(|(asked, _)| *asked)
@@ -707,7 +730,7 @@ impl ConditionalRequestHandling {
 
         // The newest response's `ETag` (`true`) or `Last-Modified` (`false`).
         let latest = |etag: bool| {
-            Self::about_the_target(history).find_map(|(_, resp)| {
+            Self::about_the_target(history, &tx.client).find_map(|(_, resp)| {
                 let (tag, date) =
                     crate::helpers::validator::extract_validators_from_response(&resp.headers);
                 if etag {
@@ -1049,7 +1072,7 @@ impl ConditionalRequestHandling {
         if !(200..300).contains(&resp.status) {
             return None;
         }
-        let seen = LastSeen::of(history);
+        let seen = LastSeen::of(history, &tx.client);
         let failed = failed_precondition(&tx.request.headers, &seen)?;
         let method = tx.request.method.as_str();
         let status = resp.status;
@@ -2393,6 +2416,113 @@ mod tests {
         .filter(|id| id.starts_with("status_412_"))
         .collect();
         assert_eq!(drawn, Vec::from_iter(expected.map(String::from)));
+    }
+
+    /// The same story with the exchange between sent by another client. Its
+    /// write is what the resource is now, whoever sent it: a tag it was
+    /// answered with is the one the condition meets, a `412` leaves the tag
+    /// unknown, and a `DELETE` leaves nothing current for a create-only
+    /// `If-None-Match: *`. Its read is not: another client's `GET` may have
+    /// selected another variant, so `"v1"`, which this client was sent,
+    /// stands.
+    #[rstest]
+    #[case::naming_the_tag_its_write_returned("PUT", 204, &[("etag", "\"v2\"")], ("if-match", "\"v2\""), None)]
+    #[case::naming_the_tag_its_write_replaced("PUT", 204, &[("etag", "\"v2\"")], ("if-match", "\"v1\""), Some("status_412_missing"))]
+    #[case::after_its_412("PUT", 412, &[("etag", "\"v2\"")], ("if-match", "\"v0\""), None)]
+    #[case::create_only_after_its_delete("DELETE", 204, &[], ("if-none-match", "*"), None)]
+    #[case::naming_the_tag_this_client_was_sent("GET", 200, &[("etag", "\"v9\"")], ("if-match", "\"v1\""), None)]
+    #[case::naming_the_tag_its_get_was_sent("GET", 200, &[("etag", "\"v9\"")], ("if-match", "\"v9\""), Some("status_412_missing"))]
+    #[case::create_only_after_its_404("GET", 404, &[], ("if-none-match", "*"), Some("status_412_missing"))]
+    fn another_clients_write_decides_the_state_and_its_read_does_not(
+        #[case] between_method: &str,
+        #[case] between_status: u16,
+        #[case] between: &[(&str, &str)],
+        #[case] precondition: (&str, &str),
+        #[case] expected: Option<&str>,
+    ) {
+        let first = make_prev_with_headers(&[("etag", "\"v1\"")]);
+        let mut theirs =
+            crate::test_helpers::make_test_transaction_with_response(between_status, between);
+        theirs.request.method = between_method.to_string();
+        theirs.client = crate::state::ClientIdentifier::new(
+            std::net::IpAddr::V4(std::net::Ipv4Addr::new(192, 0, 2, 7)),
+            "another-agent".to_string(),
+        );
+        let mut tx =
+            crate::test_helpers::make_test_transaction_with_response(204, &[("etag", "\"v3\"")]);
+        tx.request.method = "PUT".to_string();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[precondition]);
+        let drawn: Vec<String> = crate::test_helpers::run_rule_all(
+            &ConditionalRequestHandling,
+            &tx,
+            &crate::transaction_history::TransactionHistory::from_transactions(vec![
+                aged(theirs, 1),
+                aged(first, 2),
+            ]),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "conditional_request_handling",
+            ]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .filter(|id| id.starts_with("status_412_"))
+        .collect();
+        assert_eq!(drawn, Vec::from_iter(expected.map(String::from)));
+    }
+
+    /// `LastSeen` can read another client's write only where the engine hands
+    /// the rule every client's exchanges; registered for one client's, every
+    /// hand-built history above passes and the proxy never sees the write.
+    #[test]
+    fn the_history_holds_every_clients_exchanges() {
+        assert_eq!(
+            crate::rules::query_type_for(ConditionalRequestHandling.id()),
+            Some(crate::queries::QueryType::ByResourceAll)
+        );
+    }
+
+    /// A tag another client was sent is not one this client was handed, so a
+    /// precondition naming it still names a validator no response to this
+    /// client carried; and a history holding only another client's exchanges
+    /// holds nothing this client was sent.
+    #[rstest]
+    #[case::beside_this_clients_own(true)]
+    #[case::alone(false)]
+    fn a_tag_another_client_was_sent_is_not_one_this_client_was_handed(#[case] own: bool) {
+        let mut theirs =
+            crate::test_helpers::make_test_transaction_with_response(200, &[("etag", "\"v9\"")]);
+        theirs.client = crate::state::ClientIdentifier::new(
+            std::net::IpAddr::V4(std::net::Ipv4Addr::new(192, 0, 2, 7)),
+            "another-agent".to_string(),
+        );
+        let mut entries = vec![aged(theirs, 1)];
+        if own {
+            entries.push(aged(make_prev_with_headers(&[("etag", "\"v1\"")]), 2));
+        }
+        let mut tx =
+            crate::test_helpers::make_test_transaction_with_response(200, &[("etag", "\"v1\"")]);
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"v9\"")]);
+        let found = crate::test_helpers::run_rule_all(
+            &ConditionalRequestHandling,
+            &tx,
+            &crate::transaction_history::TransactionHistory::from_transactions(entries),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "conditional_request_handling",
+            ]),
+        );
+        let missing: Vec<&str> = found
+            .iter()
+            .filter(|v| v.violation == "conditional_validator_missing")
+            .map(|v| v.message.as_str())
+            .collect();
+        assert_eq!(missing.len(), 1, "{missing:?}");
+        let expected = if own {
+            "\"v1\""
+        } else {
+            "no previous response"
+        };
+        assert!(missing[0].contains(expected), "{}", missing[0]);
     }
 
     /// A `201` whose `Location` names another resource handed out that

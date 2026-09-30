@@ -1207,6 +1207,13 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
         &status_304_required_fields::Status304RequiredFields,
         QueryType::ByResourceAll,
     ),
+    // A write's precondition is evaluated against the state any client's
+    // write left, and its heuristic half against what this client was sent;
+    // see `conditional_request_handling`'s `LastSeen`.
+    (
+        &conditional_request_handling::ConditionalRequestHandling,
+        QueryType::ByResourceAll,
+    ),
     // ── ByConnection: history for a single TCP connection ──
     (
         &status_101_switching_protocols::Status101SwitchingProtocols,
@@ -1246,10 +1253,6 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
     // for nothing.
     (
         &cache_validation_chain::CacheValidationChain,
-        QueryType::ByResource,
-    ),
-    (
-        &conditional_request_handling::ConditionalRequestHandling,
         QueryType::ByResource,
     ),
     (
