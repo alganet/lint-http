@@ -53,6 +53,13 @@ defects! {
     /// other branch of the same sentence, so a response that says "nothing I
     /// have is acceptable" has honoured the field rather than ignored it.
     ///
+    /// **Nor against a redirect or an error.** The `406` is an answer about the
+    /// target resource's representations, and it can replace only a response
+    /// that carries one: a `2xx`, or a `304` naming the stored one. A `3xx`
+    /// has not fulfilled the request and a `4xx` or `5xx` explains an error, so
+    /// the `406` the sentence suggests would drop what the status said, and
+    /// RFC 9457 § 3 calls a problem type the client did not list allowed.
+    ///
     /// `info`, and it sits with
     /// [`accept_ranges_ignored`](crate::violations::accept_ranges::ACCEPT_RANGES_IGNORED)
     /// — the two entries in this catalogue for advice one side gave and the

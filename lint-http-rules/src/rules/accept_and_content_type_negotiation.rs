@@ -30,7 +30,31 @@ const RFC_9110_15_5_7: crate::rules::SpecRef = crate::rules::SpecRef {
     section: Some("15.5.7"),
     url: "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.7",
     note:
-        "406 (Not Acceptable): the status this rule suggests, and the one response it never reports",
+        "406 (Not Acceptable): the status this rule suggests, an answer about the target resource's representations that can replace only a response carrying one",
+};
+const RFC_9110_15_4: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "RFC 9110",
+    section: Some("15.4"),
+    url: "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.4",
+    note: "Redirection 3xx: a request not yet fulfilled, which a 406 cannot replace, and the 304 that names a stored result and is still judged",
+};
+const RFC_9110_15_5: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "RFC 9110",
+    section: Some("15.5"),
+    url: "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5",
+    note: "Client Error 4xx: the content explains the error, so the response is not a representation a 406 could stand in for",
+};
+const RFC_9110_15_6: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "RFC 9110",
+    section: Some("15.6"),
+    url: "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.6",
+    note: "Server Error 5xx: the same sentence as §15.5, for an error the server made",
+};
+const RFC_9457_3: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "RFC 9457",
+    section: Some("3"),
+    url: "https://www.rfc-editor.org/rfc/rfc9457.html#section-3",
+    note: "Problem details: an example error in `application/problem+json` answering `Accept: application/json`, which the document calls allowed by HTTP",
 };
 const RFC_9110_8_3: crate::rules::SpecRef = crate::rules::SpecRef {
     spec: "RFC 9110",
@@ -63,7 +87,7 @@ impl RuleMeta for AcceptAndContentTypeNegotiation {
     }
 
     fn description(&self) -> &'static str {
-        "Report a response whose `Content-Type` is not covered by any `media-range` the request's `Accept` header listed with a non-zero weight — `Accept: application/json` answered with `Content-Type: text/html`. The suggested remedies are the two the specification names: send a representation the client asked for, or say so with `406 (Not Acceptable)`.\n\n**This is advice, not a conformance check, and the specification is explicit about it.** RFC 9110 §12.4.1 gives the origin server the choice in as many words: when no available representation is acceptable it \"can either honor the header field by sending a 406 (Not Acceptable) response or disregard the header field by treating the response as if it is not subject to content negotiation\". §12.1 says the same from the other side — a user agent \"cannot rely on proactive negotiation preferences being consistently honored\". So **a message this rule reports may be perfectly conforming**, and the finding is worded as a suggestion because that is all it can be. It is worth having anyway: a response the client cannot use is usually not what the server meant to send.\n\n**A 406 response is never reported** — that status is the server taking the other branch of the same choice.\n\n**Weights:** a member with `q=0` is a refusal and does not count as accepting anything. `q` is read wherever it appears in the member and its name is matched case-insensitively, which is what §12.5.1 tells recipients to do. A `q` whose value is not a `qvalue` (`q=-1`, `q=0.0001`, `q=1e-9`) is not a weight at all; the member keeps the default weight of 1, and reporting the malformed value is `accept_header_media_type_syntax`'s job.\n\n**Nothing is reported when the question has no answer.** If no member of `Accept` is a `media-range` — `Accept: *`, `Accept: not-a-media-range`, an empty value — then no preference was expressed that this rule can read, and naming the response for a defect in the request would be the wrong finding about the wrong message. Likewise if the response carries more than one `Content-Type` field line: recipients differ over which one they act on, so which media type the client actually got is unknown.\n\n**Quoting that never closes is declined too.** After a stray `\"` no separator can be trusted — the rest of the field collapses into one member — so `Accept: text/html;foo=\"x, application/json` is not reported against an `application/json` response it plainly asks for.\n\n**Known leniency: media-range parameters are ignored.** §12.5.1 lets a range carry media type parameters and makes a more specific range take precedence, so `text/plain;format=flowed` and `text/plain;format=fixed` are different preferences. This rule compares only type and subtype, which can only make it quieter — a response whose *parameters* nobody asked for goes unmentioned."
+        "Report a response whose `Content-Type` is not covered by any `media-range` the request's `Accept` header listed with a non-zero weight — `Accept: application/json` answered with `Content-Type: text/html`. The suggested remedies are the two the specification names: send a representation the client asked for, or say so with `406 (Not Acceptable)`.\n\n**This is advice, not a conformance check, and the specification is explicit about it.** RFC 9110 §12.4.1 gives the origin server the choice in as many words: when no available representation is acceptable it \"can either honor the header field by sending a 406 (Not Acceptable) response or disregard the header field by treating the response as if it is not subject to content negotiation\". §12.1 says the same from the other side — a user agent \"cannot rely on proactive negotiation preferences being consistently honored\". So **a message this rule reports may be perfectly conforming**, and the finding is worded as a suggestion because that is all it can be. It is worth having anyway: a response the client cannot use is usually not what the server meant to send.\n\n**A redirect or an error is never reported, and neither is a 406.** The 406 is a status with one meaning, an answer about the target resource's representations, so it can stand in only for a response whose content is the representation the negotiation selected: a 2xx, or a 304 naming the stored one. A 3xx says the request is not fulfilled yet, and a 4xx or 5xx carries the explanation of an error that RFC 9110 §15.5 and §15.6 ask for; a 406 in place of either would drop what the status said. RFC 9457 §3 prints `Accept: application/json` answered by a 422 in `application/problem+json` and calls it allowed by HTTP. A 406 itself is the server taking the other branch of the choice.\n\n**Weights:** a member with `q=0` is a refusal and does not count as accepting anything. `q` is read wherever it appears in the member and its name is matched case-insensitively, which is what §12.5.1 tells recipients to do. A `q` whose value is not a `qvalue` (`q=-1`, `q=0.0001`, `q=1e-9`) is not a weight at all; the member keeps the default weight of 1, and reporting the malformed value is `accept_header_media_type_syntax`'s job.\n\n**Nothing is reported when the question has no answer.** If no member of `Accept` is a `media-range` — `Accept: *`, `Accept: not-a-media-range`, an empty value — then no preference was expressed that this rule can read, and naming the response for a defect in the request would be the wrong finding about the wrong message. Likewise if the response carries more than one `Content-Type` field line: recipients differ over which one they act on, so which media type the client actually got is unknown.\n\n**Quoting that never closes is declined too.** After a stray `\"` no separator can be trusted — the rest of the field collapses into one member — so `Accept: text/html;foo=\"x, application/json` is not reported against an `application/json` response it plainly asks for.\n\n**Known leniency: media-range parameters are ignored.** §12.5.1 lets a range carry media type parameters and makes a more specific range take precedence, so `text/plain;format=flowed` and `text/plain;format=fixed` are different preferences. This rule compares only type and subtype, which can only make it quieter — a response whose *parameters* nobody asked for goes unmentioned."
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -89,6 +113,10 @@ impl RuleMeta for AcceptAndContentTypeNegotiation {
             RFC_9110_12_4_2,
             RFC_9110_12_1,
             RFC_9110_15_5_7,
+            RFC_9110_15_4,
+            RFC_9110_15_5,
+            RFC_9110_15_6,
+            RFC_9457_3,
             RFC_9110_8_3,
         ]
     }
@@ -110,6 +138,11 @@ impl RuleMeta for AcceptAndContentTypeNegotiation {
                 compliance: Compliance::Compliant,
                 label: Some("(the server honoured the header instead of disregarding it)"),
                 snippet: "GET /resource HTTP/1.1\nAccept: application/json\n\nHTTP/1.1 406 Not Acceptable\nContent-Type: text/html; charset=utf-8",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("(an error explains itself in its own format, and a 406 would replace the error)"),
+                snippet: "POST /details HTTP/1.1\nAccept: application/json\n\nHTTP/1.1 422 Unprocessable Content\nContent-Type: application/problem+json",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -176,12 +209,29 @@ impl Rule for AcceptAndContentTypeNegotiation {
                 return None;
             }
 
-            // A 406 is the server taking the *other* branch of §12.4.1's choice: it
-            // honoured the header rather than disregarding it, and this status is
-            // how it says so. Suggesting a 406 to a response that is one would be
+            // The 406 is the *other* branch of §12.4.1's choice, and it is a status
+            // with one meaning: an answer about the target resource's
+            // representations. So it can stand in for a response whose content is
+            // the representation the negotiation selected -- a 2xx, or a 304 naming
+            // the one stored -- and for nothing else. A redirect says the request is
+            // not fulfilled yet, and its content is a note beside the `Location` the
+            // client follows; an error's content is the explanation of the error
+            // that §15.5 and §15.6 ask for. A 406 in place of either would drop what
+            // the status said: a 429 would stop saying when to retry, and a 404 that
+            // the resource is not there. RFC 9457 prints the error half as its own
+            // example, `Accept: application/json` answered by a 422 in
+            // `application/problem+json`, and calls it allowed; the same error as
+            // `application/json` is `problem_details_missing`'s advice, so a finding
+            // here left an API no error format that drew nothing. A 406 itself is
+            // the server having taken the branch, and suggesting one to it would be
             // the rule arguing with itself.
             // cite(RFC 9110 § 15.5.7): "The 406 (Not Acceptable) status code indicates that the target resource does not have a current representation that would be acceptable to the user agent"
-            if resp.status == 406 {
+            // cite(RFC 9110 § 15.4): "The 3xx (Redirection) class of status code indicates that further action needs to be taken by the user agent in order to fulfill the request."
+            // cite(RFC 9110 § 15.4): "Redirection to a previously stored result, as in the 304 (Not Modified) status code."
+            // cite(RFC 9110 § 15.5): "Except when responding to a HEAD request, the server SHOULD send a representation containing an explanation of the error situation, and whether it is a temporary or permanent condition."
+            // cite(RFC 9110 § 15.6): "Except when responding to a HEAD request, the server SHOULD send a representation containing an explanation of the error situation, and whether it is a temporary or permanent condition."
+            // cite(RFC 9457 § 3): "Note also that the API has responded with the "application/problem+json" type, even though the client did not list it in Accept, as is allowed by HTTP (see Section 12.5.1 of [HTTP])."
+            if (300..600).contains(&resp.status) && resp.status != 304 {
                 return None;
             }
 
@@ -381,6 +431,18 @@ mod tests {
     #[case(Some("*/*"), Some("image/png"), 200, false)]
     #[case(Some("application/json;q=0"), Some("application/json"), 200, true)]
     #[case(Some("application/json;q=0"), Some("application/json"), 406, false)]
+    // A 406 replaces only a response carrying the selected representation: a
+    // 2xx, or a 304 naming the stored one. A redirect or an error says
+    // something a 406 would drop, and the first row is RFC 9457 § 3's example.
+    #[case(Some("application/json"), Some("application/problem+json"), 422, false)]
+    #[case(Some("application/json"), Some("application/problem+json"), 429, false)]
+    #[case(Some("application/json"), Some("text/html"), 404, false)]
+    #[case(Some("application/json"), Some("text/html"), 503, false)]
+    #[case(Some("application/json"), Some("text/html"), 301, false)]
+    #[case(Some("application/json"), Some("text/html"), 300, false)]
+    #[case(Some("application/json"), Some("text/html"), 201, true)]
+    #[case(Some("application/json"), Some("text/html"), 206, true)]
+    #[case(Some("application/json"), Some("text/html"), 304, true)]
     #[case(None, Some("application/json"), 200, false)]
     #[case(Some("application/json, text/html;q=0"), Some("text/html"), 200, true)]
     // A comma inside a quoted parameter value is not a list separator. This
