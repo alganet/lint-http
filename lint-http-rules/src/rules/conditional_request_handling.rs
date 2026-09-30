@@ -183,14 +183,16 @@ fn created_elsewhere(
     let target = crate::helpers::reference::normalize_path_and_query(&target);
     let same_path = crate::helpers::reference::resolve_reference_path_and_query(&target, &location)
         .is_some_and(|resolved| resolved == target);
-    let same_authority =
-        crate::helpers::reference::reference_authority(&location).is_none_or(|named| {
-            crate::helpers::request_target::target_uri_authority(
+    // An authority is compared as an origin, so a case or a default port
+    // written out is the same one (RFC 9110 § 4.2.3); a `Location` naming one
+    // that cannot be placed, a network-path reference among them, is elsewhere.
+    let same_authority = crate::helpers::reference::reference_authority(&location).is_none()
+        || crate::helpers::request_target::TargetOrigin::of(&location, &hyper::HeaderMap::new())
+            .zip(crate::helpers::request_target::TargetOrigin::of(
                 &tx.request.uri,
                 &tx.request.headers,
-            )
-            .is_some_and(|authority| authority.eq_ignore_ascii_case(&named))
-        });
+            ))
+            .is_some_and(|(there, here)| there.same_as(&here));
     !(same_path && same_authority)
 }
 
@@ -2355,6 +2357,7 @@ mod tests {
     #[case::after_a_303("POST", 303, &[("location", "/done")], "\"v0\"", None)]
     #[case::after_a_201_with_no_location("PUT", 201, &[("etag", "\"v2\"")], "\"v1\"", Some("status_412_missing"))]
     #[case::after_a_201_whose_location_is_the_target("PUT", 201, &[("location", "/"), ("etag", "\"v2\"")], "\"v1\"", Some("status_412_missing"))]
+    #[case::after_a_201_whose_location_writes_the_targets_default_port("PUT", 201, &[("location", "HTTP://Example:80/"), ("etag", "\"v2\"")], "\"v1\"", Some("status_412_missing"))]
     #[case::after_a_write_whose_answer_named_the_new_tag("PUT", 204, &[("etag", "\"v2\"")], "\"v1\"", Some("status_412_missing"))]
     #[case::after_a_write_that_failed("PUT", 500, &[], "\"v0\"", Some("status_412_missing"))]
     #[case::after_a_get_with_no_tag("GET", 200, &[], "\"v0\"", Some("status_412_missing"))]
