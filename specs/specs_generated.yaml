@@ -7640,7 +7640,7 @@ sources:
     - file: lint-http-rules/src/rules/no_store_enforced.rs
       line: 266
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
-      line: 111
+      line: 113
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 62
     - file: lint-http-rules/src/violations/cache_control.rs
@@ -12789,11 +12789,11 @@ sources:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
       line: 252
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
-      line: 185
+      line: 188
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
-      line: 207
+      line: 210
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
-      line: 239
+      line: 242
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
       line: 89
     - file: lint-http-rules/src/violations/cache_control.rs
@@ -13301,7 +13301,7 @@ sources:
     - file: lint-http-rules/src/rules/no_cache_revalidation.rs
       line: 225
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
-      line: 110
+      line: 112
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
       line: 163
   - label: must_revalidate_enforced (2)

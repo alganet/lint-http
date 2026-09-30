@@ -95,9 +95,11 @@ impl Rule for PrivateCacheVisibility {
         history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
-        // Single-finding body behind an Option: `?` ends it early, and the
-        // one finding (or none) becomes the vector.
-        let finding = || -> Option<Violation> {
+        // One finding per validator the request presents that another client
+        // was handed under `private`. Each is its own evidence of a stored
+        // private response: a request naming two such tags, or a tag and a
+        // date, shows two, and the walk used to end at the first.
+        let findings = || -> Vec<Violation> {
             // Only conditional requests are evidence: a precondition header carries a validator a
             // client could only have from a prior response.
             //
@@ -113,8 +115,9 @@ impl Rule for PrivateCacheVisibility {
             let has_if_modified_since = tx.request.headers.contains_key("if-modified-since");
             let has_if_range = tx.request.headers.contains_key("if-range");
             if !has_if_none_match && !has_if_modified_since && !has_if_range {
-                return None;
+                return Vec::new();
             }
+            let mut out = Vec::new();
 
             // The validators other clients were handed under an *unqualified*
             // `private` — the exact-name match excludes the qualified
@@ -192,7 +195,7 @@ impl Rule for PrivateCacheVisibility {
                 .flat_map(crate::helpers::list::list_members)
             {
                 if leaked_etag(member) {
-                    return Some(ctx.report_with(
+                    out.push(ctx.report_with(
                         &CACHE_CONTROL_PRIVATE_IGNORED,
                         format!(
                             "Validator '{}' from a private response seen by a different client",
@@ -218,7 +221,7 @@ impl Rule for PrivateCacheVisibility {
                     continue;
                 };
                 if leaked_date(&candidate_dt) {
-                    return Some(ctx.report_with(
+                    out.push(ctx.report_with(
                         &CACHE_CONTROL_PRIVATE_IGNORED,
                         format!(
                             "Validator '{}' from a private response seen by a different client",
@@ -252,7 +255,7 @@ impl Rule for PrivateCacheVisibility {
                 let date = crate::http_date::parse_http_date_to_datetime(candidate)
                     .is_ok_and(|dt| leaked_date(&dt));
                 if tag || date {
-                    return Some(ctx.report_with(
+                    out.push(ctx.report_with(
                         &CACHE_CONTROL_PRIVATE_IGNORED,
                         format!(
                             "Validator '{}' from a private response seen by a different client",
@@ -262,9 +265,9 @@ impl Rule for PrivateCacheVisibility {
                 }
             }
 
-            None
+            out
         };
-        Vec::from_iter(finding())
+        findings()
     }
 }
 
@@ -547,5 +550,53 @@ mod tests {
             ]),
         )
         .is_none());
+    }
+
+    /// Every leaked validator is its own finding. The walk used to end at the
+    /// first, so a request naming two tags another client was handed, or a
+    /// tag and a date, said one.
+    #[rstest::rstest]
+    #[case::two_tags(&[("if-none-match", "\"a\", \"b\"")])]
+    #[case::a_tag_and_a_date(&[
+        ("if-none-match", "\"a\""),
+        ("if-modified-since", "Sun, 06 Nov 1994 08:49:37 GMT"),
+    ])]
+    fn every_leaked_validator_is_reported(#[case] fields: &[(&str, &str)]) {
+        let ts = Utc::now();
+        let client = crate::test_helpers::make_test_client();
+        let mut other = client.clone();
+        other.user_agent = "other".to_string();
+        let first = make_prev(
+            other.clone(),
+            Some("private"),
+            Some("\"a\""),
+            Some("Sun, 06 Nov 1994 08:49:37 GMT"),
+            ts,
+        );
+        let second = make_prev(other, Some("private"), Some("\"b\""), None, ts);
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.client = client;
+        tx.request.uri = "/resource".to_string();
+        tx.timestamp = ts + chrono::Duration::seconds(10);
+        for (name, value) in fields {
+            tx.request.headers.append(
+                hyper::header::HeaderName::from_bytes(name.as_bytes()).unwrap(),
+                value.parse().unwrap(),
+            );
+        }
+        let history =
+            crate::transaction_history::TransactionHistory::from_transactions(vec![second, first]);
+        let found = crate::test_helpers::run_rule_all(
+            &PrivateCacheVisibility,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "private_cache_visibility",
+            ]),
+        );
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert!(found
+            .iter()
+            .all(|v| v.violation == "cache_control_private_ignored"));
     }
 }
