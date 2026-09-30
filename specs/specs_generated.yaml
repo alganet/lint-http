@@ -582,6 +582,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
       line: 278
+  - label: etag_or_last_modified_present
+    section: § 9.2.2
+    snippet: Set request's cache mode to "no-store".
+    cited_by:
+    - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
+      line: 124
 - label: HTML IANA
   url: https://html.spec.whatwg.org/multipage/iana.html
   type: text/html
@@ -592,6 +598,18 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
       line: 277
+  - label: etag_or_last_modified_present
+    section: § 17.7
+    snippet: Finite resources are not expected to be labeled with this type.
+    cited_by:
+    - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
+      line: 123
+  - label: etag_or_last_modified_present (2)
+    section: § 17.7
+    snippet: This format is only expected to be used by dynamic open-ended streams served using HTTP or a similar protocol.
+    cited_by:
+    - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
+      line: 122
 - label: URL
   url: https://url.spec.whatwg.org/
   type: text/html
@@ -7378,7 +7396,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_coherence.rs
       line: 91
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
-      line: 105
+      line: 111
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
       line: 124
   - label: cache_coherence (2)
@@ -8268,29 +8286,29 @@ sources:
     snippet: This "selected representation" provides the data and metadata for evaluating conditional requests (Section 13)
     cited_by:
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
-      line: 104
+      line: 110
   - label: etag_or_last_modified_present (2)
     section: § 8.8.2.1
     snippet: An origin server SHOULD send Last-Modified for any selected representation for which a last modification date can be reasonably and consistently determined
     cited_by:
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
-      line: 117
+      line: 145
     - file: lint-http-rules/src/violations/validator.rs
-      line: 93
+      line: 111
   - label: etag_or_last_modified_present (3)
     section: § 8.8.3.1
     snippet: An origin server SHOULD send an ETag for any selected representation for which detection of changes can be reasonably and consistently determined
     cited_by:
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
-      line: 118
+      line: 146
     - file: lint-http-rules/src/violations/validator.rs
-      line: 94
+      line: 112
   - label: etag_or_last_modified_present (4)
     section: § 9.3.8
     snippet: Responses to the TRACE method are not cacheable.
     cited_by:
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
-      line: 107
+      line: 113
   - label: etag_syntax
     section: § 8.8.3
     snippet: The "ETag" field in a response provides the current entity tag for the selected representation, as determined at the conclusion of handling the request.
@@ -9702,7 +9720,7 @@ sources:
     - file: lint-http-rules/src/helpers/field_placement.rs
       line: 222
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
-      line: 124
+      line: 152
     - file: lint-http-rules/src/rules/etag_syntax.rs
       line: 125
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
@@ -10069,6 +10087,8 @@ sources:
       line: 170
     - file: lint-http-rules/src/rules/content_type_registered.rs
       line: 145
+    - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
+      line: 125
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
       line: 76
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
@@ -10514,7 +10534,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_present.rs
       line: 126
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
-      line: 106
+      line: 112
   - label: lint-http-rules/src/helpers/token.rs
     section: § 5.6.2
     snippet: token = 1*tchar tchar = "!" / "#" / "$" / "%" / "&" / "'" / "*" / "+" / "-" / "." / "^" / "_" / "`" / "|" / "~" / DIGIT / ALPHA

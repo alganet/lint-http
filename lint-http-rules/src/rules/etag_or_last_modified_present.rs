@@ -6,7 +6,7 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::status::RFC_9110_15_3_1;
 use crate::violations::validator::{
-    RFC_9110_3_2, RFC_9110_8_8_2_1, RFC_9110_8_8_3_1, VALIDATOR_MISSING,
+    HTML_IANA_17_7, RFC_9110_3_2, RFC_9110_8_8_2_1, RFC_9110_8_8_3_1, VALIDATOR_MISSING,
 };
 use crate::violations::ViolationDef;
 
@@ -33,7 +33,7 @@ impl RuleMeta for EtagOrLastModifiedPresent {
     }
 
     fn description(&self) -> &'static str {
-        "This rule checks if `200 OK` responses to `GET` and `HEAD` include either an `ETag` or a `Last-Modified` header.\n\nThese headers act as validators, allowing clients to perform conditional requests (`If-None-Match` or `If-Modified-Since`). This enables efficient caching and revalidation, significantly reducing bandwidth when resources haven't changed.\n\nOnly a `GET` or a `HEAD` is asked, because both sentences the rule rests on are about the *selected representation* — what RFC 9110 §3.2 defines as the representation a `GET` would select, and the thing a conditional request is evaluated against. §15.3.1 tabulates what a `200`'s content is for every other method: the status of an action for `POST`, `PUT` and `DELETE`, the communication options for `OPTIONS`, the request echoed back for `TRACE`. None of those is a representation a later request could validate, and a `200` to `OPTIONS` or `TRACE` is not cacheable at all (§9.3.7, §9.3.8), so no validator was owed on them. A `POST` response that names its own target in `Content-Location` is the one cacheable exception (§9.3.3) and is not read; it stays silent here.\n\nAn `ETag` in the **trailer section** counts: §8.8.3 lets a sender put the field there, for a tag computed while the content streams, so a response that did has sent one. `Last-Modified` is read in the header section only, because no sentence grants it the other one; written after the content, it is `trailer_fields_valid`'s finding."
+        "This rule checks if `200 OK` responses to `GET` and `HEAD` include either an `ETag` or a `Last-Modified` header.\n\nThese headers act as validators, allowing clients to perform conditional requests (`If-None-Match` or `If-Modified-Since`). This enables efficient caching and revalidation, significantly reducing bandwidth when resources haven't changed.\n\nOnly a `GET` or a `HEAD` is asked, because both sentences the rule rests on are about the *selected representation* — what RFC 9110 §3.2 defines as the representation a `GET` would select, and the thing a conditional request is evaluated against. §15.3.1 tabulates what a `200`'s content is for every other method: the status of an action for `POST`, `PUT` and `DELETE`, the communication options for `OPTIONS`, the request echoed back for `TRACE`. None of those is a representation a later request could validate, and a `200` to `OPTIONS` or `TRACE` is not cacheable at all (§9.3.7, §9.3.8), so no validator was owed on them. A `POST` response that names its own target in `Content-Location` is the one cacheable exception (§9.3.3) and is not read; it stays silent here.\n\n**An event stream is not asked either.** HTML registers `text/event-stream` (§17.7) for \"dynamic open-ended streams\" and says \"finite resources are not expected to be labeled with this type\", so a `200` carrying it has no representation whose changes can be \"reasonably and consistently determined\", which is the condition both SHOULDs are written with. A browser's `EventSource` fetches the stream with the cache mode `no-store` (§9.2.2) and resumes it with `Last-Event-ID`, so no later request is conditional on it. The type is compared case-insensitively.\n\nAn `ETag` in the **trailer section** counts: §8.8.3 lets a sender put the field there, for a tag computed while the content streams, so a response that did has sent one. `Last-Modified` is read in the header section only, because no sentence grants it the other one; written after the content, it is `trailer_fields_valid`'s finding."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -42,6 +42,7 @@ impl RuleMeta for EtagOrLastModifiedPresent {
             RFC_9110_8_8_3_1,
             RFC_9110_3_2,
             RFC_9110_15_3_1,
+            HTML_IANA_17_7,
         ]
     }
 
@@ -70,6 +71,11 @@ impl RuleMeta for EtagOrLastModifiedPresent {
                 compliance: Compliance::NonCompliant,
                 label: Some("Response"),
                 snippet: "HTTP/1.1 200 OK\nContent-Type: image/png\n# Missing both ETag and Last-Modified",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("An event stream, which is open-ended"),
+                snippet: "HTTP/1.1 200 OK\nContent-Type: text/event-stream\nCache-Control: no-cache",
             },
         ]
     }
@@ -106,6 +112,28 @@ impl Rule for EtagOrLastModifiedPresent {
             // cite(RFC 9110 § 9.3.7): "Responses to the OPTIONS method are not cacheable."
             // cite(RFC 9110 § 9.3.8): "Responses to the TRACE method are not cacheable."
             if !matches!(tx.request.method.as_str(), "GET" | "HEAD") {
+                return None;
+            }
+            // An event stream: the condition both SHOULDs below are written
+            // with fails, and the wire says so. The type labels an open-ended
+            // stream, which has no representation whose changes can be
+            // determined, and the one client it is written for fetches it with
+            // nothing stored and resumes it with `Last-Event-ID`.
+            // cite(HTML IANA § 17.7): "This format is only expected to be used by dynamic open-ended streams served using HTTP or a similar protocol."
+            // cite(HTML IANA § 17.7): "Finite resources are not expected to be labeled with this type."
+            // cite(HTML Server-Sent Events § 9.2.2): "Set request's cache mode to "no-store"."
+            // cite(RFC 9110 § 8.3.1): "The type and subtype tokens are case-insensitive."
+            if crate::helpers::headers::first_field_line_as_written(&resp.headers, "content-type")
+                .and_then(|value| {
+                    crate::helpers::media_type::parse_media_type(&value)
+                        .ok()
+                        .map(|parsed| {
+                            parsed.type_.eq_ignore_ascii_case("text")
+                                && parsed.subtype.eq_ignore_ascii_case("event-stream")
+                        })
+                })
+                .unwrap_or(false)
+            {
                 return None;
             }
             // A 200 with no validator cannot be revalidated: every later request for it is a
@@ -155,6 +183,13 @@ mod tests {
     // A response nothing may store still hands a later `If-Match` its tag,
     // and neither SHOULD is written for storable responses only.
     #[case("GET", 200, &[("cache-control", "no-store")], true)]
+    // HTML § 17.7: an event stream is open-ended, so no validator is owed,
+    // in any case and with parameters; a finite type beside it still is.
+    #[case("GET", 200, &[("content-type", "text/event-stream")], false)]
+    #[case("GET", 200, &[("content-type", "Text/Event-Stream; charset=utf-8")], false)]
+    #[case("HEAD", 200, &[("content-type", "text/event-stream")], false)]
+    #[case("GET", 200, &[("content-type", "text/plain")], true)]
+    #[case("GET", 200, &[("content-type", "application/event-stream")], true)]
     #[case("GET", 404, &[], false)]
     #[case("OPTIONS", 200, &[], false)]
     #[case("POST", 200, &[], false)]

@@ -45,6 +45,15 @@ pub const RFC_9110_8_8_3_1: SpecRef = SpecRef {
     note: "Generation: an origin server SHOULD send an ETag for any selected representation for which detection of changes can be reasonably and consistently determined",
 };
 
+/// The `text/event-stream` registration: a type that labels an open-ended
+/// stream, which no later request validates.
+pub const HTML_IANA_17_7: SpecRef = SpecRef {
+    spec: "HTML IANA",
+    section: Some("17.7"),
+    url: "https://html.spec.whatwg.org/multipage/iana.html#text/event-stream",
+    note: "The `text/event-stream` registration: the type is \"only expected to be used by dynamic open-ended streams\", and \"finite resources are not expected to be labeled with this type\" — so a response carrying it has no representation whose changes a validator could detect",
+};
+
 defects! {
     /// A `200` carrying neither `ETag` nor `Last-Modified`.
     ///
@@ -87,6 +96,15 @@ defects! {
     /// shape not read is a `POST` response that names its own target in
     /// `Content-Location` and so is cacheable (§ 9.3.3); that reads as silence
     /// here, which is the cheaper mistake.
+    ///
+    /// **An event stream is not asked.** HTML registers `text/event-stream`
+    /// for "dynamic open-ended streams" only, so a response labelled with it
+    /// names a representation whose changes cannot be "reasonably and
+    /// consistently determined", which is the condition both SHOULDs carry, and
+    /// here the wire shows that the condition fails. Neither thing this entry
+    /// says a validator buys is open to one either: `EventSource` fetches with
+    /// the cache mode `no-store`, so no cache holds a stream to revalidate, and
+    /// a reconnecting client resumes with `Last-Event-ID`, not a precondition.
     ///
     /// Both sentences are quoted here, where neither is claimed as the one:
     ///
