@@ -1189,7 +1189,7 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
         &private_cache_visibility::PrivateCacheVisibility,
         QueryType::ByResourceAll,
     ),
-    // These four report the server for an earlier response and a later one
+    // These five report the server for an earlier response and a later one
     // that disagree, as two descriptions of one representation. A write from
     // any client replaces it, so the walk must see every client's writes; the
     // responses compared are still this client's own
@@ -1207,6 +1207,7 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
         &status_304_required_fields::Status304RequiredFields,
         QueryType::ByResourceAll,
     ),
+    (&vary_consistent::VaryConsistent, QueryType::ByResourceAll),
     // A write's precondition is evaluated against the state any client's
     // write left, and its heuristic half against what this client was sent;
     // see `conditional_request_handling`'s `LastSeen`.
@@ -1281,7 +1282,6 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
         &etag_and_content_encoding_consistent::EtagAndContentEncodingConsistent,
         QueryType::ByResource,
     ),
-    (&vary_consistent::VaryConsistent, QueryType::ByResource),
     (
         &vary_and_cors_consistent::VaryAndCorsConsistent,
         QueryType::ByResource,

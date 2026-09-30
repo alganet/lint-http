@@ -52,18 +52,20 @@
 //! conforming client can act on that finding, so their walk begins at
 //! [`responses_since_invalidation`].
 //!
-//! **Four more rules begin their walk there, and for the other half of the
+//! **Five more rules begin their walk there, and for the other half of the
 //! same exchange.** `cache_coherence` measures a later response against the
 //! timeline an earlier one set, `head_response_headers_match_get` against the
-//! GET a HEAD answers as, and `status_304_required_fields` and
+//! GET a HEAD answers as, `status_304_required_fields` and
 //! `status_206_required_fields` against the `200` whose fields a `304` or a
-//! `206` owes. Each takes the earlier response as a description of the
+//! `206` owes, and `vary_consistent` a default response's `Vary` against its
+//! siblings'. Each takes the earlier response as a description of the
 //! representation the later one is about, and a non-error response to an
 //! unsafe method is where that stops being true: it says the representation
 //! was replaced, and § 4.4 has every cache on the path let go of what it held
 //! before. A replacement can carry an older modification date, another type
 //! and another length, and none of that is a stale copy or a HEAD that
-//! disagrees with its GET. These are not in the list above because none of
+//! disagrees with its GET; one the server does not compress has nothing to
+//! name in `Vary`. These are not in the list above because none of
 //! them asks whether an entry was stored; they ask whether two responses
 //! describe one representation, and the invalidating exchange answers no for
 //! every response before it.
@@ -72,7 +74,7 @@
 //! A client's own cache holds only what that client was sent, and another
 //! client's write reaches none of it, so the six readers above stop only at
 //! their own client's writes. A representation is replaced for everyone, and
-//! the four report the server, so theirs stops at any client's write and still
+//! the five report the server, so theirs stops at any client's write and still
 //! compares only what this client was given:
 //! [`own_responses_since_replacement`].
 // cite(RFC 9111 § 4.4): "in need of a mandatory validation before they can be sent in response to a subsequent request"
@@ -618,6 +620,7 @@ mod tests {
             "head_response_headers_match_get",
             "status_206_required_fields",
             "status_304_required_fields",
+            "vary_consistent",
         ] {
             assert_eq!(
                 crate::rules::query_type_for(id),

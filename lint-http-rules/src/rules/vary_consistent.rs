@@ -31,7 +31,7 @@ impl RuleMeta for VaryConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a resource whose responses disagree about what selects them: one names a request field in `Vary`, and another — sent to a request that did not carry the field — does not.\n\n**RFC 9111 §4.1 names this as a mistake.** *\"Some resources mistakenly omit the Vary header field from their default response (i.e., the one sent when the request does not express any preferences), with the effect of choosing it for subsequent requests to that resource even when more preferable responses are available.\"* The common shape is a server that adds `Vary: Accept-Encoding` only when it compresses: its answer to a request without `Accept-Encoding` goes out with no `Vary`, a cache stores it, and every later client gets the uncompressed body. The same shape with `Cookie` hands the anonymous page to a signed-in user.\n\n**Which responses are compared.** Two responses to `GET`s from the same client for the same target URI, both with the same status code, both of which a cache could have stored (RFC 9111 §3). A `Vary: *` on either side is no list to compare. A field counts as absent from a request only where the request carried no line of it at all.\n\n**One finding for each response that omits the field.** When the omitting response arrives after one that named the field, the finding is on it. When it arrived first, the finding is on the first response that names the field, naming the earlier one — and not again on every response after that, so a resource that was wrong once is reported once.\n\n**Not this rule's.** A `206` or a `304` that leaves out the `Vary` its `200` carried is `status_206_required_fields`' and `status_304_required_fields`'. A coded response without `Accept-Encoding` in `Vary` is `vary_and_content_encoding_consistent`'s, whatever its siblings say."
+        "Reports a resource whose responses disagree about what selects them: one names a request field in `Vary`, and another — sent to a request that did not carry the field — does not.\n\n**RFC 9111 §4.1 names this as a mistake.** *\"Some resources mistakenly omit the Vary header field from their default response (i.e., the one sent when the request does not express any preferences), with the effect of choosing it for subsequent requests to that resource even when more preferable responses are available.\"* The common shape is a server that adds `Vary: Accept-Encoding` only when it compresses: its answer to a request without `Accept-Encoding` goes out with no `Vary`, a cache stores it, and every later client gets the uncompressed body. The same shape with `Cookie` hands the anonymous page to a signed-in user.\n\n**Which responses are compared.** Two responses to `GET`s from the same client for the same target URI, both with the same status code, both of which a cache could have stored (RFC 9111 §3), with no non-error response to an unsafe method between them from any client: that one replaced the representation, and the one in its place may negotiate differently or not at all. A `Vary: *` on either side is no list to compare. A field counts as absent from a request only where the request carried no line of it at all.\n\n**One finding for each response that omits the field.** When the omitting response arrives after one that named the field, the finding is on it. When it arrived first, the finding is on the first response that names the field, naming the earlier one — and not again on every response after that, so a resource that was wrong once is reported once.\n\n**Not this rule's.** A `206` or a `304` that leaves out the `Vary` its `200` carried is `status_206_required_fields`' and `status_304_required_fields`'. A coded response without `Accept-Encoding` in `Vary` is `vary_and_content_encoding_consistent`'s, whatever its siblings say."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -53,6 +53,11 @@ impl RuleMeta for VaryConsistent {
                 compliance: Compliance::Compliant,
                 label: Some("— the default response names the field too"),
                 snippet: "GET /a HTTP/1.1\nHost: example.com\n\nHTTP/1.1 200 OK\nVary: Accept-Encoding\nCache-Control: max-age=600\n\nGET /a HTTP/1.1\nHost: example.com\nAccept-Encoding: gzip\n\nHTTP/1.1 200 OK\nContent-Encoding: gzip\nVary: Accept-Encoding\nCache-Control: max-age=600\n",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("— a PUT replaced the representation in between"),
+                snippet: "GET /a HTTP/1.1\nHost: example.com\nAccept-Encoding: gzip\n\nHTTP/1.1 200 OK\nContent-Encoding: gzip\nVary: Accept-Encoding\nCache-Control: max-age=600\n\nPUT /a HTTP/1.1\nHost: example.com\nContent-Type: image/png\nContent-Length: 0\n\nHTTP/1.1 204 No Content\n\nGET /a HTTP/1.1\nHost: example.com\n\nHTTP/1.1 200 OK\nContent-Type: image/png\nCache-Control: max-age=600    # nothing to negotiate now\n",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -114,11 +119,17 @@ impl Rule for VaryConsistent {
         // The siblings: earlier answers of the same status, each with the
         // fields it named. A `404` and a `200` for one URI are two states of the
         // resource, not two selections from one.
-        let siblings: Vec<_> = history
-            .iter()
-            .filter(|e| e.response.as_ref().is_some_and(|r| r.status == status))
-            .filter_map(|e| nominated(e).map(|fields| (e, fields)))
-            .collect();
+        //
+        // And only this client's since the last non-error response to an
+        // unsafe method, from any client: that response replaced the
+        // representation, so a sibling before it negotiated one that no longer
+        // exists, and the one in its place may select on nothing at all.
+        let siblings: Vec<_> =
+            crate::helpers::stored_response::own_responses_since_replacement(history, &tx.client)
+                .map(|(e, _)| e)
+                .filter(|e| e.response.as_ref().is_some_and(|r| r.status == status))
+                .filter_map(|e| nominated(e).map(|fields| (e, fields)))
+                .collect();
 
         let mut out = Vec::new();
 
@@ -207,6 +218,67 @@ mod tests {
             &crate::transaction_history::TransactionHistory::from_transactions(txs),
             &crate::test_helpers::make_test_config_with_enabled_rules(&["vary_consistent"]),
         )
+    }
+
+    /// A negotiated `GET`, one exchange between, and a default `GET` with no
+    /// `Vary`. A write answered 2xx replaced the representation, whoever sent
+    /// it, so the sibling before it negotiated one that is gone; an error
+    /// replaced nothing. Another client's `GET` is no sibling, so this
+    /// client's own still is.
+    #[rstest]
+    #[case::this_clients_put("PUT", 204, false, false)]
+    #[case::another_clients_put("PUT", 204, true, false)]
+    #[case::another_clients_post("POST", 200, true, false)]
+    #[case::a_put_answered_409("PUT", 409, false, true)]
+    #[case::another_clients_put_answered_409("PUT", 409, true, true)]
+    #[case::another_clients_get("GET", 200, true, true)]
+    fn a_replacement_between_ends_the_siblings(
+        #[case] method: &str,
+        #[case] status: u16,
+        #[case] theirs: bool,
+        #[case] reported: bool,
+    ) {
+        let base = chrono::Utc::now();
+        let at = |t: &mut crate::http_transaction::HttpTransaction, ago: i64| {
+            t.request.uri = "http://example/a".to_string();
+            t.timestamp = base - chrono::Duration::seconds(ago);
+        };
+        let mut negotiated = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[
+                ("cache-control", "max-age=600"),
+                ("vary", "accept-encoding"),
+            ],
+        );
+        negotiated.request.headers = crate::test_helpers::make_headers_from_pairs(GZIP);
+        at(&mut negotiated, 2);
+        let mut between = crate::test_helpers::make_test_transaction_with_response(status, PLAIN);
+        between.request.method = method.to_string();
+        if theirs {
+            between.client = crate::state::ClientIdentifier::new(
+                std::net::IpAddr::V4(std::net::Ipv4Addr::new(192, 0, 2, 7)),
+                "another-agent".to_string(),
+            );
+        }
+        at(&mut between, 1);
+        let mut default = crate::test_helpers::make_test_transaction_with_response(200, PLAIN);
+        at(&mut default, 0);
+        let ids: Vec<String> = crate::test_helpers::run_rule_all(
+            &VaryConsistent,
+            &default,
+            &crate::transaction_history::TransactionHistory::from_transactions(vec![
+                between, negotiated,
+            ]),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["vary_consistent"]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(
+            ids,
+            Vec::from_iter(reported.then(|| "vary_conflicting".to_string())),
+            "{method} answered {status} between, another client's: {theirs}"
+        );
     }
 
     const NONE: &[(&str, &str)] = &[];
