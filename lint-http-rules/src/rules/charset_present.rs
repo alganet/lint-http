@@ -27,6 +27,12 @@ const RFC_9239_4: crate::rules::SpecRef = crate::rules::SpecRef {
     url: "https://www.rfc-editor.org/rfc/rfc9239.html#section-4",
     note: "The JavaScript types' own registration: the `charset` parameter is optional on them despite BCP 13's recommendation for `text/*`, a module script is UTF-8 whatever it says, and UTF-8 is assumed without it — which is why those types are outside this rule",
 };
+const HTML_IANA_17_7: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "HTML IANA",
+    section: Some("17.7"),
+    url: "https://html.spec.whatwg.org/multipage/iana.html#text/event-stream",
+    note: "The `text/event-stream` registration: the `charset` parameter's only value is `utf-8` and it \"serves no purpose\", since a stream is always decoded as UTF-8 — which is why that type is outside this rule",
+};
 const HTML_SEMANTICS_4_2_5_4: crate::rules::SpecRef = crate::rules::SpecRef {
     spec: "HTML Semantics",
     section: Some("4.2.5.4"),
@@ -51,7 +57,7 @@ impl RuleMeta for CharsetPresent {
     }
 
     fn description(&self) -> &'static str {
-        "This rule checks if `Content-Type` headers for text-based resources (starting with `text/`) include a `charset` parameter. Responses only, and the type is matched case-insensitively, so `TEXT/HTML` is in scope.\n\nThe parameter tells a recipient which character encoding the text was written in. Without it the recipient looks to the content itself, and where the content declares nothing either, it decodes by a default or a guess of its own — and text decoded in an encoding it was not written in is garbled. For `text/html` the finding says where else the page may declare it: HTML requires a page with no byte order mark and no `charset` here to carry a `<meta charset>`, and a header reader cannot see which of those a page has.\n\nNo specification requires the parameter — RFC 9110 defines what `charset` means and mandates nothing about sending it — so this rule is a deliberate policy rather than a conformance check. Only the parameter's presence is checked; whether its value names a registered charset is a separate rule's concern.\n\n**The JavaScript types are outside the policy**, because their own registration declines it: RFC 9239 §4 makes the parameter optional on `text/javascript` and the other `text/*` names it registers \"despite the recommendation in BCP 13 [RFC6838] for text/* types\", a module script is decoded as UTF-8 whatever the parameter says, and UTF-8 is assumed without it. The names are the ones RFC 9239 registers — `text/javascript` with its alias names, and `text/ecmascript` with its — so `text/x-javascript`, which browsers run and nothing registers, is still asked.\n\n**A response with no content to render is skipped**: `1xx`, `204`, `205` and `304`. The hazard this rule names is a recipient guessing the encoding of text it is about to render, and none of those messages carries any — the field beside them describes something the recipient is not receiving. A `304` is the case where the advice was not merely idle but contradictory, since §15.4.5 tells the sender not to generate representation metadata on one at all and `status_304_representation_metadata` reports it. **A response to `HEAD` is deliberately not skipped**: §8.2 makes its representation header fields describe the data a `GET` would have enclosed, so a charset absent there is absent from the representation.
+        "This rule checks if `Content-Type` headers for text-based resources (starting with `text/`) include a `charset` parameter. Responses only, and the type is matched case-insensitively, so `TEXT/HTML` is in scope.\n\nThe parameter tells a recipient which character encoding the text was written in. Without it the recipient looks to the content itself, and where the content declares nothing either, it decodes by a default or a guess of its own — and text decoded in an encoding it was not written in is garbled. For `text/html` the finding says where else the page may declare it: HTML requires a page with no byte order mark and no `charset` here to carry a `<meta charset>`, and a header reader cannot see which of those a page has.\n\nNo specification requires the parameter — RFC 9110 defines what `charset` means and mandates nothing about sending it — so this rule is a deliberate policy rather than a conformance check. Only the parameter's presence is checked; whether its value names a registered charset is a separate rule's concern.\n\n**The JavaScript types are outside the policy**, because their own registration declines it: RFC 9239 §4 makes the parameter optional on `text/javascript` and the other `text/*` names it registers \"despite the recommendation in BCP 13 [RFC6838] for text/* types\", a module script is decoded as UTF-8 whatever the parameter says, and UTF-8 is assumed without it. The names are the ones RFC 9239 registers — `text/javascript` with its alias names, and `text/ecmascript` with its — so `text/x-javascript`, which browsers run and nothing registers, is still asked.\n\n**So is `text/event-stream`**, for the same reason in stronger terms: HTML's registration of it (§17.7) admits the parameter only with the value `utf-8`, says it \"serves no purpose\" and is allowed \"for compatibility with legacy servers\", and HTML decodes every event stream as UTF-8 (§9.2.6). There is no recipient guessing the encoding for the finding to warn about.\n\n**A response with no content to render is skipped**: `1xx`, `204`, `205` and `304`. The hazard this rule names is a recipient guessing the encoding of text it is about to render, and none of those messages carries any — the field beside them describes something the recipient is not receiving. A `304` is the case where the advice was not merely idle but contradictory, since §15.4.5 tells the sender not to generate representation metadata on one at all and `status_304_representation_metadata` reports it. **A response to `HEAD` is deliberately not skipped**: §8.2 makes its representation header fields describe the data a `GET` would have enclosed, so a charset absent there is absent from the representation.
 
 The parameter list is read quote-aware, so a `;` inside a quoted value does not start a new parameter and text that merely looks like `charset=` inside another value does not count. If the quoting never closes, the rule declines to judge rather than report a charset missing that the value plainly carries — an unreadable parameter list is `content_type_valid`'s finding, not an absent charset."
     }
@@ -61,6 +67,7 @@ The parameter list is read quote-aware, so a `;` inside a quoted value does not 
             RFC_9110_8_3_1,
             RFC_9110_8_3_2,
             RFC_9239_4,
+            HTML_IANA_17_7,
             HTML_SEMANTICS_4_2_5_4,
             MDN_CONTENT_TYPE,
         ]
@@ -91,6 +98,11 @@ The parameter list is read quote-aware, so a `;` inside a quoted value does not 
                 compliance: Compliance::Compliant,
                 label: Some("JavaScript, whose registration makes the parameter optional"),
                 snippet: "HTTP/1.1 200 OK\nContent-Type: text/javascript",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("An event stream, which is always decoded as UTF-8"),
+                snippet: "HTTP/1.1 200 OK\nContent-Type: text/event-stream",
             },
         ]
     }
@@ -164,6 +176,7 @@ impl Rule for CharsetPresent {
                     );
                     if parsed.type_.eq_ignore_ascii_case("text")
                         && !JAVASCRIPT_TEXT_ESSENCES.contains(&essence.as_str())
+                        && essence != EVENT_STREAM_ESSENCE
                     {
                         // Parameter *names* are case-insensitive too, which is why the
                         // key comparison folds case. Only the name is compared — the
@@ -253,6 +266,17 @@ const JAVASCRIPT_TEXT_ESSENCES: &[&str] = &[
     "text/ecmascript",
     "text/x-ecmascript",
 ];
+
+/// Server-sent events, whose registration declines this rule's policy in
+/// stronger terms than RFC 9239 does: the parameter may be sent, its only
+/// admissible value is `utf-8`, and it "serves no purpose". A stream is
+/// decoded as UTF-8 whatever the field says, so the recipient the finding
+/// describes, falling back on the content or a default of its own, does not
+/// exist for this type. A value other than `utf-8` is a different question,
+/// and not this rule's.
+// cite(HTML IANA § 17.7): "The charset parameter may be provided. The parameter's value must be "utf-8". This parameter serves no purpose; it is only allowed for compatibility with legacy servers."
+// cite(HTML Server-Sent Events § 9.2.6): "Streams must be decoded using the UTF-8 decode algorithm."
+const EVENT_STREAM_ESSENCE: &str = "text/event-stream";
 
 /// The finding, naming the value that drew it and what a recipient does
 /// without the parameter.
@@ -353,6 +377,19 @@ mod tests {
         "text/x-javascript",
         true,
         Some("Content-Type 'text/x-javascript' names no charset, so nothing in the message says which character encoding its text is in, and a recipient decodes it by what the content declares, if anything, or by a default of its own")
+    )]
+    // HTML § 17.7: an event stream's parameter "serves no purpose", since
+    // every stream is decoded as UTF-8; in any case, and beside another
+    // parameter.
+    #[case("text/event-stream", false, None)]
+    #[case("Text/Event-Stream", false, None)]
+    #[case("text/event-stream; charset=utf-8", false, None)]
+    #[case("text/event-stream; x=1", false, None)]
+    // A name that only begins like it is another type, and is asked.
+    #[case(
+        "text/event-streams",
+        true,
+        Some("Content-Type 'text/event-streams' names no charset, so nothing in the message says which character encoding its text is in, and a recipient decodes it by what the content declares, if anything, or by a default of its own")
     )]
     #[case("application/json", false, None)]
     #[case("", false, None)]

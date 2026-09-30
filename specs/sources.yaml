@@ -79,6 +79,19 @@ sources:
     # header enters the processing model: it is isomorphic-decoded, not UTF-8
     # decoded, and the note there says multiple field lines are unspecified.
 
+  - label: HTML Server-Sent Events
+    url: https://html.spec.whatwg.org/multipage/server-sent-events.html
+    type: text/html
+    # § 9.2: the `text/event-stream` format, how `EventSource` fetches one
+    # (cache mode "no-store") and how a stream is decoded (always UTF-8).
+
+  - label: HTML IANA
+    url: https://html.spec.whatwg.org/multipage/iana.html
+    type: text/html
+    # § 17: the media type registrations HTML writes for its own formats.
+    # § 17.7's `text/event-stream` template is written "for community review";
+    # IANA's text registry does not hold the type.
+
   - label: URL
     url: https://url.spec.whatwg.org/
     type: text/html
