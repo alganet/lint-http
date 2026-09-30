@@ -26,15 +26,17 @@ static DECLARED: &[&ViolationDef] = &[&CACHE_CONTROL_NO_CACHE_IGNORED];
 /// revalidation.
 ///
 /// This stateful rule scans the transaction history (which the engine already
-/// scopes to the same client+URI) and locates the most recent response that
-/// carried a `no-cache` directive *and* that the request now presented could
-/// have been served from at all (§4): the same method, or a `HEAD` against a
-/// stored `GET`, and only a method with caching semantics leaves a stored
-/// response behind in the first place.  A cache satisfies neither an `OPTIONS`
-/// nor a `TRACE` from a stored `GET`, and stores no response to either of them
-/// to reuse against itself, so on those there is no entry and no reuse to
-/// report.  If that response also provided a validator and the current request
-/// is unconditional, the rule emits a violation.
+/// scopes to the same client+URI) and locates the most recent response that the
+/// request now presented could have been served from at all (§4), then asks
+/// whether that one carried a `no-cache` directive — § 4 has a cache use the
+/// most recent suitable stored response, so an earlier `no-cache` one behind a
+/// newer entry is not the entry the request met. Served from means: the same
+/// method, or a `HEAD` against a stored `GET`, and only a method with caching
+/// semantics leaves a stored response behind in the first place.  A cache
+/// satisfies neither an `OPTIONS` nor a `TRACE` from a stored `GET`, and stores
+/// no response to either of them to reuse against itself, so on those there is
+/// no entry and no reuse to report.  If that response also provided a validator
+/// and the current request is unconditional, the rule emits a violation.
 ///
 /// Only the unqualified form is enforced: the qualified `no-cache="field"` form
 /// lets a cache reuse the response while revalidating or excluding just the
@@ -85,7 +87,7 @@ impl RuleMeta for NoCacheRevalidation {
     }
 
     fn description(&self) -> &'static str {
-        "The `no-cache` cache-control directive (RFC 9111 §5.2.2.4) permits a cache to store a response, but it **must not** use that stored entry to satisfy a subsequent request without first validating it with the origin server.  In practice, caches are expected to issue a conditional request using a validator (usually an `ETag` or `Last-Modified` value) when they have one; if no validator is available the cache may perform an unconditional request, which still contacts the origin server.\n\nThis stateful rule reconstructs a small portion of cache state for the current client+resource by locating the most recent prior response that included `Cache-Control: no-cache` and that the request now presented was allowed to be answered from (§4): the same method, or a `HEAD` against a stored `GET`, presenting the same selecting header fields under the response's `Vary` (§4.1) — an entry stored for one variant could not have answered a request for another, so no validator was declined. A response no cache was allowed to keep at all is no entry either, whatever validator or directive it carries: §3 also asks that the status be final and that the response advertise a freshness lifetime, or be `public` or `private`, or have a status defined as heuristically cacheable — a `412` with an `ETag` satisfies none of those, and the search reads past it.  Only GET, HEAD and POST have caching semantics at all, so a response to an `OPTIONS` or a `TRACE` is no stored entry even against a later request of its own method, and a stored `GET` is no candidate for an `OPTIONS`, a `TRACE`, or an unsafe method — where nothing could have been reused there is no reuse to report. A stored `POST` answers nothing here: RFC 9110 §9.3.3 lets no later `POST` be served from it, and the `GET` or `HEAD` it may answer only where it carried a `Content-Location` equal to the target, which this pairing does not compare.  If that response also carried a validator and the current request is unconditional, the rule emits a warning. Unconditional here means carrying none of `If-None-Match`, `If-Modified-Since` or `If-Range`: the last is a third place to send the very entity tag the entry holds (RFC 9110 §13.1.5 writes `If-Range = entity-tag / HTTP-date`, and a client that has a tag must put that there rather than a date), so a client resuming a download has sent its validator and is not withholding one.  The presence of validators is required to avoid false alarms in cases where the entry could not possibly be revalidated.\n\nThe check deliberately ignores request-side `Cache-Control: no-cache` clauses and makes no attempt to calculate freshness; it simply tracks whether a conditional header was omitted.  Only the unqualified directive is enforced: a qualified `no-cache=\"field\"` response may be reused (revalidating only the named fields) and is not flagged.  **What this rule does not observe is the reuse itself.** §5.2.2.4 bars using a stored `no-cache` response *without forwarding it for validation*, and this implementation reads the seam between a client and an origin — a cache that had answered from its stored entry would have put nothing on that seam. Every request reaching this rule is one the cache declined to answer, so the forwarding the directive requires has happened, and §4.3 says a cache *can* use the conditional mechanism rather than that it must. The finding is therefore the narrower one the wire supports: a validator was held and not sent, costing a body where a `304` would have done. That is why it is a `warn` whose obligation is recorded as unstated — the `MUST NOT` is addressed to the cache, not to the client the finding names. **And the cost has to be one this exchange could have paid.** A `304` stands in for a `200` and for nothing else (RFC 9110 §15.4.5), so a request the origin refused — a `412`, a `400`, anything that never reached the representation — resent no body for a validator to have spared; and a `HEAD` answer carries no content at any status (RFC 9110 §9.3.2), so there too the precondition would have bought nothing. On those shapes the rule is silent, because the sentence would otherwise name a body that never crossed the wire. **And `no-store` beside it is answered first.** The two directives arrive together on more than half the responses that carry either — `no-cache, no-store, must-revalidate` is the line — and they say different things: `no-cache` forbids reuse without validation, while `no-store` (RFC 9111 §3, and §5.2.1.5 for the request's copy of it) forbids the storing that would have given the client something to validate. Where both are present nothing was stored, so the rule skips that response and looks past it for an entry an earlier exchange did leave. This rule complements `max_age_directive_valid` and `must_revalidate_enforced` by focussing on the specific behaviour mandated by the `no-cache` directive."
+        "The `no-cache` cache-control directive (RFC 9111 §5.2.2.4) permits a cache to store a response, but it **must not** use that stored entry to satisfy a subsequent request without first validating it with the origin server.  In practice, caches are expected to issue a conditional request using a validator (usually an `ETag` or `Last-Modified` value) when they have one; if no validator is available the cache may perform an unconditional request, which still contacts the origin server.\n\nThis stateful rule reconstructs a small portion of cache state for the current client+resource by locating the most recent prior response that the request now presented was allowed to be answered from, and asking whether it included `Cache-Control: no-cache`: when more than one stored response suits, §4 has a cache use the most recent, so an earlier `no-cache` response behind a newer entry is not the one the request met. Allowed to be answered from (§4) means the same method, or a `HEAD` against a stored `GET`, presenting the same selecting header fields under the response's `Vary` (§4.1) — an entry stored for one variant could not have answered a request for another, so no validator was declined. A response no cache was allowed to keep at all is no entry either, whatever validator or directive it carries: §3 also asks that the status be final and that the response advertise a freshness lifetime, or be `public` or `private`, or have a status defined as heuristically cacheable — a `412` with an `ETag` satisfies none of those, and the search reads past it.  Only GET, HEAD and POST have caching semantics at all, so a response to an `OPTIONS` or a `TRACE` is no stored entry even against a later request of its own method, and a stored `GET` is no candidate for an `OPTIONS`, a `TRACE`, or an unsafe method — where nothing could have been reused there is no reuse to report. A stored `POST` answers nothing here: RFC 9110 §9.3.3 lets no later `POST` be served from it, and the `GET` or `HEAD` it may answer only where it carried a `Content-Location` equal to the target, which this pairing does not compare.  If that response also carried a validator and the current request is unconditional, the rule emits a warning. Unconditional here means carrying none of `If-None-Match`, `If-Modified-Since` or `If-Range`: the last is a third place to send the very entity tag the entry holds (RFC 9110 §13.1.5 writes `If-Range = entity-tag / HTTP-date`, and a client that has a tag must put that there rather than a date), so a client resuming a download has sent its validator and is not withholding one.  The presence of validators is required to avoid false alarms in cases where the entry could not possibly be revalidated.\n\nThe check deliberately ignores request-side `Cache-Control: no-cache` clauses and makes no attempt to calculate freshness; it simply tracks whether a conditional header was omitted.  Only the unqualified directive is enforced: a qualified `no-cache=\"field\"` response may be reused (revalidating only the named fields) and is not flagged.  **What this rule does not observe is the reuse itself.** §5.2.2.4 bars using a stored `no-cache` response *without forwarding it for validation*, and this implementation reads the seam between a client and an origin — a cache that had answered from its stored entry would have put nothing on that seam. Every request reaching this rule is one the cache declined to answer, so the forwarding the directive requires has happened, and §4.3 says a cache *can* use the conditional mechanism rather than that it must. The finding is therefore the narrower one the wire supports: a validator was held and not sent, costing a body where a `304` would have done. That is why it is a `warn` whose obligation is recorded as unstated — the `MUST NOT` is addressed to the cache, not to the client the finding names. **And the cost has to be one this exchange could have paid.** A `304` stands in for a `200` and for nothing else (RFC 9110 §15.4.5), so a request the origin refused — a `412`, a `400`, anything that never reached the representation — resent no body for a validator to have spared; and a `HEAD` answer carries no content at any status (RFC 9110 §9.3.2), so there too the precondition would have bought nothing. On those shapes the rule is silent, because the sentence would otherwise name a body that never crossed the wire. **And `no-store` beside it is answered first.** The two directives arrive together on more than half the responses that carry either — `no-cache, no-store, must-revalidate` is the line — and they say different things: `no-cache` forbids reuse without validation, while `no-store` (RFC 9111 §3, and §5.2.1.5 for the request's copy of it) forbids the storing that would have given the client something to validate. Where both are present nothing was stored, so the rule skips that response and looks past it for an entry an earlier exchange did leave. This rule complements `max_age_directive_valid` and `must_revalidate_enforced` by focussing on the specific behaviour mandated by the `no-cache` directive."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -154,12 +156,12 @@ impl Rule for NoCacheRevalidation {
         // Single-finding body behind an Option: `?` ends it early, and the
         // one finding (or none) becomes the vector.
         let finding = || -> Option<Violation> {
-            // The most recent past response that carried no-cache AND that this
-            // request could have been served from. An entry that was never a
-            // candidate was never reused: no cache answers an OPTIONS or a
-            // TRACE from a stored GET, and neither leaves a stored response
-            // behind to reuse against itself, so on those the origin answered
-            // -- as the 405s such requests come back with attest.
+            // The most recent past response this request could have been served
+            // from; whether it carried no-cache is asked of it below. An entry
+            // that was never a candidate was never reused: no cache answers an
+            // OPTIONS or a TRACE from a stored GET, and neither leaves a stored
+            // response behind to reuse against itself, so on those the origin
+            // answered -- as the 405s such requests come back with attest.
             //
             // The method belongs in the search rather than after it, for the
             // reason its sibling found: asked only for the newest no-cache
@@ -178,8 +180,7 @@ impl Rule for NoCacheRevalidation {
             // it was never allowed to keep.
             // cite(RFC 9111 § 3): "A cache MUST NOT store a response to a request unless:"
             let (_, prev_resp) = history.responses().find(|(prev_tx, resp)| {
-                header_has_no_cache(&resp.headers)
-                    && crate::helpers::stored_response::storage_allowed(
+                crate::helpers::stored_response::storage_allowed(
                         &prev_tx.request.headers,
                         resp.status,
                         &resp.headers,
@@ -202,6 +203,14 @@ impl Rule for NoCacheRevalidation {
                         &tx.request.headers,
                     )
             })?;
+            // The directive is asked of the entry the search found, and not
+            // searched for: § 4 has a cache use the most recent suitable stored
+            // response, so an earlier one carrying the directive, behind a
+            // newer entry that does not, is not the entry this request met.
+            // cite(RFC 9111 § 4): "When more than one suitable response is stored, a cache MUST use the most recent one (as determined by the Date header field)."
+            if !header_has_no_cache(&prev_resp.headers) {
+                return None;
+            }
 
             // only warn if the original response supplied a validator; without one
             // there is no way to perform a conditional revalidation, so an
@@ -291,6 +300,42 @@ mod tests {
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, headers);
         tx.request.method = "GET".to_string();
         tx
+    }
+
+    /// RFC 9111 § 4: a cache uses the most recent suitable stored response, so
+    /// a newer entry carrying neither the directive nor a validator is the one
+    /// the request met, and it held nothing to send. A response that stores
+    /// nothing in between (an `OPTIONS`, a `412` with no lifetime) leaves the
+    /// directive's entry the newest, and the finding stands.
+    #[rstest::rstest]
+    #[case::a_newer_entry_with_no_validator("GET", 200, &[("cache-control", "private")], false)]
+    #[case::a_newer_entry_with_no_directive("GET", 200, &[("cache-control", "max-age=0"), ("etag", "\"w\"")], false)]
+    #[case::an_options_between("OPTIONS", 204, &[], true)]
+    #[case::an_unstorable_412_between("GET", 412, &[], true)]
+    fn the_directive_is_read_off_the_newest_entry(
+        #[case] method: &str,
+        #[case] status: u16,
+        #[case] between: &[(&str, &str)],
+        #[case] expect_finding: bool,
+    ) {
+        let base = chrono::Utc::now();
+        let mut first = make_prev(&[("cache-control", "no-cache"), ("etag", "\"v\"")]);
+        first.timestamp = base;
+        let mut between = crate::test_helpers::make_test_transaction_with_response(status, between);
+        between.request.method = method.to_string();
+        between.timestamp = base + chrono::Duration::seconds(1);
+        let mut tx = presented_exchange();
+        tx.timestamp = base + chrono::Duration::seconds(5);
+        tx.request.method = "GET".to_string();
+        let history =
+            crate::transaction_history::TransactionHistory::from_transactions(vec![between, first]);
+        let v = crate::test_helpers::run_rule(
+            &NoCacheRevalidation,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["no_cache_revalidation"]),
+        );
+        assert_eq!(v.is_some(), expect_finding, "{v:?}");
     }
 
     /// RFC 9111 § 4.1: the entry is stored for the variant the earlier request

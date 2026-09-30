@@ -7438,9 +7438,9 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 978
     - file: lint-http-rules/src/rules/must_revalidate_enforced.rs
-      line: 275
+      line: 285
     - file: lint-http-rules/src/rules/no_cache_revalidation.rs
-      line: 240
+      line: 249
     - file: lint-http-rules/src/rules/status_304_required_fields.rs
       line: 160
     - file: lint-http-rules/src/violations/cache_control.rs
@@ -7634,9 +7634,9 @@ sources:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
       line: 278
     - file: lint-http-rules/src/rules/must_revalidate_enforced.rs
-      line: 256
+      line: 266
     - file: lint-http-rules/src/rules/no_cache_revalidation.rs
-      line: 226
+      line: 235
     - file: lint-http-rules/src/rules/no_store_enforced.rs
       line: 275
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
@@ -10318,9 +10318,9 @@ sources:
     - file: lint-http-rules/src/rules/http3_pseudo_headers_valid.rs
       line: 429
     - file: lint-http-rules/src/rules/must_revalidate_enforced.rs
-      line: 281
+      line: 291
     - file: lint-http-rules/src/rules/no_cache_revalidation.rs
-      line: 246
+      line: 255
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 249
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
@@ -10368,9 +10368,9 @@ sources:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
       line: 457
     - file: lint-http-rules/src/rules/must_revalidate_enforced.rs
-      line: 276
+      line: 286
     - file: lint-http-rules/src/rules/no_cache_revalidation.rs
-      line: 241
+      line: 250
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 138
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
@@ -10932,9 +10932,9 @@ sources:
     snippet: A client MUST NOT generate an If-Range header field containing an HTTP-date unless the client has no entity tag for the corresponding representation and the date is a strong validator in the sense defined by Section 8.8.2.2.
     cited_by:
     - file: lint-http-rules/src/rules/must_revalidate_enforced.rs
-      line: 257
+      line: 267
     - file: lint-http-rules/src/rules/no_cache_revalidation.rs
-      line: 227
+      line: 236
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 722
     - file: lint-http-rules/src/violations/cache_control.rs
@@ -12741,9 +12741,9 @@ sources:
     - file: lint-http-rules/src/rules/max_age_directive_valid.rs
       line: 147
     - file: lint-http-rules/src/rules/must_revalidate_enforced.rs
-      line: 221
+      line: 223
     - file: lint-http-rules/src/rules/no_cache_revalidation.rs
-      line: 198
+      line: 199
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
       line: 117
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
@@ -12787,9 +12787,9 @@ sources:
     - file: lint-http-rules/src/rules/max_age_directive_valid.rs
       line: 148
     - file: lint-http-rules/src/rules/must_revalidate_enforced.rs
-      line: 202
+      line: 205
     - file: lint-http-rules/src/rules/no_cache_revalidation.rs
-      line: 179
+      line: 181
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
       line: 118
   - label: caching_directive_interaction
@@ -12921,7 +12921,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 503
     - file: lint-http-rules/src/rules/must_revalidate_enforced.rs
-      line: 266
+      line: 276
   - label: lint-http-rules/src/helpers/cache_control.rs (3)
     section: § 4.2
     snippet: response_is_fresh = (freshness_lifetime > current_age)
@@ -13037,7 +13037,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 319
     - file: lint-http-rules/src/rules/no_cache_revalidation.rs
-      line: 251
+      line: 260
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
       line: 88
     - file: lint-http-rules/src/violations/cache_control.rs
@@ -13051,7 +13051,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 320
     - file: lint-http-rules/src/rules/no_cache_revalidation.rs
-      line: 267
+      line: 276
   - label: lint-http-rules/src/helpers/cache_control.rs (17)
     section: § 5.2.2.5
     snippet: The no-store response directive indicates that a cache MUST NOT store any part of either the immediate request or the response and MUST NOT use the response to satisfy any other request.
@@ -13157,9 +13157,9 @@ sources:
     - file: lint-http-rules/src/rules/max_age_directive_valid.rs
       line: 146
     - file: lint-http-rules/src/rules/must_revalidate_enforced.rs
-      line: 188
+      line: 191
     - file: lint-http-rules/src/rules/no_cache_revalidation.rs
-      line: 169
+      line: 171
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
       line: 116
   - label: lint-http-rules/src/helpers/stored_response.rs (12)
@@ -13313,23 +13313,31 @@ sources:
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 467
   - label: must_revalidate_enforced
+    section: § 4
+    snippet: When more than one suitable response is stored, a cache MUST use the most recent one (as determined by the Date header field).
+    cited_by:
+    - file: lint-http-rules/src/rules/must_revalidate_enforced.rs
+      line: 234
+    - file: lint-http-rules/src/rules/no_cache_revalidation.rs
+      line: 210
+  - label: must_revalidate_enforced (2)
     section: § 4.3.1
     snippet: It then updates that request with one or more precondition header fields.
     cited_by:
     - file: lint-http-rules/src/rules/must_revalidate_enforced.rs
-      line: 255
+      line: 265
     - file: lint-http-rules/src/rules/no_cache_revalidation.rs
-      line: 225
+      line: 234
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
       line: 112
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
       line: 163
-  - label: must_revalidate_enforced (2)
+  - label: must_revalidate_enforced (3)
     section: § 5.2.2.2
     snippet: The must-revalidate response directive indicates that once the response has become stale, a cache MUST NOT reuse that response to satisfy another request until it has been successfully validated by the origin, as defined by Section 4.3.
     cited_by:
     - file: lint-http-rules/src/rules/must_revalidate_enforced.rs
-      line: 293
+      line: 303
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 723
   - label: pragma_token_valid
