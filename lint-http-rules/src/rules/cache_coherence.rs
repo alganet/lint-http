@@ -263,6 +263,11 @@ impl RuleMeta for CacheCoherence {
                 snippet: "< HTTP/1.1 200 OK\n< Date: Wed, 21 Oct 2015 08:28:00 GMT\n\n< HTTP/1.1 200 OK\n< Date: Wed, 21 Oct 2015 08:27:51 GMT    # no Age: another server's clock",
             },
             Example {
+                compliance: Compliance::Compliant,
+                label: Some("— the representation was replaced in between"),
+                snippet: "> GET /foo HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Last-Modified: Wed, 21 Oct 2015 08:28:00 GMT\n\n> PUT /foo HTTP/1.1\n> Host: example.com\n> Content-Length: 0\n\n< HTTP/1.1 204 No Content\n\n> GET /foo HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Last-Modified: Wed, 21 Oct 2015 07:00:00 GMT    # an older file, put back",
+            },
+            Example {
                 compliance: Compliance::NonCompliant,
                 label: Some("— a stored copy past its lifetime, behind a newer `Date`"),
                 snippet: "< HTTP/1.1 200 OK\n< Date: Wed, 21 Oct 2015 08:28:00 GMT\n< Cache-Control: max-age=60\n\n< HTTP/1.1 200 OK\n< Date: Wed, 21 Oct 2015 07:28:00 GMT\n< Cache-Control: max-age=60\n< Age: 3700    # served from storage, stale",
@@ -361,8 +366,17 @@ impl Rule for CacheCoherence {
             // Scan previous history entries for the same URI and track the largest
             // timestamp read off THE SAME CLOCK, which is the only comparison that
             // means anything: see `Clock`.
+            //
+            // The scan stops at a non-error response to an unsafe method: the
+            // representation was replaced there, and § 4.4 had every cache on
+            // the path let go of the copies it held, so nothing before it bounds
+            // what a later response may carry. A replacement restored from a
+            // backup, or uploaded with its own modification date, is older and
+            // current.
             let mut max_prev: Option<(chrono::DateTime<chrono::Utc>, &str)> = None;
-            for (prev, prev_resp) in history.responses() {
+            for (prev, prev_resp) in
+                crate::helpers::stored_response::responses_since_invalidation(history)
+            {
                 // The URI half of the cache key is the engine's: this rule is
                 // registered `ByResource`, so every entry here already has this
                 // client and this request target. The rule used to test it again,
@@ -1044,6 +1058,52 @@ mod tests {
         assert!(
             crate::test_helpers::run_rule(&rule, &curr, &history, &cfg).is_none(),
             "{method} dates no resource"
+        );
+    }
+
+    /// A non-error response to an unsafe method between the two replaced the
+    /// representation, so the `Last-Modified` before it bounds nothing: a file
+    /// restored from a backup is older and current. An error replaced nothing,
+    /// and a safe method changes nothing, so both leave the timeline standing.
+    #[rstest]
+    #[case("PUT", 204, false)]
+    #[case("PUT", 201, false)]
+    #[case("POST", 200, false)]
+    #[case("POST", 303, false)]
+    #[case("DELETE", 204, false)]
+    #[case("PURGE", 200, false)]
+    #[case("PUT", 409, true)]
+    #[case("POST", 500, true)]
+    #[case("OPTIONS", 204, true)]
+    fn a_representation_replaced_between_is_not_a_stale_copy(
+        #[case] method: &str,
+        #[case] status: u16,
+        #[case] reported: bool,
+    ) {
+        let rule = CacheCoherence;
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
+        let uri = "https://example.com/foo";
+        let newer = make_resp_tx(
+            uri,
+            200,
+            &[("last-modified", "Tue, 29 Sep 2026 09:00:00 GMT")],
+        );
+        let mut write = make_method_tx(method, uri, status, &[]);
+        write.timestamp = newer.timestamp + chrono::Duration::seconds(1);
+        let mut older = make_resp_tx(
+            uri,
+            200,
+            &[("last-modified", "Mon, 28 Sep 2026 09:00:00 GMT")],
+        );
+        older.timestamp = newer.timestamp + chrono::Duration::seconds(2);
+        let history =
+            crate::transaction_history::TransactionHistory::from_transactions(vec![write, newer]);
+        assert_eq!(
+            crate::test_helpers::run_rule(&rule, &older, &history, &cfg)
+                .map(|v| v.violation)
+                .as_deref(),
+            reported.then_some("cache_response_conflicting"),
+            "{method} answered {status} between the two"
         );
     }
 

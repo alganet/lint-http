@@ -51,7 +51,24 @@
 //! and a marked one is owed the very validation the finding calls early. No
 //! conforming client can act on that finding, so their walk begins at
 //! [`responses_since_invalidation`].
+//!
+//! **Four more rules begin their walk there, and for the other half of the
+//! same exchange.** `cache_coherence` measures a later response against the
+//! timeline an earlier one set, `head_response_headers_match_get` against the
+//! GET a HEAD answers as, and `status_304_required_fields` and
+//! `status_206_required_fields` against the `200` whose fields a `304` or a
+//! `206` owes. Each takes the earlier response as a description of the
+//! representation the later one is about, and a non-error response to an
+//! unsafe method is where that stops being true: it says the representation
+//! was replaced, and § 4.4 has every cache on the path let go of what it held
+//! before. A replacement can carry an older modification date, another type
+//! and another length, and none of that is a stale copy or a HEAD that
+//! disagrees with its GET. These are not in the list above because none of
+//! them asks whether an entry was stored; they ask whether two responses
+//! describe one representation, and the invalidating exchange answers no for
+//! every response before it.
 // cite(RFC 9111 § 4.4): "in need of a mandatory validation before they can be sent in response to a subsequent request"
+// cite(RFC 9110 § 8.8): "In a successful response to a state-changing request, validator fields describe the new representation that has replaced the prior selected representation as a result of processing the request."
 
 /// Whether a stored response recorded against `stored` may be used to answer a
 /// request that presents `presented`.
@@ -398,6 +415,11 @@ pub fn request_refuses_entry(request: &hyper::HeaderMap, current_age: i64, lifet
 /// history is already this client's and this target URI's, which is the URI
 /// § 4.4's MUST names; the other URIs it lets a cache invalidate are a MAY,
 /// and a walk scoped to one URI cannot see them.
+///
+/// The same walk answers which earlier responses still describe the current
+/// representation, for a reader that compares one with a later response: the
+/// invalidating exchange is the one that replaced it (see the module's last
+/// paragraph).
 ///
 /// A method is read as unsafe unless it is one of the four RFC 9110 defines as
 /// safe, compared exactly. A method registered safe elsewhere (`PROPFIND`,

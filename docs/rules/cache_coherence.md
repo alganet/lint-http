@@ -125,6 +125,28 @@ enabled = true
 < Date: Wed, 21 Oct 2015 08:27:51 GMT    # no Age: another server's clock
 ```
 
+### ✅ Good — the representation was replaced in between
+
+```http
+> GET /foo HTTP/1.1
+> Host: example.com
+
+< HTTP/1.1 200 OK
+< Last-Modified: Wed, 21 Oct 2015 08:28:00 GMT
+
+> PUT /foo HTTP/1.1
+> Host: example.com
+> Content-Length: 0
+
+< HTTP/1.1 204 No Content
+
+> GET /foo HTTP/1.1
+> Host: example.com
+
+< HTTP/1.1 200 OK
+< Last-Modified: Wed, 21 Oct 2015 07:00:00 GMT    # an older file, put back
+```
+
 ### ❌ Bad — a stored copy past its lifetime, behind a newer `Date`
 
 ```http

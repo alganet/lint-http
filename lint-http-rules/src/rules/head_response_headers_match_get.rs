@@ -386,6 +386,11 @@ headers = ["etag", "content-type", "content-length"]
             },
             Example {
                 compliance: Compliance::Compliant,
+                label: Some("(a PUT replaced the representation between the GET and the HEAD)"),
+                snippet: "GET /resource HTTP/1.1\nHost: example.com\n\nHTTP/1.1 200 OK\nContent-Type: text/plain\nContent-Length: 42\n\nPUT /resource HTTP/1.1\nHost: example.com\nContent-Type: text/html\nContent-Length: 57\n\nHTTP/1.1 204 No Content\n\nHEAD /resource HTTP/1.1\nHost: example.com\n\nHTTP/1.1 200 OK\nContent-Type: text/html\nContent-Length: 57",
+            },
+            Example {
+                compliance: Compliance::Compliant,
                 label: Some(
                     "(two GETs had already disagreed about the length, so the resource is not holding still and the HEAD is measured against neither)",
                 ),
@@ -471,22 +476,28 @@ impl Rule for HeadResponseHeadersMatchGet {
             // the engine dispatches this rule with a `ByResource` history, already
             // keyed on this client and this target, so in the proxy and in `lint` it
             // cannot fail. It guards histories assembled by hand in tests.
-            let gets: Vec<&crate::http_transaction::HttpTransaction> = history
-                .iter()
-                .filter(|t| t.request.method == "GET" && t.request.uri == tx.request.uri)
-                .filter(|t| {
-                    let Some(prev_resp) = t.response.as_ref() else {
-                        return false;
-                    };
+            //
+            // And only the GETs since the last non-error response to an unsafe
+            // method: that response says the representation was replaced, so a
+            // GET before it answered for one this HEAD is not about, and its
+            // type and length are no measure of what a GET would carry now.
+            let gets: Vec<&crate::http_transaction::HttpTransaction> =
+                crate::helpers::stored_response::responses_since_invalidation(history)
+                    .map(|(t, _)| t)
+                    .filter(|t| t.request.method == "GET" && t.request.uri == tx.request.uri)
+                    .filter(|t| {
+                        let Some(prev_resp) = t.response.as_ref() else {
+                            return false;
+                        };
 
-                    // Two responses that report different results are not each
-                    // other's counterfactual: the fields of a 404 describe the
-                    // explanation it encloses, and the fields of a 200 describe
-                    // the selected representation. Comparing them measures the
-                    // resource's state changing, not the server's answer to
-                    // § 9.3.2.
-                    // cite(RFC 9110 § 15): "The status code of a response is a three-digit integer code that describes the result of the request and the semantics of the response, including whether the request was successful and what content is enclosed (if any)."
-                    prev_resp.status == resp.status
+                        // Two responses that report different results are not each
+                        // other's counterfactual: the fields of a 404 describe the
+                        // explanation it encloses, and the fields of a 200 describe
+                        // the selected representation. Comparing them measures the
+                        // resource's state changing, not the server's answer to
+                        // § 9.3.2.
+                        // cite(RFC 9110 § 15): "The status code of a response is a three-digit integer code that describes the result of the request and the semantics of the response, including whether the request was successful and what content is enclosed (if any)."
+                        prev_resp.status == resp.status
                         // And a resource may simply have changed between the two
                         // exchanges.
                         && !selected_representation_changed(&prev_resp.headers, &resp.headers)
@@ -501,8 +512,8 @@ impl Rule for HeadResponseHeadersMatchGet {
                             &prev_resp.headers,
                             &tx.request.headers,
                         )
-                })
-                .collect();
+                    })
+                    .collect();
             if gets.is_empty() {
                 return Vec::new();
             }
@@ -671,6 +682,45 @@ mod tests {
             }),
         );
         cfg
+    }
+
+    /// A non-error response to an unsafe method between the GET and the HEAD
+    /// replaced the representation, so the GET answered for one the HEAD is
+    /// not about: another type and another length are what a GET would carry
+    /// now. An error replaced nothing, and a safe method changes nothing.
+    #[rstest]
+    #[case("PUT", 204, false)]
+    #[case("POST", 200, false)]
+    #[case("PATCH", 204, false)]
+    #[case("DELETE", 204, false)]
+    #[case("PUT", 409, true)]
+    #[case("OPTIONS", 200, true)]
+    fn a_representation_replaced_between_is_not_the_get_a_head_answers_as(
+        #[case] method: &str,
+        #[case] status: u16,
+        #[case] reported: bool,
+    ) {
+        let rule = HeadResponseHeadersMatchGet;
+        let get = make_prev_with_headers(&[("content-type", "text/plain")]);
+        let mut write = crate::test_helpers::make_test_transaction_with_response(status, &[]);
+        write.request.method = method.to_string();
+        write.request.uri = get.request.uri.clone();
+        let mut head = make_head_with_headers(&[("content-type", "text/html")]);
+        head.request.uri = get.request.uri.clone();
+
+        let found = crate::test_helpers::run_rule_all(
+            &rule,
+            &head,
+            &crate::transaction_history::TransactionHistory::from_transactions(vec![write, get]),
+            &make_cfg_with_headers(vec!["content-type"]),
+        );
+        let ids: Vec<&str> = found.iter().map(|v| v.violation.as_str()).collect();
+        let expected: &[&str] = if reported {
+            &["method_head_conflicting"]
+        } else {
+            &[]
+        };
+        assert_eq!(ids, expected, "{method} answered {status} between the two");
     }
 
     /// **A divergence in one configured field does not end the walk over the

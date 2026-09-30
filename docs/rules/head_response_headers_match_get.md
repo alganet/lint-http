@@ -96,6 +96,31 @@ ETag: "v2"
 Content-Type: text/html
 ```
 
+### ✅ Good (a PUT replaced the representation between the GET and the HEAD)
+
+```http
+GET /resource HTTP/1.1
+Host: example.com
+
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 42
+
+PUT /resource HTTP/1.1
+Host: example.com
+Content-Type: text/html
+Content-Length: 57
+
+HTTP/1.1 204 No Content
+
+HEAD /resource HTTP/1.1
+Host: example.com
+
+HTTP/1.1 200 OK
+Content-Type: text/html
+Content-Length: 57
+```
+
 ### ✅ Good (two GETs had already disagreed about the length, so the resource is not holding still and the HEAD is measured against neither)
 
 ```http

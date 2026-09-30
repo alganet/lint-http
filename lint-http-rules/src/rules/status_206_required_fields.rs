@@ -148,8 +148,14 @@ impl Rule for Status206RequiredFields {
 
         // The antecedent, and the newest one: what the origin sends changes
         // over time, so an older `200` describes a resource that may since have
-        // stopped negotiating. History arrives newest-first.
-        let Some((_, whole)) = history.responses().find(|(earlier, earlier_resp)| {
+        // stopped negotiating. History arrives newest-first, and is read only
+        // back to the last non-error response to an unsafe method: that one
+        // replaced the representation, so a `200` before it is not the one this
+        // response would have been, and nothing seen since says what that is.
+        let Some((_, whole)) = crate::helpers::stored_response::responses_since_invalidation(
+            history,
+        )
+        .find(|(earlier, earlier_resp)| {
             earlier_resp.status == 200
                 && crate::helpers::same_request::asks_the_same(earlier, tx, &VARYING)
         }) else {
@@ -247,6 +253,37 @@ mod tests {
 
     const ASKED: &[(&str, &str)] = &[("accept", "*/*")];
     const ASKED_FOR_A_PART: &[(&str, &str)] = &[("accept", "*/*"), ("range", "bytes=0-9")];
+
+    /// A non-error response to an unsafe method between the two replaced the
+    /// representation the `200` described, so the `206` answers for one whose
+    /// `200` was never seen, and that `200` is no measure of what it owes. An
+    /// error replaced nothing, and a safe method changes nothing, so the `200`
+    /// still stands.
+    #[rstest]
+    #[case("PUT", 204, 0)]
+    #[case("POST", 200, 0)]
+    #[case("PATCH", 204, 0)]
+    #[case("DELETE", 204, 0)]
+    #[case("PUT", 409, 1)]
+    #[case("OPTIONS", 200, 1)]
+    fn a_representation_replaced_between_owes_the_206_nothing(
+        #[case] method: &str,
+        #[case] status: u16,
+        #[case] findings: usize,
+    ) {
+        let (tx, history) = partial(ASKED, &[("vary", "Accept-Encoding")], ASKED_FOR_A_PART, &[]);
+        let mut write = crate::test_helpers::make_test_transaction_with_response(status, &[]);
+        write.request.method = method.to_string();
+        write.request.uri = tx.request.uri.clone();
+        let mut entries: Vec<_> = history.iter().cloned().collect();
+        entries.insert(0, write);
+        let history = crate::transaction_history::TransactionHistory::from_transactions(entries);
+        assert_eq!(
+            judge(&tx, &history).len(),
+            findings,
+            "{method} answered {status} between the two"
+        );
+    }
 
     /// Both directions of each of the six fields, from one table: the `200`
     /// carries it and the `206` does not, and then the `206` carries it too.
