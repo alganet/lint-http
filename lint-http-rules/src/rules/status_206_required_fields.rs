@@ -149,16 +149,18 @@ impl Rule for Status206RequiredFields {
         // The antecedent, and the newest one: what the origin sends changes
         // over time, so an older `200` describes a resource that may since have
         // stopped negotiating. History arrives newest-first, and is read only
-        // back to the last non-error response to an unsafe method: that one
-        // replaced the representation, so a `200` before it is not the one this
-        // response would have been, and nothing seen since says what that is.
-        let Some((_, whole)) = crate::helpers::stored_response::responses_since_invalidation(
-            history,
-        )
-        .find(|(earlier, earlier_resp)| {
-            earlier_resp.status == 200
-                && crate::helpers::same_request::asks_the_same(earlier, tx, &VARYING)
-        }) else {
+        // back to the last non-error response to an unsafe method, from any
+        // client: that one replaced the representation for every client, so a
+        // `200` before it is not the one this response would have been, and
+        // nothing seen since says what that is. The `200` itself is this
+        // client's, since another client's may have answered other fields.
+        let Some((_, whole)) =
+            crate::helpers::stored_response::own_responses_since_replacement(history, &tx.client)
+                .find(|(earlier, earlier_resp)| {
+                    earlier_resp.status == 200
+                        && crate::helpers::same_request::asks_the_same(earlier, tx, &VARYING)
+                })
+        else {
             return Vec::new();
         };
 
@@ -282,6 +284,39 @@ mod tests {
             judge(&tx, &history).len(),
             findings,
             "{method} answered {status} between the two"
+        );
+    }
+
+    /// Another client's write replaced the representation for this client too,
+    /// so this client's `200` before it owes the `206` nothing. An error
+    /// replaced nothing. Another client's `200` is not the one this client
+    /// was given: were it read, the `Vary` this client's `200` sent would go
+    /// unasked for.
+    #[rstest]
+    #[case("PUT", 204, 0)]
+    #[case("PUT", 409, 1)]
+    #[case("GET", 200, 1)]
+    fn another_clients_write_replaces_the_representation_too(
+        #[case] method: &str,
+        #[case] status: u16,
+        #[case] findings: usize,
+    ) {
+        let (tx, history) = partial(ASKED, &[("vary", "Accept-Encoding")], ASKED_FOR_A_PART, &[]);
+        let mut theirs = crate::test_helpers::make_test_transaction_with_response(status, &[]);
+        theirs.request.method = method.to_string();
+        theirs.request.uri = tx.request.uri.clone();
+        theirs.request.headers = crate::test_helpers::make_headers_from_pairs(ASKED);
+        theirs.client = crate::state::ClientIdentifier::new(
+            std::net::IpAddr::V4(std::net::Ipv4Addr::new(192, 0, 2, 7)),
+            "another-agent".to_string(),
+        );
+        let mut entries: Vec<_> = history.iter().cloned().collect();
+        entries.insert(0, theirs);
+        let history = crate::transaction_history::TransactionHistory::from_transactions(entries);
+        assert_eq!(
+            judge(&tx, &history).len(),
+            findings,
+            "another client's {method} answered {status} between the two"
         );
     }
 

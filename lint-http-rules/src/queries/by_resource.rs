@@ -11,7 +11,8 @@
 //! has this client and this request target, so a consumer comparing either one
 //! against the transaction in hand is writing a test that cannot be false.
 //! `status_103_early_hints_before_final` compared both, and dropped them when
-//! it was audited; `cache_coherence` dropped its URI comparison when it was.
+//! it was audited; `cache_coherence` dropped its URI comparison when it was,
+//! and has since moved to `ByResourceAll`, whose key is the target alone.
 
 use crate::state::{ClientIdentifier, StateStore};
 use crate::transaction_history::TransactionHistory;

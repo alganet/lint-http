@@ -6,7 +6,9 @@
 //!
 //! This is used by rules that need to observe cross-client cache behaviour,
 //! such as ensuring `Cache-Control: private` responses are not reused by
-//! different clients (shared caches).
+//! different clients (shared caches), and by the rules that compare two
+//! responses as one representation, which another client's write can replace
+//! (`helpers::stored_response::own_responses_since_replacement`).
 
 use crate::state::StateStore;
 use crate::transaction_history::TransactionHistory;

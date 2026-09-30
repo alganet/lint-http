@@ -473,31 +473,36 @@ impl Rule for HeadResponseHeadersMatchGet {
             // nothing else.
             //
             // The request-target comparison is not a requirement of any document:
-            // the engine dispatches this rule with a `ByResource` history, already
-            // keyed on this client and this target, so in the proxy and in `lint` it
+            // the engine dispatches this rule with a `ByResourceAll` history,
+            // already keyed on this target, so in the proxy and in `lint` it
             // cannot fail. It guards histories assembled by hand in tests.
             //
-            // And only the GETs since the last non-error response to an unsafe
-            // method: that response says the representation was replaced, so a
-            // GET before it answered for one this HEAD is not about, and its
-            // type and length are no measure of what a GET would carry now.
+            // And only this client's GETs since the last non-error response to
+            // an unsafe method, from any client: that response says the
+            // representation was replaced, for every client and not only the
+            // one that wrote, so a GET before it answered for one this HEAD is
+            // not about, and its type and length are no measure of what a GET
+            // would carry now. Another client's GET is not the counterfactual
+            // either, since it may have asked with other request fields.
             let gets: Vec<&crate::http_transaction::HttpTransaction> =
-                crate::helpers::stored_response::responses_since_invalidation(history)
-                    .map(|(t, _)| t)
-                    .filter(|t| t.request.method == "GET" && t.request.uri == tx.request.uri)
-                    .filter(|t| {
-                        let Some(prev_resp) = t.response.as_ref() else {
-                            return false;
-                        };
+                crate::helpers::stored_response::own_responses_since_replacement(
+                    history, &tx.client,
+                )
+                .map(|(t, _)| t)
+                .filter(|t| t.request.method == "GET" && t.request.uri == tx.request.uri)
+                .filter(|t| {
+                    let Some(prev_resp) = t.response.as_ref() else {
+                        return false;
+                    };
 
-                        // Two responses that report different results are not each
-                        // other's counterfactual: the fields of a 404 describe the
-                        // explanation it encloses, and the fields of a 200 describe
-                        // the selected representation. Comparing them measures the
-                        // resource's state changing, not the server's answer to
-                        // § 9.3.2.
-                        // cite(RFC 9110 § 15): "The status code of a response is a three-digit integer code that describes the result of the request and the semantics of the response, including whether the request was successful and what content is enclosed (if any)."
-                        prev_resp.status == resp.status
+                    // Two responses that report different results are not each
+                    // other's counterfactual: the fields of a 404 describe the
+                    // explanation it encloses, and the fields of a 200 describe
+                    // the selected representation. Comparing them measures the
+                    // resource's state changing, not the server's answer to
+                    // § 9.3.2.
+                    // cite(RFC 9110 § 15): "The status code of a response is a three-digit integer code that describes the result of the request and the semantics of the response, including whether the request was successful and what content is enclosed (if any)."
+                    prev_resp.status == resp.status
                         // And a resource may simply have changed between the two
                         // exchanges.
                         && !selected_representation_changed(&prev_resp.headers, &resp.headers)
@@ -512,8 +517,8 @@ impl Rule for HeadResponseHeadersMatchGet {
                             &prev_resp.headers,
                             &tx.request.headers,
                         )
-                    })
-                    .collect();
+                })
+                .collect();
             if gets.is_empty() {
                 return Vec::new();
             }
@@ -721,6 +726,53 @@ mod tests {
             &[]
         };
         assert_eq!(ids, expected, "{method} answered {status} between the two");
+    }
+
+    /// Another client's write replaced the representation for this client too,
+    /// so the GET before it is no measure of the HEAD after it. An error
+    /// replaced nothing. Another client's GET, answered with the HEAD's own
+    /// type, is not the GET this client was given, which the HEAD still
+    /// disagrees with.
+    #[rstest]
+    #[case("PUT", 204, false)]
+    #[case("PUT", 409, true)]
+    #[case("GET", 200, true)]
+    fn another_clients_write_replaces_the_representation_too(
+        #[case] method: &str,
+        #[case] status: u16,
+        #[case] reported: bool,
+    ) {
+        let rule = HeadResponseHeadersMatchGet;
+        let get = make_prev_with_headers(&[("content-type", "text/plain")]);
+        let mut theirs = crate::test_helpers::make_test_transaction_with_response(
+            status,
+            &[("content-type", "text/html")],
+        );
+        theirs.request.method = method.to_string();
+        theirs.request.uri = get.request.uri.clone();
+        theirs.client = crate::state::ClientIdentifier::new(
+            std::net::IpAddr::V4(std::net::Ipv4Addr::new(192, 0, 2, 7)),
+            "another-agent".to_string(),
+        );
+        let mut head = make_head_with_headers(&[("content-type", "text/html")]);
+        head.request.uri = get.request.uri.clone();
+
+        let found = crate::test_helpers::run_rule_all(
+            &rule,
+            &head,
+            &crate::transaction_history::TransactionHistory::from_transactions(vec![theirs, get]),
+            &make_cfg_with_headers(vec!["content-type"]),
+        );
+        let ids: Vec<&str> = found.iter().map(|v| v.violation.as_str()).collect();
+        let expected: &[&str] = if reported {
+            &["method_head_conflicting"]
+        } else {
+            &[]
+        };
+        assert_eq!(
+            ids, expected,
+            "another client's {method} answered {status} between the two"
+        );
     }
 
     /// **A divergence in one configured field does not end the walk over the

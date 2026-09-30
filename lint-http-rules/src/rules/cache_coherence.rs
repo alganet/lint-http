@@ -373,16 +373,23 @@ impl Rule for CacheCoherence {
             // what a later response may carry. A replacement restored from a
             // backup, or uploaded with its own modification date, is older and
             // current.
+            //
+            // The replacement is the resource's, so any client's write ends the
+            // scan: the history holds every client's exchanges with this target
+            // (`ByResourceAll`), and the dates compared are only the ones this
+            // client was sent.
             let mut max_prev: Option<(chrono::DateTime<chrono::Utc>, &str)> = None;
             for (prev, prev_resp) in
-                crate::helpers::stored_response::responses_since_invalidation(history)
+                crate::helpers::stored_response::own_responses_since_replacement(
+                    history, &tx.client,
+                )
             {
                 // The URI half of the cache key is the engine's: this rule is
-                // registered `ByResource`, so every entry here already has this
-                // client and this request target. The rule used to test it again,
-                // which was a test that could not be false. The method and the
-                // Vary secondary key are the rest of the key, and both are read
-                // off the entry below.
+                // registered `ByResourceAll`, so every entry here already has this
+                // request target. The rule used to test it again, which was a
+                // test that could not be false. The method and the Vary secondary
+                // key are the rest of the key, and both are read off the entry
+                // below.
                 if !dates_the_resource(&prev.request.method, prev_resp.status) {
                     continue;
                 }
@@ -1107,6 +1114,78 @@ mod tests {
         );
     }
 
+    /// Another client's write replaced the representation for this client too,
+    /// so the `Last-Modified` this client was sent before it bounds nothing. An
+    /// error replaced nothing. And another client's `GET` is never measured
+    /// against: the scan reads every client's exchanges only to find the write.
+    #[rstest]
+    #[case(
+        "PUT",
+        204,
+        "Tue, 29 Sep 2026 09:00:00 GMT",
+        "Mon, 28 Sep 2026 09:00:00 GMT",
+        false
+    )]
+    #[case(
+        "PUT",
+        409,
+        "Tue, 29 Sep 2026 09:00:00 GMT",
+        "Mon, 28 Sep 2026 09:00:00 GMT",
+        true
+    )]
+    #[case(
+        "GET",
+        200,
+        "Tue, 29 Sep 2026 09:00:00 GMT",
+        "Mon, 28 Sep 2026 09:00:00 GMT",
+        true
+    )]
+    #[case(
+        "GET",
+        200,
+        "Wed, 30 Sep 2026 09:00:00 GMT",
+        "Tue, 29 Sep 2026 09:00:00 GMT",
+        false
+    )]
+    fn another_clients_write_replaces_the_representation_too(
+        #[case] method: &str,
+        #[case] status: u16,
+        #[case] their_last_modified: &str,
+        #[case] current_last_modified: &str,
+        #[case] reported: bool,
+    ) {
+        let rule = CacheCoherence;
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
+        let uri = "https://example.com/foo";
+        let newer = make_resp_tx(
+            uri,
+            200,
+            &[("last-modified", "Tue, 29 Sep 2026 09:00:00 GMT")],
+        );
+        let mut theirs = make_method_tx(
+            method,
+            uri,
+            status,
+            &[("last-modified", their_last_modified)],
+        );
+        theirs.client = crate::state::ClientIdentifier::new(
+            std::net::IpAddr::V4(std::net::Ipv4Addr::new(192, 0, 2, 7)),
+            "another-agent".to_string(),
+        );
+        theirs.timestamp = newer.timestamp + chrono::Duration::seconds(1);
+        let mut older = make_resp_tx(uri, 200, &[("last-modified", current_last_modified)]);
+        older.timestamp = newer.timestamp + chrono::Duration::seconds(2);
+        let history =
+            crate::transaction_history::TransactionHistory::from_transactions(vec![theirs, newer]);
+        assert_eq!(
+            crate::test_helpers::run_rule(&rule, &older, &history, &cfg)
+                .map(|v| v.violation)
+                .as_deref(),
+            reported.then_some("cache_response_conflicting"),
+            "another client's {method} answered {status} between the two"
+        );
+    }
+
     /// A page served under `Vary: Accept-Encoding` is stored once per encoding.
     /// Its compressed variant carrying a `Last-Modified` seconds apart from the
     /// identity one is two files built at two moments, not one file that went
@@ -1213,14 +1292,16 @@ mod tests {
     }
 
     /// The rule reads `history` without re-testing the request target, because
-    /// the engine has already keyed it. This is the registration that makes that
-    /// true; if it ever changed, the rule would start comparing one resource's
-    /// timeline against another's and say nothing about it.
+    /// the engine has already keyed it, and across clients, because another
+    /// client's write replaces the representation too. This is the
+    /// registration that makes both true; if it ever changed, the rule would
+    /// start comparing one resource's timeline against another's, or miss a
+    /// replacement, and say nothing about it.
     #[test]
     fn history_is_keyed_on_the_request_target() {
         assert_eq!(
             crate::rules::query_type_for(CacheCoherence.id()),
-            Some(crate::queries::QueryType::ByResource)
+            Some(crate::queries::QueryType::ByResourceAll)
         );
     }
 

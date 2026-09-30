@@ -27,7 +27,8 @@ pub enum QueryType {
     ByOrigin,
     /// Like `ByResource` but returns history for **all clients** that have
     /// accessed the given resource.  Used by rules that need to observe
-    /// cross-client behaviour (e.g. private cache visibility).
+    /// cross-client behaviour (e.g. private cache visibility, or a write from
+    /// another client replacing the representation one client was sent).
     ByResourceAll,
     /// Returns all transactions on the same TCP connection, ordered
     /// newest-first by timestamp.  Used by rules that validate

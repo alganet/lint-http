@@ -1189,6 +1189,24 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
         &private_cache_visibility::PrivateCacheVisibility,
         QueryType::ByResourceAll,
     ),
+    // These four report the server for an earlier response and a later one
+    // that disagree, as two descriptions of one representation. A write from
+    // any client replaces it, so the walk must see every client's writes; the
+    // responses compared are still this client's own
+    // (`helpers::stored_response::own_responses_since_replacement`).
+    (&cache_coherence::CacheCoherence, QueryType::ByResourceAll),
+    (
+        &head_response_headers_match_get::HeadResponseHeadersMatchGet,
+        QueryType::ByResourceAll,
+    ),
+    (
+        &status_206_required_fields::Status206RequiredFields,
+        QueryType::ByResourceAll,
+    ),
+    (
+        &status_304_required_fields::Status304RequiredFields,
+        QueryType::ByResourceAll,
+    ),
     // ── ByConnection: history for a single TCP connection ──
     (
         &status_101_switching_protocols::Status101SwitchingProtocols,
@@ -1222,11 +1240,6 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
         &patch_method_content_type_match::PatchMethodContentTypeMatch,
         QueryType::ByResource,
     ),
-    (&cache_coherence::CacheCoherence, QueryType::ByResource),
-    (
-        &head_response_headers_match_get::HeadResponseHeadersMatchGet,
-        QueryType::ByResource,
-    ),
     // `status_103_early_hints_before_final` was here. Its requirement relates
     // two responses to one request, which a history entry — a different request
     // — cannot supply, so it reads no history and would have paid for one built
@@ -1256,14 +1269,6 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
         QueryType::ByResource,
     ),
     (&no_store_enforced::NoStoreEnforced, QueryType::ByResource),
-    (
-        &status_206_required_fields::Status206RequiredFields,
-        QueryType::ByResource,
-    ),
-    (
-        &status_304_required_fields::Status304RequiredFields,
-        QueryType::ByResource,
-    ),
     (
         &range_request_and_caching::RangeRequestAndCaching,
         QueryType::ByResource,

@@ -67,6 +67,14 @@
 //! them asks whether an entry was stored; they ask whether two responses
 //! describe one representation, and the invalidating exchange answers no for
 //! every response before it.
+//!
+//! **Their question is about the resource, so their walk is not the client's.**
+//! A client's own cache holds only what that client was sent, and another
+//! client's write reaches none of it, so the six readers above stop only at
+//! their own client's writes. A representation is replaced for everyone, and
+//! the four report the server, so theirs stops at any client's write and still
+//! compares only what this client was given:
+//! [`own_responses_since_replacement`].
 // cite(RFC 9111 § 4.4): "in need of a mandatory validation before they can be sent in response to a subsequent request"
 // cite(RFC 9110 § 8.8): "In a successful response to a state-changing request, validator fields describe the new representation that has replaced the prior selected representation as a result of processing the request."
 
@@ -445,6 +453,35 @@ pub fn responses_since_invalidation(
     })
 }
 
+/// The earlier responses one client was given that still describe the current
+/// representation, newest first: [`responses_since_invalidation`] over a
+/// history that holds **every** client's exchanges with the target, keeping
+/// only `client`'s.
+///
+/// A representation is the resource's, so a write replaces it for every client
+/// that reads next, and not only for the one that wrote: `PUT` from one client
+/// between another's `GET` and `HEAD` means the `HEAD` answers for a
+/// representation that `GET` never saw. The walk therefore stops at any
+/// client's non-error response to an unsafe method. What it keeps is narrower:
+/// another client's `GET` may have been answered for other request fields, and
+/// its response says nothing about the one this client was given, so only
+/// this client's own exchanges are compared.
+///
+/// A history of one client's exchanges passes through as
+/// [`responses_since_invalidation`] would read it.
+// cite(RFC 9110 § 8.8): "In a successful response to a state-changing request, validator fields describe the new representation that has replaced the prior selected representation as a result of processing the request."
+pub fn own_responses_since_replacement<'h>(
+    history: &'h crate::transaction_history::TransactionHistory,
+    client: &'h crate::state::ClientIdentifier,
+) -> impl Iterator<
+    Item = (
+        &'h crate::http_transaction::HttpTransaction,
+        &'h crate::http_transaction::ResponseInfo,
+    ),
+> {
+    responses_since_invalidation(history).filter(move |(tx, _)| &tx.client == client)
+}
+
 #[cfg(test)]
 mod tests {
 
@@ -526,6 +563,68 @@ mod tests {
             held,
             "{newest_first:?}"
         );
+    }
+
+    /// Another client's accepted write ends the walk as this client's does,
+    /// and another client's response is never one of those kept: `true` marks
+    /// an exchange of the other client's.
+    #[rstest]
+    #[case(&[(true, "PUT", 204), (false, "GET", 200)], 0)]
+    #[case(&[(true, "PUT", 409), (false, "GET", 200)], 1)]
+    #[case(&[(true, "GET", 200), (false, "GET", 200)], 1)]
+    #[case(&[(false, "GET", 200), (true, "PUT", 204), (false, "GET", 200)], 1)]
+    #[case(&[(false, "PUT", 204), (false, "GET", 200)], 0)]
+    fn any_clients_write_ends_the_walk_and_only_this_ones_are_kept(
+        #[case] newest_first: &[(bool, &str, u16)],
+        #[case] kept: usize,
+    ) {
+        let base = chrono::Utc::now();
+        let this = crate::test_helpers::make_test_client();
+        let other = crate::state::ClientIdentifier::new(
+            std::net::IpAddr::V4(std::net::Ipv4Addr::new(192, 0, 2, 7)),
+            "another-agent".to_string(),
+        );
+        let history = crate::transaction_history::TransactionHistory::from_transactions(
+            newest_first
+                .iter()
+                .enumerate()
+                .map(|(age, &(theirs, method, status))| {
+                    let mut t =
+                        crate::test_helpers::make_test_transaction_with_response(status, &[]);
+                    t.request.method = method.to_string();
+                    t.timestamp = base - chrono::Duration::seconds(age as i64);
+                    if theirs {
+                        t.client = other.clone();
+                    }
+                    t
+                })
+                .collect(),
+        );
+        assert_eq!(
+            own_responses_since_replacement(&history, &this).count(),
+            kept,
+            "{newest_first:?}"
+        );
+    }
+
+    /// The walk can stop at another client's write only when the engine hands
+    /// the reader every client's exchanges. A reader registered for one
+    /// client's history passes every hand-built test above and never sees the
+    /// write in the proxy or in `lint`.
+    #[test]
+    fn every_reader_of_the_replacement_walk_sees_every_client() {
+        for id in [
+            "cache_coherence",
+            "head_response_headers_match_get",
+            "status_206_required_fields",
+            "status_304_required_fields",
+        ] {
+            assert_eq!(
+                crate::rules::query_type_for(id),
+                Some(crate::queries::QueryType::ByResourceAll),
+                "{id}"
+            );
+        }
     }
 
     /// The three questions and the one exception, each turned off alone.
