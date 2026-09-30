@@ -119,6 +119,12 @@ sources:
     url: https://www.w3.org/TR/CSP3/
     type: text/html
 
+  - label: WebVTT
+    url: https://www.w3.org/TR/webvtt1/
+    type: text/html
+    # § 10.1 registers `text/vtt` with no parameters, "always UTF-8", and
+    # § 6.1's parser decodes every file as UTF-8.
+
   - label: Clear-Site-Data
     url: https://www.w3.org/TR/clear-site-data/
     type: text/html
