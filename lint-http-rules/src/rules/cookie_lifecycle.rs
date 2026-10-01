@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-use crate::helpers::request_target::{target_uri_host, target_uri_security, ConnectionSecurity};
+use crate::helpers::request_target::{target_uri_host, ConnectionSecurity};
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::cookie::{
@@ -61,9 +61,10 @@ impl RequestScope {
     /// below is asked of a cookie store keyed by host, so an unknown host is
     /// not a host that matches nothing — it is a scope this rule cannot judge.
     fn of(request_uri: &str, request_headers: &hyper::HeaderMap) -> Option<Self> {
+        let host = target_uri_host(request_uri, request_headers)?;
         Some(Self {
-            security: target_uri_security(request_uri),
-            host: target_uri_host(request_uri, request_headers)?,
+            security: crate::helpers::cookie::retrieval_channel(request_uri, &host),
+            host,
             path: crate::helpers::request_target::extract_path_from_request_target(request_uri)
                 .unwrap_or_else(|| "/".into()),
         })
@@ -185,7 +186,7 @@ impl RuleMeta for CookieLifecycle {
     }
 
     fn description(&self) -> &'static str {
-        "Cookies sent by servers via the `Set-Cookie` header establish state that a client is expected to retain and present on subsequent requests. This rule reconstructs a simplistic cookie store for a given origin and verifies that outgoing requests are consistent with that store.  It flags three broad classes of client misbehaviour:\n\n* Sending cookies after they have clearly expired or been removed.\n* Continuing to send an old value after a newer cookie with the same name/domain/path has been observed.\n* Transmitting a cookie marked `Secure` over an insecure (HTTP) transport.  The rule only flags this if the actual name/value pair sent corresponds to a known secure cookie, which avoids false positives when a non‑secure cookie with the same name is used.\n\nThe check relies solely on the captured traffic for a given client+origin; if a cookie appears in a request but the linter has never seen it set in the past, the rule assumes it pre‑dates the capture and does not complain."
+        "Cookies sent by servers via the `Set-Cookie` header establish state that a client is expected to retain and present on subsequent requests. This rule reconstructs a simplistic cookie store for a given origin and verifies that outgoing requests are consistent with that store.  It flags three broad classes of client misbehaviour:\n\n* Sending cookies after they have clearly expired or been removed.\n* Continuing to send an old value after a newer cookie with the same name/domain/path has been observed.\n* Transmitting a cookie marked `Secure` over an insecure (HTTP) transport.  The rule only flags this if the actual name/value pair sent corresponds to a known secure cookie, which avoids false positives when a non‑secure cookie with the same name is used.  A request to the user agent's own machine — `localhost`, a name under it, or a loopback address — is not one: RFC 6265 §5.4 leaves a secure protocol \"as defined by the user agent\", and RFC 6265bis §5.8.3 says user agents count a connection secure \"if the host is trusted\", naming \"localhost\".\n\nThe check relies solely on the captured traffic for a given client+origin; if a cookie appears in a request but the linter has never seen it set in the past, the rule assumes it pre‑dates the capture and does not complain."
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -461,6 +462,40 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_lifecycle"]),
         )
         .is_none());
+    }
+
+    /// A user agent counts its own machine a trusted host (RFC 6265bis
+    /// § 5.8.3), so a `Secure` cookie sent back to it over `http` is the
+    /// cookie-string § 5.4 builds there. A host that only contains the word is
+    /// not that machine.
+    #[rstest::rstest]
+    #[case("http://localhost:3000/", false)]
+    #[case("http://127.0.0.1:8080/", false)]
+    #[case("http://[::1]:8080/", false)]
+    #[case("http://mylocalhost/", true)]
+    #[case("http://example.com/", true)]
+    fn a_secure_cookie_sent_to_the_user_agents_own_machine_stayed_secure(
+        #[case] origin: &str,
+        #[case] reported: bool,
+    ) {
+        let rule = CookieLifecycle;
+        let ts = chrono::Utc::now();
+        let prev = make_resp_tx(origin, Some("a=1; Secure"), Some(ts));
+        let mut tx = make_tx_with_req(origin, Some("a=1"));
+        tx.timestamp = ts + chrono::Duration::seconds(10);
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
+        let v = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_lifecycle"]),
+        );
+        assert_eq!(
+            v.as_ref()
+                .is_some_and(|v| v.violation == "cookie_secure_ignored"),
+            reported,
+            "{origin}: {v:?}"
+        );
     }
 
     #[test]

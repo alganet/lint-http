@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-use crate::helpers::request_target::{target_uri_host, target_uri_security};
+use crate::helpers::request_target::target_uri_host;
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::cookie::{COOKIE_SCOPE_IGNORED, RFC_6265_5_3, RFC_6265_5_4};
@@ -105,11 +105,6 @@ impl Rule for CookieDomainMatching {
             }
 
             let req_uri = &tx.request.uri;
-            // Three-valued, because the request-target is: an origin-form
-            // target — the ordinary HTTP/1.1 shape — states no scheme, and
-            // reading that as `http` drops every `Secure` cookie out of the
-            // walk below on a request that may well have crossed TLS.
-            let security = target_uri_security(req_uri);
 
             // host and path information used for matching
             // § 3.3 puts the target URI's authority in the request-target only
@@ -120,6 +115,13 @@ impl Rule for CookieDomainMatching {
             let Some(req_host) = target_uri_host(req_uri, &tx.request.headers) else {
                 return Vec::new();
             };
+            // Three-valued, because the request-target is: an origin-form
+            // target — the ordinary HTTP/1.1 shape — states no scheme, and
+            // reading that as `http` drops every `Secure` cookie out of the
+            // walk below on a request that may well have crossed TLS. And
+            // asked of the host too: a user agent counts its own machine a
+            // trusted host, so `http` to it keeps its `Secure` cookies.
+            let security = crate::helpers::cookie::retrieval_channel(req_uri, &req_host);
             let req_path =
                 crate::helpers::request_target::extract_path_from_request_target(req_uri)
                     .unwrap_or_else(|| "/".into());
