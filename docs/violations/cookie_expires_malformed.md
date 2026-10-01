@@ -6,7 +6,7 @@ SPDX-License-Identifier: ISC
 
 # cookie_expires_malformed
 
-Set-Cookie Expires is readable but derives from no HTTP-date
+Set-Cookie Expires is readable but is not an rfc1123-date
 
 ## Message
 
@@ -27,7 +27,7 @@ A **`SHOULD`** binding the sender of the message — advice the specification gi
 
 ```toml
 [violations.cookie_expires_malformed]
-# Set-Cookie Expires is readable but derives from no HTTP-date
+# Set-Cookie Expires is readable but is not an rfc1123-date
 # SHOULD obliges the sender, so this defaults to warn.
 # Departs from that: The SHOULD NOT is § 4.1.1's, and the sibling entries that quote it report at `warn` on the strength of it. This one cannot: § 5.1.1 is a MUST on the recipient, and it reads every value this entry names. So the two sentences bracket the defect from both sides — the sender did depart from the grammar, and no conforming reader can be affected by it. There is no interoperability failure here to warn anybody about, and `warn` on traffic from most of the web's largest origins is how an operator learns to turn a whole id off.
 severity = "info"

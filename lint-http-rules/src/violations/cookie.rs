@@ -697,6 +697,15 @@ defects! {
     /// entry whose argument for `info` is that the recipient reads the value
     /// must not be the one that claims it.
     ///
+    /// **RFC 850's and asctime's spellings are here too**, though both derive
+    /// from `HTTP-date`. RFC 9110 § 5.6.7 refuses them to a sender of
+    /// "timestamps defined as HTTP-date", which is what
+    /// [`HTTP_DATE_OBSOLETE`](crate::violations::http_date) says at `error`;
+    /// `expires-av` is defined as `sane-cookie-date` instead, so the sentence
+    /// its sender departs from is § 4.1.1's, and § 5.1.1 reads both. Under
+    /// that entry `Sunday, 06-Nov-94 08:49:37 GMT` ranked above a value that
+    /// derives from no format at all.
+    ///
     /// What is left is real and small: § 4.1.1 asks senders for `rfc1123-date`
     /// and these are not that, so the message travels on the tolerance of its
     /// recipients rather than on the grammar. `info`, because that is the whole
@@ -710,7 +719,7 @@ defects! {
     // cite(RFC 6265 § 5.1.1, label: no-such-date): "If no such date exists, abort these steps and fail to parse the cookie-date."
     COOKIE_EXPIRES_MALFORMED = {
         id: "cookie_expires_malformed",
-        title: "Set-Cookie Expires is readable but derives from no HTTP-date",
+        title: "Set-Cookie Expires is readable but is not an rfc1123-date",
         message: "",
         default_severity: Severity::Info,
         spec: &[RFC_6265_4_1_1, RFC_6265_5_1_1],
