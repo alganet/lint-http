@@ -47,7 +47,7 @@ impl RuleMeta for SMaxAgeEnforced {
     }
 
     fn description(&self) -> &'static str {
-        "Responses that include a `Cache-Control: s-maxage=<seconds>` directive are intended to limit how long **shared** caches may consider the representation fresh.  Private caches (e.g. in a browser or single-client proxy) **must ignore** `s-maxage` and instead rely on the ordinary freshness lifetime (`max-age`, `Expires`, heuristics, etc.).  Misinterpreting `s-maxage` on the client side can lead to unnecessary conditional requests and wasted network traffic.\n\nThis rule watches a series of transactions from the same client and examines the most recent prior response for the same resource that the request now presented could have been answered from, and asks whether it carried both an `<s-maxage>` value and a larger `max-age`: when more than one stored response suits, §4 has a cache use the most recent, so an older one carrying them behind a newer entry is not the one the request met.  If the client subsequently issues a conditional request **after** the `s-maxage` interval but **before** the `max-age` interval has elapsed, the cached entry was still fresh according to the private-cache semantics and revalidation was premature.  A warning is issued in that case.\n\nA stored response whose `Date` was already old when it arrived without an `Age` is as old as that `Date` says: the age is §4.2.3's, the larger of the stated `Age` and the apparent age, so such an entry may already be past `max-age`, and its revalidation is owed.\n\nA request that refused the entry itself is not reported: `no-cache` (or `Pragma: no-cache` with no `Cache-Control`), a `max-age` the entry has outlived, or a `min-fresh` the private lifetime cannot meet (RFC 9111 §5.2.1). Such a request has stated why it revalidated, and it was not `s-maxage`.\n\n**Nor is a revalidation after the client's own write.** A `2xx` or `3xx` answer to an unsafe method — `POST`, `PUT`, `PATCH`, `DELETE`, or any method whose safety is unknown — sent by the same client to the same URI makes its cache invalidate the stored responses for that URI (RFC 9111 §4.4): remove them, or mark them as needing validation before they are used. Either way the fresh entry is not one the next request could be served from, and the conditional request is owed. An entry stored after the write is fresh again and is read as before."
+        "Responses that include a `Cache-Control: s-maxage=<seconds>` directive are intended to limit how long **shared** caches may consider the representation fresh.  Private caches (e.g. in a browser or single-client proxy) **must ignore** `s-maxage` and instead rely on the ordinary freshness lifetime (`max-age`, `Expires`, heuristics, etc.).  Misinterpreting `s-maxage` on the client side can lead to unnecessary conditional requests and wasted network traffic.\n\nThis rule watches a series of transactions from the same client and examines the most recent prior response for the same resource that the request now presented could have been answered from, and asks whether it carried both an `<s-maxage>` value and a larger `max-age`: when more than one stored response suits, §4 has a cache use the most recent, so an older one carrying them behind a newer entry is not the one the request met.  If the client subsequently issues a conditional request **after** the `s-maxage` interval but **before** the `max-age` interval has elapsed, the cached entry was still fresh according to the private-cache semantics and revalidation was premature.  A warning is issued in that case.\n\nA request that carries `Via` is not reported: a proxy and a gateway each send it in the requests they forward (RFC 9110 §7.6.3), either may be the shared cache §5.2.2.10 binds, and for that cache the revalidation is owed. And a stored response whose `Date` was already old when it arrived without an `Age` is as old as that `Date` says: the age is §4.2.3's, the larger of the stated `Age` and the apparent age, so such an entry may already be past `max-age`, and its revalidation is owed.\n\nA request that refused the entry itself is not reported: `no-cache` (or `Pragma: no-cache` with no `Cache-Control`), a `max-age` the entry has outlived, or a `min-fresh` the private lifetime cannot meet (RFC 9111 §5.2.1). Such a request has stated why it revalidated, and it was not `s-maxage`.\n\n**Nor is a revalidation after the client's own write.** A `2xx` or `3xx` answer to an unsafe method — `POST`, `PUT`, `PATCH`, `DELETE`, or any method whose safety is unknown — sent by the same client to the same URI makes its cache invalidate the stored responses for that URI (RFC 9111 §4.4): remove them, or mark them as needing validation before they are used. Either way the fresh entry is not one the next request could be served from, and the conditional request is owed. An entry stored after the write is fresh again and is read as before."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -100,6 +100,20 @@ impl Rule for SMaxAgeEnforced {
         // Single-finding body behind an Option: `?` ends it early, and the
         // one finding (or none) becomes the vector.
         let finding = || -> Option<Violation> {
+            // The finding presumes the cache that revalidated is a private
+            // one, and a request that came through an intermediary says it did
+            // not: a proxy and a gateway each send `Via` in the requests they
+            // forward, and either is where a shared cache sits. The
+            // revalidation in [s-maxage, max-age) is then what § 5.2.2.10 asks
+            // of that cache. lint-http's own proxy adds no `Via`, so the field
+            // is the sender's path and not ours.
+            // cite(RFC 9110 § 7.6.3): "A proxy MUST send an appropriate Via header field, as described below, in each message that it forwards."
+            // cite(RFC 9110 § 7.6.3): "An HTTP-to-HTTP gateway MUST send an appropriate Via header field in each inbound request message and MAY send a Via header field in forwarded response messages."
+            // cite(RFC 9111 § 5.2.2.10): "The s-maxage response directive indicates that, for a shared cache, the maximum age specified by this directive overrides the maximum age specified by either the max-age directive or the Expires header field."
+            if tx.request.headers.contains_key("via") {
+                return None;
+            }
+
             // The most recent prior response carrying both s-maxage and a larger
             // max-age **that this request could have been served from**. s-maxage
             // by itself is not actionable for this check; we need a "real" private
@@ -262,16 +276,21 @@ mod tests {
         assert_eq!(v.is_some(), expect_finding, "{request:?} -> {v:?}");
     }
 
-    /// A stored response whose `Date` was already `date_age` seconds old when it
+    /// The two ways a revalidation in [s-maxage, max-age) is not a private
+    /// cache misreading the directive. A request carrying `Via` came through a
+    /// proxy or a gateway, which may be the shared cache § 5.2.2.10 binds. And
+    /// a stored response whose `Date` was already `date_age` seconds old when it
     /// arrived, with no `Age`, is that much older under § 4.2.3: at 120 + 70 it
     /// is past a `max-age` of 150, and at 30 + 40 it is past an `s-maxage` of
     /// 60 that the elapsed time alone does not reach.
     #[rstest::rstest]
     #[case::direct(&[], 0, 120, 3600, true)]
+    #[case::through_a_proxy(&[("via", "1.1 varnish")], 0, 120, 3600, false)]
+    #[case::through_a_gateway(&[("via", "1.1 edge, 1.1 cache")], 0, 120, 3600, false)]
     #[case::date_new_on_arrival(&[], 0, 70, 150, true)]
     #[case::date_old_past_max_age(&[], 120, 70, 150, false)]
     #[case::date_old_into_the_window(&[], 30, 40, 150, true)]
-    fn the_apparent_age_counts(
+    fn an_intermediary_or_an_apparent_age_explains_the_revalidation(
         #[case] request: &[(&str, &str)],
         #[case] date_age: i64,
         #[case] elapsed: i64,

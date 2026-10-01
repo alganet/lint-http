@@ -11166,6 +11166,16 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/location_on_redirect_present.rs
       line: 83
+  - label: max_age_directive_valid
+    section: § 7.6.3
+    snippet: A proxy MUST send an appropriate Via header field, as described below, in each message that it forwards.
+    cited_by:
+    - file: lint-http-rules/src/rules/max_age_directive_valid.rs
+      line: 224
+    - file: lint-http-rules/src/rules/s_max_age_enforced.rs
+      line: 110
+    - file: lint-http-rules/src/rules/via_header_syntax.rs
+      line: 248
   - label: max_forwards_numeric
     section: § 7.6.2
     snippet: A recipient MAY ignore a Max-Forwards header field received with any other request methods.
@@ -12094,6 +12104,14 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/retry_after_status_valid.rs
       line: 32
+  - label: s_max_age_enforced
+    section: § 7.6.3
+    snippet: An HTTP-to-HTTP gateway MUST send an appropriate Via header field in each inbound request message and MAY send a Via header field in forwarded response messages.
+    cited_by:
+    - file: lint-http-rules/src/rules/s_max_age_enforced.rs
+      line: 111
+    - file: lint-http-rules/src/rules/via_header_syntax.rs
+      line: 255
   - label: server_header_product_valid
     section: § 10.2.4
     snippet: An origin server MAY generate a Server header field in its responses.
@@ -12738,53 +12756,41 @@ sources:
       line: 284
   - label: via_header_syntax (3)
     section: § 7.6.3
-    snippet: A proxy MUST send an appropriate Via header field, as described below, in each message that it forwards.
-    cited_by:
-    - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 248
-  - label: via_header_syntax (4)
-    section: § 7.6.3
     snippet: A sender MAY generate comments to identify the software of each recipient, analogous to the User-Agent and Server header fields.
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 660
-  - label: via_header_syntax (5)
-    section: § 7.6.3
-    snippet: An HTTP-to-HTTP gateway MUST send an appropriate Via header field in each inbound request message and MAY send a Via header field in forwarded response messages.
-    cited_by:
-    - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 255
-  - label: via_header_syntax (6)
+  - label: via_header_syntax (4)
     section: § 7.6.3
     snippet: For brevity, the protocol-name is omitted when the received protocol is HTTP.
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 526
-  - label: via_header_syntax (7)
+  - label: via_header_syntax (5)
     section: § 7.6.3
     snippet: However, comments in Via are optional, and a recipient MAY remove them prior to forwarding the message.
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 661
-  - label: via_header_syntax (8)
+  - label: via_header_syntax (6)
     section: § 7.6.3
     snippet: However, if the real host is considered to be sensitive information, a sender MAY replace it with a pseudonym.
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 591
-  - label: via_header_syntax (9)
+  - label: via_header_syntax (7)
     section: § 7.6.3
     snippet: The "Via" header field indicates the presence of intermediate protocols and recipients between the user agent and the server (on requests) or between the origin server and the client (on responses)
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 178
-  - label: via_header_syntax (10)
+  - label: via_header_syntax (8)
     section: § 7.6.3
     snippet: The received-by portion is normally the host and optional port number of a recipient server or client that subsequently forwarded the message.
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 590
-  - label: via_header_syntax (11)
+  - label: via_header_syntax (9)
     section: § 7.6.3
     snippet: 'Via = #( received-protocol RWS received-by [ RWS comment ] )'
     cited_by:
@@ -12798,7 +12804,7 @@ sources:
       line: 133
     - file: lint-http-rules/src/violations/via.rs
       line: 154
-  - label: via_header_syntax (12)
+  - label: via_header_syntax (10)
     section: § 7.6.3
     snippet: received-by = pseudonym [ ":" port ] pseudonym = token
     cited_by:
@@ -12808,19 +12814,19 @@ sources:
       line: 588
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 724
-  - label: via_header_syntax (13)
+  - label: via_header_syntax (11)
     section: § 7.6.3
     snippet: received-protocol = [ protocol-name "/" ] protocol-version
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 523
-  - label: via_header_syntax (14)
+  - label: via_header_syntax (12)
     section: § 7.8
     snippet: protocol-name = token
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 524
-  - label: via_header_syntax (15)
+  - label: via_header_syntax (13)
     section: § 7.8
     snippet: protocol-version = token
     cited_by:
@@ -12830,7 +12836,7 @@ sources:
       line: 525
     - file: lint-http-rules/src/violations/via.rs
       line: 112
-  - label: via_header_syntax (16)
+  - label: via_header_syntax (14)
     section: § B.2
     snippet: For simplicity, we have removed uri-host from the received-by production because it can be encompassed by the existing grammar for pseudonym.
     cited_by:
@@ -13088,7 +13094,7 @@ sources:
     - file: lint-http-rules/src/rules/no_cache_revalidation.rs
       line: 199
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
-      line: 117
+      line: 131
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
       line: 236
   - label: cache_validation_chain (2)
@@ -13134,7 +13140,7 @@ sources:
     - file: lint-http-rules/src/rules/no_cache_revalidation.rs
       line: 181
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
-      line: 118
+      line: 132
   - label: caching_directive_interaction
     section: § 4.2.1
     snippet: 'When there is more than one value present for a given directive (e.g., two Expires header field lines or multiple Cache-Control: max-age directives), either the first occurrence should be used or the response should be considered stale.'
@@ -13228,7 +13234,7 @@ sources:
     - file: lint-http-rules/src/rules/no_cache_revalidation.rs
       line: 210
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
-      line: 143
+      line: 157
   - label: immutable_cache_never_stale (2)
     section: § 5.2.2.4
     snippet: the response MUST NOT be used to satisfy any other request without forwarding it for validation and receiving a successful response
@@ -13393,8 +13399,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 529
+    - file: lint-http-rules/src/rules/max_age_directive_valid.rs
+      line: 225
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
-      line: 177
+      line: 112
+    - file: lint-http-rules/src/rules/s_max_age_enforced.rs
+      line: 191
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 825
   - label: lint-http-rules/src/helpers/cache_control.rs (16)
@@ -13534,7 +13544,7 @@ sources:
     - file: lint-http-rules/src/rules/no_cache_revalidation.rs
       line: 171
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
-      line: 116
+      line: 130
   - label: lint-http-rules/src/helpers/stored_response.rs (12)
     section: § 4.1
     snippet: A stored response with a Vary header field value containing a member "*" always fails to match.
@@ -13696,7 +13706,7 @@ sources:
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
       line: 112
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
-      line: 168
+      line: 182
   - label: must_revalidate_enforced (2)
     section: § 5.2.2.2
     snippet: The must-revalidate response directive indicates that once the response has become stale, a cache MUST NOT reuse that response to satisfy another request until it has been successfully validated by the origin, as defined by Section 4.3.
