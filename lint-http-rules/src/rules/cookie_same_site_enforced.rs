@@ -212,8 +212,8 @@ impl Rule for CookieSameSiteEnforced {
                             // cite(draft-ietf-httpbis-rfc6265bis § 4.1.2.7): "If the "SameSite" attribute's value is "Strict", the cookie will only be sent along with "same-site" requests."
                             crate::helpers::cookie::SameSite::Strict => {
                                 out.push(ctx.report_with(&COOKIE_SAME_SITE_IGNORED, format!(
-                                        "Cookie '{}' has SameSite=Strict but is sent in a cross-site context",
-                                        name
+                                        "{} has SameSite=Strict but is sent in a cross-site context",
+                                        crate::helpers::cookie::sent_cookie(&name, &value)
                                     )));
                             }
                             // `allow_lax` is the carve-out named in the second half of this
@@ -222,8 +222,8 @@ impl Rule for CookieSameSiteEnforced {
                             // cite(draft-ietf-httpbis-rfc6265bis § 4.1.2.7): "If the value is "Lax", the cookie will be sent with same-site requests, and with "cross-site" top-level navigations, as described in Section 5.6.7.1."
                             crate::helpers::cookie::SameSite::Lax if !allow_lax => {
                                 out.push(ctx.report_with(&COOKIE_SAME_SITE_IGNORED, format!(
-                                        "Cookie '{}' has SameSite=Lax but is sent in a restricted cross-site context",
-                                        name
+                                        "{} has SameSite=Lax but is sent in a restricted cross-site context",
+                                        crate::helpers::cookie::sent_cookie(&name, &value)
                                     )));
                             }
                             _ => { /* None is allowed */ }

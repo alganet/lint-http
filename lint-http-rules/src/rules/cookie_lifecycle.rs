@@ -168,8 +168,12 @@ impl CookieLifecycle {
         Some(ctx.report_with(
             &COOKIE_SECURE_IGNORED,
             format!(
-                "Secure cookie '{}' sent over insecure transport; RFC 6265 \u{a7}5.4 excludes it from the cookie-string on a scheme that is not secure",
-                name
+                "Secure {} sent over insecure transport; RFC 6265 \u{a7}5.4 excludes it from the cookie-string on a scheme that is not secure",
+                if name.is_empty() {
+                    format!("nameless cookie '{value}'")
+                } else {
+                    format!("cookie '{name}'")
+                }
             ),
         ))
     }
@@ -325,7 +329,11 @@ impl Rule for CookieLifecycle {
                     };
                     out.push(ctx.report_with(
                         &COOKIE_VALUE_CONFLICTING,
-                        format!("Cookie '{name}' value '{value}' {what}, likely stale"),
+                        if name.is_empty() {
+                            format!("Nameless cookie '{value}' {what}, likely stale")
+                        } else {
+                            format!("Cookie '{name}' value '{value}' {what}, likely stale")
+                        },
                     ));
                 }
                 continue;
@@ -339,15 +347,16 @@ impl Rule for CookieLifecycle {
                 PreviouslySet::AndApplicable => out.push(ctx.report_with(
                     &COOKIE_SCOPE_IGNORED,
                     format!(
-                        "Cookie '{}' was previously set but is expired or removed and should not be sent; RFC 6265 \u{a7}5.3 has a user agent evict it from the store",
-                        name
+                        "{} was previously set but is expired or removed and should not be sent; RFC 6265 \u{a7}5.3 has a user agent evict it from the store",
+                        crate::helpers::cookie::sent_cookie(&name, &value)
                     ),
                 )),
                 PreviouslySet::ForAnotherPath => out.push(ctx.report_with(
                     &COOKIE_SCOPE_IGNORED,
                     format!(
-                        "Cookie '{}' is not valid for path '{}' and should not be sent; RFC 6265 \u{a7}5.4 excludes a cookie whose path does not path-match the request",
-                        name, request.path
+                        "{} is not valid for path '{}' and should not be sent; RFC 6265 \u{a7}5.4 excludes a cookie whose path does not path-match the request",
+                        crate::helpers::cookie::sent_cookie(&name, &value),
+                        request.path
                     ),
                 )),
                 // The cookie may predate the capture; assume it is legitimate.
@@ -653,6 +662,60 @@ mod tests {
             messages,
             expected.into_iter().collect::<Vec<_>>(),
             "{cookie} at {uri}"
+        );
+    }
+
+    /// **A nameless cookie is its own cookie in the store.** RFC 6265bis
+    /// § 5.6 keeps `Set-Cookie: abc` as a cookie whose name is empty, beside
+    /// an `abc=1` and not in place of it, and § 5.8.3 sends it as `abc`. Read
+    /// as a cookie named `abc` with no value, it replaced `abc=1`, and the
+    /// browser sending both was told its `abc=1` was stale. Two nameless
+    /// cookies at one path are one cookie, the later replacing the earlier,
+    /// and the finding names it by the value it carries. A stray `;` is no
+    /// cookie at all.
+    #[rstest::rstest]
+    #[case::beside_a_named_cookie_of_its_value("abc=1; Path=/", "abc; Path=/", "abc=1; abc", None)]
+    #[case::a_stray_semicolon("a=1; Path=/", "abc; Path=/", "a=1; abc; ", None)]
+    #[case::replaced_by_the_next_nameless_cookie(
+        "abc; Path=/",
+        "def; Path=/",
+        "abc",
+        Some("Nameless cookie 'abc' does not match stored value 'def', likely stale")
+    )]
+    #[case::evicted(
+        "abc; Path=/",
+        "abc; Path=/; Max-Age=0",
+        "abc",
+        Some("Nameless cookie 'abc' was previously set but is expired or removed and should not be sent; RFC 6265 \u{a7}5.3 has a user agent evict it from the store")
+    )]
+    fn a_nameless_cookie_is_its_own_cookie(
+        #[case] first: &str,
+        #[case] second: &str,
+        #[case] cookie: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let ts = Utc::now();
+        let set1 = make_resp_tx("http://example.com/a", Some(first), Some(ts));
+        let set2 = make_resp_tx(
+            "http://example.com/b",
+            Some(second),
+            Some(ts + chrono::Duration::seconds(1)),
+        );
+        let mut tx = make_tx_with_req("http://example.com/c", Some(cookie));
+        tx.timestamp = ts + chrono::Duration::seconds(10);
+        let history =
+            crate::transaction_history::TransactionHistory::from_transactions(vec![set2, set1]);
+        let found = crate::test_helpers::run_rule_all(
+            &CookieLifecycle,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_lifecycle"]),
+        );
+        let messages: Vec<&str> = found.iter().map(|v| v.message.as_str()).collect();
+        assert_eq!(
+            messages,
+            expected.into_iter().collect::<Vec<_>>(),
+            "{cookie}"
         );
     }
 

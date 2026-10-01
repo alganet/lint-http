@@ -163,10 +163,18 @@ impl Rule for CookieDomainMatching {
                 // failing the domain requirement was never eligible to be sent.
                 // cite(RFC 6265 § 5.4): "Let cookie-list be the set of cookies from the cookie store that meets all of the following requirements:"
                 if domain_mismatch {
-                    out.push(ctx.report_with(&COOKIE_SCOPE_IGNORED, format!(
-                            "Cookie '{}' with value '{}' was set for a different domain and should not be sent to host '{}'",
-                            name, value, req_host
-                        )));
+                    out.push(ctx.report_with(
+                        &COOKIE_SCOPE_IGNORED,
+                        format!(
+                            "{} was set for a different domain and should not be sent to host '{}'",
+                            if name.is_empty() {
+                                format!("Nameless cookie '{value}'")
+                            } else {
+                                format!("Cookie '{name}' with value '{value}'")
+                            },
+                            req_host
+                        ),
+                    ));
                     continue;
                 }
 

@@ -452,14 +452,13 @@ pub fn parse_set_cookie(
     request_headers: &hyper::HeaderMap,
     timestamp: chrono::DateTime<chrono::Utc>,
 ) -> Option<Cookie> {
-    let (pair, attributes) = split_set_cookie(header_value);
-    if pair.is_empty() {
-        return None;
-    }
-
-    let mut kv = pair.splitn(2, '=');
-    let name = crate::helpers::headers::trim_ows(kv.next()?).to_string();
-    let value = crate::helpers::headers::trim_ows(kv.next().unwrap_or("")).to_string();
+    // The name and value [`stored_pair`] reads, which is what the user agent
+    // keeps: `abc` was read here as a cookie named `abc` with no value, which
+    // neither document stores, and which replaced an `abc=1` the user agent
+    // keeps beside the nameless cookie.
+    let (name, value) = stored_pair(header_value)?;
+    let (name, value) = (name.to_string(), value.to_string());
+    let attributes = split_set_cookie(header_value).1;
 
     let mut domain_attr: Option<String> = None;
     let mut path_attr: Option<String> = None;
@@ -660,15 +659,36 @@ pub fn pairs_sent(request_headers: &hyper::HeaderMap) -> Vec<(String, String)> {
 
 /// Parse a `Cookie` request header value into name/value pairs.
 /// Does not attempt to enforce stronger syntax rules; caller should trim.
+///
+/// **A pair with no `=` is a nameless cookie**, the way [`pairs_handed`]
+/// reads it: RFC 6265bis § 5.8.3 writes a cookie whose name is empty as its
+/// value alone, so `abc` is the cookie [`stored_pair`] keeps for
+/// `Set-Cookie: abc`, and not a cookie named `abc`. An empty segment, which a
+/// stray `;` writes, is no pair at all.
+// cite(draft-ietf-httpbis-rfc6265bis § 5.8.3): "If the cookies' value is not empty, output the cookie's value."
 pub fn parse_cookie_header(s: &str) -> Vec<(String, String)> {
     s.split(';')
-        .filter_map(|piece| {
-            let mut kv = piece.splitn(2, '=');
-            let name = crate::helpers::headers::trim_ows(kv.next()?).to_string();
-            let value = crate::helpers::headers::trim_ows(kv.next().unwrap_or("")).to_string();
-            Some((name, value))
+        .map(crate::helpers::headers::trim_ows)
+        .filter(|piece| !piece.is_empty())
+        .map(|piece| match piece.split_once('=') {
+            Some((name, value)) => (
+                crate::helpers::headers::trim_ows(name).to_string(),
+                crate::helpers::headers::trim_ows(value).to_string(),
+            ),
+            None => (String::new(), piece.to_string()),
         })
         .collect()
+}
+
+/// How a finding names the cookie a `Cookie` pair sent: by its name, or, for a
+/// cookie that has none, by the value that is all the field carries of it.
+/// Starts with a capital, since every sentence that uses it starts with it.
+pub fn sent_cookie(name: &str, value: &str) -> String {
+    if name.is_empty() {
+        format!("Nameless cookie '{value}'")
+    } else {
+        format!("Cookie '{name}'")
+    }
 }
 
 /// The cookie-name and cookie-value a user agent stores for one `Set-Cookie`
@@ -1007,6 +1027,37 @@ mod tests {
         assert!(validate_cookie_path("/café").is_err());
         assert!(validate_cookie_path("/ünicode").is_err());
     }
+    /// What a user agent stores for a line: § 5.6's split, with a pair that
+    /// has no `=` kept as a nameless cookie, and § 5.7's two refusals of one.
+    #[rstest]
+    #[case::named(" a = 1 ; Path=/", Some(("a", "1")))]
+    #[case::no_equals("abc; Path=/", Some(("", "abc")))]
+    #[case::nothing_before_the_equals("=abc", Some(("", "abc")))]
+    #[case::named_and_empty("abc=", Some(("abc", "")))]
+    #[case::nothing_at_all("=; Path=/", None)]
+    #[case::an_empty_pair("; Path=/", None)]
+    #[case::a_secure_prefix("__Secure-x; Secure", None)]
+    #[case::a_host_prefix_in_another_case("=__HOST-x; Secure; Path=/", None)]
+    #[case::a_prefix_on_a_named_cookie("__Host-x=1; Secure; Path=/", Some(("__Host-x", "1")))]
+    fn stored_pair_reads_what_a_user_agent_keeps(
+        #[case] line: &str,
+        #[case] expected: Option<(&str, &str)>,
+    ) {
+        assert_eq!(stored_pair(line), expected, "{line}");
+    }
+
+    #[test]
+    fn a_cookie_pair_with_no_equals_is_a_nameless_cookie() {
+        assert_eq!(
+            parse_cookie_header("abc; a=1;; =def"),
+            [
+                (String::new(), "abc".to_string()),
+                ("a".to_string(), "1".to_string()),
+                (String::new(), "def".to_string()),
+            ]
+        );
+    }
+
     #[test]
     fn parse_cookie_header_basic() {
         let vals = parse_cookie_header("a=1; b=two;empty=");
