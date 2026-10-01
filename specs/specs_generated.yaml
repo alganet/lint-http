@@ -155,6 +155,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
       line: 204
+  - label: sec_fetch_mode_value_valid
+    section: § 2.2.5
+    snippet: A request has an associated mode, which is "same-origin", "cors", "no-cors", "navigate", "websocket", or "webtransport".
+    cited_by:
+    - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
+      line: 198
   - label: timing_allow_origin_valid
     section: § 3.2
     snippet: origin-or-null = serialized-origin / %s"null" ; case-sensitive
@@ -408,6 +414,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 301
+  - label: sec_fetch_dest_value_valid
+    section: § 7.6.3
+    snippet: Let request be a new request whose URL is url, destination is "speculationrules", and mode is "cors".
+    cited_by:
+    - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
+      line: 215
   - label: x_frame_options
     section: § 7.7
     snippet: In particular, HTTP Header Field X-Frame-Options specified an `ALLOW-FROM` variant of the header, but that is not to be implemented.
@@ -1021,6 +1033,12 @@ sources:
       line: 167
   - label: sec_fetch_dest_value_valid (5)
     section: § 2.1
+    snippet: Otherwise, set header’s value to r’s destination.
+    cited_by:
+    - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
+      line: 214
+  - label: sec_fetch_dest_value_valid (6)
+    section: § 2.1
     snippet: Valid Sec-Fetch-Dest values include the set of valid request destinations defined by [Fetch].
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
@@ -1034,6 +1052,12 @@ sources:
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
       line: 112
   - label: sec_fetch_mode_value_valid (2)
+    section: § 2.2
+    snippet: Set header’s value to r’s mode.
+    cited_by:
+    - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
+      line: 197
+  - label: sec_fetch_mode_value_valid (3)
     section: § 2.2
     snippet: Valid Sec-Fetch-Mode values include "cors", "navigate", "no-cors", "same-origin", and "websocket".
     cited_by:
