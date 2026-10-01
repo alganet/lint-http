@@ -4,34 +4,28 @@ SPDX-FileCopyrightText: 2026 Alexandre Gomes Gaigalas <alganet@gmail.com>
 SPDX-License-Identifier: ISC
 -->
 
-# Message Form-Data Content-Disposition Validity
+# Form-Data Part Content-Disposition Validity
 
 ## Description
 
-Ensure that a `form-data` `Content-Disposition` includes a non-empty `name` parameter. RFC 7578 §4.2 requires the parameter and defines its value as the original field name from the form; receiving applications rely on it to associate part data with form fields, so a missing or empty `name` breaks form processing.
+Ensure that each part of a `multipart/form-data` body names the form field it carries. RFC 7578 §4.2 requires every part's `Content-Disposition` to carry a `name` parameter and defines its value as the original field name from the form; a receiving application associates the part's data with a field by that name, so a part with no `name`, or with a `name` of nothing, delivers data that belongs to no field.
 
-**Scope:** RFC 7578 places this requirement on each *part* of a multipart body, but the linter inspects message header fields rather than parsed body parts, so what it checks is a message-level `Content-Disposition`. That position is itself unusual — RFC 6266 defines `inline` and `attachment` for HTTP messages, not `form-data` — so this is a best-effort approximation of the §4.2 check rather than the check itself. Dispositions other than `form-data` are ignored.
+**The parts are read, not the message's own field.** The body is split at the delimiter lines the `Content-Type`'s `boundary` names, as RFC 2046 §5.1.1 describes, and each part's header section — the lines up to its first empty one, with folded lines joined — is searched for `Content-Disposition`. A message-level `Content-Disposition: form-data` is not read: RFC 7578 says nothing about it, and RFC 6266 §4.2 has a recipient handle a disposition type it does not know as `attachment`. The preamble before the first delimiter line and the epilogue after the closing one are ignored, as §5.1.1 requires. Line ends are located on LF, so a body using bare LF is still read.
 
-An empty `name` value is reported as a defect. The specification requires the parameter and says what it means, but does not literally say "non-empty"; treating an empty field name as broken is this linter's judgement.
+**Both `name=""` and `name=` are reported as an empty name.** A part's header is MIME's and not HTTP's, so whether `name=` is a well-formed parameter is a question for RFC 2183's grammar, which this rule does not judge; what it does judge is that either spelling gives the form field no name. A `name` whose quoted value does not parse is present and is not reported as missing; nor is a `name` hidden behind quoting that never closes, since whether that text is a parameter is exactly what the broken quoting makes unknowable.
 
-**Quoting that never closes is declined, not guessed at.** After a stray `"` no separator can be trusted, so `form-data; p="x; name="a"` is not reported as missing a name — whether that text is a parameter is exactly what the broken quoting makes unknowable. This applies only to the *absence* claim: a `name` the scan did find is still judged.
+**Scope:** a part with no `Content-Disposition` at all, or with a disposition type other than `form-data`, is not reported here. A part is judged only once its header section is complete, so a body captured only as a prefix still has every part before the cut read. A coded content (`Content-Encoding`, or a `Transfer-Encoding` other than `chunked`) is not read, since the parts are inside the coding. A response is read when it carries its content, which is what a client parsing form data out of a response reads.
 
 ## Violations
 
 - [content_disposition_name_empty](../violations/content_disposition_name_empty.md) — A form-data Content-Disposition names an empty form field
 - [content_disposition_name_missing](../violations/content_disposition_name_missing.md) — A form-data Content-Disposition names no form field
-- [parameter_value_empty](../violations/parameter_value_empty.md) — Parameter is written with no value after its '='
-- [quoted_pair_malformed](../violations/quoted_pair_malformed.md) — Escape is not a quoted-pair
-- [quoted_string_control_character_forbidden](../violations/quoted_string_control_character_forbidden.md) — Quoted-string holds a control character
-- [quoted_string_delimiter_missing](../violations/quoted_string_delimiter_missing.md) — Quoted-string is missing one of its DQUOTEs
-- [quoted_string_quote_escape_missing](../violations/quoted_string_quote_escape_missing.md) — Quoted-string holds an unescaped DQUOTE
 
 ## Specifications
 
-- [RFC 7578 §4.2](https://www.rfc-editor.org/rfc/rfc7578.html#section-4.2): Each multipart/form-data *part* MUST contain a `Content-Disposition` header with disposition-type `form-data` and MUST also contain a `name` parameter — a requirement on parts, which this rule approximates at the message level
-- [RFC 6266 §4.1](https://www.rfc-editor.org/rfc/rfc6266.html#section-4.1): The disposition types HTTP messages actually use (`inline`, `attachment`); a message-level `form-data` is outside this grammar, which is why the type gate skips everything else
-- [RFC 9110 §5.6.6](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.6): Parameters — `parameters = *( OWS ";" OWS [ parameter ] )`, the `name=value` pair inside it with neither half optional, and the bracketing that leaves a trailing `;` conforming
-- [RFC 9110 §5.6.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.4): `quoted-string = DQUOTE *( qdtext / quoted-pair ) DQUOTE` — the two delimiters, the class between them, and the backslash escape
+- [RFC 7578 §4.2](https://www.rfc-editor.org/rfc/rfc7578.html#section-4.2): Each multipart/form-data *part* MUST contain a `Content-Disposition` header with disposition-type `form-data` and MUST also contain a `name` parameter — a requirement on the parts of the body, not on the message's own field
+- [RFC 2046 §5.1.1](https://www.rfc-editor.org/rfc/rfc2046.html#section-5.1.1): Multipart common syntax: `dash-boundary`, `delimiter` and `close-delimiter`, the requirement that a delimiter begin a line, the instruction to compare against the beginning of a candidate line rather than the whole of it, and the ignoring of preamble and epilogue
+- [RFC 6266 §4.2](https://www.rfc-editor.org/rfc/rfc6266.html#section-4.2): The disposition types HTTP messages use, and an unknown one handled as `attachment`: why a message-level `form-data` disposition owes no `name`, and is not read
 
 ## Configuration
 
@@ -45,13 +39,58 @@ enabled = true
 ### ✅ Good
 
 ```http
+POST /upload HTTP/1.1
+Content-Type: multipart/form-data; boundary=B
+
+--B
 Content-Disposition: form-data; name="user"
-Content-Disposition: form-data; name=user; filename="photo.png"
+
+alice
+--B
+Content-Disposition: form-data; name="photo"; filename="photo.png"
+Content-Type: image/png
+
+PNG
+--B--
 ```
 
-### ❌ Bad
+### ✅ Good (a message's own form-data disposition is not a part, and owes no name)
 
 ```http
-Content-Disposition: form-data; filename="photo.png"   # missing 'name'
-Content-Disposition: form-data; name=   # empty 'name'
+HTTP/1.1 200 OK
+Content-Type: text/csv
+Content-Disposition: form-data; filename="report.csv"
+
+a,b
+```
+
+### ❌ Bad (the part names no form field)
+
+```http
+POST /upload HTTP/1.1
+Content-Type: multipart/form-data; boundary=B
+
+--B
+Content-Disposition: form-data; filename="photo.png"
+Content-Type: image/png
+
+PNG
+--B--
+```
+
+### ❌ Bad (the second part's name is empty)
+
+```http
+POST /upload HTTP/1.1
+Content-Type: multipart/form-data; boundary=B
+
+--B
+Content-Disposition: form-data; name="user"
+
+alice
+--B
+Content-Disposition: form-data; name=""
+
+bob
+--B--
 ```

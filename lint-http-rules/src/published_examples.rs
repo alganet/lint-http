@@ -1026,7 +1026,6 @@ const WITHOUT_EXAMPLE: &[&str] = &[
     "conditional_empty",
     "content_coding_identity_forbidden",
     "content_coding_wildcard_forbidden",
-    "content_disposition_name_empty",
     "content_length_numeral_invalid",
     "content_location_empty",
     "content_range_complete_length_conflicting",

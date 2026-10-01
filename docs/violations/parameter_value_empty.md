@@ -37,6 +37,5 @@ severity = "error"
 - [content_disposition_parameter_valid](../rules/content_disposition_parameter_valid.md)
 - [content_type_valid](../rules/content_type_valid.md)
 - [expect_header_valid](../rules/expect_header_valid.md)
-- [form_data_content_disposition_valid](../rules/form_data_content_disposition_valid.md)
 - [multipart_boundary_syntax](../rules/multipart_boundary_syntax.md)
 - [te_header_valid](../rules/te_header_valid.md)

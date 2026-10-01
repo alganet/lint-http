@@ -1675,9 +1675,11 @@ enabled = "true"
     /// afterwards, because `extension_headers_registered` ships off and its
     /// shipped state is not what this asks about.
     ///
-    /// Four fixed rules are held elsewhere rather than here, because this
+    /// Five fixed rules are held elsewhere rather than here, because this
     /// fixture cannot express them: `trailer_fields_valid` needs two trailer
-    /// sections, `multipart_content_type_and_body_consistent` needs two bodies,
+    /// sections, `multipart_content_type_and_body_consistent` and
+    /// `form_data_content_disposition_valid` need two bodies (the second is
+    /// held by `a_body_in_each_message_is_reported_in_each` beside the rule),
     /// `header_field_names_token_valid` needs a field *name* no `HeaderMap` will
     /// hold, and `no_connection_specific_fields` needs both halves carried by
     /// HTTP/2 or HTTP/3 — at the HTTP/1.1 this fixture builds, there is nothing
@@ -1778,11 +1780,6 @@ enabled = "true"
                 "extension_headers_registered",
                 &[("acme-request-idd", "7c1f2b")],
                 &[("acme-request-idd", "7c1f2b")],
-            ),
-            both(
-                "form_data_content_disposition_valid",
-                &[("content-disposition", "form-data; filename=\"photo.png\"")],
-                &[("content-disposition", "form-data; filename=\"photo.png\"")],
             ),
             both(
                 "language_tag_syntax",
