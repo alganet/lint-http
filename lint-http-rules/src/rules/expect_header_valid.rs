@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-use crate::helpers::content_length::content_evidence;
+use crate::helpers::content_length::content_absent;
 use crate::helpers::headers::{combined_field_value_as_written, trim_ows};
 use crate::helpers::list::{
     list_members_as_written, quoting_is_balanced, split_semicolons_respecting_quotes,
@@ -153,7 +153,7 @@ impl RuleMeta for ExpectHeaderValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads a request's `Expect` field as `#expectation`, where each member is `token [ \"=\" ( token / quoted-string ) parameters ]`, and reports the client requirements RFC 9110 §10.1.1 places on it.\n\n**A 100-continue expectation on a request with no content is a MUST NOT.** §10.1.1 says so in one line, and the expectation asks a server to decide about content the message never carried. Content is the octet stream left once framing is removed, so the captured count answers when there is one and the sender's `Content-Length` answers otherwise; a chunked request whose only chunk is the terminator carries none. Where a capture records neither, this rule reports — unlike the rules that report content being *present*, which stay silent on the same silence. The proxy always records the count, so that gap belongs to captures written elsewhere.\n\n**A repeat of a request the chain answered with 417 is reported.** §10.1.1 asks a client that receives 417 to repeat without the expectation, since the status only means the response chain does not support expectations. The comparison is against the most recent exchange for this resource *using this method* — a request with another method is not the one being repeated.\n\n**A value or parameters on `100-continue` is advice, not a violation.** The grammar admits both on any expectation and the specification says only that it defines none for this one. What it costs is real: a recipient matching the member against `100-continue` sees a different member, which §10.1.1 lets it answer with 417.\n\n**Other expectation names are not reported.** `expectation` is a `token` with no registry behind it, and the only consequence the specification states is a server's MAY to answer 417.\n\n**Syntax is judged as written and as one list.** The field lines are joined before the members are counted, because `#expectation` makes them one list and a member may be written at a line boundary. The value is read octet by octet rather than decoded, since an expectation's value may be a `quoted-string` and `qdtext` admits `obs-text` — refusing the field would hide the legal value and the illegal one alike. `Expect:` with nothing after it is a conforming *empty list* (Appendix A writes the whole value as optional) and is not reported; an empty element inside a list is §5.6.1.1's sender MUST NOT and is. That the field is a list at all is recent: RFC 7231 wrote it as the bare string `100-continue`, and RFC 9110 §B.3 records restoring the list grammar.\n\n**Whitespace is not tolerated where the grammar has none.** `expectation` puts no `OWS` around its `=`, and §5.6.6's note says parameters allow none around theirs either, so `a = b` and `a=b; c = d` are reported. §2.2 is what makes a value the ABNF does not generate a finding rather than a preference.\n\n**Not checked here:** whether a client that waited for a 100 (Continue) sent the expectation, and how long it waited — §10.1.1 states both as client requirements, and neither the waiting nor its duration appears in a captured message. The server requirements in the same section (ignoring the expectation in an HTTP/1.0 request, sending a final status after a 100) are about a response and are outside a rule scoped to the client. `Expect` in a *response* is not reported: §10.1 defines these as request header fields, but no sentence forbids sending one elsewhere."
+        "Reads a request's `Expect` field as `#expectation`, where each member is `token [ \"=\" ( token / quoted-string ) parameters ]`, and reports the client requirements RFC 9110 §10.1.1 places on it.\n\n**A 100-continue expectation on a request with no content is a MUST NOT.** §10.1.1 says so in one line, and the expectation asks a server to decide about content the message never carried. Content is the octet stream left once framing is removed, so the captured count answers when there is one and the sender's `Content-Length` answers otherwise; a chunked request whose only chunk is the terminator carries none. A count interrupted at zero is not reported unless the sender declared `Content-Length: 0`: that is an upload the server refused before its body was sent, which is what the expectation is for. Where a capture records neither, this rule reports — unlike the rules that report content being *present*, which stay silent on the same silence. The proxy always records the count, so that gap belongs to captures written elsewhere.\n\n**A repeat of a request the chain answered with 417 is reported.** §10.1.1 asks a client that receives 417 to repeat without the expectation, since the status only means the response chain does not support expectations. The comparison is against the most recent exchange for this resource *using this method* — a request with another method is not the one being repeated.\n\n**A value or parameters on `100-continue` is advice, not a violation.** The grammar admits both on any expectation and the specification says only that it defines none for this one. What it costs is real: a recipient matching the member against `100-continue` sees a different member, which §10.1.1 lets it answer with 417.\n\n**Other expectation names are not reported.** `expectation` is a `token` with no registry behind it, and the only consequence the specification states is a server's MAY to answer 417.\n\n**Syntax is judged as written and as one list.** The field lines are joined before the members are counted, because `#expectation` makes them one list and a member may be written at a line boundary. The value is read octet by octet rather than decoded, since an expectation's value may be a `quoted-string` and `qdtext` admits `obs-text` — refusing the field would hide the legal value and the illegal one alike. `Expect:` with nothing after it is a conforming *empty list* (Appendix A writes the whole value as optional) and is not reported; an empty element inside a list is §5.6.1.1's sender MUST NOT and is. That the field is a list at all is recent: RFC 7231 wrote it as the bare string `100-continue`, and RFC 9110 §B.3 records restoring the list grammar.\n\n**Whitespace is not tolerated where the grammar has none.** `expectation` puts no `OWS` around its `=`, and §5.6.6's note says parameters allow none around theirs either, so `a = b` and `a=b; c = d` are reported. §2.2 is what makes a value the ABNF does not generate a finding rather than a preference.\n\n**Not checked here:** whether a client that waited for a 100 (Continue) sent the expectation, and how long it waited — §10.1.1 states both as client requirements, and neither the waiting nor its duration appears in a captured message. The server requirements in the same section (ignoring the expectation in an HTTP/1.0 request, sending a final status after a 100) are about a response and are outside a rule scoped to the client. `Expect` in a *response* is not reported: §10.1 defines these as request header fields, but no sentence forbids sending one elsewhere."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -304,8 +304,11 @@ impl Rule for ExpectHeaderValid {
             if let Some(e) = hundred_continue {
                 // The strongest sentence in the section, and the one no rule in the
                 // catalogue answered. "Content" is the octet stream after framing is
-                // taken off, which is what `content_evidence` measures; a message
-                // that shows none is a message that does not include content.
+                // taken off, and the finding needs a message that shows it had none,
+                // which `content_absent` asks: not the negation of `content_evidence`.
+                // A count interrupted at zero with no declared length is what an
+                // upload refused before its body was sent looks like, and refusing
+                // it early is what the expectation is for.
                 //
                 // The direction matters here in a way it does not for the rules that
                 // report content being *present*: those stay silent when a capture
@@ -316,13 +319,12 @@ impl Rule for ExpectHeaderValid {
                 //
                 // cite(RFC 9110 § 10.1.1): "A client MUST NOT generate a 100-continue expectation in a request that does not include content."
                 // cite(RFC 9110 § 10.1.1): "A "100-continue" expectation informs recipients that the client is about to send (presumably large) content in this request"
-                if content_evidence(
+                // cite(RFC 9110 § 10.1.1): "This allows the client to wait for an indication that it is worthwhile to send the content before actually doing so, which can improve efficiency when the data is huge or when the client anticipates that an error is likely (e.g., when sending a state-changing method, for the first time, without previously verified authentication credentials)."
+                if content_absent(
                     &tx.request.headers,
                     tx.request.body_length,
                     tx.request.body_interrupted,
-                )
-                .is_none()
-                {
+                ) {
                     out.push(report(Defect::named(
                         &EXPECT_100_CONTINUE_FORBIDDEN,
                         "Request carries a 100-continue expectation but no content: the expectation \
@@ -1121,6 +1123,25 @@ mod tests {
             .headers
             .insert("transfer-encoding", HeaderValue::from_static("chunked"));
         assert!(judge(&tx).is_some());
+    }
+
+    #[rstest]
+    #[case::chunked_refused(&[("transfer-encoding", "chunked")], false)]
+    #[case::unframed_refused(&[], false)]
+    #[case::declared_empty(&[("content-length", "0")], true)]
+    fn an_upload_refused_before_its_body_is_not_a_message_without_content(
+        #[case] framing: &[(&'static str, &'static str)],
+        #[case] reported: bool,
+    ) {
+        let mut tx = tx_with_expect_lines(&[b"100-continue"]);
+        tx.request.body_length = Some(0);
+        tx.request.body_interrupted = true;
+        for (k, v) in framing {
+            tx.request
+                .headers
+                .insert(*k, HeaderValue::from_str(v).expect("a field value"));
+        }
+        assert_eq!(judge(&tx).is_some(), reported);
     }
 
     #[test]

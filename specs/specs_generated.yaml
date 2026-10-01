@@ -8603,13 +8603,13 @@ sources:
     snippet: A "100-continue" expectation informs recipients that the client is about to send (presumably large) content in this request
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 318
+      line: 321
   - label: expect_header_valid (2)
     section: § 10.1.1
     snippet: A client MUST NOT generate a 100-continue expectation in a request that does not include content.
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 317
+      line: 320
     - file: lint-http-rules/src/violations/expect.rs
       line: 121
   - label: expect_header_valid (3)
@@ -8617,7 +8617,7 @@ sources:
     snippet: A client that receives a 417 (Expectation Failed) status code in response to a request containing a 100-continue expectation SHOULD repeat that request without a 100-continue expectation, since the 417 response merely indicates that the response chain does not support expectations (e.g., it passes through an HTTP/1.0 server).
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 344
+      line: 346
     - file: lint-http-rules/src/violations/status.rs
       line: 604
   - label: expect_header_valid (4)
@@ -8625,7 +8625,7 @@ sources:
     snippet: A server that receives an Expect field value containing a member other than 100-continue MAY respond with a 417 (Expectation Failed) status code to indicate that the unexpected expectation cannot be met.
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 369
+      line: 371
   - label: expect_header_valid (5)
     section: § 10.1.1
     snippet: The Expect field value is case-insensitive.
@@ -8647,7 +8647,7 @@ sources:
     snippet: expectation = token [ "=" ( token / quoted-string ) parameters ]
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 436
+      line: 438
     - file: lint-http-rules/src/violations/expect.rs
       line: 70
     - file: lint-http-rules/src/violations/expect.rs
@@ -8657,7 +8657,7 @@ sources:
     snippet: The 417 (Expectation Failed) status code indicates that the expectation given in the request's Expect header field (Section 10.1.1) could not be met by at least one of the inbound servers.
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 343
+      line: 345
   - label: expect_header_valid (8)
     section: § A
     snippet: Expect = [ expectation *( OWS "," OWS expectation ) ]
@@ -8675,7 +8675,7 @@ sources:
     snippet: Parameters in media type, media range, and expectation can be empty via one or more trailing semicolons.
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 611
+      line: 613
   - label: extension_headers_registered
     section: § 16.3
     snippet: Most fields are designed with the expectation that a recipient can safely ignore (but forward downstream) any field not recognized
@@ -9105,7 +9105,7 @@ sources:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 430
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 437
+      line: 439
     - file: lint-http-rules/src/rules/from_header_email_syntax.rs
       line: 299
     - file: lint-http-rules/src/rules/http_version_syntax.rs
@@ -9745,12 +9745,20 @@ sources:
     - file: lint-http-rules/src/violations/transfer_coding.rs
       line: 66
   - label: lint-http-rules/src/helpers/content_length.rs
+    section: § 10.1.1
+    snippet: This allows the client to wait for an indication that it is worthwhile to send the content before actually doing so, which can improve efficiency when the data is huge or when the client anticipates that an error is likely (e.g., when sending a state-changing method, for the first time, without previously verified authentication credentials).
+    cited_by:
+    - file: lint-http-rules/src/helpers/content_length.rs
+      line: 194
+    - file: lint-http-rules/src/rules/expect_header_valid.rs
+      line: 322
+  - label: lint-http-rules/src/helpers/content_length.rs (2)
     section: § 6.4
     snippet: For example, an HTTP/1.1 message body (Section 6 of [HTTP/1.1]) might consist of a stream of data encoded with the chunked transfer coding -- a sequence of data chunks, one zero-length chunk, and a trailer section -- whereas the content of that same message includes only the data stream after the transfer coding has been decoded; it does not include the chunk lengths, chunked framing syntax, nor the trailer fields (Section 6.5).
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
       line: 153
-  - label: lint-http-rules/src/helpers/content_length.rs (2)
+  - label: lint-http-rules/src/helpers/content_length.rs (3)
     section: § 6.4
     snippet: 'HTTP messages often transfer a complete or partial representation as the message "content": a stream of octets sent after the header section, as delineated by the message framing.'
     cited_by:
@@ -9770,12 +9778,12 @@ sources:
       line: 129
     - file: lint-http-rules/src/violations/content_length.rs
       line: 147
-  - label: lint-http-rules/src/helpers/content_length.rs (3)
+  - label: lint-http-rules/src/helpers/content_length.rs (4)
     section: § 8.6
     snippet: When transferring a representation as content, Content-Length refers specifically to the amount of data enclosed so that it can be used to delimit framing
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
-      line: 187
+      line: 214
   - label: lint-http-rules/src/helpers/content_range.rs
     section: § 14.1
     snippet: This general notion of a "range unit" is used in the Accept-Ranges (Section 14.3) response header field to advertise support for range requests, the Range (Section 14.2) request header field to delineate the parts of a representation that are requested, and the Content-Range (Section 14.4) header field to describe which part of a representation is being transferred.
@@ -10301,7 +10309,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 526
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 644
+      line: 646
     - file: lint-http-rules/src/violations/parameter.rs
       line: 154
   - label: lint-http-rules/src/helpers/media_type.rs (3)
@@ -10329,7 +10337,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 459
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 566
+      line: 568
   - label: parameter-value grammar
     section: § 5.6.6
     snippet: parameter-value = ( token / quoted-string )
@@ -10339,7 +10347,7 @@ sources:
     - file: lint-http-rules/src/helpers/word.rs
       line: 26
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 567
+      line: 569
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 95
     - file: lint-http-rules/src/violations/parameter.rs
@@ -10357,7 +10365,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 241
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 564
+      line: 566
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
       line: 281
   - label: lint-http-rules/src/helpers/media_type.rs (6)
@@ -10431,7 +10439,7 @@ sources:
     - file: lint-http-rules/src/rules/content_disposition_parameter_valid.rs
       line: 328
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 565
+      line: 567
     - file: lint-http-rules/src/violations/parameter.rs
       line: 75
     - file: lint-http-rules/src/violations/parameter.rs
