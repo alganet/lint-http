@@ -184,6 +184,13 @@ defects! {
     /// A request revalidating a stored response that carries none of the three
     /// fields the entity tags of that response belong in.
     ///
+    /// **Revalidating means conditional.** The sentence binds a cache "When
+    /// generating a conditional request for validation", and RFC 9110 § 13 makes
+    /// a request conditional by the precondition fields it carries, so what this
+    /// reports is a request validating with a date while the tag was provided. A
+    /// range request carrying no precondition at all is a seek, a resume or a
+    /// cache completing its copy (RFC 9111 § 3.3), and is not reported.
+    ///
     /// `error`, and the only entry in this subject that is one: the sentence is
     /// a `MUST` on the cache building the request, and the cache is what built
     /// this one. The request is still answerable and the server will still send
