@@ -75,7 +75,7 @@ enabled = true
 > Authorization: Digest username="u", realm="r", nonce="n", nc=00000001, uri="/resource", response="...", opaque="bad"
 ```
 
-### ❌ Bad – nonce-count regression
+### ❌ Bad – nonce-count sent twice
 
 ```http
 < 401 Unauthorized HTTP/1.1
@@ -87,7 +87,22 @@ enabled = true
 
 > GET /b HTTP/1.1
 > Host: example.com
-> Authorization: Digest username="u", realm="r", nonce="n", nc=00000004, uri="/b", response="..."
+> Authorization: Digest username="u", realm="r", nonce="n", nc=00000005, uri="/b", response="..."
+```
+
+### ✅ Good – counts arriving out of order
+
+```http
+< 401 Unauthorized HTTP/1.1
+< WWW-Authenticate: Digest realm="r", nonce="n"
+
+> GET /a HTTP/1.1
+> Host: example.com
+> Authorization: Digest username="u", realm="r", nonce="n", nc=00000002, uri="/a", response="..."
+
+> GET /b HTTP/1.1
+> Host: example.com
+> Authorization: Digest username="u", realm="r", nonce="n", nc=00000001, uri="/b", response="..."
 ```
 
 ### ❌ Bad – stale nonce but counter not reset
@@ -101,7 +116,7 @@ enabled = true
 > Authorization: Digest username="u", realm="r", nonce="n2", nc=00000005, uri="/x", response="..."
 ```
 
-### ❌ Bad – the same nonce-count regression in the proxy exchange
+### ❌ Bad – the same nonce-count sent twice in the proxy exchange
 
 ```http
 < 407 Proxy Authentication Required HTTP/1.1
@@ -113,5 +128,5 @@ enabled = true
 
 > GET /b HTTP/1.1
 > Host: example.com
-> Proxy-Authorization: Digest username="u", realm="r", nonce="n", nc=00000004, uri="/b", response="..."
+> Proxy-Authorization: Digest username="u", realm="r", nonce="n", nc=00000005, uri="/b", response="..."
 ```

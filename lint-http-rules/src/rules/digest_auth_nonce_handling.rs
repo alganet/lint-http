@@ -16,7 +16,7 @@ use crate::violations::ViolationDef;
 ///
 /// An `opaque` returned changed and an `opaque` not returned at all are one
 /// entry, because § 3.4 says the value *must be* the one the challenge
-/// supplied and both fail that equally; the count that did not increase and
+/// supplied and both fail that equally; the count sent a second time and
 /// the one that did not restart after a `stale` challenge are one for the same
 /// kind of reason. Below all of them sits the nonce this observer never saw
 /// offered, which is a heuristic and says so.
@@ -42,8 +42,7 @@ static DECLARED: &[&ViolationDef] = &[
 /// * Authorization header using a nonce for which no previous challenge was
 ///   seen.
 /// * Client sends a different `opaque` value than the most recent challenge.
-/// * `nc` value is not strictly greater than any previously-observed count for
-///   the same nonce.
+/// * `nc` value already sent with the same nonce.
 /// * When a challenge includes `stale=true` and the client switches to a new
 ///   nonce, the first request must reset `nc` to `00000001`.
 ///
@@ -107,14 +106,19 @@ fn find_last_digest_challenge(
     (nonce, opaque, stale)
 }
 
-/// Highest previously-observed nonce-count (`nc`) for `nonce` across history.
+/// Every nonce-count (`nc`) already sent with `nonce` across history.
 /// Extracted alongside [`find_last_digest_challenge`] to keep the dispatcher flat.
-fn highest_nc_for_nonce(
+///
+/// The counts and not their maximum, because a count lower than one seen is
+/// not a replay: a client numbering requests on two connections sends 1 and 2,
+/// and the second can arrive first. Only a count seen again is what § 3.4 has
+/// the server read as one.
+fn counts_sent_with_nonce(
     history: &crate::transaction_history::TransactionHistory,
     nonce: &str,
     credentials: &crate::helpers::auth::AuthField,
-) -> u64 {
-    let mut highest = 0u64;
+) -> Vec<u64> {
+    let mut counts = Vec::new();
     for prev in history.iter() {
         for hv3 in prev.request.headers.get_all(credentials.key).iter() {
             let val3 = crate::helpers::headers::field_line_as_written(hv3);
@@ -132,12 +136,12 @@ fn highest_nc_for_nonce(
             }
             if let Some(prev_nc) = map3.get("nc") {
                 if let Ok(prev_nc_val) = crate::helpers::auth::parse_nc_hex(prev_nc) {
-                    highest = highest.max(prev_nc_val);
+                    counts.push(prev_nc_val);
                 }
             }
         }
     }
-    highest
+    counts
 }
 
 pub struct DigestAuthNonceHandling;
@@ -188,8 +192,13 @@ impl RuleMeta for DigestAuthNonceHandling {
             },
             Example {
                 compliance: Compliance::NonCompliant,
-                label: Some("– nonce-count regression"),
-                snippet: "< 401 Unauthorized HTTP/1.1\n< WWW-Authenticate: Digest realm=\"r\", nonce=\"n\"\n\n> GET /a HTTP/1.1\n> Host: example.com\n> Authorization: Digest username=\"u\", realm=\"r\", nonce=\"n\", nc=00000005, uri=\"/a\", response=\"...\"\n\n> GET /b HTTP/1.1\n> Host: example.com\n> Authorization: Digest username=\"u\", realm=\"r\", nonce=\"n\", nc=00000004, uri=\"/b\", response=\"...\"",
+                label: Some("– nonce-count sent twice"),
+                snippet: "< 401 Unauthorized HTTP/1.1\n< WWW-Authenticate: Digest realm=\"r\", nonce=\"n\"\n\n> GET /a HTTP/1.1\n> Host: example.com\n> Authorization: Digest username=\"u\", realm=\"r\", nonce=\"n\", nc=00000005, uri=\"/a\", response=\"...\"\n\n> GET /b HTTP/1.1\n> Host: example.com\n> Authorization: Digest username=\"u\", realm=\"r\", nonce=\"n\", nc=00000005, uri=\"/b\", response=\"...\"",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("– counts arriving out of order"),
+                snippet: "< 401 Unauthorized HTTP/1.1\n< WWW-Authenticate: Digest realm=\"r\", nonce=\"n\"\n\n> GET /a HTTP/1.1\n> Host: example.com\n> Authorization: Digest username=\"u\", realm=\"r\", nonce=\"n\", nc=00000002, uri=\"/a\", response=\"...\"\n\n> GET /b HTTP/1.1\n> Host: example.com\n> Authorization: Digest username=\"u\", realm=\"r\", nonce=\"n\", nc=00000001, uri=\"/b\", response=\"...\"",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -198,8 +207,8 @@ impl RuleMeta for DigestAuthNonceHandling {
             },
             Example {
                 compliance: Compliance::NonCompliant,
-                label: Some("– the same nonce-count regression in the proxy exchange"),
-                snippet: "< 407 Proxy Authentication Required HTTP/1.1\n< Proxy-Authenticate: Digest realm=\"r\", nonce=\"n\"\n\n> GET /a HTTP/1.1\n> Host: example.com\n> Proxy-Authorization: Digest username=\"u\", realm=\"r\", nonce=\"n\", nc=00000005, uri=\"/a\", response=\"...\"\n\n> GET /b HTTP/1.1\n> Host: example.com\n> Proxy-Authorization: Digest username=\"u\", realm=\"r\", nonce=\"n\", nc=00000004, uri=\"/b\", response=\"...\"",
+                label: Some("– the same nonce-count sent twice in the proxy exchange"),
+                snippet: "< 407 Proxy Authentication Required HTTP/1.1\n< Proxy-Authenticate: Digest realm=\"r\", nonce=\"n\"\n\n> GET /a HTTP/1.1\n> Host: example.com\n> Proxy-Authorization: Digest username=\"u\", realm=\"r\", nonce=\"n\", nc=00000005, uri=\"/a\", response=\"...\"\n\n> GET /b HTTP/1.1\n> Host: example.com\n> Proxy-Authorization: Digest username=\"u\", realm=\"r\", nonce=\"n\", nc=00000005, uri=\"/b\", response=\"...\"",
             },
         ]
     }
@@ -316,19 +325,20 @@ impl Rule for DigestAuthNonceHandling {
                         }
                     };
 
-                    // find highest previous nc for same nonce
-                    let highest = nonce
+                    let seen = nonce
                         .as_ref()
-                        .map(|n| highest_nc_for_nonce(history, n, &exchange.credentials))
-                        .unwrap_or(0);
+                        .map(|n| counts_sent_with_nonce(history, n, &exchange.credentials))
+                        .unwrap_or_default();
 
-                    // nc must strictly increase for a given nonce: a repeated count is the
-                    // signature of a replay, which nc exists to let the server detect.
+                    // A repeated count is the signature of a replay, which nc
+                    // exists to let the server detect. A lower one is not: the
+                    // order requests arrive in is not the order they were
+                    // numbered in.
                     // cite(RFC 7616 § 3.4): "if the same nc value is seen twice, then the request is a replay."
-                    if current_nc <= highest {
+                    if seen.contains(&current_nc) {
                         return Some(ctx.report_with(
                             &DIGEST_CREDENTIALS_NC_INVALID,
-                            format!("Digest {shown} nonce-count did not increase, which RFC 7616 \u{a7}3.4 names as the signature of a replay"),
+                            format!("Digest {shown} nonce-count {current_nc:08x} was already sent with this nonce, which RFC 7616 \u{a7}3.4 names as the signature of a replay"),
                         ));
                     }
 
@@ -339,7 +349,7 @@ impl Rule for DigestAuthNonceHandling {
                     if last_challenge_stale
                         .as_deref()
                         .is_some_and(|s| s.eq_ignore_ascii_case("true"))
-                        && highest == 0
+                        && seen.is_empty()
                         && current_nc != 1
                     {
                         return Some(ctx.report_with(&DIGEST_CREDENTIALS_NC_INVALID, format!("Digest {shown} with new nonce after a RFC 7616 \u{a7}3.3 stale challenge must reset nc to 00000001")));
@@ -494,7 +504,7 @@ mod tests {
     /// Every finding this rule makes and the id it draws. The two `opaque`
     /// rows and the two `nc` rows are the commit's argument: § 3.4 says the
     /// `opaque` must *be* the challenge's, which an omission fails as squarely
-    /// as a change, and a count that did not increase and one that did not
+    /// as a change, and a count sent twice and one that did not
     /// restart are both the count not being the number the exchange calls for.
     #[test]
     fn each_finding_names_its_entry() {
@@ -733,33 +743,50 @@ mod tests {
         assert!(v.is_none());
     }
 
-    #[test]
-    fn nonce_count_must_increase() {
+    /// § 3.4's replay is a count *seen twice*. A count lower than one already
+    /// seen was reported as one, and it is what two requests numbered on two
+    /// connections look like when the second arrives first.
+    #[rstest::rstest]
+    #[case::repeated("00000005", "00000005", true)]
+    #[case::repeated_among_others("00000003", "00000003", true)]
+    #[case::lower("00000005", "00000004", false)]
+    #[case::higher("00000005", "00000006", false)]
+    fn only_a_count_seen_twice_is_a_replay(
+        #[case] earlier: &str,
+        #[case] now: &str,
+        #[case] replay: bool,
+    ) {
         let nonce1 = random_nonce();
-        // include an initial challenge so the missing-challenge check doesn't
-        // short-circuit the nc validation
-        let auth1 = make_auth(&nonce1, Some("00000005"), None);
-        let auth2 = make_auth(&nonce1, Some("00000004"), None);
-        // construct history with challenge first and then the corresponding
-        // authenticated request; the request has a later timestamp so the
-        // vector will be newest-first.
-        let prev_challenge = tx_resp_with_challenge(&make_challenge(&nonce1, None, None));
-        let prev_request = tx_req_with_auth(&auth1);
-        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
-            prev_request,
-            prev_challenge,
-        ]);
-        let tx = tx_req_with_auth(&auth2);
+        // The challenge first, then the earlier requests, built in that order
+        // and handed over newest first; `00000002` beside the earlier count
+        // makes the repeat one of several and not always the highest.
+        let mut run = vec![
+            tx_resp_with_challenge(&make_challenge(&nonce1, None, None)),
+            tx_req_with_auth(&make_auth(&nonce1, Some(earlier), None)),
+            tx_req_with_auth(&make_auth(&nonce1, Some("00000002"), None)),
+        ];
+        run.reverse();
+        let history = crate::transaction_history::TransactionHistory::from_transactions(run);
         let v = crate::test_helpers::run_rule(
             &DigestAuthNonceHandling,
-            &tx,
+            &tx_req_with_auth(&make_auth(&nonce1, Some(now), None)),
             &history,
             &crate::test_helpers::make_test_config_with_enabled_rules(&[
                 "digest_auth_nonce_handling",
             ]),
         );
-        assert!(v.is_some());
-        assert!(v.unwrap().message.contains("nonce-count did not increase"));
+        if replay {
+            let v = v.expect("a count seen twice is a replay");
+            assert_eq!(v.violation, "digest_credentials_nc_invalid");
+            assert!(
+                v.message
+                    .contains(&format!("nonce-count {now} was already sent")),
+                "{}",
+                v.message
+            );
+        } else {
+            assert!(v.is_none(), "{v:?}");
+        }
     }
 
     #[test]
