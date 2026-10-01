@@ -177,153 +177,157 @@ impl Rule for DigestAuthNonceHandling {
         history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
-        // Single-finding body behind an Option: `?` ends it early, and the
-        // one finding (or none) becomes the vector.
-        let finding = || -> Option<Violation> {
-            // Only credentials naming Digest, in either field that carries
-            // them -- and each joined to *its own* exchange's challenge. RFC
-            // 7616 § 3.8 puts the scheme in the proxy pair as well, and § 11
-            // makes the two exchanges independent: a nonce a proxy issued in a
-            // `407` was never offered by the origin, so a search that took
-            // either challenge would read a correct client as answering one it
-            // never received.
-            // cite(RFC 7616 § 3.3): "The nonce is opaque to the client."
-            for (exchange, hv) in crate::helpers::auth::AUTH_EXCHANGES.iter().flat_map(|e| {
+        // One finding per credential line, never one per request. Each line
+        // is joined to *its own* exchange's challenge: RFC 7616 § 3.8 puts the
+        // scheme in the proxy pair as well, and § 11 makes the two exchanges
+        // independent, so a nonce a proxy issued in a `407` was never offered
+        // by the origin, and a defect in the credential answering one says
+        // nothing about the credential answering the other. The body returned
+        // at the first finding across both fields, so a request through an
+        // authenticating proxy reported one of its two credentials.
+        // cite(RFC 7616 § 3.3): "The nonce is opaque to the client."
+        crate::helpers::auth::AUTH_EXCHANGES
+            .iter()
+            .flat_map(|e| {
                 tx.request
                     .headers
                     .get_all(e.credentials.key)
                     .iter()
                     .map(move |hv| (e, hv))
-            }) {
-                let shown = exchange.credentials.shown;
-                // As written: a `username="caf<%xE9>"` is `obs-text` in a
-                // quoted-string and no other rule's finding, and skipping the
-                // line left its nonce, opaque and count unread.
-                let s = crate::helpers::headers::field_line_as_written(hv);
-                let (scheme, rest) = crate::helpers::auth::split_scheme_and_tail(&s);
-                if !scheme.eq_ignore_ascii_case("digest") {
-                    continue;
-                }
-                let Some(rest) = rest.filter(|r| !r.is_empty()) else {
-                    continue;
-                };
-
-                // A malformed member is `digest_auth_valid`'s finding. The
-                // members that parse are still a nonce, an opaque and a count,
-                // and what this rule asks of them is not about syntax, so a
-                // bad member beside them is no reason to stop asking it.
-                let (params, _) = crate::helpers::auth::parse_auth_params(rest);
-
-                let nonce = params.get("nonce").map(|v| v.trim_matches('"').to_string());
-                let opaque = params
-                    .get("opaque")
-                    .map(|v| v.trim_matches('"').to_string());
-                let nc_str = params.get("nc").map(|v| v.as_str());
-
-                let answered = crate::helpers::answered_challenge::digest_challenge_answered(
-                    history, exchange, &params,
-                );
-                let last_challenge_nonce = answered.as_ref().map(|c| &c.nonce);
-                let last_challenge_opaque = answered.as_ref().and_then(|c| c.opaque.as_ref());
-                let last_challenge_stale = answered.as_ref().and_then(|c| c.stale.clone());
-
-                // 1. nonce must have been offered in a challenge for this realm
-                if nonce.is_some() && answered.is_none() {
-                    let realm = params
-                        .get("realm")
-                        .map(|r| r.trim_matches('"'))
-                        .filter(|r| !r.is_empty())
-                        .map(|r| format!(" for realm \"{r}\""))
-                        .unwrap_or_default();
-                    return Some(ctx.report_with(
-                        &DIGEST_CREDENTIALS_CHALLENGE_MISSING,
-                        format!(
-                            "Digest {shown} used without a prior Digest {} challenge{realm}",
-                            exchange.challenge.shown
-                        ),
-                    ));
-                }
-
-                // 2. opaque must be echoed unchanged from the challenge (omitting it when
-                //    the challenge supplied one is a mismatch too).
-                // cite(RFC 7616 § 3.3): "A string of data, specified by the server, that SHOULD be returned by the client unchanged in the Authorization header field of subsequent requests"
-                if let (Some(o), Some(expected)) = (opaque.as_ref(), last_challenge_opaque) {
-                    if o != expected {
-                        return Some(ctx.report_with(
-                            &DIGEST_CREDENTIALS_OPAQUE_CONFLICTING,
-                            format!("Digest {shown} returns opaque \"{o}\" where the challenge it answers supplied \"{expected}\""),
-                        ));
-                    }
-                } else if opaque.is_none() && last_challenge_opaque.is_some() {
-                    // Challenge included opaque, but client omitted it
-                    return Some(ctx.report_with(
-                        &DIGEST_CREDENTIALS_OPAQUE_CONFLICTING,
-                        format!(
-                            "Digest {shown} omits the opaque the challenge it answers supplied"
-                        ),
-                    ));
-                }
-
-                // 3. nonce must correspond to the newest challenge for its realm.
-                // `stale=true` does **not** relax this requirement; it only affects
-                // the expected nonce-count reset behaviour which is checked later.
-                if let (Some(n), Some(expected)) = (nonce.as_ref(), last_challenge_nonce) {
-                    if n != expected {
-                        return Some(ctx.report_with(
-                            &DIGEST_CREDENTIALS_CHALLENGE_MISSING,
-                            format!("Digest {shown} nonce \"{n}\" is not the \"{expected}\" of the newest challenge for its realm"),
-                        ));
-                    }
-                }
-
-                // 4. nonce-count progression and reset behavior
-                if let Some(nc_val) = nc_str {
-                    let current_nc = match crate::helpers::auth::parse_nc_hex(nc_val) {
-                        Ok(v) => v,
-                        Err(msg) => {
-                            return Some(ctx.report_with(
-                                &DIGEST_CREDENTIALS_NC_MALFORMED,
-                                format!("Invalid nc (nonce-count) value in {shown}: {}", msg),
-                            ));
-                        }
-                    };
-
-                    let seen = nonce
-                        .as_ref()
-                        .map(|n| counts_sent_with_nonce(history, n, &exchange.credentials))
-                        .unwrap_or_default();
-
-                    // A repeated count is the signature of a replay, which nc
-                    // exists to let the server detect. A lower one is not: the
-                    // order requests arrive in is not the order they were
-                    // numbered in.
-                    // cite(RFC 7616 § 3.4): "if the same nc value is seen twice, then the request is a replay."
-                    if seen.contains(&current_nc) {
-                        return Some(ctx.report_with(
-                            &DIGEST_CREDENTIALS_NC_INVALID,
-                            format!("Digest {shown} nonce-count {current_nc:08x} was already sent with this nonce, which RFC 7616 \u{a7}3.4 names as the signature of a replay"),
-                        ));
-                    }
-
-                    // When the challenge answered is stale, the client keeps the (new)
-                    // nonce but restarts the count, so the first request must carry nc=1.
-                    // stale is a case-insensitive flag, hence the eq_ignore_ascii_case.
-                    // cite(RFC 7616 § 3.3): "A case-insensitive flag indicating that the previous request from the client was rejected because the nonce value was stale."
-                    if last_challenge_stale
-                        .as_deref()
-                        .is_some_and(|s| s.eq_ignore_ascii_case("true"))
-                        && seen.is_empty()
-                        && current_nc != 1
-                    {
-                        return Some(ctx.report_with(&DIGEST_CREDENTIALS_NC_INVALID, format!("Digest {shown} with new nonce after a RFC 7616 \u{a7}3.3 stale challenge must reset nc to 00000001")));
-                    }
-                }
-            }
-
-            None
-        };
-        Vec::from_iter(finding())
+            })
+            .filter_map(|(exchange, hv)| credential_finding(exchange, hv, history, ctx))
+            .collect()
     }
+}
+
+/// The one finding a Digest credential line draws against the challenge it
+/// answers, or `None`. Single-finding: the checks are ranked, and the first
+/// that fails is the one the sender fixes first.
+fn credential_finding(
+    exchange: &crate::helpers::auth::AuthExchange,
+    hv: &hyper::header::HeaderValue,
+    history: &crate::transaction_history::TransactionHistory,
+    ctx: &crate::rules::RuleContext<'_>,
+) -> Option<Violation> {
+    let shown = exchange.credentials.shown;
+    // As written: a `username="caf<%xE9>"` is `obs-text` in a
+    // quoted-string and no other rule's finding, and skipping the
+    // line left its nonce, opaque and count unread.
+    let s = crate::helpers::headers::field_line_as_written(hv);
+    let (scheme, rest) = crate::helpers::auth::split_scheme_and_tail(&s);
+    if !scheme.eq_ignore_ascii_case("digest") {
+        return None;
+    }
+    let rest = rest.filter(|r| !r.is_empty())?;
+
+    // A malformed member is `digest_auth_valid`'s finding. The
+    // members that parse are still a nonce, an opaque and a count,
+    // and what this rule asks of them is not about syntax, so a
+    // bad member beside them is no reason to stop asking it.
+    let (params, _) = crate::helpers::auth::parse_auth_params(rest);
+
+    let nonce = params.get("nonce").map(|v| v.trim_matches('"').to_string());
+    let opaque = params
+        .get("opaque")
+        .map(|v| v.trim_matches('"').to_string());
+    let nc_str = params.get("nc").map(|v| v.as_str());
+
+    let answered =
+        crate::helpers::answered_challenge::digest_challenge_answered(history, exchange, &params);
+    let last_challenge_nonce = answered.as_ref().map(|c| &c.nonce);
+    let last_challenge_opaque = answered.as_ref().and_then(|c| c.opaque.as_ref());
+    let last_challenge_stale = answered.as_ref().and_then(|c| c.stale.clone());
+
+    // 1. nonce must have been offered in a challenge for this realm
+    if nonce.is_some() && answered.is_none() {
+        let realm = params
+            .get("realm")
+            .map(|r| r.trim_matches('"'))
+            .filter(|r| !r.is_empty())
+            .map(|r| format!(" for realm \"{r}\""))
+            .unwrap_or_default();
+        return Some(ctx.report_with(
+            &DIGEST_CREDENTIALS_CHALLENGE_MISSING,
+            format!(
+                "Digest {shown} used without a prior Digest {} challenge{realm}",
+                exchange.challenge.shown
+            ),
+        ));
+    }
+
+    // 2. opaque must be echoed unchanged from the challenge (omitting it when
+    //    the challenge supplied one is a mismatch too).
+    // cite(RFC 7616 § 3.3): "A string of data, specified by the server, that SHOULD be returned by the client unchanged in the Authorization header field of subsequent requests"
+    if let (Some(o), Some(expected)) = (opaque.as_ref(), last_challenge_opaque) {
+        if o != expected {
+            return Some(ctx.report_with(
+                &DIGEST_CREDENTIALS_OPAQUE_CONFLICTING,
+                format!("Digest {shown} returns opaque \"{o}\" where the challenge it answers supplied \"{expected}\""),
+            ));
+        }
+    } else if opaque.is_none() && last_challenge_opaque.is_some() {
+        // Challenge included opaque, but client omitted it
+        return Some(ctx.report_with(
+            &DIGEST_CREDENTIALS_OPAQUE_CONFLICTING,
+            format!("Digest {shown} omits the opaque the challenge it answers supplied"),
+        ));
+    }
+
+    // 3. nonce must correspond to the newest challenge for its realm.
+    // `stale=true` does **not** relax this requirement; it only affects
+    // the expected nonce-count reset behaviour which is checked later.
+    if let (Some(n), Some(expected)) = (nonce.as_ref(), last_challenge_nonce) {
+        if n != expected {
+            return Some(ctx.report_with(
+                &DIGEST_CREDENTIALS_CHALLENGE_MISSING,
+                format!("Digest {shown} nonce \"{n}\" is not the \"{expected}\" of the newest challenge for its realm"),
+            ));
+        }
+    }
+
+    // 4. nonce-count progression and reset behavior
+    if let Some(nc_val) = nc_str {
+        let current_nc = match crate::helpers::auth::parse_nc_hex(nc_val) {
+            Ok(v) => v,
+            Err(msg) => {
+                return Some(ctx.report_with(
+                    &DIGEST_CREDENTIALS_NC_MALFORMED,
+                    format!("Invalid nc (nonce-count) value in {shown}: {}", msg),
+                ));
+            }
+        };
+
+        let seen = nonce
+            .as_ref()
+            .map(|n| counts_sent_with_nonce(history, n, &exchange.credentials))
+            .unwrap_or_default();
+
+        // A repeated count is the signature of a replay, which nc
+        // exists to let the server detect. A lower one is not: the
+        // order requests arrive in is not the order they were
+        // numbered in.
+        // cite(RFC 7616 § 3.4): "if the same nc value is seen twice, then the request is a replay."
+        if seen.contains(&current_nc) {
+            return Some(ctx.report_with(
+                &DIGEST_CREDENTIALS_NC_INVALID,
+                format!("Digest {shown} nonce-count {current_nc:08x} was already sent with this nonce, which RFC 7616 \u{a7}3.4 names as the signature of a replay"),
+            ));
+        }
+
+        // When the challenge answered is stale, the client keeps the (new)
+        // nonce but restarts the count, so the first request must carry nc=1.
+        // stale is a case-insensitive flag, hence the eq_ignore_ascii_case.
+        // cite(RFC 7616 § 3.3): "A case-insensitive flag indicating that the previous request from the client was rejected because the nonce value was stale."
+        if last_challenge_stale
+            .as_deref()
+            .is_some_and(|s| s.eq_ignore_ascii_case("true"))
+            && seen.is_empty()
+            && current_nc != 1
+        {
+            return Some(ctx.report_with(&DIGEST_CREDENTIALS_NC_INVALID, format!("Digest {shown} with new nonce after a RFC 7616 \u{a7}3.3 stale challenge must reset nc to 00000001")));
+        }
+    }
+    None
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -985,6 +989,57 @@ mod tests {
         assert_eq!(
             judge("realm=\"a\", nonce=\"na\", opaque=\"ob\""),
             Some("digest_credentials_opaque_conflicting".to_string())
+        );
+    }
+
+    /// A request through an authenticating proxy to an authenticating origin
+    /// carries a credential for each, and each answers for itself: the
+    /// origin's nonce nobody offered and the proxy's changed opaque are two
+    /// findings, where the first used to end the reading.
+    #[test]
+    fn each_credential_answers_for_itself() {
+        let mut run = vec![
+            crate::test_helpers::make_test_transaction_with_response(
+                401,
+                &[("www-authenticate", "Digest realm=\"o\", nonce=\"no\"")],
+            ),
+            crate::test_helpers::make_test_transaction_with_response(
+                407,
+                &[(
+                    "proxy-authenticate",
+                    "Digest realm=\"p\", nonce=\"np\", opaque=\"op\"",
+                )],
+            ),
+        ];
+        run.reverse();
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[
+            (
+                "authorization",
+                "Digest username=\"u\", realm=\"o\", nonce=\"never\", uri=\"/\", response=\"d\"",
+            ),
+            (
+                "proxy-authorization",
+                "Digest username=\"u\", realm=\"p\", nonce=\"np\", uri=\"/\", response=\"d\", opaque=\"changed\"",
+            ),
+        ]);
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &DigestAuthNonceHandling,
+            &tx,
+            &crate::transaction_history::TransactionHistory::from_transactions(run),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "digest_auth_nonce_handling",
+            ]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(
+            found,
+            [
+                "digest_credentials_challenge_missing",
+                "digest_credentials_opaque_conflicting"
+            ]
         );
     }
 
