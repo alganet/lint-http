@@ -4,7 +4,45 @@
 
 //! Cookie-related helpers used by cookie-related rules.
 
-use crate::helpers::request_target::{target_uri_host, ConnectionSecurity};
+use crate::helpers::request_target::{target_uri_host, target_uri_security, ConnectionSecurity};
+
+/// The channel a request travelled, as a user agent's cookie store sees it.
+///
+/// RFC 6265 § 5.4 hands the definition of a "secure" protocol to the user
+/// agent, and RFC 6265bis § 5.8.3 says what user agents do with it: a
+/// connection is secure when it uses transport-layer security "or if the host
+/// is trusted", and most consider "localhost" a trusted host. Chrome and
+/// Firefox keep and send `Secure` cookies to it over `http`, and to the
+/// loopback addresses that name the same machine. So a target saying `http` to
+/// a loopback host is a secure channel here. Read off the scheme alone, every
+/// local app setting a `Secure` cookie drew `cookie_secure_ignored` on every
+/// later request, which is the request a developer behind this proxy makes
+/// most.
+// cite(draft-ietf-httpbis-rfc6265bis § 5.8.3): "Typically, user agents consider a connection secure if the connection makes use of transport-layer security, such as SSL or TLS [TLS13], or if the host is trusted. For example, most user agents consider "https" to be a scheme that denotes a secure protocol and "localhost" to be trusted host."
+pub fn retrieval_channel(request_target: &str, request_host: &str) -> ConnectionSecurity {
+    match target_uri_security(request_target) {
+        ConnectionSecurity::Insecure if is_loopback_host(request_host) => {
+            ConnectionSecurity::Secure
+        }
+        other => other,
+    }
+}
+
+/// `localhost`, a name under it, or an address of the loopback interface. The
+/// host is compared as `target_uri_host` hands it over: lowercased, without
+/// its port, an IPv6 literal possibly still in its brackets.
+fn is_loopback_host(host: &str) -> bool {
+    let host = host.strip_suffix('.').unwrap_or(host);
+    if host == "localhost" || host.ends_with(".localhost") {
+        return true;
+    }
+    let bare = host
+        .strip_prefix('[')
+        .and_then(|h| h.strip_suffix(']'))
+        .unwrap_or(host);
+    bare.parse::<std::net::IpAddr>()
+        .is_ok_and(|ip| ip.is_loopback())
+}
 
 /// The ways a `Set-Cookie` `Path` attribute fails, named rather than described.
 ///
@@ -1256,6 +1294,38 @@ mod tests {
         for s in [Secure, Insecure, Unstated] {
             assert!(plain.channel_allows(s));
         }
+    }
+
+    /// A user agent counts its own machine a trusted host (RFC 6265bis
+    /// § 5.8.3), so `http` to it is a secure channel for the cookie store. A
+    /// name that only contains the word is not one, and the scheme still
+    /// decides everywhere else.
+    #[rstest]
+    #[case("http://localhost:3000/a", "localhost", ConnectionSecurity::Secure)]
+    #[case("http://app.localhost/a", "app.localhost", ConnectionSecurity::Secure)]
+    #[case("http://localhost./a", "localhost.", ConnectionSecurity::Secure)]
+    #[case("http://127.0.0.1:8080/a", "127.0.0.1", ConnectionSecurity::Secure)]
+    #[case("http://127.1.2.3/a", "127.1.2.3", ConnectionSecurity::Secure)]
+    #[case("http://[::1]:8080/a", "[::1]", ConnectionSecurity::Secure)]
+    #[case("http://mylocalhost/a", "mylocalhost", ConnectionSecurity::Insecure)]
+    #[case(
+        "http://localhost.example/a",
+        "localhost.example",
+        ConnectionSecurity::Insecure
+    )]
+    #[case("http://128.0.0.1/a", "128.0.0.1", ConnectionSecurity::Insecure)]
+    #[case("https://example.com/a", "example.com", ConnectionSecurity::Secure)]
+    #[case("/a", "localhost", ConnectionSecurity::Unstated)]
+    fn a_loopback_host_is_a_secure_channel_for_cookies(
+        #[case] target: &str,
+        #[case] host: &str,
+        #[case] expected: ConnectionSecurity,
+    ) {
+        assert_eq!(
+            retrieval_channel(target, host),
+            expected,
+            "{target} ({host})"
+        );
     }
 
     #[test]

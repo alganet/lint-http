@@ -740,6 +740,12 @@ defects! {
     /// marked as too sensitive for clear text is on the wire in clear text, and
     /// by the time this is reported it has already been sent.
     ///
+    /// **"As defined by the user agent" is read the way user agents define
+    /// it.** A request to the machine the user agent runs on — `localhost`, a
+    /// name under it, a loopback address — is a secure channel to them, and a
+    /// `Secure` cookie sent there over `http` is not this entry: RFC 6265bis
+    /// § 5.8.3 names "localhost" as the host most user agents trust.
+    ///
     // cite(RFC 6265 § 5.4): "If the cookie's secure-only-flag is true, then the request-uri's scheme must denote a "secure" protocol (as defined by the user agent)."
     COOKIE_SECURE_IGNORED = {
         id: "cookie_secure_ignored",
