@@ -6689,55 +6689,55 @@ sources:
     snippet: A client MUST NOT interpret the 103 (Early Hints) response header fields as if they applied to the informational response itself (e.g., as metadata about the 103 (Early Hints) response).
     cited_by:
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
-      line: 41
+      line: 39
   - label: status_103_early_hints_before_final (2)
     section: § 2
     snippet: A client SHOULD NOT interpret the nonexistence of a header field in a 103 (Early Hints) response as a speculation that the header field is unlikely to be part of the final response.
     cited_by:
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
-      line: 42
+      line: 40
   - label: status_103_early_hints_before_final (3)
     section: § 2
     snippet: A server MAY emit multiple 103 (Early Hints) responses with additional header fields as new information becomes available while the request is being processed.
     cited_by:
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
-      line: 47
+      line: 45
   - label: status_103_early_hints_before_final (4)
     section: § 2
     snippet: A server MAY use a 103 (Early Hints) response to indicate only some of the header fields that are expected to be found in the final response.
     cited_by:
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
-      line: 46
+      line: 44
   - label: status_103_early_hints_before_final (5)
     section: § 2
     snippet: Aside from performance optimizations, such evaluation of the 103 (Early Hints) response's header fields MUST NOT affect how the final response is processed.
     cited_by:
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
-      line: 40
+      line: 38
   - label: status_103_early_hints_before_final (6)
     section: § 2
     snippet: However, there might be cases when this is not desirable, such as when the server learns that the header fields in the 103 (Early Hints) response are not correct before the final response is sent.
     cited_by:
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
-      line: 63
+      line: 61
   - label: status_103_early_hints_before_final (7)
     section: § 2
     snippet: The 103 (Early Hints) informational status code indicates to the client that the server is likely to send a final response with the header fields included in the informational response.
     cited_by:
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
-      line: 176
+      line: 174
   - label: status_103_early_hints_before_final (8)
     section: § 2
     snippet: Typically, a server will include the header fields sent in a 103 (Early Hints) response in the final response as well.
     cited_by:
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
-      line: 62
+      line: 60
   - label: status_103_early_hints_before_final (9)
     section: § 3
     snippet: In particular, an HTTP/1.1 client that mishandles an informational response as a final response is likely to consider all responses to the succeeding requests sent over the same connection to be part of the final response.
     cited_by:
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
-      line: 223
+      line: 221
 - label: RFC 8441
   url: https://www.rfc-editor.org/rfc/rfc8441.html
   fragments:
@@ -9094,6 +9094,8 @@ sources:
       line: 24
     - file: lint-http-rules/src/violations/status.rs
       line: 1343
+    - file: lint-http/src/proxy/upstream_h3.rs
+      line: 464
   - label: lint-http-core/src/http_version.rs
     section: § 2.5
     snippet: HTTP's version number consists of two decimal digits separated by a "." (period or decimal point).
@@ -10833,7 +10835,7 @@ sources:
     - file: lint-http-rules/src/rules/status_101_switching_protocols.rs
       line: 199
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
-      line: 206
+      line: 204
     - file: lint-http-rules/src/rules/status_1xx_vs_request_version.rs
       line: 11
     - file: lint-http-rules/src/violations/status.rs
@@ -12303,7 +12305,7 @@ sources:
     snippet: The 1xx (Informational) class of status code indicates an interim response for communicating connection status or request progress prior to completing the requested action and sending a final response.
     cited_by:
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
-      line: 222
+      line: 220
   - label: status_1xx_vs_request_version
     section: § 7.8
     snippet: A server that receives an Upgrade header field in an HTTP/1.0 request MUST ignore that Upgrade field.

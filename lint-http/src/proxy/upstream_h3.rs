@@ -450,53 +450,74 @@ impl H3UpstreamClient {
             Ok::<(u64, Option<anyhow::Error>), anyhow::Error>((sent, send_err))
         });
 
-        let resp_head =
-            match tokio::time::timeout(self.response_timeout, recv.recv_response()).await {
-                Ok(Ok(r)) => r,
-                Ok(Err(e)) => {
-                    // No response head; the stream/connection failed. Abort the
-                    // pump so it drops the request body and fires `body_done`
-                    // (a pump parked on flow control would otherwise never run its
-                    // `Drop`), then surface the error. The body is (partly) in
-                    // flight, so this is not replayable.
+        // An interim response is not the response. `h3`'s `recv_response`
+        // returns the next HEADERS frame whatever its status, where hyper's
+        // HTTP/1.x client and `h2`'s client both step over `100` and
+        // `102..=199` and hand back the final response; this leg handed a `103`
+        // to the proxy's client as its final response, and read the final
+        // response's header section as the `103`'s trailers. The interim
+        // responses are skipped here as they are on the other two legs, and
+        // the timeout bounds the whole head, not each interim response, so an
+        // origin cannot hold the request open by sending them forever. A `101`
+        // is not skipped: HTTP/3 has no such status, and it is recorded so
+        // that what the origin sent is what is judged.
+        // cite(RFC 9110 § 15): "A single request can have multiple associated responses: zero or more "interim" (non-final) responses with status codes in the "informational" (1xx) range, followed by exactly one "final" response with a status code in one of the other ranges."
+        let head_deadline = tokio::time::Instant::now() + self.response_timeout;
+        let next_final_head = async {
+            loop {
+                let head = recv.recv_response().await?;
+                let status = head.status();
+                if !status.is_informational() || status == hyper::StatusCode::SWITCHING_PROTOCOLS {
+                    return Ok::<_, h3::error::StreamError>(head);
+                }
+            }
+        };
+        let resp_head = match tokio::time::timeout_at(head_deadline, next_final_head).await {
+            Ok(Ok(r)) => r,
+            Ok(Err(e)) => {
+                // No response head; the stream/connection failed. Abort the
+                // pump so it drops the request body and fires `body_done`
+                // (a pump parked on flow control would otherwise never run its
+                // `Drop`), then surface the error. The body is (partly) in
+                // flight, so this is not replayable.
+                pump.abort();
+                return Err(H3Failure::Consumed {
+                    error: anyhow::anyhow!("h3 upstream recv_response: {e}"),
+                });
+            }
+            Err(_) => {
+                // Response-head timeout. This is not proof the origin didn't
+                // process the request, so retry on H1/H2 only when the request
+                // was genuinely bodyless: the pump finished having produced no
+                // data frames *and no send error* (`(0, None)`) — the one case
+                // the body can be replayed as `Empty` and re-execution is
+                // harmless for an idempotent method (RFC 9110 §9.2.2). A send
+                // error also leaves `sent == 0`, so it must be excluded or a
+                // body-bearing request would be replayed empty (dropping its
+                // payload while keeping its Content-Length).
+                let replay = if idempotent && pump.is_finished() {
+                    match pump.await {
+                        Ok(Ok((0, None))) => Some(Box::new(Request::from_parts(
+                            parts,
+                            http_body_util::Empty::<Bytes>::new()
+                                .map_err(|e| -> BoxError { match e {} })
+                                .boxed_unsync(),
+                        ))),
+                        _ => None,
+                    }
+                } else {
+                    // Not replayable: cancel the pump so a body still in flight
+                    // is dropped and `body_done` fires (else the 502 path would
+                    // block awaiting a capture that never completes).
                     pump.abort();
-                    return Err(H3Failure::Consumed {
-                        error: anyhow::anyhow!("h3 upstream recv_response: {e}"),
-                    });
-                }
-                Err(_) => {
-                    // Response-head timeout. This is not proof the origin didn't
-                    // process the request, so retry on H1/H2 only when the request
-                    // was genuinely bodyless: the pump finished having produced no
-                    // data frames *and no send error* (`(0, None)`) — the one case
-                    // the body can be replayed as `Empty` and re-execution is
-                    // harmless for an idempotent method (RFC 9110 §9.2.2). A send
-                    // error also leaves `sent == 0`, so it must be excluded or a
-                    // body-bearing request would be replayed empty (dropping its
-                    // payload while keeping its Content-Length).
-                    let replay = if idempotent && pump.is_finished() {
-                        match pump.await {
-                            Ok(Ok((0, None))) => Some(Box::new(Request::from_parts(
-                                parts,
-                                http_body_util::Empty::<Bytes>::new()
-                                    .map_err(|e| -> BoxError { match e {} })
-                                    .boxed_unsync(),
-                            ))),
-                            _ => None,
-                        }
-                    } else {
-                        // Not replayable: cancel the pump so a body still in flight
-                        // is dropped and `body_done` fires (else the 502 path would
-                        // block awaiting a capture that never completes).
-                        pump.abort();
-                        None
-                    };
-                    return Err(H3Failure::ResponseTimeout {
-                        error: anyhow::anyhow!("h3 upstream response timed out"),
-                        replay,
-                    });
-                }
-            };
+                    None
+                };
+                return Err(H3Failure::ResponseTimeout {
+                    error: anyhow::anyhow!("h3 upstream response timed out"),
+                    replay,
+                });
+            }
+        };
         let recv_half = recv;
 
         // Record the origin leg's version as HTTP/3 (see the exchange core, which
@@ -863,6 +884,16 @@ mod tests {
         leaf: rustls::pki_types::CertificateDer<'static>,
         key: rustls::pki_types::PrivateKeyDer<'static>,
     ) -> SocketAddr {
+        spawn_h3_origin_with_interim(leaf, key, &[])
+    }
+
+    /// The same origin, sending each of `interim` as an interim response, with
+    /// a `Link` field, before its `200` and a body of `ok`.
+    fn spawn_h3_origin_with_interim(
+        leaf: rustls::pki_types::CertificateDer<'static>,
+        key: rustls::pki_types::PrivateKeyDer<'static>,
+        interim: &'static [u16],
+    ) -> SocketAddr {
         let mut tls = rustls::ServerConfig::builder()
             .with_no_client_auth()
             .with_single_cert(vec![leaf], key)
@@ -889,8 +920,19 @@ mod tests {
                     while let Ok(Some(resolver)) = h3.accept().await {
                         tokio::spawn(async move {
                             if let Ok((_req, mut stream)) = resolver.resolve_request().await {
+                                for &status in interim {
+                                    let hint = http::Response::builder()
+                                        .status(status)
+                                        .header("link", "</style.css>; rel=preload; as=style")
+                                        .body(())
+                                        .unwrap();
+                                    let _ = stream.send_response(hint).await;
+                                }
                                 let resp = http::Response::builder().status(200).body(()).unwrap();
                                 let _ = stream.send_response(resp).await;
+                                if !interim.is_empty() {
+                                    let _ = stream.send_data(Bytes::from_static(b"ok")).await;
+                                }
                                 let _ = stream.finish().await;
                             }
                         });
@@ -899,6 +941,76 @@ mod tests {
             }
         });
         addr
+    }
+
+    /// An interim response is not the response. hyper's HTTP/1.x client and
+    /// `h2`'s client both step over `100` and `102..=199` and hand back the
+    /// final response; `h3`'s `recv_response` returns the first HEADERS frame
+    /// whatever its status, so this leg used to hand a `103` to the proxy's
+    /// client as its final response (which hyper's HTTP/1.x server answers with
+    /// a bare `500`) and record it, with the final response's header section
+    /// read as the `103`'s trailers and its content lost.
+    #[rstest::rstest]
+    #[case(&[103])]
+    #[case(&[100])]
+    #[case(&[103, 103])]
+    #[case(&[102, 103])]
+    #[tokio::test]
+    async fn an_interim_response_is_stepped_over_for_the_final_one(
+        #[case] interim: &'static [u16],
+    ) {
+        let (ca_pem, leaf, key) = test_certs();
+        let mut temp = crate::temp_files::TempFiles::new();
+        let ca_path = temp.path("lint_h3_interim_ca", "pem");
+        tokio::fs::write(&ca_path, ca_pem.as_bytes()).await.unwrap();
+
+        let origin = spawn_h3_origin_with_interim(leaf, key, interim);
+        let authority = origin.to_string();
+
+        let mut cfg = Config::default();
+        cfg.general.h3_upstream_enabled = true;
+        cfg.general.h3_upstream_authorities = vec![authority.clone()];
+        cfg.general.h3_upstream_extra_ca_certs = vec![ca_path.to_string_lossy().to_string()];
+        let (shared, _tmp, _cw) =
+            crate::proxy::test_support::make_shared_with_cfg(Arc::new(cfg), None, &mut temp)
+                .await
+                .unwrap();
+
+        let h3 = shared.upstream.h3.as_ref().expect("h3 client");
+        let route = h3
+            .policy()
+            .route_for(&authority)
+            .expect("allowlisted route");
+        let body = http_body_util::Empty::<Bytes>::new()
+            .map_err(|e| -> BoxError { match e {} })
+            .boxed_unsync();
+        let req = Request::builder()
+            .method("GET")
+            .uri(format!("http://{authority}/x"))
+            .body(body)
+            .unwrap();
+
+        let resp = match h3.forward(req, &route, &shared).await {
+            Ok(r) => r,
+            Err(
+                H3Failure::Retryable { error, .. }
+                | H3Failure::Consumed { error }
+                | H3Failure::ResponseTimeout { error, .. },
+            ) => {
+                panic!("forward failed: {error}")
+            }
+        };
+        assert_eq!(resp.status(), 200, "{interim:?} is not the response");
+        assert!(
+            resp.headers().get("link").is_none(),
+            "the interim response's fields are not the final one's"
+        );
+        let collected = resp.into_body().collect().await.expect("the body");
+        assert!(
+            collected.trailers().is_none(),
+            "no header section read as trailers"
+        );
+        assert_eq!(collected.to_bytes(), Bytes::from_static(b"ok"));
     }
 
     #[tokio::test]
