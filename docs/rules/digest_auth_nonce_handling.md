@@ -56,6 +56,25 @@ enabled = true
 > Authorization: Digest username="u", realm="r", nonce="n1", nc=00000002, uri="/other", response="...", opaque="o"
 ```
 
+### ✅ Good – answering the second of two challenges, and a challenge for another realm
+
+```http
+< 401 Unauthorized HTTP/1.1
+< WWW-Authenticate: Digest realm="r", algorithm=SHA-256, nonce="s", opaque="os"
+< WWW-Authenticate: Digest realm="r", algorithm=MD5, nonce="m", opaque="om"
+
+> GET /resource HTTP/1.1
+> Host: example.com
+> Authorization: Digest username="u", realm="r", algorithm=MD5, nonce="m", nc=00000001, uri="/resource", response="...", opaque="om"
+
+< 401 Unauthorized HTTP/1.1
+< WWW-Authenticate: Digest realm="admin", nonce="a", opaque="oa"
+
+> GET /other HTTP/1.1
+> Host: example.com
+> Authorization: Digest username="u", realm="r", algorithm=MD5, nonce="m", nc=00000002, uri="/other", response="...", opaque="om"
+```
+
 ### ❌ Bad – missing challenge
 
 ```http
