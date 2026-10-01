@@ -11,12 +11,19 @@
 //! a subject anyway is what an operator does with the report — the two ends of
 //! one flow, configured together.
 //!
-//! **The basis is § 10.12 and not § 4.1.1**, which is worth stating because the
-//! obvious reading undersells it: § 4.1.1 lists `state` as RECOMMENDED, and a
-//! rule resting there would be enforcing a recommendation. § 10.12 makes CSRF
-//! protection on the redirection URI a MUST and names `state` as the mechanism
-//! for it, so what these entries report is a MUST missed through the vehicle
-//! the document itself picked.
+//! **The basis is RFC 9700 § 2.1, which updates RFC 6749**, and it is worth
+//! stating because both older readings mislead. § 4.1.1 lists `state` as
+//! RECOMMENDED, and § 10.12 makes CSRF protection on the redirection URI a MUST
+//! and names `state` as the SHOULD that meets it. RFC 9700 keeps the MUST and
+//! names three ways to meet it: PKCE, an OpenID Connect `nonce`, and
+//! "Otherwise" a `state` -- so a request carrying a `code_challenge`, or an
+//! OpenID Connect request carrying a `nonce`, owes no `state`, and one carrying
+//! neither owes it as a MUST.
+//!
+//! **A request object holds the parameters the query does not.** RFC 9101
+//! passes them in a `request` JWT, RFC 9126 by a `request_uri`, and the
+//! authorization server "MUST only use the parameters in the Request Object",
+//! so a query beside one says nothing about which `state` was sent.
 //!
 //! **Every entry here is bounded by what a capture holds.** The correlation
 //! entry looks back through this client's history for the request a callback
@@ -29,8 +36,9 @@
 //! request in history before it says anything, so a capture beginning
 //! mid-flow draws nothing instead of drawing a guess: the finding is only
 //! ever made where the evidence for it is in hand, which is what lets it
-//! rank at `error` on § 4.1.2's MUST. The other two stay at `warn` —
-//! one quotes a SHOULD, and the other has nothing binding the sender at all.
+//! rank at `error` on § 4.1.2's MUST. The request entry needs no history,
+//! and ranks at `error` on RFC 9700's MUST; the correlation entry stays at
+//! `warn`, having nothing binding the sender at all.
 //!
 //! **The token response is the one entry about a field**, and the one whose
 //! evidence is a single message: § 5.1 binds the authorization server to what
@@ -38,7 +46,7 @@
 //! [`OAUTH2_TOKEN_NO_STORE_MISSING`] needs no history and ranks at `error` on
 //! that section's MUST.
 //
-// cite(RFC 6749 § 10.12): "The client MUST implement CSRF protection for its redirection URI."
+// cite(RFC 9700 § 2.1): "Clients MUST prevent Cross-Site Request Forgery (CSRF)."
 
 use crate::lint::Severity;
 use crate::lint::Strength;
@@ -73,22 +81,33 @@ pub const RFC_6749_5_1: SpecRef = SpecRef {
     note: "Successful Response — the token parameters at the top level of a JSON object, and the authorization server's MUST to write `Cache-Control: no-store` and `Pragma: no-cache` on any response containing tokens",
 };
 
-/// Cross-site request forgery: the MUST these entries rest on, and the sentence
-/// naming `state` as how it is met.
+/// Cross-site request forgery as RFC 6749 wrote it: the MUST, and `state` as
+/// the SHOULD that meets it. RFC 9700 § 2.1 is the reading that binds now.
 pub const RFC_6749_10_12: SpecRef = SpecRef {
     spec: "RFC 6749",
     section: Some("10.12"),
     url: "https://www.rfc-editor.org/rfc/rfc6749.html#section-10.12",
-    note: "Cross-Site Request Forgery — the client MUST implement CSRF protection for its redirection URI and SHOULD use the state parameter for it (the basis for every entry in this subject)",
+    note: "Cross-Site Request Forgery — the client MUST implement CSRF protection for its redirection URI and SHOULD use the state parameter for it",
+};
+
+/// Protecting redirect-based flows: the CSRF MUST kept, and the three bindings
+/// that meet it -- PKCE, an OpenID Connect `nonce`, and otherwise `state`.
+pub const RFC_9700_2_1: SpecRef = SpecRef {
+    spec: "RFC 9700",
+    section: Some("2.1"),
+    url: "https://www.rfc-editor.org/rfc/rfc9700.html#section-2.1",
+    note: "Protecting Redirect-Based Flows — clients MUST prevent CSRF; PKCE or an OpenID Connect nonce may provide it, and otherwise a one-time CSRF token in state MUST be used (the basis for every entry in this subject)",
 };
 
 defects! {
     /// An authorization request with `response_type=code` and no usable
-    /// `state`: the parameter absent, or present and empty.
+    /// `state`, and no other binding beside it: no PKCE `code_challenge`, no
+    /// OpenID Connect `nonce`, and no request object holding the parameters
+    /// the query does not show.
     ///
     /// **The client has started a flow it cannot later recognise.** Whatever
     /// comes back to the redirection URI will carry no value to match, so the
-    /// binding § 10.12 requires cannot be made afterwards by anyone.
+    /// binding RFC 9700 § 2.1 requires cannot be made afterwards by anyone.
     ///
     /// **Empty counts as absent, and the parameter's purpose is why**: an
     /// opaque value that is the empty string is one every attacker can also
@@ -99,16 +118,19 @@ defects! {
     /// making the same omission, and there is no separate repair for having
     /// written `state=` rather than nothing.
     ///
-    // cite(RFC 6749 § 10.12): "The client SHOULD utilize the "state" request parameter to deliver this value"
+    /// `error`, on RFC 9700's "Otherwise": with neither of the other two
+    /// bindings, a `state` MUST be used. It was `warn` on RFC 6749 § 10.12's
+    /// SHOULD, which RFC 9700 updates.
+    ///
+    // cite(RFC 9700 § 2.1): "Otherwise, one-time use CSRF tokens carried in the state parameter that are securely bound to the user agent MUST be used for CSRF protection (see Section 4.7.1)."
     OAUTH2_REQUEST_STATE_MISSING = {
         id: "oauth2_request_state_missing",
         title: "An authorization request carries no state to bind against",
         message: "",
-        default_severity: Severity::Warn,
-        spec: &[RFC_6749_10_12],
-        strength: Strength::Should,
+        default_severity: Severity::Error,
+        spec: &[RFC_9700_2_1],
+        strength: Strength::Must,
     }
-
     /// A callback carrying an authorization `code` and no usable `state`.
     ///
     /// **The mirror of [`OAUTH2_REQUEST_STATE_MISSING`], and two entries
@@ -118,6 +140,10 @@ defects! {
     /// from the outside. An operator chasing the first reads the client's
     /// authorization request builder, and one chasing this reads what the
     /// authorization server sent back.
+    ///
+    /// **Owed only where the request sent one**, which is § 4.1.2's own
+    /// condition: a callback answering a request that relied on PKCE or a
+    /// `nonce`, or passed its `state` in a request object, is not reported.
     ///
     // cite(RFC 6749 § 4.1.2): "REQUIRED if the "state" parameter was present in the client authorization request.  The exact value received from the client."
     OAUTH2_CALLBACK_STATE_MISSING = {
@@ -138,6 +164,10 @@ defects! {
     /// there is no request they agree on. It is not `_unsolicited`: that ending
     /// is for a message answering a question nobody asked, and the question was
     /// asked, by somebody.
+    ///
+    /// **Exact is the value, not its spelling.** Both messages carry it
+    /// form-encoded, and an authorization server re-encodes what it echoes, so
+    /// `%2F` and `%2f`, or `+` and `%20`, are one value and compared decoded.
     ///
     /// **The strongest evidence in this subject and still `warn`**, because the
     /// evidence is a *reconstruction*: the correlation walks this client's

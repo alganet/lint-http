@@ -2618,8 +2618,8 @@ severity = "error"
 
 [violations.oauth2_request_state_missing]
 # An authorization request carries no state to bind against
-# SHOULD obliges the sender, so this defaults to warn.
-severity = "warn"
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.oauth2_state_conflicting]
 # A callback's state matches no request that was seen
