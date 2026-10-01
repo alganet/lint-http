@@ -908,6 +908,43 @@ mod tests {
         assert!(v.unwrap().message.contains("Invalid nc"));
     }
 
+    /// A quoted count breaks § 3.4's quoting MUST, which is
+    /// `digest_auth_valid`'s finding; between the quotes are eight hexadecimal
+    /// digits. Measured with its quotes, `"00000001"` was ten characters: the
+    /// count drew `digest_credentials_nc_malformed`, and the same quoted count
+    /// sent twice was never compared, because neither parsed.
+    #[test]
+    fn a_quoted_count_is_read_inside_its_quotes() {
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[
+            "digest_auth_nonce_handling",
+        ]);
+        let nonce = random_nonce();
+        let challenge = tx_resp_with_challenge(&make_challenge(&nonce, None, None));
+        let quoted = make_auth(&nonce, Some("\"00000001\""), None);
+
+        let first = crate::test_helpers::run_rule(
+            &DigestAuthNonceHandling,
+            &tx_req_with_auth(&quoted),
+            &crate::transaction_history::TransactionHistory::from_transactions(vec![
+                challenge.clone()
+            ]),
+            &cfg,
+        );
+        assert!(first.is_none(), "a quoted count is a count: {first:?}");
+
+        let again = crate::test_helpers::run_rule(
+            &DigestAuthNonceHandling,
+            &tx_req_with_auth(&quoted),
+            &crate::transaction_history::TransactionHistory::from_transactions(vec![
+                tx_req_with_auth(&quoted),
+                challenge,
+            ]),
+            &cfg,
+        )
+        .expect("the same count twice is a replay, quoted or not");
+        assert_eq!(again.violation, "digest_credentials_nc_invalid");
+    }
+
     #[test]
     fn stale_nonce_mismatch_reports() {
         let nonce1 = random_nonce();
