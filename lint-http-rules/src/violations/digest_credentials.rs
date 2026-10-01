@@ -217,6 +217,10 @@ defects! {
     /// An `nc` that is not eight hexadecimal digits: `nc=1`, `nc=0000000g`,
     /// `nc=000000001`.
     ///
+    /// `nc="00000001"` is not one. The quotes break § 3.4's quoting MUST, which
+    /// is [`DIGEST_CREDENTIALS_QUOTING_INVALID`]; the count is measured after
+    /// quoted-string processing, and between them it is eight digits.
+    ///
     /// **The width is written in § 3.5 and nowhere else**, which is worth
     /// knowing before reading the reference: § 3.4 introduces `nc` as "the
     /// hexadecimal count" and never fixes its length, and the sentence that

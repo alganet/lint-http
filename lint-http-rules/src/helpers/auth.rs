@@ -1490,8 +1490,19 @@ pub fn parse_auth_params_in_order(s: &str) -> (Vec<(String, String)>, Vec<AuthPa
 /// The specification requires exactly eight hex digits, so we enforce that here
 /// and convert to a `u64` for easy comparison.  The returned error string is
 /// suitable for inclusion in violation messages.
+///
+/// **The width is the value's, measured inside its quotes.** A quoted `nc`
+/// breaks § 3.4's quoting MUST, and that is `digest_auth_valid`'s finding;
+/// `"00000001"` is still eight hexadecimal digits once the quoted-string is
+/// processed, and measuring the quotes as two more characters reported a
+/// conforming count as a malformed one and left a quoted count sent twice
+/// uncompared.
+// cite(RFC 9110 § 11.2): "Parameter values can be expressed either as "token" or as "quoted-string" (Section 5.6)."
+// cite(RFC 9110 § 16.4.2): "syntactical constraints ought to be defined on the field value after parsing (i.e., quoted-string processing)"
 pub fn parse_nc_hex(s: &str) -> Result<u64, String> {
     let s = trim_ows(s);
+    let unquoted = crate::helpers::quoted_string::unescape_quoted_string(s).ok();
+    let s = unquoted.as_deref().unwrap_or(s);
     // RFC 7616 gives `nc` no ABNF at all. § 3.4 introduces it as "the hexadecimal
     // count" and never fixes its width; the sentence below is the only place in the
     // document that does. It sits in § 3.5, about Authentication-Info, but the same
@@ -1662,6 +1673,15 @@ mod tests {
         assert!(parse_nc_hex("1").is_err());
         assert!(parse_nc_hex("0000000g").is_err());
         assert!(parse_nc_hex("00000").is_err());
+        assert!(parse_nc_hex("\"0000001\"").is_err());
+        assert!(parse_nc_hex("\"00000001").is_err());
+    }
+
+    /// The quotes are a quoting defect and not two more digits.
+    #[test]
+    fn parse_nc_hex_reads_inside_the_quotes() {
+        assert_eq!(parse_nc_hex("\"00000001\"").unwrap(), 1);
+        assert_eq!(parse_nc_hex("\"0000000a\"").unwrap(), 10);
     }
 
     #[test]
