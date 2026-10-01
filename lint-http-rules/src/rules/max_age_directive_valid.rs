@@ -215,20 +215,15 @@ impl Rule for MaxAgeDirectiveValid {
             // cannot meet has refused the stored response itself, so the
             // round-trip this reports as wasted is the one it asked for.
             //
-            // **Fresh for the cache that sent it.** A request carrying `Via`
-            // came through a proxy or a gateway, either of which may be the
-            // shared cache for which `s-maxage` overrides `max-age`. The entry
-            // was still fresh only if it was fresh under both lifetimes, so the
-            // shorter one bounds the window; the finding still names `max-age`,
-            // which is the lifetime it is true of.
-            // cite(RFC 9110 § 7.6.3): "A proxy MUST send an appropriate Via header field, as described below, in each message that it forwards."
-            // cite(RFC 9111 § 5.2.2.10): "The s-maxage response directive indicates that, for a shared cache, the maximum age specified by this directive overrides the maximum age specified by either the max-age directive or the Expires header field."
-            let lifetime = if tx.request.headers.contains_key("via") {
-                crate::helpers::cache_control::get_cache_control_s_maxage(&prev_resp.headers)
-                    .map_or(max_age, |s_max_age| s_max_age.min(max_age))
-            } else {
-                max_age
-            };
+            // **Fresh for the cache that sent it.** Behind `Via` the sender may
+            // be a shared cache, for which `s-maxage` overrides `max-age`, and
+            // the helper bounds the window by the shorter; the finding still
+            // names `max-age`, which is the lifetime it is true of.
+            let lifetime = crate::helpers::cache_control::lifetime_for_any_sender(
+                &tx.request.headers,
+                &prev_resp.headers,
+                max_age,
+            );
             if current_age < lifetime
                 && has_conditional
                 && !crate::helpers::stored_response::request_refuses_entry(

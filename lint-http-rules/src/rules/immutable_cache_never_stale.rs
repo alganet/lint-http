@@ -59,7 +59,7 @@ impl RuleMeta for ImmutableCacheNeverStale {
     }
 
     fn description(&self) -> &'static str {
-        "The `immutable` cache-control directive (RFC 8246) signals that the representation is not expected to change.  Clients and caches are therefore encouraged to treat the response as fresh for the duration of its advertised freshness lifetime and to avoid revalidation during that period.  Revalidating (issuing a conditional request) while the entry is still fresh is wasteful and undermines the purpose of `immutable`.\n\nThis rule reconstructs a small piece of cache state for a given client and resource by locating the most recent prior response the request now presented could have been answered from, and asking whether it bears an `immutable` directive that does not simultaneously forbid caching (`no-store` or `no-cache`): when more than one stored response suits, §4 has a cache use the most recent, so an older `immutable` response behind a newer entry is not the one the request met.  It estimates the \"age\" of that response as RFC 9111 §4.2.3 does with what a capture carries: the larger of its `Age` and the apparent age its `Date` gives against the moment it arrived, plus the time elapsed since.  The advertised freshness lifetime is computed using the shared helper in `helpers::headers`, which honours `Cache-Control: max-age` and falls back to an `Expires` header if necessary.  If a subsequent request for the same resource includes a conditional header (`If-None-Match` or `If-Modified-Since`) **and** the calculated age is still less than the freshness lifetime, a warning is produced.  Unconditional requests and conditional requests made after the freshness lifetime expires are permitted, since `immutable` entries may still be reused without revalidation once stale.\n\n**A reload is still reported, and a force reload is not.** RFC 8246 §2 names a reload as a case in which the client should still not revalidate, so a request carrying `Cache-Control: max-age=0` is reported like any other. The exception it makes is an explicit override by the user, such as a force reload, which reaches the wire as a request `no-cache` (or `Pragma: no-cache` with no `Cache-Control`).\n\n**Nor is a revalidation after the client's own write.** A `2xx` or `3xx` answer to an unsafe method — `POST`, `PUT`, `PATCH`, `DELETE`, or any method whose safety is unknown — sent by the same client to the same URI makes its cache invalidate the stored responses for that URI (RFC 9111 §4.4): remove them, or mark them as needing validation before they are used. Either way the fresh entry is not one the next request could be served from, and the conditional request is owed. An entry stored after the write is fresh again and is read as before."
+        "The `immutable` cache-control directive (RFC 8246) signals that the representation is not expected to change.  Clients and caches are therefore encouraged to treat the response as fresh for the duration of its advertised freshness lifetime and to avoid revalidation during that period.  Revalidating (issuing a conditional request) while the entry is still fresh is wasteful and undermines the purpose of `immutable`.\n\nThis rule reconstructs a small piece of cache state for a given client and resource by locating the most recent prior response the request now presented could have been answered from, and asking whether it bears an `immutable` directive that does not simultaneously forbid caching (`no-store` or `no-cache`): when more than one stored response suits, §4 has a cache use the most recent, so an older `immutable` response behind a newer entry is not the one the request met.  It estimates the \"age\" of that response as RFC 9111 §4.2.3 does with what a capture carries: the larger of its `Age` and the apparent age its `Date` gives against the moment it arrived, plus the time elapsed since.  The advertised freshness lifetime is computed using the shared helper in `helpers::headers`, which honours `Cache-Control: max-age` and falls back to an `Expires` header if necessary.  If a subsequent request for the same resource includes a conditional header (`If-None-Match` or `If-Modified-Since`) **and** the calculated age is still less than the freshness lifetime, a warning is produced.  Unconditional requests and conditional requests made after the freshness lifetime expires are permitted, since `immutable` entries may still be reused without revalidation once stale.\n\n**The lifetime is the one the sender's cache keeps.** A request carrying `Via` came through a proxy or a gateway (RFC 9110 §7.6.3), which may be a shared cache, and for a shared cache `s-maxage` overrides `max-age` (RFC 9111 §5.2.2.10). RFC 8246 §2 confines `immutable` to the freshness lifetime, so such a request is reported only while the entry is fresh under both.\n\n**A reload is still reported, and a force reload is not.** RFC 8246 §2 names a reload as a case in which the client should still not revalidate, so a request carrying `Cache-Control: max-age=0` is reported like any other. The exception it makes is an explicit override by the user, such as a force reload, which reaches the wire as a request `no-cache` (or `Pragma: no-cache` with no `Cache-Control`).\n\n**Nor is a revalidation after the client's own write.** A `2xx` or `3xx` answer to an unsafe method — `POST`, `PUT`, `PATCH`, `DELETE`, or any method whose safety is unknown — sent by the same client to the same URI makes its cache invalidate the stored responses for that URI (RFC 9111 §4.4): remove them, or mark them as needing validation before they are used. Either way the fresh entry is not one the next request could be served from, and the conditional request is owed. An entry stored after the write is fresh again and is read as before."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -207,8 +207,18 @@ impl Rule for ImmutableCacheNeverStale {
             // one is the user overriding it, and the request's `no-cache` (or the
             // HTTP/1.0 `Pragma: no-cache`) is how a force reload says so on the
             // wire.
+            //
+            // **The lifetime is the one the sender's cache keeps.** Behind `Via`
+            // the sender may be a shared cache, for which `s-maxage` overrides
+            // `max-age`, so the extension's window ends at the shorter of the
+            // two; the finding still names the lifetime it is true of.
+            let lifetime = crate::helpers::cache_control::lifetime_for_any_sender(
+                &tx.request.headers,
+                &prev_resp.headers,
+                freshness_lifetime,
+            );
             if has_conditional
-                && current_age < freshness_lifetime
+                && current_age < lifetime
                 && !crate::helpers::stored_response::request_asks_for_validation(
                     &tx.request.headers,
                 )
@@ -437,6 +447,44 @@ mod tests {
             ]),
         );
         assert_eq!(v.is_some(), expect_finding, "{request:?} -> {v:?}");
+    }
+
+    /// Behind `Via` the sender may be a shared cache, whose lifetime is
+    /// `s-maxage`; at age 10 an entry with `s-maxage=5` is stale for it and
+    /// outside the extension, and with no `s-maxage` it is fresh for every cache.
+    #[rstest::rstest]
+    #[case(&[], "max-age=60, s-maxage=5, immutable", true)]
+    #[case(&[("via", "1.1 varnish")], "max-age=60, s-maxage=5, immutable", false)]
+    #[case(&[("via", "1.1 varnish")], "max-age=60, s-maxage=30, immutable", true)]
+    #[case(&[("via", "1.1 varnish")], "max-age=60, immutable", true)]
+    fn a_shared_cache_reads_s_maxage(
+        #[case] request: &[(&str, &str)],
+        #[case] stored_cc: &str,
+        #[case] expect_finding: bool,
+    ) {
+        let base = Utc::now();
+        let prev = make_prev_with_headers(&[("cache-control", stored_cc), ("etag", "\"v\"")], base);
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.client = crate::test_helpers::make_test_client();
+        tx.request.uri = "/resource".to_string();
+        let mut headers = vec![("if-none-match", "\"v\"")];
+        headers.extend_from_slice(request);
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&headers);
+        tx.timestamp = base + chrono::Duration::seconds(10);
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
+        let v = crate::test_helpers::run_rule(
+            &ImmutableCacheNeverStale,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "immutable_cache_never_stale",
+            ]),
+        );
+        assert_eq!(
+            v.is_some(),
+            expect_finding,
+            "{request:?} {stored_cc} -> {v:?}"
+        );
     }
 
     #[test]

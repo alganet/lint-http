@@ -2339,7 +2339,7 @@ enabled = "true"
         // this document's names for them. What it exports besides those
         // splitters is a predicate, a lookup, a sentence, or one whole cookie
         // assembled out of a walk that has already happened.
-        const NOT_A_MEMBER_WALK: [&str; 34] = [
+        const NOT_A_MEMBER_WALK: [&str; 35] = [
             "quoting_is_balanced",
             "channel_allows",
             // Which channel a request travelled, asked of its target and host.
@@ -2378,6 +2378,8 @@ enabled = "true"
             "get_cache_control_max_age",
             "get_cache_control_s_maxage",
             "compute_freshness_lifetime",
+            // A lifetime, bounded by `s-maxage` when the request came through `Via`.
+            "lifetime_for_any_sender",
             "estimated_age",
             "stated_age",
             "fresh_when_observed",

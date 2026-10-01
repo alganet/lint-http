@@ -380,6 +380,31 @@ pub fn get_cache_control_s_maxage(headers: &HeaderMap) -> Option<i64> {
     delta_seconds(headers, "s-maxage")
 }
 
+/// The lifetime within which a revalidation may be called early, given what
+/// the request says about the cache that sent it.
+///
+/// A request with no `Via` is read as the private cache the early-revalidation
+/// rules presume, and keeps `private_lifetime` (`max-age` or `Expires`). A
+/// request carrying `Via` came through a proxy or a gateway, either of which
+/// may be a shared cache, and for a shared cache `s-maxage` overrides the
+/// other two. "Still fresh" must then hold for either kind, so the shorter
+/// lifetime bounds the window. lint-http's own proxy adds no `Via`, so the
+/// field is the sender's path.
+// cite(RFC 9110 § 7.6.3): "A proxy MUST send an appropriate Via header field, as described below, in each message that it forwards."
+// cite(RFC 9111 § 5.2.2.10): "The s-maxage response directive indicates that, for a shared cache, the maximum age specified by this directive overrides the maximum age specified by either the max-age directive or the Expires header field."
+pub fn lifetime_for_any_sender(
+    request: &HeaderMap,
+    response: &HeaderMap,
+    private_lifetime: i64,
+) -> i64 {
+    if !request.contains_key("via") {
+        return private_lifetime;
+    }
+    get_cache_control_s_maxage(response).map_or(private_lifetime, |s_max_age| {
+        s_max_age.min(private_lifetime)
+    })
+}
+
 /// Estimate the current age, in whole seconds, of a response observed at
 /// `observed_at` and being reasoned about at `now`.
 ///
