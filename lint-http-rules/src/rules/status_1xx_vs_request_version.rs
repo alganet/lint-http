@@ -25,6 +25,13 @@
 //! version is what the sentence names, since it is the client that cannot place
 //! the response. A `1xx` on an HTTP/1.1 or later exchange is ordinary.
 //!
+//! **The leg the `1xx` came over is read too.** The server the sentence binds
+//! is the one that sent the response to that client, and a record's two halves
+//! can be two connections. A `1xx` that came over HTTP/2 or HTTP/3 answered a
+//! request of that version, so its sender was never sent HTTP/1.0; an HTTP/1.1
+//! response line is what a server on the client's own connection writes, and is
+//! still reported.
+//!
 //! **The `101` is here too, and it used to be answered elsewhere.**
 //! `status_101_switching_protocols` reported a `101` answering an HTTP/1.0
 //! request as `status_101_unsolicited`, on § 7.8 — a sentence addressed to what
@@ -87,7 +94,7 @@ impl RuleMeta for Status1xxVsRequestVersion {
     }
 
     fn description(&self) -> &'static str {
-        "RFC 9110 §15.2 states one MUST NOT about the whole informational class: \"Since HTTP/1.0 did not define any 1xx status codes, a server MUST NOT send a 1xx response to an HTTP/1.0 client.\" This rule reports a response whose status falls in `100..=199` answering a request whose version is exactly `HTTP/1.0`.\n\n**The subject is the class, not a status code.** Every member is reported — `100 (Continue)`, `101 (Switching Protocols)`, `102`, `103 (Early Hints)`, and any code in the range a future document defines — because the sentence names the range and not its members. The entry was previously reported only for `103`, from inside a rule scoped to that status, so a `100` answering an HTTP/1.0 request drew nothing.\n\n**Both digits are the gate, and it is the request's version.** HTTP/1.1 is the version that defines `1xx`, so the minor digit is the whole difference; and the sentence names the *client*, because it is the client that has no way to place an interim response. A `1xx` in an HTTP/1.1, HTTP/2 or HTTP/3 exchange is ordinary and is not reported.\n\n**A `101` is reported here rather than as `status_101_unsolicited`.** That entry's HTTP/1.0 arm rested on §7.8 — \"A server that receives an Upgrade header field in an HTTP/1.0 request MUST ignore that Upgrade field\" — which binds what a server does with a *field*, and is why the entry is `_unsolicited` rather than `_forbidden` and carries no keyword. §15.2 prohibits the message itself. `status_101_switching_protocols` now declines an HTTP/1.0 request rather than reporting one, so such a response draws one finding and not two; the two arms it keeps, HTTP/2 and HTTP/3, rest on sections that withhold a definition rather than state a prohibition.\n\n**Nothing here reads a field.** Whether an interim response was recorded where the single final response should be is `status_103_early_hints_before_final`'s finding, and whether a `1xx` carries content, a trailer section, a `Content-Length` or a `Transfer-Encoding` is `no_body_for_1xx_204_304`'s."
+        "RFC 9110 §15.2 states one MUST NOT about the whole informational class: \"Since HTTP/1.0 did not define any 1xx status codes, a server MUST NOT send a 1xx response to an HTTP/1.0 client.\" This rule reports a response whose status falls in `100..=199` answering a request whose version is exactly `HTTP/1.0`.\n\n**The subject is the class, not a status code.** Every member is reported — `100 (Continue)`, `101 (Switching Protocols)`, `102`, `103 (Early Hints)`, and any code in the range a future document defines — because the sentence names the range and not its members. The entry was previously reported only for `103`, from inside a rule scoped to that status, so a `100` answering an HTTP/1.0 request drew nothing.\n\n**Both digits are the gate, and it is the request's version.** HTTP/1.1 is the version that defines `1xx`, so the minor digit is the whole difference; and the sentence names the *client*, because it is the client that has no way to place an interim response. A `1xx` in an HTTP/1.1, HTTP/2 or HTTP/3 exchange is ordinary and is not reported.\n\n**A `1xx` recorded off an HTTP/2 or HTTP/3 leg is not reported.** A record's two halves can be two connections, the client's and the origin's, and a `1xx` that came over HTTP/2 or HTTP/3 answered a request of that version: its sender was never sent HTTP/1.0, and whoever relayed it to the HTTP/1.0 client is not a party the record names. An HTTP/1.1 response line is still reported, since a server answering an HTTP/1.0 request on its own connection writes the highest version it conforms to (RFC 9110 §6.2).\n\n**A `101` is reported here rather than as `status_101_unsolicited`.** That entry's HTTP/1.0 arm rested on §7.8 — \"A server that receives an Upgrade header field in an HTTP/1.0 request MUST ignore that Upgrade field\" — which binds what a server does with a *field*, and is why the entry is `_unsolicited` rather than `_forbidden` and carries no keyword. §15.2 prohibits the message itself. `status_101_switching_protocols` now declines an HTTP/1.0 request rather than reporting one, so such a response draws one finding and not two; the two arms it keeps, HTTP/2 and HTTP/3, rest on sections that withhold a definition rather than state a prohibition.\n\n**Nothing here reads a field.** Whether an interim response was recorded where the single final response should be is `status_103_early_hints_before_final`'s finding, and whether a `1xx` carries content, a trailer section, a `Content-Length` or a `Transfer-Encoding` is `no_body_for_1xx_204_304`'s."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -167,6 +174,19 @@ impl Rule for Status1xxVsRequestVersion {
                 crate::http_version::parse(&tx.request.version),
                 Ok(crate::http_version::HttpVersion { major: 1, minor: 0 })
             ) {
+                return None;
+            }
+
+            // The server the sentence binds is the one that sent the 1xx to
+            // that client, and a record's two halves can be two connections.
+            // A 1xx that came over HTTP/2 or HTTP/3 answered a request of that
+            // version: its sender was never sent HTTP/1.0, and whoever relayed
+            // it to this client is not a party the record names. An HTTP/1.1
+            // response line says nothing either way, since a server answering
+            // an HTTP/1.0 request on its own connection writes the highest
+            // version it conforms to.
+            // cite(RFC 9110 § 6.2): "A server SHOULD send a response version equal to the highest version to which the server is conformant that has a major version less than or equal to the one received in the request."
+            if matches!(crate::http_version::major(&resp.version), Some(2 | 3)) {
                 return None;
             }
 
@@ -285,6 +305,26 @@ mod tests {
         let mut tx = tx_with(100, "HTTP/1.1");
         tx.response.as_mut().expect("a response").version = "HTTP/1.0".to_string();
         assert!(run(&tx).is_none());
+    }
+
+    /// Which leg the 1xx came over decides whose finding it is. Over HTTP/2 or
+    /// HTTP/3 it answered a request of that version, so its sender was never
+    /// sent the HTTP/1.0 one; an HTTP/1.1 or HTTP/1.0 response line is what a
+    /// server answering on the client's own connection writes.
+    #[rstest]
+    #[case("HTTP/1.0", true)]
+    #[case("HTTP/1.1", true)]
+    #[case("HTTP/2.0", false)]
+    #[case("HTTP/3.0", false)]
+    fn a_1xx_off_another_leg_answered_another_request(
+        #[case] response: &str,
+        #[case] reported: bool,
+    ) {
+        for status in [100u16, 101, 103] {
+            let mut tx = tx_with(status, "HTTP/1.0");
+            tx.response.as_mut().expect("a response").version = response.to_string();
+            assert_eq!(run(&tx).is_some(), reported, "{status} over {response}");
+        }
     }
 
     /// A version that does not parse names no version for § 15.2 to be about.
