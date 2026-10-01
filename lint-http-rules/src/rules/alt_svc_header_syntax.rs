@@ -840,7 +840,7 @@ impl RuleMeta for AltSvcHeaderSyntax {
     }
 
     fn description(&self) -> &'static str {
-        "Read an `Alt-Svc` response header field against the grammar RFC 7838 §3 prints for it:\n\n```\nAlt-Svc       = clear / 1#alt-value\nclear         = %s\"clear\"; \"clear\", case-sensitive\nalt-value     = alternative *( OWS \";\" OWS parameter )\nalternative   = protocol-id \"=\" alt-authority\nprotocol-id   = token ; percent-encoded ALPN protocol name\nalt-authority = quoted-string ; containing [ uri-host ] \":\" port\nparameter     = token \"=\" ( token / quoted-string )\n```\n\n**The alt-authority is a `quoted-string`, and the DQUOTEs are the production.** Every example in RFC 7838 carries them, and the section says why: *\"Note that the \"quoted-string\" syntax needs to be used because \":\" is not an allowed character in \"token\".\"* An unquoted `h2=example.com:443` is reported. Inside the quotes the content is asked for in prose rather than ABNF — *\"an OPTIONAL uri-host …, a colon (\":\"), and a port number\"* — so the host may be absent and the colon and the number may not.\n\n**`clear` is the whole field value or it is nothing.** The top production is an alternation, so a value holding the keyword beside an alternative derives from neither half; RFC 7838 §3 calls that *\"an invalid reply\"* in its own parenthetical. The keyword is `%s\"clear\"`, a case-sensitive string, so `CLEAR` is not it and is read as an `alt-value` instead.\n\n**A `protocol-id` is a percent-encoded ALPN protocol name, and three sentences constrain the spelling** — octets no `token` admits MUST be percent-encoded (including `%` itself, as `%25`), octets that *are* valid token characters MUST NOT be, and the hex digits MUST be uppercase. A `token` admits `%`, so a character scan sees none of these. They exist so that *\"recipients can apply simple string comparison to match protocol identifiers\"*, which two spellings of one name would defeat.\n\n**A port above 65535 is reported; `0` is not.** The bound is not the grammar's — `port` is `*DIGIT` — but that an ALPN protocol name identifies a suite carried over a transport whose port registry is sixteen bits wide (RFC 6335 §6). `0` sits inside that namespace as a reserved edge value, and no sentence here makes a reserved port an invalid one.\n\n**Parameters are read as `token \"=\" ( token / quoted-string )` and not looked up.** *\"Unknown parameters MUST be ignored\"*, so a name this rule does not recognise is not a defect. **The two §3.1 defines are the exceptions**, and both are read on whatever alternative carries them: `persist` prints a syntax that is the single literal `\"1\"` and requires clients to ignore any other value, and `ma` carries a `delta-seconds` — `1*DIGIT` (RFC 9111 §1.2.2), **the production and not an integer type**. So `ma=+5` is reported although every standard-library parser reads it as 5, while a run of digits longer than 64 bits is a conforming value §1.2.2 has a cache clamp rather than refuse and falls to the ceiling below instead of being called malformed. `ma=0` is fresh for zero seconds — stale as it arrives — and `ma=\"\"` is a well-formed `quoted-string` that states no lifetime, which is a different finding from the bare `ma=` that derives from neither half of the value production.\n\n**The ceiling is a heuristic and is the one number here with no sentence behind it.** RFC 7838 places no upper bound on `ma`; one year (31 536 000 seconds) is this linter's guess at where a value stops being a policy and starts being a typo.\n\n**Neither name is folded.** RFC 7838 states no case-insensitivity for a parameter name and §3 has a client ignore a name it does not know, so `MA=0` and `Persist=2` invalidate nothing and reporting them would describe something that does not happen.\n\n**Whitespace beside an `=` is reported.** RFC 7838 writes `OWS` in exactly one place — around the semicolon before a parameter — and the `#rule` it imports writes it around the commas. Both are gone by the time a half is read, so whitespace still touching an `=` is admitted by nothing. This is the opposite of a `BWS`, which is whitespace a grammar prints in order to tolerate.\n\n**What this rule declines.** RFC 7838 §3 says that over HTTP/2 *\"servers SHOULD instead send an ALTSVC frame\"*, and the next sentence says *\"Alt-Svc header fields remain valid in responses delivered over HTTP/2\"*. The frame is not in a capture, HTTP/3 has no such frame at all and RFC 9114 §3.1.1 has an HTTP/3 server use this field, so the SHOULD is not reported. Nothing here reads *which* protocol a well-spelled `protocol-id` names — `alt_svc_protocol_registered` decodes it back into its ALPN protocol name and asks that against a configured list."
+        "Read an `Alt-Svc` response header field against the grammar RFC 7838 §3 prints for it:\n\n```\nAlt-Svc       = clear / 1#alt-value\nclear         = %s\"clear\"; \"clear\", case-sensitive\nalt-value     = alternative *( OWS \";\" OWS parameter )\nalternative   = protocol-id \"=\" alt-authority\nprotocol-id   = token ; percent-encoded ALPN protocol name\nalt-authority = quoted-string ; containing [ uri-host ] \":\" port\nparameter     = token \"=\" ( token / quoted-string )\n```\n\n**The alt-authority is a `quoted-string`, and the DQUOTEs are the production.** Every example in RFC 7838 carries them, and the section says why: *\"Note that the \"quoted-string\" syntax needs to be used because \":\" is not an allowed character in \"token\".\"* An unquoted `h2=example.com:443` is reported. Inside the quotes the content is asked for in prose rather than ABNF — *\"an OPTIONAL uri-host …, a colon (\":\"), and a port number\"* — so the host may be absent and the colon and the number may not.\n\n**`clear` is the whole field value or it is nothing.** The top production is an alternation, so a value holding the keyword beside an alternative derives from neither half; RFC 7838 §3 calls that *\"an invalid reply\"* in its own parenthetical. The keyword written twice -- an origin's line and an intermediary's, joined -- has no alternative beside it and is not that reply: a recipient invalidates what both lines asked for. A comma beside it is reported as the empty element it writes. The keyword is `%s\"clear\"`, a case-sensitive string, so `CLEAR` is not it and is read as an `alt-value` instead.\n\n**A `protocol-id` is a percent-encoded ALPN protocol name, and three sentences constrain the spelling** — octets no `token` admits MUST be percent-encoded (including `%` itself, as `%25`), octets that *are* valid token characters MUST NOT be, and the hex digits MUST be uppercase. A `token` admits `%`, so a character scan sees none of these. They exist so that *\"recipients can apply simple string comparison to match protocol identifiers\"*, which two spellings of one name would defeat.\n\n**A port above 65535 is reported; `0` is not.** The bound is not the grammar's — `port` is `*DIGIT` — but that an ALPN protocol name identifies a suite carried over a transport whose port registry is sixteen bits wide (RFC 6335 §6). `0` sits inside that namespace as a reserved edge value, and no sentence here makes a reserved port an invalid one.\n\n**Parameters are read as `token \"=\" ( token / quoted-string )` and not looked up.** *\"Unknown parameters MUST be ignored\"*, so a name this rule does not recognise is not a defect. **The two §3.1 defines are the exceptions**, and both are read on whatever alternative carries them: `persist` prints a syntax that is the single literal `\"1\"` and requires clients to ignore any other value, and `ma` carries a `delta-seconds` — `1*DIGIT` (RFC 9111 §1.2.2), **the production and not an integer type**. So `ma=+5` is reported although every standard-library parser reads it as 5, while a run of digits longer than 64 bits is a conforming value §1.2.2 has a cache clamp rather than refuse and falls to the ceiling below instead of being called malformed. `ma=0` is fresh for zero seconds — stale as it arrives — and `ma=\"\"` is a well-formed `quoted-string` that states no lifetime, which is a different finding from the bare `ma=` that derives from neither half of the value production.\n\n**The ceiling is a heuristic and is the one number here with no sentence behind it.** RFC 7838 places no upper bound on `ma`; one year (31 536 000 seconds) is this linter's guess at where a value stops being a policy and starts being a typo.\n\n**Neither name is folded.** RFC 7838 states no case-insensitivity for a parameter name and §3 has a client ignore a name it does not know, so `MA=0` and `Persist=2` invalidate nothing and reporting them would describe something that does not happen.\n\n**Whitespace beside an `=` is reported.** RFC 7838 writes `OWS` in exactly one place — around the semicolon before a parameter — and the `#rule` it imports writes it around the commas. Both are gone by the time a half is read, so whitespace still touching an `=` is admitted by nothing. This is the opposite of a `BWS`, which is whitespace a grammar prints in order to tolerate.\n\n**What this rule declines.** RFC 7838 §3 says that over HTTP/2 *\"servers SHOULD instead send an ALTSVC frame\"*, and the next sentence says *\"Alt-Svc header fields remain valid in responses delivered over HTTP/2\"*. The frame is not in a capture, HTTP/3 has no such frame at all and RFC 9114 §3.1.1 has an HTTP/3 server use this field, so the SHOULD is not reported. Nothing here reads *which* protocol a well-spelled `protocol-id` names — `alt_svc_protocol_registered` decodes it back into its ALPN protocol name and asks that against a configured list."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -968,7 +968,30 @@ impl Rule for AltSvcHeaderSyntax {
             // for this state: `clear` is the whole field value or it is nothing.
             // The sentence saying so is on the entry, with the recipient
             // behaviour that ranks it above everything else this rule reports.
-            if members.contains(&CLEAR) {
+            //
+            // What that state is made of is an alternative beside the keyword,
+            // and the keyword alone is not one. An origin's `clear` and an
+            // intermediary's on a second line join to `clear, clear`, which asks
+            // a recipient for what each line asked, and has no alternative in it
+            // to lose.
+            let holds_clear = members.contains(&CLEAR);
+            let beside_clear = |m: &&str| !m.is_empty() && *m != CLEAR;
+            if holds_clear && !members.iter().any(beside_clear) {
+                // The keyword is not a list, so a comma beside it writes an
+                // element of one anyway. A recipient that drops it reads `clear`.
+                // cite(RFC 9110 § 5.6.1.1): "In any production that uses the list construct, a sender MUST NOT generate empty list elements."
+                if members.iter().any(|m| m.is_empty()) {
+                    return vec![ctx.report_with(
+                        &LIST_MEMBER_EMPTY,
+                        format!(
+                            "Alt-Svc value '{}' holds an empty list element beside the keyword `clear`. The keyword is the whole field value, so the comma writes a list it is not part of; a recipient that drops the empty element reads `clear`",
+                            shown_in_finding(value)
+                        ),
+                    )];
+                }
+                return Vec::new();
+            }
+            if holds_clear {
                 return vec![ctx.report_with(
                     &ALT_SVC_CLEAR_CONFLICTING,
                     format!(
@@ -1437,6 +1460,28 @@ mod tests {
             "{}",
             v.message.as_str()
         );
+    }
+
+    /// The invalid reply is the keyword beside an alternative, and a keyword
+    /// written twice has none: what a recipient invalidates is what both
+    /// lines asked for. A comma beside it is the empty element it writes.
+    #[rstest]
+    #[case(&[("alt-svc", "clear"), ("alt-svc", "clear")], &[])]
+    #[case(&[("alt-svc", "clear, clear")], &[])]
+    #[case(&[("alt-svc", "clear,")], &["list_member_empty"])]
+    #[case(&[("alt-svc", "clear, , clear")], &["list_member_empty"])]
+    #[case(&[("alt-svc", "clear"), ("alt-svc", "h2=\":443\"")], &["alt_svc_clear_conflicting"])]
+    #[case(&[("alt-svc", "clear, clear, h2=\":443\"")], &["alt_svc_clear_conflicting"])]
+    #[case(&[("alt-svc", "clear, CLEAR")], &["alt_svc_clear_conflicting"])]
+    fn clear_is_in_conflict_only_beside_an_alt_value(
+        #[case] headers: &[(&str, &str)],
+        #[case] expected: &[&str],
+    ) {
+        let ids: Vec<_> = run_all(headers)
+            .iter()
+            .map(|v| v.violation.to_string())
+            .collect();
+        assert_eq!(ids, expected, "{headers:?}");
     }
 
     #[test]
