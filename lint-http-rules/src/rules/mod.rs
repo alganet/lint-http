@@ -1957,6 +1957,7 @@ enabled = "true"
 
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/rules");
         let mut wrong = Vec::new();
+        let mut exempted = std::collections::BTreeSet::new();
         for entry in std::fs::read_dir(&dir)? {
             let path = entry?.path();
             if path.extension().is_none_or(|e| e != "rs") {
@@ -1968,9 +1969,6 @@ enabled = "true"
             // same cut `a_per_site_rule_names_a_party_at_every_finding` makes.
             let body = src.split("\n#[cfg(test)]").next().unwrap_or(&src);
             if !body.contains("Single-finding body behind an Option") {
-                continue;
-            }
-            if ONE_SECTION_IS_THE_OTHERS_INPUT.contains(&stem) {
                 continue;
             }
             let mut per_callee: std::collections::BTreeMap<String, (bool, bool)> =
@@ -1991,10 +1989,26 @@ enabled = "true"
             }
             for (name, (request, response)) in per_callee {
                 if request && response {
-                    wrong.push(format!("{}: `{name}`", path.display()));
+                    if ONE_SECTION_IS_THE_OTHERS_INPUT.contains(&stem) {
+                        exempted.insert(stem.to_string());
+                    } else {
+                        wrong.push(format!("{}: `{name}`", path.display()));
+                    }
                 }
             }
         }
+        // An exemption the shape no longer needs is a hole in the gate: the rule
+        // it names could take the shape again and nothing would say so. Three
+        // names sat here for a shape none of them still had.
+        let stale: Vec<_> = ONE_SECTION_IS_THE_OTHERS_INPUT
+            .iter()
+            .filter(|stem| !exempted.contains(**stem))
+            .collect();
+        assert!(
+            stale.is_empty(),
+            "exempted from the section-reader shape but no longer showing it; take \
+             them off the list: {stale:?}"
+        );
         assert!(
             wrong.is_empty(),
             "a section reader applied once per section, inside a body that yields \
@@ -2005,26 +2019,14 @@ enabled = "true"
         Ok(())
     }
 
-    /// The three rules where one section is *input* to a judgement about the
-    /// other, so applying a reader to each is not this shape.
+    /// The rules where one section is *input* to a judgement about the other,
+    /// so applying a reader to each is not this shape.
     ///
-    /// **Measured, not assumed:** emptying this list fails the line above naming
-    /// these three files and no others.
-    ///
-    /// - `cookie_lifecycle` reads `set-cookie` off the responses in the
-    ///   *history*, not off this transaction's response section, and the `resp`
-    ///   those lines come from is a past exchange's.
-    /// - `range_and_content_range_consistent` reads the request's `Range` to
-    ///   know what the response's `Content-Range` was answering; the finding is
-    ///   about the response.
-    /// - `status_101_switching_protocols` reads both `Upgrade` field lines to
-    ///   compare them; the 101 is one negotiation and the finding is about the
-    ///   response that closed it.
-    const ONE_SECTION_IS_THE_OTHERS_INPUT: &[&str] = &[
-        "cookie_lifecycle",
-        "range_and_content_range_consistent",
-        "status_101_switching_protocols",
-    ];
+    /// **Measured, and held:** the test refuses a name here that no longer
+    /// shows the shape. `cookie_lifecycle`, `range_and_content_range_consistent`
+    /// and `status_101_switching_protocols` were listed for readings they no
+    /// longer make, and emptying the list failed nothing.
+    const ONE_SECTION_IS_THE_OTHERS_INPUT: &[&str] = &[];
 
     /// **A rule walking a list must be able to report every member.** The shape
     /// this pins at zero is a `for` over one of the list-member helpers whose
