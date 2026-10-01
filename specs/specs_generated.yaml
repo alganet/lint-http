@@ -6097,7 +6097,7 @@ sources:
     snippet: This document uses the Augmented BNF defined in [RFC5234] and updated by [RFC7405] along with the "#rule" extension defined in Section 7 of [RFC7230].
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 1002
+      line: 1025
   - label: alt_svc_header_syntax (2)
     section: § 2
     snippet: Note that for the purpose of this specification, an ALPN protocol name implicitly includes TLS in the suite of protocols it identifies, unless specified otherwise in its definition.
@@ -9513,7 +9513,9 @@ sources:
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
       line: 106
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 1003
+      line: 982
+    - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
+      line: 1026
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
       line: 245
     - file: lint-http-rules/src/rules/connection_header_tokens_valid.rs
