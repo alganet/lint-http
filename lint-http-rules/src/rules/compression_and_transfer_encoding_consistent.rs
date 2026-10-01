@@ -41,6 +41,18 @@ const RFC_9112_7_2: crate::rules::SpecRef = crate::rules::SpecRef {
     url: "https://www.rfc-editor.org/rfc/rfc9112.html#section-7.2",
     note: "The compression transfer codings, defined by the same algorithm as the content coding of the same name",
 };
+const RFC_9113_8_1: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "RFC 9113",
+    section: Some("8.1"),
+    url: "https://www.rfc-editor.org/rfc/rfc9113.html#section-8.1",
+    note: "HTTP/2 carries content in DATA frames, and chunked cannot be used in it; no_connection_specific_fields reports Transfer-Encoding there",
+};
+const RFC_9114_4_1: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "RFC 9114",
+    section: Some("4.1"),
+    url: "https://www.rfc-editor.org/rfc/rfc9114.html#section-4.1",
+    note: "HTTP/3 defines no transfer codings and the Transfer-Encoding field must not be used; no_connection_specific_fields reports it there",
+};
 const RFC_9110_10_1_4: crate::rules::SpecRef = crate::rules::SpecRef {
     spec: "RFC 9110",
     section: Some("10.1.4"),
@@ -59,7 +71,7 @@ impl RuleMeta for CompressionAndTransferEncodingConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Flags a message that names the same coding in both `Content-Encoding` and `Transfer-Encoding` — for example `Content-Encoding: gzip` alongside `Transfer-Encoding: gzip, chunked`. Both directions are checked, and the finding names the side it describes.\n\n**This is advisory, and no sentence forbids it.** The two fields address different layers, which both specifications say in mirrored sentences: RFC 9112 §6.1, \"Unlike Content-Encoding …, Transfer-Encoding is a property of the message, not of the representation\"; RFC 9110 §8.4, \"Unlike Transfer-Encoding …, the codings listed in Content-Encoding are a characteristic of the representation\". Naming a coding at both layers means the representation is compressed and then compressed *again* in transit. That is decodable, not malformed — RFC 9112 §7.3 guarantees a transfer coding and a content coding sharing a name are \"identical\" transformations, and RFC 9110 §8.4 contemplates a coding \"applied a second time\" outright, remarking only that it would take \"some bizarre reason\". The finding says the message is almost certainly not what its sender meant; it does not say the message breaks a rule.\n\n**What it does not do.** It makes no claim about the *body*: nothing here decodes anything or checks that the codings were really applied. `Content-Encoding` is taken at its word, which RFC 9110 §8.4 licenses — a sender that applied encodings \"MUST generate a Content-Encoding header field that lists the content codings in the order in which they were applied\".\n\n**Parsing.** The two fields are split by their own grammars: `content-coding` is a bare `token`, so every comma separates; `transfer-coding` carries parameters whose values may be quoted-strings, so that split respects quoting. Names are compared case-insensitively, as both specifications define them to be, and values are decoded from raw octets so that one bad byte cannot hide the names beside it."
+        "Flags a message that names the same coding in both `Content-Encoding` and `Transfer-Encoding` — for example `Content-Encoding: gzip` alongside `Transfer-Encoding: gzip, chunked`. Both directions are checked, and the finding names the side it describes.\n\n**This is advisory, and no sentence forbids it.** The two fields address different layers, which both specifications say in mirrored sentences: RFC 9112 §6.1, \"Unlike Content-Encoding …, Transfer-Encoding is a property of the message, not of the representation\"; RFC 9110 §8.4, \"Unlike Transfer-Encoding …, the codings listed in Content-Encoding are a characteristic of the representation\". Naming a coding at both layers means the representation is compressed and then compressed *again* in transit. That is decodable, not malformed — RFC 9112 §7.3 guarantees a transfer coding and a content coding sharing a name are \"identical\" transformations, and RFC 9110 §8.4 contemplates a coding \"applied a second time\" outright, remarking only that it would take \"some bizarre reason\". The finding says the message is almost certainly not what its sender meant; it does not say the message breaks a rule.\n\n**What it does not do.** It makes no claim about the *body*: nothing here decodes anything or checks that the codings were really applied. `Content-Encoding` is taken at its word, which RFC 9110 §8.4 licenses — a sender that applied encodings \"MUST generate a Content-Encoding header field that lists the content codings in the order in which they were applied\".\n\n**Parsing.** The two fields are split by their own grammars: `content-coding` is a bare `token`, so every comma separates; `transfer-coding` carries parameters whose values may be quoted-strings, so that split respects quoting. Names are compared case-insensitively, as both specifications define them to be, and values are decoded from raw octets so that one bad byte cannot hide the names beside it.\n\n**HTTP/1.x only.** Transfer codings are HTTP/1.1's. HTTP/2 carries content in DATA frames and forbids `Transfer-Encoding` (RFC 9113 §8.1, §8.2.2); HTTP/3 defines no transfer codings, and *\"the Transfer-Encoding header field MUST NOT be used\"* (RFC 9114 §4.1). `no_connection_specific_fields` reports the field on both, and a message there has no transit layer for a coding to be applied a second time across."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -70,6 +82,8 @@ impl RuleMeta for CompressionAndTransferEncodingConsistent {
             RFC_9112_7_2,
             RFC_9112_7_3,
             RFC_9110_10_1_4,
+            RFC_9113_8_1,
+            RFC_9114_4_1,
         ]
     }
 
@@ -143,10 +157,27 @@ impl Rule for CompressionAndTransferEncodingConsistent {
         // the line instead hid every *other* name on it.
         let decode = crate::helpers::headers::field_line_as_written;
 
+        // A coding applied in transit is HTTP/1.1's. HTTP/2 carries content in
+        // its own frames and forbids `Transfer-Encoding`; HTTP/3 defines no
+        // transfer codings at all. `no_connection_specific_fields` reports the
+        // field on both, and a message there has no transit layer for a coding
+        // to be applied twice across. Each message is asked against its own
+        // version: the client's leg and the origin's need not share one.
+        // cite(RFC 9113 § 8.1): "HTTP/2 uses DATA frames to carry message content. The chunked transfer encoding defined in Section 7.1 of [HTTP/1.1] cannot be used in HTTP/2; see Section 8.2.2."
+        // cite(RFC 9114 § 4.1): "Transfer codings (see Section 7 of [HTTP/1.1]) are not defined for HTTP/3; the Transfer-Encoding header field MUST NOT be used."
+        // The major digit decides which versions define transfer codings at all;
+        // `http_version` owns the production that reads it.
+        let has_transfer_codings =
+            |version: &str| !matches!(crate::http_version::major(version), Some(2 | 3));
+
         let check = |headers: &hyper::HeaderMap,
+                     version: &str,
                      side: &str,
                      party: crate::lint::Party|
          -> Option<Violation> {
+            if !has_transfer_codings(version) {
+                return None;
+            }
             // `content-coding` is a bare `token` with no parameters, so every comma
             // is a separator and there is no quoting to respect.
             // cite(RFC 9110 § 8.4): "Content-Encoding = #content-coding"
@@ -274,11 +305,17 @@ impl Rule for CompressionAndTransferEncodingConsistent {
         let mut out = Vec::new();
         out.extend(check(
             &tx.request.headers,
+            &tx.request.version,
             "request",
             crate::lint::Party::Client,
         ));
         if let Some(resp) = &tx.response {
-            out.extend(check(&resp.headers, "response", crate::lint::Party::Server));
+            out.extend(check(
+                &resp.headers,
+                &resp.version,
+                "response",
+                crate::lint::Party::Server,
+            ));
         }
 
         out
@@ -411,6 +448,45 @@ mod tests {
             &cfg,
         );
         assert!(v.is_none(), "{v:?}");
+    }
+
+    /// **A version with no transit layer has no coding applied twice across
+    /// it.** Over HTTP/2 and HTTP/3 the `Transfer-Encoding` is the defect, and
+    /// `no_connection_specific_fields` reports it. Each message is asked against
+    /// its own version.
+    #[rstest]
+    #[case("HTTP/1.1", "HTTP/1.1", true, true)]
+    #[case("HTTP/2.0", "HTTP/2.0", false, false)]
+    #[case("HTTP/3.0", "HTTP/3.0", false, false)]
+    #[case("HTTP/2.0", "HTTP/1.1", false, true)]
+    #[case("HTTP/1.1", "HTTP/3.0", true, false)]
+    fn the_overlap_is_asked_of_a_version_with_transfer_codings(
+        #[case] request_version: &str,
+        #[case] response_version: &str,
+        #[case] request_reported: bool,
+        #[case] response_reported: bool,
+    ) {
+        let rule = CompressionAndTransferEncodingConsistent;
+        let both = [
+            ("content-encoding", "gzip"),
+            ("transfer-encoding", "gzip, chunked"),
+        ];
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &both);
+        tx.request.version = request_version.into();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&both);
+        tx.response.as_mut().expect("a response").version = response_version.into();
+        let found = crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        );
+        let about = |side: &str| {
+            let named = format!("Transfer-Encoding of the {side};");
+            found.iter().any(|v| v.message.contains(&named))
+        };
+        assert_eq!(about("request"), request_reported, "{found:?}");
+        assert_eq!(about("response"), response_reported, "{found:?}");
     }
 
     #[test]

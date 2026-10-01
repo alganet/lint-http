@@ -84,7 +84,25 @@ impl TeHeaderValid {
     ///
     /// cite(RFC 9110 § 5.2): "When a field name is repeated within a section, its combined field value consists of the list of corresponding field line values within that section, concatenated in order, with each field line value separated by a comma."
     /// cite(RFC 9110 § 10.1.4): "The TE field value is a list of members, with each member (aside from "trailers") consisting of a transfer coding name token with an optional weight indicating the client's relative preference for that transfer coding (Section 12.4.2) and optional parameters for that transfer coding."
-    fn check_members(&self, value: &str, ctx: &crate::rules::RuleContext<'_>) -> Vec<Violation> {
+    ///
+    /// **On a version with no transfer codings only the list is read.** HTTP/2
+    /// lets the field hold nothing but `trailers`, and HTTP/3 defines no transfer
+    /// codings at all; `no_connection_specific_fields` reports every member other
+    /// than `trailers` on both. A member's weight or parameters there belong to a
+    /// coding the version does not let its sender offer, and a finding about how
+    /// to write them would be advice it cannot take -- `trailers;q=0.5` told to
+    /// move its weight to the transfer-coding alternative. An empty member is
+    /// the list's defect and no member's, and the version's entry, which reads
+    /// members, does not see it.
+    ///
+    /// cite(RFC 9113 § 8.2.2): "The only exception to this is the TE header field, which MAY be present in an HTTP/2 request; when it is, it MUST NOT contain any value other than "trailers"."
+    /// cite(RFC 9114 § 4.1): "Transfer codings (see Section 7 of [HTTP/1.1]) are not defined for HTTP/3; the Transfer-Encoding header field MUST NOT be used."
+    fn check_members(
+        &self,
+        value: &str,
+        has_transfer_codings: bool,
+        ctx: &crate::rules::RuleContext<'_>,
+    ) -> Vec<Violation> {
         // The field's list construct, expanded for a sender. The outer brackets are
         // why a `TE:` carrying nothing is not reported: `#t-codings` is not
         // `1#t-codings`, so a list of no members is a list this production generates.
@@ -129,6 +147,9 @@ impl TeHeaderValid {
                 // nothing to the list -- which is one sentence for every list-valued
                 // field, and the id every one of them reports under.
                 saw_an_empty_element = true;
+                continue;
+            }
+            if !has_transfer_codings {
                 continue;
             }
 
@@ -485,7 +506,7 @@ impl RuleMeta for TeHeaderValid {
     }
 
     fn description(&self) -> &'static str {
-        "Validates the `TE` request header field — the transfer codings a client is able to accept in a response, and whether it will keep a trailer section.\n\nThe field is `TE = [ t-codings *( OWS \",\" OWS t-codings ) ]` (RFC 9110 §A) and a member is `t-codings = \"trailers\" / ( transfer-coding [ weight ] )` (§10.1.4). `trailers` is a keyword occupying the whole of its alternative, so it takes neither a parameter nor a weight — the alternative that admits either is the other one. A coding may carry `transfer-parameter = token BWS \"=\" BWS ( token / quoted-string )` parameters and a `weight`, whose `q` is a `qvalue`: 0 or 1 with at most three digits after the point (§12.4.2), matched case-insensitively because RFC 9112 §7.3 says the pseudo-parameter's name is. Whitespace around a *parameter's* `=` is `BWS`, which the production admits for historical reasons only and which a sender MUST NOT generate (§5.6.3); around the *weight's* `=` it is not admitted at all, since `weight = OWS \";\" OWS \"q=\" qvalue` prints `q=` as one literal — the same three characters of whitespace, two productions, and only one of them has a sentence about bad whitespace to quote. A member may carry **one** weight: `[ weight ]` brackets a single construct, and a `q` is the rank rather than a `transfer-parameter` — RFC 9112 §7.3 calls it a pseudo-parameter and tells future transfer codings not to define one by that name — so `TE: gzip;q=0.5;q=0.8` states a preference twice and draws the duplicate-weight entry the four content-negotiation fields already use. No member may be empty (§5.6.1.1) — `TE: deflate,,gzip` is a list a sender must not generate — while an **empty field value** is a different thing and is not reported: `TE:` is a list of no members, and RFC 9112 §7.4 prints it as one of its three examples and says what it means (only `chunked` is acceptable).\n\n**The coding name itself is not measured here.** `transfer-coding` is a `token`, and `transfer_coding_registered` is the rule that reads the names `TE` and `Transfer-Encoding` carry: it reports a name that is not a token, a member naming no coding at all, an unrecognized name, and `chunked` in `TE` — which RFC 9112 §7.4 forbids outright, since a client cannot decline a coding that is always acceptable. This rule owns what follows the name.\n\nA sender of `TE` MUST also send a `TE` connection option within `Connection` (§10.1.4), which is what stops an intermediary from forwarding a field that applies to one hop. **That requirement is asked only of the versions of HTTP that have a `Connection` field.** HTTP/2 and HTTP/3 convey connection-specific metadata by other means, and an endpoint MUST NOT generate a message carrying the field at all (RFC 9113 §8.2.2, RFC 9114 §4.2) — so a request over those versions is not reported for omitting an option it is not allowed to send. What a `TE` value may hold there — `trailers` and nothing else — is those documents' requirement rather than this rule's; `no_connection_specific_fields` reports it for both of them.\n\nScope: this rule reads a request's header section, and a response's only to report that the field is there. Where the field appears on several lines in one section they are one value (§5.2), so an empty member written at a line boundary is an empty member. A value carrying an octet outside US-ASCII is measured rather than skipped: `obs-text` is an octet `field-content` admits and neither `token` nor `qvalue` does, so it is reported at the parameter that carried it instead of turning the whole field — and the connection-option requirement with it — into silence. Whether `TE` may appear in a **trailer** section is §6.5.1's question and `trailer_fields_valid`'s, which holds the table `TE` is listed in.\n\n**A response carrying `TE` is reported, and RFC 9110 states no prohibition.** §10.1 gathers the request context fields and §10.1.4 defines this one as describing the client's capabilities; no sentence gives a `TE` in a response a meaning, and none forbids one in so many words either. The finding says that and no more. **It is asked only of a response carried by HTTP/1.x.** Over HTTP/2 and HTTP/3 there is a MUST NOT — a response is not the request their exception is written for, so the field is connection-specific there and the message is malformed — and `no_connection_specific_fields` reports it on each with that version's own sentence, which is the stronger of the two readings. Reporting it here as well would be two findings for one field."
+        "Validates the `TE` request header field — the transfer codings a client is able to accept in a response, and whether it will keep a trailer section.\n\nThe field is `TE = [ t-codings *( OWS \",\" OWS t-codings ) ]` (RFC 9110 §A) and a member is `t-codings = \"trailers\" / ( transfer-coding [ weight ] )` (§10.1.4). `trailers` is a keyword occupying the whole of its alternative, so it takes neither a parameter nor a weight — the alternative that admits either is the other one. A coding may carry `transfer-parameter = token BWS \"=\" BWS ( token / quoted-string )` parameters and a `weight`, whose `q` is a `qvalue`: 0 or 1 with at most three digits after the point (§12.4.2), matched case-insensitively because RFC 9112 §7.3 says the pseudo-parameter's name is. Whitespace around a *parameter's* `=` is `BWS`, which the production admits for historical reasons only and which a sender MUST NOT generate (§5.6.3); around the *weight's* `=` it is not admitted at all, since `weight = OWS \";\" OWS \"q=\" qvalue` prints `q=` as one literal — the same three characters of whitespace, two productions, and only one of them has a sentence about bad whitespace to quote. A member may carry **one** weight: `[ weight ]` brackets a single construct, and a `q` is the rank rather than a `transfer-parameter` — RFC 9112 §7.3 calls it a pseudo-parameter and tells future transfer codings not to define one by that name — so `TE: gzip;q=0.5;q=0.8` states a preference twice and draws the duplicate-weight entry the four content-negotiation fields already use. No member may be empty (§5.6.1.1) — `TE: deflate,,gzip` is a list a sender must not generate — while an **empty field value** is a different thing and is not reported: `TE:` is a list of no members, and RFC 9112 §7.4 prints it as one of its three examples and says what it means (only `chunked` is acceptable).\n\n**The coding name itself is not measured here.** `transfer-coding` is a `token`, and `transfer_coding_registered` is the rule that reads the names `TE` and `Transfer-Encoding` carry: it reports a name that is not a token, a member naming no coding at all, an unrecognized name, and `chunked` in `TE` — which RFC 9112 §7.4 forbids outright, since a client cannot decline a coding that is always acceptable. This rule owns what follows the name.\n\nA sender of `TE` MUST also send a `TE` connection option within `Connection` (§10.1.4), which is what stops an intermediary from forwarding a field that applies to one hop. **That requirement is asked only of the versions of HTTP that have a `Connection` field.** HTTP/2 and HTTP/3 convey connection-specific metadata by other means, and an endpoint MUST NOT generate a message carrying the field at all (RFC 9113 §8.2.2, RFC 9114 §4.2) — so a request over those versions is not reported for omitting an option it is not allowed to send. What a `TE` value may hold there — `trailers` and nothing else — is those documents' requirement rather than this rule's; `no_connection_specific_fields` reports it for both of them. **So on those versions a member is not read, and the list is.** A weight or a parameter there hangs off a coding the version does not let the client offer, and a finding about how to write it would be advice the client cannot take; an empty member is the list's defect, which the version's entry does not read, and it is still reported.\n\nScope: this rule reads a request's header section, and a response's only to report that the field is there. Where the field appears on several lines in one section they are one value (§5.2), so an empty member written at a line boundary is an empty member. A value carrying an octet outside US-ASCII is measured rather than skipped: `obs-text` is an octet `field-content` admits and neither `token` nor `qvalue` does, so it is reported at the parameter that carried it instead of turning the whole field — and the connection-option requirement with it — into silence. Whether `TE` may appear in a **trailer** section is §6.5.1's question and `trailer_fields_valid`'s, which holds the table `TE` is listed in.\n\n**A response carrying `TE` is reported, and RFC 9110 states no prohibition.** §10.1 gathers the request context fields and §10.1.4 defines this one as describing the client's capabilities; no sentence gives a `TE` in a response a meaning, and none forbids one in so many words either. The finding says that and no more. **It is asked only of a response carried by HTTP/1.x.** Over HTTP/2 and HTTP/3 there is a MUST NOT — a response is not the request their exception is written for, so the field is connection-specific there and the message is malformed — and `no_connection_specific_fields` reports it on each with that version's own sentence, which is the stronger of the two readings. Reporting it here as well would be two findings for one field."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -641,7 +662,11 @@ impl Rule for TeHeaderValid {
                 return out;
             };
 
-            out.extend(self.check_members(&value, ctx));
+            // The major digit decides which versions define transfer codings at
+            // all; `http_version` owns the production that reads it.
+            let has_transfer_codings =
+                !matches!(crate::http_version::major(&tx.request.version), Some(2 | 3));
+            out.extend(self.check_members(&value, has_transfer_codings, ctx));
             out.extend(self.check_connection_option(tx, ctx));
             out
         };
@@ -727,6 +752,43 @@ mod tests {
             ids.contains(&"te_connection_option_missing"),
             "the connection option is asked even when a member was defective: {ids:?}"
         );
+    }
+
+    /// **On HTTP/2 and HTTP/3 a member is not read, and the list still is.**
+    /// Every member below but the empty one is a value other than `trailers`,
+    /// which `no_connection_specific_fields` reports on those versions; how its
+    /// weight or parameters are written is a coding the version does not let the
+    /// client offer. The empty member is the list's, and only this rule sees it.
+    #[rstest]
+    #[case("HTTP/1.1", &["transfer_coding_parameter_missing", "qvalue_malformed", "te_trailers_parameter_forbidden", "list_member_empty"])]
+    #[case("HTTP/2.0", &["list_member_empty"])]
+    #[case("HTTP/3.0", &["list_member_empty"])]
+    fn a_member_is_read_only_on_a_version_with_transfer_codings(
+        #[case] version: &str,
+        #[case] expected: &[&str],
+    ) {
+        let rule = TeHeaderValid;
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&["te_header_valid"]);
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.version = version.into();
+        tx.request.headers.insert(
+            "te",
+            HeaderValue::from_static("chunked;, gzip;q=x, trailers;a=1, , trailers"),
+        );
+        tx.request
+            .headers
+            .insert(hyper::header::CONNECTION, HeaderValue::from_static("te"));
+        let found = crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg,
+        );
+        let mut ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        ids.sort_unstable();
+        let mut expected = expected.to_vec();
+        expected.sort_unstable();
+        assert_eq!(ids, expected);
     }
 
     /// Every request fixture in this module is built here, from raw octets.

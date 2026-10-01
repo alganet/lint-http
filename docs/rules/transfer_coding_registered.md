@@ -24,6 +24,8 @@ Validate `Transfer-Encoding` and `TE` header values: transfer-coding names must 
 
 **An empty `Transfer-Encoding` list element is reported, and a field line holding no element at all is not.** §5.6.1.2 expands `#element` with every position bracketed and tells a recipient to ignore what that admits; §5.6.1.1 expands the same construct for a sender with nothing bracketed and forbids generating one. So `chunked,,gzip` is a comma the sender may not write, while a bare `Transfer-Encoding:` is the zero-element list `#transfer-coding` generates — and `TE:` is the spelling §7.4 gives a meaning of its own. `TE`'s empty *member* is silent here as well, because `te_header_valid` owns that field's syntax and reports the same comma.
 
+**HTTP/1.x only.** Transfer codings are HTTP/1.1's. HTTP/2 carries content in DATA frames and *"The chunked transfer encoding defined in Section 7.1 of [HTTP/1.1] cannot be used in HTTP/2"* (RFC 9113 §8.1); it forbids `Transfer-Encoding` and lets `TE` hold nothing but `trailers` (§8.2.2). HTTP/3 defines no transfer codings, and *"the Transfer-Encoding header field MUST NOT be used"* (RFC 9114 §4.1). `no_connection_specific_fields` reports the field, and every `TE` member other than `trailers`, on both; which coding a forbidden member names, and how it is spelt, is not a question the version leaves its sender. Each message is read against the version it travelled under.
+
 ## Violations
 
 - [list_member_empty](../violations/list_member_empty.md) — List holds an empty element
@@ -47,6 +49,10 @@ Validate `Transfer-Encoding` and `TE` header values: transfer-coding names must 
 - [IANA HTTP Parameters](https://www.iana.org/assignments/http-parameters/http-parameters.xhtml#transfer-coding): The registry this rule is named after and does not read: names are checked against the configured 'allowed' list instead
 - [RFC 9110 §5.6.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.2): Tokens — `token = 1*tchar`, and the fifteen punctuation marks besides the digits and letters that `tchar` admits
 - [RFC 9110 §5.6.1.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.1.1): The list construct — `1#element => element *( OWS "," OWS element )`, and the sender's MUST NOT against an empty element
+- [RFC 9113 §8.1](https://www.rfc-editor.org/rfc/rfc9113.html#section-8.1): HTTP/2 carries content in DATA frames, and chunked cannot be used in it
+- [RFC 9113 §8.2.2](https://www.rfc-editor.org/rfc/rfc9113.html#section-8.2.2): Connection-Specific Header Fields — HTTP/2's prohibition, and the one sentence of the two that closes the list of names
+- [RFC 9114 §4.1](https://www.rfc-editor.org/rfc/rfc9114.html#section-4.1): HTTP/3 defines no transfer codings and the Transfer-Encoding field must not be used
+- [RFC 9114 §4.2](https://www.rfc-editor.org/rfc/rfc9114.html#section-4.2): HTTP Fields — HTTP/3's prohibition, which enumerates nothing and defers to RFC 9110 §7.6.1
 
 ## Configuration
 

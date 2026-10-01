@@ -16,6 +16,8 @@ Flags a message that names the same coding in both `Content-Encoding` and `Trans
 
 **Parsing.** The two fields are split by their own grammars: `content-coding` is a bare `token`, so every comma separates; `transfer-coding` carries parameters whose values may be quoted-strings, so that split respects quoting. Names are compared case-insensitively, as both specifications define them to be, and values are decoded from raw octets so that one bad byte cannot hide the names beside it.
 
+**HTTP/1.x only.** Transfer codings are HTTP/1.1's. HTTP/2 carries content in DATA frames and forbids `Transfer-Encoding` (RFC 9113 §8.1, §8.2.2); HTTP/3 defines no transfer codings, and *"the Transfer-Encoding header field MUST NOT be used"* (RFC 9114 §4.1). `no_connection_specific_fields` reports the field on both, and a message there has no transit layer for a coding to be applied a second time across.
+
 ## Violations
 
 - [transfer_encoding_coding_redundant](../violations/transfer_encoding_coding_redundant.md) — A coding is applied in transit that the representation already carries
@@ -28,6 +30,8 @@ Flags a message that names the same coding in both `Content-Encoding` and `Trans
 - [RFC 9112 §7.2](https://www.rfc-editor.org/rfc/rfc9112.html#section-7.2): The compression transfer codings, defined by the same algorithm as the content coding of the same name
 - [RFC 9112 §7.3](https://www.rfc-editor.org/rfc/rfc9112.html#section-7.3): Transfer and content coding names may only overlap where the transformation is identical — so a shared name is unambiguous, and coding twice is coherent rather than malformed
 - [RFC 9110 §10.1.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.1.4): The `transfer-coding` grammar, including the quoted-string a parameter may carry — why that field's split is quote-aware
+- [RFC 9113 §8.1](https://www.rfc-editor.org/rfc/rfc9113.html#section-8.1): HTTP/2 carries content in DATA frames, and chunked cannot be used in it; no_connection_specific_fields reports Transfer-Encoding there
+- [RFC 9114 §4.1](https://www.rfc-editor.org/rfc/rfc9114.html#section-4.1): HTTP/3 defines no transfer codings and the Transfer-Encoding field must not be used; no_connection_specific_fields reports it there
 
 ## Configuration
 
