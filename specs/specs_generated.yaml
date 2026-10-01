@@ -1344,25 +1344,25 @@ sources:
     snippet: 'S ::= (#x20 | #x9 | #xD | #xA)+'
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 345
+      line: 354
   - label: problem_details_content_type (2)
     section: § 2.8
     snippet: Misc ::= Comment | PI | S
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 372
+      line: 381
   - label: problem_details_content_type (3)
     section: § 2.8
     snippet: prolog ::= XMLDecl? Misc* (doctypedecl Misc*)?
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 318
+      line: 327
   - label: problem_details_content_type (4)
     section: § 3.1
     snippet: Attribute ::= Name Eq AttValue
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 404
+      line: 413
 - label: Namespaces in XML
   url: https://www.w3.org/TR/xml-names/
   type: text/html
@@ -1372,19 +1372,19 @@ sources:
     snippet: PrefixedAttName ::= 'xmlns:' NCName
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 405
+      line: 414
   - label: problem_details_content_type (2)
     section: § 6.2
     snippet: If there is a default namespace declaration in scope, the expanded name corresponding to an unprefixed element name has the URI of the default namespace as its namespace name.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 326
+      line: 335
   - label: problem_details_content_type (3)
     section: § 6.2
     snippet: The attribute value in a default namespace declaration MAY be empty. This has the same effect, within the scope of the declaration, of there being no default namespace.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 334
+      line: 343
 - label: SOAP 1.1
   url: https://www.w3.org/TR/2000/NOTE-SOAP-20000508/
   type: text/html
@@ -1394,25 +1394,25 @@ sources:
     snippet: The Envelope is the top element of the XML document representing the message.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 298
+      line: 307
   - label: problem_details_content_type (2)
     section: § 4.1.2
     snippet: A SOAP message MUST have an Envelope element associated with the "http://schemas.xmlsoap.org/soap/envelope/" namespace.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 274
+      line: 283
   - label: problem_details_content_type (3)
     section: § 6
     snippet: HTTP applications MUST use the media type "text/xml" according to RFC 2376 [3] when including SOAP entity bodies in HTTP messages.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 273
+      line: 282
   - label: problem_details_content_type (4)
     section: § 6.2
     snippet: In case of a SOAP error while processing the request, the SOAP HTTP server MUST issue an HTTP 500 "Internal Server Error" response and include a SOAP message in the response containing a SOAP Fault element (see section 4.4) indicating the SOAP processing error.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 272
+      line: 281
 - label: Referrer Policy
   url: https://www.w3.org/TR/referrer-policy/
   type: text/html
@@ -2045,13 +2045,13 @@ sources:
     snippet: OData services MUST include the OData-Version header on a response to specify the version of the protocol used to generate the response payload.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 241
+      line: 242
   - label: problem_details_content_type (2)
     section: § 9.4
     snippet: The representation of an error response body is format-specific.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 242
+      line: 243
 - label: OData JSON Format
   url: https://docs.oasis-open.org/odata/odata-json-format/v4.01/odata-json-format-v4.01.html
   type: text/html
@@ -2061,13 +2061,13 @@ sources:
     snippet: The error response MUST be a single JSON object.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 243
+      line: 244
   - label: problem_details_content_type (2)
     section: § 21.1
     snippet: This object MUST have a single name/value pair named error.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 244
+      line: 245
 - label: JSON-RPC 2.0
   url: https://www.jsonrpc.org/specification
   type: text/html
@@ -2077,25 +2077,25 @@ sources:
     snippet: A String specifying the version of the JSON-RPC protocol. MUST be exactly "2.0".
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 283
+      line: 292
   - label: problem_details_content_type (2)
     section: § 5
     snippet: This member is REQUIRED on error.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 284
+      line: 293
   - label: problem_details_content_type (3)
     section: § 5
     snippet: When a rpc call is made, the Server MUST reply with a Response, except for in the case of Notifications.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 282
+      line: 291
   - label: problem_details_content_type (4)
     section: § 6
     snippet: The Server should respond with an Array containing the corresponding Response objects, after all of the batch Request objects have been processed.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 285
+      line: 294
 - label: RFC 1035
   url: https://www.rfc-editor.org/rfc/rfc1035.html
   fragments:
@@ -3092,25 +3092,25 @@ sources:
     snippet: All elements defined here are in the "DAV:" namespace.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 270
+      line: 279
   - label: problem_details_content_type (2)
     section: § 16
     snippet: A server supporting this specification SHOULD use the XML error whenever a precondition or postcondition defined in this document is violated.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 268
+      line: 277
   - label: problem_details_content_type (3)
     section: § 16
     snippet: In all other error responses where this specification's 'error' body is used, the precondition/postcondition XML element MUST be returned as the child of a top-level 'error' element in the response body, unless otherwise negotiated by the request, along with an appropriate response status.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 269
+      line: 278
   - label: problem_details_content_type (4)
     section: § 8.2
     snippet: When XML is used for a request or response body, the Content-Type type SHOULD be application/xml.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 271
+      line: 280
 - label: RFC 5234
   url: https://www.rfc-editor.org/rfc/rfc5234.html
   fragments:
@@ -4950,29 +4950,47 @@ sources:
     - file: lint-http-rules/src/violations/oauth2.rs
       line: 210
   - label: lint-http-rules/src/helpers/access_token.rs
+    section: § 4.1.3
+    snippet: 'The client makes a request to the token endpoint by sending the following parameters using the "application/x-www-form-urlencoded" format per Appendix B with a character encoding of UTF-8 in the HTTP request entity-body:'
+    cited_by:
+    - file: lint-http-rules/src/helpers/access_token.rs
+      line: 66
+  - label: lint-http-rules/src/helpers/access_token.rs (2)
     section: § 5.1
     snippet: Parameter names and string values are included as JSON strings.
     cited_by:
     - file: lint-http-rules/src/helpers/access_token.rs
       line: 35
-  - label: lint-http-rules/src/helpers/access_token.rs (2)
+  - label: lint-http-rules/src/helpers/access_token.rs (3)
     section: § 5.1
     snippet: The parameters are serialized into a JavaScript Object Notation (JSON) structure by adding each parameter at the highest structure level.
     cited_by:
     - file: lint-http-rules/src/helpers/access_token.rs
       line: 32
-  - label: lint-http-rules/src/helpers/access_token.rs (3)
+  - label: lint-http-rules/src/helpers/access_token.rs (4)
     section: § 5.1
     snippet: access_token REQUIRED.
     cited_by:
     - file: lint-http-rules/src/helpers/access_token.rs
       line: 33
-  - label: lint-http-rules/src/helpers/access_token.rs (4)
+  - label: lint-http-rules/src/helpers/access_token.rs (5)
     section: § 5.1
     snippet: token_type REQUIRED.
     cited_by:
     - file: lint-http-rules/src/helpers/access_token.rs
       line: 34
+  - label: lint-http-rules/src/helpers/access_token.rs (6)
+    section: § 5.2
+    snippet: 'The authorization server responds with an HTTP 400 (Bad Request) status code (unless specified otherwise) and includes the following parameters with the response:'
+    cited_by:
+    - file: lint-http-rules/src/helpers/access_token.rs
+      line: 67
+  - label: lint-http-rules/src/helpers/access_token.rs (7)
+    section: § 5.2
+    snippet: The parameters are included in the entity-body of the HTTP response using the "application/json" media type as defined by [RFC4627].
+    cited_by:
+    - file: lint-http-rules/src/helpers/access_token.rs
+      line: 68
   - label: oauth2_code_flow
     section: § 10.12
     snippet: The client MUST implement CSRF protection for its redirection URI.
