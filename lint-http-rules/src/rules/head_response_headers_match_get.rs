@@ -34,6 +34,16 @@ static DECLARED: &[&ViolationDef] = &[
 // cite(RFC 9110 § 9.3.2): "However, a server MAY omit header fields for which a value is determined only while generating the content."
 // cite(RFC 9110 § 9.3.2): "Such a response to GET might contain Content-Length and Vary fields, for example, that are not generated within a HEAD response."
 ///
+/// **`ETag` is the third**, named one section over. § 8.8.1 makes a hash of
+/// the representation data a sufficient entity tag "if the data is available
+/// prior to the response header fields being sent", which for a HEAD that
+/// generates no content it is not, so a server computing its tag that way
+/// determines it only while generating the content. Django's conditional-GET
+/// middleware skips HEAD for that reason. The tag's *value*, where both
+/// responses carry one, is still read: a different one says the representation
+/// changed and ends the comparison (`selected_representation_changed`).
+// cite(RFC 9110 § 8.8.1): "A collision-resistant hash function applied to the representation data is also sufficient if the data is available prior to the response header fields being sent and the digest does not need to be recalculated every time a validation request is received."
+///
 /// The permission runs in both directions here, which the MAY on its own does
 /// not say: it excuses the HEAD response for omitting a field, not for carrying
 /// one the GET lacked. The other direction is licensed by what the comparison
@@ -41,7 +51,7 @@ static DECLARED: &[&ViolationDef] = &[
 /// one § 9.3.2 names, so a field present only on the HEAD is as easily the
 /// earlier GET having exercised this same MAY.
 fn presence_difference_is_permitted(name: &str) -> bool {
-    matches!(name, "vary")
+    matches!(name, "vary" | "etag")
 }
 
 /// Whether the two responses' validator fields say the selected representation
@@ -339,7 +349,7 @@ headers = ["etag", "content-type", "content-length"]
     }
 
     fn description(&self) -> &'static str {
-        "Ensure responses to `HEAD` carry the header fields the server would have sent for a `GET` on the same resource. RFC 9110 §9.3.2 asks this with a SHOULD, and the configured `headers` array names the fields to compare; `Content-Length` is the exception, governed by §8.6's MUST NOT unless its value equals the octet count a `GET` would have delivered.\n\n**The comparison is evidence, not the sentence.** §9.3.2 is about the response the server *would have sent* for a `GET` at that moment, and what this rule has is the `GET`s it observed earlier. It reads all of them, and a `GET` counts only where it describes the same thing the `HEAD` does — the same status code, no `ETag` or `Last-Modified` that moved, and a request that selects the same representation under the response's `Vary` (RFC 9111 §4.1) — and then, field by field, only where every `GET` that counts gives the same answer. Two `GET`s that already disagree about a length are a resource that is not holding still, and a `HEAD` matching either of them or neither shows nothing about the server, so that field is not reported. What the rule cannot see is a representation that changed with no validator to show it and no second `GET` to disagree. For the fields §9.3.2 governs, that assumption stands behind every finding. For `Content-Length` it is not assumed but reported: where neither response carries an `ETag` or a `Last-Modified`, a misstated length and a resource that changed are the same observation, and the difference is named as undetermined rather than as §8.6's MUST NOT. The one difference that needs no stable representation is a `HEAD` declaring zero octets for a resource a `GET` was seen to deliver content for, which stays §8.6's whatever the resource became. Where the `GET`'s own reading did not reach the end of its body, the octets it was counted for measure the reading and not the representation, and the `Content-Length` comparison declines rather than convict the later `HEAD` of an earlier client's disconnect.\n\n**The exceptions are an open class.** §9.3.2 permits a server to omit any header field whose value is determined only while generating the content, and no field announces its membership — so the rule can only excuse the ones a specification names: `Content-Length` (§8.6), `Vary` (§9.3.2's own example) and `Transfer-Encoding` (RFC 9112 §6.1, which also makes its value incomparable). A field outside that set which the server legitimately omitted is still reported; configure `headers` accordingly."
+        "Ensure responses to `HEAD` carry the header fields the server would have sent for a `GET` on the same resource. RFC 9110 §9.3.2 asks this with a SHOULD, and the configured `headers` array names the fields to compare; `Content-Length` is the exception, governed by §8.6's MUST NOT unless its value equals the octet count a `GET` would have delivered.\n\n**The comparison is evidence, not the sentence.** §9.3.2 is about the response the server *would have sent* for a `GET` at that moment, and what this rule has is the `GET`s it observed earlier. It reads all of them, and a `GET` counts only where it describes the same thing the `HEAD` does — the same status code, no `ETag` or `Last-Modified` that moved, and a request that selects the same representation under the response's `Vary` (RFC 9111 §4.1) — and then, field by field, only where every `GET` that counts gives the same answer. Two `GET`s that already disagree about a length are a resource that is not holding still, and a `HEAD` matching either of them or neither shows nothing about the server, so that field is not reported. What the rule cannot see is a representation that changed with no validator to show it and no second `GET` to disagree. For the fields §9.3.2 governs, that assumption stands behind every finding. For `Content-Length` it is not assumed but reported: where neither response carries an `ETag` or a `Last-Modified`, a misstated length and a resource that changed are the same observation, and the difference is named as undetermined rather than as §8.6's MUST NOT. The one difference that needs no stable representation is a `HEAD` declaring zero octets for a resource a `GET` was seen to deliver content for, which stays §8.6's whatever the resource became. Where the `GET`'s own reading did not reach the end of its body, the octets it was counted for measure the reading and not the representation, and the `Content-Length` comparison declines rather than convict the later `HEAD` of an earlier client's disconnect.\n\n**The exceptions are an open class.** §9.3.2 permits a server to omit any header field whose value is determined only while generating the content, and no field announces its membership — so the rule can only excuse the ones a specification names: `Content-Length` (§8.6), `Vary` (§9.3.2's own example), `ETag` (§8.8.1 names a hash of the representation data as a tag a server has only once the data is available, and a HEAD generates none; a tag present on both and different still says the representation changed) and `Transfer-Encoding` (RFC 9112 §6.1, which also makes its value incomparable). A field outside that set which the server legitimately omitted is still reported; configure `headers` accordingly."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -386,6 +396,11 @@ headers = ["etag", "content-type", "content-length"]
             },
             Example {
                 compliance: Compliance::Compliant,
+                label: Some("(an entity tag computed from the content is left out of the HEAD, which generates none)"),
+                snippet: "GET /resource HTTP/1.1\nHost: example.com\n\nHTTP/1.1 200 OK\nETag: \"1a2b3c\"\nContent-Type: text/plain\n\nHEAD /resource HTTP/1.1\nHost: example.com\n\nHTTP/1.1 200 OK\nContent-Type: text/plain",
+            },
+            Example {
+                compliance: Compliance::Compliant,
                 label: Some("(a PUT replaced the representation between the GET and the HEAD)"),
                 snippet: "GET /resource HTTP/1.1\nHost: example.com\n\nHTTP/1.1 200 OK\nContent-Type: text/plain\nContent-Length: 42\n\nPUT /resource HTTP/1.1\nHost: example.com\nContent-Type: text/html\nContent-Length: 57\n\nHTTP/1.1 204 No Content\n\nHEAD /resource HTTP/1.1\nHost: example.com\n\nHTTP/1.1 200 OK\nContent-Type: text/html\nContent-Length: 57",
             },
@@ -406,7 +421,7 @@ headers = ["etag", "content-type", "content-length"]
             Example {
                 compliance: Compliance::NonCompliant,
                 label: Some("(the HEAD omits a field the GET sent)"),
-                snippet: "GET /resource HTTP/1.1\nHost: example.com\n\nHTTP/1.1 200 OK\nETag: \"v2\"\nContent-Type: text/plain\n\nHEAD /resource HTTP/1.1\nHost: example.com\n\nHTTP/1.1 200 OK\nContent-Type: text/plain",
+                snippet: "GET /resource HTTP/1.1\nHost: example.com\n\nHTTP/1.1 200 OK\nETag: \"v2\"\nContent-Type: text/plain\n\nHEAD /resource HTTP/1.1\nHost: example.com\n\nHTTP/1.1 200 OK\nETag: \"v2\"",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -915,7 +930,7 @@ mod tests {
     #[test]
     fn missing_header_on_head_reports_violation() {
         let rule = HeadResponseHeadersMatchGet;
-        let prev = make_prev_with_headers(&[("etag", "\"v1\"")]);
+        let prev = make_prev_with_headers(&[("content-language", "en")]);
         let mut head = make_head_with_headers(&[]);
         head.request.uri = prev.request.uri.clone();
 
@@ -923,7 +938,7 @@ mod tests {
             &rule,
             &head,
             &crate::transaction_history::TransactionHistory::from_transactions(vec![prev]),
-            &make_cfg_with_headers(vec!["etag"]),
+            &make_cfg_with_headers(vec!["content-language"]),
         );
         // Two answers about one resource that do not agree.
         let found = v.clone().expect("a finding");
@@ -1063,7 +1078,7 @@ mod tests {
     // transaction is the first HEAD, and the GET is still the evidence.
     #[test]
     fn the_most_recent_get_is_found_past_an_intervening_head() {
-        let get = make_prev_with_headers(&[("etag", "\"v1\"")]);
+        let get = make_prev_with_headers(&[("content-language", "en")]);
         let mut earlier_head = make_head_with_headers(&[]);
         earlier_head.request.uri = get.request.uri.clone();
         let mut head = make_head_with_headers(&[]);
@@ -1077,7 +1092,7 @@ mod tests {
                 earlier_head,
                 get,
             ]),
-            &make_cfg_with_headers(vec!["etag"]),
+            &make_cfg_with_headers(vec!["content-language"]),
         );
         assert!(v.is_some());
     }
@@ -1249,10 +1264,32 @@ mod tests {
     fn non_utf8_header_value_counts_as_presence() {
         // A value `to_str` refuses is still a field the GET sent, and the HEAD
         // omitting it is the finding.
-        let prev = with_raw_header(&make_prev_with_headers(&[]), "etag", &[0xff]);
+        let prev = with_raw_header(&make_prev_with_headers(&[]), "content-language", &[0xff]);
         let head = make_head_with_headers(&[]);
 
-        assert!(check(&prev, &head, vec!["etag"]).is_some());
+        assert!(check(&prev, &head, vec!["content-language"]).is_some());
+    }
+
+    /// § 8.8.1 names a hash of the representation data as an entity tag the
+    /// server has only once the data is available, and a HEAD generates none;
+    /// § 9.3.2 lets such a field be omitted. A different tag on both is the
+    /// representation changing, read elsewhere; a dropped `Content-Type` is
+    /// still the finding.
+    #[test]
+    fn an_entity_tag_the_head_omits_is_not_a_difference() {
+        let prev =
+            make_prev_with_headers(&[("etag", "\"1a2b3c\""), ("content-type", "text/plain")]);
+        let head = make_head_with_headers(&[("content-type", "text/plain")]);
+        assert!(check(&prev, &head, vec!["etag", "content-type"]).is_none());
+
+        let head = make_head_with_headers(&[("etag", "\"1a2b3c\"")]);
+        let found =
+            check(&prev, &head, vec!["etag", "content-type"]).expect("Content-Type dropped");
+        assert!(
+            found.message.contains("'content-type'"),
+            "{}",
+            found.message
+        );
     }
 
     #[test]
