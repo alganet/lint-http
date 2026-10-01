@@ -26,11 +26,23 @@ pub struct TransferEncodingChunkedFinal;
 /// § 6.1, each named so a finding site can cite the one it enforces.
 /// `specifications()` below is built from exactly these, so the docs and the
 /// citations cannot name different text.
-const RFC_9112_9_6: crate::rules::SpecRef = crate::rules::SpecRef {
+const RFC_9112_6_3: crate::rules::SpecRef = crate::rules::SpecRef {
     spec: "RFC 9112",
-    section: Some("9.6"),
-    url: "https://www.rfc-editor.org/rfc/rfc9112.html#section-9.6",
-    note: "The 'close' connection option — how a response announces the alternative §6.1 gives it. §9.6 makes announcing a SHOULD, which bounds what this rule can conclude",
+    section: Some("6.3"),
+    url: "https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3",
+    note: "Message Body Length — a response whose last coding is not chunked is read until the server closes, which is the alternative §6.1 gives a response; and the responses that have no body at all",
+};
+const RFC_9113_8_1: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "RFC 9113",
+    section: Some("8.1"),
+    url: "https://www.rfc-editor.org/rfc/rfc9113.html#section-8.1",
+    note: "HTTP/2 carries content in DATA frames, and chunked cannot be used in it; no_connection_specific_fields reports the field there",
+};
+const RFC_9114_4_1: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "RFC 9114",
+    section: Some("4.1"),
+    url: "https://www.rfc-editor.org/rfc/rfc9114.html#section-4.1",
+    note: "HTTP/3 defines no transfer codings and the field must not be used; no_connection_specific_fields reports it there",
 };
 const RFC_9112_7_1: crate::rules::SpecRef = crate::rules::SpecRef {
     spec: "RFC 9112",
@@ -60,11 +72,18 @@ impl RuleMeta for TransferEncodingChunkedFinal {
     }
 
     fn description(&self) -> &'static str {
-        "Enforces RFC 9112 §6.1's requirements on the sequence of transfer codings: `chunked` may be applied at most once, and when any other coding is applied `chunked` must come last. Codings are read in wire order across every `Transfer-Encoding` field line.\n\n**Three findings, three sentences.**\n\n- *\"A sender MUST NOT apply the chunked transfer coding more than once to a message body (i.e., chunking an already chunked message is not allowed).\"* — `chunked, chunked` is reported as duplication, not as a position problem.\n- *\"If any transfer coding other than chunked is applied to a request's content, the sender MUST apply chunked as the final transfer coding to ensure that the message is properly framed.\"* — this is unconditional, so a request reading `Transfer-Encoding: gzip` is reported: it applies a coding and never frames the result.\n- *\"If any transfer coding other than chunked is applied to a response's content, the sender MUST either apply chunked as the final transfer coding or terminate the message by closing the connection.\"* — a **response** therefore has a second way to comply.\n\n**The response exemption, and what it rests on.** A transaction records no connection teardown, so the second alternative is read from `Connection: close`. RFC 9112 §9.6 makes announcing a close a **SHOULD**, not a MUST — so a response that closes silently is still reported here, and that is a known false positive rather than an oversight. It is also, in that state, disregarding §9.6. Narrowing further would mean giving up the response side entirely.\n\n**A response with no body is not judged.** §6.1 permits `Transfer-Encoding` on a response to `HEAD` and on a `304 (Not Modified)`, \"neither of which includes a message body\", where it indicates what the origin *would have* applied to an unconditional `GET`. All three requirements above speak of a coding applied to content, so none of them engage. The *request's* own field is judged as usual, whatever its method.\n\n**§7.1 does not say `chunked` must be last.** It defines the chunked coding — its grammar, its role in framing, and (at the end) that it takes no parameters. This rule's specifications used to cite §7.1 for the ordering requirement, which lives in §6.1.\n\n**Parsing.** Members are split on commas outside quoted-strings, the coding *name* is taken from in front of any parameters (so `chunked;ext=1` is still `chunked`), names are folded case-insensitively per §7, and values are decoded from raw octets — dropping a field line here would not merely lose a finding, it would silently reorder the sequence being judged. A value whose quoting never closes is declined, because its members cannot be delimited; `transfer_coding_registered` is the rule that reports it."
+        "Enforces RFC 9112 §6.1's requirements on the sequence of transfer codings: `chunked` may be applied at most once, and when any other coding is applied to a request `chunked` must come last. Codings are read in wire order across every `Transfer-Encoding` field line.\n\n**Three sentences, and a response can fail only the first.**\n\n- *\"A sender MUST NOT apply the chunked transfer coding more than once to a message body (i.e., chunking an already chunked message is not allowed).\"* — `chunked, chunked` is reported as duplication, not as a position problem, in either message.\n- *\"If any transfer coding other than chunked is applied to a request's content, the sender MUST apply chunked as the final transfer coding to ensure that the message is properly framed.\"* — this is unconditional, so a request reading `Transfer-Encoding: gzip` is reported (it applies a coding and never frames the result), and so is one reading `chunked, gzip`.\n- *\"If any transfer coding other than chunked is applied to a response's content, the sender MUST either apply chunked as the final transfer coding or terminate the message by closing the connection.\"* — a **response** has a second way to comply.\n\n**Why a response is never reported under the third.** §6.3 says how a response whose last coding is not `chunked` is framed: *\"the message body length is determined by reading the connection until it is closed by the server.\"* That is the alternative the sentence offers, met by the framing itself, whether or not a `Connection: close` announced it — §9.6 makes announcing a close a SHOULD, and an unannounced close is still a close. The rule used to read the alternative from that announcement, and reported `Transfer-Encoding: chunked, gzip` at `error` on every response that did not make it.\n\n**A response with no body is not judged.** §6.1 permits `Transfer-Encoding` on a response to `HEAD` and on a `304 (Not Modified)`, \"neither of which includes a message body\", where it indicates what the origin *would have* applied to an unconditional `GET`. §6.3 names the rest: a `1xx` or `204` ends at its header section, and a `2xx` to `CONNECT` is followed by the tunnel. The field is forbidden in those three, and `status_transfer_encoding_forbidden` and `method_connect_framing_forbidden` report it there; a coding sequence in one frames nothing for this rule to judge. The *request's* own field is judged as usual, whatever its method.\n\n**HTTP/1.x only.** §6.1 is HTTP/1.1's. HTTP/2 carries content in DATA frames, and *\"The chunked transfer encoding defined in Section 7.1 of [HTTP/1.1] cannot be used in HTTP/2\"* (RFC 9113 §8.1); HTTP/3 defines no transfer codings, and *\"the Transfer-Encoding header field MUST NOT be used\"* (RFC 9114 §4.1). `no_connection_specific_fields` reports the field on both, and telling its sender to apply `chunked` last would be advice the version forbids.\n\n**§7.1 does not say `chunked` must be last.** It defines the chunked coding — its grammar, its role in framing, and (at the end) that it takes no parameters. This rule's specifications used to cite §7.1 for the ordering requirement, which lives in §6.1.\n\n**Parsing.** Members are split on commas outside quoted-strings, the coding *name* is taken from in front of any parameters (so `chunked;ext=1` is still `chunked`), names are folded case-insensitively per §7, and values are decoded from raw octets — dropping a field line here would not merely lose a finding, it would silently reorder the sequence being judged. A value whose quoting never closes is declined, because its members cannot be delimited; `transfer_coding_registered` is the rule that reports it."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[RFC_9112_6_1, RFC_9112_9_6, RFC_9112_7_1, RFC_9110_10_1_4]
+        &[
+            RFC_9112_6_1,
+            RFC_9112_6_3,
+            RFC_9112_7_1,
+            RFC_9110_10_1_4,
+            RFC_9113_8_1,
+            RFC_9114_4_1,
+        ]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -96,6 +115,11 @@ impl RuleMeta for TransferEncodingChunkedFinal {
                 compliance: Compliance::Compliant,
                 label: Some("(response closes the connection instead of chunking)"),
                 snippet: "HTTP/1.1 200 OK\nTransfer-Encoding: gzip\nConnection: close\n",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("(a response whose last coding is not chunked ends when the server closes, announced or not)"),
+                snippet: "HTTP/1.1 200 OK\nTransfer-Encoding: chunked, gzip\n",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -180,20 +204,18 @@ impl Rule for TransferEncodingChunkedFinal {
             Some(codings)
         };
 
-        // Whether the message announces that the connection ends with it.
-        // cite(RFC 9110 § 7.6.1): "Connection        = #connection-option connection-option = token"
-        // cite(RFC 9112 § 9.6): "The "close" connection option is defined as a signal that the sender will close this connection after completion of the response."
-        let announces_close = |headers: &hyper::HeaderMap| -> bool {
-            headers.get_all("connection").iter().any(|hv| {
-                let val = crate::helpers::headers::field_line_as_written(hv);
-                // Bound rather than returned directly: the iterator borrows
-                // `val`, and as a tail expression it outlives it. Not a style
-                // choice -- inlining it does not compile.
-                let found = crate::helpers::list::list_members(&val)
-                    .any(|opt| opt.eq_ignore_ascii_case("close"));
-                found
-            })
-        };
+        // § 6.1 is HTTP/1.1's, and so is each of its three sentences. HTTP/2 and
+        // HTTP/3 carry content in their own frames and do not have the field: a
+        // sender there is told not to write it at all, and
+        // `no_connection_specific_fields` reports it on both. Telling that sender
+        // to apply `chunked` last would be advice the version forbids, and a
+        // second finding about one field.
+        // cite(RFC 9113 § 8.1): "HTTP/2 uses DATA frames to carry message content. The chunked transfer encoding defined in Section 7.1 of [HTTP/1.1] cannot be used in HTTP/2; see Section 8.2.2."
+        // cite(RFC 9114 § 4.1): "Transfer codings (see Section 7 of [HTTP/1.1]) are not defined for HTTP/3; the Transfer-Encoding header field MUST NOT be used."
+        // The major digit decides which versions define transfer codings at all;
+        // `http_version` owns the production that reads it.
+        let has_transfer_codings =
+            |version: &str| !matches!(crate::http_version::major(version), Some(2 | 3));
 
         let check = |headers: &hyper::HeaderMap, is_request: bool| -> Option<Violation> {
             // Which half this reading is of, which for a field naming what its
@@ -216,9 +238,9 @@ impl Rule for TransferEncodingChunkedFinal {
             // coding" about a value whose final coding is chunked. The right
             // answer for the wrong reason, and unreadable to anyone trying to
             // fix it. Counted here, ahead of the position check, so the more
-            // specific defect wins -- and ahead of the response's close
-            // exemption, because this sentence offers no alternative. Nothing
-            // in § 6.1 lets a closed connection excuse chunking twice.
+            // specific defect wins -- and ahead of the response's return below,
+            // because this sentence offers no alternative: however a response is
+            // framed, a body chunked twice was chunked twice.
             let chunked_count = codings.iter().filter(|c| *c == "chunked").count();
             if chunked_count > 1 {
                 return Some(ctx.by(party).report_with(
@@ -231,35 +253,29 @@ impl Rule for TransferEncodingChunkedFinal {
                 ));
             }
 
-            // § 6.1 gives a response two ways to satisfy the same requirement,
-            // and the rule knew only one of them — the sentence is quoted on
-            // `transfer_encoding_chunked_position_invalid`, which is the defect
-            // this exemption stands in front of.
+            // A response is done here. § 6.1 lets it satisfy the ordering
+            // requirement by closing the connection instead of chunking last,
+            // and § 6.3 says that is how such a response is framed, whatever its
+            // fields announce: a recipient reads it until the server closes. So
+            // a response with a coding after `chunked`, or with no `chunked` at
+            // all, has met § 6.1 the second way by being a message at all.
             //
-            // So `Transfer-Encoding: chunked, gzip` on a response was reported
-            // as a violation of a requirement the sender may have met the other
-            // way -- and it is coherent: gzip applied *after* chunked means the
-            // message is not chunk-framed on the wire, which is exactly when
-            // closing the connection is the framing.
-            //
-            // The transaction records no connection teardown, so the second
-            // alternative is read from the announcement instead. **That
-            // inference rests on a SHOULD, not a MUST**, and the residue is
-            // stated rather than hidden: a response that closes without saying
-            // so is reported here, wrongly, and is also disregarding § 9.6.
-            // Narrowing further would mean dropping the response side
-            // altogether, which costs more than this tolerance does.
-            //
-            // It guards only what follows. The duplication MUST NOT above has
-            // no second alternative, and an earlier draft of this exemption sat
-            // in front of it -- so a response could chunk twice and be excused
-            // by announcing a close.
-            // cite(RFC 9112 § 9.6): "A sender SHOULD send a Connection header field (Section 7.6.1 of [HTTP]) containing the "close" connection option when it intends to close a connection."
-            if !is_request && announces_close(headers) {
+            // The rule used to read the alternative from a `Connection: close`,
+            // which § 9.6 makes a SHOULD, and reported every response that did
+            // not announce one: `Transfer-Encoding: chunked, gzip` drew an
+            // `error` about a message whose framing was the close, while
+            // `Transfer-Encoding: gzip`, framed the same way, drew nothing. The
+            // announcement says the sender means to close; the framing says it
+            // did.
+            // cite(RFC 9112 § 6.1, label: chunked last or the connection closes): "If any transfer coding other than chunked is applied to a response's content, the sender MUST either apply chunked as the final transfer coding or terminate the message by closing the connection."
+            // cite(RFC 9112 § 6.3): "If a Transfer-Encoding header field is present in a response and the chunked transfer coding is not the final encoding, the message body length is determined by reading the connection until it is closed by the server."
+            if !is_request {
                 return None;
             }
 
-            // If 'chunked' appears anywhere other than the final coding it's a violation
+            // A request has no second way. § 6.3 says a server cannot find where
+            // such a request ends, which is why the sentence is unconditional.
+            // cite(RFC 9112 § 6.3): "If a Transfer-Encoding header field is present in a request and the chunked transfer coding is not the final encoding, the message body length cannot be determined reliably; the server MUST respond with the 400 (Bad Request) status code and then close the connection."
             if let Some(pos) = codings.iter().position(|c| c == "chunked") {
                 if pos != codings.len() - 1 {
                     return Some(ctx.by(party).report_with(&TRANSFER_ENCODING_CHUNKED_POSITION_INVALID, format!(
@@ -281,11 +297,7 @@ impl Rule for TransferEncodingChunkedFinal {
             // and the sentence is quoted on
             // `transfer_encoding_chunked_missing`, which is what this reports.
             // (A test asserted this was fine.)
-            //
-            // Requests only. The response form of the sentence offers a second
-            // way to satisfy it, handled above.
-            if is_request
-                && codings.iter().any(|c| c != "chunked")
+            if codings.iter().any(|c| c != "chunked")
                 && codings.last().map(String::as_str) != Some("chunked")
             {
                 return Some(ctx.by(party).report_with(
@@ -309,7 +321,9 @@ impl Rule for TransferEncodingChunkedFinal {
         // that applied a coding and never framed the result concealed a
         // response that chunked twice.
         let mut out = Vec::new();
-        out.extend(check(&tx.request.headers, true));
+        if has_transfer_codings(&tx.request.version) {
+            out.extend(check(&tx.request.headers, true));
+        }
 
         if let Some(resp) = &tx.response {
             // All three of § 6.1's requirements speak of a coding *applied to*
@@ -321,13 +335,27 @@ impl Rule for TransferEncodingChunkedFinal {
             // a job it was never doing.
             // cite(RFC 9112 § 6.1): "Transfer-Encoding MAY be sent in a response to a HEAD request or in a 304 (Not Modified) response (Section 15.4.5 of [HTTP]) to a GET request, neither of which includes a message body, to indicate that the origin server would have applied a transfer coding to the message body if the request had been an unconditional GET."
             //
-            // Compared exactly: § 6.1's permission is granted to a response to
-            // a HEAD request, and the method token is case-sensitive, so a
-            // response to `Head` is not one of the two messages without a body
-            // and its transfer coding is framing something.
+            // § 6.3's first two rules name the rest of the responses with no
+            // body: a 1xx and a 204 end at their header section, and a 2xx to
+            // CONNECT is followed by the tunnel. The field is forbidden in all
+            // three and reported there by its own entry
+            // (`status_transfer_encoding_forbidden`,
+            // `method_connect_framing_forbidden`), so a sequence written in one
+            // frames nothing this rule could judge, and a finding here was a
+            // second `error` about the one field.
+            // cite(RFC 9112 § 6.3): "Any response to a HEAD request and any response with a 1xx (Informational), 204 (No Content), or 304 (Not Modified) status code is always terminated by the first empty line after the header fields, regardless of the header fields present in the message, and thus cannot contain a message body or trailer section."
+            // cite(RFC 9112 § 6.3): "Any 2xx (Successful) response to a CONNECT request implies that the connection will become a tunnel immediately after the empty line that concludes the header fields."
+            //
+            // Methods compared exactly: the method token is case-sensitive, so a
+            // response to `Head` or `Connect` is not one of these messages and its
+            // transfer coding is framing something.
             // cite(RFC 9110 § 9.1): "The method token is case-sensitive because it might be used as a gateway to object-based systems with case-sensitive method names."
-            let bodiless = tx.request.method == "HEAD" || resp.status == 304;
-            if !bodiless {
+            let bodiless = tx.request.method == "HEAD"
+                || resp.status < 200
+                || resp.status == 204
+                || resp.status == 304
+                || (tx.request.method == "CONNECT" && (200..300).contains(&resp.status));
+            if !bodiless && has_transfer_codings(&resp.version) {
                 out.extend(check(&resp.headers, false));
             }
         }
@@ -386,10 +414,10 @@ mod tests {
         Ok(())
     }
 
-    /// One paragraph, three ids, and the sequence decides which — not the
-    /// message direction. `chunked, gzip` answers the same way whether a
-    /// request or a response wrote it, which is the whole argument for the
-    /// entries being named after the sequence.
+    /// One paragraph, three ids, and in a request the sequence decides which.
+    /// The entries are named after the sequence because that is what the
+    /// sender has to change; a response can draw only the first of them, since
+    /// § 6.3 frames the other two shapes by the close.
     #[rstest]
     #[case("chunked, chunked", "transfer_encoding_chunked_duplicated")]
     #[case("chunked, gzip", "transfer_encoding_chunked_position_invalid")]
@@ -427,11 +455,18 @@ mod tests {
         Ok(())
     }
 
+    /// A response whose last coding is not `chunked` is read until the server
+    /// closes (§ 6.3), which is the alternative § 6.1 gives it. Only chunking
+    /// twice is a defect a response can carry here.
     #[rstest]
     #[case("chunked", false)]
     #[case("gzip, chunked", false)]
-    #[case("chunked, gzip", true)]
+    #[case("chunked, gzip", false)]
     #[case("gzip, compress", false)]
+    #[case("gzip", false)]
+    #[case("chunked, chunked", true)]
+    #[case("chunked, gzip, chunked", true)]
+    #[case("chunked, chunked, gzip", true)]
     fn response_transfer_encoding_cases(
         #[case] value: &str,
         #[case] expect_violation: bool,
@@ -607,11 +642,17 @@ mod tests {
 
     /// § 6.1 permits `Transfer-Encoding` on a HEAD response and on a 304, where
     /// it describes what the origin *would have* applied to a body that is not
-    /// there. Every requirement here is about a coding applied to content, so
-    /// none of them engage.
+    /// there, and § 6.3 adds the 1xx, the 204 and the 2xx to CONNECT, where the
+    /// field is forbidden and reported by its own entry. Every requirement here
+    /// is about a coding applied to content, so none of them engage -- not even
+    /// the one a response can otherwise fail.
     #[rstest]
     #[case("HEAD", 200)]
     #[case("GET", 304)]
+    #[case("GET", 204)]
+    #[case("GET", 101)]
+    #[case("CONNECT", 200)]
+    #[case("CONNECT", 299)]
     fn a_response_with_no_body_is_not_judged_for_framing_one(
         #[case] method: &str,
         #[case] status: u16,
@@ -619,7 +660,7 @@ mod tests {
         let rule = TransferEncodingChunkedFinal;
         let mut tx = crate::test_helpers::make_test_transaction_with_response(
             status,
-            &[("transfer-encoding", "chunked, gzip")],
+            &[("transfer-encoding", "chunked, chunked")],
         );
         tx.request.method = method.to_string();
 
@@ -632,17 +673,20 @@ mod tests {
         assert!(v.is_none(), "{method} -> {status}: {v:?}");
     }
 
-    /// The exemption belongs to the HEAD method, and the method token is
-    /// case-sensitive: a response to `Head` frames a body like any other, so
-    /// `chunked, gzip` on it is a coding sequence that never frames its result.
+    /// The exemptions belong to the HEAD and CONNECT methods, and the method
+    /// token is case-sensitive: a response to `Head` or `Connect` frames a body
+    /// like any other, so `chunked, chunked` on it chunks that body twice. So
+    /// does a CONNECT the server refused, which establishes no tunnel.
     #[rstest]
-    #[case("Head")]
-    #[case("head")]
-    fn a_method_spelled_in_another_case_is_not_head(#[case] method: &str) {
+    #[case("Head", 200)]
+    #[case("head", 200)]
+    #[case("Connect", 200)]
+    #[case("CONNECT", 407)]
+    fn a_method_spelled_in_another_case_is_not_head(#[case] method: &str, #[case] status: u16) {
         let rule = TransferEncodingChunkedFinal;
         let mut tx = crate::test_helpers::make_test_transaction_with_response(
-            200,
-            &[("transfer-encoding", "chunked, gzip")],
+            status,
+            &[("transfer-encoding", "chunked, chunked")],
         );
         tx.request.method = method.to_string();
 
@@ -652,7 +696,7 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
-        assert!(v.is_some(), "{method} names no method and frames a body");
+        assert!(v.is_some(), "{method} -> {status} frames a body");
     }
 
     /// The exemption is the *response's*. A HEAD request that itself carries a
@@ -675,8 +719,9 @@ mod tests {
         assert!(v.is_some());
     }
 
-    /// The duplication MUST NOT has no second alternative, so the response's
-    /// close exemption must not reach it. It briefly did.
+    /// The duplication MUST NOT has no second alternative, so closing the
+    /// connection, announced or not, must not excuse it. An announced close
+    /// briefly did.
     #[test]
     fn announcing_close_does_not_excuse_chunking_twice() {
         let rule = TransferEncodingChunkedFinal;
@@ -718,18 +763,25 @@ mod tests {
         assert!(v.is_some_and(|v| v.message.contains("must not be applied more than once")));
     }
 
-    /// A response has a second way to satisfy § 6.1, and announcing the close
-    /// is how it says so. Reporting it anyway was a false statement about a
-    /// conforming message.
+    /// A response has a second way to satisfy § 6.1, and § 6.3 says a response
+    /// whose last coding is not `chunked` takes it: it is read until the server
+    /// closes. Announcing the close is a SHOULD (§ 9.6) and not the close, so a
+    /// response that does not announce it was reported, at `error`, for a
+    /// framing it had.
     #[rstest]
-    #[case("chunked, gzip")]
-    #[case("gzip")]
-    fn a_response_that_announces_close_is_not_reported(#[case] te: &str) {
+    #[case("chunked, gzip", None)]
+    #[case("chunked, gzip", Some("close"))]
+    #[case("chunked, gzip", Some("keep-alive"))]
+    #[case("gzip", None)]
+    #[case("gzip", Some("close"))]
+    fn a_response_framed_by_the_close_is_not_reported(
+        #[case] te: &str,
+        #[case] connection: Option<&str>,
+    ) {
         let rule = TransferEncodingChunkedFinal;
-        let tx = crate::test_helpers::make_test_transaction_with_response(
-            200,
-            &[("transfer-encoding", te), ("connection", "close")],
-        );
+        let mut fields = vec![("transfer-encoding", te)];
+        fields.extend(connection.map(|c| ("connection", c)));
+        let tx = crate::test_helpers::make_test_transaction_with_response(200, &fields);
 
         let v = crate::test_helpers::run_rule(
             &rule,
@@ -737,29 +789,48 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
-        assert!(v.is_none(), "{te:?} with Connection: close: {v:?}");
+        assert!(v.is_none(), "{te:?} with Connection {connection:?}: {v:?}");
     }
 
-    /// `a_response_that_announces_close_is_not_reported` with the exemption
-    /// spelled in an octet that is not a `tchar`. `connection-option = token`,
-    /// so `close<%xA0>` is not the `close` option and the response has said
-    /// nothing — the value is read with `from_utf8_lossy` and the pair arrives as
-    /// one `char` `str::trim` calls whitespace, so the list walk used to hand
-    /// back `close` and excuse the message.
-    ///
-    /// The same octet on the coding itself is the other half: the name in front
-    /// of the `;` is `OWS`-trimmed now, so a request whose only coding is
-    /// `chunked<%xA0>` has applied something that is not `chunked` and never
-    /// framed the result. Both used to read as the bare token.
-    #[test]
-    fn an_obs_text_octet_is_not_whitespace_in_the_connection_option() {
+    /// § 6.1 is HTTP/1.1's. HTTP/2 and HTTP/3 forbid the field and cannot use
+    /// `chunked` at all, and `no_connection_specific_fields` reports the field
+    /// there; advising `chunked` last would be advice the version forbids.
+    #[rstest]
+    #[case("HTTP/2.0", "gzip")]
+    #[case("HTTP/2.0", "chunked, gzip")]
+    #[case("HTTP/3.0", "chunked, chunked")]
+    fn a_version_without_transfer_codings_is_not_judged(#[case] version: &str, #[case] te: &str) {
         let rule = TransferEncodingChunkedFinal;
-        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
-        tx.response.as_mut().unwrap().headers =
-            crate::test_helpers::make_headers_from_octet_pairs(&[
-                ("transfer-encoding", b"chunked, gzip".as_slice()),
-                ("connection", b"close\xA0".as_slice()),
-            ]);
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("transfer-encoding", te)],
+        );
+        tx.request.version = version.to_string();
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("transfer-encoding", te)]);
+        tx.response.as_mut().unwrap().version = version.to_string();
+
+        let v = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        );
+        assert!(v.is_none(), "{version} {te:?}: {v:?}");
+    }
+
+    /// The gate reads each message's own version, and HTTP/1.0 and HTTP/1.1
+    /// both have the field.
+    #[rstest]
+    #[case("HTTP/1.0")]
+    #[case("HTTP/1.1")]
+    fn a_version_with_transfer_codings_is_judged(#[case] version: &str) {
+        let rule = TransferEncodingChunkedFinal;
+        let mut tx = crate::test_helpers::make_test_transaction_with_headers(&[(
+            "transfer-encoding",
+            "gzip",
+        )]);
+        tx.request.version = version.to_string();
 
         let v = crate::test_helpers::run_rule(
             &rule,
@@ -768,12 +839,15 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
         assert!(
-            v.as_ref()
-                .is_some_and(|v| v.message.contains("final coding")),
-            "{v:?}"
+            v.is_some_and(|v| v.violation == "transfer_encoding_chunked_missing"),
+            "{version}"
         );
     }
 
+    /// A request whose only coding is `chunked<%xA0>` has applied something
+    /// that is not `chunked` and never framed the result. The name in front of
+    /// the `;` is `OWS`-trimmed, and `str::trim` used to take the octet, read as
+    /// U+00A0, and hand back the bare token.
     #[test]
     fn an_obs_text_octet_is_not_whitespace_in_the_coding_name() {
         let rule = TransferEncodingChunkedFinal;
@@ -796,33 +870,8 @@ mod tests {
         );
     }
 
-    /// The option is a token in a list and is matched as one, not by substring.
-    #[rstest]
-    #[case("keep-alive, close", true)]
-    #[case("CLOSE", true)]
-    #[case("keep-alive", false)]
-    #[case("closed", false)]
-    fn the_close_option_is_matched_as_a_list_token(#[case] connection: &str, #[case] exempt: bool) {
-        let rule = TransferEncodingChunkedFinal;
-        let tx = crate::test_helpers::make_test_transaction_with_response(
-            200,
-            &[
-                ("transfer-encoding", "chunked, gzip"),
-                ("connection", connection),
-            ],
-        );
-
-        let v = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        assert_eq!(v.is_none(), exempt, "Connection: {connection:?}: {v:?}");
-    }
-
-    /// The exemption is the response's alone. A request has no second
-    /// alternative in § 6.1, so its own `Connection: close` changes nothing.
+    /// A request has no second alternative in § 6.1, so its own `Connection:
+    /// close` changes nothing.
     #[test]
     fn a_request_gets_no_exemption_from_announcing_close() {
         let rule = TransferEncodingChunkedFinal;
