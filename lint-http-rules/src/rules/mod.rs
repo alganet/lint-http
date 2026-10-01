@@ -2339,7 +2339,7 @@ enabled = "true"
         // this document's names for them. What it exports besides those
         // splitters is a predicate, a lookup, a sentence, or one whole cookie
         // assembled out of a walk that has already happened.
-        const NOT_A_MEMBER_WALK: [&str; 37] = [
+        const NOT_A_MEMBER_WALK: [&str; 38] = [
             "quoting_is_balanced",
             "channel_allows",
             // Which channel a request travelled, asked of its target and host.
@@ -2379,6 +2379,8 @@ enabled = "true"
             // One `delta-seconds` numeral, read with § 1.2.2's clamp.
             "seconds_read",
             "forbids_storage_or_reuse",
+            // Whether a response's `no-store` binds every cache (§ 5.2.2.3).
+            "no_store_binds_every_cache",
             "get_cache_control_max_age",
             "get_cache_control_s_maxage",
             "compute_freshness_lifetime",

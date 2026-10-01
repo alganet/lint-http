@@ -62,7 +62,7 @@ impl RuleMeta for NoStoreEnforced {
     }
 
     fn description(&self) -> &'static str {
-        "The `no-store` cache-control directive (RFC 9111 §5.2.2.5) tells caches that **they must not retain any part of the response or request**.  A cache that breaks this rule may later reuse stale or private data inappropriately.\n\nThis stateful rule observes the history of a particular client+resource and remembers which validator values (ETag or Last-Modified) were seen on responses that carried `Cache-Control: no-store`.  A validator counts as forbidden only if **no** exchange the client was allowed to store ever offered it. The most recent occurrence used to decide, and that read a `max-age=60` response handing over `ETag: \"a\"` and a later `no-store` response carrying the same tag as a client stealing what it had been licensed to keep: §5.2.2.5 forbids storing *that* response and evicts nothing already held. So the sets are subtracted rather than raced, and \"allowed to store\" counts the directive on the earlier request (§5.2.1.5) as well as the one on its response. `Last-Modified` values are subtracted by both spelling and instant, since the match below compares both.  When the current request carries a conditional header whose value matches one of those \"no-store\" validators, we infer that the response must have been stored at some point, and a violation is reported.\n\nThe check is scoped to resource histories (the engine filters transactions by URI) and therefore does not attempt to reason about unrelated traffic.  The rule does not flag unconditional requests, nor does it attempt to detect improper storage of requests (which is rarely visible from traffic capture)."
+        "The `no-store` cache-control directive (RFC 9111 §5.2.2.5) tells caches that **they must not retain any part of the response or request**.  A cache that breaks this rule may later reuse stale or private data inappropriately.\n\nThis stateful rule observes the history of a particular client+resource and remembers which validator values (ETag or Last-Modified) were seen on responses that carried `Cache-Control: no-store`.  A validator counts as forbidden only if **no** exchange the client was allowed to store ever offered it. The most recent occurrence used to decide, and that read a `max-age=60` response handing over `ETag: \"a\"` and a later `no-store` response carrying the same tag as a client stealing what it had been licensed to keep: §5.2.2.5 forbids storing *that* response and evicts nothing already held. So the sets are subtracted rather than raced, and \"allowed to store\" counts the directive on the earlier request (§5.2.1.5) as well as the one on its response. A `no-store` written beside `must-understand` forbids only some caches: RFC 9111 §5.2.2.3 has a cache that implements that directive ignore the `no-store` when it understands the status code, so a client holding the response's validator may be keeping exactly what it was allowed to, and the validator is not counted as forbidden. `Last-Modified` values are subtracted by both spelling and instant, since the match below compares both.  When the current request carries a conditional header whose value matches one of those \"no-store\" validators, we infer that the response must have been stored at some point, and a violation is reported.\n\nThe check is scoped to resource histories (the engine filters transactions by URI) and therefore does not attempt to reason about unrelated traffic.  The rule does not flag unconditional requests, nor does it attempt to detect improper storage of requests (which is rarely visible from traffic capture)."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -141,13 +141,22 @@ impl Rule for NoStoreEnforced {
             //
             // The answer is a subtraction rather than a race: a tag is
             // evidence only if *no* response free of `no-store` ever offered
-            // it. `no_store_forbids` is the term, read on both messages so the
+            // it. `no_store_forbids_every_cache` is the term, read on both messages so the
             // directive on the earlier request counts the same as the one on
             // the response. It is deliberately not `storage_allowed`, § 3's
             // whole conjunction: a `302` carrying an `ETag` and no
             // Cache-Control is not storable, but nothing about it is
             // `no-store`, and this entry's claim is that the tag came from a
             // `no-store` response — which, read the wider way, it did not.
+            //
+            // **And a `no-store` beside `must-understand` forbade only some
+            // caches.** § 5.2.2.3 has a cache that implements the directive
+            // ignore the `no-store` when it understands the status code, so a
+            // client holding that response's tag may be a cache doing exactly
+            // what the response asked of it. The term is therefore the one that
+            // asks whether *every* cache was forbidden; the request's own
+            // `no-store` still forbids them all.
+            // cite(RFC 9111 § 5.2.2.3): "When a cache that implements the must-understand directive receives a response that includes it, the cache SHOULD ignore the no-store directive if it understands and implements the status code's caching requirements."
             use std::collections::{HashMap, HashSet};
 
             // ETags compare with the weak prefix stripped; the raw text is kept
@@ -168,7 +177,7 @@ impl Rule for NoStoreEnforced {
             let mut storable_instants: HashSet<chrono::DateTime<chrono::Utc>> = HashSet::new();
 
             for (prev_tx, resp) in history.responses() {
-                let stored = !crate::helpers::stored_response::no_store_forbids(
+                let stored = !crate::helpers::stored_response::no_store_forbids_every_cache(
                     &prev_tx.request.headers,
                     &resp.headers,
                 );
@@ -385,6 +394,48 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&["no_store_enforced"]),
         );
         assert_eq!(v.is_some(), reports, "If-Range {if_range}: {v:?}");
+    }
+
+    /// A `no-store` beside `must-understand` is addressed to the caches that do
+    /// not implement the directive (RFC 9111 § 5.2.2.3), so a client whose
+    /// cache does may hold the tag. The request's own `no-store` is not lifted
+    /// by it, and without `must-understand` the response's binds every cache.
+    #[rstest::rstest]
+    #[case("max-age=60, must-understand, no-store", None, false)]
+    #[case("must-understand, no-store", None, false)]
+    #[case("max-age=60, must-understand, no-store", Some("no-store"), true)]
+    #[case("max-age=60, no-store", None, true)]
+    fn a_no_store_beside_must_understand_forbids_only_some_caches(
+        #[case] response_cc: &str,
+        #[case] request_cc: Option<&str>,
+        #[case] reports: bool,
+    ) {
+        let rule = NoStoreEnforced;
+        let mut prev = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("cache-control", response_cc), ("etag", "\"v1\"")],
+        );
+        prev.request.method = "GET".to_string();
+        if let Some(cc) = request_cc {
+            prev.request.headers =
+                crate::test_helpers::make_headers_from_pairs(&[("cache-control", cc)]);
+        }
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.timestamp = prev.timestamp + chrono::Duration::seconds(5);
+        tx.request.method = "GET".to_string();
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"v1\"")]);
+        let v = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::from_transactions(vec![prev]),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["no_store_enforced"]),
+        );
+        assert_eq!(
+            v.is_some(),
+            reports,
+            "{response_cc} / {request_cc:?}: {v:?}"
+        );
     }
 
     /// A `302` carrying an `ETag`, a `Location` and no Cache-Control at all is

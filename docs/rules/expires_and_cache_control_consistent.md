@@ -12,7 +12,10 @@ If a response includes both an `Expires` header and a `Cache-Control` freshness 
 (such as `max-age`/`s-maxage`) they SHOULD not contradict each other. When both are
 present, `Cache-Control` directives take precedence; clearly contradictory values
 (e.g., `Cache-Control: no-cache` while `Expires` is in the future) likely indicate
-misconfiguration and should be corrected.
+misconfiguration and should be corrected. A `no-store` written beside `must-understand` is not
+read as one: RFC 9111 §5.2.2.3 has a cache that implements `must-understand` ignore it
+when it understands the status code, and keep the response for the lifetime `Expires`
+states.
 
 The comparison is made against the instant the sender wrote, not the one a recipient
 can read: a value refused only for its spelling — a zone token of `UTC`, a weekday that

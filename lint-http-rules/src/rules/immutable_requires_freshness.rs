@@ -56,7 +56,7 @@ impl RuleMeta for ImmutableRequiresFreshness {
     }
 
     fn description(&self) -> &'static str {
-        "This rule flags responses whose `Cache-Control` header pairs `immutable` with a directive that nullifies its fresh-window promise — `no-store` (nothing is stored), `no-cache` (reuse always requires revalidation), `max-age=0`, or `s-maxage=0` (zero freshness lifetime, the latter for shared caches). Per RFC 8246, `immutable` only applies during a stored response's freshness lifetime: it tells clients the representation will not change while the response is fresh, and asks them not to revalidate during that window. A response that can never be fresh has no such window, so `immutable` has nothing to act on, and one of the two directives is a mistake.\n\nNote: `immutable` together with `must-revalidate` is **not** flagged. Those directives govern disjoint windows — `immutable` applies while the response is fresh, `must-revalidate` binds once it has gone stale — and RFC 8246 says stale responses \"SHOULD be revalidated as they normally would be in the absence of the immutable extension\". `Cache-Control: max-age=3600, immutable, must-revalidate` is coherent. An earlier version of this rule (`server_must_revalidate_and_immutable_mismatch`) reported that pairing as an error. It was wrong: no sentence in RFC 9111 or RFC 8246 supported it."
+        "This rule flags responses whose `Cache-Control` header pairs `immutable` with a directive that nullifies its fresh-window promise — `no-store` (nothing is stored), `no-cache` (reuse always requires revalidation), `max-age=0`, or `s-maxage=0` (zero freshness lifetime, the latter for shared caches). Per RFC 8246, `immutable` only applies during a stored response's freshness lifetime: it tells clients the representation will not change while the response is fresh, and asks them not to revalidate during that window. A response that can never be fresh has no such window, so `immutable` has nothing to act on, and one of the two directives is a mistake. A `no-store` written beside `must-understand` is not counted: RFC 9111 §5.2.2.3 has a cache that implements `must-understand` ignore that `no-store` when it understands the status code, so to that cache the response has the lifetime written beside it.\n\nNote: `immutable` together with `must-revalidate` is **not** flagged. Those directives govern disjoint windows — `immutable` applies while the response is fresh, `must-revalidate` binds once it has gone stale — and RFC 8246 says stale responses \"SHOULD be revalidated as they normally would be in the absence of the immutable extension\". `Cache-Control: max-age=3600, immutable, must-revalidate` is coherent. An earlier version of this rule (`server_must_revalidate_and_immutable_mismatch`) reported that pairing as an error. It was wrong: no sentence in RFC 9111 or RFC 8246 supported it."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -83,6 +83,11 @@ impl RuleMeta for ImmutableRequiresFreshness {
                 compliance: Compliance::Compliant,
                 label: Some("Response (immutable while fresh, revalidated once stale)"),
                 snippet: "HTTP/1.1 200 OK\nCache-Control: max-age=3600, immutable, must-revalidate",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("Response (the `no-store` binds only caches that do not implement `must-understand`)"),
+                snippet: "HTTP/1.1 200 OK\nCache-Control: max-age=31536000, immutable, must-understand, no-store",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -117,6 +122,16 @@ impl Rule for ImmutableRequiresFreshness {
             let mut found_immutable = false;
             let mut conflicting: Option<String> = None;
 
+            // A `no-store` beside `must-understand` leaves a window for the
+            // caches that implement that directive: § 5.2.2.3 has them ignore
+            // the `no-store` when they understand the status code, and keep the
+            // response for the lifetime written beside it, which is the window
+            // `immutable` speaks to. Only the caches that do not implement it
+            // are bound, so the pair is not dead text.
+            // cite(RFC 9111 § 5.2.2.3): "When a cache that implements the must-understand directive receives a response that includes it, the cache SHOULD ignore the no-store directive if it understands and implements the status code's caching requirements."
+            let no_store_binds =
+                crate::helpers::cache_control::no_store_binds_every_cache(&resp.headers);
+
             // The value is read as the octets the sender wrote, so there is no
             // line for a reader to skip and nothing for this rule to say about
             // the field's encoding: an octet no `tchar` admits is a directive
@@ -143,6 +158,7 @@ impl Rule for ImmutableRequiresFreshness {
                     ("max-age" | "s-maxage", Some(v)) if v.parse::<u64>() == Ok(0) => {
                         format!("{}=0", lname)
                     }
+                    ("no-store", None) if !no_store_binds => continue,
                     ("no-store" | "no-cache", None) => lname.clone(),
                     // A qualified `no-cache="field"` restricts reuse of the listed fields
                     // only; the response still has a freshness lifetime, so `immutable`
@@ -187,6 +203,10 @@ mod tests {
     // No freshness lifetime for `immutable` to apply to.
     #[case(Some("no-cache, immutable"), true)]
     #[case(Some("no-store, immutable"), true)]
+    // A `no-store` beside `must-understand` binds only the caches that do not
+    // implement it (RFC 9111 § 5.2.2.3); the others keep the lifetime.
+    #[case(Some("max-age=31536000, immutable, must-understand, no-store"), false)]
+    #[case(Some("immutable, must-understand, no-store, no-cache"), true)]
     #[case(Some("max-age=0, immutable"), true)]
     #[case(Some("s-maxage=0, immutable, max-age=600"), true)]
     #[case(Some("IMMUTABLE, NO-CACHE"), true)]
