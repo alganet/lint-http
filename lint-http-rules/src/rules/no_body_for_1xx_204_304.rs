@@ -57,7 +57,7 @@ const RFC_9113_8_2_2: crate::rules::SpecRef = crate::rules::SpecRef {
     spec: "RFC 9113",
     section: Some("8.2.2"),
     url: "https://www.rfc-editor.org/rfc/rfc9113.html#section-8.2.2",
-    note: "HTTP/2 — Transfer-Encoding is connection-specific and must not appear at all, whatever the status. No rule reports it yet",
+    note: "HTTP/2 — Transfer-Encoding is connection-specific and must not appear at all, whatever the status; no_connection_specific_fields reports it",
 };
 const RFC_9114_4_1: crate::rules::SpecRef = crate::rules::SpecRef {
     spec: "RFC 9114",
