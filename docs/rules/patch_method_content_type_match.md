@@ -8,11 +8,13 @@ SPDX-License-Identifier: ISC
 
 ## Description
 
-Reports a `PATCH` request whose `Content-Type` names a patch document format that no `Accept-Patch` for this resource has mentioned.
+Reports a `PATCH` request whose `Content-Type` names a patch document format that the most recent `Accept-Patch` for this resource does not mention, unless the server applied it.
 
 **Why the advertisement is the only evidence.** RFC 5789 defines no default patch document format, no registry of them and no naming convention, so nothing in a lone `PATCH` says whether its media type is one a server takes — `patch_partial_update` requires the field and does not judge its value for exactly that reason. RFC 9110 §12.3 names where the answer lives: `Accept-Patch` "allows discovery of which content types are accepted in PATCH requests", and preferences a server sends in a response are "request content negotiation" because they "intend to influence selection of an appropriate content for subsequent requests to that resource".
 
 **What makes an unlisted type a finding.** RFC 5789 places no requirement on the client: §3.1 says the presence of a format "indicates that that specific format is allowed", and §2.2 gives the server a `415 (Unsupported Media Type)` for one it does not support. The sentence that closes the list is RFC 9110 §12.4.3's — "[i]f no wildcard is present, values that are not explicitly mentioned in the field are considered unacceptable" — which reaches this field through §12.3. So the report is that the exchange contradicts itself: the client sent a format the server had already said it does not accept. It is not a disobeyed MUST or SHOULD, and there is none to disobey.
+
+**A PATCH the server applied is not reported.** A 2xx says the server took this format, so where it disagrees with the advertisement, the advertisement left the format out; that is no client ignoring it. A 415, the answer §2.2 gives an unsupported format, or any other refusal keeps the finding.
 
 **There is no wildcard.** `Accept-Patch` is `1#media-type`. The asterisk forms are `Accept`'s `media-range` (RFC 9110 §12.5.1), a different production in a different field, and §12.4.3 makes wildcards a feature a field has only "where indicated". A server writing `Accept-Patch: */*` or `application/*` has therefore advertised a media type spelled with an asterisk; the finding says so when it happens, rather than treating it as permission.
 
