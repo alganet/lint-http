@@ -8135,7 +8135,7 @@ sources:
     - file: lint-http-rules/src/rules/redirect_status_and_location_valid.rs
       line: 50
     - file: lint-http-rules/src/rules/status_1xx_vs_request_version.rs
-      line: 155
+      line: 162
     - file: lint-http-rules/src/rules/status_code_valid_range.rs
       line: 152
   - label: conditional_request_handling (18)
@@ -12281,7 +12281,7 @@ sources:
     - file: lint-http-rules/src/rules/status_1xx_vs_request_version.rs
       line: 11
     - file: lint-http-rules/src/rules/status_1xx_vs_request_version.rs
-      line: 165
+      line: 172
     - file: lint-http-rules/src/violations/status.rs
       line: 1317
     - file: lint-http/src/proxy/websocket/mod.rs
@@ -12299,11 +12299,17 @@ sources:
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
       line: 215
   - label: status_1xx_vs_request_version
+    section: § 6.2
+    snippet: A server SHOULD send a response version equal to the highest version to which the server is conformant that has a major version less than or equal to the one received in the request.
+    cited_by:
+    - file: lint-http-rules/src/rules/status_1xx_vs_request_version.rs
+      line: 188
+  - label: status_1xx_vs_request_version (2)
     section: § 7.8
     snippet: A server that receives an Upgrade header field in an HTTP/1.0 request MUST ignore that Upgrade field.
     cited_by:
     - file: lint-http-rules/src/rules/status_1xx_vs_request_version.rs
-      line: 39
+      line: 46
     - file: lint-http/src/proxy/websocket/mod.rs
       line: 49
   - label: status_200_vs_204_body_consistent
