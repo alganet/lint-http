@@ -9,7 +9,7 @@
 //! pattern as [`StateStore`](crate::state::StateStore) but stores
 //! [`ProtocolEvent`] instead of `HttpTransaction`.
 
-use crate::protocol_event::ProtocolEvent;
+use crate::protocol_event::{ProtocolEvent, ProtocolEventHistory};
 use chrono::{DateTime, Utc};
 use parking_lot::RwLock;
 use std::collections::{HashMap, VecDeque};
@@ -17,10 +17,33 @@ use std::sync::Arc;
 use std::time::Duration;
 use uuid::Uuid;
 
+/// One key's events, newest first, and whether any were dropped.
+///
+/// The bound and the TTL both drop events, and a rule reading the run cannot
+/// tell a dropped event from one that never happened unless the run says so.
+/// The mark is lost only with the run itself: a key whose every event outlived
+/// the TTL is removed, and the next event under it starts a run that does not
+/// know the connection was older.
+#[derive(Default)]
+struct Run {
+    events: VecDeque<ProtocolEvent>,
+    truncated: bool,
+}
+
+impl Run {
+    fn push(&mut self, event: &ProtocolEvent, max: usize) {
+        self.events.push_front(event.clone());
+        if self.events.len() > max {
+            self.events.pop_back();
+            self.truncated = true;
+        }
+    }
+}
+
 /// Thread-safe store for protocol events with bounded history and TTL expiry.
 pub struct ProtocolEventStore {
-    by_connection: Arc<RwLock<HashMap<Uuid, VecDeque<ProtocolEvent>>>>,
-    by_session: Arc<RwLock<HashMap<Uuid, VecDeque<ProtocolEvent>>>>,
+    by_connection: Arc<RwLock<HashMap<Uuid, Run>>>,
+    by_session: Arc<RwLock<HashMap<Uuid, Run>>>,
     ttl: Duration,
     max_events_per_key: usize,
 }
@@ -40,27 +63,23 @@ impl ProtocolEventStore {
     /// The event is indexed by `connection_id`.  WebSocket frame events are
     /// additionally indexed by `session_id`.
     pub fn record_event(&self, event: &ProtocolEvent) {
-        // Index by connection_id. Scoped so the guard drops before we acquire
-        // the by_session lock below — the two are never held at once.
-        {
-            let mut store = self.by_connection.write();
-            let deque = store.entry(event.connection_id).or_default();
-            deque.push_front(event.clone());
-            if deque.len() > self.max_events_per_key {
-                deque.pop_back();
-            }
-        }
+        // Index by connection_id. One statement, so the guard drops before we
+        // acquire the by_session lock below — the two are never held at once.
+        self.by_connection
+            .write()
+            .entry(event.connection_id)
+            .or_default()
+            .push(event, self.max_events_per_key);
 
         // Additionally index WebSocket frame events by session_id
         if let crate::protocol_event::ProtocolEventKind::WebSocketFrame { session_id, .. } =
             &event.kind
         {
-            let mut store = self.by_session.write();
-            let deque = store.entry(*session_id).or_default();
-            deque.push_front(event.clone());
-            if deque.len() > self.max_events_per_key {
-                deque.pop_back();
-            }
+            self.by_session
+                .write()
+                .entry(*session_id)
+                .or_default()
+                .push(event, self.max_events_per_key);
         }
     }
 
@@ -69,8 +88,20 @@ impl ProtocolEventStore {
         self.by_connection
             .read()
             .get(&connection_id)
-            .map(|dq| dq.iter().cloned().collect())
+            .map(|run| run.events.iter().cloned().collect())
             .unwrap_or_default()
+    }
+
+    /// The history a protocol rule reads for a connection: its events newest
+    /// first, and whether the store has dropped any earlier ones.
+    pub fn history_for_connection(&self, connection_id: Uuid) -> ProtocolEventHistory {
+        match self.by_connection.read().get(&connection_id) {
+            Some(run) if run.truncated => {
+                ProtocolEventHistory::truncated(run.events.iter().cloned().collect())
+            }
+            Some(run) => ProtocolEventHistory::new(run.events.iter().cloned().collect()),
+            None => ProtocolEventHistory::empty(),
+        }
     }
 
     /// Retrieve event history for a WebSocket session (newest first).
@@ -78,7 +109,7 @@ impl ProtocolEventStore {
         self.by_session
             .read()
             .get(&session_id)
-            .map(|dq| dq.iter().cloned().collect())
+            .map(|run| run.events.iter().cloned().collect())
             .unwrap_or_default()
     }
 
@@ -107,21 +138,23 @@ impl ProtocolEventStore {
     }
 
     fn cleanup_map(
-        map: &Arc<RwLock<HashMap<Uuid, VecDeque<ProtocolEvent>>>>,
+        map: &Arc<RwLock<HashMap<Uuid, Run>>>,
         ttl: chrono::Duration,
         now: DateTime<Utc>,
     ) {
         let mut store = map.write();
-        for deque in store.values_mut() {
-            deque.retain(|evt| {
+        for run in store.values_mut() {
+            let before = run.events.len();
+            run.events.retain(|evt| {
                 let age = now.signed_duration_since(evt.timestamp);
                 if age < chrono::Duration::zero() {
                     return false;
                 }
                 age <= ttl
             });
+            run.truncated |= run.events.len() < before;
         }
-        store.retain(|_, dq| !dq.is_empty());
+        store.retain(|_, run| !run.events.is_empty());
     }
 }
 
@@ -191,6 +224,40 @@ mod tests {
         }
         let history = store.get_history_for_connection(conn);
         assert_eq!(history.len(), 3);
+    }
+
+    /// The bound is reached at its last slot and passed only by the event
+    /// after it, so a run holding exactly the bound still reaches its start.
+    #[test]
+    fn history_says_whether_the_bound_dropped_an_event() {
+        let store = ProtocolEventStore::new(300, 3);
+        let conn = Uuid::new_v4();
+        for _ in 0..3 {
+            store.record_event(&make_h3_event(conn));
+        }
+        assert!(store.history_for_connection(conn).reaches_start());
+
+        store.record_event(&make_h3_event(conn));
+        let history = store.history_for_connection(conn);
+        assert_eq!(history.len(), 3);
+        assert!(!history.reaches_start());
+        assert!(store.history_for_connection(Uuid::new_v4()).reaches_start());
+    }
+
+    #[test]
+    fn history_says_whether_the_ttl_dropped_an_event() {
+        let store = ProtocolEventStore::new(10, 100);
+        let conn = Uuid::new_v4();
+        let mut old = make_h3_event(conn);
+        old.timestamp = Utc::now() - chrono::Duration::seconds(60);
+        store.record_event(&old);
+        store.record_event(&make_h3_event(conn));
+        assert!(store.history_for_connection(conn).reaches_start());
+
+        store.cleanup_expired_at(Utc::now());
+        let history = store.history_for_connection(conn);
+        assert_eq!(history.len(), 1);
+        assert!(!history.reaches_start());
     }
 
     #[test]

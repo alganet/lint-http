@@ -257,9 +257,14 @@ impl WebsocketFrameOpcodeSequence {
     /// Control frames are stepped over rather than counted, because the document
     /// says in as many words that they may sit inside a fragmented message. The
     /// most recent *data* frame is the one whose FIN bit answers the question,
-    /// which is why the walk stops recording after it and why an eviction cannot
-    /// mislead it: history is newest-first, so the frame it finds is the one
-    /// immediately before this.
+    /// which is why the walk stops recording after it: history is newest-first,
+    /// so the frame it finds is the one immediately before this.
+    ///
+    /// **Finding no data frame is another matter.** The history is bounded per
+    /// connection, and § 5.4 puts no bound on what the other endpoint sends
+    /// between two fragments, so a message's opening frame can leave the window
+    /// before its continuation arrives. A continuation is unsolicited on an
+    /// empty walk only when the window reaches the connection's first event.
     ///
     /// A frame in the history whose opcode is above 15 decides neither question:
     /// a value that names no frame type is not evidence a message was opened or
@@ -322,7 +327,11 @@ impl WebsocketFrameOpcodeSequence {
         }
 
         // cite(RFC 6455 § 5.2): "%x0 denotes a continuation frame"
-        if frame.opcode == 0 && open_fragment != Some(true) {
+        let nothing_open = match open_fragment {
+            Some(open) => !open,
+            None => history.reaches_start(),
+        };
+        if frame.opcode == 0 && nothing_open {
             return Some((
                 &WEBSOCKET_FRAME_CONTINUATION_UNSOLICITED,
                 "is a continuation frame, and this endpoint has no fragmented message open for it \
@@ -390,7 +399,7 @@ impl RuleMeta for WebsocketFrameOpcodeSequence {
     }
 
     fn description(&self) -> &'static str {
-        "Reads each WebSocket frame the relay observed and asks three groups of questions, in the order a receiving endpoint reaches them.\n\n**What the opcode is.** The opcode field is four bits, so a recorded value above 15 is one no frame header carried (RFC 6455 §11.8 gives the field its range).  Opcodes 3-7 are reserved for further non-control frames and 11-15 for further control frames; a frame carrying one denotes no frame type the document defines, and §5.2 has the receiving endpoint fail the connection on an unknown opcode.\n\n**What the frame's class requires of it.** §5.5 identifies a control frame by the high bit of its opcode and then states two things about it in one sentence: its payload is 125 bytes or less, and it is never fragmented — so a control frame with the FIN bit clear is reported alongside an oversized one.  A Close frame's body is optional, but a body that exists opens with a two-byte status code, so a Close carrying exactly one payload byte is too short to be either.\n\n**What the frames before it allow.** Once an endpoint has sent a Close, §5.5.1 ends what it may send; a data frame — continuation, Text or Binary — following that endpoint's own Close is reported, and the other direction is left alone, since it is still finishing the closing handshake.  §5.4's fragmentation rules supply the rest: a continuation frame with no fragmented message open in that direction has nothing to continue, and a Text or Binary frame arriving while one is still open interleaves two messages.  Control frames are stepped over when answering that question, because §5.4 permits them in the middle of a fragmented message.\n\n**The escape clause, and when it is in evidence.** §5.8 hands opcodes 3-7 and 11-15, and the reserved bits, to extensions negotiated in the opening handshake, and §5.4's interleaving rule has the same escape.  Each frame event now records what the `101` accepted in `Sec-WebSocket-Extensions`, so a session that accepted an extension stands those three findings down — the opcode may have been given a meaning this document does not define, and deciding which is that extension's document's business.  A capture that does not record the handshake — every one written before the field existed, and every one written by something other than this proxy — is measured exactly as before: reading its silence as *no extension* would invent evidence, and reading it as *some extension* would silence findings this rule has always made.  The reserved bits are `websocket_frame_rsv_bits`'s, on the same three-state reading.\n\n**Where these findings come from.** The relay forwards bytes and records each frame as the wire spelled it — reserved opcodes, control frames with FIN clear, and fragmentation included — so these findings arrive live off this proxy's own relay, and equally through `lint-captures` over any capture that recorded frames."
+        "Reads each WebSocket frame the relay observed and asks three groups of questions, in the order a receiving endpoint reaches them.\n\n**What the opcode is.** The opcode field is four bits, so a recorded value above 15 is one no frame header carried (RFC 6455 §11.8 gives the field its range).  Opcodes 3-7 are reserved for further non-control frames and 11-15 for further control frames; a frame carrying one denotes no frame type the document defines, and §5.2 has the receiving endpoint fail the connection on an unknown opcode.\n\n**What the frame's class requires of it.** §5.5 identifies a control frame by the high bit of its opcode and then states two things about it in one sentence: its payload is 125 bytes or less, and it is never fragmented — so a control frame with the FIN bit clear is reported alongside an oversized one.  A Close frame's body is optional, but a body that exists opens with a two-byte status code, so a Close carrying exactly one payload byte is too short to be either.\n\n**What the frames before it allow.** Once an endpoint has sent a Close, §5.5.1 ends what it may send; a data frame — continuation, Text or Binary — following that endpoint's own Close is reported, and the other direction is left alone, since it is still finishing the closing handshake.  §5.4's fragmentation rules supply the rest: a continuation frame with no fragmented message open in that direction has nothing to continue, and a Text or Binary frame arriving while one is still open interleaves two messages.  Control frames are stepped over when answering that question, because §5.4 permits them in the middle of a fragmented message.  The frames before this one are read from a history bounded per connection (`max_protocol_event_history`), and §5.4 puts no bound on what the other endpoint sends between two fragments: once that history has dropped events, a continuation with no data frame of its direction left in it is not reported, since the frame that opened its message may be among those dropped, and a Close that has aged out stops producing its finding.\n\n**The escape clause, and when it is in evidence.** §5.8 hands opcodes 3-7 and 11-15, and the reserved bits, to extensions negotiated in the opening handshake, and §5.4's interleaving rule has the same escape.  Each frame event now records what the `101` accepted in `Sec-WebSocket-Extensions`, so a session that accepted an extension stands those three findings down — the opcode may have been given a meaning this document does not define, and deciding which is that extension's document's business.  A capture that does not record the handshake — every one written before the field existed, and every one written by something other than this proxy — is measured exactly as before: reading its silence as *no extension* would invent evidence, and reading it as *some extension* would silence findings this rule has always made.  The reserved bits are `websocket_frame_rsv_bits`'s, on the same three-state reading.\n\n**Where these findings come from.** The relay forwards bytes and records each frame as the wire spelled it — reserved opcodes, control frames with FIN clear, and fragmentation included — so these findings arrive live off this proxy's own relay, and equally through `lint-captures` over any capture that recorded frames."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -917,6 +926,30 @@ mod tests {
             12,
         )]);
         let msg = judge(&evt, &history).expect("must be reported");
+        assert!(msg.contains("no fragmented message open"), "{msg}");
+    }
+
+    /// A window the store has dropped events from may have lost the frame that
+    /// opened the message, so an empty walk over it is no evidence; a data
+    /// frame still in it is, whatever was dropped before it.
+    #[test]
+    fn a_truncated_window_decides_only_on_what_it_holds() {
+        let (conn, session) = (Uuid::new_v4(), Uuid::new_v4());
+        let evt = make_ws_frame(conn, session, MessageDirection::Client, 0, 5, true);
+
+        let mut server = vec![make_ws_event(conn, session, MessageDirection::Server, 1, 3); 3];
+        server.reverse();
+        assert_eq!(judge(&evt, &ProtocolEventHistory::truncated(server)), None);
+
+        let terminated = vec![make_ws_event(
+            conn,
+            session,
+            MessageDirection::Client,
+            1,
+            12,
+        )];
+        let msg =
+            judge(&evt, &ProtocolEventHistory::truncated(terminated)).expect("must be reported");
         assert!(msg.contains("no fragmented message open"), "{msg}");
     }
 

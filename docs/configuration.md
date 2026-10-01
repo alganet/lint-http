@@ -55,7 +55,9 @@ live_stream_enabled = false        # serve the live SSE feed at /_lint_http/stre
   resource pair, which bounds how far back a rule can look.
 - **max_protocol_event_history**: the same bound for protocol events, per
   connection or session. WebSocket frame-sequencing rules may need a longer
-  window than transactions do.
+  window than transactions do. A rule that would report something for not
+  finding it in the window stays silent once the store has dropped events from
+  that connection, so a bound that is too small costs findings, not accuracy.
 - **captures_seed**: when `true`, the proxy loads the existing capture file on
   startup and seeds the state store from it, so stateful rules continue from a
   previous session, and a hand-written capture can stage an elaborate prior

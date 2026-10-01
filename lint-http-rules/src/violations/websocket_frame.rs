@@ -347,6 +347,12 @@ defects! {
     /// that it answers something that was never started. § 5.4's definition of
     /// a fragmented message is what says a continuation only exists inside one.
     ///
+    /// The frame that opened the message is looked for in a history bounded per
+    /// connection, and § 5.4 puts no bound on what the other endpoint sends
+    /// between two fragments. Once that history has dropped events, finding no
+    /// data frame of this direction in it is no evidence, and nothing is
+    /// reported; a data frame still in it decides as before.
+    ///
     // cite(RFC 6455 § 5.4): "A fragmented message consists of a single frame with the FIN bit clear and an opcode other than 0, followed by zero or more frames with the FIN bit clear and the opcode set to 0, and terminated by a single frame with the FIN bit set and an opcode of 0."
     WEBSOCKET_FRAME_CONTINUATION_UNSOLICITED = {
         id: "websocket_frame_continuation_unsolicited",
