@@ -1679,11 +1679,11 @@ mod tests {
     /// client returns no message head for `100 | 102..=199` and reads on for the
     /// final response, so an origin sending `103` then `200` is recorded as one
     /// transaction whose response is the `200` — the `Link` field the `103`
-    /// carried is not in the capture at all. That rule's finding is therefore
-    /// reachable only over HTTP/3 (where `h3::client`'s `recv_response` returns
-    /// the first HEADERS frame whatever its status) or through `lint-captures` over a
-    /// capture written elsewhere; if a hyper upgrade ever surfaces informational
-    /// responses here, this test is what says so.
+    /// carried is not in the capture at all. The HTTP/3 leg steps over the same
+    /// statuses itself (`upstream_h3`'s own test pins it), so that rule's finding
+    /// is reachable only through `lint-captures` over a capture written
+    /// elsewhere; if a hyper upgrade ever surfaces informational responses here,
+    /// this test is what says so.
     #[tokio::test]
     async fn an_interim_response_is_not_what_the_capture_records() -> anyhow::Result<()> {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
