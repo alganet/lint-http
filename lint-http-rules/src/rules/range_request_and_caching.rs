@@ -106,9 +106,9 @@ impl RuleMeta for RangeRequestAndCaching {
     }
 
     fn description(&self) -> &'static str {
-        "A client that has been given a 206 (Partial Content) response holds a fragment of a representation, and the fragments can only be combined if they share the same strong validator.  When the stored response provided an entity tag, a cache validating it has to send that tag back — RFC 9111 §4.3.1 makes it a MUST, and names three fields that satisfy it: `If-Match`, `If-None-Match` or `If-Range`.\n\nThis rule tracks earlier transactions for the same client and resource.  After a 206, it reports a later `Range` request **in that same range unit** that carries none of those three fields, and an `If-Range` holding a tag other than the one most recently provided for the resource.
+        "A client that has been given a 206 (Partial Content) response holds a fragment of a representation, and the fragments can only be combined if they share the same strong validator.  When the stored response provided an entity tag, a cache validating it has to send that tag back — RFC 9111 §4.3.1 makes it a MUST, and names three fields that satisfy it: `If-Match`, `If-None-Match` or `If-Range`.\n\nThis rule tracks earlier transactions for the same client and resource.  After a 206, it reports a later `Range` request **in that same range unit** that validates the stored copy by date — with `If-Unmodified-Since` or `If-Modified-Since` — and carries none of those three fields, and an `If-Range` holding a tag other than the one most recently provided for the resource.\n\n**A range request with no precondition is not reported.** §4.3.1's MUST is what a cache does \"When generating a conditional request for validation\", and RFC 9110 §13 makes a request conditional by the precondition fields it carries. A request with none is a media player seeking, a download manager resuming, or a cache completing a stored partial copy, which RFC 9111 §3.3 lets it do with a plain range request; §3.4 combines the parts only when the 206 answering it states the same strong validator. The rule used to report every such request, at `error`.
 
-**The date is asked about on different terms, because §13.1.5 states different ones.**  That sentence forbids an `If-Range` holding an `HTTP-date` to a client that has an entity tag \"for the corresponding representation\", and says nothing about how the client came by one — so a plain 200 carrying an `ETag` is enough, no partial copy is needed, and a second precondition beside it does not excuse the field.  Only the two §4.3.1 findings above are conditioned on the 206 and on its range unit.  The validator compared against is the one from the most recent response carrying any, since a later 200 or 304 replaces what the client stores.\n\nWhere the stored response carried only a `Last-Modified` date the rule is silent: §4.3.1 asks for that date with a SHOULD that excludes subrange requests and a MAY that covers them, and neither makes its absence a defect.  Weak entity tags are skipped, because `If-Range` may not carry one and ranges sharing only a weak validator cannot be combined at all.\n\n**What it assumes.** §4.3.1 is addressed to caches, and no field on the wire says whether a client is one.  A user agent that fetches consecutive ranges and stores nothing — a media player, a download manager streaming to disk — is under no obligation to send any of these fields, and this rule will report it. Two negotiated variants of one resource share the history the query hands over, which is keyed on the URI, so the rule narrows it to the cache key §4.3.1 names: the tag and the partial copy are taken only from responses whose `Vary` fields this request presents, whose method allows them to answer it, and which a cache was allowed to keep (a `304` counts, since it renews the entry it validated). A gzip range request is compared against the gzip variant's tag, and §13.1.5's \"entity tag for the corresponding representation\" is that variant's.  A stored 206 whose unit the header section does not name is passed over rather than guessed at: a multipart 206 carries its `Content-Range` in each body part instead of the header section (§15.3.7.2), so unless the request it answered is in the same history there is nothing to compare a later unit against.  Turn the rule off for traffic that is not caching.\n\n**An `If-Range` tag is compared with the stored one only while no write sits between them.** After a `2xx` or `3xx` answer to an unsafe method sent by the same client to the same URI, the server may hold a new tag, and the write's answer may have handed it back (RFC 9110 §9.3.4); an `If-Range` naming it is not reported. A range request carrying no validator at all is still reported after a write: a partial copy the write marked for validation (RFC 9111 §4.4) still holds its tag."
+**The date is asked about on different terms, because §13.1.5 states different ones.**  That sentence forbids an `If-Range` holding an `HTTP-date` to a client that has an entity tag \"for the corresponding representation\", and says nothing about how the client came by one — so a plain 200 carrying an `ETag` is enough, no partial copy is needed, and a second precondition beside it does not excuse the field.  Only the two §4.3.1 findings above are conditioned on the 206 and on its range unit.  The validator compared against is the one from the most recent response carrying any, since a later 200 or 304 replaces what the client stores.\n\nWhere the stored response carried only a `Last-Modified` date the rule is silent: §4.3.1 asks for that date with a SHOULD that excludes subrange requests and a MAY that covers them, and neither makes its absence a defect.  Weak entity tags are skipped, because `If-Range` may not carry one and ranges sharing only a weak validator cannot be combined at all.\n\n**What it assumes.** §4.3.1 is addressed to caches, and no field on the wire says whether a client is one; a client that validates a fragment by date while holding its tag is read as the cache the sentence binds. Two negotiated variants of one resource share the history the query hands over, which is keyed on the URI, so the rule narrows it to the cache key §4.3.1 names: the tag and the partial copy are taken only from responses whose `Vary` fields this request presents, whose method allows them to answer it, and which a cache was allowed to keep (a `304` counts, since it renews the entry it validated). A gzip range request is compared against the gzip variant's tag, and §13.1.5's \"entity tag for the corresponding representation\" is that variant's.  A stored 206 whose unit the header section does not name is passed over rather than guessed at: a multipart 206 carries its `Content-Range` in each body part instead of the header section (§15.3.7.2), so unless the request it answered is in the same history there is nothing to compare a later unit against.  Turn the rule off for traffic that is not caching.\n\n**An `If-Range` tag is compared with the stored one only while no write sits between them.** After a `2xx` or `3xx` answer to an unsafe method sent by the same client to the same URI, the server may hold a new tag, and the write's answer may have handed it back (RFC 9110 §9.3.4); an `If-Range` naming it is not reported. A range request validating by date is still reported after a write: a partial copy the write marked for validation (RFC 9111 §4.4) still holds its tag."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -150,13 +150,18 @@ impl RuleMeta for RangeRequestAndCaching {
             },
             Example {
                 compliance: Compliance::Compliant,
+                label: Some("— a range request with no precondition validates nothing: a seek, a resume, or a copy being completed"),
+                snippet: "HTTP/1.1 206 Partial Content\nETag: \"etag123\"\nContent-Range: bytes 0-99/1000\n\nGET /resource HTTP/1.1\nRange: bytes=100-199",
+            },
+            Example {
+                compliance: Compliance::Compliant,
                 label: Some("— a date-only stored response asks for nothing"),
                 snippet: "HTTP/1.1 206 Partial Content\nLast-Modified: Wed, 21 Oct 2015 07:28:00 GMT\nContent-Range: bytes 0-99/1000\n\nGET /resource HTTP/1.1\nRange: bytes=100-199",
             },
             Example {
                 compliance: Compliance::NonCompliant,
-                label: Some("— no precondition at all after a 206 that provided a tag"),
-                snippet: "HTTP/1.1 206 Partial Content\nETag: \"etag123\"\nContent-Range: bytes 0-99/1000\n\nGET /resource HTTP/1.1\nRange: bytes=100-199",
+                label: Some("— validated by date after a 206 that provided a tag"),
+                snippet: "HTTP/1.1 206 Partial Content\nETag: \"etag123\"\nLast-Modified: Wed, 21 Oct 2015 07:28:00 GMT\nContent-Range: bytes 0-99/1000\n\nGET /resource HTTP/1.1\nRange: bytes=100-199\nIf-Unmodified-Since: Wed, 21 Oct 2015 07:28:00 GMT",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -381,8 +386,38 @@ impl Rule for RangeRequestAndCaching {
             }
 
             let Some(if_range) = if_range else {
+                // **A request with no precondition is not validating anything.**
+                // § 4.3.1's MUST is what a cache does when it generates a
+                // conditional request for validation, and a request is conditional
+                // by the precondition fields it carries. A range request with none
+                // is a media player seeking, a download resuming, or a cache
+                // completing its copy, which § 3.3 lets it do with a plain range
+                // request and § 3.4 combines only on the strong validator the 206
+                // states. It was reported here, at `error`, on every seek.
+                // cite(RFC 9111 § 4.3.1): "When generating a conditional request for validation, a cache:"
+                // cite(RFC 9110 § 13): "A conditional request is an HTTP request with one or more request header fields that indicate a precondition to be tested before applying the request method to the target resource."
+                // cite(RFC 9111 § 3.3): "A cache MAY complete a stored incomplete response by making a subsequent range request (Section 14.2 of [HTTP]) and combining the successful response with the stored response, as defined in Section 3.4."
+                //
+                // What is left is a request validating by date while the tag was
+                // provided. § 4.3.1 offers a subrange request the date in
+                // `If-Unmodified-Since` only where the stored response "contains
+                // only a Last-Modified value (not an entity tag)", and
+                // `If-Modified-Since` only where the request "is not for a
+                // subrange"; with a tag held, either one is the date standing where
+                // the MUST puts the tag. The three tag fields were asked about
+                // above.
+                // cite(RFC 9111 § 4.3.1): "MAY send the Last-Modified value (using If-Unmodified-Since or If-Range) if the request is for a subrange, a single stored response is being validated, and that response contains only a Last-Modified value (not an entity tag)."
+                let (shown, date) = [
+                    ("If-Unmodified-Since", "if-unmodified-since"),
+                    ("If-Modified-Since", "if-modified-since"),
+                ]
+                .into_iter()
+                .find_map(|(shown, name)| {
+                    crate::helpers::headers::combined_field_value_as_written(&req.headers, name)
+                        .map(|value| (shown, value))
+                })?;
                 return Some(ctx.report_with(&CONDITIONAL_ENTITY_TAG_MISSING, format!(
-                        "Range request for a resource this client holds a 206 of, whose stored entity tag is {stored_etag}, carries none of If-Range, If-Match or If-None-Match; the entity tags of the stored response being validated have to be sent in one of those three"
+                        "Range request validates the 206 this client holds with {shown}: {date}, and carries none of If-Range, If-Match or If-None-Match although the stored response's entity tag is {stored_etag}; the entity tags of the stored response being validated have to be sent in one of those three"
                     )));
             };
 
@@ -615,12 +650,51 @@ mod tests {
         assert!(judge(&tx, &history).is_none());
     }
 
+    /// A date precondition, which is what makes a range request after a 206 a
+    /// conditional request for validation and puts it on the path the unit and
+    /// tag premises below decide. Without one the request validates nothing.
+    const VALIDATES_BY_DATE: (&str, &str) =
+        ("if-unmodified-since", "Sun, 06 Nov 1994 08:49:37 GMT");
+
+    /// § 4.3.1's MUST binds a cache "When generating a conditional request for
+    /// validation", and RFC 9110 § 13 makes a request conditional by the
+    /// precondition fields it carries. A range request with none is a seek, a
+    /// resume, or a cache completing its copy (RFC 9111 § 3.3). This asserted
+    /// the opposite, at `error`.
     #[test]
-    fn range_without_any_precondition_after_partial_reports() {
+    fn a_range_request_with_no_precondition_validates_nothing() {
         let (tx, history) = sequence(&[(206, &[("etag", "\"a\"")])], &[("range", "bytes=0-0")]);
+        assert!(judge(&tx, &history).is_none());
+    }
+
+    /// The date standing where the MUST puts the tag. § 4.3.1 offers a
+    /// subrange request `If-Unmodified-Since` only where the stored response
+    /// carried no entity tag, and `If-Modified-Since` only where the request is
+    /// not for a subrange. The finding names the field and the value it read.
+    #[rstest::rstest]
+    #[case("if-unmodified-since", "If-Unmodified-Since")]
+    #[case("if-modified-since", "If-Modified-Since")]
+    fn a_range_request_validating_by_date_while_holding_a_tag_reports(
+        #[case] field: &str,
+        #[case] shown: &str,
+    ) {
+        let date = "Sun, 06 Nov 1994 08:49:37 GMT";
+        let (tx, history) = sequence(
+            &[(206, &[("etag", "\"a\"")])],
+            &[("range", "bytes=0-0"), (field, date)],
+        );
         let v = judge(&tx, &history).expect("the stored tag has nowhere to have been sent");
         assert_eq!(v.violation, "conditional_entity_tag_missing");
-        assert!(v.message.contains("carries none of If-Range"));
+        assert!(
+            v.message.contains(&format!("{shown}: {date}")),
+            "{}",
+            v.message
+        );
+        assert!(
+            v.message.contains("carries none of If-Range"),
+            "{}",
+            v.message
+        );
     }
 
     /// The premise is per unit. A client holding a `bytes` fragment and asking
@@ -630,7 +704,10 @@ mod tests {
     /// is no stored response being validated, so § 4.3.1 asks for nothing.
     #[test]
     fn a_range_in_another_unit_is_not_validating_the_stored_copy() {
-        let (tx, history) = sequence(&[(206, &[("etag", "\"a\"")])], &[("range", "items=0-9")]);
+        let (tx, history) = sequence(
+            &[(206, &[("etag", "\"a\"")])],
+            &[("range", "items=0-9"), VALIDATES_BY_DATE],
+        );
         assert!(judge(&tx, &history).is_none());
     }
 
@@ -640,11 +717,19 @@ mod tests {
     fn a_partial_copys_unit_can_come_from_its_content_range() {
         let stored: &[(&str, &str)] = &[("etag", "\"a\""), ("content-range", "bytes 0-0/8")];
 
-        let (tx, history) = sequence_asking(None, &[(206, stored)], &[("range", "bytes=0-0")]);
+        let (tx, history) = sequence_asking(
+            None,
+            &[(206, stored)],
+            &[("range", "bytes=0-0"), VALIDATES_BY_DATE],
+        );
         let v = judge(&tx, &history).expect("the stored copy is a bytes fragment");
         assert_eq!(v.violation, "conditional_entity_tag_missing");
 
-        let (tx, history) = sequence_asking(None, &[(206, stored)], &[("range", "items=0-0")]);
+        let (tx, history) = sequence_asking(
+            None,
+            &[(206, stored)],
+            &[("range", "items=0-0"), VALIDATES_BY_DATE],
+        );
         assert!(
             judge(&tx, &history).is_none(),
             "items ranges over no fragment"
@@ -666,7 +751,7 @@ mod tests {
         let (tx, history) = sequence_asking(
             Some("bytes=0-9,20-29"),
             &[(206, stored)],
-            &[("range", "bytes=100-199")],
+            &[("range", "bytes=100-199"), VALIDATES_BY_DATE],
         );
         let v = judge(&tx, &history).expect("the stored copy is a bytes fragment");
         assert_eq!(v.violation, "conditional_entity_tag_missing");
@@ -674,7 +759,7 @@ mod tests {
         let (tx, history) = sequence_asking(
             Some("exampleunit=0-9"),
             &[(206, stored)],
-            &[("range", "bytes=100-199")],
+            &[("range", "bytes=100-199"), VALIDATES_BY_DATE],
         );
         assert!(
             judge(&tx, &history).is_none(),
@@ -690,7 +775,7 @@ mod tests {
         let (tx, history) = sequence_asking(
             None,
             &[(206, &[("etag", "\"a\"")])],
-            &[("range", "bytes=0-0")],
+            &[("range", "bytes=0-0"), VALIDATES_BY_DATE],
         );
         assert!(judge(&tx, &history).is_none());
     }
@@ -700,7 +785,10 @@ mod tests {
     /// would charge the client for a second defect on one field.
     #[test]
     fn a_range_that_names_no_unit_is_left_to_its_own_rule() {
-        let (tx, history) = sequence(&[(206, &[("etag", "\"a\"")])], &[("range", "0-9")]);
+        let (tx, history) = sequence(
+            &[(206, &[("etag", "\"a\"")])],
+            &[("range", "0-9"), VALIDATES_BY_DATE],
+        );
         assert!(judge(&tx, &history).is_none());
     }
 
@@ -754,7 +842,10 @@ mod tests {
     fn a_date_only_stored_response_asks_for_nothing() {
         let stored: &[(&str, &str)] = &[("last-modified", "Wed, 21 Oct 2015 07:28:00 GMT")];
 
-        let (tx, history) = sequence(&[(206, stored)], &[("range", "bytes=0-0")]);
+        let (tx, history) = sequence(
+            &[(206, stored)],
+            &[("range", "bytes=0-0"), VALIDATES_BY_DATE],
+        );
         assert!(judge(&tx, &history).is_none(), "absence is not a defect");
 
         let (tx, history) = sequence(
@@ -919,13 +1010,16 @@ mod tests {
 
     #[test]
     fn partial_without_validator_skips() {
-        let (tx, history) = sequence(&[(206, &[])], &[("range", "bytes=0-0")]);
+        let (tx, history) = sequence(&[(206, &[])], &[("range", "bytes=0-0"), VALIDATES_BY_DATE]);
         assert!(judge(&tx, &history).is_none());
     }
 
     #[test]
     fn previous_not_206_ignored() {
-        let (tx, history) = sequence(&[(200, &[("etag", "\"a\"")])], &[("range", "bytes=0-0")]);
+        let (tx, history) = sequence(
+            &[(200, &[("etag", "\"a\"")])],
+            &[("range", "bytes=0-0"), VALIDATES_BY_DATE],
+        );
         assert!(judge(&tx, &history).is_none());
     }
 
@@ -936,7 +1030,7 @@ mod tests {
     fn weak_etag_in_prev_does_not_count_as_validator() {
         let (tx, history) = sequence(
             &[(206, &[("etag", "W/\"weak\"")])],
-            &[("range", "bytes=0-0")],
+            &[("range", "bytes=0-0"), VALIDATES_BY_DATE],
         );
         assert!(judge(&tx, &history).is_none());
     }
@@ -946,7 +1040,10 @@ mod tests {
     #[test]
     fn a_malformed_stored_etag_is_not_this_rules_finding() {
         for bad in ["unquoted", "*", "\"unterminated"] {
-            let (tx, history) = sequence(&[(206, &[("etag", bad)])], &[("range", "bytes=0-0")]);
+            let (tx, history) = sequence(
+                &[(206, &[("etag", bad)])],
+                &[("range", "bytes=0-0"), VALIDATES_BY_DATE],
+            );
             assert!(
                 judge(&tx, &history).is_none(),
                 "reported the client for the server's ETag {bad:?}"
@@ -959,7 +1056,10 @@ mod tests {
     /// read as a client re-requesting a stored fragment.
     #[test]
     fn a_range_on_another_method_is_not_a_range_request() {
-        let (mut tx, history) = sequence(&[(206, &[("etag", "\"a\"")])], &[("range", "bytes=0-0")]);
+        let (mut tx, history) = sequence(
+            &[(206, &[("etag", "\"a\"")])],
+            &[("range", "bytes=0-0"), VALIDATES_BY_DATE],
+        );
         tx.request.method = "PUT".to_string();
         assert!(judge(&tx, &history).is_none());
     }
@@ -968,7 +1068,10 @@ mod tests {
     /// would make the finding false about the message on the wire.
     #[test]
     fn a_non_utf8_if_range_is_not_an_absent_one() {
-        let (mut tx, history) = sequence(&[(206, &[("etag", "\"a\"")])], &[("range", "bytes=0-0")]);
+        let (mut tx, history) = sequence(
+            &[(206, &[("etag", "\"a\"")])],
+            &[("range", "bytes=0-0"), VALIDATES_BY_DATE],
+        );
         tx.request.headers.insert(
             "if-range",
             hyper::header::HeaderValue::from_bytes(&[0xff, 0xfe]).expect("header value"),
