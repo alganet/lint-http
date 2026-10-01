@@ -17,13 +17,13 @@
 //! deliberately dropped the parameter it is about, one because no document
 //! refuses the value it reports.
 //!
-//! **The `name` pair is RFC 7578's requirement read at RFC 6266's position, and
+//! **The `name` pair is RFC 7578's requirement, read where it is stated, and
 //! the subject is still the field.** § 4.2 states its MUST about a *part* of a
-//! `multipart/form-data` body, where this field is MIME's; what a linter with
-//! no body parser can read is a message-level `Content-Disposition`. The day
-//! one parses parts, it is the same field being read somewhere else — so the
-//! entries are the field's, and only the position an operator sees them at
-//! changes.
+//! `multipart/form-data` body, where this field is MIME's, and the pair is
+//! reported from a part's header section. It was once read off a message-level
+//! `Content-Disposition` instead, the only position a linter with no body
+//! parser could see, and so judged a field no form had written; the entries
+//! are the same field's either way, and only the position moved.
 
 use crate::lint::Severity;
 use crate::lint::Strength;
@@ -36,7 +36,7 @@ pub const RFC_7578_4_2: SpecRef = SpecRef {
     spec: "RFC 7578",
     section: Some("4.2"),
     url: "https://www.rfc-editor.org/rfc/rfc7578.html#section-4.2",
-    note: "Each multipart/form-data *part* MUST contain a `Content-Disposition` header with disposition-type `form-data` and MUST also contain a `name` parameter — a requirement on parts, which this rule approximates at the message level",
+    note: "Each multipart/form-data *part* MUST contain a `Content-Disposition` header with disposition-type `form-data` and MUST also contain a `name` parameter — a requirement on the parts of the body, not on the message's own field",
 };
 
 /// The grammar, and the sentence about a parameter name written twice.
@@ -98,8 +98,9 @@ defects! {
         spec: &[],
     }
 
-    /// A `form-data` disposition carrying no `name` parameter at all — whether
-    /// it carries no parameters or carries others.
+    /// A part of a `multipart/form-data` body whose `form-data` disposition
+    /// carries no `name` parameter at all — whether it carries no parameters
+    /// or carries others.
     ///
     /// **The MUST is about the *set* of parameters, which is why the entry is
     /// the field's and not [`crate::violations::parameter`]'s.** That subject
@@ -129,12 +130,12 @@ defects! {
         strength: Strength::Must,
     }
 
-    /// A `name` parameter written as a pair of DQUOTEs around nothing:
-    /// `form-data; name=""`.
+    /// A part's `name` parameter holding nothing: `form-data; name=""`, or
+    /// `form-data; name=`.
     ///
-    /// **Uncited, and the production is why.** `""` is the `quoted-string`
-    /// § 5.6.4 writes, satisfied exactly, carrying a form field name of
-    /// nothing; § 4.2 spends its MUST on the parameter being *there* and then
+    /// **Uncited, and the definition is why.** `""` is a `quoted-string`
+    /// satisfied exactly, carrying a form field name of nothing; § 4.2 spends
+    /// its MUST on the parameter being *there* and then
     /// *defines* what the value is rather than constraining it. So no sentence
     /// refuses this value, and what does is this crate reading the definition
     /// as a purpose — a name is what a receiving application associates the
@@ -147,12 +148,13 @@ defects! {
     /// position either way, and saying a name of nothing is milder than no name
     /// would describe the documents rather than the form.
     ///
-    /// **The unquoted spelling is a different entry and that is not an
-    /// inconsistency.** `name=` with nothing after it derives from no
-    /// production at all, which is
-    /// [`crate::violations::parameter::PARAMETER_VALUE_EMPTY`] — one sentence
-    /// for every `name=value` in HTTP. Here the grammar is satisfied and only
-    /// the purpose is not, so the two spellings genuinely fail in two places.
+    /// **Both spellings are this entry.** In an HTTP field `name=` would be
+    /// [`crate::violations::parameter::PARAMETER_VALUE_EMPTY`], RFC 9110's
+    /// sentence for every `name=value` short of its value; but a part's header
+    /// is MIME's, RFC 2183 writes its parameters in RFC 2045's grammar, and an
+    /// HTTP entry citing RFC 9110 would name a document that does not govern
+    /// the line. What both spellings share is the purpose they fail: the
+    /// receiving application is handed a field name of nothing.
     CONTENT_DISPOSITION_NAME_EMPTY = {
         id: "content_disposition_name_empty",
         title: "A form-data Content-Disposition names an empty form field",

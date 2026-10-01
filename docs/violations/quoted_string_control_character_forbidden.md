@@ -43,7 +43,6 @@ severity = "error"
 - [content_type_valid](../rules/content_type_valid.md)
 - [digest_auth_valid](../rules/digest_auth_valid.md)
 - [expect_header_valid](../rules/expect_header_valid.md)
-- [form_data_content_disposition_valid](../rules/form_data_content_disposition_valid.md)
 - [forwarded_header_valid](../rules/forwarded_header_valid.md)
 - [keep_alive_header_valid](../rules/keep_alive_header_valid.md)
 - [link_header_valid](../rules/link_header_valid.md)
