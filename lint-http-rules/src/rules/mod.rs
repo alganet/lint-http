@@ -1153,6 +1153,10 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
         &digest_auth_nonce_handling::DigestAuthNonceHandling,
         QueryType::ByOrigin,
     ),
+    // An empty `realm` or `nonce` is the client's to answer for only where
+    // the challenge it answers supplied a value, and that challenge is in an
+    // earlier response on the origin.
+    (&digest_auth_valid::DigestAuthValid, QueryType::ByOrigin),
     (&cookie_lifecycle::CookieLifecycle, QueryType::ByOrigin),
     (
         &cookie_same_site_enforced::CookieSameSiteEnforced,

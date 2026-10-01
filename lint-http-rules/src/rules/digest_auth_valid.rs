@@ -161,6 +161,11 @@ impl RuleMeta for DigestAuthValid {
                 snippet: "GET /protected HTTP/1.1\nAuthorization: Digest username*=UTF-8''%zz, realm=\"test\", nonce=\"abc\", uri=\"/protected\", response=\"d41d8c\"",
             },
             Example {
+                compliance: Compliance::Compliant,
+                label: Some("(an empty realm returned as the challenge supplied it)"),
+                snippet: "< 401 Unauthorized HTTP/1.1\n< WWW-Authenticate: Digest realm=\"\", nonce=\"abc\"\n\n> GET /protected HTTP/1.1\n> Host: example.com\n> Authorization: Digest username=\"Mufasa\", realm=\"\", nonce=\"abc\", uri=\"/protected\", response=\"d41d8c\"",
+            },
+            Example {
                 compliance: Compliance::NonCompliant,
                 label: Some("(the field RFC 7616 §3.8 reissues the same parameters in)"),
                 snippet: "GET /protected HTTP/1.1\nProxy-Authorization: Digest username=\"Mufasa\", realm=\"test\", nonce=\"abc\", uri=\"/protected\"",
@@ -173,7 +178,7 @@ impl Rule for DigestAuthValid {
     fn findings(
         &self,
         tx: &crate::http_transaction::HttpTransaction,
-        _history: &crate::transaction_history::TransactionHistory,
+        history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
         let mut out = Vec::new();
@@ -207,7 +212,18 @@ impl Rule for DigestAuthValid {
                 ));
                 continue;
             };
-            out.extend(credential_defects(shown, rest, ctx));
+            // The challenge this credential answers, for the parameters the
+            // server supplied and the client returns.
+            let answered = crate::helpers::auth::AUTH_EXCHANGES
+                .iter()
+                .find(|e| e.credentials.shown == shown)
+                .and_then(|exchange| {
+                    let (params, _) = crate::helpers::auth::parse_auth_params(rest);
+                    crate::helpers::answered_challenge::digest_challenge_answered(
+                        history, exchange, &params,
+                    )
+                });
+            out.extend(credential_defects(shown, rest, answered.as_ref(), ctx));
         }
         out
     }
@@ -228,11 +244,27 @@ impl Rule for DigestAuthValid {
 /// the required-parameter walk says so by skipping it: `Digest username,
 /// realm="r", …` has a `username`, and telling the sender to add one would
 /// send them to write it twice.
+///
+/// **A value the challenge supplied empty is returned empty.** `realm` and
+/// `nonce` are the server's: § 3.4 has the client send the challenge's own,
+/// and A1 is computed over `unq(realm)` whatever it holds. A `realm=""`
+/// answering a challenge that said `realm=""` is the client returning what it
+/// was given, and the entry's reading -- a client that had a value and lost it
+/// -- is untrue of it; `challenge` is the one answered, where one was seen.
+// cite(RFC 7616 § 3.4.2): "A1       = unq(username) ":" unq(realm) ":" passwd"
 fn credential_defects(
     shown: &str,
     rest: &str,
+    challenge: Option<&crate::helpers::answered_challenge::DigestChallenge>,
     ctx: &crate::rules::RuleContext<'_>,
 ) -> Vec<Violation> {
+    let supplied_empty = |k: &str| {
+        challenge.is_some_and(|c| match k {
+            "realm" => c.realm.as_deref() == Some(""),
+            "nonce" => c.nonce.is_empty(),
+            _ => false,
+        })
+    };
     let mut out = Vec::new();
     let (pairs, defects) = crate::helpers::auth::parse_auth_params_in_order(rest);
     let map: std::collections::HashMap<&str, &str> = pairs
@@ -301,7 +333,7 @@ fn credential_defects(
                     false
                 };
 
-                if is_empty {
+                if is_empty && !supplied_empty(k) {
                     answered.push(k);
                     out.push(ctx.report_with(
                         &DIGEST_CREDENTIALS_PARAMETER_EMPTY,
@@ -567,6 +599,81 @@ mod tests {
             v.message.contains(shown),
             "a finding about {key} says {:?}, which does not name the field it read",
             v.message
+        );
+    }
+
+    /// **A value the challenge supplied empty is the client's to return
+    /// empty.** `digest_credentials_parameter_empty` reads `realm=""` as a
+    /// client that had a realm and lost it; answering a challenge that said
+    /// `realm=""`, it returned what it was given. A challenge naming a value,
+    /// and no challenge seen at all, leave the finding standing.
+    #[rstest]
+    #[case::realm_echoed(
+        Some("Digest realm=\"\", nonce=\"n\""),
+        "realm=\"\", nonce=\"n\"",
+        false
+    )]
+    #[case::nonce_echoed(
+        Some("Digest realm=\"r\", nonce=\"\""),
+        "realm=\"r\", nonce=\"\"",
+        false
+    )]
+    #[case::realm_lost(
+        Some("Digest realm=\"r\", nonce=\"n\""),
+        "realm=\"\", nonce=\"n\"",
+        true
+    )]
+    #[case::nonce_lost(
+        Some("Digest realm=\"r\", nonce=\"n\""),
+        "realm=\"r\", nonce=\"\"",
+        true
+    )]
+    #[case::no_challenge_seen(None, "realm=\"\", nonce=\"n\"", true)]
+    #[case::another_exchange(
+        Some("Digest realm=\"\", nonce=\"n\"@407"),
+        "realm=\"\", nonce=\"n\"",
+        true
+    )]
+    fn an_empty_value_the_challenge_supplied(
+        #[case] challenge: Option<&str>,
+        #[case] credential: &str,
+        #[case] reported: bool,
+    ) {
+        let history = match challenge {
+            Some(c) => {
+                let (value, status, key) = match c.strip_suffix("@407") {
+                    Some(v) => (v, 407, "proxy-authenticate"),
+                    None => (c, 401, "www-authenticate"),
+                };
+                crate::transaction_history::TransactionHistory::from_transactions(vec![
+                    crate::test_helpers::make_test_transaction_with_response(
+                        status,
+                        &[(key, value)],
+                    ),
+                ])
+            }
+            None => crate::transaction_history::TransactionHistory::empty(),
+        };
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[(
+            "authorization",
+            format!("Digest username=\"u\", {credential}, uri=\"/\", response=\"d\"").as_str(),
+        )]);
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &DigestAuthValid,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["digest_auth_valid"]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(
+            found
+                .iter()
+                .any(|v| v == "digest_credentials_parameter_empty"),
+            reported,
+            "{found:?}"
         );
     }
 
