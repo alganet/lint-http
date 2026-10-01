@@ -116,6 +116,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [content_coding_redundant](violations/content_coding_redundant.md) — One coding is named twice in one field
 - [content_coding_unregistered](violations/content_coding_unregistered.md) — Content coding is not one the deployment recognises
 - [content_coding_wildcard_forbidden](violations/content_coding_wildcard_forbidden.md) — The Accept-Encoding wildcard is written where a coding belongs
+- [content_disposition_form_data_missing](violations/content_disposition_form_data_missing.md) — A form-data part carries no form-data Content-Disposition
 - [content_disposition_name_empty](violations/content_disposition_name_empty.md) — A form-data Content-Disposition names an empty form field
 - [content_disposition_name_missing](violations/content_disposition_name_missing.md) — A form-data Content-Disposition names no form field
 - [content_disposition_parameter_duplicated](violations/content_disposition_parameter_duplicated.md) — Content-Disposition names one parameter twice
