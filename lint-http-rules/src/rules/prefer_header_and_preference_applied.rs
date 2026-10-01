@@ -134,6 +134,12 @@ const RFC_9110_9_1: crate::rules::SpecRef = crate::rules::SpecRef {
     url: "https://www.rfc-editor.org/rfc/rfc9110.html#section-9.1",
     note: "The method token is case-sensitive, so the gate compares the octets as written rather than folding an unrecognized method into GET",
 };
+const RFC_9111_3: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "RFC 9111",
+    section: Some("3"),
+    url: "https://www.rfc-editor.org/rfc/rfc9111.html#section-3",
+    note: "When a cache may store a response at all. A response no cache keeps -- `no-store` on either message, or a status with no freshness information and no heuristic -- is no entry the missing `Vary` could select, so the rule reads only the responses this section lets a cache store",
+};
 const RFC_9111_4_1: crate::rules::SpecRef = crate::rules::SpecRef {
     spec: "RFC 9111",
     section: Some("4.1"),
@@ -156,7 +162,7 @@ impl RuleMeta for PreferHeaderAndPreferenceApplied {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a response that states a preference was applied — `Preference-Applied` naming one of the four preferences RFC 7240 defines — without the `Vary` that §2 requires of a server whose preferences affect caching: *\"If a server supports the optional application of a preference that might result in a variance to a cache's handling of a response entity, a Vary header field MUST be included in the response listing the Prefer header field regardless of whether the client actually used Prefer in the request.\"* §2 admits `Vary: *` as the alternative, and either spelling satisfies the rule.\n\n**The trigger is the response, not the request.** A `Prefer` request header says what a client asked for and nothing about what the server supports; a `Preference-Applied` response header is the server stating that it applies that preference. That is the half of the sentence's antecedent a captured exchange can establish, and it is what the *\"regardless of whether the client actually used Prefer in the request\"* clause points at.\n\n**Only GET and HEAD.** The requirement is conditioned on a variance to *a cache's* handling of the entity, and a single exchange shows that only where a cache would store the response under the target URI alone. POST is a cacheable method but its responses become storable only with explicit freshness information and a `Content-Location` (RFC 9110 §9.3.3), so `Preference-Applied` on a POST is not by itself evidence that anything is stored — which is why RFC 7240 §4.2's own `POST /collection` example and §3's own `PATCH` example are not findings here.\n\n**Only the four preferences RFC 7240 defines.** `return` decides whether the response carries a representation or as little as the server can send (§4.2); `respond-async` and `wait` decide whether the response is the result or a 202 standing in for it (§4.1, §4.3); `handling` decides whether a request the server could still process is rejected with a 4xx (§4.4). Each of those is a variance the document itself describes. A preference registered elsewhere has its effect written in its own registration (§5.1), so whether it varies the entity is not readable here and the rule stays silent rather than invent the antecedent of a MUST.\n\n**What this rule does not report, and why.** A response that omits `Preference-Applied` after a `Prefer` request is not a finding. §3 makes the field a MAY; §2 says outright that *\"servers are allowed to ignore stated preferences\"*, so silence may correctly mean nothing was applied; and §3's own next sentence narrows it further — *\"Use of the Preference-Applied header is only necessary when it is not readily and obviously apparent that a server applied a given preference and such ambiguity might have an impact on the client's handling of the response.\"* — a condition about what a client application can determine, which no message states. RFC 7240 §4.2's two example responses honor `return` and carry no `Preference-Applied` at all.\n\n**The boundary.** §2's MUST binds a server that *supports* applying such a preference, whether or not it applied one here and whether or not the client asked. The only in-message evidence of that support is `Preference-Applied`, and §3 leaves a server free to apply a preference and say nothing — so a server that varies its responses silently is outside what any single capture can show. `prefer_header_valid` reads the request's field against its grammar and `preference_applied_header_valid` reads the response's against its own and against what was asked for; neither looks at `Vary`."
+        "Reports a response that states a preference was applied — `Preference-Applied` naming one of the four preferences RFC 7240 defines — without the `Vary` that §2 requires of a server whose preferences affect caching: *\"If a server supports the optional application of a preference that might result in a variance to a cache's handling of a response entity, a Vary header field MUST be included in the response listing the Prefer header field regardless of whether the client actually used Prefer in the request.\"* §2 admits `Vary: *` as the alternative, and either spelling satisfies the rule.\n\n**The trigger is the response, not the request.** A `Prefer` request header says what a client asked for and nothing about what the server supports; a `Preference-Applied` response header is the server stating that it applies that preference. That is the half of the sentence's antecedent a captured exchange can establish, and it is what the *\"regardless of whether the client actually used Prefer in the request\"* clause points at.\n\n**Only GET and HEAD.** The requirement is conditioned on a variance to *a cache's* handling of the entity, and a single exchange shows that only where a cache would store the response under the target URI alone. POST is a cacheable method but its responses become storable only with explicit freshness information and a `Content-Location` (RFC 9110 §9.3.3), so `Preference-Applied` on a POST is not by itself evidence that anything is stored — which is why RFC 7240 §4.2's own `POST /collection` example and §3's own `PATCH` example are not findings here.\n\n**Only a response a cache may store.** The method is the first of RFC 9111 §3's conditions and not the last. A `no-store` response, a response to a request that carried `no-store`, and a `202` that answers `respond-async` with no freshness information are each answered by GET and stored by no cache, so the key dimension `Vary` would add selects nothing and the rule says nothing about them.\n\n**Only the four preferences RFC 7240 defines.** `return` decides whether the response carries a representation or as little as the server can send (§4.2); `respond-async` and `wait` decide whether the response is the result or a 202 standing in for it (§4.1, §4.3); `handling` decides whether a request the server could still process is rejected with a 4xx (§4.4). Each of those is a variance the document itself describes. A preference registered elsewhere has its effect written in its own registration (§5.1), so whether it varies the entity is not readable here and the rule stays silent rather than invent the antecedent of a MUST.\n\n**What this rule does not report, and why.** A response that omits `Preference-Applied` after a `Prefer` request is not a finding. §3 makes the field a MAY; §2 says outright that *\"servers are allowed to ignore stated preferences\"*, so silence may correctly mean nothing was applied; and §3's own next sentence narrows it further — *\"Use of the Preference-Applied header is only necessary when it is not readily and obviously apparent that a server applied a given preference and such ambiguity might have an impact on the client's handling of the response.\"* — a condition about what a client application can determine, which no message states. RFC 7240 §4.2's two example responses honor `return` and carry no `Preference-Applied` at all.\n\n**The boundary.** §2's MUST binds a server that *supports* applying such a preference, whether or not it applied one here and whether or not the client asked. The only in-message evidence of that support is `Preference-Applied`, and §3 leaves a server free to apply a preference and say nothing — so a server that varies its responses silently is outside what any single capture can show. `prefer_header_valid` reads the request's field against its grammar and `preference_applied_header_valid` reads the response's against its own and against what was asked for; neither looks at `Vary`."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -168,6 +174,7 @@ impl RuleMeta for PreferHeaderAndPreferenceApplied {
             RFC_9110_12_5_5,
             RFC_9110_9_2_3,
             RFC_9110_9_1,
+            RFC_9111_3,
             RFC_9111_4_1,
         ]
     }
@@ -210,6 +217,11 @@ impl RuleMeta for PreferHeaderAndPreferenceApplied {
                 snippet: "GET /my-document HTTP/1.1\nHost: example.org\nPrefer: depth-noroot\n\nHTTP/1.1 200 OK\nPreference-Applied: depth-noroot",
             },
             Example {
+                compliance: Compliance::Compliant,
+                label: Some("(no cache may store this response, so nothing is selected by its key)"),
+                snippet: "GET /my-document HTTP/1.1\nHost: example.org\nPrefer: return=minimal\n\nHTTP/1.1 200 OK\nContent-Type: application/json\nCache-Control: no-store\nPreference-Applied: return=minimal",
+            },
+            Example {
                 compliance: Compliance::NonCompliant,
                 label: Some(
                     "(the server states it varied the entity and left it out of the cache key)",
@@ -250,8 +262,16 @@ impl Rule for PreferHeaderAndPreferenceApplied {
 
             // § 2's requirement is conditioned on a variance to *a cache's* handling
             // of the entity, and a captured exchange establishes that only where a
-            // cache would store the response under the target URI alone. GET and
-            // HEAD are those methods. POST is cacheable too and is deliberately out:
+            // cache would store the response under the target URI alone. That is
+            // RFC 9111 § 3's whole conjunction, not its method term: a `no-store`
+            // response, one answering a request that carried `no-store`, and a
+            // `202` with no freshness information are each answered by the method
+            // and are no entry any cache keeps, so the dimension `Vary` would add
+            // to the key selects nothing. The shared storability reading answers
+            // all of it, the way the other `Vary` rules ask it.
+            //
+            // GET and HEAD are the methods it admits. POST is cacheable too and is
+            // deliberately out:
             // its responses become storable only with explicit freshness information
             // and a `Content-Location`, so a `Preference-Applied` on a POST is not by
             // itself evidence that any cache is holding anything -- which is why
@@ -265,7 +285,14 @@ impl Rule for PreferHeaderAndPreferenceApplied {
             // cite(RFC 9110 § 9.2.3): "This specification defines caching semantics for GET, HEAD, and POST, although the overwhelming majority of cache implementations only support GET and HEAD."
             // cite(RFC 9110 § 9.3.3): "Responses to POST requests are only cacheable when they include explicit freshness information"
             // cite(RFC 9110 § 9.1): "The method token is case-sensitive"
-            if !matches!(tx.request.method.as_str(), "GET" | "HEAD") {
+            // cite(RFC 9111 § 3): "the no-store cache directive is not present in the response"
+            // cite(RFC 9111 § 3): "the response contains at least one of the following:"
+            if !crate::helpers::stored_response::response_is_storable(
+                &tx.request.method,
+                &tx.request.headers,
+                resp.status,
+                &resp.headers,
+            ) {
                 return None;
             }
 
@@ -348,9 +375,18 @@ mod tests {
         req: &[(&str, &[u8])],
         resp: &[(&str, &[u8])],
     ) -> Option<crate::lint::Violation> {
+        run_status(method, req, 200, resp)
+    }
+
+    fn run_status(
+        method: &str,
+        req: &[(&str, &[u8])],
+        status: u16,
+        resp: &[(&str, &[u8])],
+    ) -> Option<crate::lint::Violation> {
         let rule = PreferHeaderAndPreferenceApplied;
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
-        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(status, &[]);
         tx.request.method = method.to_string();
         tx.request.headers = headers(req);
         tx.response.as_mut().unwrap().headers = headers(resp);
@@ -407,7 +443,7 @@ mod tests {
         assert!(v.is_none());
     }
 
-    /// The gate is the method, and it is compared as written: `get` is a method
+    /// The first gate is the method, and it is compared as written: `get` is a method
     /// RFC 9110 does not define, so nothing here says a cache holds its response.
     #[rstest]
     #[case("GET", true)]
@@ -419,6 +455,35 @@ mod tests {
     fn method_gate(#[case] method: &str, #[case] expect_violation: bool) {
         let v = run(method, &[], &[("preference-applied", b"return=minimal")]);
         assert_eq!(v.is_some(), expect_violation, "method {}", method);
+    }
+
+    /// The antecedent is a cache's handling of the response, so the gate is
+    /// RFC 9111 § 3's: a response no cache may store selects nothing by its key,
+    /// and the same response with a licence to store it is a finding again.
+    #[rstest]
+    #[case(&[], 200, &[("cache-control", &b"no-store"[..])], false)]
+    #[case(&[("cache-control", &b"no-store"[..])], 200, &[], false)]
+    #[case(&[], 202, &[], false)]
+    #[case(&[], 429, &[("cache-control", &b"max-age=60"[..])], false)]
+    #[case(&[], 200, &[("cache-control", &b"max-age=60"[..])], true)]
+    #[case(&[], 202, &[("cache-control", &b"max-age=60"[..])], true)]
+    #[case(&[], 404, &[], true)]
+    fn storability_gate(
+        #[case] req: &[(&str, &[u8])],
+        #[case] status: u16,
+        #[case] extra: &[(&str, &[u8])],
+        #[case] expect_violation: bool,
+    ) {
+        let mut resp: Vec<(&str, &[u8])> = vec![("preference-applied", b"respond-async")];
+        resp.extend_from_slice(extra);
+        let v = run_status("GET", req, status, &resp);
+        assert_eq!(
+            v.is_some(),
+            expect_violation,
+            "status {} {:?}",
+            status,
+            extra
+        );
     }
 
     /// RFC 7240 § 3's own example exchange, which the rule must not report: a
