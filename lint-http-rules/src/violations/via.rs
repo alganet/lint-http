@@ -169,8 +169,9 @@ defects! {
     /// **The defect is which production the sender wrote, not which octet.** A
     /// bracket reported as a character outside `token` would send an operator
     /// to a typo; what happened is that an intermediary is generating the field
-    /// against a document that was replaced, and the fix is a name or a bare
-    /// address rather than a different character.
+    /// against a document that was replaced, and the fix is a name rather than
+    /// a different character: an IPv6 address unbracketed is no `token` either,
+    /// since ':' is no `tchar`.
     ///
     /// **`error`, with the rest of the subject, where the catalogue's other
     /// obsolete spellings sit lower.** Nothing anywhere requires a recipient to
