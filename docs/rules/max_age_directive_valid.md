@@ -14,6 +14,8 @@ This rule reconstructs a very small piece of cache state for a given client+reso
 
 One thing is reported: sending a **conditional request** (`If-None-Match` or `If-Modified-Since`) while the cached copy is still fresh (age < max‑age).  Revalidation at this point is a redundant round‑trip — a fresh response can be reused without contacting the origin at all.
 
+**Fresh for the cache that sent the request.** A request carrying `Via` came through a proxy or a gateway (RFC 9110 §7.6.3), which may be a shared cache, and for a shared cache `s-maxage` overrides `max-age` (RFC 9111 §5.2.2.10). Such a request is reported only while the entry is fresh under both.
+
 **Unless the request refused the stored response itself.** A request carrying `no-cache` (or `Pragma: no-cache` with no `Cache-Control`), a `max-age` the entry has outlived, or a `min-fresh` it cannot meet has told the cache not to reuse the entry unvalidated (RFC 9111 §5.2.1). That is what a browser sends on a reload, and it is not reported: the round-trip is the one the client asked for.
 
 It is an efficiency finding rather than a protocol violation: RFC 9111 §4.2 frames fresh reuse as something a cache *can* do, not an obligation, so the entry names no sentence.  The exception is `Cache-Control: immutable`, which does turn early revalidation into a SHOULD NOT; that is [a separate rule](immutable_cache_never_stale.md).
