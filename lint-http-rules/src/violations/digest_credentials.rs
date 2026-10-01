@@ -244,9 +244,14 @@ defects! {
         strength: Strength::Must,
     }
 
-    /// Eight good hex digits naming the wrong number: a count that did not
-    /// increase for a nonce already seen, or one that did not restart at
-    /// `00000001` after a challenge said `stale=true`.
+    /// Eight good hex digits naming the wrong number: a count already sent
+    /// with its nonce, or one that did not restart at `00000001` after a
+    /// challenge said `stale=true`.
+    ///
+    /// A count lower than one already seen is not reported. § 3.4's replay is
+    /// a count "seen twice", and a client numbering requests on two
+    /// connections sends `00000001` and `00000002` in whichever order the
+    /// connections deliver them.
     ///
     /// **`_invalid`, because the value derives and the exchange refuses it.**
     /// Both halves are the same claim — the count is not the number this
