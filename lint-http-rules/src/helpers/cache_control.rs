@@ -331,9 +331,9 @@ pub fn forbids_storage_or_reuse(headers: &HeaderMap) -> bool {
 // question and adding a caching policy on top — three of the four opened by
 // calling `forbids_storage_or_reuse`, and those calls are now local.
 //
-// `estimated_age` reads `Age` rather than `Cache-Control`, and belongs here on
-// the same rule the module doc states: the question is freshness, and `Age` is
-// one of its two inputs. Shelving it by the field it happens to read would put
+// `estimated_age` reads `Age` and `Date` rather than `Cache-Control`, and
+// belongs here on the same rule the module doc states: the question is
+// freshness, and the age is one of its two inputs. Shelving it by the field it happens to read would put
 // it back in a module named after a header map.
 
 /// Extract the numeric value of a `max-age` directive from one of the
@@ -383,26 +383,48 @@ pub fn get_cache_control_s_maxage(headers: &HeaderMap) -> Option<i64> {
 /// Estimate the current age, in whole seconds, of a response observed at
 /// `observed_at` and being reasoned about at `now`.
 ///
-/// This is a deliberate simplification of § 4.2.3's algorithm: it takes the
-/// `Age` the sender stated and adds the time the response has since spent in
-/// our own record, omitting the `response_delay` and `apparent_age` terms,
-/// which need request/response timing this linter does not record. The clamp of
-/// a negative elapsed to zero absorbs clock skew the way § 4.2.3 floors its own
-/// result. It is an estimate, and the three rules that ask are best-effort
-/// warnings about staleness — but they had each written it out, so they had
-/// three estimates, and only one of them said which.
+/// § 4.2.3's algorithm with the two initial-age terms the record carries:
+/// the larger of the `Age` the sender stated and the apparent age the
+/// response's own `Date` gives against the moment it was observed, plus the
+/// time the response has since spent in our own record. `response_delay`
+/// needs the request's departure time and is not recorded, so the age is at
+/// most a round trip short. The clamp of a negative elapsed to zero absorbs
+/// clock skew the way § 4.2.3 floors its own result.
+///
+/// **The apparent age is the term that catches a hop that forgot `Age`.** It
+/// was left out on the claim that it needs timing this linter does not
+/// record; it needs only `Date` and the observation instant, which
+/// [`fresh_when_observed`] was already reading. Without it a response whose
+/// `Date` was two minutes old on arrival was read as new, so a revalidation
+/// the cache owed under § 4.2.3's own age was reported as early.
 ///
 /// A non-numeric or negative `Age` is dropped rather than propagated: the field
 /// is `delta-seconds`, so a value outside it states nothing about elapsed time.
 // cite(RFC 9111 § 5.1): "The "Age" response header field conveys the sender's estimate of the time since the response was generated or successfully validated at the origin server"
 // cite(RFC 9111 § 4.2.3): "corrected_initial_age = max(apparent_age, corrected_age_value)"
+// cite(RFC 9111 § 4.2.3): "apparent_age = max(0, response_time - date_value);"
+// cite(RFC 9111 § 4.2.3): "current_age = corrected_initial_age + resident_time;"
 pub fn estimated_age(
     headers: &HeaderMap,
     observed_at: chrono::DateTime<chrono::Utc>,
     now: chrono::DateTime<chrono::Utc>,
 ) -> i64 {
     let resident = now.signed_duration_since(observed_at).num_seconds().max(0);
-    stated_age(headers).saturating_add(resident)
+    stated_age(headers)
+        .max(apparent_age(headers, observed_at))
+        .saturating_add(resident)
+}
+
+/// § 4.2.3's `apparent_age`: how long before the moment it was observed the
+/// response's own `Date` says it was generated, floored at zero. A `Date` that
+/// does not parse states no instant and gives zero.
+// cite(RFC 9111 § 4.2.3): "apparent_age = max(0, response_time - date_value);"
+fn apparent_age(headers: &HeaderMap, observed_at: chrono::DateTime<chrono::Utc>) -> i64 {
+    crate::helpers::headers::get_header_str(headers, "date")
+        .and_then(|s| crate::http_date::parse_http_date_to_datetime(s.trim()).ok())
+        .map(|date_value| observed_at.signed_duration_since(date_value).num_seconds())
+        .unwrap_or(0)
+        .max(0)
 }
 
 /// The age, in whole seconds, the sender stated the response already had when
@@ -511,12 +533,7 @@ pub fn fresh_when_observed(
 ) -> bool {
     let freshness_lifetime = compute_freshness_lifetime(headers, observed_at)
         .max(get_cache_control_s_maxage(headers).unwrap_or(0));
-    let apparent_age = crate::helpers::headers::get_header_str(headers, "date")
-        .and_then(|s| crate::http_date::parse_http_date_to_datetime(s.trim()).ok())
-        .map(|date_value| observed_at.signed_duration_since(date_value).num_seconds())
-        .unwrap_or(0)
-        .max(0);
-    let current_age = estimated_age(headers, observed_at, observed_at).max(apparent_age);
+    let current_age = estimated_age(headers, observed_at, observed_at);
     freshness_lifetime > current_age
 }
 

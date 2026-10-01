@@ -47,7 +47,7 @@ impl RuleMeta for SMaxAgeEnforced {
     }
 
     fn description(&self) -> &'static str {
-        "Responses that include a `Cache-Control: s-maxage=<seconds>` directive are intended to limit how long **shared** caches may consider the representation fresh.  Private caches (e.g. in a browser or single-client proxy) **must ignore** `s-maxage` and instead rely on the ordinary freshness lifetime (`max-age`, `Expires`, heuristics, etc.).  Misinterpreting `s-maxage` on the client side can lead to unnecessary conditional requests and wasted network traffic.\n\nThis rule watches a series of transactions from the same client and examines the most recent prior response for the same resource that the request now presented could have been answered from, and asks whether it carried both an `<s-maxage>` value and a larger `max-age`: when more than one stored response suits, §4 has a cache use the most recent, so an older one carrying them behind a newer entry is not the one the request met.  If the client subsequently issues a conditional request **after** the `s-maxage` interval but **before** the `max-age` interval has elapsed, the cached entry was still fresh according to the private-cache semantics and revalidation was premature.  A warning is issued in that case.\n\nA request that refused the entry itself is not reported: `no-cache` (or `Pragma: no-cache` with no `Cache-Control`), a `max-age` the entry has outlived, or a `min-fresh` the private lifetime cannot meet (RFC 9111 §5.2.1). Such a request has stated why it revalidated, and it was not `s-maxage`.\n\n**Nor is a revalidation after the client's own write.** A `2xx` or `3xx` answer to an unsafe method — `POST`, `PUT`, `PATCH`, `DELETE`, or any method whose safety is unknown — sent by the same client to the same URI makes its cache invalidate the stored responses for that URI (RFC 9111 §4.4): remove them, or mark them as needing validation before they are used. Either way the fresh entry is not one the next request could be served from, and the conditional request is owed. An entry stored after the write is fresh again and is read as before."
+        "Responses that include a `Cache-Control: s-maxage=<seconds>` directive are intended to limit how long **shared** caches may consider the representation fresh.  Private caches (e.g. in a browser or single-client proxy) **must ignore** `s-maxage` and instead rely on the ordinary freshness lifetime (`max-age`, `Expires`, heuristics, etc.).  Misinterpreting `s-maxage` on the client side can lead to unnecessary conditional requests and wasted network traffic.\n\nThis rule watches a series of transactions from the same client and examines the most recent prior response for the same resource that the request now presented could have been answered from, and asks whether it carried both an `<s-maxage>` value and a larger `max-age`: when more than one stored response suits, §4 has a cache use the most recent, so an older one carrying them behind a newer entry is not the one the request met.  If the client subsequently issues a conditional request **after** the `s-maxage` interval but **before** the `max-age` interval has elapsed, the cached entry was still fresh according to the private-cache semantics and revalidation was premature.  A warning is issued in that case.\n\nA stored response whose `Date` was already old when it arrived without an `Age` is as old as that `Date` says: the age is §4.2.3's, the larger of the stated `Age` and the apparent age, so such an entry may already be past `max-age`, and its revalidation is owed.\n\nA request that refused the entry itself is not reported: `no-cache` (or `Pragma: no-cache` with no `Cache-Control`), a `max-age` the entry has outlived, or a `min-fresh` the private lifetime cannot meet (RFC 9111 §5.2.1). Such a request has stated why it revalidated, and it was not `s-maxage`.\n\n**Nor is a revalidation after the client's own write.** A `2xx` or `3xx` answer to an unsafe method — `POST`, `PUT`, `PATCH`, `DELETE`, or any method whose safety is unknown — sent by the same client to the same URI makes its cache invalidate the stored responses for that URI (RFC 9111 §4.4): remove them, or mark them as needing validation before they are used. Either way the fresh entry is not one the next request could be served from, and the conditional request is owed. An entry stored after the write is fresh again and is read as before."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -149,9 +149,10 @@ impl Rule for SMaxAgeEnforced {
                 return None;
             }
 
-            // The age the stored response arrived with plus the time it has
-            // since spent in our record — §4.2.3's algorithm minus the terms no
-            // linter observes, which is the estimate the two neighbouring
+            // The age the stored response arrived with — the larger of its `Age`
+            // and the apparent age its `Date` gives — plus the time it has
+            // since spent in our record: §4.2.3's algorithm minus the one term
+            // no record carries, which is the estimate the two neighbouring
             // staleness rules ask for by name. This rule had written it out
             // instead, so a third copy of the simplification stood where the
             // helper's own doc said there were two.
@@ -251,6 +252,49 @@ mod tests {
         headers.extend_from_slice(request);
         tx.request.headers = crate::test_helpers::make_headers_from_pairs(&headers);
         tx.timestamp = base + chrono::Duration::seconds(20);
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
+        let v = crate::test_helpers::run_rule(
+            &SMaxAgeEnforced,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["s_max_age_enforced"]),
+        );
+        assert_eq!(v.is_some(), expect_finding, "{request:?} -> {v:?}");
+    }
+
+    /// A stored response whose `Date` was already `date_age` seconds old when it
+    /// arrived, with no `Age`, is that much older under § 4.2.3: at 120 + 70 it
+    /// is past a `max-age` of 150, and at 30 + 40 it is past an `s-maxage` of
+    /// 60 that the elapsed time alone does not reach.
+    #[rstest::rstest]
+    #[case::direct(&[], 0, 120, 3600, true)]
+    #[case::date_new_on_arrival(&[], 0, 70, 150, true)]
+    #[case::date_old_past_max_age(&[], 120, 70, 150, false)]
+    #[case::date_old_into_the_window(&[], 30, 40, 150, true)]
+    fn the_apparent_age_counts(
+        #[case] request: &[(&str, &str)],
+        #[case] date_age: i64,
+        #[case] elapsed: i64,
+        #[case] max_age: i64,
+        #[case] expect_finding: bool,
+    ) {
+        let base = Utc::now();
+        let cache_control = format!("max-age={max_age}, s-maxage=60");
+        let date = (base - chrono::Duration::seconds(date_age))
+            .format("%a, %d %b %Y %H:%M:%S GMT")
+            .to_string();
+        let mut stored = vec![("cache-control", cache_control.as_str()), ("etag", "\"e\"")];
+        if date_age > 0 {
+            stored.push(("date", date.as_str()));
+        }
+        let prev = make_prev_with_headers(&stored, base);
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.client = crate::test_helpers::make_test_client();
+        tx.request.uri = "/resource".to_string();
+        let mut headers = vec![("if-none-match", "\"e\"")];
+        headers.extend_from_slice(request);
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&headers);
+        tx.timestamp = base + chrono::Duration::seconds(elapsed);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         let v = crate::test_helpers::run_rule(
             &SMaxAgeEnforced,

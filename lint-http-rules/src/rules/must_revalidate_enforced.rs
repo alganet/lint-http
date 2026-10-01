@@ -244,8 +244,9 @@ impl Rule for MustRevalidateEnforced {
                 prev_tx.timestamp,
             );
 
-            // Age stated by the response plus the time it has since spent in our
-            // record; the helper owns that estimate and what it leaves out.
+            // § 4.2.3's age: the larger of the stated `Age` and the apparent age
+            // `Date` gives on arrival, plus the time since spent in our record;
+            // the helper owns that estimate and what it leaves out.
             let current_age = crate::helpers::cache_control::estimated_age(
                 &prev_resp.headers,
                 prev_tx.timestamp,
