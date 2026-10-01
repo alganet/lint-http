@@ -18,9 +18,10 @@
 //! and the two directions are *not* what the ids split on. **What splits them is
 //! what the sender wrote**: `chunked` applied and something applied after it, or
 //! `chunked` never applied at all. Those are two different messages to a
-//! sender, two different fixes, and one shared requirement — so each entry
-//! quotes the direction of § 6.1 that states it most plainly and the other
-//! direction is the sibling entry's quote.
+//! sender, two different fixes, and one shared requirement — and both are a
+//! request's. § 6.3 reads a response written either way until the server
+//! closes, which is the alternative its half of the sentence offers, so both
+//! entries quote the request's half.
 //!
 //! **One entry here is not a defect of the sequence at all**, and it is the
 //! only advisory one: a coding written in this field that the representation
@@ -83,13 +84,16 @@ defects! {
     /// message is not chunk-framed on the wire — whatever the later coding
     /// produced is, and the chunk boundaries are inside it.
     ///
-    /// Quoted from the response's half of § 6.1 because that is the half a
-    /// response reaches this entry under, once it has been found not to
-    /// announce a close. A request reaches it under the stricter half, which is
-    /// quoted on [`TRANSFER_ENCODING_CHUNKED_MISSING`] — one requirement, two
-    /// directions, and the entry names the sequence rather than the direction.
+    /// **A request's defect.** A response written this way is read until the
+    /// server closes (RFC 9112 § 6.3), and closing is the alternative § 6.1
+    /// gives a response, so the half of the requirement this entry reports is
+    /// the request's, quoted here as it is on
+    /// [`TRANSFER_ENCODING_CHUNKED_MISSING`]: one requirement, two ways of not
+    /// meeting it, and the entry names the one the sender wrote. It used to
+    /// quote the response's half and reach a response that did not announce
+    /// its close, which § 9.6 makes a SHOULD; the framing had closed it anyway.
     ///
-    // cite(RFC 9112 § 6.1, label: chunked last or the connection closes): "If any transfer coding other than chunked is applied to a response's content, the sender MUST either apply chunked as the final transfer coding or terminate the message by closing the connection."
+    // cite(RFC 9112 § 6.1, label: chunked last, unconditionally): "If any transfer coding other than chunked is applied to a request's content, the sender MUST apply chunked as the final transfer coding to ensure that the message is properly framed."
     TRANSFER_ENCODING_CHUNKED_POSITION_INVALID = {
         id: "transfer_encoding_chunked_position_invalid",
         title: "The chunked transfer coding is not the final one",
@@ -103,12 +107,11 @@ defects! {
     /// result. `Transfer-Encoding: gzip` on a request states that the content
     /// is compressed and says nothing about where it ends.
     ///
-    /// The sentence quoted here is unconditional, which is why the site
-    /// reporting it reads requests only: a response has the second alternative
-    /// of closing the connection, and this crate reads that from
-    /// `Connection: close` — an announcement RFC 9112 § 9.6 makes a SHOULD, so
-    /// a response that closes silently is left alone rather than reported here
-    /// on an inference.
+    /// The sentence quoted here is the request's, and unconditional, which is
+    /// why the site reporting it reads requests only: a response written this
+    /// way is read until the server closes (RFC 9112 § 6.3), which is the
+    /// second alternative § 6.1 gives a response, whether or not a
+    /// `Connection: close` announced it.
     ///
     // cite(RFC 9112 § 6.1, label: chunked last, unconditionally): "If any transfer coding other than chunked is applied to a request's content, the sender MUST apply chunked as the final transfer coding to ensure that the message is properly framed."
     TRANSFER_ENCODING_CHUNKED_MISSING = {

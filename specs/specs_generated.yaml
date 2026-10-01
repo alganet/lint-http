@@ -7767,7 +7767,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 303
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
-      line: 170
+      line: 194
   - label: compression_and_transfer_encoding_consistent (2)
     section: § 10.1.4
     snippet: transfer-parameter = token BWS "=" BWS ( token / quoted-string )
@@ -7777,7 +7777,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 252
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
-      line: 152
+      line: 176
   - label: compression_and_transfer_encoding_consistent (3)
     section: § 8.4
     snippet: An origin server MAY respond with a status code of 415 (Unsupported Media Type) if a representation in the request message has a content coding that is not acceptable.
@@ -8110,8 +8110,6 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/connection_header_tokens_valid.rs
       line: 50
-    - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
-      line: 184
   - label: connection_header_tokens_valid (3)
     section: § 7.6.1
     snippet: Connection options are case-insensitive.
@@ -8903,7 +8901,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 304
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
-      line: 171
+      line: 195
     - file: lint-http-rules/src/rules/x_forwarded_consistent.rs
       line: 81
   - label: lint-http-core/src/http_date.rs
@@ -9173,7 +9171,7 @@ sources:
     - file: lint-http-rules/src/rules/status_code_semantics.rs
       line: 36
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
-      line: 154
+      line: 178
   - label: lint-http-rules/src/helpers/accept_ranges.rs (5)
     section: § 5.6.1.2
     snippet: In contrast, the following values would be invalid, since at least one non-empty element is required by the example-list production
@@ -10185,7 +10183,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 481
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
-      line: 134
+      line: 158
     - file: lint-http-rules/src/violations/quoted_string.rs
       line: 44
   - label: lint-http-rules/src/helpers/mailbox.rs
@@ -10619,7 +10617,7 @@ sources:
     - file: lint-http-rules/src/rules/trace_method_echo.rs
       line: 174
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
-      line: 328
+      line: 352
     - file: lint-http-rules/src/violations/method.rs
       line: 565
   - label: lint-http-rules/src/helpers/response_content.rs (5)
@@ -13729,7 +13727,9 @@ sources:
     - file: lint-http-rules/src/rules/compression_and_transfer_encoding_consistent.rs
       line: 90
     - file: lint-http-rules/src/violations/transfer_encoding.rs
-      line: 113
+      line: 96
+    - file: lint-http-rules/src/violations/transfer_encoding.rs
+      line: 116
   - label: compression_and_transfer_encoding_consistent
     section: § 6.1
     snippet: Unlike Content-Encoding (Section 8.4.1 of [HTTP]), Transfer-Encoding is a property of the message, not of the representation.
@@ -13807,7 +13807,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 292
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
-      line: 322
+      line: 336
   - label: host_and_authority_consistent
     section: § 3.2
     snippet: If the target URI includes an authority component, then a client MUST send a field value for Host that is identical to that authority component, excluding any userinfo subcomponent and its "@" delimiter (Section 4.2 of [HTTP]).
@@ -13923,7 +13923,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 441
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
-      line: 176
+      line: 200
     - file: lint-http-rules/src/violations/transfer_coding.rs
       line: 110
     - file: lint-http/src/proxy/exchange.rs
@@ -14026,6 +14026,8 @@ sources:
       line: 61
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 221
+    - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
+      line: 347
   - label: lint-http-rules/src/helpers/response_content.rs (2)
     section: § 6.3
     snippet: Any response to a HEAD request and any response with a 1xx (Informational), 204 (No Content), or 304 (Not Modified) status code is always terminated by the first empty line after the header fields, regardless of the header fields present in the message, and thus cannot contain a message body or trailer section.
@@ -14038,6 +14040,8 @@ sources:
       line: 178
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 180
+    - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
+      line: 346
     - file: lint-http-rules/src/violations/method.rs
       line: 527
   - label: lint-http/src/proxy/exchange.rs
@@ -14397,31 +14401,31 @@ sources:
     snippet: A sender MUST NOT apply the chunked transfer coding more than once to a message body (i.e., chunking an already chunked message is not allowed).
     cited_by:
     - file: lint-http-rules/src/violations/transfer_encoding.rs
-      line: 72
-  - label: chunked last or the connection closes
-    section: § 6.1
-    snippet: If any transfer coding other than chunked is applied to a response's content, the sender MUST either apply chunked as the final transfer coding or terminate the message by closing the connection.
-    cited_by:
-    - file: lint-http-rules/src/violations/transfer_encoding.rs
-      line: 92
+      line: 73
   - label: transfer_encoding (2)
     section: § 7.3
     snippet: Names of transfer codings MUST NOT overlap with names of content codings (Section 8.4.1 of [HTTP]) unless the encoding transformation is identical, as is the case for the compression codings defined in Section 7.2.
     cited_by:
     - file: lint-http-rules/src/violations/transfer_encoding.rs
-      line: 140
+      line: 143
+  - label: chunked last or the connection closes
+    section: § 6.1
+    snippet: If any transfer coding other than chunked is applied to a response's content, the sender MUST either apply chunked as the final transfer coding or terminate the message by closing the connection.
+    cited_by:
+    - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
+      line: 270
   - label: transfer_encoding_chunked_final
-    section: § 9.6
-    snippet: A sender SHOULD send a Connection header field (Section 7.6.1 of [HTTP]) containing the "close" connection option when it intends to close a connection.
+    section: § 6.3
+    snippet: If a Transfer-Encoding header field is present in a request and the chunked transfer coding is not the final encoding, the message body length cannot be determined reliably; the server MUST respond with the 400 (Bad Request) status code and then close the connection.
     cited_by:
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
-      line: 257
+      line: 278
   - label: transfer_encoding_chunked_final (2)
-    section: § 9.6
-    snippet: The "close" connection option is defined as a signal that the sender will close this connection after completion of the response.
+    section: § 6.3
+    snippet: If a Transfer-Encoding header field is present in a response and the chunked transfer coding is not the final encoding, the message body length is determined by reading the connection until it is closed by the server.
     cited_by:
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
-      line: 185
+      line: 271
 - label: RFC 9113
   url: https://www.rfc-editor.org/rfc/rfc9113.html
   fragments:
@@ -14671,6 +14675,12 @@ sources:
       line: 234
     - file: lint-http-rules/src/violations/te.rs
       line: 96
+  - label: transfer_encoding_chunked_final
+    section: § 8.1
+    snippet: HTTP/2 uses DATA frames to carry message content. The chunked transfer encoding defined in Section 7.1 of [HTTP/1.1] cannot be used in HTTP/2; see Section 8.2.2.
+    cited_by:
+    - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
+      line: 213
 - label: RFC 9114
   url: https://www.rfc-editor.org/rfc/rfc9114.html
   fragments:
@@ -14942,6 +14952,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 302
+    - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
+      line: 214
   - label: no_connection_specific_fields
     section: § 4.2
     snippet: An intermediary transforming an HTTP/1.x message to HTTP/3 MUST remove connection-specific header fields as discussed in Section 7.6.1 of [HTTP], or their messages will be treated by other HTTP/3 endpoints as malformed.
