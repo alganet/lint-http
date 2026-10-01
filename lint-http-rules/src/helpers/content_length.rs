@@ -178,6 +178,33 @@ pub fn content_evidence(
     }
 }
 
+/// Whether a message shows that it carries no content: the other direction of
+/// [`content_evidence`], and not its negation.
+///
+/// No evidence of content is not evidence of none. The two part where the
+/// count was interrupted at zero and the sender declared no length: a chunked
+/// or HTTP/2 upload the server refused before its body was sent shows nothing
+/// either way, and only a rule asking about *presence* may read that silence
+/// as its answer. A declared `Content-Length: 0` still settles it, since a
+/// body of zero octets has nothing left to interrupt.
+///
+/// A message with no captured count keeps the declaration as its only
+/// evidence, so an absent or zero `Content-Length` answers there, as it always
+/// has for captures that record no count.
+// cite(RFC 9110 § 10.1.1): "This allows the client to wait for an indication that it is worthwhile to send the content before actually doing so, which can improve efficiency when the data is huge or when the client anticipates that an error is likely (e.g., when sending a state-changing method, for the first time, without previously verified authentication credentials)."
+pub fn content_absent(
+    headers: &HeaderMap,
+    body_length: Option<u64>,
+    body_interrupted: bool,
+) -> bool {
+    match body_length {
+        Some(n) if n > 0 => false,
+        Some(_) if !body_interrupted => true,
+        Some(_) => declared_content_length(headers) == Some(0),
+        None => declared_content_length(headers).is_none_or(|n| n == 0),
+    }
+}
+
 /// The sender's own claim about how much content it enclosed, where that claim
 /// parses.
 ///
@@ -219,6 +246,29 @@ mod tests {
             content_evidence(&bare, Some(7), true),
             Some(ContentEvidence::Captured(7))
         ));
+    }
+
+    /// Absence asks for evidence of its own. An interrupted zero is none, unless
+    /// the sender declared a length of zero; a complete zero always is.
+    #[test]
+    fn an_interrupted_zero_is_not_evidence_of_absent_content_either() {
+        let zero = crate::test_helpers::make_headers_from_pairs(&[("content-length", "0")]);
+        let chunked =
+            crate::test_helpers::make_headers_from_pairs(&[("transfer-encoding", "chunked")]);
+        let bare = crate::test_helpers::make_headers_from_pairs(&[]);
+
+        assert!(!content_absent(&chunked, Some(0), true));
+        assert!(!content_absent(&bare, Some(0), true));
+        assert!(content_absent(&zero, Some(0), true));
+
+        assert!(content_absent(&chunked, Some(0), false));
+        assert!(!content_absent(&bare, Some(7), true));
+
+        // No count at all: the declaration is the only evidence, as before.
+        assert!(content_absent(&bare, None, false));
+        assert!(content_absent(&zero, None, false));
+        let declared = crate::test_helpers::make_headers_from_pairs(&[("content-length", "4")]);
+        assert!(!content_absent(&declared, None, false));
     }
 
     // Quoted-string helper tests
