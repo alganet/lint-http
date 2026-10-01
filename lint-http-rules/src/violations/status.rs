@@ -986,6 +986,12 @@ defects! {
     /// neither term and was what this reported: four bare requests to a
     /// protected resource read as a credential replayed four times.
     ///
+    /// **A replay is the same credential, sent after the refusal arrived.**
+    /// The entry names a credential replayed, and the sentence asks what a
+    /// user agent does once the challenge has come back; four calls already in
+    /// flight when the first 401 arrived, and four passwords typed one after
+    /// another, are neither.
+    ///
     /// **How many is a run is the reporting rule's, not this entry's.** No
     /// sentence fixes a number — § 15.5.2 speaks of "at least once" and stops —
     /// so the threshold is a linter's heuristic and lives with the rule that

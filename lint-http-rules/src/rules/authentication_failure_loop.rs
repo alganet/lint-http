@@ -32,7 +32,7 @@ impl RuleMeta for AuthenticationFailureLoop {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a client that keeps presenting credentials one challenge keeps refusing. It could imply a broken client, misconfigured credentials, or a flawed authentication handshake, and the rule declines to choose between the three.\n\n**The sentence behind it states two conditions and both are read.** RFC 9110 §15.5.2: *\"If the 401 response contains the same challenge as the prior response, and the user agent has already attempted authentication at least once, then the user agent SHOULD present the enclosed representation to the user\"*. So a link in the run is a `401` that **refused an attempt** — the request carried an `Authorization` field — and **handed back the same challenge** as the one in front of the rule. Anything else ends the run: another status, an exchange with no answer, a request that carried no credentials, a different challenge.\n\n**Four is this rule's number and not the catalogue's.** No sentence fixes one — §15.5.2 says *\"at least once\"* and stops — so the threshold sits with the rule that chose it: four consecutive refusals, which is comfortably past the single retry-and-re-present the section sanctions.\n\n**Presence is the whole of the credentials test.** `Authorization = credentials`, and what is inside the field is `authorization_credentials_valid`'s question; a client that wrote the field attempted authentication however badly, so a value this rule cannot decode still counts as an attempt.\n\n**The challenge is compared as written, byte for byte.** `challenge` folds case in its scheme and its parameter names, but §11.5 makes a `realm` *\"a free-form string that can only be compared for equality\"* — so folding the value would fold the one part that must not be. What the exactness costs is a server that respells its challenge between two responses, which reads here as a different challenge and is not reported; that is the safe direction for a finding about a client that will not stop, and it is also why a `Digest` challenge with a fresh `nonce` each round is silent, since that client is being handed something new to answer.\n\n**Two 401s carrying no challenge at all do not match each other.** *\"Contains the same challenge as the prior response\"* is not satisfied by two responses that contain none, and a 401 without the field is its own MUST violation rather than evidence for this one.\n\n**History is scoped to the origin**, which is where the question can be asked and not the protection space itself: §11.5 makes a `realm` in combination with the canonical root URI the protection space, and the challenge comparison above is what narrows an origin's run to one of them."
+        "Reports a client that keeps presenting credentials one challenge keeps refusing. It could imply a broken client, misconfigured credentials, or a flawed authentication handshake, and the rule declines to choose between the three.\n\n**The sentence behind it states two conditions and both are read.** RFC 9110 §15.5.2: *\"If the 401 response contains the same challenge as the prior response, and the user agent has already attempted authentication at least once, then the user agent SHOULD present the enclosed representation to the user\"*. So a link in the run is a `401` that **refused an attempt** — the request carried an `Authorization` field — and **handed back the same challenge** as the one in front of the rule. Anything else ends the run: another status, an exchange with no answer, a request that carried no credentials, a different challenge.\n\n**And each link is a replay: the same credentials, sent after the refusal arrived.** The entry's cost is a credential replayed, and the sentence is about what a user agent does once the same challenge has come back, which a request already on the wire when that 401 arrived could not have known. So the run counts only requests carrying the credentials the newest one does, compared as written, each sent after the 401 before it had arrived — a record's timestamp is when its exchange was assembled, after the response, and `duration_ms` runs from the request's departure. A single-page app's calls fired at once with one expired token, and a person retyping a password, are not reported.\n\n**Four is this rule's number and not the catalogue's.** No sentence fixes one — §15.5.2 says *\"at least once\"* and stops — so the threshold sits with the rule that chose it: four consecutive refusals, which is comfortably past the single retry-and-re-present the section sanctions.\n\n**Presence is the whole of the credentials test.** `Authorization = credentials`, and what is inside the field is `authorization_credentials_valid`'s question; a client that wrote the field attempted authentication however badly, so a value this rule cannot decode still counts as an attempt.\n\n**The challenge is compared as written, byte for byte.** `challenge` folds case in its scheme and its parameter names, but §11.5 makes a `realm` *\"a free-form string that can only be compared for equality\"* — so folding the value would fold the one part that must not be. What the exactness costs is a server that respells its challenge between two responses, which reads here as a different challenge and is not reported; that is the safe direction for a finding about a client that will not stop, and it is also why a `Digest` challenge with a fresh `nonce` each round is silent, since that client is being handed something new to answer.\n\n**Two 401s carrying no challenge at all do not match each other.** *\"Contains the same challenge as the prior response\"* is not satisfied by two responses that contain none, and a 401 without the field is its own MUST violation rather than evidence for this one.\n\n**History is scoped to the origin**, which is where the question can be asked and not the protection space itself: §11.5 makes a `realm` in combination with the canonical root URI the protection space, and the challenge comparison above is what narrows an origin's run to one of them."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -152,7 +152,23 @@ impl Rule for AuthenticationFailureLoop {
             // request that carried no credentials, a different challenge — is
             // where the run ends, because past it the two terms above stop
             // holding of the messages being counted.
+            //
+            // **And a link is a credential sent again after its refusal.** The
+            // entry's cost is "a credential replayed", and § 15.5.2 asks a user
+            // agent what to do once the same challenge has come back — which a
+            // request already on the wire when that 401 arrived could not have
+            // known. So each request in the run carries the credentials this one
+            // does, as written, and left after the 401 before it had arrived. A
+            // single-page app's four calls fired at once with one expired token,
+            // and a person retyping a password four times, were both reported as
+            // a client that would not stop.
+            //
+            // A record's timestamp is when its exchange was assembled, after the
+            // response arrived, and `duration_ms` runs from the request's
+            // departure, so a request left at `timestamp - duration_ms`.
+            let credentials = combined_field_value_as_written(&tx.request.headers, "authorization");
             let mut consecutive_401s = 0;
+            let mut later = tx;
 
             for prev_tx in history.iter() {
                 let Some(prev_resp) = prev_tx.response.as_ref() else {
@@ -161,10 +177,17 @@ impl Rule for AuthenticationFailureLoop {
                 if prev_resp.status != 401 || !attempted_authentication(&prev_tx.request) {
                     break;
                 }
+                if combined_field_value_as_written(&prev_tx.request.headers, "authorization")
+                    != credentials
+                    || !sent_after_the_answer_to(later, prev_tx)
+                {
+                    break;
+                }
                 match combined_field_value_as_written(&prev_resp.headers, "www-authenticate") {
                     Some(prev) if prev == challenge => consecutive_401s += 1,
                     _ => break,
                 }
+                later = prev_tx;
             }
 
             // Loop = more than 3 consecutive 401s *before* this one (4th and up).
@@ -175,7 +198,7 @@ impl Rule for AuthenticationFailureLoop {
             // the single sanctioned retry-and-re-present.
             if consecutive_401s >= 3 {
                 Some(ctx.report_with(&STATUS_401_IGNORED, format!(
-                        "Authentication failure loop: {} consecutive 401 Unauthorized responses at this origin have answered credentials with the same challenge '{}', and the client presented credentials again after each one.",
+                        "Authentication failure loop: {} consecutive 401 Unauthorized responses at this origin have answered the same credentials with the same challenge '{}', and the client sent those credentials again after each one arrived.",
                         consecutive_401s + 1,
                         shown_in_finding(&challenge)
                     )))
@@ -185,6 +208,23 @@ impl Rule for AuthenticationFailureLoop {
         };
         Vec::from_iter(finding())
     }
+}
+
+/// Whether `later`'s request left after `earlier`'s response had arrived.
+///
+/// A record's timestamp is set when its exchange is assembled, once the
+/// response is in, and its duration runs from the request's departure. So the
+/// request left `duration_ms` before its timestamp, and an answer it could
+/// have read is one whose record is no newer than that.
+fn sent_after_the_answer_to(
+    later: &crate::http_transaction::HttpTransaction,
+    earlier: &crate::http_transaction::HttpTransaction,
+) -> bool {
+    let duration = i64::try_from(later.timing.duration_ms).unwrap_or(i64::MAX);
+    later
+        .timestamp
+        .checked_sub_signed(chrono::Duration::milliseconds(duration))
+        .is_some_and(|departed| departed >= earlier.timestamp)
 }
 
 /// Whether this request states an authentication attempt.
@@ -341,6 +381,67 @@ mod tests {
             ],
         )
         .is_none());
+    }
+
+    fn a_run_of(credentials: [&str; 4], duration_ms: u64, spacing_ms: i64) -> Option<Violation> {
+        let base = chrono::Utc::now();
+        // Oldest first in `credentials`; the history is newest first.
+        let mut all: Vec<_> = credentials
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let mut t = exchange(401, Some(c), Some("Bearer realm=\"api\""));
+                t.timestamp = base + chrono::Duration::milliseconds(spacing_ms * i as i64);
+                t.timing.duration_ms = duration_ms;
+                t
+            })
+            .collect();
+        let tx = all.pop().expect("four");
+        all.reverse();
+        crate::test_helpers::run_rule(
+            &AuthenticationFailureLoop,
+            &tx,
+            &crate::transaction_history::TransactionHistory::from_transactions(all),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "authentication_failure_loop",
+            ]),
+        )
+    }
+
+    /// § 15.5.2 asks a user agent what to do once the same challenge has come
+    /// back, and a request already on the wire when it arrived could not have
+    /// known. Four calls sent at once with one expired token are not a loop;
+    /// the same four sent one after another's answer are.
+    #[test]
+    fn requests_already_in_flight_have_not_ignored_a_401() {
+        let token = "Bearer eyJhbGciOiJIUzI1NiJ9.expired.sig";
+        assert!(
+            a_run_of([token; 4], 300, 1).is_none(),
+            "four in flight at once"
+        );
+        assert!(
+            a_run_of([token; 4], 300, 400).is_some(),
+            "each sent after the last answer"
+        );
+    }
+
+    /// The entry's cost is a credential replayed. Four passwords typed one
+    /// after another are four attempts, each made after the last was refused.
+    #[test]
+    fn a_retyped_credential_is_a_new_attempt() {
+        let typed = [
+            "Basic dXNlcjpwYXNzMQ==",
+            "Basic dXNlcjpwYXNzMg==",
+            "Basic dXNlcjpwYXNzMw==",
+            "Basic dXNlcjpwYXNzNA==",
+        ];
+        assert!(a_run_of(typed, 0, 1000).is_none());
+        let found = a_run_of([typed[0]; 4], 0, 1000).expect("one credential, four refusals");
+        assert!(
+            found.message.contains("the same credentials"),
+            "{}",
+            found.message
+        );
     }
 
     #[test]
