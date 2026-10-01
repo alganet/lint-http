@@ -14,10 +14,13 @@ Ensure that each part of a `multipart/form-data` body names the form field it ca
 
 **Both `name=""` and `name=` are reported as an empty name.** A part's header is MIME's and not HTTP's, so whether `name=` is a well-formed parameter is a question for RFC 2183's grammar, which this rule does not judge; what it does judge is that either spelling gives the form field no name. A `name` whose quoted value does not parse is present and is not reported as missing; nor is a `name` hidden behind quoting that never closes, since whether that text is a parameter is exactly what the broken quoting makes unknowable.
 
-**Scope:** a part with no `Content-Disposition` at all, or with a disposition type other than `form-data`, is not reported here. A part is judged only once its header section is complete, so a body captured only as a prefix still has every part before the cut read. A coded content (`Content-Encoding`, or a `Transfer-Encoding` other than `chunked`) is not read, since the parts are inside the coding. A response is read when it carries its content, which is what a client parsing form data out of a response reads.
+**A part with no `form-data` disposition is reported first.** §4.2 requires each part to carry a `Content-Disposition` whose type is `form-data`, and `name` is a parameter of that field, so a part with no such field — none at all, or only one of another type such as `attachment` — is reported for that and not for its name.
+
+**Scope:** a part is judged only once its header section is complete, so a body captured only as a prefix still has every part before the cut read. A coded content (`Content-Encoding`, or a `Transfer-Encoding` other than `chunked`) is not read, since the parts are inside the coding. A response is read when it carries its content, which is what a client parsing form data out of a response reads.
 
 ## Violations
 
+- [content_disposition_form_data_missing](../violations/content_disposition_form_data_missing.md) — A form-data part carries no form-data Content-Disposition
 - [content_disposition_name_empty](../violations/content_disposition_name_empty.md) — A form-data Content-Disposition names an empty form field
 - [content_disposition_name_missing](../violations/content_disposition_name_missing.md) — A form-data Content-Disposition names no form field
 
@@ -75,6 +78,19 @@ Content-Disposition: form-data; filename="photo.png"
 Content-Type: image/png
 
 PNG
+--B--
+```
+
+### ❌ Bad (the part carries no Content-Disposition)
+
+```http
+POST /upload HTTP/1.1
+Content-Type: multipart/form-data; boundary=B
+
+--B
+Content-Type: text/plain
+
+alice
 --B--
 ```
 

@@ -2243,7 +2243,7 @@ sources:
     snippet: Boundary string comparisons must compare the boundary value with the beginning of each candidate line.
     cited_by:
     - file: lint-http-rules/src/rules/form_data_content_disposition_valid.rs
-      line: 250
+      line: 242
     - file: lint-http-rules/src/rules/multipart_content_type_and_body_consistent.rs
       line: 324
   - label: form_data_content_disposition_valid (2)
@@ -2251,13 +2251,13 @@ sources:
     snippet: It is then terminated by either another CRLF and the header fields for the next part, or by two CRLFs, in which case there are no header fields for the next part.
     cited_by:
     - file: lint-http-rules/src/rules/form_data_content_disposition_valid.rs
-      line: 226
+      line: 218
   - label: form_data_content_disposition_valid (3)
     section: § 5.1.1
     snippet: dash-boundary := "--" boundary
     cited_by:
     - file: lint-http-rules/src/rules/form_data_content_disposition_valid.rs
-      line: 228
+      line: 220
     - file: lint-http-rules/src/rules/multipart_content_type_and_body_consistent.rs
       line: 278
   - label: form_data_content_disposition_valid (4)
@@ -2265,13 +2265,13 @@ sources:
     snippet: each with a structure that is syntactically identical to an RFC 822 message, except that the header area is allowed to be completely empty
     cited_by:
     - file: lint-http-rules/src/rules/form_data_content_disposition_valid.rs
-      line: 225
+      line: 217
   - label: preamble and epilogue
     section: § 5.1.1
     snippet: implementations must ignore anything that appears before the first boundary delimiter line or after the last one.
     cited_by:
     - file: lint-http-rules/src/rules/form_data_content_disposition_valid.rs
-      line: 260
+      line: 252
     - file: lint-http-rules/src/violations/multipart_body.rs
       line: 51
   - label: multipart_body
@@ -5880,18 +5880,28 @@ sources:
   fragments:
   - label: form_data_content_disposition_valid
     section: § 4.2
+    snippet: Each part MUST contain a Content-Disposition header field
+    cited_by:
+    - file: lint-http-rules/src/rules/form_data_content_disposition_valid.rs
+      line: 307
+    - file: lint-http-rules/src/violations/content_disposition.rs
+      line: 116
+  - label: form_data_content_disposition_valid (2)
+    section: § 4.2
     snippet: The Content-Disposition header field MUST also contain an additional parameter of "name"; the value of the "name" parameter is the original field name from the form
     cited_by:
     - file: lint-http-rules/src/rules/form_data_content_disposition_valid.rs
-      line: 318
+      line: 351
     - file: lint-http-rules/src/violations/content_disposition.rs
-      line: 123
-  - label: form_data_content_disposition_valid (2)
+      line: 149
+  - label: form_data_content_disposition_valid (3)
     section: § 4.2
     snippet: where the disposition type is "form-data".
     cited_by:
     - file: lint-http-rules/src/rules/form_data_content_disposition_valid.rs
-      line: 313
+      line: 308
+    - file: lint-http-rules/src/violations/content_disposition.rs
+      line: 117
 - label: RFC 7616
   url: https://www.rfc-editor.org/rfc/rfc7616.html
   fragments:

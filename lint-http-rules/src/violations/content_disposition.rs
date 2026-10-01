@@ -10,9 +10,9 @@
 //! [`ext_value`](crate::violations::ext_value), and the halves a sender left
 //! out are [`parameter`](crate::violations::parameter)'s. What is here is what
 //! three documents say about the *set* of parameters and about two names it
-//! inherited.
+//! inherited, and what RFC 7578 says a part of a form must carry.
 //!
-//! **The entries sit either side of a line worth naming**: two quote a sentence
+//! **The entries sit either side of a line worth naming**: three quote a sentence
 //! from a document in force, and two quote nothing — one because RFC 6266
 //! deliberately dropped the parameter it is about, one because no document
 //! refuses the value it reports.
@@ -96,6 +96,32 @@ defects! {
         message: "",
         default_severity: Severity::Info,
         spec: &[],
+    }
+
+    /// A part of a `multipart/form-data` body with no `form-data`
+    /// disposition: no `Content-Disposition` at all, or only one whose type is
+    /// another.
+    ///
+    /// **One entry for both, because § 4.2 states one requirement**: the field
+    /// and its type in one sentence, and the repair is the same line either
+    /// way. The finding says which of the two the part wrote. It is the
+    /// requirement the `name` pair below stands on, since `name` is a
+    /// parameter of exactly this field, so a part reaching this entry reaches
+    /// neither of them.
+    ///
+    /// `error`: § 4.2 says each part MUST contain the field with that type. A
+    /// receiving application finds no field name for the part, and its data
+    /// belongs to no field of the form.
+    ///
+    // cite(RFC 7578 § 4.2): "Each part MUST contain a Content-Disposition header field"
+    // cite(RFC 7578 § 4.2): "where the disposition type is "form-data"."
+    CONTENT_DISPOSITION_FORM_DATA_MISSING = {
+        id: "content_disposition_form_data_missing",
+        title: "A form-data part carries no form-data Content-Disposition",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_7578_4_2],
+        strength: Strength::Must,
     }
 
     /// A part of a `multipart/form-data` body whose `form-data` disposition

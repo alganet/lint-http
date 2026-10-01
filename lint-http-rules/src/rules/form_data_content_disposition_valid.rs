@@ -6,14 +6,17 @@ use crate::helpers::headers::trim_ows;
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::content_disposition::{
-    CONTENT_DISPOSITION_NAME_EMPTY, CONTENT_DISPOSITION_NAME_MISSING, RFC_7578_4_2,
+    CONTENT_DISPOSITION_FORM_DATA_MISSING, CONTENT_DISPOSITION_NAME_EMPTY,
+    CONTENT_DISPOSITION_NAME_MISSING, RFC_7578_4_2,
 };
 use crate::violations::multipart_body::RFC_2046_5_1_1;
 use crate::violations::ViolationDef;
 
 pub struct FormDataContentDispositionValid;
 
-/// The two ways a part names no form field, both the field's own entries.
+/// The three ways a part names no form field, all the field's own entries: no
+/// `form-data` disposition to carry a name, or one carrying none, or one
+/// carrying a name of nothing.
 ///
 /// **The position is a part of a `multipart/form-data` body, and the field
 /// there is MIME's.** RFC 7578 § 4.2 states its requirements about each part,
@@ -25,6 +28,7 @@ pub struct FormDataContentDispositionValid;
 /// whose disposition carries no `name`, or one whose `name` holds nothing, has
 /// given the receiving application no field to put its data in.
 static DECLARED: &[&ViolationDef] = &[
+    &CONTENT_DISPOSITION_FORM_DATA_MISSING,
     &CONTENT_DISPOSITION_NAME_MISSING,
     &CONTENT_DISPOSITION_NAME_EMPTY,
 ];
@@ -54,7 +58,7 @@ impl RuleMeta for FormDataContentDispositionValid {
     }
 
     fn description(&self) -> &'static str {
-        "Ensure that each part of a `multipart/form-data` body names the form field it carries. RFC 7578 §4.2 requires every part's `Content-Disposition` to carry a `name` parameter and defines its value as the original field name from the form; a receiving application associates the part's data with a field by that name, so a part with no `name`, or with a `name` of nothing, delivers data that belongs to no field.\n\n**The parts are read, not the message's own field.** The body is split at the delimiter lines the `Content-Type`'s `boundary` names, as RFC 2046 §5.1.1 describes, and each part's header section — the lines up to its first empty one, with folded lines joined — is searched for `Content-Disposition`. A message-level `Content-Disposition: form-data` is not read: RFC 7578 says nothing about it, and RFC 6266 §4.2 has a recipient handle a disposition type it does not know as `attachment`. The preamble before the first delimiter line and the epilogue after the closing one are ignored, as §5.1.1 requires. Line ends are located on LF, so a body using bare LF is still read.\n\n**Both `name=\"\"` and `name=` are reported as an empty name.** A part's header is MIME's and not HTTP's, so whether `name=` is a well-formed parameter is a question for RFC 2183's grammar, which this rule does not judge; what it does judge is that either spelling gives the form field no name. A `name` whose quoted value does not parse is present and is not reported as missing; nor is a `name` hidden behind quoting that never closes, since whether that text is a parameter is exactly what the broken quoting makes unknowable.\n\n**Scope:** a part with no `Content-Disposition` at all, or with a disposition type other than `form-data`, is not reported here. A part is judged only once its header section is complete, so a body captured only as a prefix still has every part before the cut read. A coded content (`Content-Encoding`, or a `Transfer-Encoding` other than `chunked`) is not read, since the parts are inside the coding. A response is read when it carries its content, which is what a client parsing form data out of a response reads."
+        "Ensure that each part of a `multipart/form-data` body names the form field it carries. RFC 7578 §4.2 requires every part's `Content-Disposition` to carry a `name` parameter and defines its value as the original field name from the form; a receiving application associates the part's data with a field by that name, so a part with no `name`, or with a `name` of nothing, delivers data that belongs to no field.\n\n**The parts are read, not the message's own field.** The body is split at the delimiter lines the `Content-Type`'s `boundary` names, as RFC 2046 §5.1.1 describes, and each part's header section — the lines up to its first empty one, with folded lines joined — is searched for `Content-Disposition`. A message-level `Content-Disposition: form-data` is not read: RFC 7578 says nothing about it, and RFC 6266 §4.2 has a recipient handle a disposition type it does not know as `attachment`. The preamble before the first delimiter line and the epilogue after the closing one are ignored, as §5.1.1 requires. Line ends are located on LF, so a body using bare LF is still read.\n\n**Both `name=\"\"` and `name=` are reported as an empty name.** A part's header is MIME's and not HTTP's, so whether `name=` is a well-formed parameter is a question for RFC 2183's grammar, which this rule does not judge; what it does judge is that either spelling gives the form field no name. A `name` whose quoted value does not parse is present and is not reported as missing; nor is a `name` hidden behind quoting that never closes, since whether that text is a parameter is exactly what the broken quoting makes unknowable.\n\n**A part with no `form-data` disposition is reported first.** §4.2 requires each part to carry a `Content-Disposition` whose type is `form-data`, and `name` is a parameter of that field, so a part with no such field — none at all, or only one of another type such as `attachment` — is reported for that and not for its name.\n\n**Scope:** a part is judged only once its header section is complete, so a body captured only as a prefix still has every part before the cut read. A coded content (`Content-Encoding`, or a `Transfer-Encoding` other than `chunked`) is not read, since the parts are inside the coding. A response is read when it carries its content, which is what a client parsing form data out of a response reads."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -90,6 +94,11 @@ impl RuleMeta for FormDataContentDispositionValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(the part names no form field)"),
                 snippet: "POST /upload HTTP/1.1\nContent-Type: multipart/form-data; boundary=B\n\n--B\nContent-Disposition: form-data; filename=\"photo.png\"\nContent-Type: image/png\n\nPNG\n--B--",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(the part carries no Content-Disposition)"),
+                snippet: "POST /upload HTTP/1.1\nContent-Type: multipart/form-data; boundary=B\n\n--B\nContent-Type: text/plain\n\nalice\n--B--",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -184,29 +193,12 @@ fn check_message(
 
     let mut out = Vec::new();
     for (index, dispositions) in body_parts(body, &boundary).into_iter().enumerate() {
-        // The first disposition in the part that names no field, if any. A
-        // part carrying two `Content-Disposition` lines carries one too many
-        // for RFC 2183, and a field named by either is not a field named by
-        // nobody, so the part is reported only when no line names one.
-        let defects: Vec<_> = dispositions
-            .iter()
-            .map(|value| (value, name_defect(value)))
-            .collect();
-        if defects.iter().any(|(_, d)| d.is_none()) {
-            continue;
-        }
-        let Some((value, Some((def, why)))) = defects.into_iter().next() else {
+        let Some((def, why)) = part_defect(&dispositions) else {
             continue;
         };
-        let shown = crate::helpers::shown::shown_in_finding(trim_ows(value));
         out.push(ctx.by(party).report_with(
             def,
-            format!(
-                "multipart/form-data part {}: Content-Disposition '{}' names no form field: {}",
-                index + 1,
-                shown,
-                why
-            ),
+            format!("multipart/form-data part {}: {}", index + 1, why),
         ));
     }
     out
@@ -303,17 +295,58 @@ fn disposition_value(field: &str) -> Option<String> {
         .then(|| value.to_string())
 }
 
-/// What a part's `Content-Disposition` value says about the form field it
-/// names, if it names none: the entry, and the words that say why.
+/// Why a part names no form field, if it names none: the entry, and the words
+/// that say so, quoting the line.
 ///
-/// Only a `form-data` disposition is judged: the type is § 4.2's first
-/// requirement and the `name` is its second, about that type's field.
-fn name_defect(value: &str) -> Option<(&'static ViolationDef, &'static str)> {
-    let (dispo, params) = value.split_once(';').unwrap_or((value, ""));
+/// § 4.2's two requirements in their order: a `Content-Disposition` whose type
+/// is `form-data`, and then a `name` among that field's parameters. A part
+/// carrying two `Content-Disposition` lines carries one too many for RFC 2183,
+/// and a field named by either is not a field named by nobody, so the part is
+/// reported only when no line names one.
+fn part_defect(dispositions: &[String]) -> Option<(&'static ViolationDef, String)> {
+    // cite(RFC 7578 § 4.2): "Each part MUST contain a Content-Disposition header field"
     // cite(RFC 7578 § 4.2): "where the disposition type is "form-data"."
-    if !trim_ows(dispo).eq_ignore_ascii_case("form-data") {
+    let form_data: Vec<&str> = dispositions
+        .iter()
+        .map(|value| trim_ows(value))
+        .filter(|value| {
+            let dispo = value.split(';').next().unwrap_or(value);
+            trim_ows(dispo).eq_ignore_ascii_case("form-data")
+        })
+        .collect();
+    if form_data.is_empty() {
+        let why = match dispositions.first() {
+            None => "it carries no Content-Disposition, so it names no form field".to_string(),
+            Some(value) => format!(
+                "its Content-Disposition '{}' is not of type form-data, so it names no form field",
+                crate::helpers::shown::shown_in_finding(trim_ows(value))
+            ),
+        };
+        return Some((&CONTENT_DISPOSITION_FORM_DATA_MISSING, why));
+    }
+
+    let mut defects = form_data.iter().map(|value| (value, name_defect(value)));
+    let (value, (def, why)) = match defects.next()? {
+        (value, Some(found)) => (value, found),
+        (_, None) => return None,
+    };
+    if defects.any(|(_, found)| found.is_none()) {
         return None;
     }
+    Some((
+        def,
+        format!(
+            "its Content-Disposition '{}' names no form field: {}",
+            crate::helpers::shown::shown_in_finding(value),
+            why
+        ),
+    ))
+}
+
+/// What a `form-data` disposition says about the form field it names, if it
+/// names none: the entry, and the words that say why.
+fn name_defect(value: &str) -> Option<(&'static ViolationDef, &'static str)> {
+    let params = value.split_once(';').map_or("", |(_, params)| params);
 
     // cite(RFC 7578 § 4.2): "The Content-Disposition header field MUST also contain an additional parameter of "name"; the value of the "name" parameter is the original field name from the form"
     //
@@ -422,9 +455,16 @@ mod tests {
     #[case("form-data; name=; name=\"\"", Some("content_disposition_name_empty"))]
     #[case("form-data; p=\"x; name=\"a\"", None)]
     #[case("form-data; p=a\"b; name=\"a\"", None)]
-    // § 4.2's `name` is the `form-data` type's; another type is the first
-    // requirement's question and not this one.
-    #[case("attachment; filename=photo.png", None)]
+    // § 4.2's first requirement: the part's disposition is `form-data`.
+    #[case(
+        "attachment; filename=photo.png",
+        Some("content_disposition_form_data_missing")
+    )]
+    #[case(
+        "attachment; name=\"a\"",
+        Some("content_disposition_form_data_missing")
+    )]
+    #[case("; name=\"a\"", Some("content_disposition_form_data_missing"))]
     fn one_part_draws_what_its_disposition_says(#[case] cd: &str, #[case] id: Option<&str>) {
         let body = format!("{}--B--\r\n", part(cd));
         let found = all(&request_with(FORM, body.as_bytes()));
@@ -477,7 +517,7 @@ mod tests {
 
     /// The header section is RFC 822's: a folded line is one field, a field
     /// name folds case, bare LF still ends a line, and a part with no header
-    /// section at all carries no disposition to judge.
+    /// section at all carries no disposition, which is § 4.2's first finding.
     #[rstest]
     #[case::folded(b"--B\r\nContent-Disposition: form-data;\r\n name=\"a\"\r\n\r\n1\r\n--B--\r\n" as &[u8], 0)]
     #[case::folded_missing(
@@ -487,7 +527,10 @@ mod tests {
     #[case::lowercase(b"--B\r\ncontent-disposition: form-data\r\n\r\n1\r\n--B--\r\n", 1)]
     #[case::bare_lf(b"--B\nContent-Disposition: form-data\n\n1\n--B--\n", 1)]
     #[case::bare_lf_named(b"--B\nContent-Disposition: form-data; name=a\n\n1\n--B--\n", 0)]
-    #[case::no_headers(b"--B\r\n\r\n1\r\n--B--\r\n", 0)]
+    #[case::no_headers(b"--B\r\n\r\n1\r\n--B--\r\n", 1)]
+    #[case::no_disposition(b"--B\r\nContent-Type: text/plain\r\n\r\n1\r\n--B--\r\n", 1)]
+    // A form-data line beside another type's: the field is the form-data one.
+    #[case::beside_another(b"--B\r\nContent-Disposition: attachment\r\nContent-Disposition: form-data; name=a\r\n\r\n1\r\n--B--\r\n", 0)]
     // A disposition in the part's content is content.
     #[case::in_content(b"--B\r\nContent-Disposition: form-data; name=a\r\n\r\nContent-Disposition: form-data\r\n--B--\r\n", 0)]
     // Two lines, one naming the field: the field is named.

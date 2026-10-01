@@ -1481,6 +1481,11 @@ severity = "warn"
 # The Accept-Encoding wildcard is written where a coding belongs
 severity = "warn"
 
+[violations.content_disposition_form_data_missing]
+# A form-data part carries no form-data Content-Disposition
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.content_disposition_name_empty]
 # A form-data Content-Disposition names an empty form field
 severity = "error"
