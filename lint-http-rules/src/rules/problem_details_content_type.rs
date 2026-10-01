@@ -70,7 +70,7 @@ impl RuleMeta for ProblemDetailsContentType {
     }
 
     fn description(&self) -> &'static str {
-        "Reports an error response (4xx or 5xx) whose `Content-Type` is one of the three **generic** JSON or XML media types — `application/json`, `application/xml`, `text/xml` — as a candidate for problem details, the format RFC 9457 defines to carry machine-readable details of an error as `application/problem+json` or `application/problem+xml`. RFC 9457 obsoletes RFC 7807.\n\n**The finding is advisory: no RFC requires problem details.** RFC 9457 says they \"can be used with any HTTP status code, but they most naturally fit the semantics of 4xx and 5xx responses\", which is where this rule looks, and it twice says that a sender with a format of its own should keep it: §1 notes that where the response is still a representation of a resource \"it's often preferable to describe the relevant details in that application's format\", and §4 that problem details are \"intended to avoid the necessity of establishing new 'fault' or 'error' document formats, not to replace existing domain-specific formats\". A finding means this error response carries no error format at all, not that its sender did anything wrong.\n\nThat is why the reported set stops at the three generic media types. A subtype ending in `+json` or `+xml` (`application/hal+json`, `application/vnd.api+json`) names a specific format, so the sender has the one RFC 9457 prefers and the rule says nothing. Four protocols that ride on HTTP fix the format of their errors under a generic type, and name themselves where a reader can see it. An OData service MUST name its protocol in `OData-Version` on every response, and OData JSON Format §21.1 fixes the error body. A JSON-RPC 2.0 response names its protocol in a `jsonrpc` member of exactly \"2.0\" and carries its error in an `error` member (§5), and a batch is an array of them (§6). An XML document names its format in its document element: RFC 4918 §16's top-level `error` element in the \"DAV:\" namespace, which a WebDAV server SHOULD use and serves as `application/xml`, and SOAP 1.1 §6.2's `Envelope` holding a fault, which a SOAP 1.1 server MUST send on a 500 as `text/xml`. An error in any of the four is not reported: problem details in its place would break the sentence its client reads errors by. The last three are read from the captured octets, so content under a content coding, or beside a response to HEAD, is not read and the advice stands. It also says nothing about a `Content-Type` it cannot parse, which is `content_type_valid`'s finding, nor about a response carrying no `Content-Type` at all, which is `content_type_present`'s. A response carrying **two** `Content-Type` field lines is declined for a third reason: RFC 9110 §8.3 says recipients often act on the last syntactically valid member, so which media type the peer reads is not knowable, and `content_type_valid` reports the duplication itself."
+        "Reports an error response (4xx or 5xx) whose `Content-Type` is one of the three **generic** JSON or XML media types — `application/json`, `application/xml`, `text/xml` — as a candidate for problem details, the format RFC 9457 defines to carry machine-readable details of an error as `application/problem+json` or `application/problem+xml`. RFC 9457 obsoletes RFC 7807.\n\n**The finding is advisory: no RFC requires problem details.** RFC 9457 says they \"can be used with any HTTP status code, but they most naturally fit the semantics of 4xx and 5xx responses\", which is where this rule looks, and it twice says that a sender with a format of its own should keep it: §1 notes that where the response is still a representation of a resource \"it's often preferable to describe the relevant details in that application's format\", and §4 that problem details are \"intended to avoid the necessity of establishing new 'fault' or 'error' document formats, not to replace existing domain-specific formats\". A finding means this error response carries no error format at all, not that its sender did anything wrong.\n\nThat is why the reported set stops at the three generic media types. A subtype ending in `+json` or `+xml` (`application/hal+json`, `application/vnd.api+json`) names a specific format, so the sender has the one RFC 9457 prefers and the rule says nothing. Five protocols that ride on HTTP fix the format of their errors under a generic type, and name themselves where a reader can see it. An OAuth 2.0 token request names its protocol in the `grant_type` its form-encoded content carries (RFC 6749 §4.1.3), and §5.2 fixes the error that answers it: an `error` member, with its siblings, in an `application/json` object. An OData service MUST name its protocol in `OData-Version` on every response, and OData JSON Format §21.1 fixes the error body. A JSON-RPC 2.0 response names its protocol in a `jsonrpc` member of exactly \"2.0\" and carries its error in an `error` member (§5), and a batch is an array of them (§6). An XML document names its format in its document element: RFC 4918 §16's top-level `error` element in the \"DAV:\" namespace, which a WebDAV server SHOULD use and serves as `application/xml`, and SOAP 1.1 §6.2's `Envelope` holding a fault, which a SOAP 1.1 server MUST send on a 500 as `text/xml`. An error in any of the five is not reported: problem details in its place would break the sentence its client reads errors by. All but OData are read from the captured octets, so content under a content coding, or beside a response to HEAD, is not read and the advice stands. It also says nothing about a `Content-Type` it cannot parse, which is `content_type_valid`'s finding, nor about a response carrying no `Content-Type` at all, which is `content_type_present`'s. A response carrying **two** `Content-Type` field lines is declined for a third reason: RFC 9110 §8.3 says recipients often act on the last syntactically valid member, so which media type the peer reads is not knowable, and `content_type_valid` reports the duplication itself."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -229,8 +229,9 @@ impl Rule for ProblemDetailsContentType {
 }
 
 /// Whether an error response carries the format a protocol fixes for its
-/// errors, named the way that protocol names itself: OData in a field, JSON-RPC
-/// in a member of the body, and WebDAV and SOAP 1.1 in an XML document element.
+/// errors, named the way that protocol names itself: OData in a field, OAuth
+/// 2.0 in its token request's `grant_type`, JSON-RPC in a member of the body,
+/// and WebDAV and SOAP 1.1 in an XML document element.
 fn carries_a_protocols_error_format(
     tx: &crate::http_transaction::HttpTransaction,
     resp: &crate::http_transaction::ResponseInfo,
@@ -243,6 +244,14 @@ fn carries_a_protocols_error_format(
     // cite(OData JSON Format § 21.1): "The error response MUST be a single JSON object."
     // cite(OData JSON Format § 21.1): "This object MUST have a single name/value pair named error."
     if resp.headers.contains_key("odata-version") {
+        return true;
+    }
+
+    // An OAuth 2.0 token request names its protocol in the `grant_type` its
+    // form-encoded content carries, and § 5.2 fixes the error that answers it:
+    // `error` and its siblings in an `application/json` object, which is what an
+    // OAuth client parses.
+    if crate::helpers::access_token::token_error_in(tx, resp) {
         return true;
     }
 
@@ -680,6 +689,50 @@ mod tests {
             ]),
         );
         assert_eq!(v.is_some(), expect_violation, "{body}: {v:?}");
+    }
+
+    /// RFC 6749 § 5.2 fixes a token request's error, and the request names the
+    /// protocol in the `grant_type` its form-encoded content carries. Without
+    /// that request an `error` member names nothing, and the advice stands; so
+    /// it does for an `error` that is not a string, or content under a coding.
+    #[rstest]
+    #[case::invalid_grant("grant_type=authorization_code&code=x", "application/x-www-form-urlencoded", "POST", "{\"error\":\"invalid_grant\",\"error_description\":\"expired\"}", &[], false)]
+    #[case::refresh("client_id=c&grant_type=refresh_token&refresh_token=r", "application/x-www-form-urlencoded; charset=UTF-8", "POST", "{\"error\":\"invalid_client\"}", &[], false)]
+    #[case::no_grant_type("name=widget", "application/x-www-form-urlencoded", "POST", "{\"error\":\"invalid_request\"}", &[], true)]
+    #[case::a_name_that_only_ends_in_it("x_grant_type=y", "application/x-www-form-urlencoded", "POST", "{\"error\":\"invalid_request\"}", &[], true)]
+    #[case::json_request("{\"grant_type\":\"password\"}", "application/json", "POST", "{\"error\":\"invalid_request\"}", &[], true)]
+    #[case::not_a_post("grant_type=password", "application/x-www-form-urlencoded", "PUT", "{\"error\":\"invalid_request\"}", &[], true)]
+    #[case::error_not_a_string("grant_type=password", "application/x-www-form-urlencoded", "POST", "{\"error\":{\"code\":1}}", &[], true)]
+    #[case::coded("grant_type=password", "application/x-www-form-urlencoded", "POST", "{\"error\":\"invalid_grant\"}", &[("content-encoding", "gzip")], true)]
+    fn a_token_requests_error_is_in_the_format_rfc_6749_fixes(
+        #[case] request_body: &str,
+        #[case] request_type: &str,
+        #[case] method: &str,
+        #[case] body: &str,
+        #[case] extra: &[(&str, &str)],
+        #[case] expect_violation: bool,
+    ) {
+        let mut fields = vec![("content-type", "application/json;charset=UTF-8")];
+        fields.extend_from_slice(extra);
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(400, &fields);
+        tx.request.method = method.to_string();
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("content-type", request_type)]);
+        tx.request_body = Some(bytes::Bytes::copy_from_slice(request_body.as_bytes()));
+        tx.response_body = Some(bytes::Bytes::copy_from_slice(body.as_bytes()));
+        let v = crate::test_helpers::run_rule(
+            &ProblemDetailsContentType,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "problem_details_content_type",
+            ]),
+        );
+        assert_eq!(
+            v.is_some(),
+            expect_violation,
+            "{request_body} -> {body}: {v:?}"
+        );
     }
 
     /// A response to HEAD has no content, so octets a capture holds beside one

@@ -34,13 +34,7 @@ use crate::http_transaction::{HttpTransaction, ResponseInfo};
 // cite(RFC 6749 § 5.1): "token_type REQUIRED."
 // cite(RFC 6749 § 5.1): "Parameter names and string values are included as JSON strings."
 pub fn issued_in(tx: &HttpTransaction, resp: &ResponseInfo) -> bool {
-    let readable =
-        super::response_content::response_content(&tx.request.method, resp.status, &resp.headers)
-            == super::response_content::ResponseContent::Labelled
-            && !tx.response_body_over_limit
-            && !resp.body_interrupted
-            && !super::content_coding::captured_octets_coded(&resp.headers);
-    readable
+    readable(tx, resp)
         && tx.response_body.as_ref().is_some_and(|b| {
             let issued = |o: &serde_json::Map<String, serde_json::Value>, member: &str| {
                 o.get(member)
@@ -53,6 +47,62 @@ pub fn issued_in(tx: &HttpTransaction, resp: &ResponseInfo) -> bool {
                     if issued(o, "access_token") && issued(o, "token_type")
             )
         })
+}
+
+/// Whether the exchange is an RFC 6749 token request answered with the error
+/// § 5.2 fixes for it.
+///
+/// **The request names the protocol, and the response is read only for the
+/// shape § 5.2 gives it.** Every grant's token request is a POST whose
+/// form-encoded content carries `grant_type`, which § 4.1.3, § 4.3.2, § 4.4.2
+/// and § 6 each make required; an `error` member in a JSON object names
+/// nothing on its own, since a great many applications write one. So the
+/// request has to carry a `grant_type` parameter, and the response content has
+/// to be a JSON object whose `error` is a string, read under the same
+/// conditions [`issued_in`] reads a token under.
+///
+/// Parameter names are compared as written, the way the code-flow reading
+/// compares a query's: no client escapes the octets of `grant_type`.
+// cite(RFC 6749 § 4.1.3): "The client makes a request to the token endpoint by sending the following parameters using the "application/x-www-form-urlencoded" format per Appendix B with a character encoding of UTF-8 in the HTTP request entity-body:"
+// cite(RFC 6749 § 5.2): "The authorization server responds with an HTTP 400 (Bad Request) status code (unless specified otherwise) and includes the following parameters with the response:"
+// cite(RFC 6749 § 5.2): "The parameters are included in the entity-body of the HTTP response using the "application/json" media type as defined by [RFC4627]."
+pub fn token_error_in(tx: &HttpTransaction, resp: &ResponseInfo) -> bool {
+    let request_is_token_request = tx.request.method == "POST"
+        && !tx.request_body_over_limit
+        && !tx.request.body_interrupted
+        && crate::helpers::headers::first_field_line_as_written(
+            &tx.request.headers,
+            "content-type",
+        )
+        .is_some_and(|ct| {
+            crate::helpers::media_type::parse_media_type(&ct).is_ok_and(|mt| {
+                mt.type_.eq_ignore_ascii_case("application")
+                    && mt.subtype.eq_ignore_ascii_case("x-www-form-urlencoded")
+            })
+        })
+        && tx.request_body.as_ref().is_some_and(|b| {
+            b.split(|&o| o == b'&')
+                .any(|pair| pair.split(|&o| o == b'=').next() == Some(b"grant_type".as_slice()))
+        });
+    request_is_token_request
+        && readable(tx, resp)
+        && tx.response_body.as_ref().is_some_and(|b| {
+            matches!(
+                serde_json::from_slice::<serde_json::Value>(b),
+                Ok(serde_json::Value::Object(ref o))
+                    if o.get("error").is_some_and(serde_json::Value::is_string)
+            )
+        })
+}
+
+/// Whether the response's octets are the document its label names, so that
+/// what a reader would find in them is what is read here.
+fn readable(tx: &HttpTransaction, resp: &ResponseInfo) -> bool {
+    super::response_content::response_content(&tx.request.method, resp.status, &resp.headers)
+        == super::response_content::ResponseContent::Labelled
+        && !tx.response_body_over_limit
+        && !resp.body_interrupted
+        && !super::content_coding::captured_octets_coded(&resp.headers)
 }
 
 #[cfg(test)]
