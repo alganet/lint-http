@@ -4,6 +4,7 @@
 
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
+use crate::violations::field::{RFC_9113_8_2_2, RFC_9114_4_2};
 use crate::violations::list::{LIST_MEMBER_EMPTY, RFC_9110_5_6_1_1};
 use crate::violations::quoted_string::{QUOTED_STRING_DELIMITER_MISSING, RFC_9110_5_6_4};
 use crate::violations::te::{RFC_9112_7_4, TE_CHUNKED_FORBIDDEN};
@@ -76,6 +77,18 @@ const RFC_9110_10_1_4: crate::rules::SpecRef = crate::rules::SpecRef {
     url: "https://www.rfc-editor.org/rfc/rfc9110.html#section-10.1.4",
     note: "TE, and the grammar both fields share — including the quoted-string a transfer-parameter may carry",
 };
+const RFC_9113_8_1: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "RFC 9113",
+    section: Some("8.1"),
+    url: "https://www.rfc-editor.org/rfc/rfc9113.html#section-8.1",
+    note: "HTTP/2 carries content in DATA frames, and chunked cannot be used in it",
+};
+const RFC_9114_4_1: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "RFC 9114",
+    section: Some("4.1"),
+    url: "https://www.rfc-editor.org/rfc/rfc9114.html#section-4.1",
+    note: "HTTP/3 defines no transfer codings and the Transfer-Encoding field must not be used",
+};
 const IANA_HTTP_PARAMETERS: crate::rules::SpecRef = crate::rules::SpecRef {
     spec: "IANA HTTP Parameters",
     section: None,
@@ -119,7 +132,7 @@ allowed = ["chunked", "compress", "gzip", "deflate"]
     }
 
     fn description(&self) -> &'static str {
-        "Validate `Transfer-Encoding` and `TE` header values: transfer-coding names must be syntactically valid `token`s and must appear in the configured `allowed` list. The `TE` header's `trailers` member is not a coding name and is skipped.\n\n**The rule is named after a registry it does not read.** Nothing here fetches IANA's HTTP Transfer Coding registry; names are compared against the configured `allowed` list, whose shipped default is `chunked`, `compress`, `gzip`, `deflate`. The registry also holds `x-compress` and `x-gzip` (both Deprecated) and `identity` (withdrawn), which the default omits on purpose — reporting them is the useful answer. `trailers` is registered as reserved and never reaches the comparison. Widen or narrow the list to suit; an unregistered name is a configuration question, because RFC 9112 §7.3 puts registration behind IETF Review and no linter can stand in for that.\n\n**The strongest thing RFC 9112 §7 says about registration is \"ought to\"** — not MUST, not SHOULD. An unrecognised coding is therefore reported for its consequence rather than for disobedience: §6.1, \"A server that receives a request message with a transfer coding it does not understand SHOULD respond with 501 (Not Implemented).\"\n\n**Every field line of both fields is read**, since each is a list whose members may be spread across lines — and for `Transfer-Encoding` a second field line is the shape request smuggling arrives in, so reading only the first is the one omission this rule cannot afford. Values are decoded from the raw octets: an octet outside visible US-ASCII is not a `tchar`, so where a coding name belongs it is reported rather than used as a reason to skip the line.\n\n**Members are split on commas that are not inside a quoted-string.** `transfer-parameter = token BWS \"=\" BWS ( token / quoted-string )`, so `chunked;ext=\"a,b\"` is one coding carrying one parameter, not two members. Quoting that never closes leaves the members undelimitable and is reported here rather than passed over, because no other rule reports a malformed `Transfer-Encoding`.\n\n**`chunked` is reported in `TE` and only there.** RFC 9112 §7.4: \"A client MUST NOT send the chunked transfer coding name in TE; chunked is always acceptable for HTTP/1.1 recipients.\" It is a registered coding, so the registry check waves it through; this is the one place where a recognised name is still the wrong name. In `Transfer-Encoding` it is the ordinary case.\n\n**A parameter on a coding that defines none is reported.** RFC 9112 §7.2 defines `compress`, `x-compress`, `deflate`, `gzip` and `x-gzip`, states that they \"do not define any parameters\", and says their presence \"SHOULD be treated as an error\". §7.1 says the same of `chunked` in its own two sentences, so all six are covered. The `q` in `TE: deflate;q=0.5` is exempt — the grammar puts the `weight` outside `transfer-coding` and §7.3 calls it a pseudo-parameter — but `Transfer-Encoding` has no weight in its grammar, so a `q` there is an ordinary parameter. A coding you add to `allowed` is not reached: its parameters answer to whatever registered it.\n\n**An empty `Transfer-Encoding` list element is reported, and a field line holding no element at all is not.** §5.6.1.2 expands `#element` with every position bracketed and tells a recipient to ignore what that admits; §5.6.1.1 expands the same construct for a sender with nothing bracketed and forbids generating one. So `chunked,,gzip` is a comma the sender may not write, while a bare `Transfer-Encoding:` is the zero-element list `#transfer-coding` generates — and `TE:` is the spelling §7.4 gives a meaning of its own. `TE`'s empty *member* is silent here as well, because `te_header_valid` owns that field's syntax and reports the same comma."
+        "Validate `Transfer-Encoding` and `TE` header values: transfer-coding names must be syntactically valid `token`s and must appear in the configured `allowed` list. The `TE` header's `trailers` member is not a coding name and is skipped.\n\n**The rule is named after a registry it does not read.** Nothing here fetches IANA's HTTP Transfer Coding registry; names are compared against the configured `allowed` list, whose shipped default is `chunked`, `compress`, `gzip`, `deflate`. The registry also holds `x-compress` and `x-gzip` (both Deprecated) and `identity` (withdrawn), which the default omits on purpose — reporting them is the useful answer. `trailers` is registered as reserved and never reaches the comparison. Widen or narrow the list to suit; an unregistered name is a configuration question, because RFC 9112 §7.3 puts registration behind IETF Review and no linter can stand in for that.\n\n**The strongest thing RFC 9112 §7 says about registration is \"ought to\"** — not MUST, not SHOULD. An unrecognised coding is therefore reported for its consequence rather than for disobedience: §6.1, \"A server that receives a request message with a transfer coding it does not understand SHOULD respond with 501 (Not Implemented).\"\n\n**Every field line of both fields is read**, since each is a list whose members may be spread across lines — and for `Transfer-Encoding` a second field line is the shape request smuggling arrives in, so reading only the first is the one omission this rule cannot afford. Values are decoded from the raw octets: an octet outside visible US-ASCII is not a `tchar`, so where a coding name belongs it is reported rather than used as a reason to skip the line.\n\n**Members are split on commas that are not inside a quoted-string.** `transfer-parameter = token BWS \"=\" BWS ( token / quoted-string )`, so `chunked;ext=\"a,b\"` is one coding carrying one parameter, not two members. Quoting that never closes leaves the members undelimitable and is reported here rather than passed over, because no other rule reports a malformed `Transfer-Encoding`.\n\n**`chunked` is reported in `TE` and only there.** RFC 9112 §7.4: \"A client MUST NOT send the chunked transfer coding name in TE; chunked is always acceptable for HTTP/1.1 recipients.\" It is a registered coding, so the registry check waves it through; this is the one place where a recognised name is still the wrong name. In `Transfer-Encoding` it is the ordinary case.\n\n**A parameter on a coding that defines none is reported.** RFC 9112 §7.2 defines `compress`, `x-compress`, `deflate`, `gzip` and `x-gzip`, states that they \"do not define any parameters\", and says their presence \"SHOULD be treated as an error\". §7.1 says the same of `chunked` in its own two sentences, so all six are covered. The `q` in `TE: deflate;q=0.5` is exempt — the grammar puts the `weight` outside `transfer-coding` and §7.3 calls it a pseudo-parameter — but `Transfer-Encoding` has no weight in its grammar, so a `q` there is an ordinary parameter. A coding you add to `allowed` is not reached: its parameters answer to whatever registered it.\n\n**An empty `Transfer-Encoding` list element is reported, and a field line holding no element at all is not.** §5.6.1.2 expands `#element` with every position bracketed and tells a recipient to ignore what that admits; §5.6.1.1 expands the same construct for a sender with nothing bracketed and forbids generating one. So `chunked,,gzip` is a comma the sender may not write, while a bare `Transfer-Encoding:` is the zero-element list `#transfer-coding` generates — and `TE:` is the spelling §7.4 gives a meaning of its own. `TE`'s empty *member* is silent here as well, because `te_header_valid` owns that field's syntax and reports the same comma.\n\n**HTTP/1.x only.** Transfer codings are HTTP/1.1's. HTTP/2 carries content in DATA frames and *\"The chunked transfer encoding defined in Section 7.1 of [HTTP/1.1] cannot be used in HTTP/2\"* (RFC 9113 §8.1); it forbids `Transfer-Encoding` and lets `TE` hold nothing but `trailers` (§8.2.2). HTTP/3 defines no transfer codings, and *\"the Transfer-Encoding header field MUST NOT be used\"* (RFC 9114 §4.1). `no_connection_specific_fields` reports the field, and every `TE` member other than `trailers`, on both; which coding a forbidden member names, and how it is spelt, is not a question the version leaves its sender. Each message is read against the version it travelled under."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -134,6 +147,10 @@ allowed = ["chunked", "compress", "gzip", "deflate"]
             IANA_HTTP_PARAMETERS,
             RFC_9110_5_6_2,
             RFC_9110_5_6_1_1,
+            RFC_9113_8_1,
+            RFC_9113_8_2_2,
+            RFC_9114_4_1,
+            RFC_9114_4_2,
         ]
     }
 
@@ -487,10 +504,32 @@ impl Rule for TransferCodingRegistered {
             // finding naming the character would then name.
             use crate::helpers::headers::field_line_as_written as decode;
 
+            // Transfer codings are HTTP/1.1's, and both fields read here name them.
+            // HTTP/2 carries content in its own frames and forbids
+            // `Transfer-Encoding`, and lets `TE` hold nothing but `trailers`;
+            // HTTP/3 defines no transfer codings at all. `no_connection_specific_fields`
+            // reports the field, and every `TE` member other than `trailers`, on
+            // both -- so a coding there is not unregistered, wrongly parameterised
+            // or misspelt, it is not to be sent, and a finding about which coding
+            // it names would be advice the version does not let its sender take.
+            // Each message is asked against its own version: the client's leg and
+            // the origin's need not share one.
+            // cite(RFC 9113 § 8.1): "HTTP/2 uses DATA frames to carry message content. The chunked transfer encoding defined in Section 7.1 of [HTTP/1.1] cannot be used in HTTP/2; see Section 8.2.2."
+            // cite(RFC 9113 § 8.2.2): "The only exception to this is the TE header field, which MAY be present in an HTTP/2 request; when it is, it MUST NOT contain any value other than "trailers"."
+            // cite(RFC 9114 § 4.1): "Transfer codings (see Section 7 of [HTTP/1.1]) are not defined for HTTP/3; the Transfer-Encoding header field MUST NOT be used."
+            // The major digit decides which versions define transfer codings at
+            // all; `http_version` owns the production that reads it.
+            let has_transfer_codings =
+                |version: &str| !matches!(crate::http_version::major(version), Some(2 | 3));
+
             // Transfer-Encoding is defined for both directions: it names the codings
             // applied to *this message's* body, whichever way it is travelling.
             // cite(RFC 9112 § 6.1): "Transfer-Encoding = #transfer-coding"
-            if let Some(resp) = &tx.response {
+            if let Some(resp) = tx
+                .response
+                .as_ref()
+                .filter(|r| has_transfer_codings(&r.version))
+            {
                 for hv in resp.headers.get_all("transfer-encoding").iter() {
                     out.extend(check_value(
                         "Transfer-Encoding",
@@ -501,32 +540,34 @@ impl Rule for TransferCodingRegistered {
                 }
             }
 
-            for hv in tx.request.headers.get_all("transfer-encoding").iter() {
-                out.extend(check_value(
-                    "Transfer-Encoding",
-                    &decode(hv),
-                    &config.allowed,
-                    crate::lint::Party::Client,
-                ));
-            }
+            if has_transfer_codings(&tx.request.version) {
+                for hv in tx.request.headers.get_all("transfer-encoding").iter() {
+                    out.extend(check_value(
+                        "Transfer-Encoding",
+                        &decode(hv),
+                        &config.allowed,
+                        crate::lint::Party::Client,
+                    ));
+                }
 
-            // TE describes the client, so only the request side is read here. A TE
-            // field on a response is `te_header_valid`' finding, not a
-            // coding-name question.
-            //
-            // An empty TE is conforming and reaches no check: the splitter yields
-            // one empty member and the § 5.6.1.2 filter drops it. That is a
-            // deliberate silence rather than an accident of the loop -- § 7.4 lists
-            // `TE:` among its three examples of TE use and says what it means.
-            // cite(RFC 9112 § 7.4): "If the TE field value is empty or if no TE field is present, the only acceptable transfer coding is chunked."
-            // cite(RFC 9110 § 10.1.4): "The TE field value is a list of members, with each member (aside from "trailers") consisting of a transfer coding name token with an optional weight indicating the client's relative preference for that transfer coding (Section 12.4.2) and optional parameters for that transfer coding."
-            for hv in tx.request.headers.get_all("te").iter() {
-                out.extend(check_value(
-                    "TE",
-                    &decode(hv),
-                    &config.allowed,
-                    crate::lint::Party::Client,
-                ));
+                // TE describes the client, so only the request side is read here. A TE
+                // field on a response is `te_header_valid`' finding, not a
+                // coding-name question.
+                //
+                // An empty TE is conforming and reaches no check: the splitter yields
+                // one empty member and the § 5.6.1.2 filter drops it. That is a
+                // deliberate silence rather than an accident of the loop -- § 7.4 lists
+                // `TE:` among its three examples of TE use and says what it means.
+                // cite(RFC 9112 § 7.4): "If the TE field value is empty or if no TE field is present, the only acceptable transfer coding is chunked."
+                // cite(RFC 9110 § 10.1.4): "The TE field value is a list of members, with each member (aside from "trailers") consisting of a transfer coding name token with an optional weight indicating the client's relative preference for that transfer coding (Section 12.4.2) and optional parameters for that transfer coding."
+                for hv in tx.request.headers.get_all("te").iter() {
+                    out.extend(check_value(
+                        "TE",
+                        &decode(hv),
+                        &config.allowed,
+                        crate::lint::Party::Client,
+                    ));
+                }
             }
         }
         out
@@ -665,6 +706,64 @@ mod tests {
             assert!(violation.is_none());
         }
         Ok(())
+    }
+
+    /// **A coding is read only on a version that has them.** HTTP/2 and HTTP/3
+    /// forbid `Transfer-Encoding` and every `TE` member but `trailers`, and
+    /// `no_connection_specific_fields` reports each; what the coding is called
+    /// there is not the sender's to correct. Each message is read against its
+    /// own version, so the two halves of one exchange are answered apart.
+    #[rstest]
+    #[case("transfer-encoding", "x-foo", "HTTP/1.1", "HTTP/1.1", true, true)]
+    #[case("transfer-encoding", "x-foo", "HTTP/2.0", "HTTP/2.0", false, false)]
+    #[case("transfer-encoding", "x-foo", "HTTP/3.0", "HTTP/3.0", false, false)]
+    #[case(
+        "transfer-encoding",
+        "chunked;a=1",
+        "HTTP/2.0",
+        "HTTP/2.0",
+        false,
+        false
+    )]
+    #[case("transfer-encoding", "x-foo", "HTTP/2.0", "HTTP/1.1", false, true)]
+    #[case("transfer-encoding", "x-foo", "HTTP/1.1", "HTTP/3.0", true, false)]
+    #[case("te", "chunked", "HTTP/1.1", "HTTP/1.1", true, false)]
+    #[case("te", "chunked", "HTTP/2.0", "HTTP/2.0", false, false)]
+    #[case("te", "x-foo", "HTTP/3.0", "HTTP/3.0", false, false)]
+    fn a_coding_is_read_only_on_a_version_that_has_them(
+        #[case] field: &str,
+        #[case] value: &str,
+        #[case] request_version: &str,
+        #[case] response_version: &str,
+        #[case] request_reported: bool,
+        #[case] response_reported: bool,
+    ) {
+        let rule = TransferCodingRegistered;
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.request.version = request_version.into();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[(field, value)]);
+        let resp = tx.response.as_mut().expect("a response");
+        resp.version = response_version.into();
+        if field == "transfer-encoding" {
+            resp.headers = crate::test_helpers::make_headers_from_pairs(&[(field, value)]);
+        }
+        let found = crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        );
+        let by = |party: crate::lint::Party| found.iter().any(|v| v.party == Some(party));
+        assert_eq!(
+            by(crate::lint::Party::Client),
+            request_reported,
+            "{found:?}"
+        );
+        assert_eq!(
+            by(crate::lint::Party::Server),
+            response_reported,
+            "{found:?}"
+        );
     }
 
     #[rstest]

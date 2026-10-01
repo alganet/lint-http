@@ -23,6 +23,18 @@ const RFC_9112_6_3: crate::rules::SpecRef = crate::rules::SpecRef {
     url: "https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3",
     note: "The recipient side and the stakes: Transfer-Encoding overrides, a forwarding intermediary must strip the Content-Length, and such a message may be an attempt at request smuggling or response splitting",
 };
+const RFC_9113_8_1_1: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "RFC 9113",
+    section: Some("8.1.1"),
+    url: "https://www.rfc-editor.org/rfc/rfc9113.html#section-8.1.1",
+    note: "HTTP/2 lets a message with content carry Content-Length; the field it forbids is Transfer-Encoding, which no_connection_specific_fields reports",
+};
+const RFC_9114_4_1: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "RFC 9114",
+    section: Some("4.1"),
+    url: "https://www.rfc-editor.org/rfc/rfc9114.html#section-4.1",
+    note: "HTTP/3 defines no transfer codings and the Transfer-Encoding field must not be used; no_connection_specific_fields reports it there",
+};
 
 impl RuleMeta for ContentLengthVsTransferEncoding {
     fn id(&self) -> &'static str {
@@ -39,11 +51,11 @@ impl RuleMeta for ContentLengthVsTransferEncoding {
     }
 
     fn description(&self) -> &'static str {
-        "This rule flags messages (requests or responses) that include both `Content-Length` and `Transfer-Encoding` headers. A sender must never combine them: the two describe message framing differently, so a message carrying both says two things about where it ends.\n\nRecipients are told to let `Transfer-Encoding` win and an intermediary that forwards the message must strip the `Content-Length` first. Where that does not happen consistently, two recipients can disagree about the message boundary — the primitive behind request smuggling and response splitting — so the combination is treated as an attack signal rather than mere redundancy."
+        "This rule flags messages (requests or responses) that include both `Content-Length` and `Transfer-Encoding` headers. A sender must never combine them: the two describe message framing differently, so a message carrying both says two things about where it ends.\n\nRecipients are told to let `Transfer-Encoding` win and an intermediary that forwards the message must strip the `Content-Length` first. Where that does not happen consistently, two recipients can disagree about the message boundary — the primitive behind request smuggling and response splitting — so the combination is treated as an attack signal rather than mere redundancy.\n\n**HTTP/1.x only.** The prohibition is RFC 9112 §6.2's, and it names `Content-Length` as the field that may not be there. HTTP/2 and HTTP/3 turn that around: a message with content *\"can include a content-length header field\"* (RFC 9113 §8.1.1), and it is `Transfer-Encoding` those versions forbid outright (RFC 9113 §8.2.2, RFC 9114 §4.1). `no_connection_specific_fields` reports that field on both, and telling its sender to drop the `Content-Length` would leave the message malformed and take away the one framing field the version allows."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[RFC_9112_6_2, RFC_9112_6_3]
+        &[RFC_9112_6_2, RFC_9112_6_3, RFC_9113_8_1_1, RFC_9114_4_1]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -96,7 +108,21 @@ impl Rule for ContentLengthVsTransferEncoding {
         // itself twice, and the second half was the silent one — `--about
         // server` said nothing at all about a message the entry calls an attack
         // primitive.
-        let section = |headers: &hyper::HeaderMap, side: &str| -> Option<String> {
+        //
+        // § 6.2 is HTTP/1.1's, and so is the field it tells a sender to drop.
+        // HTTP/2 and HTTP/3 allow `Content-Length` and forbid `Transfer-Encoding`
+        // outright, which `no_connection_specific_fields` reports on both; this
+        // finding there would name the wrong field as the one to remove. Each
+        // message is asked against its own version: the client's leg and the
+        // origin's need not share one.
+        // cite(RFC 9113 § 8.1.1): "A request or response that includes message content can include a content-length header field."
+        // cite(RFC 9114 § 4.1): "Transfer codings (see Section 7 of [HTTP/1.1]) are not defined for HTTP/3; the Transfer-Encoding header field MUST NOT be used."
+        // The major digit decides which versions define transfer codings at all;
+        // `http_version` owns the production that reads it.
+        let has_transfer_codings =
+            |version: &str| !matches!(crate::http_version::major(version), Some(2 | 3));
+
+        let section = |headers: &hyper::HeaderMap, version: &str, side: &str| -> Option<String> {
             //
             // The recipient side is why this is worth more than a style note. The two
             // fields give conflicting framing, recipients are told to resolve the
@@ -110,7 +136,9 @@ impl Rule for ContentLengthVsTransferEncoding {
             // halves reported separately the entry's own static sentence would
             // be one sentence printed twice, differing in nothing an operator
             // reads — and the values are what says which line to delete.
-            if !headers.contains_key("content-length") || !headers.contains_key("transfer-encoding")
+            if !has_transfer_codings(version)
+                || !headers.contains_key("content-length")
+                || !headers.contains_key("transfer-encoding")
             {
                 return None;
             }
@@ -125,14 +153,14 @@ impl Rule for ContentLengthVsTransferEncoding {
         };
 
         let mut out = Vec::new();
-        if let Some(message) = section(&tx.request.headers, "Request") {
+        if let Some(message) = section(&tx.request.headers, &tx.request.version, "Request") {
             out.push(
                 ctx.by_client()
                     .report_with(&CONTENT_LENGTH_FORBIDDEN, message),
             );
         }
         if let Some(resp) = &tx.response {
-            if let Some(message) = section(&resp.headers, "Response") {
+            if let Some(message) = section(&resp.headers, &resp.version, "Response") {
                 out.push(
                     ctx.by_server()
                         .report_with(&CONTENT_LENGTH_FORBIDDEN, message),
@@ -180,6 +208,42 @@ mod tests {
             assert!(violation.is_none());
         }
         Ok(())
+    }
+
+    /// **A version with no transfer codings is not told to drop the length.**
+    /// Over HTTP/2 and HTTP/3 the field to remove is `Transfer-Encoding`, which
+    /// those versions forbid and `no_connection_specific_fields` reports; the
+    /// `Content-Length` beside it is one they allow. Each message is asked
+    /// against its own version, so a response travelling over HTTP/1.1 to a
+    /// client that asked over HTTP/2 is still reported.
+    #[rstest]
+    #[case("HTTP/1.1", "HTTP/1.1", true, true)]
+    #[case("HTTP/1.0", "HTTP/1.0", true, true)]
+    #[case("HTTP/2.0", "HTTP/2.0", false, false)]
+    #[case("HTTP/3.0", "HTTP/3.0", false, false)]
+    #[case("HTTP/2.0", "HTTP/1.1", false, true)]
+    #[case("HTTP/1.1", "HTTP/3.0", true, false)]
+    fn the_prohibition_is_asked_of_a_version_with_transfer_codings(
+        #[case] request_version: &str,
+        #[case] response_version: &str,
+        #[case] request_reported: bool,
+        #[case] response_reported: bool,
+    ) {
+        let rule = ContentLengthVsTransferEncoding;
+        let both = [("content-length", "10"), ("transfer-encoding", "chunked")];
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &both);
+        tx.request.version = request_version.into();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&both);
+        tx.response.as_mut().expect("a response").version = response_version.into();
+        let found = crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        );
+        let about = |side: &str| found.iter().any(|v| v.message.starts_with(side));
+        assert_eq!(about("Request"), request_reported, "{found:?}");
+        assert_eq!(about("Response"), response_reported, "{found:?}");
     }
 
     /// Both directions report the one id, and it arrives as an `error`: the
