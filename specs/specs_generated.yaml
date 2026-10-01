@@ -4951,22 +4951,28 @@ sources:
       line: 210
   - label: lint-http-rules/src/helpers/access_token.rs
     section: § 5.1
+    snippet: Parameter names and string values are included as JSON strings.
+    cited_by:
+    - file: lint-http-rules/src/helpers/access_token.rs
+      line: 35
+  - label: lint-http-rules/src/helpers/access_token.rs (2)
+    section: § 5.1
     snippet: The parameters are serialized into a JavaScript Object Notation (JSON) structure by adding each parameter at the highest structure level.
     cited_by:
     - file: lint-http-rules/src/helpers/access_token.rs
-      line: 25
-  - label: lint-http-rules/src/helpers/access_token.rs (2)
+      line: 32
+  - label: lint-http-rules/src/helpers/access_token.rs (3)
     section: § 5.1
     snippet: access_token REQUIRED.
     cited_by:
     - file: lint-http-rules/src/helpers/access_token.rs
-      line: 26
-  - label: lint-http-rules/src/helpers/access_token.rs (3)
+      line: 33
+  - label: lint-http-rules/src/helpers/access_token.rs (4)
     section: § 5.1
     snippet: token_type REQUIRED.
     cited_by:
     - file: lint-http-rules/src/helpers/access_token.rs
-      line: 27
+      line: 34
   - label: oauth2_code_flow
     section: § 10.12
     snippet: The client MUST implement CSRF protection for its redirection URI.

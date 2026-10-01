@@ -21,10 +21,18 @@
 use crate::http_transaction::{HttpTransaction, ResponseInfo};
 
 /// Whether `resp`'s content is RFC 6749 § 5.1's token response: a JSON object
-/// carrying `access_token` and `token_type` at its top level.
+/// carrying `access_token` and `token_type` at its top level, each a string
+/// with something in it.
+///
+/// **The two keys are not the token.** A serializer that writes every member
+/// of a response class puts `"access_token": null` into a § 5.2 error, and an
+/// empty string is no more a token issued by the server than the null is. § 5.1
+/// makes the values JSON strings, and an error carrying neither has nothing a
+/// cache could keep and hand to the next client.
 // cite(RFC 6749 § 5.1): "The parameters are serialized into a JavaScript Object Notation (JSON) structure by adding each parameter at the highest structure level."
 // cite(RFC 6749 § 5.1): "access_token REQUIRED."
 // cite(RFC 6749 § 5.1): "token_type REQUIRED."
+// cite(RFC 6749 § 5.1): "Parameter names and string values are included as JSON strings."
 pub fn issued_in(tx: &HttpTransaction, resp: &ResponseInfo) -> bool {
     let readable =
         super::response_content::response_content(&tx.request.method, resp.status, &resp.headers)
@@ -34,10 +42,15 @@ pub fn issued_in(tx: &HttpTransaction, resp: &ResponseInfo) -> bool {
             && !super::content_coding::captured_octets_coded(&resp.headers);
     readable
         && tx.response_body.as_ref().is_some_and(|b| {
+            let issued = |o: &serde_json::Map<String, serde_json::Value>, member: &str| {
+                o.get(member)
+                    .and_then(serde_json::Value::as_str)
+                    .is_some_and(|value| !value.is_empty())
+            };
             matches!(
                 serde_json::from_slice::<serde_json::Value>(b),
                 Ok(serde_json::Value::Object(ref o))
-                    if o.contains_key("access_token") && o.contains_key("token_type")
+                    if issued(o, "access_token") && issued(o, "token_type")
             )
         })
 }
@@ -63,6 +76,27 @@ mod tests {
         true
     )]
     #[case::error_response("POST", 400, None, br#"{"error":"invalid_request"}"#, false)]
+    #[case::error_with_null_members(
+        "POST",
+        400,
+        None,
+        br#"{"access_token":null,"token_type":null,"error":"invalid_grant"}"#,
+        false
+    )]
+    #[case::error_with_empty_members(
+        "POST",
+        400,
+        None,
+        br#"{"access_token":"","token_type":"","error":"invalid_grant"}"#,
+        false
+    )]
+    #[case::a_member_that_is_not_a_string(
+        "POST",
+        200,
+        None,
+        br#"{"access_token":12345,"token_type":"bearer"}"#,
+        false
+    )]
     #[case::one_required_member("POST", 200, None, br#"{"access_token":"a"}"#, false)]
     #[case::nested_not_top_level(
         "POST",
