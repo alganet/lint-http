@@ -104,6 +104,17 @@ GET /protected HTTP/1.1
 Authorization: Digest username*=UTF-8''%zz, realm="test", nonce="abc", uri="/protected", response="d41d8c"
 ```
 
+### ✅ Good (an empty realm returned as the challenge supplied it)
+
+```http
+< 401 Unauthorized HTTP/1.1
+< WWW-Authenticate: Digest realm="", nonce="abc"
+
+> GET /protected HTTP/1.1
+> Host: example.com
+> Authorization: Digest username="Mufasa", realm="", nonce="abc", uri="/protected", response="d41d8c"
+```
+
 ### ❌ Bad (the field RFC 7616 §3.8 reissues the same parameters in)
 
 ```http

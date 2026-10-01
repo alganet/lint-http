@@ -116,6 +116,11 @@ defects! {
     /// over these parameters and an empty one computes a digest of nothing in
     /// particular.
     ///
+    /// **Not where the challenge supplied it empty.** `realm` and `nonce` are
+    /// the server's values, returned as given; a `realm=""` answering a
+    /// challenge that said `realm=""` is a client that lost nothing, and the
+    /// challenge is where the empty value came from.
+    ///
     // cite(RFC 7616 § 3.4): "If a parameter or its value is improper, or required parameters are missing, the proper response is a 4xx error code."
     DIGEST_CREDENTIALS_PARAMETER_EMPTY = {
         id: "digest_credentials_parameter_empty",
