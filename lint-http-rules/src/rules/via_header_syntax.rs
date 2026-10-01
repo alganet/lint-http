@@ -227,6 +227,11 @@ impl RuleMeta for ViaHeaderSyntax {
                 ),
                 snippet: "GET /index.html HTTP/1.1\nVia: 1.1 [2001:db8::1]:8080",
             },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("`:` is in no `token`, so an IPv6 address is not a pseudonym without its brackets either"),
+                snippet: "GET /index.html HTTP/1.1\nVia: 1.1 2001:db8::1",
+            },
         ]
     }
 }
@@ -589,6 +594,32 @@ fn validate_member(v: &[u8], start: usize, n: usize) -> Result<(usize, bool), De
     // cite(RFC 9110 § B.2): "For simplicity, we have removed uri-host from the received-by production because it can be encompassed by the existing grammar for pseudonym."
     // cite(RFC 9110 § 7.6.3): "The received-by portion is normally the host and optional port number of a recipient server or client that subsequently forwarded the message."
     // cite(RFC 9110 § 7.6.3): "However, if the real host is considered to be sensitive information, a sender MAY replace it with a pseudonym."
+    //
+    // **An IPv6 address is asked for before the token is scanned**, because
+    // the scan stops at its first colon and leaves the rest to the port:
+    // `2001:db8::1` reads as a pseudonym `2001` and a port holding 'd'. With
+    // no brackets nothing marks where an address ends, and with them it is
+    // the `uri-host` this production no longer admits, so an IPv6 address
+    // is in neither form a pseudonym -- what the sender writes is a name.
+    // cite(RFC 3986 § 3.2.2): "A host identified by an Internet Protocol literal address, version 6 [RFC3513] or later, is distinguished by enclosing the IP literal within square brackets ("[" and "]")."
+    let run_end = v[i..]
+        .iter()
+        .position(|&b| ends_a_member(b))
+        .map_or(v.len(), |p| i + p);
+    let run = String::from_utf8_lossy(&v[i..run_end]);
+    if run.parse::<std::net::Ipv6Addr>().is_ok()
+        || crate::helpers::ipv6::looks_like_unbracketed_ipv6_with_port(&run)
+    {
+        return Err(Defect::named(
+            &TOKEN_CHARACTER_FORBIDDEN,
+            format!(
+                "member {n} has a received-by '{}' that is an IPv6 address; a pseudonym is a \
+                 token and ':' is in no token, and the bracketed form is the uri-host RFC 9110 \
+                 removed from this production, so the address is written here as a name",
+                crate::helpers::shown::shown_in_finding(&run)
+            ),
+        ));
+    }
     let pseudonym = scan_token(v, i);
     if pseudonym == i {
         return Err(match v.get(i) {
@@ -823,6 +854,14 @@ mod tests {
     #[case("1.1 example.com:80:90", "member 1 has a port containing ':'")]
     #[case("1.1 ex@mple", "member 1 has a received-by containing '@'")]
     #[case(
+        "1.1 2001:db8::1",
+        "member 1 has a received-by '2001:db8::1' that is an IPv6 address"
+    )]
+    #[case(
+        "1.1 2001:db8::1:8080 (squid)",
+        "member 1 has a received-by '2001:db8::1:8080' that is an IPv6 address"
+    )]
+    #[case(
         "1.1 exa mple",
         "member 1 has content after its received-by, starting 'm'"
     )]
@@ -903,6 +942,7 @@ mod tests {
     #[case("1.1 fred (unterminated", "comment_delimiter_missing")]
     #[case("1.1 fred (a\\", "quoted_pair_malformed")]
     #[case("1.1 [::1]", "via_received_by_obsolete")]
+    #[case("1.1 ::1", "token_character_forbidden")]
     #[case("1.1", "via_received_by_missing")]
     #[case("1.1 fred (a) (b)", "via_comment_duplicated")]
     #[case("1.1 exa mple", "via_member_malformed")]

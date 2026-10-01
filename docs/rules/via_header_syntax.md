@@ -108,3 +108,10 @@ Via: 1.1 example.com, , 1.0 proxy
 GET /index.html HTTP/1.1
 Via: 1.1 [2001:db8::1]:8080
 ```
+
+### ❌ Bad `:` is in no `token`, so an IPv6 address is not a pseudonym without its brackets either
+
+```http
+GET /index.html HTTP/1.1
+Via: 1.1 2001:db8::1
+```

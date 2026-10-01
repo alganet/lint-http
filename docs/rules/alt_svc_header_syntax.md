@@ -69,6 +69,7 @@ parameter     = token "=" ( token / quoted-string )
 - [uri_host_bracket_forbidden](../violations/uri_host_bracket_forbidden.md) — Host holds a square bracket outside an IP literal
 - [uri_host_character_forbidden](../violations/uri_host_character_forbidden.md) — Host holds a character outside the registered-name alphabet
 - [uri_host_closing_bracket_missing](../violations/uri_host_closing_bracket_missing.md) — Host opens an IP literal and never closes it
+- [uri_host_ip_literal_delimiter_missing](../violations/uri_host_ip_literal_delimiter_missing.md) — An IPv6 address is written without the brackets that mark it
 - [uri_host_ip_literal_malformed](../violations/uri_host_ip_literal_malformed.md) — Host brackets something that is not an IP literal
 - [uri_port_character_forbidden](../violations/uri_port_character_forbidden.md) — Port holds a character that is not a digit
 
@@ -119,6 +120,7 @@ Alt-Svc: h2="example.com"         # the colon and the port are not optional
 Alt-Svc: h2="example.com:"        # the delimiter and no port number
 Alt-Svc: h2="example.com:notaport" # port is *DIGIT
 Alt-Svc: h2="exämple.com:443"      # the authority is US-ASCII; an IDN is A-labels
+Alt-Svc: h2="2001:db8::1:443"      # an IPv6 literal is bracketed
 Alt-Svc: h2=":99999"              # a port registry is sixteen bits wide
 Alt-Svc: h2example.com:443        # no '=' in the alternative
 Alt-Svc: h@=":443"                # '@' is no tchar

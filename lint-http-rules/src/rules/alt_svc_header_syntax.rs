@@ -36,7 +36,8 @@ use crate::violations::token::{
 use crate::violations::uri::{
     percent_encoding, uri_host, PERCENT_ENCODING_DIGITS_MISSING, PERCENT_ENCODING_MALFORMED,
     RFC_3986_2_1, RFC_3986_3_2_2, RFC_3986_3_2_3, URI_HOST_BRACKET_FORBIDDEN,
-    URI_HOST_CHARACTER_FORBIDDEN, URI_HOST_CLOSING_BRACKET_MISSING, URI_HOST_IP_LITERAL_MALFORMED,
+    URI_HOST_CHARACTER_FORBIDDEN, URI_HOST_CLOSING_BRACKET_MISSING,
+    URI_HOST_IP_LITERAL_DELIMITER_MISSING, URI_HOST_IP_LITERAL_MALFORMED,
     URI_PORT_CHARACTER_FORBIDDEN,
 };
 use crate::violations::ViolationDef;
@@ -117,6 +118,7 @@ static DECLARED: &[&ViolationDef] = &[
     &PERCENT_ENCODING_MALFORMED,
     &URI_HOST_CLOSING_BRACKET_MISSING,
     &URI_HOST_IP_LITERAL_MALFORMED,
+    &URI_HOST_IP_LITERAL_DELIMITER_MISSING,
     &URI_HOST_BRACKET_FORBIDDEN,
     &URI_HOST_CHARACTER_FORBIDDEN,
     &URI_PORT_CHARACTER_FORBIDDEN,
@@ -345,6 +347,23 @@ fn check_alt_authority(shown: &str, authority: &str) -> Option<Defect> {
     // it is what carries the production, and it names the delimiter this
     // split is looking for.
     // cite(RFC 3986 § 3.2.3): "The port subcomponent of authority is designated by an optional port number in decimal following the host and delimited from it by a single colon (":") character."
+    //
+    // **Asked before the split, because the split is what destroys the
+    // evidence** -- the shared host-and-port reader's reasoning, and the
+    // question is the same here: without its brackets an IPv6 address has no
+    // colon that can be called the delimiter, and `"2001:db8::1:443"` splits
+    // into a host `2001` and a port full of hex digits and colons.
+    // cite(RFC 3986 § 3.2.2): "A host identified by an Internet Protocol literal address, version 6 [RFC3513] or later, is distinguished by enclosing the IP literal within square brackets ("[" and "]")."
+    if inner.parse::<std::net::Ipv6Addr>().is_ok()
+        || crate::helpers::ipv6::looks_like_unbracketed_ipv6_with_port(&inner)
+    {
+        return Some(Defect::named(
+            &URI_HOST_IP_LITERAL_DELIMITER_MISSING,
+            format!(
+                "Alt-Svc alternative '{shown}' has an alt-authority whose host is an IPv6 address with no brackets. The brackets are what distinguish an IP literal, so nothing marks where the address ends and the port begins -- the address goes inside '[' and ']', and the port after them"
+            ),
+        ));
+    }
     let (host, port) = crate::helpers::authority::split_host_and_port(&inner);
     // **The host is judged before the port is called missing**, because a host
     // that never closed its bracket is what swallows the colon. The split looks
@@ -882,7 +901,7 @@ impl RuleMeta for AltSvcHeaderSyntax {
             Example {
                 compliance: Compliance::NonCompliant,
                 label: None,
-                snippet: "Alt-Svc: h2=example.com:443       # alt-authority is a quoted-string\nAlt-Svc: h2=\"example.com\"         # the colon and the port are not optional\nAlt-Svc: h2=\"example.com:\"        # the delimiter and no port number\nAlt-Svc: h2=\"example.com:notaport\" # port is *DIGIT\nAlt-Svc: h2=\"exämple.com:443\"      # the authority is US-ASCII; an IDN is A-labels\nAlt-Svc: h2=\":99999\"              # a port registry is sixteen bits wide\nAlt-Svc: h2example.com:443        # no '=' in the alternative\nAlt-Svc: h@=\":443\"                # '@' is no tchar\nAlt-Svc: x%3dy=\":443\"             # hex digits are uppercase\nAlt-Svc: %68%32=\":443\"            # a tchar is not percent-encoded\nAlt-Svc: clear, h2=\":443\"         # clear beside an alternative\nAlt-Svc: h2 = \":443\"              # no OWS beside the '='\nAlt-Svc: h2=\":443\";;ma=3600       # a repetition with no parameter in it\nAlt-Svc: h2=\":443\"; ma            # a parameter is a name, an '=' and a value\nAlt-Svc: h2=\":443\"; persist=2     # persist's only value is \"1\"\nAlt-Svc: h2=\":443\"; ma=0          # fresh for zero seconds\nAlt-Svc: h2=\":443\"; ma=+5         # 1*DIGIT writes no sign\nAlt-Svc: h2=\":443\"; ma=\"\"         # a quoted-string stating no lifetime\nAlt-Svc: ,                        # empty list element",
+                snippet: "Alt-Svc: h2=example.com:443       # alt-authority is a quoted-string\nAlt-Svc: h2=\"example.com\"         # the colon and the port are not optional\nAlt-Svc: h2=\"example.com:\"        # the delimiter and no port number\nAlt-Svc: h2=\"example.com:notaport\" # port is *DIGIT\nAlt-Svc: h2=\"exämple.com:443\"      # the authority is US-ASCII; an IDN is A-labels\nAlt-Svc: h2=\"2001:db8::1:443\"      # an IPv6 literal is bracketed\nAlt-Svc: h2=\":99999\"              # a port registry is sixteen bits wide\nAlt-Svc: h2example.com:443        # no '=' in the alternative\nAlt-Svc: h@=\":443\"                # '@' is no tchar\nAlt-Svc: x%3dy=\":443\"             # hex digits are uppercase\nAlt-Svc: %68%32=\":443\"            # a tchar is not percent-encoded\nAlt-Svc: clear, h2=\":443\"         # clear beside an alternative\nAlt-Svc: h2 = \":443\"              # no OWS beside the '='\nAlt-Svc: h2=\":443\";;ma=3600       # a repetition with no parameter in it\nAlt-Svc: h2=\":443\"; ma            # a parameter is a name, an '=' and a value\nAlt-Svc: h2=\":443\"; persist=2     # persist's only value is \"1\"\nAlt-Svc: h2=\":443\"; ma=0          # fresh for zero seconds\nAlt-Svc: h2=\":443\"; ma=+5         # 1*DIGIT writes no sign\nAlt-Svc: h2=\":443\"; ma=\"\"         # a quoted-string stating no lifetime\nAlt-Svc: ,                        # empty list element",
             },
         ]
     }
@@ -1311,6 +1330,16 @@ mod tests {
         "h2=\":443",
         "DQUOTE that never closes",
         "quoted_string_delimiter_missing"
+    )]
+    #[case(
+        "h2=\"2001:db8::1:443\"",
+        "IPv6 address with no brackets",
+        "uri_host_ip_literal_delimiter_missing"
+    )]
+    #[case(
+        "h2=\"2001:db8::1\"",
+        "IPv6 address with no brackets",
+        "uri_host_ip_literal_delimiter_missing"
     )]
     fn each_branch_reports_what_it_is_about(
         #[case] header: &str,
