@@ -7641,7 +7641,7 @@ sources:
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
       line: 111
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 124
+      line: 134
   - label: cache_coherence (2)
     section: § 15.4.5
     snippet: there is no need for the server to transfer a representation of the target resource because the request indicates that the client, which made the request conditional, already has a valid representation
@@ -8647,9 +8647,9 @@ sources:
     - file: lint-http-rules/src/rules/extension_headers_registered.rs
       line: 67
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 215
+      line: 225
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 321
+      line: 331
     - file: lint-http-rules/src/violations/field.rs
       line: 207
   - label: extension_headers_registered (5)
@@ -8669,19 +8669,19 @@ sources:
     snippet: A Vary field value is either the wildcard member "*" or a list of request field names, known as the selecting header fields, that might have had a role in selecting the representation for this response.
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 214
+      line: 224
   - label: head_response_headers_match_get (2)
     section: § 12.5.5
     snippet: To inform cache recipients that they MUST NOT use this response to satisfy a later request unless the later request has the same values for the listed header fields as the original request
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 220
+      line: 230
   - label: head_response_headers_match_get (3)
     section: § 15
     snippet: The status code of a response is a three-digit integer code that describes the result of the request and the semantics of the response, including whether the request was successful and what content is enclosed (if any).
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 504
+      line: 519
     - file: lint-http-rules/src/rules/status_code_valid_range.rs
       line: 121
   - label: head_response_headers_match_get (4)
@@ -8689,7 +8689,7 @@ sources:
     snippet: A server MAY send a Content-Length header field in a response to a HEAD request (Section 9.3.2); a server MUST NOT send Content-Length in such a response unless its field value equals the decimal number of octets that would have been sent in the content of a response if the same request had used the GET method.
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 143
+      line: 153
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 185
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
@@ -8705,26 +8705,32 @@ sources:
     snippet: In responses to safe requests, validator fields describe the selected representation chosen by the origin server while handling the response.
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 57
+      line: 67
   - label: head_response_headers_match_get (6)
     section: § 8.8.1
     snippet: A "strong validator" is representation metadata that changes value whenever a change occurs to the representation data that would be observable in the content of a 200 (OK) response to GET.
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 58
+      line: 68
   - label: head_response_headers_match_get (7)
+    section: § 8.8.1
+    snippet: A collision-resistant hash function applied to the representation data is also sufficient if the data is available prior to the response header fields being sent and the digest does not need to be recalculated every time a validation request is received.
+    cited_by:
+    - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
+      line: 45
+  - label: head_response_headers_match_get (8)
     section: § 8.8.2
     snippet: The "Last-Modified" header field in a response provides a timestamp indicating the date and time at which the origin server believes the selected representation was last modified, as determined at the conclusion of handling the request.
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 59
-  - label: head_response_headers_match_get (8)
+      line: 69
+  - label: head_response_headers_match_get (9)
     section: § 9.3.2
     snippet: However, a server MAY omit header fields for which a value is determined only while generating the content.
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
       line: 34
-  - label: head_response_headers_match_get (9)
+  - label: head_response_headers_match_get (10)
     section: § 9.3.2
     snippet: Such a response to GET might contain Content-Length and Vary fields, for example, that are not generated within a HEAD response.
     cited_by:
@@ -8732,12 +8738,12 @@ sources:
       line: 35
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
       line: 114
-  - label: head_response_headers_match_get (10)
+  - label: head_response_headers_match_get (11)
     section: § 9.3.2
     snippet: The server SHOULD send the same header fields in response to a HEAD request as it would have sent if the request method had been GET.
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 452
+      line: 467
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 197
     - file: lint-http-rules/src/violations/method.rs
@@ -9699,7 +9705,7 @@ sources:
     - file: lint-http-rules/src/rules/content_type_present.rs
       line: 174
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 97
+      line: 107
   - label: Content-Length grammar
     section: § 8.6
     snippet: Content-Length = 1*DIGIT
@@ -10577,7 +10583,7 @@ sources:
     - file: lint-http-rules/src/rules/early_data_header_safe_method.rs
       line: 300
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 458
+      line: 473
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 311
     - file: lint-http-rules/src/rules/http2_pseudo_headers_valid.rs
@@ -10635,7 +10641,7 @@ sources:
     - file: lint-http-rules/src/rules/cached_validators_reused.rs
       line: 113
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 457
+      line: 472
     - file: lint-http-rules/src/rules/must_revalidate_enforced.rs
       line: 286
     - file: lint-http-rules/src/rules/no_cache_revalidation.rs
@@ -10729,7 +10735,7 @@ sources:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 441
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 56
+      line: 66
   - label: lint-http-rules/src/helpers/stored_response.rs (3)
     section: § 9.2.3
     snippet: For a cache to store and use a response, the associated method needs to explicitly allow caching and to detail under what conditions a response can be used to satisfy subsequent requests; a method definition that does not do so cannot be cached.
@@ -13815,13 +13821,13 @@ sources:
     snippet: This indication is not required, however, because any recipient on the response chain (including the origin server) can remove transfer codings when they are not needed.
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 552
+      line: 567
   - label: head_response_headers_match_get (2)
     section: § 6.1
     snippet: Transfer-Encoding MAY be sent in a response to a HEAD request or in a 304 (Not Modified) response (Section 15.4.5 of [HTTP]) to a GET request, neither of which includes a message body, to indicate that the origin server would have applied a transfer coding to the message body if the request had been an unconditional GET.
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 551
+      line: 566
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 292
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs

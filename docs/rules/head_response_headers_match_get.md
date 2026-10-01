@@ -12,7 +12,7 @@ Ensure responses to `HEAD` carry the header fields the server would have sent fo
 
 **The comparison is evidence, not the sentence.** §9.3.2 is about the response the server *would have sent* for a `GET` at that moment, and what this rule has is the `GET`s it observed earlier. It reads all of them, and a `GET` counts only where it describes the same thing the `HEAD` does — the same status code, no `ETag` or `Last-Modified` that moved, and a request that selects the same representation under the response's `Vary` (RFC 9111 §4.1) — and then, field by field, only where every `GET` that counts gives the same answer. Two `GET`s that already disagree about a length are a resource that is not holding still, and a `HEAD` matching either of them or neither shows nothing about the server, so that field is not reported. What the rule cannot see is a representation that changed with no validator to show it and no second `GET` to disagree. For the fields §9.3.2 governs, that assumption stands behind every finding. For `Content-Length` it is not assumed but reported: where neither response carries an `ETag` or a `Last-Modified`, a misstated length and a resource that changed are the same observation, and the difference is named as undetermined rather than as §8.6's MUST NOT. The one difference that needs no stable representation is a `HEAD` declaring zero octets for a resource a `GET` was seen to deliver content for, which stays §8.6's whatever the resource became. Where the `GET`'s own reading did not reach the end of its body, the octets it was counted for measure the reading and not the representation, and the `Content-Length` comparison declines rather than convict the later `HEAD` of an earlier client's disconnect.
 
-**The exceptions are an open class.** §9.3.2 permits a server to omit any header field whose value is determined only while generating the content, and no field announces its membership — so the rule can only excuse the ones a specification names: `Content-Length` (§8.6), `Vary` (§9.3.2's own example) and `Transfer-Encoding` (RFC 9112 §6.1, which also makes its value incomparable). A field outside that set which the server legitimately omitted is still reported; configure `headers` accordingly.
+**The exceptions are an open class.** §9.3.2 permits a server to omit any header field whose value is determined only while generating the content, and no field announces its membership — so the rule can only excuse the ones a specification names: `Content-Length` (§8.6), `Vary` (§9.3.2's own example), `ETag` (§8.8.1 names a hash of the representation data as a tag a server has only once the data is available, and a HEAD generates none; a tag present on both and different still says the representation changed) and `Transfer-Encoding` (RFC 9112 §6.1, which also makes its value incomparable). A field outside that set which the server legitimately omitted is still reported; configure `headers` accordingly.
 
 ## Violations
 
@@ -94,6 +94,23 @@ Host: example.com
 HTTP/1.1 200 OK
 ETag: "v2"
 Content-Type: text/html
+```
+
+### ✅ Good (an entity tag computed from the content is left out of the HEAD, which generates none)
+
+```http
+GET /resource HTTP/1.1
+Host: example.com
+
+HTTP/1.1 200 OK
+ETag: "1a2b3c"
+Content-Type: text/plain
+
+HEAD /resource HTTP/1.1
+Host: example.com
+
+HTTP/1.1 200 OK
+Content-Type: text/plain
 ```
 
 ### ✅ Good (a PUT replaced the representation between the GET and the HEAD)
@@ -182,7 +199,7 @@ HEAD /resource HTTP/1.1
 Host: example.com
 
 HTTP/1.1 200 OK
-Content-Type: text/plain
+ETag: "v2"
 ```
 
 ### ❌ Bad (§8.6: a Content-Length that is not the octet count a GET would have delivered, and one entity tag across both exchanges to say the representation held still)
