@@ -54,7 +54,7 @@ impl RuleMeta for CachingDirectiveInteraction {
     }
 
     fn description(&self) -> &'static str {
-        "Detect contradictions in `Cache-Control` directives that affect caching semantics: `public` and `private` together (contradictory visibility), `no-store` with `public`, differing repeated `max-age`/`s-maxage` values, and empty list elements. `no-cache` together with `max-age=0`, and `private` together with `no-store`, are legal combinations in which one directive is contained in the other, and are not flagged."
+        "Detect contradictions in `Cache-Control` directives that affect caching semantics: `public` and `private` together (contradictory visibility), `no-store` with `public`, differing repeated `max-age`/`s-maxage` values, and empty list elements. `no-cache` together with `max-age=0`, and `private` together with `no-store`, are legal combinations in which one directive is contained in the other, and are not flagged. Nor is a response's `no-store` with `public` beside `must-understand`: RFC 9111 §5.2.2.3 asks for the `no-store` there as a fallback for caches that do not implement `must-understand`, and has one that does ignore it, so to that cache the `public` is live."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -94,6 +94,11 @@ impl RuleMeta for CachingDirectiveInteraction {
                 snippet: "Cache-Control: private, no-store",
             },
             Example {
+                compliance: Compliance::Compliant,
+                label: Some("(the `no-store` is for caches that do not implement `must-understand`)"),
+                snippet: "HTTP/1.1 200 OK\nCache-Control: max-age=600, must-understand, no-store, public",
+            },
+            Example {
                 compliance: Compliance::NonCompliant,
                 label: None,
                 snippet: "Cache-Control: public, private\nCache-Control: no-store, public\nCache-Control: max-age=60, max-age=30",
@@ -118,7 +123,8 @@ impl Rule for CachingDirectiveInteraction {
         // freshness — so a field written three ways is one finding of each
         // kind rather than a report per pair of directives.
         let check_headers = |hdrs: &hyper::HeaderMap,
-                             party: crate::lint::Party|
+                             party: crate::lint::Party,
+                             response: bool|
          -> Vec<Violation> {
             let mut out = Vec::new();
             // The value is read as the octets the sender wrote, so there is
@@ -188,8 +194,22 @@ impl Rule for CachingDirectiveInteraction {
             // rule leaves alone on purpose. It is also the commonest way a response
             // says "do not cache this", and nothing in it is dead text a server
             // could have meant otherwise.
+            //
+            // **Nor is a response's `no-store` beside `must-understand`.** § 5.2.2.3
+            // asks a sender of that directive to write `no-store` as well, for the
+            // caches that do not implement it, and has one that does ignore the
+            // `no-store` when it understands the status code. To that cache the
+            // `public` is live -- it is what § 3.5 asks of a response to a request
+            // carrying `Authorization` -- so neither directive is dead text. A
+            // request has no `must-understand` to read, so its pair stands.
             // cite(RFC 9111 § 5.2.2.5): "The no-store response directive indicates that a cache MUST NOT store any part of either the immediate request or the response and MUST NOT use the response to satisfy any other request."
-            else if seen.contains_key("no-store") && seen.contains_key("public") {
+            else if seen.contains_key("public")
+                && if response {
+                    crate::helpers::cache_control::no_store_binds_every_cache(hdrs)
+                } else {
+                    seen.contains_key("no-store")
+                }
+            {
                 out.push(ctx.by(party).report_with(&CACHE_CONTROL_STORAGE_CONFLICTING, "Cache-Control contains both 'no-store' (RFC 9111 \u{a7}5.2.2.5) and 'public' (\u{a7}5.2.2.9): every cache MUST NOT store the response and any cache MAY store it".into()));
             }
 
@@ -246,9 +266,13 @@ impl Rule for CachingDirectiveInteraction {
             out
         };
 
-        let mut out = check_headers(&tx.request.headers, crate::lint::Party::Client);
+        let mut out = check_headers(&tx.request.headers, crate::lint::Party::Client, false);
         if let Some(resp) = &tx.response {
-            out.extend(check_headers(&resp.headers, crate::lint::Party::Server));
+            out.extend(check_headers(
+                &resp.headers,
+                crate::lint::Party::Server,
+                true,
+            ));
         }
         out
     }
@@ -328,6 +352,9 @@ mod tests {
     #[case("public, private=\"Set-Cookie\"", false)]
     // An entirely empty Cache-Control value is a legal zero-element list, not an empty element.
     #[case("", false)]
+    // `must-understand` is a response directive: a request has none to read,
+    // so its `no-store` still contradicts `public`.
+    #[case("must-understand, no-store, public", true)]
     fn request_cases(#[case] val: &str, #[case] expect_violation: bool) {
         let rule = CachingDirectiveInteraction;
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[
@@ -360,6 +387,11 @@ mod tests {
     #[case("max-age=060, max-age=6", true)]
     #[case("max-age=2147483648, max-age=9999999999", true)]
     #[case("s-maxage=60, s-maxage=30", true)]
+    // A `no-store` beside `must-understand` is the fallback for caches that do
+    // not implement it (RFC 9111 § 5.2.2.3); to one that does, `public` is live.
+    #[case("max-age=600, must-understand, no-store, public", false)]
+    #[case("NO-STORE, Must-Understand, public", false)]
+    #[case("public, private, must-understand", true)]
     fn response_cases(#[case] val: &str, #[case] expect_violation: bool) {
         let rule = CachingDirectiveInteraction;
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[

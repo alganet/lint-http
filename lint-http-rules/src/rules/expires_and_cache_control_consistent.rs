@@ -76,7 +76,7 @@ impl RuleMeta for ExpiresAndCacheControlConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "If a response includes both an `Expires` header and a `Cache-Control` freshness directive\n(such as `max-age`/`s-maxage`) they SHOULD not contradict each other. When both are\npresent, `Cache-Control` directives take precedence; clearly contradictory values\n(e.g., `Cache-Control: no-cache` while `Expires` is in the future) likely indicate\nmisconfiguration and should be corrected.\n\nThe comparison is made against the instant the sender wrote, not the one a recipient\ncan read: a value refused only for its spelling — a zone token of `UTC`, a weekday that\nis not the day its own date falls on — still names its instant, and naming the same\ninstant `Date` plus `max-age` names is agreement however it is spelled. That such a\nvalue is unreadable is reported separately.\n\nAn `Expires` that names no instant at all counts as contradictory rather than as no\ninformation: a cache is required to read it as already expired, so the common\n`Expires: 0` paired with an unspent `max-age` is flagged.\n\nThe lifetime a directive advertises is compared after the age the response arrived\nwith is taken off it. A response served out of a cache has spent part of its\n`max-age` already, and an origin behind such a cache commonly writes `Expires` as\nthe instant the lifetime actually runs out — `Date` plus `max-age` minus `Age` —\nwhich is agreement, not contradiction. A `max-age` the `Age` has consumed entirely\nis a response stale on arrival, exactly as `max-age=0` is, and is read that way in\nboth directions.\n\nBeside `private`, an `Expires` at or before `Date` (or one naming no instant) is not\nflagged. The caches `Expires` is written for cannot read `private` either, and an\nalready-expired date is what keeps a shared one among them from storing a response\nmeant for one user; making it agree with `max-age` would hand that cache the lifetime\nmeant for the user's own. A future `Expires` beside `private` is still flagged, and\nthe message asks for one at or before `Date` rather than for agreement."
+        "If a response includes both an `Expires` header and a `Cache-Control` freshness directive\n(such as `max-age`/`s-maxage`) they SHOULD not contradict each other. When both are\npresent, `Cache-Control` directives take precedence; clearly contradictory values\n(e.g., `Cache-Control: no-cache` while `Expires` is in the future) likely indicate\nmisconfiguration and should be corrected. A `no-store` written beside `must-understand` is not\nread as one: RFC 9111 §5.2.2.3 has a cache that implements `must-understand` ignore it\nwhen it understands the status code, and keep the response for the lifetime `Expires`\nstates.\n\nThe comparison is made against the instant the sender wrote, not the one a recipient\ncan read: a value refused only for its spelling — a zone token of `UTC`, a weekday that\nis not the day its own date falls on — still names its instant, and naming the same\ninstant `Date` plus `max-age` names is agreement however it is spelled. That such a\nvalue is unreadable is reported separately.\n\nAn `Expires` that names no instant at all counts as contradictory rather than as no\ninformation: a cache is required to read it as already expired, so the common\n`Expires: 0` paired with an unspent `max-age` is flagged.\n\nThe lifetime a directive advertises is compared after the age the response arrived\nwith is taken off it. A response served out of a cache has spent part of its\n`max-age` already, and an origin behind such a cache commonly writes `Expires` as\nthe instant the lifetime actually runs out — `Date` plus `max-age` minus `Age` —\nwhich is agreement, not contradiction. A `max-age` the `Age` has consumed entirely\nis a response stale on arrival, exactly as `max-age=0` is, and is read that way in\nboth directions.\n\nBeside `private`, an `Expires` at or before `Date` (or one naming no instant) is not\nflagged. The caches `Expires` is written for cannot read `private` either, and an\nalready-expired date is what keeps a shared one among them from storing a response\nmeant for one user; making it agree with `max-age` would hand that cache the lifetime\nmeant for the user's own. A future `Expires` beside `private` is still flagged, and\nthe message asks for one at or before `Date` rather than for agreement."
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -231,6 +231,15 @@ impl Rule for ExpiresAndCacheControlConsistent {
             // was when the test was `== Some(0)`: a zero is a lifetime the age
             // has spent before it started, and the generalisation is the same
             // sentence with the age put back in.
+            //
+            // A `no-store` beside `must-understand` makes nothing stale for the
+            // caches that implement it: § 5.2.2.3 has them ignore the
+            // `no-store` when they understand the status code, and the lifetime
+            // they keep the response for is the one `Expires` states. The two
+            // fields then address different caches and do not contradict.
+            // cite(RFC 9111 § 5.2.2.3): "When a cache that implements the must-understand directive receives a response that includes it, the cache SHOULD ignore the no-store directive if it understands and implements the status code's caching requirements."
+            let cc_no_store = cc_no_store
+                && !crate::helpers::cache_control::has(&resp.headers, "must-understand");
             let cc_stale_on_arrival =
                 cc_no_cache || cc_no_store || cc_max_age.is_some_and(|s| s <= age);
 
@@ -437,6 +446,11 @@ mod tests {
     #[case(Some(("cache-control","s-maxage=3600")), Some(("date","Wed, 21 Oct 2015 07:28:00 GMT")), Some(("expires","not-a-date")), true)]
     // ... but agrees with directives that already deny reuse, so those stay quiet.
     #[case(Some(("cache-control","no-store")), Some(("date","Wed, 21 Oct 2015 07:28:00 GMT")), Some(("expires","0")), false)]
+    // `no-store` beside `must-understand` binds only caches that do not implement
+    // it (RFC 9111 § 5.2.2.3); to those that do, `Expires` is the lifetime.
+    #[case(Some(("cache-control","must-understand, no-store")), Some(("date","Wed, 21 Oct 2015 07:28:00 GMT")), Some(("expires","Wed, 21 Oct 2015 08:28:00 GMT")), false)]
+    #[case(Some(("cache-control","no-store")), Some(("date","Wed, 21 Oct 2015 07:28:00 GMT")), Some(("expires","Wed, 21 Oct 2015 08:28:00 GMT")), true)]
+    #[case(Some(("cache-control","must-understand, no-store, no-cache")), Some(("date","Wed, 21 Oct 2015 07:28:00 GMT")), Some(("expires","Wed, 21 Oct 2015 08:28:00 GMT")), true)]
     #[case(Some(("cache-control","max-age=0")), Some(("date","Wed, 21 Oct 2015 07:28:00 GMT")), Some(("expires","0")), false)]
     // The same agreement written so a recipient can read it. `max-age=0` says stale on arrival to
     // a cache that implements the directive and a date already past says stale on arrival to the

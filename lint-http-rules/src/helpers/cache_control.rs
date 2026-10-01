@@ -323,6 +323,29 @@ pub fn forbids_storage_or_reuse(headers: &HeaderMap) -> bool {
         .any(|d| d.is_unqualified("no-store") || d.is_unqualified("no-cache"))
 }
 
+/// Whether a response's `no-store` binds every cache that reads it.
+///
+/// **Beside `must-understand` it does not.** § 5.2.2.3 asks a sender of
+/// `must-understand` to write `no-store` as well, and has a cache that
+/// implements the directive ignore that `no-store` when it understands the
+/// status code: the `no-store` is addressed to the caches that do not. So the
+/// response is one some conforming cache may keep, and what is written beside
+/// the `no-store` -- a lifetime, `public`, `immutable` -- is addressed to that
+/// cache and is not dead text.
+///
+/// The question is for a rule whose finding needs *every* cache bound: that a
+/// second directive says nothing, or that a client kept what it was forbidden
+/// to. A rule that reads `no-store` to go silent -- no entry was stored, so no
+/// reuse was missed -- asks [`has_unqualified`], because a cache that does not
+/// implement `must-understand` still stored nothing. Whether a cache
+/// understands the status code is its own knowledge, which no message carries,
+/// so the directive is read whatever the status.
+// cite(RFC 9111 § 5.2.2.3): "A response that contains the must-understand directive SHOULD also contain the no-store directive."
+// cite(RFC 9111 § 5.2.2.3): "When a cache that implements the must-understand directive receives a response that includes it, the cache SHOULD ignore the no-store directive if it understands and implements the status code's caching requirements."
+pub fn no_store_binds_every_cache(response: &HeaderMap) -> bool {
+    has_unqualified(response, "no-store") && !has(response, "must-understand")
+}
+
 // ── Freshness, computed from the directives above ────────────────────
 //
 // These four came from `helpers/headers.rs`, which is named for a data

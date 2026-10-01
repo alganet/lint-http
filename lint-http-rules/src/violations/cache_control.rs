@@ -557,6 +557,12 @@ defects! {
     /// Only `public` disagrees with `no-store`: one grants what the other
     /// forbids, and § 3 hands the response to `no-store`.
     ///
+    /// **Nor is a response's `no-store` beside `must-understand`.** § 5.2.2.3
+    /// asks for that `no-store` as a fallback for the caches that do not
+    /// implement `must-understand`, and has one that does ignore it when it
+    /// understands the status code — so to that cache `public` is live, and
+    /// neither directive is dead text.
+    ///
     /// `warn`: nothing is malformed and no cache is confused, but one of the
     /// two directives is dead text in every deployment that reads the field.
     ///
@@ -838,6 +844,10 @@ defects! {
     /// applies during the freshness lifetime and there is none, so the word is
     /// on the wire and does nothing. Nothing is broken — the paired directive
     /// is the stronger statement and the deployment behaves as it says.
+    ///
+    /// A `no-store` beside `must-understand` is not one of them: § 5.2.2.3 has
+    /// a cache implementing that directive ignore the `no-store`, so the
+    /// response keeps the lifetime written beside it for that cache.
     ///
     /// `info`, the ending's starting point, and the difference from
     /// [`CACHE_CONTROL_REDUNDANT`] is what the mistake costs: there an operator

@@ -8,7 +8,7 @@ SPDX-License-Identifier: ISC
 
 ## Description
 
-Detect contradictions in `Cache-Control` directives that affect caching semantics: `public` and `private` together (contradictory visibility), `no-store` with `public`, differing repeated `max-age`/`s-maxage` values, and empty list elements. `no-cache` together with `max-age=0`, and `private` together with `no-store`, are legal combinations in which one directive is contained in the other, and are not flagged.
+Detect contradictions in `Cache-Control` directives that affect caching semantics: `public` and `private` together (contradictory visibility), `no-store` with `public`, differing repeated `max-age`/`s-maxage` values, and empty list elements. `no-cache` together with `max-age=0`, and `private` together with `no-store`, are legal combinations in which one directive is contained in the other, and are not flagged. Nor is a response's `no-store` with `public` beside `must-understand`: RFC 9111 §5.2.2.3 asks for the `no-store` there as a fallback for caches that do not implement `must-understand`, and has one that does ignore it, so to that cache the `public` is live.
 
 ## Violations
 
@@ -43,6 +43,13 @@ Cache-Control: public, max-age=3600
 
 ```http
 Cache-Control: private, no-store
+```
+
+### ✅ Good (the `no-store` is for caches that do not implement `must-understand`)
+
+```http
+HTTP/1.1 200 OK
+Cache-Control: max-age=600, must-understand, no-store, public
 ```
 
 ### ❌ Bad

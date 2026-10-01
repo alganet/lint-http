@@ -294,6 +294,24 @@ pub fn no_store_forbids(request: &hyper::HeaderMap, response: &hyper::HeaderMap)
         || super::cache_control::has_unqualified(request, "no-store")
 }
 
+/// Whether either message's `no-store` forbade every cache to keep the
+/// response -- [`no_store_forbids`] with the response's directive read as
+/// [`super::cache_control::no_store_binds_every_cache`] reads it.
+///
+/// The two answers differ on a response carrying `must-understand`, whose
+/// `no-store` a cache understanding the status code ignores (§ 5.2.2.3). A
+/// reader going silent because nothing was stored asks [`no_store_forbids`];
+/// one reporting that a client kept what it was forbidden to asks this, since a
+/// client whose cache implements the directive was allowed to keep it. The
+/// request's `no-store` is not the directive § 5.2.2.3 lets a cache ignore.
+pub fn no_store_forbids_every_cache(
+    request: &hyper::HeaderMap,
+    response: &hyper::HeaderMap,
+) -> bool {
+    super::cache_control::no_store_binds_every_cache(response)
+        || super::cache_control::has_unqualified(request, "no-store")
+}
+
 /// Whether the request now presented selects the representation the earlier
 /// exchange stored, under the `Vary` that response carried.
 ///
