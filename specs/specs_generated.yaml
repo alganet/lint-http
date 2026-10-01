@@ -3502,7 +3502,9 @@ sources:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
       line: 440
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 298
+      line: 278
+    - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
+      line: 313
     - file: lint-http-rules/src/rules/patch_partial_update.rs
       line: 199
   - label: accept_patch_header_valid (2)
@@ -7041,7 +7043,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 300
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 279
+      line: 294
     - file: lint-http-rules/src/violations/media_range.rs
       line: 67
     - file: lint-http-rules/src/violations/media_type.rs
@@ -11399,19 +11401,19 @@ sources:
     snippet: When content negotiation preferences are sent in a server's response, the listed preferences are called "request content negotiation" because they intend to influence selection of an appropriate content for subsequent requests to that resource.
     cited_by:
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 296
+      line: 311
   - label: patch_method_content_type_match (2)
     section: § 12.4.3
     snippet: If no wildcard is present, values that are not explicitly mentioned in the field are considered unacceptable.
     cited_by:
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 297
+      line: 312
   - label: patch_method_content_type_match (3)
     section: § 12.4.3
     snippet: Most of these header fields, where indicated, define a wildcard value ("*") to select unspecified values.
     cited_by:
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 278
+      line: 293
   - label: patch_method_content_type_match (4)
     section: § 8.3.1
     snippet: The presence or absence of a parameter might be significant to the processing of a media type, depending on its definition within the media type registry.
