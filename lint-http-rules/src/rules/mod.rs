@@ -2025,8 +2025,13 @@ enabled = "true"
     /// **Measured, and held:** the test refuses a name here that no longer
     /// shows the shape. `cookie_lifecycle`, `range_and_content_range_consistent`
     /// and `status_101_switching_protocols` were listed for readings they no
-    /// longer make, and emptying the list failed nothing.
-    const ONE_SECTION_IS_THE_OTHERS_INPUT: &[&str] = &[];
+    /// longer make, so emptying the list named only the first file below.
+    ///
+    /// - `authentication_failure_loop` reads the request's `Authorization` to
+    ///   know which credentials the run is replaying, and the response's
+    ///   `WWW-Authenticate` to know it is the same challenge; the one finding is
+    ///   about the run.
+    const ONE_SECTION_IS_THE_OTHERS_INPUT: &[&str] = &["authentication_failure_loop"];
 
     /// **A rule walking a list must be able to report every member.** The shape
     /// this pins at zero is a `for` over one of the list-member helpers whose
