@@ -50,7 +50,7 @@ impl RuleMeta for SecFetchModeValueValid {
     }
 
     fn description(&self) -> &'static str {
-        "Requests that include the `Sec-Fetch-Mode` request header must use one of the canonical values defined by the Fetch Metadata specification: `cors`, `no-cors`, `same-origin`, `navigate`, or `websocket`. This rule validates the header token syntax and that the value is exactly one of the accepted identifiers — modes are lowercase tokens and structured-field tokens carry no case folding, so `CORS` is not a valid value. Multiple header fields (repeated `Sec-Fetch-Mode`) are treated as a violation (possible header injection) and will be flagged."
+        "Requests that include the `Sec-Fetch-Mode` request header must carry a request mode: Fetch Metadata sets the field to the request's mode, and Fetch defines six — `cors`, `no-cors`, `same-origin`, `navigate`, `websocket` and `webtransport` (Fetch Metadata's own list, which it says the valid values \"include\", stops at the fifth). This rule validates the header token syntax and that the value is exactly one of the accepted identifiers — modes are lowercase tokens and structured-field tokens carry no case folding, so `CORS` is not a valid value. Multiple header fields (repeated `Sec-Fetch-Mode`) are treated as a violation (possible header injection) and will be flagged."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -190,8 +190,16 @@ impl Rule for SecFetchModeValueValid {
             // (or non-browser) origin of the header, so it flags instead.
             // cite(Fetch Metadata § 2.1): "In order to support forward-compatibility with as-yet-unknown request types, servers SHOULD ignore this header if it contains an invalid value."
             // cite(Fetch Metadata § 2.2): "Valid Sec-Fetch-Mode values include "cors", "navigate", "no-cors", "same-origin", and "websocket"."
+            //
+            // "Include" is not "are": the field is set to the request's mode, and Fetch,
+            // which defines the modes, has one more than that list. A browser opening a
+            // WebTransport session sends it.
+            // cite(Fetch Metadata § 2.2): "Set header’s value to r’s mode."
+            // cite(Fetch § 2.2.5): "A request has an associated mode, which is "same-origin", "cors", "no-cors", "navigate", "websocket", or "webtransport"."
             match val {
-                "cors" | "no-cors" | "same-origin" | "navigate" | "websocket" => None,
+                "cors" | "no-cors" | "same-origin" | "navigate" | "websocket" | "webtransport" => {
+                    None
+                }
                 _ => Some(ctx.report_with(
                     &SEC_FETCH_MODE_VALUE_INVALID,
                     format!("Unrecognized Sec-Fetch-Mode value: '{}'", val),
@@ -224,6 +232,7 @@ mod tests {
     #[case(Some("same-origin"), false)]
     #[case(Some("navigate"), false)]
     #[case(Some("websocket"), false)]
+    #[case(Some("webtransport"), false)]
     #[case(Some("CORS"), true)] // modes are lowercase; the match is exact
     #[case(Some(""), true)]
     #[case(Some("invalid"), true)]

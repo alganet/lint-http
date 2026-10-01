@@ -53,7 +53,7 @@ impl RuleMeta for SecFetchDestValueValid {
     }
 
     fn description(&self) -> &'static str {
-        "Validate the `Sec-Fetch-Dest` request header follows the Fetch Metadata specification: the header value must be a token matching one of the recognized request destinations (e.g., `image`, `document`, `script`, `worker`, `empty`, etc.). The match is exact — destinations are lowercase tokens and structured-field tokens carry no case folding, so `Image` is not a valid value. Token syntax is enforced. Multiple header fields are treated as a violation."
+        "Validate the `Sec-Fetch-Dest` request header follows the Fetch Metadata specification: the header value must be a token matching one of the recognized request destinations (e.g., `image`, `document`, `script`, `worker`, `empty`, etc.): Fetch's list, and `speculationrules`, the destination HTML gives the request that fetches a `Speculation-Rules` header's rules. The match is exact — destinations are lowercase tokens and structured-field tokens carry no case folding, so `Image` is not a valid value. Token syntax is enforced. Multiple header fields are treated as a violation."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -205,11 +205,21 @@ impl Rule for SecFetchDestValueValid {
             // Fetch's "the empty string" destination is carried as the literal token
             // `empty`, which is why the arm below accepts it.
             // cite(Fetch Metadata § 2.1): "If r’s destination is the empty string, set header’s value to the string "empty""
+            //
+            // **And the field carries whatever destination the request was built with**,
+            // which is not always one Fetch's list names. HTML builds the request that
+            // fetches a `Speculation-Rules` header's rules with its own destination, and
+            // Chrome sends it on every page whose response names that header; read against
+            // Fetch's list alone, a browser doing what HTML says drew this entry.
+            // cite(Fetch Metadata § 2.1): "Otherwise, set header’s value to r’s destination."
+            // cite(HTML Speculative Loading § 7.6.3): "Let request be a new request whose URL is url, destination is "speculationrules", and mode is "cors"."
             match val {
                 "empty" | "audio" | "audioworklet" | "document" | "embed" | "font" | "frame"
                 | "iframe" | "image" | "json" | "manifest" | "object" | "paintworklet"
                 | "report" | "script" | "serviceworker" | "sharedworker" | "style" | "text"
-                | "track" | "video" | "webidentity" | "worker" | "xslt" => None,
+                | "track" | "video" | "webidentity" | "worker" | "xslt" | "speculationrules" => {
+                    None
+                }
                 _ => Some(ctx.report_with(
                     &SEC_FETCH_DEST_VALUE_INVALID,
                     format!("Unrecognized Sec-Fetch-Dest value: '{}'", val),
@@ -284,6 +294,7 @@ mod tests {
     #[case(Some("track"), false)]
     #[case(Some("video"), false)]
     #[case(Some("webidentity"), false)]
+    #[case(Some("speculationrules"), false)]
     #[case(Some("worker"), false)]
     #[case(Some("xslt"), false)]
     #[case(Some("empty"), false)]
