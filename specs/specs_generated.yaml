@@ -1320,25 +1320,25 @@ sources:
     snippet: 'S ::= (#x20 | #x9 | #xD | #xA)+'
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 297
+      line: 345
   - label: problem_details_content_type (2)
     section: § 2.8
     snippet: Misc ::= Comment | PI | S
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 324
+      line: 372
   - label: problem_details_content_type (3)
     section: § 2.8
     snippet: prolog ::= XMLDecl? Misc* (doctypedecl Misc*)?
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 270
+      line: 318
   - label: problem_details_content_type (4)
     section: § 3.1
     snippet: Attribute ::= Name Eq AttValue
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 356
+      line: 404
 - label: Namespaces in XML
   url: https://www.w3.org/TR/xml-names/
   type: text/html
@@ -1348,19 +1348,19 @@ sources:
     snippet: PrefixedAttName ::= 'xmlns:' NCName
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 357
+      line: 405
   - label: problem_details_content_type (2)
     section: § 6.2
     snippet: If there is a default namespace declaration in scope, the expanded name corresponding to an unprefixed element name has the URI of the default namespace as its namespace name.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 278
+      line: 326
   - label: problem_details_content_type (3)
     section: § 6.2
     snippet: The attribute value in a default namespace declaration MAY be empty. This has the same effect, within the scope of the declaration, of there being no default namespace.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 286
+      line: 334
 - label: SOAP 1.1
   url: https://www.w3.org/TR/2000/NOTE-SOAP-20000508/
   type: text/html
@@ -1370,25 +1370,25 @@ sources:
     snippet: The Envelope is the top element of the XML document representing the message.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 250
+      line: 298
   - label: problem_details_content_type (2)
     section: § 4.1.2
     snippet: A SOAP message MUST have an Envelope element associated with the "http://schemas.xmlsoap.org/soap/envelope/" namespace.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 210
+      line: 274
   - label: problem_details_content_type (3)
     section: § 6
     snippet: HTTP applications MUST use the media type "text/xml" according to RFC 2376 [3] when including SOAP entity bodies in HTTP messages.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 209
+      line: 273
   - label: problem_details_content_type (4)
     section: § 6.2
     snippet: In case of a SOAP error while processing the request, the SOAP HTTP server MUST issue an HTTP 500 "Internal Server Error" response and include a SOAP message in the response containing a SOAP Fault element (see section 4.4) indicating the SOAP processing error.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 208
+      line: 272
 - label: Referrer Policy
   url: https://www.w3.org/TR/referrer-policy/
   type: text/html
@@ -2006,6 +2006,66 @@ sources:
     cited_by:
     - file: lint-http/src/client_env.rs
       line: 181
+- label: OData Protocol
+  url: https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part1-protocol.html
+  type: text/html
+  fragments:
+  - label: problem_details_content_type
+    section: § 8.1.5
+    snippet: OData services MUST include the OData-Version header on a response to specify the version of the protocol used to generate the response payload.
+    cited_by:
+    - file: lint-http-rules/src/rules/problem_details_content_type.rs
+      line: 241
+  - label: problem_details_content_type (2)
+    section: § 9.4
+    snippet: The representation of an error response body is format-specific.
+    cited_by:
+    - file: lint-http-rules/src/rules/problem_details_content_type.rs
+      line: 242
+- label: OData JSON Format
+  url: https://docs.oasis-open.org/odata/odata-json-format/v4.01/odata-json-format-v4.01.html
+  type: text/html
+  fragments:
+  - label: problem_details_content_type
+    section: § 21.1
+    snippet: The error response MUST be a single JSON object.
+    cited_by:
+    - file: lint-http-rules/src/rules/problem_details_content_type.rs
+      line: 243
+  - label: problem_details_content_type (2)
+    section: § 21.1
+    snippet: This object MUST have a single name/value pair named error.
+    cited_by:
+    - file: lint-http-rules/src/rules/problem_details_content_type.rs
+      line: 244
+- label: JSON-RPC 2.0
+  url: https://www.jsonrpc.org/specification
+  type: text/html
+  fragments:
+  - label: problem_details_content_type
+    section: § 5
+    snippet: A String specifying the version of the JSON-RPC protocol. MUST be exactly "2.0".
+    cited_by:
+    - file: lint-http-rules/src/rules/problem_details_content_type.rs
+      line: 283
+  - label: problem_details_content_type (2)
+    section: § 5
+    snippet: This member is REQUIRED on error.
+    cited_by:
+    - file: lint-http-rules/src/rules/problem_details_content_type.rs
+      line: 284
+  - label: problem_details_content_type (3)
+    section: § 5
+    snippet: When a rpc call is made, the Server MUST reply with a Response, except for in the case of Notifications.
+    cited_by:
+    - file: lint-http-rules/src/rules/problem_details_content_type.rs
+      line: 282
+  - label: problem_details_content_type (4)
+    section: § 6
+    snippet: The Server should respond with an Array containing the corresponding Response objects, after all of the batch Request objects have been processed.
+    cited_by:
+    - file: lint-http-rules/src/rules/problem_details_content_type.rs
+      line: 285
 - label: RFC 1035
   url: https://www.rfc-editor.org/rfc/rfc1035.html
   fragments:
@@ -3002,25 +3062,25 @@ sources:
     snippet: All elements defined here are in the "DAV:" namespace.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 206
+      line: 270
   - label: problem_details_content_type (2)
     section: § 16
     snippet: A server supporting this specification SHOULD use the XML error whenever a precondition or postcondition defined in this document is violated.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 204
+      line: 268
   - label: problem_details_content_type (3)
     section: § 16
     snippet: In all other error responses where this specification's 'error' body is used, the precondition/postcondition XML element MUST be returned as the child of a top-level 'error' element in the response body, unless otherwise negotiated by the request, along with an appropriate response status.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 205
+      line: 269
   - label: problem_details_content_type (4)
     section: § 8.2
     snippet: When XML is used for a request or response body, the Content-Type type SHOULD be application/xml.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 207
+      line: 271
 - label: RFC 5234
   url: https://www.rfc-editor.org/rfc/rfc5234.html
   fragments:
@@ -5684,13 +5744,13 @@ sources:
     snippet: The media types application/xml or text/xml, or a more specific media type (see Section 9.6), SHOULD be used.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 182
+      line: 196
   - label: problem_details_content_type (2)
     section: § 9.2
     snippet: The registration information for text/xml is in all respects the same as that given for application/xml above (Section 9.1), except that the "Type name" is "text".
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 183
+      line: 197
 - label: RFC 7578
   url: https://www.rfc-editor.org/rfc/rfc7578.html
   fragments:
@@ -6267,7 +6327,7 @@ sources:
     snippet: The media type for JSON text is application/json.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 181
+      line: 195
   - label: problem_details_structure_valid
     section: § 8.1
     snippet: JSON text exchanged between systems that are not part of a closed ecosystem MUST be encoded using UTF-8
@@ -6966,7 +7026,7 @@ sources:
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 228
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 147
+      line: 161
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
       line: 185
   - label: the deprecation
@@ -10246,7 +10306,7 @@ sources:
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 50
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 160
+      line: 174
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
       line: 203
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
@@ -15137,19 +15197,19 @@ sources:
     snippet: If the response is still a representation of a resource, for example, it's often preferable to describe the relevant details in that application's format.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 187
+      line: 201
   - label: problem_details_content_type (2)
     section: § 1
     snippet: Problem details can be used with any HTTP status code, but they most naturally fit the semantics of 4xx and 5xx responses.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 133
+      line: 147
   - label: problem_details_content_type (3)
     section: § 3
     snippet: When serialized in a JSON document, that format is identified with the "application/problem+json" media type.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 167
+      line: 181
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
       line: 212
   - label: problem_details_content_type (4)
@@ -15157,13 +15217,13 @@ sources:
     snippet: Problem details are intended to avoid the necessity of establishing new "fault" or "error" document formats, not to replace existing domain-specific formats.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 188
+      line: 202
   - label: problem_details_content_type (5)
     section: § B
     snippet: The media type for this format is "application/problem+xml".
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
-      line: 168
+      line: 182
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
       line: 213
   - label: problem_details_structure_valid

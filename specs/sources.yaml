@@ -454,6 +454,26 @@ sources:
     # DENO_CERT. Deno also reads NODE_EXTRA_CA_CERTS, which the table already
     # sets for Node — one variable, two readers, one row.
 
+  # ── Protocols that ride on HTTP and fix their own error format ────────
+
+  - label: OData Protocol
+    url: https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part1-protocol.html
+    type: text/html
+    # OASIS Standard, 4.01 Part 1. § 8.1.5 has every OData response name its
+    # protocol in `OData-Version`, and § 9.4 makes the error body format-specific.
+
+  - label: OData JSON Format
+    url: https://docs.oasis-open.org/odata/odata-json-format/v4.01/odata-json-format-v4.01.html
+    type: text/html
+    # OASIS Standard, 4.01. § 21.1 is the JSON error body Protocol § 9.4 defers to.
+
+  - label: JSON-RPC 2.0
+    url: https://www.jsonrpc.org/specification
+    type: text/html
+    # The JSON-RPC Working Group's specification, the only rendition there is.
+    # Transport-agnostic: it fixes the response object a server answers with,
+    # and says nothing about HTTP.
+
   # ── Not specifications ────────────────────────────────────────────────
   #
   # Cited by rules as background. They justify no normative sentence, so nothing

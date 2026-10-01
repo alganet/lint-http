@@ -46,6 +46,18 @@ const SOAP_1_1_6_2: crate::rules::SpecRef = crate::rules::SpecRef {
     url: "https://www.w3.org/TR/2000/NOTE-SOAP-20000508/#_Toc478383529",
     note: "A SOAP 1.1 error is a 500 carrying a SOAP Fault in an `Envelope`, served as `text/xml` (§6) -- the reason an error body in that format is not advised",
 };
+const ODATA_JSON_21_1: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "OData JSON Format",
+    section: Some("21.1"),
+    url: "https://docs.oasis-open.org/odata/odata-json-format/v4.01/odata-json-format-v4.01.html#sec_ErrorResponse",
+    note: "OData's JSON error body, a single object with one `error` member, which Protocol §9.4 defers to and Protocol §8.1.5 names by the `OData-Version` field every OData response carries -- the reason an OData error is not advised",
+};
+const JSON_RPC_5: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "JSON-RPC 2.0",
+    section: Some("5"),
+    url: "https://www.jsonrpc.org/specification#response_object",
+    note: "A JSON-RPC server MUST reply with a Response object, named by a `jsonrpc` member of exactly \"2.0\" and carrying an `error` member on error -- the reason a JSON-RPC error is not advised",
+};
 
 impl RuleMeta for ProblemDetailsContentType {
     fn id(&self) -> &'static str {
@@ -58,7 +70,7 @@ impl RuleMeta for ProblemDetailsContentType {
     }
 
     fn description(&self) -> &'static str {
-        "Reports an error response (4xx or 5xx) whose `Content-Type` is one of the three **generic** JSON or XML media types — `application/json`, `application/xml`, `text/xml` — as a candidate for problem details, the format RFC 9457 defines to carry machine-readable details of an error as `application/problem+json` or `application/problem+xml`. RFC 9457 obsoletes RFC 7807.\n\n**The finding is advisory: no RFC requires problem details.** RFC 9457 says they \"can be used with any HTTP status code, but they most naturally fit the semantics of 4xx and 5xx responses\", which is where this rule looks, and it twice says that a sender with a format of its own should keep it: §1 notes that where the response is still a representation of a resource \"it's often preferable to describe the relevant details in that application's format\", and §4 that problem details are \"intended to avoid the necessity of establishing new 'fault' or 'error' document formats, not to replace existing domain-specific formats\". A finding means this error response carries no error format at all, not that its sender did anything wrong.\n\nThat is why the reported set stops at the three generic media types. A subtype ending in `+json` or `+xml` (`application/hal+json`, `application/vnd.api+json`) names a specific format, so the sender has the one RFC 9457 prefers and the rule says nothing. An XML document names its format in its document element, and two protocols fix the one their errors carry under a generic XML type: RFC 4918 §16's top-level `error` element in the \"DAV:\" namespace, which a WebDAV server SHOULD use and serves as `application/xml`, and SOAP 1.1 §6.2's `Envelope` holding a fault, which a SOAP 1.1 server MUST send on a 500 as `text/xml`. An error whose content is either is not reported: problem details in its place would break the sentence its client reads errors by. The document element is read from the captured octets, so content under a content coding is not read and the advice stands. It also says nothing about a `Content-Type` it cannot parse, which is `content_type_valid`'s finding, nor about a response carrying no `Content-Type` at all, which is `content_type_present`'s. A response carrying **two** `Content-Type` field lines is declined for a third reason: RFC 9110 §8.3 says recipients often act on the last syntactically valid member, so which media type the peer reads is not knowable, and `content_type_valid` reports the duplication itself."
+        "Reports an error response (4xx or 5xx) whose `Content-Type` is one of the three **generic** JSON or XML media types — `application/json`, `application/xml`, `text/xml` — as a candidate for problem details, the format RFC 9457 defines to carry machine-readable details of an error as `application/problem+json` or `application/problem+xml`. RFC 9457 obsoletes RFC 7807.\n\n**The finding is advisory: no RFC requires problem details.** RFC 9457 says they \"can be used with any HTTP status code, but they most naturally fit the semantics of 4xx and 5xx responses\", which is where this rule looks, and it twice says that a sender with a format of its own should keep it: §1 notes that where the response is still a representation of a resource \"it's often preferable to describe the relevant details in that application's format\", and §4 that problem details are \"intended to avoid the necessity of establishing new 'fault' or 'error' document formats, not to replace existing domain-specific formats\". A finding means this error response carries no error format at all, not that its sender did anything wrong.\n\nThat is why the reported set stops at the three generic media types. A subtype ending in `+json` or `+xml` (`application/hal+json`, `application/vnd.api+json`) names a specific format, so the sender has the one RFC 9457 prefers and the rule says nothing. Four protocols that ride on HTTP fix the format of their errors under a generic type, and name themselves where a reader can see it. An OData service MUST name its protocol in `OData-Version` on every response, and OData JSON Format §21.1 fixes the error body. A JSON-RPC 2.0 response names its protocol in a `jsonrpc` member of exactly \"2.0\" and carries its error in an `error` member (§5), and a batch is an array of them (§6). An XML document names its format in its document element: RFC 4918 §16's top-level `error` element in the \"DAV:\" namespace, which a WebDAV server SHOULD use and serves as `application/xml`, and SOAP 1.1 §6.2's `Envelope` holding a fault, which a SOAP 1.1 server MUST send on a 500 as `text/xml`. An error in any of the four is not reported: problem details in its place would break the sentence its client reads errors by. The last three are read from the captured octets, so content under a content coding, or beside a response to HEAD, is not read and the advice stands. It also says nothing about a `Content-Type` it cannot parse, which is `content_type_valid`'s finding, nor about a response carrying no `Content-Type` at all, which is `content_type_present`'s. A response carrying **two** `Content-Type` field lines is declined for a third reason: RFC 9110 §8.3 says recipients often act on the last syntactically valid member, so which media type the peer reads is not knowable, and `content_type_valid` reports the duplication itself."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -69,6 +81,8 @@ impl RuleMeta for ProblemDetailsContentType {
             RFC_9110_8_3,
             RFC_4918_16,
             SOAP_1_1_6_2,
+            ODATA_JSON_21_1,
+            JSON_RPC_5,
         ]
     }
 
@@ -193,42 +207,12 @@ impl Rule for ProblemDetailsContentType {
                 return None;
             }
 
-            // An XML document names its format in its document element, and two
-            // protocols fix the one their errors carry under a generic XML type.
-            // WebDAV's is a top-level `error` in the "DAV:" namespace, served as
-            // `application/xml` (and as `text/xml`, deprecated and still accepted).
-            // SOAP 1.1's is an `Envelope` holding a fault, served as `text/xml` on a
-            // 500. Advice to replace either with problem details is advice to break
-            // the sentence the client reads its errors by, and the finding's premise,
-            // an error with no format at all, is untrue of both.
-            // cite(RFC 4918 § 16): "A server supporting this specification SHOULD use the XML error whenever a precondition or postcondition defined in this document is violated."
-            // cite(RFC 4918 § 16): "In all other error responses where this specification's 'error' body is used, the precondition/postcondition XML element MUST be returned as the child of a top-level 'error' element in the response body, unless otherwise negotiated by the request, along with an appropriate response status."
-            // cite(RFC 4918 § 14): "All elements defined here are in the "DAV:" namespace."
-            // cite(RFC 4918 § 8.2): "When XML is used for a request or response body, the Content-Type type SHOULD be application/xml."
-            // cite(SOAP 1.1 § 6.2): "In case of a SOAP error while processing the request, the SOAP HTTP server MUST issue an HTTP 500 "Internal Server Error" response and include a SOAP message in the response containing a SOAP Fault element (see section 4.4) indicating the SOAP processing error."
-            // cite(SOAP 1.1 § 6): "HTTP applications MUST use the media type "text/xml" according to RFC 2376 [3] when including SOAP entity bodies in HTTP messages."
-            // cite(SOAP 1.1 § 4.1.2): "A SOAP message MUST have an Envelope element associated with the "http://schemas.xmlsoap.org/soap/envelope/" namespace."
-            //
-            // Read only where the octets are the document the type labels. A
-            // content coding leaves them the coded form, and a response to HEAD has
-            // none to read; in either the advice stands, as it did before any octet
-            // was read.
-            if sub == "xml" {
-                let labelled = crate::helpers::response_content::response_content(
-                    &tx.request.method,
-                    resp.status,
-                    &resp.headers,
-                ) == crate::helpers::response_content::ResponseContent::Labelled;
-                let octets = tx.response_body.as_ref().filter(|_| {
-                    labelled
-                        && !crate::helpers::content_coding::captured_octets_coded(&resp.headers)
-                });
-                if octets
-                    .and_then(|b| document_element(b))
-                    .is_some_and(|(ns, local)| names_a_protocols_error_format(ns, local))
-                {
-                    return None;
-                }
+            // A protocol that fixes the format of its errors leaves nothing to
+            // advise: problem details in its place would break the sentence the
+            // client reads errors by, and the finding's premise, an error with no
+            // format at all, is untrue of it.
+            if carries_a_protocols_error_format(tx, resp, &sub) {
+                return None;
             }
 
             // No sentence in RFC 9457 is violated by any of this: what is left once
@@ -241,6 +225,70 @@ impl Rule for ProblemDetailsContentType {
                 )))
         };
         Vec::from_iter(finding())
+    }
+}
+
+/// Whether an error response carries the format a protocol fixes for its
+/// errors, named the way that protocol names itself: OData in a field, JSON-RPC
+/// in a member of the body, and WebDAV and SOAP 1.1 in an XML document element.
+fn carries_a_protocols_error_format(
+    tx: &crate::http_transaction::HttpTransaction,
+    resp: &crate::http_transaction::ResponseInfo,
+    subtype: &str,
+) -> bool {
+    // Every OData response names its protocol, and the protocol fixes the error
+    // body for each of its formats.
+    // cite(OData Protocol § 8.1.5): "OData services MUST include the OData-Version header on a response to specify the version of the protocol used to generate the response payload."
+    // cite(OData Protocol § 9.4): "The representation of an error response body is format-specific."
+    // cite(OData JSON Format § 21.1): "The error response MUST be a single JSON object."
+    // cite(OData JSON Format § 21.1): "This object MUST have a single name/value pair named error."
+    if resp.headers.contains_key("odata-version") {
+        return true;
+    }
+
+    // The other two are read from the content, so only where the octets are
+    // the document the type labels. A content coding leaves them the coded
+    // form, and a response to HEAD has none to read; in either the advice
+    // stands, as it did before any octet was read.
+    let labelled = crate::helpers::response_content::response_content(
+        &tx.request.method,
+        resp.status,
+        &resp.headers,
+    ) == crate::helpers::response_content::ResponseContent::Labelled;
+    let Some(octets) = tx.response_body.as_ref().filter(|_| {
+        labelled && !crate::helpers::content_coding::captured_octets_coded(&resp.headers)
+    }) else {
+        return false;
+    };
+
+    // An XML document names its format in its document element. WebDAV's error
+    // is a top-level `error` in the "DAV:" namespace, served as
+    // `application/xml` (and as `text/xml`, deprecated and still accepted);
+    // SOAP 1.1's is an `Envelope` holding a fault, served as `text/xml` on a 500.
+    // cite(RFC 4918 § 16): "A server supporting this specification SHOULD use the XML error whenever a precondition or postcondition defined in this document is violated."
+    // cite(RFC 4918 § 16): "In all other error responses where this specification's 'error' body is used, the precondition/postcondition XML element MUST be returned as the child of a top-level 'error' element in the response body, unless otherwise negotiated by the request, along with an appropriate response status."
+    // cite(RFC 4918 § 14): "All elements defined here are in the "DAV:" namespace."
+    // cite(RFC 4918 § 8.2): "When XML is used for a request or response body, the Content-Type type SHOULD be application/xml."
+    // cite(SOAP 1.1 § 6.2): "In case of a SOAP error while processing the request, the SOAP HTTP server MUST issue an HTTP 500 "Internal Server Error" response and include a SOAP message in the response containing a SOAP Fault element (see section 4.4) indicating the SOAP processing error."
+    // cite(SOAP 1.1 § 6): "HTTP applications MUST use the media type "text/xml" according to RFC 2376 [3] when including SOAP entity bodies in HTTP messages."
+    // cite(SOAP 1.1 § 4.1.2): "A SOAP message MUST have an Envelope element associated with the "http://schemas.xmlsoap.org/soap/envelope/" namespace."
+    if subtype == "xml" {
+        return document_element(octets)
+            .is_some_and(|(ns, local)| names_a_protocols_error_format(ns, local));
+    }
+
+    // A JSON-RPC 2.0 response names its protocol in its `jsonrpc` member, and a
+    // batch is an array of such responses.
+    // cite(JSON-RPC 2.0 § 5): "When a rpc call is made, the Server MUST reply with a Response, except for in the case of Notifications."
+    // cite(JSON-RPC 2.0 § 5): "A String specifying the version of the JSON-RPC protocol. MUST be exactly "2.0"."
+    // cite(JSON-RPC 2.0 § 5): "This member is REQUIRED on error."
+    // cite(JSON-RPC 2.0 § 6): "The Server should respond with an Array containing the corresponding Response objects, after all of the batch Request objects have been processed."
+    let is_response =
+        |v: &serde_json::Value| v.get("jsonrpc").and_then(serde_json::Value::as_str) == Some("2.0");
+    match serde_json::from_slice::<serde_json::Value>(octets) {
+        Ok(serde_json::Value::Array(items)) => !items.is_empty() && items.iter().all(is_response),
+        Ok(value) => is_response(&value),
+        Err(_) => false,
     }
 }
 
@@ -577,12 +625,13 @@ mod tests {
         assert!(saw_a_finding, "no published example reaches the finding");
     }
 
-    /// An error whose document element is WebDAV's `error` or SOAP 1.1's
-    /// `Envelope` carries the format its protocol fixes, and is not advised to
-    /// replace it. Everything else under a generic XML type keeps the advice:
-    /// an element of that name in another namespace, a prefix nothing binds, an
-    /// application's own `<Error>`, content under a coding, and octets in which
-    /// the start tag never closes.
+    /// An error in the format a protocol fixes -- OData's, named by its field,
+    /// JSON-RPC's, named by its member, WebDAV's `error` and SOAP 1.1's
+    /// `Envelope`, named by their document element -- is not advised to replace
+    /// it. Everything else keeps the advice: the same shape with nothing naming
+    /// the protocol, an element of that name in another namespace, a prefix
+    /// nothing binds, an application's own `<Error>`, content under a coding,
+    /// and octets that stop before the answer.
     #[rstest]
     #[case::dav_prefixed("application/xml; charset=\"utf-8\"", &[], "<?xml version=\"1.0\" encoding=\"utf-8\" ?>\n<D:error xmlns:D=\"DAV:\"><D:need-privileges/></D:error>", false)]
     #[case::dav_default("application/xml", &[], "<error xmlns=\"DAV:\"><no-conflicting-lock/></error>", false)]
@@ -599,8 +648,20 @@ mod tests {
     #[case::s3_own_format("application/xml", &[], "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>NoSuchKey</Code></Error>", true)]
     #[case::coded("application/xml", &[("content-encoding", "gzip")], "<error xmlns=\"DAV:\"/>", true)]
     #[case::tag_never_closes("application/xml", &[], "<D:error xmlns:D=\"DAV:", true)]
-    #[case::json_is_not_read("application/json", &[], "<error xmlns=\"DAV:\"/>", true)]
-    fn an_error_format_named_by_its_document_element(
+    #[case::xml_in_json_is_not_read("application/json", &[], "<error xmlns=\"DAV:\"/>", true)]
+    #[case::odata_json("application/json;odata.metadata=minimal", &[("odata-version", "4.0")], "{\"error\":{\"code\":\"NotFound\",\"message\":\"x\"}}", false)]
+    #[case::odata_xml("application/xml", &[("odata-version", "4.01")], "<m:error xmlns:m=\"http://docs.oasis-open.org/odata/ns/metadata\"/>", false)]
+    #[case::odata_shape_without_the_field("application/json", &[], "{\"error\":{\"code\":\"NotFound\",\"message\":\"x\"}}", true)]
+    #[case::jsonrpc("application/json", &[], "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32603,\"message\":\"Internal error\"},\"id\":1}", false)]
+    #[case::jsonrpc_batch("application/json", &[], "[{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"x\"},\"id\":null}]", false)]
+    #[case::jsonrpc_member_absent("application/json", &[], "{\"error\":{\"code\":-32603,\"message\":\"x\"},\"id\":1}", true)]
+    #[case::jsonrpc_other_version("application/json", &[], "{\"jsonrpc\":\"1.0\",\"error\":{\"code\":-32603,\"message\":\"x\"}}", true)]
+    #[case::jsonrpc_version_not_a_string("application/json", &[], "{\"jsonrpc\":2.0,\"error\":{}}", true)]
+    #[case::jsonrpc_batch_mixed("application/json", &[], "[{\"jsonrpc\":\"2.0\",\"error\":{},\"id\":1},{\"error\":{}}]", true)]
+    #[case::empty_array("application/json", &[], "[]", true)]
+    #[case::jsonrpc_coded("application/json", &[("content-encoding", "gzip")], "{\"jsonrpc\":\"2.0\",\"error\":{},\"id\":1}", true)]
+    #[case::jsonrpc_truncated("application/json", &[], "{\"jsonrpc\":\"2.0\",\"error\":{", true)]
+    fn an_error_format_a_protocol_fixes(
         #[case] content_type: &str,
         #[case] extra: &[(&str, &str)],
         #[case] body: &str,
