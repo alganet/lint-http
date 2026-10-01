@@ -47,6 +47,43 @@ pub fn forbids_storage(status: u16) -> bool {
     matches!(status, 428 | 429 | 431 | 511)
 }
 
+/// Whether RFC 9110 § 15.2's MUST NOT is this response's: a `1xx` answering an
+/// HTTP/1.0 client, sent by the server on that client's own connection.
+///
+/// **The class, read as a range** because the sentence is written about one. No
+/// member is named and none is excluded: a code in `100..=199` that no document
+/// this crate cites defines is still an interim response, and § 15 requires a
+/// recipient to treat an unrecognized code as the `x00` of its class.
+///
+/// **Both digits, and the *request's* version.** HTTP/1.1 is the version that
+/// defines the class, so the minor digit is the whole gate, and the sentence
+/// names the client because it is the client that cannot place the response. A
+/// request version that does not parse states no version for the sentence to be
+/// about.
+///
+/// **The leg the response came over.** The server the sentence binds is the one
+/// that sent the `1xx` to that client, and a record's two halves can be two
+/// connections. A `1xx` that came over HTTP/2 or HTTP/3 answered a request of
+/// that version: its sender was never sent HTTP/1.0, and whoever relayed it to
+/// the client is not a party the record names. An HTTP/1.1 response line says
+/// nothing either way, since a server answering an HTTP/1.0 request on its own
+/// connection writes the highest version it conforms to.
+// cite(RFC 9110 § 15): "However, a client MUST understand the class of any status code, as indicated by the first digit, and treat an unrecognized status code as being equivalent to the x00 status code of that class."
+// cite(RFC 9110 § 15.2): "Since HTTP/1.0 did not define any 1xx status codes, a server MUST NOT send a 1xx response to an HTTP/1.0 client."
+// cite(RFC 9110 § 6.2): "A server SHOULD send a response version equal to the highest version to which the server is conformant that has a major version less than or equal to the one received in the request."
+pub fn is_1xx_to_http_1_0_client(
+    status: u16,
+    request_version: &str,
+    response_version: &str,
+) -> bool {
+    (100..200).contains(&status)
+        && matches!(
+            crate::http_version::parse(request_version),
+            Ok(crate::http_version::HttpVersion { major: 1, minor: 0 })
+        )
+        && !matches!(crate::http_version::major(response_version), Some(2 | 3))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,5 +123,39 @@ mod tests {
         assert!(is_redirection_status(308));
         assert!(is_redirection_status(399));
         assert!(!is_redirection_status(400));
+    }
+
+    /// The three terms, each on its own: the class, an HTTP/1.0 request, and a
+    /// response line that does not show another connection.
+    #[test]
+    fn a_1xx_to_an_http_1_0_client_is_all_three_terms() {
+        for status in [100, 101, 103, 199] {
+            assert!(
+                is_1xx_to_http_1_0_client(status, "HTTP/1.0", "HTTP/1.1"),
+                "{status}"
+            );
+            assert!(
+                is_1xx_to_http_1_0_client(status, "HTTP/1.0", "HTTP/1.0"),
+                "{status}"
+            );
+        }
+        for status in [99, 200, 304] {
+            assert!(
+                !is_1xx_to_http_1_0_client(status, "HTTP/1.0", "HTTP/1.1"),
+                "{status}"
+            );
+        }
+        for request in ["HTTP/1.1", "HTTP/2.0", "HTTP/3.0", "http/1.0", ""] {
+            assert!(
+                !is_1xx_to_http_1_0_client(103, request, "HTTP/1.1"),
+                "{request}"
+            );
+        }
+        for response in ["HTTP/2.0", "HTTP/3.0"] {
+            assert!(
+                !is_1xx_to_http_1_0_client(103, "HTTP/1.0", response),
+                "{response}"
+            );
+        }
     }
 }

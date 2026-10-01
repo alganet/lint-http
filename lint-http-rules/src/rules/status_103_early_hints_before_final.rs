@@ -105,7 +105,7 @@ impl RuleMeta for Status103EarlyHintsBeforeFinal {
     }
 
     fn description(&self) -> &'static str {
-        "A `103 (Early Hints)` response is *interim*: RFC 9110 §15 gives a single request zero or more interim responses \"followed by exactly one final response\", and RFC 8297 §2 defines the status as telling the client that a final response is still likely to come. This rule reports a capture in which the response recorded for a request **is** the `103` — an exchange whose final response is not in the capture, or an interim response that some recipient took for the final one (RFC 8297 §3 describes exactly that mishandling). \n\n**A `103` answering an HTTP/1.0 request is not reported here.** RFC 9110 §15.2 makes it a MUST NOT — HTTP/1.0 defined no `1xx` status codes at all — and that sentence is about the whole class rather than about this status code, so applying it from a rule scoped to `103` left every other member of the class unreported. `status_1xx_vs_request_version` reads the class and makes that finding. This rule declines the version rather than adding a second finding beside it: a response that may not be sent under any circumstances has one repair, and the ambiguity below is a consequence of the message existing rather than a second thing to fix.\n\n**What this rule does not report, and why.** A conforming `103` followed by a final response is not a defect and is not visible either: a transaction in this capture format has one response field, so a `103` and the final response for the same request are never both recorded. The check this rule used to make — a `103` for a client and target whose *previous* transaction had ended in a final response — was therefore not about RFC 9110 §15's requirement at all. Two transactions are two requests, and a repeat request to a URI answered with a `103` is the document's ordinary case; that finding is retired.\n\n**RFC 8297 states no requirement on a server.** Its three BCP 14 requirements — two MUST NOTs and a SHOULD NOT — are addressed to the client and concern what it does with the fields, which no captured message states. Its two server sentences are MAYs: a `103` may carry only some of the fields expected in the final response, and a server may emit several of them. Comparing a `103`'s fields against a final response's is declined at the source, since §2 calls the repetition typical and then names cases where omitting it is right.\n\n**Where a `103` in a capture comes from.** On the HTTP/1.x and HTTP/2 upstream legs this proxy discards interim responses before recording anything — hyper's HTTP/1.x client skips `100` and `102..=199` outright, and its HTTP/2 client reads `h2`'s main response, which steps over interim headers. The HTTP/3 leg does not: `h3`'s `recv_response` returns the first HEADERS frame whatever its status, so a `103` from an HTTP/3 origin becomes the recorded response. That leg and `lint-captures` over capture files written elsewhere are where this rule's findings live."
+        "A `103 (Early Hints)` response is *interim*: RFC 9110 §15 gives a single request zero or more interim responses \"followed by exactly one final response\", and RFC 8297 §2 defines the status as telling the client that a final response is still likely to come. This rule reports a capture in which the response recorded for a request **is** the `103` — an exchange whose final response is not in the capture, or an interim response that some recipient took for the final one (RFC 8297 §3 describes exactly that mishandling). \n\n**A `103` answering an HTTP/1.0 request is not reported here.** RFC 9110 §15.2 makes it a MUST NOT — HTTP/1.0 defined no `1xx` status codes at all — and that sentence is about the whole class rather than about this status code, so applying it from a rule scoped to `103` left every other member of the class unreported. `status_1xx_vs_request_version` reads the class and makes that finding. This rule declines the version rather than adding a second finding beside it: a response that may not be sent under any circumstances has one repair, and the ambiguity below is a consequence of the message existing rather than a second thing to fix. The decline is exactly what that rule reports: a `103` recorded off an HTTP/2 or HTTP/3 leg answered a request of that version, that rule does not report it, and the `103` standing as the response is reported here.\n\n**What this rule does not report, and why.** A conforming `103` followed by a final response is not a defect and is not visible either: a transaction in this capture format has one response field, so a `103` and the final response for the same request are never both recorded. The check this rule used to make — a `103` for a client and target whose *previous* transaction had ended in a final response — was therefore not about RFC 9110 §15's requirement at all. Two transactions are two requests, and a repeat request to a URI answered with a `103` is the document's ordinary case; that finding is retired.\n\n**RFC 8297 states no requirement on a server.** Its three BCP 14 requirements — two MUST NOTs and a SHOULD NOT — are addressed to the client and concern what it does with the fields, which no captured message states. Its two server sentences are MAYs: a `103` may carry only some of the fields expected in the final response, and a server may emit several of them. Comparing a `103`'s fields against a final response's is declined at the source, since §2 calls the repetition typical and then names cases where omitting it is right.\n\n**Where a `103` in a capture comes from.** On the HTTP/1.x and HTTP/2 upstream legs this proxy discards interim responses before recording anything — hyper's HTTP/1.x client skips `100` and `102..=199` outright, and its HTTP/2 client reads `h2`'s main response, which steps over interim headers. The HTTP/3 leg does not: `h3`'s `recv_response` returns the first HEADERS frame whatever its status, so a `103` from an HTTP/3 origin becomes the recorded response. That leg and `lint-captures` over capture files written elsewhere are where this rule's findings live."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -197,10 +197,17 @@ impl Rule for Status103EarlyHintsBeforeFinal {
             // clients — RFC 9110 turns the same concern into a requirement one
             // version down, where the client cannot have learned about `1xx` at
             // all, and that is the sentence the other rule cites.
+            //
+            // The decline asks the other rule's own question, not the version
+            // alone: a `103` recorded off an HTTP/2 or HTTP/3 leg answered a
+            // request of that version, the other rule does not report it, and
+            // the response standing where the final one goes is this rule's
+            // finding again.
             // cite(RFC 9110 § 15.2): "Since HTTP/1.0 did not define any 1xx status codes, a server MUST NOT send a 1xx response to an HTTP/1.0 client."
-            if matches!(
-                crate::http_version::parse(&tx.request.version),
-                Ok(crate::http_version::HttpVersion { major: 1, minor: 0 })
+            if crate::helpers::status::is_1xx_to_http_1_0_client(
+                resp.status,
+                &tx.request.version,
+                &resp.version,
             ) {
                 return None;
             }
@@ -280,6 +287,20 @@ mod tests {
                 .any(|v| v.id == "status_1xx_forbidden"),
             "the entry is declared by the rule scoped to the class",
         );
+    }
+
+    /// The surrender covers what `status_1xx_vs_request_version` reports and
+    /// no more. A `103` recorded off an HTTP/2 or HTTP/3 leg answered a request
+    /// of that version, so the other rule says nothing about it, and the
+    /// interim response standing as the response is this rule's again.
+    #[rstest]
+    #[case("HTTP/2.0")]
+    #[case("HTTP/3.0")]
+    fn an_http_1_0_request_answered_off_another_leg_is_reported(#[case] response: &str) {
+        let mut tx = tx_with(103, "HTTP/1.0");
+        tx.response.as_mut().expect("a response").version = response.to_string();
+        let v = run(&tx).expect("the 103 stands as the response");
+        assert_eq!(v.violation, "status_103_ambiguous");
     }
 
     #[test]

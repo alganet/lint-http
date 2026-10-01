@@ -153,40 +153,16 @@ impl Rule for Status1xxVsRequestVersion {
         let finding = || -> Option<Violation> {
             let resp = tx.response.as_ref()?;
 
-            // The class, read as a range because the sentence is written about
-            // one. No member is named here and none is excluded: a code in
-            // `100..=199` that no document this crate cites defines is still an
-            // interim response, and § 15 requires a recipient to treat an
-            // unrecognized code as the `x00` of its class — which for this class
-            // is `100`.
-            // cite(RFC 9110 § 15): "However, a client MUST understand the class of any status code, as indicated by the first digit, and treat an unrecognized status code as being equivalent to the x00 status code of that class."
-            if !(100..200).contains(&resp.status) {
-                return None;
-            }
-
-            // Both digits, and the *request's* version: HTTP/1.1 is the version
-            // that defines the class, so the minor digit is the whole gate, and
-            // the sentence names the client because it is the client that cannot
-            // place the response. A request whose version does not parse states
-            // no version for the sentence to be about, and is not reported.
-            // cite(RFC 9110 § 15.2): "Since HTTP/1.0 did not define any 1xx status codes, a server MUST NOT send a 1xx response to an HTTP/1.0 client."
-            if !matches!(
-                crate::http_version::parse(&tx.request.version),
-                Ok(crate::http_version::HttpVersion { major: 1, minor: 0 })
+            // The class, the request's version and the leg the response came
+            // over, each read where the next two readers of the same question
+            // can ask it: the `103` and `101` rules decline exactly what this
+            // reports, and a decline that asked less would leave a response
+            // neither rule reports.
+            if !crate::helpers::status::is_1xx_to_http_1_0_client(
+                resp.status,
+                &tx.request.version,
+                &resp.version,
             ) {
-                return None;
-            }
-
-            // The server the sentence binds is the one that sent the 1xx to
-            // that client, and a record's two halves can be two connections.
-            // A 1xx that came over HTTP/2 or HTTP/3 answered a request of that
-            // version: its sender was never sent HTTP/1.0, and whoever relayed
-            // it to this client is not a party the record names. An HTTP/1.1
-            // response line says nothing either way, since a server answering
-            // an HTTP/1.0 request on its own connection writes the highest
-            // version it conforms to.
-            // cite(RFC 9110 § 6.2): "A server SHOULD send a response version equal to the highest version to which the server is conformant that has a major version less than or equal to the one received in the request."
-            if matches!(crate::http_version::major(&resp.version), Some(2 | 3)) {
                 return None;
             }
 

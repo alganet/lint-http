@@ -6737,7 +6737,7 @@ sources:
     snippet: In particular, an HTTP/1.1 client that mishandles an informational response as a final response is likely to consider all responses to the succeeding requests sent over the same connection to be part of the final response.
     cited_by:
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
-      line: 216
+      line: 223
 - label: RFC 8441
   url: https://www.rfc-editor.org/rfc/rfc8441.html
   fragments:
@@ -8125,20 +8125,6 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 126
   - label: conditional_request_handling (17)
-    section: § 15
-    snippet: However, a client MUST understand the class of any status code, as indicated by the first digit, and treat an unrecognized status code as being equivalent to the x00 status code of that class.
-    cited_by:
-    - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 128
-    - file: lint-http-rules/src/rules/redirect_chain_valid.rs
-      line: 83
-    - file: lint-http-rules/src/rules/redirect_status_and_location_valid.rs
-      line: 50
-    - file: lint-http-rules/src/rules/status_1xx_vs_request_version.rs
-      line: 162
-    - file: lint-http-rules/src/rules/status_code_valid_range.rs
-      line: 152
-  - label: conditional_request_handling (18)
     section: § 15.3.2
     snippet: The primary resource created by the request is identified by either a Location header field in the response or, if no Location header field is received, by the target URI.
     cited_by:
@@ -8152,7 +8138,7 @@ sources:
       line: 95
     - file: lint-http-rules/src/rules/redirect_status_and_location_valid.rs
       line: 40
-  - label: conditional_request_handling (19)
+  - label: conditional_request_handling (18)
     section: § 15.5.13
     snippet: The 412 (Precondition Failed) status code indicates that one or more conditions given in the request header fields evaluated to false when tested on the server
     cited_by:
@@ -8160,7 +8146,7 @@ sources:
       line: 941
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
       line: 234
-  - label: conditional_request_handling (20)
+  - label: conditional_request_handling (19)
     section: § 8.8
     snippet: For example, an ETag field in a 201 (Created) response communicates the entity tag of the newly created resource's representation
     cited_by:
@@ -8174,7 +8160,7 @@ sources:
       line: 335
     - file: lint-http-rules/src/violations/etag.rs
       line: 63
-  - label: conditional_request_handling (21)
+  - label: conditional_request_handling (20)
     section: § 8.8.3.2
     snippet: two entity tags are equivalent if their opaque-tags match character-by-character, regardless of either or both being tagged as
     cited_by:
@@ -10815,6 +10801,20 @@ sources:
     - file: lint-http-rules/src/violations/status.rs
       line: 678
   - label: lint-http-rules/src/helpers/status.rs
+    section: § 15
+    snippet: However, a client MUST understand the class of any status code, as indicated by the first digit, and treat an unrecognized status code as being equivalent to the x00 status code of that class.
+    cited_by:
+    - file: lint-http-rules/src/helpers/status.rs
+      line: 71
+    - file: lint-http-rules/src/rules/conditional_request_handling.rs
+      line: 128
+    - file: lint-http-rules/src/rules/redirect_chain_valid.rs
+      line: 83
+    - file: lint-http-rules/src/rules/redirect_status_and_location_valid.rs
+      line: 50
+    - file: lint-http-rules/src/rules/status_code_valid_range.rs
+      line: 152
+  - label: lint-http-rules/src/helpers/status.rs (2)
     section: § 15.1
     snippet: Responses with status codes that are defined as heuristically cacheable (e.g., 200, 203, 204, 206, 300, 301, 308, 404, 405, 410, 414, and 501 in this specification) can be reused by a cache with heuristic expiration unless otherwise indicated by the method definition or explicit cache controls
     cited_by:
@@ -10824,6 +10824,22 @@ sources:
       line: 295
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 973
+  - label: lint-http-rules/src/helpers/status.rs (3)
+    section: § 15.2
+    snippet: Since HTTP/1.0 did not define any 1xx status codes, a server MUST NOT send a 1xx response to an HTTP/1.0 client.
+    cited_by:
+    - file: lint-http-rules/src/helpers/status.rs
+      line: 72
+    - file: lint-http-rules/src/rules/status_101_switching_protocols.rs
+      line: 199
+    - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
+      line: 206
+    - file: lint-http-rules/src/rules/status_1xx_vs_request_version.rs
+      line: 11
+    - file: lint-http-rules/src/violations/status.rs
+      line: 1317
+    - file: lint-http/src/proxy/websocket/mod.rs
+      line: 50
   - label: 3xx redirection class
     section: § 15.4
     snippet: The 3xx (Redirection) class of status code indicates that further action needs to be taken by the user agent in order to fulfill the request.
@@ -10834,6 +10850,12 @@ sources:
       line: 229
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 85
+  - label: lint-http-rules/src/helpers/status.rs (4)
+    section: § 6.2
+    snippet: A server SHOULD send a response version equal to the highest version to which the server is conformant that has a major version less than or equal to the one received in the request.
+    cited_by:
+    - file: lint-http-rules/src/helpers/status.rs
+      line: 73
   - label: lint-http-rules/src/helpers/stored_response.rs
     section: § 8.8
     snippet: In a successful response to a state-changing request, validator fields describe the new representation that has replaced the prior selected representation as a result of processing the request.
@@ -12271,40 +12293,18 @@ sources:
     - file: lint-http-rules/src/violations/status.rs
       line: 493
   - label: status_101_switching_protocols
-    section: § 15.2
-    snippet: Since HTTP/1.0 did not define any 1xx status codes, a server MUST NOT send a 1xx response to an HTTP/1.0 client.
-    cited_by:
-    - file: lint-http-rules/src/rules/status_101_switching_protocols.rs
-      line: 194
-    - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
-      line: 200
-    - file: lint-http-rules/src/rules/status_1xx_vs_request_version.rs
-      line: 11
-    - file: lint-http-rules/src/rules/status_1xx_vs_request_version.rs
-      line: 172
-    - file: lint-http-rules/src/violations/status.rs
-      line: 1317
-    - file: lint-http/src/proxy/websocket/mod.rs
-      line: 50
-  - label: status_101_switching_protocols (2)
     section: § 7.8
     snippet: Although protocol names are registered with a preferred case, recipients SHOULD use case-insensitive comparison when matching each protocol-name to supported protocols.
     cited_by:
     - file: lint-http-rules/src/rules/status_101_switching_protocols.rs
-      line: 251
+      line: 257
   - label: status_103_early_hints_before_final
     section: § 15.2
     snippet: The 1xx (Informational) class of status code indicates an interim response for communicating connection status or request progress prior to completing the requested action and sending a final response.
     cited_by:
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
-      line: 215
+      line: 222
   - label: status_1xx_vs_request_version
-    section: § 6.2
-    snippet: A server SHOULD send a response version equal to the highest version to which the server is conformant that has a major version less than or equal to the one received in the request.
-    cited_by:
-    - file: lint-http-rules/src/rules/status_1xx_vs_request_version.rs
-      line: 188
-  - label: status_1xx_vs_request_version (2)
     section: § 7.8
     snippet: A server that receives an Upgrade header field in an HTTP/1.0 request MUST ignore that Upgrade field.
     cited_by:
@@ -14844,7 +14844,7 @@ sources:
     snippet: HTTP/2 does not support the 101 (Switching Protocols) informational status code
     cited_by:
     - file: lint-http-rules/src/rules/status_101_switching_protocols.rs
-      line: 211
+      line: 217
   - label: the TE exception
     section: § 8.2.2
     snippet: The only exception to this is the TE header field, which MAY be present in an HTTP/2 request; when it is, it MUST NOT contain any value other than "trailers".

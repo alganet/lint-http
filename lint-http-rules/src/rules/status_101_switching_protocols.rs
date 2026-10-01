@@ -58,7 +58,7 @@ impl RuleMeta for Status101SwitchingProtocols {
     }
 
     fn description(&self) -> &'static str {
-        "Validates that `101 Switching Protocols` responses follow correct HTTP upgrade semantics. The rule checks:\n\n- The client must have requested the upgrade via the `Upgrade` header; unsolicited 101 responses are a protocol violation.\n- The 101 itself must name what it switched to: RFC 9110 \u{a7} 15.2.2 requires an `Upgrade` header field in the response, and the requirement holds whatever the request said.\n- The protocol chosen in the response `Upgrade` header must match one offered by the client.\n- 101 must not be sent over HTTP/2 or HTTP/3, where the Upgrade mechanism is not supported. **An HTTP/1.0 request is declined rather than reported.** RFC 9110 \u{a7}7.8 binds what a server does with an `Upgrade` *field* — which is why this rule's entry is `status_101_unsolicited` and claims no keyword — while RFC 9110 \u{a7}15.2 prohibits the response itself: \"a server MUST NOT send a 1xx response to an HTTP/1.0 client\". `status_1xx_vs_request_version` makes that stronger finding, over every member of the class, so an HTTP/1.0 exchange draws one finding rather than two with one repair between them. The `Upgrade` obligations below are declined for the same exchange, since they presuppose a version that has the mechanism.\n- After a successful 101 exchange, no further HTTP messages should appear on the same connection — the connection has been handed off to the upgraded protocol.\n\n**The client's obligation and the server's are reported separately.** They are written for different senders and neither is a measurement the other needs, so a 101 that answers a request carrying no `Upgrade` *and* names no protocol of its own draws both findings rather than the first one alone."
+        "Validates that `101 Switching Protocols` responses follow correct HTTP upgrade semantics. The rule checks:\n\n- The client must have requested the upgrade via the `Upgrade` header; unsolicited 101 responses are a protocol violation.\n- The 101 itself must name what it switched to: RFC 9110 \u{a7} 15.2.2 requires an `Upgrade` header field in the response, and the requirement holds whatever the request said.\n- The protocol chosen in the response `Upgrade` header must match one offered by the client.\n- 101 must not be sent over HTTP/2 or HTTP/3, where the Upgrade mechanism is not supported. **An HTTP/1.0 request is declined rather than reported.** RFC 9110 \u{a7}7.8 binds what a server does with an `Upgrade` *field* — which is why this rule's entry is `status_101_unsolicited` and claims no keyword — while RFC 9110 \u{a7}15.2 prohibits the response itself: \"a server MUST NOT send a 1xx response to an HTTP/1.0 client\". `status_1xx_vs_request_version` makes that stronger finding, over every member of the class, so an HTTP/1.0 exchange draws one finding rather than two with one repair between them. The `Upgrade` obligations below are declined for the same exchange, since they presuppose a version that has the mechanism. The decline is exactly what that rule reports: a `101` recorded off an HTTP/2 or HTTP/3 leg answered a request of that version, that rule does not report it, and it is reported here under that version.\n- After a successful 101 exchange, no further HTTP messages should appear on the same connection — the connection has been handed off to the upgraded protocol.\n\n**The client's obligation and the server's are reported separately.** They are written for different senders and neither is a measurement the other needs, so a 101 that answers a request carrying no `Upgrade` *and* names no protocol of its own draws both findings rather than the first one alone."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -191,10 +191,16 @@ impl Rule for Status101SwitchingProtocols {
                 // a request for not offering a protocol on a version whose
                 // server is required to ignore the field it would have offered
                 // it in.
+                //
+                // The decline asks the other rule's own question, not the
+                // request's version alone: a `101` recorded off an HTTP/2 or
+                // HTTP/3 leg answered a request of that version, the other rule
+                // does not report it, and the version arms below do.
                 // cite(RFC 9110 § 15.2): "Since HTTP/1.0 did not define any 1xx status codes, a server MUST NOT send a 1xx response to an HTTP/1.0 client."
-                if matches!(
-                    crate::http_version::parse(&tx.request.version),
-                    Ok(crate::http_version::HttpVersion { major: 1, minor: 0 })
+                if crate::helpers::status::is_1xx_to_http_1_0_client(
+                    resp.status,
+                    &tx.request.version,
+                    &resp.version,
                 ) {
                     return Vec::new();
                 }
@@ -694,6 +700,11 @@ mod tests {
     #[case("HTTP/3.0", "HTTP/1.1", None)]
     #[case("HTTP/1.1", "HTTP/2.0", Some("HTTP/2"))]
     #[case("HTTP/1.1", "HTTP/3.0", Some("HTTP/3"))]
+    // An HTTP/1.0 client's request is declined for § 15.2's rule only where
+    // that rule reports: off another leg, the version arm is this rule's.
+    #[case("HTTP/1.0", "HTTP/1.1", None)]
+    #[case("HTTP/1.0", "HTTP/2.0", Some("HTTP/2"))]
+    #[case("HTTP/1.0", "HTTP/3.0", Some("HTTP/3"))]
     fn a_101_is_judged_by_the_connection_it_came_over(
         #[case] request: &str,
         #[case] response: &str,
