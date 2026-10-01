@@ -31,10 +31,8 @@ impl PreparedEngine {
         let mut history_by_connection: Option<ProtocolEventHistory> = None;
 
         for prepared in &self.enabled_protocol {
-            let history = history_by_connection.get_or_insert_with(|| {
-                let entries = event_store.get_history_for_connection(event.connection_id);
-                ProtocolEventHistory::new(entries)
-            });
+            let history = history_by_connection
+                .get_or_insert_with(|| event_store.history_for_connection(event.connection_id));
 
             let ctx = crate::rules::RuleContext::new(&prepared.resolved)
                 .with_violations(prepared.rule, &prepared.violations);

@@ -273,9 +273,17 @@ pub struct QuicTransportParameters {
 /// ordered **newest first**.  Mirrors
 /// [`TransactionHistory`](crate::transaction_history::TransactionHistory) for
 /// the protocol event pipeline.
+///
+/// **The window is bounded, and it says so.** The store keeps a fixed number
+/// of events per connection and sweeps events past its TTL, so an event's
+/// absence from these entries is evidence it never happened only when nothing
+/// was dropped. A rule that reports on what it did *not* find asks
+/// [`reaches_start`](Self::reaches_start) first; one that reports on what it
+/// found needs nothing, since an eviction can only make it silent.
 #[derive(Debug, Clone)]
 pub struct ProtocolEventHistory {
     entries: Vec<ProtocolEvent>,
+    truncated: bool,
 }
 
 impl ProtocolEventHistory {
@@ -283,6 +291,16 @@ impl ProtocolEventHistory {
     pub fn empty() -> Self {
         Self {
             entries: Vec::new(),
+            truncated: false,
+        }
+    }
+
+    /// Create a history from a pre-sorted (newest-first) list from which the
+    /// store has dropped earlier events of the same connection.
+    pub fn truncated(entries: Vec<ProtocolEvent>) -> Self {
+        Self {
+            truncated: true,
+            ..Self::new(entries)
         }
     }
 
@@ -299,7 +317,16 @@ impl ProtocolEventHistory {
                 }
             }
         }
-        Self { entries }
+        Self {
+            entries,
+            truncated: false,
+        }
+    }
+
+    /// Whether these entries reach back to the connection's first event, so
+    /// that an event missing from them was never recorded at all.
+    pub fn reaches_start(&self) -> bool {
+        !self.truncated
     }
 
     /// Most recent previous event, if any.
