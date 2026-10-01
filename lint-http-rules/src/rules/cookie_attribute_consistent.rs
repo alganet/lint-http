@@ -18,8 +18,8 @@ use crate::violations::cookie::{
 };
 use crate::violations::domain::{DOMAIN_NAME_WHITESPACE_OR_CONTROL_FORBIDDEN, RFC_1035_2_3_1};
 use crate::violations::http_date::{
-    HTTP_DATE_DAY_NAME_CONFLICTING, HTTP_DATE_EMPTY, HTTP_DATE_MALFORMED, HTTP_DATE_OBSOLETE,
-    RFC_5322_3_3, RFC_9110_5_6_7,
+    HTTP_DATE_DAY_NAME_CONFLICTING, HTTP_DATE_EMPTY, HTTP_DATE_MALFORMED, RFC_5322_3_3,
+    RFC_9110_5_6_7,
 };
 use crate::violations::token::{
     token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN, TOKEN_EMPTY,
@@ -57,7 +57,6 @@ pub struct CookieAttributeConsistent;
 static DECLARED: &[&ViolationDef] = &[
     &HTTP_DATE_MALFORMED,
     &HTTP_DATE_EMPTY,
-    &HTTP_DATE_OBSOLETE,
     &HTTP_DATE_DAY_NAME_CONFLICTING,
     &COOKIE_PAIR_MISSING,
     &COOKIE_PAIR_EQUALS_MISSING,
@@ -461,8 +460,7 @@ impl CookieAttributeConsistent {
             // the recipient's question by construction — it accepts all three
             // formats, because a recipient MUST — so the two spellings § 5.6.7
             // retired passed through it as conforming and this field said
-            // nothing about them while every other dated field in the tree drew
-            // `http_date_obsolete`.
+            // nothing about them, though § 4.1.1 asks for neither.
             //
             // The recipient's question is still asked, and it is the second one:
             // § 5.2.1 sends a user agent to § 5.1.1 for this attribute, and that
@@ -471,12 +469,23 @@ impl CookieAttributeConsistent {
             // id whose sentence is that the field names no instant — was untrue
             // while every user agent on the wire expired the cookie exactly when
             // the server meant, and `cookie_expires_malformed` is that narrower
-            // half. It is reached from the one defect that leaves the value
-            // deriving from no format at all; the other three derive from one,
-            // so § 5.1.1 is not what is wrong with them.
+            // half. It is reached from the two defects that leave the value
+            // something other than an `rfc1123-date` that § 5.1.1 still reads:
+            // no format at all, and an obsolete one. The other two derive from
+            // `rfc1123-date` or name nothing, so § 5.1.1 is not what is wrong
+            // with them.
+            //
+            // The obsolete spellings are not § 5.6.7's MUST here. That sentence
+            // binds "timestamps defined as HTTP-date", and `expires-av` is
+            // defined as `sane-cookie-date`: what its sender is asked for is
+            // § 4.1.1's SHOULD NOT, the sentence every other value in the
+            // readable half departs from. Reported as `http_date_obsolete`,
+            // `Sunday, 06-Nov-94 08:49:37 GMT` drew `error` where
+            // `Sun, 06-Nov-1994 08:49:37 GMT`, which derives from no format,
+            // drew `info`.
             //
             // cite(RFC 6265 § 4.1.1): "expires-av        = "Expires=" sane-cookie-date"
-            // cite(RFC 9110 § 5.6.7): "When a sender generates a field that contains one or more timestamps defined as HTTP-date, the sender MUST generate those timestamps in the IMF-fixdate format."
+            // cite(RFC 6265 § 4.1.1): "Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:"
             let Err(defect) = crate::http_date::check_imf_fixdate(value) else {
                 // One IMF-fixdate is not an `rfc1123-date`: the leap second.
                 // § 5.6.7's `time-of-day` runs to `23:59:60` and RFC 2616's
@@ -508,18 +517,31 @@ impl CookieAttributeConsistent {
                     &HTTP_DATE_EMPTY,
                     about("Set-Cookie attribute 'Expires' is written with no timestamp on it"),
                 ),
-                // RFC 850 or asctime. § 5.1.1 reads both and so does every user
-                // agent, which is exactly what this entry says: the recipient is
-                // obliged and the sender is refused. The same verdict
-                // `expires_date_syntax` reaches on the sibling field, from the
-                // same subject.
-                crate::http_date::HttpDateDefect::ObsoleteFormat => ctx.report_with(
-                    &HTTP_DATE_OBSOLETE,
-                    about(&format!(
-                        "Set-Cookie attribute 'Expires' is written in an obsolete date format; a \
-                         recipient must read it, and a sender must generate IMF-fixdate: '{value}'"
-                    )),
-                ),
+                // RFC 850 or asctime. § 5.1.1 reads both, so this is the
+                // readable half — unless the value carries the leap second
+                // `obs-date` admits and step 5 refuses, which leaves the cookie
+                // for the session exactly as the IMF-fixdate one above does.
+                crate::http_date::HttpDateDefect::ObsoleteFormat => {
+                    if crate::helpers::cookie::cookie_date_is_readable(value) {
+                        ctx.report_with(
+                            &COOKIE_EXPIRES_MALFORMED,
+                            about(&format!(
+                                "Set-Cookie attribute 'Expires' is written in an obsolete \
+                                 HTTP-date format, not the rfc1123-date § 4.1.1 asks for, \
+                                 though § 5.1.1 reads it: '{value}'"
+                            )),
+                        )
+                    } else {
+                        ctx.report_with(
+                            &HTTP_DATE_MALFORMED,
+                            about(&format!(
+                                "Set-Cookie attribute 'Expires' is an obsolete HTTP-date that \
+                                 § 5.1.1 refuses, so a user agent ignores the attribute and \
+                                 keeps the cookie for the session: '{value}'"
+                            )),
+                        )
+                    }
+                }
                 // The one value here that *does* derive from `rfc1123-date`, so
                 // `cookie_expires_malformed` would be false of it: what § 4.1.1
                 // gets is the form it asked for, and what RFC 5322 § 3.3 refuses
@@ -1198,17 +1220,26 @@ mod tests {
     #[rstest]
     // rfc1123-date, so no finding at all.
     #[case("SID=1; Expires=Wed, 21 Oct 2015 07:28:00 GMT", None)]
-    // `obs-date`, RFC 850's spelling. It parses, every user agent reads it and
-    // § 5.6.7 refuses a sender both of the formats that do — the answer
-    // `expires_date_syntax` reaches on the sibling field, from the same subject.
-    // This row asserted `None` for as long as the reading was a recipient's.
+    // `obs-date`, RFC 850's spelling. Every user agent reads it, and § 4.1.1
+    // asked for `rfc1123-date`: the readable half. Not `http_date_obsolete`,
+    // whose MUST binds a timestamp defined as HTTP-date, which `expires-av` is
+    // not. This row asserted `None` for as long as the reading was a
+    // recipient's, and that entry after it.
     #[case(
         "SID=1; Expires=Monday, 30-Aug-27 01:13:44 GMT",
-        Some("http_date_obsolete")
+        Some("cookie_expires_malformed")
     )]
     // `obs-date`'s other half: asctime, whose zone is implicit and whose day of
     // the month is space-padded.
-    #[case("SID=1; Expires=Sun Nov  6 08:49:37 1994", Some("http_date_obsolete"))]
+    #[case(
+        "SID=1; Expires=Sun Nov  6 08:49:37 1994",
+        Some("cookie_expires_malformed")
+    )]
+    // An `obs-date` with the leap second § 5.6.7 admits and § 5.1.1 refuses.
+    #[case(
+        "SID=1; Expires=Saturday, 31-Dec-16 23:59:60 GMT",
+        Some("http_date_malformed")
+    )]
     // The one value here that *is* an rfc1123-date: § 4.1.1 got the form it asked
     // for, and the sixth of November 1994 was a Sunday. `cookie_expires_malformed`
     // would say the form is wrong, which is the false half.
