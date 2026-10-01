@@ -671,8 +671,42 @@ pub fn parse_cookie_header(s: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Every cookie name and value a `Set-Cookie` in `history` handed out, as a
-/// user agent stores them.
+/// The cookie-name and cookie-value a user agent stores for one `Set-Cookie`
+/// line, or `None` for a line it ignores.
+///
+/// **A pair with no `=` is a cookie with no name.** RFC 6265 § 5.2 ignored
+/// such a line; RFC 6265bis § 5.6 keeps it, with the whole pair as its value,
+/// and so do browsers, so `Set-Cookie: abc` stores a cookie and `Cookie: abc`
+/// is what comes back.
+/// [`set_cookie_pair`] stays the grammar's reader, for which the missing `=`
+/// is the finding. Two nameless values § 5.7 refuses to store are refused here:
+/// an empty one, and one spelled as a cookie name prefix, which a nameless
+/// cookie would otherwise smuggle past the prefix's requirements.
+// cite(draft-ietf-httpbis-rfc6265bis § 5.6): "If the name-value-pair string lacks a %x3D ("=") character, then the name string is empty, and the value string is the value of name-value-pair."
+// cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If cookie-name is empty and cookie-value is empty, abort this algorithm and ignore the cookie entirely."
+// cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the cookie-name is empty and either of the following conditions are true, abort this algorithm and ignore the cookie entirely:"
+pub fn stored_pair(line: &str) -> Option<(&str, &str)> {
+    let pair = split_set_cookie(line).0;
+    let (name, value) = match pair.split_once('=') {
+        Some((name, value)) => (
+            crate::helpers::headers::trim_ows(name),
+            crate::helpers::headers::trim_ows(value),
+        ),
+        None => ("", pair),
+    };
+    let prefixed = |prefix: &str| {
+        value
+            .get(..prefix.len())
+            .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
+    };
+    if name.is_empty() && (value.is_empty() || prefixed("__Secure-") || prefixed("__Host-")) {
+        return None;
+    }
+    Some((name, value))
+}
+
+/// Every `cookie-pair` a user agent may send back for the `Set-Cookie` lines
+/// in `history`, as it writes them.
 ///
 /// **A `Cookie` pair carrying these octets is an echo, and an echo is not the
 /// client's construction.** § 5.4 builds the field by outputting "the
@@ -681,21 +715,25 @@ pub fn parse_cookie_header(s: &str) -> Vec<(String, String)> {
 /// from every conforming user agent. The defect is reported on the
 /// `Set-Cookie` that carried it; a request-side reading asks this first.
 ///
-/// Split the way § 5.2 stores the pair — at the first `=`, each side stripped
-/// of surrounding whitespace — because that is what the user agent sends
-/// back. A line with no `=` is ignored entirely there, so it hands out nothing.
+/// Stored the way [`stored_pair`] reads a line. **A nameless cookie comes back
+/// in either of two spellings**: RFC 6265bis § 5.8.3 writes the value alone,
+/// so `Set-Cookie: abc` is answered by `Cookie: abc`, and RFC 6265 § 5.4's
+/// algorithm writes the `=` in front of it. The draft's own reason for
+/// forbidding the cookie is that user agents do not agree, and whichever one
+/// arrives is the consequence of the server's nameless cookie.
+// cite(draft-ietf-httpbis-rfc6265bis § 4.1.1): "Per the grammar above, servers MUST NOT produce nameless cookies (i.e.: an empty cookie-name) as such cookies may be unpredictably serialized by UAs when sent back to the server."
+// cite(draft-ietf-httpbis-rfc6265bis § 5.8.3): "If the cookies' name is not empty, output the cookie's name followed by the %x3D ("=") character."
 // cite(RFC 6265 § 5.4): "Output the cookie's name, the %x3D ("=") character, and the cookie's value."
-// cite(RFC 6265 § 5.2): "If the name-value-pair string lacks a %x3D ("=") character, ignore the set-cookie-string entirely."
-pub fn pairs_handed(
-    history: &crate::transaction_history::TransactionHistory,
-) -> Vec<(String, String)> {
+pub fn pairs_handed(history: &crate::transaction_history::TransactionHistory) -> Vec<String> {
     history
         .responses()
         .flat_map(|(_, resp)| {
             crate::helpers::headers::field_lines_as_written(&resp.headers, "set-cookie")
         })
-        .filter_map(|line| {
-            set_cookie_pair(&line).map(|(name, value)| (name.to_string(), value.to_string()))
+        .flat_map(|line| match stored_pair(&line) {
+            None => Vec::new(),
+            Some(("", value)) => vec![value.to_string(), format!("={value}")],
+            Some((name, value)) => vec![format!("{name}={value}")],
         })
         .collect()
 }
