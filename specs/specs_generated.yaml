@@ -5910,25 +5910,25 @@ sources:
     snippet: A case-insensitive flag indicating that the previous request from the client was rejected because the nonce value was stale.
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_nonce_handling.rs
-      line: 348
+      line: 311
   - label: digest_auth_nonce_handling (2)
     section: § 3.3
     snippet: A string of data, specified by the server, that SHOULD be returned by the client unchanged in the Authorization header field of subsequent requests
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_nonce_handling.rs
-      line: 284
+      line: 249
   - label: digest_auth_nonce_handling (3)
     section: § 3.3
     snippet: The nonce is opaque to the client.
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_nonce_handling.rs
-      line: 234
+      line: 190
   - label: digest_auth_nonce_handling (4)
     section: § 3.4
     snippet: if the same nc value is seen twice, then the request is a replay.
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_nonce_handling.rs
-      line: 337
+      line: 300
   - label: digest_auth_valid
     section: § 3.4
     snippet: 'For historical reasons, a sender MUST NOT generate the quoted string syntax for the following parameters: algorithm, qop, and nc.'
@@ -5998,7 +5998,25 @@ sources:
     snippet: The values of the opaque and algorithm fields must be those supplied in the WWW-Authenticate response header field for the entity being requested.
     cited_by:
     - file: lint-http-rules/src/violations/digest_credentials.rs
-      line: 208
+      line: 209
+  - label: lint-http-rules/src/helpers/answered_challenge.rs
+    section: § 3.3
+    snippet: If this is not present, it is assumed to be "MD5".
+    cited_by:
+    - file: lint-http-rules/src/helpers/answered_challenge.rs
+      line: 58
+  - label: lint-http-rules/src/helpers/answered_challenge.rs (2)
+    section: § 3.6
+    snippet: The authentication session lasts until the client receives another WWW-Authenticate challenge from any server in the protection space.
+    cited_by:
+    - file: lint-http-rules/src/helpers/answered_challenge.rs
+      line: 35
+  - label: lint-http-rules/src/helpers/answered_challenge.rs (3)
+    section: § 3.7
+    snippet: When the client receives the first challenge, it SHOULD use the first challenge it supports, unless a local policy dictates otherwise.
+    cited_by:
+    - file: lint-http-rules/src/helpers/answered_challenge.rs
+      line: 36
   - label: lint-http-rules/src/helpers/auth.rs
     section: § 3.5
     snippet: For historical reasons, the nc value MUST be exactly 8 hexadecimal digits.
@@ -6006,7 +6024,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1511
     - file: lint-http-rules/src/violations/digest_credentials.rs
-      line: 237
+      line: 238
 - label: RFC 7617
   url: https://www.rfc-editor.org/rfc/rfc7617.html
   fragments:
@@ -9310,6 +9328,12 @@ sources:
       line: 271
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
       line: 262
+  - label: lint-http-rules/src/helpers/answered_challenge.rs
+    section: § 11.5
+    snippet: Note that a response can have multiple challenges with the same auth-scheme but with different realms.
+    cited_by:
+    - file: lint-http-rules/src/helpers/answered_challenge.rs
+      line: 34
   - label: lint-http-rules/src/helpers/auth.rs
     section: § 11.1
     snippet: It uses a case-insensitive token to identify the authentication scheme

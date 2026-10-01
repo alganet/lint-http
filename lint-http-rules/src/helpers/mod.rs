@@ -86,6 +86,7 @@
 
 pub mod accept_ranges;
 pub mod access_token;
+pub mod answered_challenge;
 pub mod auth;
 pub mod authority;
 pub mod cache_control;

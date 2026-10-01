@@ -41,7 +41,7 @@ static DECLARED: &[&ViolationDef] = &[
 ///
 /// * Authorization header using a nonce for which no previous challenge was
 ///   seen.
-/// * Client sends a different `opaque` value than the most recent challenge.
+/// * Client sends a different `opaque` value than the challenge it answers.
 /// * `nc` value already sent with the same nonce.
 /// * When a challenge includes `stale=true` and the client switches to a new
 ///   nonce, the first request must reset `nc` to `00000001`.
@@ -49,65 +49,16 @@ static DECLARED: &[&ViolationDef] = &[
 /// Implementing this rule requires history spanning an entire origin (not just
 /// the same resource) because nonces are shared across a protection space.  The
 /// engine therefore queries transactions `ByOrigin` for this rule.
-/// Scan history (newest-first) for the most recent Digest challenge of one
-/// exchange and return its `(nonce, opaque, stale)` parameters. Extracted from
-/// `check_transaction` so the dispatcher stays within the complexity budget.
 ///
-/// The exchange is a parameter and not a constant because § 11 defines two of
-/// them: a nonce an origin issued in a `401` is not one a proxy issued in a
-/// `407`, so a search that took either would answer a `Proxy-Authorization`
-/// with a challenge it never received.
-fn find_last_digest_challenge(
-    history: &crate::transaction_history::TransactionHistory,
-    exchange: &crate::helpers::auth::AuthExchange,
-) -> (Option<String>, Option<String>, Option<String>) {
-    let mut nonce: Option<String> = None;
-    let mut opaque: Option<String> = None;
-    let mut stale: Option<String> = None;
-
-    for prev in history.iter() {
-        let Some(resp) = &prev.response else { continue };
-        if resp.status != exchange.status {
-            continue;
-        }
-        // As written, one `char` per octet. A line `to_str` refused used to be
-        // skipped, and a challenge line may hold an octet above %x7F legally --
-        // `obs-text` in a quoted-string -- so `Basic realm="caf<%xE9>", Digest
-        // realm="x", nonce="abc"` hid its Digest challenge and the credentials
-        // answering it were reported as having none.
-        for hv2 in resp.headers.get_all(exchange.challenge.key).iter() {
-            let val2 = crate::helpers::headers::field_line_as_written(hv2);
-            let (challs, _) = crate::helpers::auth::split_and_group_challenges(&val2);
-            for chall in challs {
-                let (scheme2, rest2) = crate::helpers::auth::split_scheme_and_tail(&chall);
-                if !scheme2.eq_ignore_ascii_case("digest") {
-                    continue;
-                }
-                let rest2 = rest2.unwrap_or("");
-                let (map2, _) = crate::helpers::auth::parse_auth_params(rest2);
-                if nonce.is_none() {
-                    if let Some(n) = map2.get("nonce") {
-                        nonce = Some(n.trim_matches('"').to_string());
-                    }
-                    if let Some(o) = map2.get("opaque") {
-                        opaque = Some(o.trim_matches('"').to_string());
-                    }
-                    if let Some(st) = map2.get("stale") {
-                        stale = Some(st.trim_matches('"').to_string());
-                    }
-                }
-            }
-        }
-        if nonce.is_some() {
-            break; // we only need the most recent challenge
-        }
-    }
-
-    (nonce, opaque, stale)
-}
-
+/// The challenge each credential is compared with is the one it answers
+/// ([`digest_challenge_answered`](crate::helpers::answered_challenge::digest_challenge_answered)):
+/// the newest for its realm, and within that the one for its algorithm. The
+/// newest challenge of the origin was compared before, whatever its realm, and
+/// its first Digest challenge whatever its algorithm, so an MD5 answer to
+/// § 3.7's second challenge returned "the wrong opaque" and a wrong opaque
+/// matching the first went unseen.
 /// Every nonce-count (`nc`) already sent with `nonce` across history.
-/// Extracted alongside [`find_last_digest_challenge`] to keep the dispatcher flat.
+/// Extracted to keep the dispatcher flat.
 ///
 /// The counts and not their maximum, because a count lower than one seen is
 /// not a replay: a client numbering requests on two connections sends 1 and 2,
@@ -179,6 +130,11 @@ impl RuleMeta for DigestAuthNonceHandling {
                 compliance: Compliance::Compliant,
                 label: Some("– basic progression"),
                 snippet: "> GET /resource HTTP/1.1\n> Host: example.com\n\n< 401 Unauthorized HTTP/1.1\n< WWW-Authenticate: Digest realm=\"r\", nonce=\"n1\", opaque=\"o\"\n\n> GET /resource HTTP/1.1\n> Host: example.com\n> Authorization: Digest username=\"u\", realm=\"r\", nonce=\"n1\", nc=00000001, uri=\"/resource\", response=\"...\", opaque=\"o\"\n\n< 200 OK HTTP/1.1\n\n> GET /other HTTP/1.1\n> Host: example.com\n> Authorization: Digest username=\"u\", realm=\"r\", nonce=\"n1\", nc=00000002, uri=\"/other\", response=\"...\", opaque=\"o\"",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("– answering the second of two challenges, and a challenge for another realm"),
+                snippet: "< 401 Unauthorized HTTP/1.1\n< WWW-Authenticate: Digest realm=\"r\", algorithm=SHA-256, nonce=\"s\", opaque=\"os\"\n< WWW-Authenticate: Digest realm=\"r\", algorithm=MD5, nonce=\"m\", opaque=\"om\"\n\n> GET /resource HTTP/1.1\n> Host: example.com\n> Authorization: Digest username=\"u\", realm=\"r\", algorithm=MD5, nonce=\"m\", nc=00000001, uri=\"/resource\", response=\"...\", opaque=\"om\"\n\n< 401 Unauthorized HTTP/1.1\n< WWW-Authenticate: Digest realm=\"admin\", nonce=\"a\", opaque=\"oa\"\n\n> GET /other HTTP/1.1\n> Host: example.com\n> Authorization: Digest username=\"u\", realm=\"r\", algorithm=MD5, nonce=\"m\", nc=00000002, uri=\"/other\", response=\"...\", opaque=\"om\"",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -264,16 +220,25 @@ impl Rule for DigestAuthNonceHandling {
                     .map(|v| v.trim_matches('"').to_string());
                 let nc_str = params.get("nc").map(|v| v.as_str());
 
-                // find the most recent Digest challenge in history
-                let (last_challenge_nonce, last_challenge_opaque, last_challenge_stale) =
-                    find_last_digest_challenge(history, exchange);
+                let answered = crate::helpers::answered_challenge::digest_challenge_answered(
+                    history, exchange, &params,
+                );
+                let last_challenge_nonce = answered.as_ref().map(|c| &c.nonce);
+                let last_challenge_opaque = answered.as_ref().and_then(|c| c.opaque.as_ref());
+                let last_challenge_stale = answered.as_ref().and_then(|c| c.stale.clone());
 
-                // 1. nonce must have been offered in a challenge
-                if nonce.is_some() && last_challenge_nonce.is_none() {
+                // 1. nonce must have been offered in a challenge for this realm
+                if nonce.is_some() && answered.is_none() {
+                    let realm = params
+                        .get("realm")
+                        .map(|r| r.trim_matches('"'))
+                        .filter(|r| !r.is_empty())
+                        .map(|r| format!(" for realm \"{r}\""))
+                        .unwrap_or_default();
                     return Some(ctx.report_with(
                         &DIGEST_CREDENTIALS_CHALLENGE_MISSING,
                         format!(
-                            "Digest {shown} used without a prior Digest {} challenge",
+                            "Digest {shown} used without a prior Digest {} challenge{realm}",
                             exchange.challenge.shown
                         ),
                     ));
@@ -282,33 +247,31 @@ impl Rule for DigestAuthNonceHandling {
                 // 2. opaque must be echoed unchanged from the challenge (omitting it when
                 //    the challenge supplied one is a mismatch too).
                 // cite(RFC 7616 § 3.3): "A string of data, specified by the server, that SHOULD be returned by the client unchanged in the Authorization header field of subsequent requests"
-                if let (Some(ref o), Some(ref expected)) =
-                    (opaque.as_ref(), last_challenge_opaque.as_ref())
-                {
+                if let (Some(o), Some(expected)) = (opaque.as_ref(), last_challenge_opaque) {
                     if o != expected {
                         return Some(ctx.report_with(
                             &DIGEST_CREDENTIALS_OPAQUE_CONFLICTING,
-                            format!("Digest {shown} opaque does not match most recent challenge"),
+                            format!("Digest {shown} returns opaque \"{o}\" where the challenge it answers supplied \"{expected}\""),
                         ));
                     }
                 } else if opaque.is_none() && last_challenge_opaque.is_some() {
                     // Challenge included opaque, but client omitted it
                     return Some(ctx.report_with(
                         &DIGEST_CREDENTIALS_OPAQUE_CONFLICTING,
-                        format!("Digest {shown} missing opaque from most recent challenge"),
+                        format!(
+                            "Digest {shown} omits the opaque the challenge it answers supplied"
+                        ),
                     ));
                 }
 
-                // 3. nonce must correspond to the most recent challenge value.
+                // 3. nonce must correspond to the newest challenge for its realm.
                 // `stale=true` does **not** relax this requirement; it only affects
                 // the expected nonce-count reset behaviour which is checked later.
-                if let (Some(ref n), Some(ref expected)) =
-                    (nonce.as_ref(), last_challenge_nonce.as_ref())
-                {
+                if let (Some(n), Some(expected)) = (nonce.as_ref(), last_challenge_nonce) {
                     if n != expected {
                         return Some(ctx.report_with(
                             &DIGEST_CREDENTIALS_CHALLENGE_MISSING,
-                            format!("Digest {shown} nonce differs from most recent challenge"),
+                            format!("Digest {shown} nonce \"{n}\" is not the \"{expected}\" of the newest challenge for its realm"),
                         ));
                     }
                 }
@@ -342,7 +305,7 @@ impl Rule for DigestAuthNonceHandling {
                         ));
                     }
 
-                    // When the most recent challenge is stale, the client keeps the (new)
+                    // When the challenge answered is stale, the client keeps the (new)
                     // nonce but restarts the count, so the first request must carry nc=1.
                     // stale is a case-insensitive flag, hence the eq_ignore_ascii_case.
                     // cite(RFC 7616 § 3.3): "A case-insensitive flag indicating that the previous request from the client was rejected because the nonce value was stale."
@@ -668,7 +631,10 @@ mod tests {
             ]),
         );
         assert!(v.is_some());
-        assert!(v.unwrap().message.contains("opaque does not match"));
+        assert!(v
+            .unwrap()
+            .message
+            .contains("where the challenge it answers supplied"));
     }
 
     #[test]
@@ -687,7 +653,7 @@ mod tests {
             ]),
         );
         assert!(v.is_some());
-        assert!(v.unwrap().message.contains("missing opaque"));
+        assert!(v.unwrap().message.contains("omits the opaque"));
     }
 
     #[test]
@@ -851,7 +817,10 @@ mod tests {
             ]),
         );
         assert!(v.is_some());
-        assert!(v.unwrap().message.contains("nonce differs"));
+        assert!(v
+            .unwrap()
+            .message
+            .contains("of the newest challenge for its realm"));
     }
 
     #[test]
@@ -871,7 +840,7 @@ mod tests {
             ]),
         );
         assert!(v.is_some());
-        assert!(v.unwrap().message.contains("missing opaque"));
+        assert!(v.unwrap().message.contains("omits the opaque"));
     }
 
     #[test]
@@ -895,7 +864,7 @@ mod tests {
         assert!(v
             .unwrap()
             .message
-            .contains("nonce differs from most recent challenge"));
+            .contains("of the newest challenge for its realm"));
     }
 
     #[test]
@@ -933,6 +902,90 @@ mod tests {
         );
         assert!(v.is_some());
         assert!(v.unwrap().message.contains("Invalid nc"));
+    }
+
+    /// The challenge compared is the one the credential answers. RFC 7616
+    /// § 3.7 has a server offer one challenge per algorithm, most preferred
+    /// first, and RFC 9110 § 11.5 lets an origin challenge for several realms;
+    /// the newest challenge's first Digest member was compared whatever its
+    /// realm or algorithm, so an MD5 answer to the second challenge, and a
+    /// credential for a realm another challenge followed, drew
+    /// `digest_credentials_opaque_conflicting` -- and an MD5 answer carrying
+    /// the first challenge's opaque drew nothing.
+    #[rstest::rstest]
+    #[case::second_algorithm(
+        &["Digest realm=\"r\", algorithm=SHA-256, nonce=\"s\", opaque=\"os\"",
+          "Digest realm=\"r\", algorithm=MD5, nonce=\"m\", opaque=\"om\""],
+        "realm=\"r\", algorithm=MD5, nonce=\"m\", opaque=\"om\"",
+        None
+    )]
+    #[case::second_algorithm_first_opaque(
+        &["Digest realm=\"r\", algorithm=SHA-256, nonce=\"s\", opaque=\"os\"",
+          "Digest realm=\"r\", algorithm=MD5, nonce=\"m\", opaque=\"om\""],
+        "realm=\"r\", algorithm=MD5, nonce=\"m\", opaque=\"os\"",
+        Some("digest_credentials_opaque_conflicting")
+    )]
+    #[case::two_realms_in_one_line(
+        &["Digest realm=\"a\", nonce=\"na\", opaque=\"oa\", Digest realm=\"b\", nonce=\"nb\", opaque=\"ob\""],
+        "realm=\"b\", nonce=\"nb\", opaque=\"ob\"",
+        None
+    )]
+    #[case::realm_never_challenged(
+        &["Digest realm=\"a\", nonce=\"na\""],
+        "realm=\"z\", nonce=\"na\"",
+        Some("digest_credentials_challenge_missing")
+    )]
+    fn the_challenge_answered(
+        #[case] lines: &[&str],
+        #[case] credential: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let pairs: Vec<(&str, &str)> = lines.iter().map(|l| ("www-authenticate", *l)).collect();
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
+            crate::test_helpers::make_test_transaction_with_response(401, &pairs),
+        ]);
+        let found = crate::test_helpers::run_rule(
+            &DigestAuthNonceHandling,
+            &tx_req_with_auth(&format!(
+                "Digest username=\"u\", uri=\"/\", response=\"d\", nc=00000001, {credential}"
+            )),
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "digest_auth_nonce_handling",
+            ]),
+        );
+        assert_eq!(found.map(|v| v.violation).as_deref(), expected);
+    }
+
+    /// RFC 7616 § 3.6: a session lasts until a challenge "from any server in
+    /// the protection space". A newer challenge for another realm is not one.
+    #[test]
+    fn a_challenge_for_another_realm_ends_no_session() {
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[
+            "digest_auth_nonce_handling",
+        ]);
+        let mut run = vec![
+            tx_resp_with_challenge("Digest realm=\"a\", nonce=\"na\", opaque=\"oa\""),
+            tx_resp_with_challenge("Digest realm=\"b\", nonce=\"nb\", opaque=\"ob\""),
+        ];
+        run.reverse();
+        let history = crate::transaction_history::TransactionHistory::from_transactions(run);
+        let judge = |credential: &str| {
+            crate::test_helpers::run_rule(
+                &DigestAuthNonceHandling,
+                &tx_req_with_auth(&format!(
+                    "Digest username=\"u\", uri=\"/\", response=\"d\", nc=00000001, {credential}"
+                )),
+                &history,
+                &cfg,
+            )
+            .map(|v| v.violation)
+        };
+        assert_eq!(judge("realm=\"a\", nonce=\"na\", opaque=\"oa\""), None);
+        assert_eq!(
+            judge("realm=\"a\", nonce=\"na\", opaque=\"ob\""),
+            Some("digest_credentials_opaque_conflicting".to_string())
+        );
     }
 
     /// A quoted count breaks § 3.4's quoting MUST, which is
@@ -990,7 +1043,11 @@ mod tests {
         );
         assert!(v.is_some());
         let msg = v.unwrap().message;
-        assert!(msg.contains("nonce differs"), "got message: {}", msg);
+        assert!(
+            msg.contains("of the newest challenge for its realm"),
+            "got message: {}",
+            msg
+        );
     }
 
     #[test]

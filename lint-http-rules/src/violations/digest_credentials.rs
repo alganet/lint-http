@@ -155,8 +155,9 @@ defects! {
     }
 
     /// A credential naming a `nonce` no challenge in this exchange offered:
-    /// no `Digest` challenge observed at all, or one whose `nonce` was a
-    /// different string.
+    /// no `Digest` challenge observed for its realm, or one whose `nonce` was a
+    /// different string. A challenge for another realm is another protection
+    /// space (RFC 9110 § 11.5) and accounts for nothing either way.
     ///
     /// **The same shape as
     /// [`conditional_validator_missing`](crate::violations::conditional::CONDITIONAL_VALIDATOR_MISSING),
