@@ -174,7 +174,7 @@ impl RuleMeta for PreferenceAppliedHeaderValid {
     }
 
     fn description(&self) -> &'static str {
-        "Check the `Preference-Applied` response header against its RFC 7240 §3 grammar — `Preference-Applied = 1#applied-pref`, `applied-pref = token [ BWS \"=\" BWS word ]` — and against the request that produced it: the field's members are the preferences the server honored, so a member the request's `Prefer` header never asked for, or one reported with a different value than was asked for, is the message contradicting itself.\n\nThe field's lines are joined before they are split, because a client may spread `Prefer` over several lines and RFC 7240 §2 says several lines are one value; the value is read as octets, because a `word` may be a `quoted-string` and `qdtext` admits `obs-text`. Comparisons follow §2: preference names are matched case-insensitively, values case-sensitively, and a value's quoting is not part of it — `foo=\"bar\"` and `foo=bar` name the same value, and `foo=\"\"` and `foo` both mean no value at all.\n\nWhat it does not decide: whether a value is one the preference's own definition allows (RFC 7240 §4 gives `return` and `handling` closed value sets; `prefer_header_valid` is the rule holding the request those come from), and whether the `Prefer` the capture holds is the one the responding server saw — an intermediary between this observation point and the origin may add preferences of its own, so the comparison is against this exchange as observed. When the request's `Prefer` value cannot be split into members — its quoting never closes, or a member does not parse — both comparisons stand down rather than report as unrequested what is merely unreadable; the grammar checks on the response are unaffected."
+        "Check the `Preference-Applied` response header against its RFC 7240 §3 grammar — `Preference-Applied = 1#applied-pref`, `applied-pref = token [ BWS \"=\" BWS word ]` — and against the request that produced it: the field's members are the preferences the server honored, so a member the request's `Prefer` header never asked for, or one reported with a different value than was asked for, is the message contradicting itself. The value is compared only for the four preferences RFC 7240 defines: §5.1 leaves a registered preference's values to its registration, and OData's `maxpagesize`, for one, is a cap whose applied value \"may differ from the value requested by the client\".\n\nThe field's lines are joined before they are split, because a client may spread `Prefer` over several lines and RFC 7240 §2 says several lines are one value; the value is read as octets, because a `word` may be a `quoted-string` and `qdtext` admits `obs-text`. Comparisons follow §2: preference names are matched case-insensitively, values case-sensitively, and a value's quoting is not part of it — `foo=\"bar\"` and `foo=bar` name the same value, and `foo=\"\"` and `foo` both mean no value at all.\n\nWhat it does not decide: whether a value is one the preference's own definition allows (RFC 7240 §4 gives `return` and `handling` closed value sets; `prefer_header_valid` is the rule holding the request those come from), and whether the `Prefer` the capture holds is the one the responding server saw — an intermediary between this observation point and the origin may add preferences of its own, so the comparison is against this exchange as observed. When the request's `Prefer` value cannot be split into members — its quoting never closes, or a member does not parse — both comparisons stand down rather than report as unrequested what is merely unreadable; the grammar checks on the response are unaffected."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -419,7 +419,22 @@ impl Rule for PreferenceAppliedHeaderValid {
                 // the same preference honored — the same sentence that makes the
                 // comparison case-sensitive says it holds "regardless of whether
                 // token or quoted-string values are used".
-                if let (Some(applied_value), Some(requested_value)) = (&value, requested) {
+                //
+                // **And only for a preference RFC 7240 defines.** § 5.1 leaves a
+                // registered preference's values to its registration, and a
+                // registration may let the applied value differ from the one asked
+                // for: OData's `maxpagesize` is a cap the service applies, and its
+                // document says the applied value "may differ from the value
+                // requested by the client". What a value of `odata.maxpagesize`
+                // means is not readable here, so a different one is not a
+                // contradiction this rule can see.
+                // cite(RFC 7240 § 4): "The following subsections define an initial set of preferences."
+                // cite(RFC 7240 § 5.1): "Value: (An enumeration or description of possible values for the"
+                let defined_here =
+                    ["return", "respond-async", "wait", "handling"].contains(&name.as_str());
+                if let (true, Some(applied_value), Some(requested_value)) =
+                    (defined_here, &value, requested)
+                {
                     if applied_value != requested_value {
                         out.push(ctx.report_with(&PREFERENCE_APPLIED_CONFLICTING, format!(
                             "Preference-Applied reports '{}' applied with value '{}', where the request asked for '{}'",
@@ -449,6 +464,34 @@ mod tests {
     /// Build a transaction from raw `Prefer` and `Preference-Applied` field
     /// lines, so a test can write more than one of either and can write octets
     /// no `&str` API would carry.
+    /// § 5.1 leaves a registered preference's values to its registration, and
+    /// OData's say the applied value may differ from the one asked for. Only
+    /// RFC 7240's own four are held to the value requested.
+    #[rstest]
+    #[case(b"odata.maxpagesize=5000", b"odata.maxpagesize=100", false)]
+    #[case(
+        b"odata.include-annotations=\"*\"",
+        b"odata.include-annotations=\"Display.*\"",
+        false
+    )]
+    #[case(b"return=minimal", b"return=representation", true)]
+    #[case(b"wait=10", b"wait=100", true)]
+    #[case(b"handling=strict", b"handling=lenient", true)]
+    fn only_a_preference_rfc_7240_defines_is_held_to_its_value(
+        #[case] prefer: &[u8],
+        #[case] applied: &[u8],
+        #[case] reported: bool,
+    ) {
+        let found = check_all(&tx_with(&[prefer], &[applied]));
+        assert_eq!(
+            found
+                .iter()
+                .any(|v| v.violation == "preference_applied_conflicting"),
+            reported,
+            "{found:?}"
+        );
+    }
+
     fn tx_with(prefer: &[&[u8]], applied: &[&[u8]]) -> crate::http_transaction::HttpTransaction {
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
         let mut req = hyper::HeaderMap::new();
@@ -665,7 +708,7 @@ mod tests {
     /// derived data and gets its own test.
     #[test]
     fn a_value_reaching_a_finding_is_escaped_into_it() {
-        let v = check(&tx_with(&[b"foo=bar"], &[b"foo=\"a\tb\""])).expect("finding");
+        let v = check(&tx_with(&[b"return=minimal"], &[b"return=\"a\tb\""])).expect("finding");
         assert!(
             v.message.contains("a\\tb") && !v.message.contains('\t'),
             "{}",

@@ -5609,6 +5609,8 @@ sources:
       line: 30
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
       line: 80
+    - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
+      line: 432
   - label: prefer_header_valid
     section: § 2
     snippet: '*( OWS ";" [ OWS parameter ] )'
@@ -5701,6 +5703,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
       line: 79
+    - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
+      line: 431
     - file: lint-http-rules/src/violations/prefer.rs
       line: 100
   - label: prefer_header_valid (14)
