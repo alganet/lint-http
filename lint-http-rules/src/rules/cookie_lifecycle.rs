@@ -186,7 +186,7 @@ impl RuleMeta for CookieLifecycle {
     }
 
     fn description(&self) -> &'static str {
-        "Cookies sent by servers via the `Set-Cookie` header establish state that a client is expected to retain and present on subsequent requests. This rule reconstructs a simplistic cookie store for a given origin and verifies that outgoing requests are consistent with that store.  It flags three broad classes of client misbehaviour:\n\n* Sending cookies after they have clearly expired or been removed.\n* Continuing to send an old value after a newer cookie with the same name/domain/path has been observed.\n* Transmitting a cookie marked `Secure` over an insecure (HTTP) transport.  The rule only flags this if the actual name/value pair sent corresponds to a known secure cookie, which avoids false positives when a non‑secure cookie with the same name is used.  A request to the user agent's own machine — `localhost`, a name under it, or a loopback address — is not one: RFC 6265 §5.4 leaves a secure protocol \"as defined by the user agent\", and RFC 6265bis §5.8.3 says user agents count a connection secure \"if the host is trusted\", naming \"localhost\".\n\nThe check relies solely on the captured traffic for a given client+origin; if a cookie appears in a request but the linter has never seen it set in the past, the rule assumes it pre‑dates the capture and does not complain."
+        "Cookies sent by servers via the `Set-Cookie` header establish state that a client is expected to retain and present on subsequent requests. This rule reconstructs a simplistic cookie store for a given origin and verifies that outgoing requests are consistent with that store.  It flags three broad classes of client misbehaviour:\n\n* Sending cookies after they have clearly expired or been removed.\n* Continuing to send an old value after a newer cookie with the same name/domain/path has been observed. Two cookies of one name at two paths, or at a host and its parent domain, are both sent (RFC 6265 §5.4), so a value either of them holds is not an old one.\n* Transmitting a cookie marked `Secure` over an insecure (HTTP) transport.  The rule only flags this if the actual name/value pair sent corresponds to a known secure cookie, which avoids false positives when a non‑secure cookie with the same name is used.  A request to the user agent's own machine — `localhost`, a name under it, or a loopback address — is not one: RFC 6265 §5.4 leaves a secure protocol \"as defined by the user agent\", and RFC 6265bis §5.8.3 says user agents count a connection secure \"if the host is trusted\", naming \"localhost\".\n\nThe check relies solely on the captured traffic for a given client+origin; if a cookie appears in a request but the linter has never seen it set in the past, the rule assumes it pre‑dates the capture and does not complain."
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -215,6 +215,11 @@ impl RuleMeta for CookieLifecycle {
                 compliance: Compliance::Compliant,
                 label: Some("— different non-secure cookie over HTTP"),
                 snippet: "> GET http://example.com/ HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: id=secure; Secure; Path=/\n\n> GET http://example.com/foo HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: id=plain; Path=/foo\n\n> GET http://example.com/foo HTTP/1.1\n> Host: example.com\n> Cookie: id=plain           # only the non-secure value is sent over HTTP",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("— one name at two paths, both sent"),
+                snippet: "> GET /shop/ HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: id=cart; Path=/shop\n\n> GET / HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: id=site; Path=/\n\n> GET /shop/item HTTP/1.1\n> Host: example.com\n> Cookie: id=cart; id=site   # two cookies, longer path first; neither is stale",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -289,28 +294,38 @@ impl Rule for CookieLifecycle {
                 continue;
             }
 
-            // The Cookie header carries no domain or path, so which stored
-            // cookie a bare `name=value` pair *is* has to be decided: §5.4's
-            // cookie-string ordering lists the most specific first, and that
-            // ordering is borrowed here to pick the authoritative value —
-            // longest path, then longest domain.
+            // Every stored cookie of this name the request applies to. § 5.4
+            // puts each of them on the line, so two cookies of one name -- at
+            // two paths, or at a host and its parent domain -- are both sent,
+            // and a value either holds is one the exchange set. Compared with
+            // the most specific alone, the second of the two was reported as a
+            // stale value of the first. The order § 5.4 lists them in is the
+            // order a finding names the stored values in.
+            // cite(RFC 6265 § 5.4): "Let cookie-list be the set of cookies from the cookie store that meets all of the following requirements:"
             // cite(RFC 6265 § 5.4): "Cookies with longer paths are listed before cookies with shorter paths."
-            let applicable = live
+            let mut applicable: Vec<_> = live
                 .iter()
                 .filter(|c| request.applies(c) && c.name == name)
-                // `min_by_key` on the reversed key keeps the *first* of
-                // equally specific candidates, which is the order the store
-                // was built in.
-                .min_by_key(|c| std::cmp::Reverse((c.path.len(), c.domain.len())));
+                .collect();
 
-            if let Some(applicable) = applicable {
-                if applicable.value != value {
+            if !applicable.is_empty() {
+                if applicable.iter().all(|c| c.value != value) {
+                    // A stable sort, so equally specific cookies keep the
+                    // order the store was built in.
+                    applicable.sort_by_key(|c| std::cmp::Reverse((c.path.len(), c.domain.len())));
+                    let stored = applicable
+                        .iter()
+                        .map(|c| format!("'{}'", c.value))
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    let what = if applicable.len() == 1 {
+                        format!("does not match stored value {stored}")
+                    } else {
+                        format!("matches none of the stored values {stored}")
+                    };
                     out.push(ctx.report_with(
                         &COOKIE_VALUE_CONFLICTING,
-                        format!(
-                            "Cookie '{}' value '{}' does not match stored value '{}', likely stale",
-                            name, value, applicable.value
-                        ),
+                        format!("Cookie '{name}' value '{value}' {what}, likely stale"),
                     ));
                 }
                 continue;
@@ -572,6 +587,73 @@ mod tests {
         );
         assert!(v.is_some());
         assert!(v.unwrap().message.contains("value"));
+    }
+
+    /// **Two cookies of one name are both sent.** § 5.4 puts every stored
+    /// cookie whose domain and path match on the line, so a name stored at two
+    /// paths, or at a host and at its parent domain, comes back twice. Each
+    /// value is one the exchange set; compared with the most specific cookie
+    /// alone, the other was reported as its stale value. A value neither
+    /// holds is still reported, naming both, most specific first.
+    #[rstest::rstest]
+    #[case::two_paths(
+        ("http://example.com/x/a", "a=1; Path=/x"),
+        ("http://example.com/b", "a=2; Path=/"),
+        "http://example.com/x/c",
+        "a=1; a=2",
+        None
+    )]
+    #[case::the_shorter_path_alone(
+        ("http://example.com/x/a", "a=1; Path=/x"),
+        ("http://example.com/b", "a=2; Path=/"),
+        "http://example.com/x/c",
+        "a=2",
+        None
+    )]
+    #[case::a_host_and_its_parent_domain(
+        ("http://www.example.com/a", "a=1; Domain=example.com; Path=/"),
+        ("http://www.example.com/b", "a=2; Path=/"),
+        "http://www.example.com/c",
+        "a=1; a=2",
+        None
+    )]
+    #[case::a_value_neither_holds(
+        ("http://example.com/x/a", "a=1; Path=/x"),
+        ("http://example.com/b", "a=2; Path=/"),
+        "http://example.com/x/c",
+        "a=1; a=3",
+        Some("Cookie 'a' value '3' matches none of the stored values '1', '2', likely stale")
+    )]
+    fn every_cookie_of_a_name_is_sent(
+        #[case] first: (&str, &str),
+        #[case] second: (&str, &str),
+        #[case] uri: &str,
+        #[case] cookie: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let ts = Utc::now();
+        let set1 = make_resp_tx(first.0, Some(first.1), Some(ts));
+        let set2 = make_resp_tx(
+            second.0,
+            Some(second.1),
+            Some(ts + chrono::Duration::seconds(1)),
+        );
+        let mut tx = make_tx_with_req(uri, Some(cookie));
+        tx.timestamp = ts + chrono::Duration::seconds(10);
+        let history =
+            crate::transaction_history::TransactionHistory::from_transactions(vec![set2, set1]);
+        let found = crate::test_helpers::run_rule_all(
+            &CookieLifecycle,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_lifecycle"]),
+        );
+        let messages: Vec<&str> = found.iter().map(|v| v.message.as_str()).collect();
+        assert_eq!(
+            messages,
+            expected.into_iter().collect::<Vec<_>>(),
+            "{cookie} at {uri}"
+        );
     }
 
     #[test]

@@ -1674,7 +1674,7 @@ sources:
     - file: lint-http-rules/src/rules/cookie_same_site_enforced.rs
       line: 212
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 853
+      line: 855
   - label: cookie_same_site_enforced (2)
     section: § 4.1.2.7
     snippet: If the "SameSite" attribute's value is something other than these three known keywords, the attribute's value will be subject to a default enforcement mode that is equivalent to "Lax".
@@ -3804,6 +3804,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/cookie_domain_matching.rs
       line: 164
+    - file: lint-http-rules/src/rules/cookie_lifecycle.rs
+      line: 304
   - label: cookie_domain_valid
     section: § 5.2
     snippet: Consume the characters of the unparsed-attributes up to, but not including, the first %x3B (";") character.
@@ -3831,7 +3833,7 @@ sources:
     snippet: cookie-string = cookie-pair *( ";" SP cookie-pair )
     cited_by:
     - file: lint-http-rules/src/rules/cookie_lifecycle.rs
-      line: 279
+      line: 284
     - file: lint-http-rules/src/rules/cookie_pair_valid.rs
       line: 153
   - label: cookie_lifecycle (3)
@@ -3839,7 +3841,7 @@ sources:
     snippet: The user agent MUST evict all expired cookies from the cookie store if, at any time, an expired cookie exists in the cookie store.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_lifecycle.rs
-      line: 323
+      line: 338
     - file: lint-http-rules/src/violations/cookie.rs
       line: 795
   - label: cookie_lifecycle (4)
@@ -3847,7 +3849,7 @@ sources:
     snippet: Cookies with longer paths are listed before cookies with shorter paths.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_lifecycle.rs
-      line: 297
+      line: 305
   - label: cookie_lifecycle (5)
     section: § 5.4
     snippet: 'The user agent MUST use an algorithm equivalent to the following algorithm to compute the "cookie-string" from a cookie store and a request-uri:'

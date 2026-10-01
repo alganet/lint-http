@@ -803,8 +803,8 @@ defects! {
         strength: Strength::Unstated,
     }
 
-    /// A cookie whose value differs from the one the most specific applicable
-    /// `Set-Cookie` established.
+    /// A cookie whose value is none of the ones the applicable `Set-Cookie`
+    /// fields established.
     ///
     /// **Uncited, and it is the third entry of this shape in the catalogue.**
     /// Nothing requires a user agent to send back the value a server set — a
@@ -817,10 +817,12 @@ defects! {
     /// what it reports is a state this exchange cannot account for, and a
     /// reference on it would dress a stateful guess as a requirement.
     ///
-    /// **The "most specific" is § 5.4's ordering borrowed for a different
-    /// job**: that section lists longer paths first so a server reads the most
-    /// specific cookie first, and the same order picks which stored value a
-    /// duplicate name should be compared against.
+    /// **Every applicable cookie of the name is compared, not the most specific
+    /// one.** § 5.4 sends each stored cookie whose domain and path match, so a
+    /// name stored at two paths, or at a host and its parent domain, is on the
+    /// line twice with two values, and both are values the exchange set. The
+    /// section's order, longer paths first, is only the order the finding
+    /// names the stored values in.
     ///
     /// `info`.
     COOKIE_VALUE_CONFLICTING = {
