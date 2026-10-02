@@ -4293,7 +4293,7 @@ sources:
     snippet: When the user agent generates an HTTP request, the user agent MUST NOT attach more than one Cookie header field.
     cited_by:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 192
+      line: 225
   - label: trace_method_echo
     section: § 4.2.1
     snippet: The user agent sends stored cookies to the origin server in the Cookie header.
@@ -4559,12 +4559,16 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/websocket.rs
       line: 181
+    - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
+      line: 74
   - label: Sec-WebSocket-Version
     section: § 4.3
     snippet: Sec-WebSocket-Version-Client = version
     cited_by:
     - file: lint-http-rules/src/helpers/websocket.rs
       line: 46
+    - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
+      line: 75
   - label: version
     section: § 4.3
     snippet: version = DIGIT | (NZDIGIT DIGIT) | ("1" DIGIT DIGIT) | ("2" DIGIT DIGIT) ; Limited to 0-255 range, with no leading zeros
@@ -4715,6 +4719,8 @@ sources:
       line: 165
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
       line: 78
+    - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
+      line: 76
   - label: sec_websocket_headers_consistent (9)
     section: § 4.3
     snippet: This section is using ABNF syntax/rules from Section 2.1 of [RFC2616], including the "implied *LWS rule".
@@ -4775,6 +4781,24 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
       line: 229
+  - label: singleton_fields_not_repeated
+    section: § 11.3.1
+    snippet: The |Sec-WebSocket-Key| header field MUST NOT appear more than once in an HTTP request.
+    cited_by:
+    - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
+      line: 77
+  - label: singleton_fields_not_repeated (2)
+    section: § 11.3.3
+    snippet: The |Sec-WebSocket-Accept| header MUST NOT appear more than once in an HTTP response.
+    cited_by:
+    - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
+      line: 78
+  - label: singleton_fields_not_repeated (3)
+    section: § 11.3.5
+    snippet: However, the |Sec-WebSocket-Version| header field MUST NOT appear more than once in an HTTP request.
+    cited_by:
+    - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
+      line: 79
   - label: websocket_frame
     section: § 5.1
     snippet: A server MUST NOT mask any frames that it sends to the client.
@@ -9309,7 +9333,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_no_fragment.rs
       line: 199
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 173
+      line: 205
   - label: lint-http-core/src/http_version.rs (3)
     section: § 2.5
     snippet: The first digit (major version) indicates the messaging syntax, whereas the second digit (minor version) indicates the highest minor version within that major version to which the sender is conformant (able to understand for future communication).
@@ -10357,7 +10381,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_fetch_user_value_valid.rs
       line: 124
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 468
+      line: 504
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
       line: 280
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
@@ -10407,7 +10431,7 @@ sources:
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
       line: 287
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 470
+      line: 506
   - label: lint-http-rules/src/helpers/headers.rs (7)
     section: § 5.5
     snippet: This is true for both list-based and singleton fields, since a singleton field might be erroneously sent with multiple members and detecting such errors improves interoperability.
@@ -10415,7 +10439,7 @@ sources:
     - file: lint-http-rules/src/helpers/headers.rs
       line: 507
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 471
+      line: 507
   - label: lint-http-rules/src/helpers/headers.rs (8)
     section: § 5.5
     snippet: field-content  = field-vchar [ 1*( SP / HTAB / field-vchar ) field-vchar ]
@@ -12453,7 +12477,7 @@ sources:
     snippet: 'such as an ABNF rule of #(values) defined in Section 5.6.1'
     cited_by:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 469
+      line: 505
   - label: singleton_fields_not_repeated (4)
     section: § 6.6.1
     snippet: The "Date" header field represents the date and time at which the message was originated, having the same semantics as the Origination Date Field (orig-date) defined in Section 3.6.1 of [RFC5322].
@@ -15086,13 +15110,13 @@ sources:
     snippet: This header field contains multiple values, but does not use a COMMA (",") as a separator, thereby preventing cookie-pairs from being sent on multiple field lines (see Section 5.2 of [HTTP]).
     cited_by:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 150
+      line: 178
   - label: singleton_fields_not_repeated (2)
     section: § 8.2.3
     snippet: To allow for better compression efficiency, the Cookie header field MAY be split into separate header fields, each with one or more cookie-pairs.
     cited_by:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 151
+      line: 179
   - label: status
     section: § 8.6
     snippet: HTTP/2 does not support the 101 (Switching Protocols) informational status code (Section 15.2.2 of [HTTP]).
@@ -15473,7 +15497,7 @@ sources:
     snippet: To allow for better compression efficiency, the Cookie header field ([COOKIES]) MAY be split into separate field lines, each with one or more cookie-pairs, before compression.
     cited_by:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 152
+      line: 180
   - label: status_426_upgrade_valid
     section: § 4.5
     snippet: HTTP/3 does not support the HTTP Upgrade mechanism (Section 7.8 of [HTTP]) or the 101 (Switching Protocols) informational status code (Section 15.2.2 of [HTTP]).
