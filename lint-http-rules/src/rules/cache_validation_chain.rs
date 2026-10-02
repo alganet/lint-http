@@ -134,7 +134,7 @@ impl Rule for CacheValidationChain {
                 crate::helpers::headers::field_lines_as_written(&req.headers, "if-none-match");
             if inm_lines
                 .iter()
-                .flat_map(|line| crate::helpers::list::split_commas_respecting_quotes(line))
+                .flat_map(|line| crate::helpers::list::entity_tag_members(line))
                 .any(|member| member == "*")
             {
                 return None;
@@ -580,14 +580,20 @@ mod tests {
         assert!(v.is_some());
     }
 
-    #[test]
-    fn inm_with_multiple_tokens_matches() {
+    /// The stored tag is the second member, so the list names it. In the last
+    /// two the first tag ends in a backslash, which `etagc` admits and an
+    /// opaque-tag does not escape: read with quoted-string's escape, the two
+    /// tags were one member and the chain was reported broken.
+    #[rstest::rstest]
+    #[case("\"x\", \"a\"")]
+    #[case("\"x\\\", \"a\"")]
+    #[case("W/\"x\\\",\"a\"")]
+    fn inm_with_multiple_tokens_matches(#[case] inm: &str) {
         let rule = CacheValidationChain;
         let prev = make_prev(200, &[("etag", "\"a\"")]);
         let mut tx = crate::test_helpers::make_test_transaction();
-        // first token wrong, second token correct
         tx.request.headers =
-            crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"x\", \"a\"")]);
+            crate::test_helpers::make_headers_from_pairs(&[("if-none-match", inm)]);
         let v = crate::test_helpers::run_rule(
             &rule,
             &tx,

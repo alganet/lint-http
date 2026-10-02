@@ -8648,12 +8648,6 @@ sources:
     cited_by:
     - file: lint-http-rules/src/violations/etag.rs
       line: 162
-  - label: opaque-tag
-    section: § 8.8.3
-    snippet: opaque-tag = DQUOTE *etagc DQUOTE
-    cited_by:
-    - file: lint-http-rules/src/violations/etag.rs
-      line: 80
   - label: etag (2)
     section: § 8.8.3.3
     snippet: Content codings are a property of the representation data, so a strong entity tag for a content-encoded representation has to be distinct from the entity tag of an unencoded representation to prevent potential conflicts during cache updates and range requests.
@@ -9021,9 +9015,9 @@ sources:
     - file: lint-http-rules/src/helpers/list.rs
       line: 200
     - file: lint-http-rules/src/helpers/list.rs
-      line: 229
+      line: 263
     - file: lint-http-rules/src/helpers/list.rs
-      line: 253
+      line: 287
     - file: lint-http-rules/src/helpers/parameter.rs
       line: 86
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
@@ -9529,7 +9523,7 @@ sources:
     - file: lint-http-rules/src/helpers/list.rs
       line: 199
     - file: lint-http-rules/src/helpers/list.rs
-      line: 228
+      line: 262
     - file: lint-http-rules/src/rules/accept_encoding_parameter_valid.rs
       line: 257
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
@@ -9589,7 +9583,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 1045
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
-      line: 245
+      line: 247
     - file: lint-http-rules/src/rules/connection_header_tokens_valid.rs
       line: 93
     - file: lint-http-rules/src/rules/content_encoding_and_type_consistent.rs
@@ -10343,7 +10337,7 @@ sources:
     snippet: quoted-pair    = "\" ( HTAB / SP / VCHAR / obs-text )
     cited_by:
     - file: lint-http-rules/src/helpers/list.rs
-      line: 316
+      line: 350
     - file: lint-http-rules/src/helpers/quoted_string.rs
       line: 47
     - file: lint-http-rules/src/helpers/quoted_string.rs
@@ -10363,7 +10357,7 @@ sources:
     - file: lint-http-rules/src/helpers/list.rs
       line: 201
     - file: lint-http-rules/src/helpers/list.rs
-      line: 252
+      line: 286
     - file: lint-http-rules/src/helpers/quoted_string.rs
       line: 46
     - file: lint-http-rules/src/helpers/quoted_string.rs
@@ -10382,6 +10376,30 @@ sources:
       line: 158
     - file: lint-http-rules/src/violations/quoted_string.rs
       line: 44
+  - label: lint-http-rules/src/helpers/list.rs (5)
+    section: § 8.8.3
+    snippet: etagc      = %x21 / %x23-7E / obs-text ; VCHAR except double quotes, plus obs-text
+    cited_by:
+    - file: lint-http-rules/src/helpers/list.rs
+      line: 224
+    - file: lint-http-rules/src/helpers/validator.rs
+      line: 215
+    - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
+      line: 242
+    - file: lint-http-rules/src/rules/no_store_enforced.rs
+      line: 188
+    - file: lint-http-rules/src/rules/private_cache_visibility.rs
+      line: 191
+    - file: lint-http-rules/src/violations/etag.rs
+      line: 100
+  - label: opaque-tag
+    section: § 8.8.3
+    snippet: opaque-tag = DQUOTE *etagc DQUOTE
+    cited_by:
+    - file: lint-http-rules/src/helpers/list.rs
+      line: 223
+    - file: lint-http-rules/src/violations/etag.rs
+      line: 80
   - label: lint-http-rules/src/helpers/mailbox.rs
     section: § 10.1.2
     snippet: mailbox = <mailbox, see [RFC5322], Section 3.4>
@@ -11059,20 +11077,6 @@ sources:
     - file: lint-http-rules/src/helpers/validator.rs
       line: 172
   - label: lint-http-rules/src/helpers/validator.rs (3)
-    section: § 8.8.3
-    snippet: etagc      = %x21 / %x23-7E / obs-text ; VCHAR except double quotes, plus obs-text
-    cited_by:
-    - file: lint-http-rules/src/helpers/validator.rs
-      line: 215
-    - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
-      line: 240
-    - file: lint-http-rules/src/rules/no_store_enforced.rs
-      line: 188
-    - file: lint-http-rules/src/rules/private_cache_visibility.rs
-      line: 191
-    - file: lint-http-rules/src/violations/etag.rs
-      line: 100
-  - label: lint-http-rules/src/helpers/validator.rs (4)
     section: § 8.8.3.2
     snippet: two entity tags are equivalent if both are not weak and their opaque-tags match character-by-character.
     cited_by:
@@ -11086,7 +11090,7 @@ sources:
       line: 125
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 634
-  - label: lint-http-rules/src/helpers/validator.rs (5)
+  - label: lint-http-rules/src/helpers/validator.rs (4)
     section: § 8.8.3.2
     snippet: two entity tags are equivalent if their opaque-tags match character-by-character, regardless of either or both being tagged as "weak".
     cited_by:

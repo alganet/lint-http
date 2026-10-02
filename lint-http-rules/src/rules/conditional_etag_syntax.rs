@@ -235,10 +235,12 @@ impl ConditionalEtagSyntax {
         // The walk is quote-aware, and that is a fix rather than a preference:
         // `etagc` admits the comma, so `"a,b"` is **one** entity-tag, and the
         // naive `split(',')` this used to call cut it into `"a` and `b"` and
-        // reported a conforming tag as two malformed ones.
+        // reported a conforming tag as two malformed ones. It is also not
+        // `quoted-string`'s walk: `etagc` admits the backslash, so `"a\"` is one
+        // whole tag and the walk ends it at its DQUOTE (`entity_tag_members`).
         //
         // cite(RFC 9110 § 8.8.3): "etagc      = %x21 / %x23-7E / obs-text ; VCHAR except double quotes, plus obs-text"
-        for member in crate::helpers::list::list_members_as_written(value) {
+        for member in crate::helpers::list::entity_tag_members(value) {
             // That walk keeps the empty members the old one dropped, and they
             // are a defect rather than noise -- named here so the finding is
             // about the list and not about a quoted-string that is not there.
@@ -482,6 +484,14 @@ mod tests {
     // `etagc` admits the comma, so this is one tag; the naive `split(',')` cut it
     // into two members and reported a conforming value.
     #[case(&[&b"\"a,b\""[..]], None)]
+    // `etagc` admits the backslash and an opaque-tag has no escape, so the
+    // DQUOTE after it closes the tag. Read with quoted-string's escape, both
+    // values were one member holding a DQUOTE.
+    #[case(&[&b"\"a\\\", \"b\""[..]], None)]
+    #[case(&[&b"\"a\\\""[..], &b"\"b\""[..]], None)]
+    // The other direction: the walk still ends each tag where it closes, so a
+    // malformed member after one is named on its own.
+    #[case(&[&b"\"a\\\", b"[..]], Some("invalid member 'b'"))]
     #[case(&[&b"\"abc\", *"[..]], Some("invalid member"))]
     #[case(&[&b"*, \"abc\""[..]], Some("invalid member"))]
     // Two field lines are one value, so neither line is "the whole value".

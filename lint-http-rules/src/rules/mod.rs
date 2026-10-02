@@ -2296,10 +2296,13 @@ enabled = "true"
         // without deciding which — the previous form was an allowlist nobody
         // was obliged to keep current, and `cache_control::members_of` walked
         // the most repeated list on the web without appearing in it.
-        const WALKS: [&str; 14] = [
+        const WALKS: [&str; 15] = [
             "list_members(",
             "sender_list_members(",
             "list_members_as_written(",
+            // The same members for `#entity-tag`, whose opaque-tag has no
+            // escape.
+            "entity_tag_members(",
             "split_commas_respecting_quotes(",
             "split_top_level(",
             "cache_control::members(",

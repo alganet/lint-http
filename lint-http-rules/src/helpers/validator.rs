@@ -16,7 +16,7 @@
 //! [`check_entity_tag`] is the grammar underneath all of it.
 
 use crate::helpers::headers::{field_lines_as_written, trim_ows};
-use crate::helpers::list::split_commas_respecting_quotes;
+use crate::helpers::list::entity_tag_members;
 use hyper::HeaderMap;
 
 /// Weak-compare an `If-None-Match` header value against a known ETag.
@@ -46,7 +46,7 @@ pub fn inm_matches_known(inm: &str, known: &str) -> bool {
     }
 
     let known_norm = normalize(known);
-    for member in split_commas_respecting_quotes(inm) {
+    for member in entity_tag_members(inm) {
         let t = trim_ows(member);
         if t == "*" {
             continue;
