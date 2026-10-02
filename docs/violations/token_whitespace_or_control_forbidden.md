@@ -51,7 +51,6 @@ severity = "error"
 - [cookie_pair_valid](../rules/cookie_pair_valid.md)
 - [cors_request_header_syntax](../rules/cors_request_header_syntax.md)
 - [cors_response_header_syntax](../rules/cors_response_header_syntax.md)
-- [digest_auth_valid](../rules/digest_auth_valid.md)
 - [digest_header_syntax](../rules/digest_header_syntax.md)
 - [expect_header_valid](../rules/expect_header_valid.md)
 - [forwarded_header_valid](../rules/forwarded_header_valid.md)

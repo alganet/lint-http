@@ -41,7 +41,6 @@ severity = "error"
 - [charset_registered](../rules/charset_registered.md)
 - [content_disposition_parameter_valid](../rules/content_disposition_parameter_valid.md)
 - [content_type_valid](../rules/content_type_valid.md)
-- [digest_auth_valid](../rules/digest_auth_valid.md)
 - [expect_header_valid](../rules/expect_header_valid.md)
 - [forwarded_header_valid](../rules/forwarded_header_valid.md)
 - [keep_alive_header_valid](../rules/keep_alive_header_valid.md)

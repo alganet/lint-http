@@ -776,6 +776,22 @@ pub fn validate_scheme_tail(
             return out;
         }
 
+        // **A Digest value is parameters, in either direction.** RFC 7616
+        // writes the challenge and the credential as lists of named parameters
+        // and gives the scheme no `token68` form, so the choice below between
+        // the two alternatives is not a question for it: a bare word is a
+        // parameter written without its `=`, and a word closing on `==` is a
+        // parameter whose value is no `token`. The one-`=` branch below
+        // already decided Digest without a side; this decides every shape of
+        // it the same way, which is what lets the Digest rules leave § 11.2's
+        // grammar to this reading.
+        // cite(RFC 7616 § 3.3): "The value of the header field can include parameters from the following list:"
+        // cite(RFC 7616 § 3.4): "The request can include parameters from the following list:"
+        if scheme.eq_ignore_ascii_case("digest") {
+            out.extend(auth_param_list(rest, scheme, side, members));
+            return out;
+        }
+
         // `token68` closes with `*"="`, and the routing below reads an `=`
         // anywhere in the rest as the mark of an `auth-param`. That sends a
         // padded credential to the parameter parser, which finds the second
@@ -865,7 +881,8 @@ pub fn validate_scheme_tail(
                 // the challenge and § 2.1's `b64token` for the credentials. Only
                 // `Digest` writes `#auth-param` in both directions — RFC 7616
                 // gives it no `token68` form at all — so it is the one name that
-                // decides without a side.
+                // decides without a side, and it is decided above, before any
+                // of these branches.
                 //
                 // Reading the three without the side made an ordinary Basic
                 // credential an `error`: `Authorization: Basic dXNlcjpwYXNzMTI=`
@@ -884,10 +901,9 @@ pub fn validate_scheme_tail(
                     .split('=')
                     .next()
                     .is_some_and(|word| word.ends_with(is_sp_or_htab));
-                let scheme_writes_params = scheme.eq_ignore_ascii_case("digest")
-                    || (side == Side::Challenge
-                        && (scheme.eq_ignore_ascii_case("basic")
-                            || scheme.eq_ignore_ascii_case("bearer")));
+                let scheme_writes_params = side == Side::Challenge
+                    && (scheme.eq_ignore_ascii_case("basic")
+                        || scheme.eq_ignore_ascii_case("bearer"));
                 if !bws_before_equals && !scheme_writes_params {
                     if has_control(rest) {
                         out.push(AuthDefect::Token68ControlCharacter);
@@ -1486,8 +1502,9 @@ pub fn validate_bearer_token(token: &str) -> Result<(), BearerTokenDefect> {
 /// not optional — and no subject holds it, because § 5.6.6's `parameter` is a
 /// different production with `BWS` where this one has none.
 ///
-/// The type exists so the rule reading these can name *which*; it used to
-/// receive one rendered sentence and could only pass it on.
+/// The type exists so a caller can ask *which*: the Digest credential rule
+/// asks whether a parameter was written without its `=`, so as not to call it
+/// missing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AuthParamsDefect<'a> {
     /// A member contributing nothing to the list: a stray or trailing comma.
@@ -1499,20 +1516,6 @@ pub enum AuthParamsDefect<'a> {
     /// A member with no `=` in it at all. Carries the name, because the
     /// finding names the parameter that owes a value.
     ValueMissing(&'a str),
-}
-
-impl AuthParamsDefect<'_> {
-    /// The finding, worded as every caller has always worded it.
-    pub fn message(self) -> String {
-        match self {
-            Self::Empty => "empty auth-param".into(),
-            Self::NameEmpty => "empty auth-param name".into(),
-            Self::NameCharacter(c) => {
-                format!("Invalid character '{}' in auth-param name", c)
-            }
-            Self::ValueMissing(name) => format!("auth-param '{}' missing value", name),
-        }
-    }
 }
 
 /// Parse an auth-param list (e.g., `username="Mufasa", realm="x", nonce=abc`) into a
@@ -1538,10 +1541,13 @@ impl AuthParamsDefect<'_> {
 /// returning it here would collapse a whole challenge's worth of readings into
 /// one id for a value every member of which is well formed.
 ///
-/// **The defects are values and not sentences.** Rendering one is
-/// [`AuthParamsDefect::message`] at the call site. Three of the four are
-/// *nameable* by a caller reporting through the catalogue: the empty member is
-/// the list's, and the two about the name are the `token`'s.
+/// **The defects are values, and no caller reports them.** What a member
+/// fails is § 11.2's `auth-param`, and [`validate_scheme_tail`] reads every
+/// list this is handed -- a Digest challenge or credential -- member by member,
+/// under the ids that production's subject names. The Digest credential rule
+/// reported the first of these as well, under the `token` ids, which put one
+/// defect in a report twice; it now reads them only to know which parameters
+/// were written without a value.
 ///
 /// **A malformed member is set aside, and the rest are still read.** This
 /// returned an `Err` at the first, and four rules call it: one reported the
@@ -1551,9 +1557,8 @@ impl AuthParamsDefect<'_> {
 /// in for a verdict about every other member. The map holds the members that
 /// parse and the defects hold the ones that did not, in the order written.
 ///
-/// The name is measured here rather than left to the caller, which is why
-/// `digest_auth_valid`'s own name check answers nothing: a member whose name is
-/// not a `token` never reaches the map.
+/// The name is measured here rather than left to the caller: a member whose
+/// name is not a `token` never reaches the map.
 // cite(RFC 9110 § 11.2): "auth-param     = token BWS "=" BWS ( token / quoted-string )"
 // cite(RFC 9110 § 5.6.1.1): "In any production that uses the list construct, a sender MUST NOT generate empty list elements."
 pub fn parse_auth_params(
@@ -2172,28 +2177,18 @@ mod tests {
         assert_eq!(r.unwrap_err(), AuthParamsDefect::Empty);
     }
 
-    /// The four verdicts and the sentence each renders as, which is what every
-    /// caller embedded when this returned a `String` — byte for byte, so the
-    /// typing changed no message anywhere.
+    /// The four verdicts, one input each. No caller renders them any more:
+    /// the framework reading reports the members, and the Digest rule asks
+    /// only which parameters were written without their `=`.
     #[test]
-    fn each_auth_param_defect_renders_the_sentence_it_always_did() {
-        for (input, defect, message) in [
-            ("a=b, , c=d", AuthParamsDefect::Empty, "empty auth-param"),
-            ("=abc", AuthParamsDefect::NameEmpty, "empty auth-param name"),
-            (
-                "user@name=abc",
-                AuthParamsDefect::NameCharacter('@'),
-                "Invalid character '@' in auth-param name",
-            ),
-            (
-                "username",
-                AuthParamsDefect::ValueMissing("username"),
-                "auth-param 'username' missing value",
-            ),
+    fn each_auth_param_defect_is_the_one_its_member_earns() {
+        for (input, defect) in [
+            ("a=b, , c=d", AuthParamsDefect::Empty),
+            ("=abc", AuthParamsDefect::NameEmpty),
+            ("user@name=abc", AuthParamsDefect::NameCharacter('@')),
+            ("username", AuthParamsDefect::ValueMissing("username")),
         ] {
-            let got = parsed(input).unwrap_err();
-            assert_eq!(got, defect, "{input}");
-            assert_eq!(got.message(), message, "{input}");
+            assert_eq!(parsed(input).unwrap_err(), defect, "{input}");
         }
     }
 
