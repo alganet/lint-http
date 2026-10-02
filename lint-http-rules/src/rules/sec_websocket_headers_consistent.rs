@@ -14,9 +14,8 @@ use crate::violations::base64::{
     BASE64_QUANTUM_MALFORMED, RFC_4648_3_3, RFC_4648_3_5, RFC_4648_4,
 };
 use crate::violations::http_version::HTTP_VERSION_INVALID;
-use crate::violations::list::{
-    LIST_MEMBER_EMPTY, LIST_MEMBER_MISSING, RFC_9110_5_6_1_1, RFC_9110_5_6_1_2,
-};
+use crate::violations::list::{LIST_MEMBER_MISSING, RFC_9110_5_6_1_2};
+use crate::violations::sec_websocket_extensions::RFC_2616_2_1;
 use crate::violations::sec_websocket_key::{
     RFC_6455_4_1, SEC_WEBSOCKET_KEY_LENGTH_INVALID, SEC_WEBSOCKET_KEY_MISSING,
 };
@@ -48,10 +47,12 @@ pub struct SecWebsocketHeadersConsistent;
 /// declared here beside the encoding's three.
 ///
 /// **The subprotocol list**: `Sec-WebSocket-Protocol-Client = 1#token`, so a
-/// value naming nothing, a stray comma and an octet no `tchar` admits are the
-/// list's and the token's — and the alphabet § 4.1 spells out in words (U+0021
-/// to U+007E less the separators) is `token`, which the ABNF beside it says in
-/// one word. The uniqueness requirement is about the *set* rather than the
+/// value naming nothing and an octet no `tchar` admits are the list's and the
+/// token's — and the alphabet § 4.1 spells out in words (U+0021 to U+007E less
+/// the separators) is `token`, which the ABNF beside it says in one word. A
+/// stray comma is neither: the `#` is RFC 2616's, which allows null elements,
+/// so [`list`](crate::violations::list)'s empty-member MUST NOT is a sentence
+/// this field's grammar does not carry. The uniqueness requirement is about the *set* rather than the
 /// members and § 5.6.1.1 writes nothing about it, so it is the
 /// [`sec_websocket_protocol`](crate::violations::sec_websocket_protocol)
 /// subject's — the field's own entry beside the productions it is spelled in.
@@ -84,7 +85,6 @@ static DECLARED: &[&ViolationDef] = &[
     &SEC_WEBSOCKET_PROTOCOL_DUPLICATED,
     &UPGRADE_CONNECTION_OPTION_MISSING,
     &LIST_MEMBER_MISSING,
-    &LIST_MEMBER_EMPTY,
     &TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
     &TOKEN_CHARACTER_FORBIDDEN,
 ];
@@ -237,11 +237,15 @@ impl SecWebsocketHeadersConsistent {
     /// rather than one about the field.
     ///
     /// The members are walked without the empty-element filter every other list in
-    /// this rule gets, and that is the point: `1#token` has a floor, the sentence
-    /// beside it says each element is a non-empty string, and a filter that drops
-    /// empty members answers both questions before they are asked. The alphabet the
-    /// sentence spells out -- U+0021 to U+007E less the separators -- is `token`,
-    /// which is what the ABNF it hands off to says in one word.
+    /// this rule gets, because `1#token` has a floor and a filter that drops empty
+    /// members answers it before it is asked. Past the floor the empty members are
+    /// passed over: the `#` is RFC 2616's, whose null elements are allowed and do
+    /// not count as elements, so `chat, , superchat` offers two subprotocols and
+    /// the sentence asking each *element* to be a non-empty string is about those
+    /// two. That is the reading `Sec-WebSocket-Extensions` and the server's
+    /// `Sec-WebSocket-Version` take of the same notation in the same document. The
+    /// alphabet the sentence spells out -- U+0021 to U+007E less the separators --
+    /// is `token`, which is what the ABNF it hands off to says in one word.
     ///
     /// `[RFC2616]` inside the quote is the document's own wording and stays byte
     /// exact; the definition it resolves to today is cited beside it.
@@ -253,6 +257,7 @@ impl SecWebsocketHeadersConsistent {
     // for two groups of sentences.
     // cite(RFC 6455 § 4.3, label: Sec-WebSocket-Protocol-Client): "Sec-WebSocket-Protocol-Client = 1#token"
     // cite(RFC 9110 § 5.6.2): "token = 1*tchar tchar = "!" / "#" / "$" / "%" / "&" / "'" / "*" / "+" / "-" / "." / "^" / "_" / "`" / "|" / "~" / DIGIT / ALPHA"
+    // cite(RFC 6455 § 4.3): "This section is using ABNF syntax/rules from Section 2.1 of [RFC2616], including the "implied *LWS rule"."
     fn subprotocol_defect(headers: &hyper::HeaderMap) -> Option<Defect> {
         let raw = combined_field_value_as_written(headers, "sec-websocket-protocol")?;
         let members: Vec<&str> = sender_list_members(&raw).collect();
@@ -269,17 +274,12 @@ impl SecWebsocketHeadersConsistent {
                 ),
             ));
         }
+        // Past the floor, a null element is no element at all, so neither the
+        // alphabet below nor the uniqueness after it is asked of one: two of them
+        // are not one subprotocol named twice.
+        // cite(RFC 2616 § 2.1): "Wherever this construct is used, null elements are allowed, but do not contribute to the count of elements present."
+        let members: Vec<&str> = members.into_iter().filter(|m| !m.is_empty()).collect();
         for member in &members {
-            if member.is_empty() {
-                return Some(Defect::named(
-                    &LIST_MEMBER_EMPTY,
-                    format!(
-                    "its Sec-WebSocket-Protocol is `{}`, which has an empty element, and every \
-                     element of this list is required to be a non-empty string",
-                    shown_in_finding(trim_ows(&raw))
-                ),
-                ));
-            }
             if let Some(c) = crate::helpers::token::find_invalid_token_char(member) {
                 // § 4.1 spells the alphabet out — U+0021 to U+007E less the
                 // separators — and the ABNF beside it says the same in one
@@ -358,7 +358,7 @@ impl RuleMeta for SecWebsocketHeadersConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Measures a WebSocket opening handshake — a `GET` whose `Upgrade` field names `websocket` — against the requirements RFC 6455 § 4.1 lists for it:\n\n- The request's HTTP version is at least `1.1`.\n- `Connection` names the `Upgrade` connection-option.\n- `Sec-WebSocket-Version` derives from the `version` production and names version `13`. A value that derives from the production but names another version is RFC 6455 § 4.4's version advertisement: it is reported as a handshake for a protocol this document does not define, and the answer it asks a server for is a `400` listing the versions the server speaks — which `sec_websocket_version_advertised` is the rule that reads.\n- `Sec-WebSocket-Key` is a base64-encoded sixteen-octet nonce. Whether that nonce was *chosen* randomly, which the same sentence also requires, is not something one captured message states.\n- `Sec-WebSocket-Protocol`, when present, is a list of at least one subprotocol name, each a non-empty `token`, and no name written twice.\n\nOnly HTTP/1.x messages are measured. Over HTTP/2 and HTTP/3 the opening handshake is an extended CONNECT carrying a `:protocol` pseudo-header field (RFC 8441, RFC 9220), the `Connection` and `Upgrade` fields this rule reads are forbidden outright, and `Sec-WebSocket-Key` is not processed — so demanding them there would be advice a sender must not follow.\n\n`Host` is asked for by the same list and reported by `host_header`; the server's half of the handshake is `websocket_handshake_valid`'s. RFC 6455 § 4.1 also requires an `Origin` field from a browser client, and nothing in a capture says whether a client is one — § 4.2.1 says as much, telling a server not to read a missing `Origin` as evidence either way — so no rule here reports its absence."
+        "Measures a WebSocket opening handshake — a `GET` whose `Upgrade` field names `websocket` — against the requirements RFC 6455 § 4.1 lists for it:\n\n- The request's HTTP version is at least `1.1`.\n- `Connection` names the `Upgrade` connection-option.\n- `Sec-WebSocket-Version` derives from the `version` production and names version `13`. A value that derives from the production but names another version is RFC 6455 § 4.4's version advertisement: it is reported as a handshake for a protocol this document does not define, and the answer it asks a server for is a `400` listing the versions the server speaks — which `sec_websocket_version_advertised` is the rule that reads.\n- `Sec-WebSocket-Key` is a base64-encoded sixteen-octet nonce. Whether that nonce was *chosen* randomly, which the same sentence also requires, is not something one captured message states.\n- `Sec-WebSocket-Protocol`, when present, is a list of at least one subprotocol name, each a non-empty `token`, and no name written twice. The list is written in RFC 2616's notation, which §4.3 imports by name, and its `#rule` allows null elements: `chat, , superchat` names two subprotocols and is not reported, while a value of nothing but commas names none and is.\n\nOnly HTTP/1.x messages are measured. Over HTTP/2 and HTTP/3 the opening handshake is an extended CONNECT carrying a `:protocol` pseudo-header field (RFC 8441, RFC 9220), the `Connection` and `Upgrade` fields this rule reads are forbidden outright, and `Sec-WebSocket-Key` is not processed — so demanding them there would be advice a sender must not follow.\n\n`Host` is asked for by the same list and reported by `host_header`; the server's half of the handshake is `websocket_handshake_valid`'s. RFC 6455 § 4.1 also requires an `Origin` field from a browser client, and nothing in a capture says whether a client is one — § 4.2.1 says as much, telling a server not to read a missing `Origin` as evidence either way — so no rule here reports its absence."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -372,7 +372,7 @@ impl RuleMeta for SecWebsocketHeadersConsistent {
             RFC_4648_3_3,
             RFC_4648_4,
             RFC_4648_3_5,
-            RFC_9110_5_6_1_1,
+            RFC_2616_2_1,
             RFC_9110_5_6_1_2,
             RFC_9110_5_6_2,
             RFC_9110_7_8,
@@ -752,7 +752,9 @@ mod tests {
     #[case("chat, superchat", false)]
     #[case("chat, Chat", false)]
     #[case("chat, superchat, chat", true)]
-    #[case("chat,, superchat", true)]
+    #[case("chat,, superchat", false)]
+    #[case("chat, , , superchat,", false)]
+    #[case("chat, , chat", true)]
     #[case(",", true)]
     #[case("", true)]
     #[case("chat/1", true)]

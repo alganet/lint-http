@@ -10,7 +10,7 @@ SPDX-License-Identifier: ISC
 
 Checks the `Accept-Patch` response header field — its grammar wherever it appears, and the two responses RFC 5789 asks for it in.
 
-**The grammar, on every response that carries the field.** `Accept-Patch = "Accept-Patch" ":" 1#media-type` (RFC 5789 §3.1), so every member is a media type: `type "/" subtype parameters` with each half a `token` and each parameter a `name=value` pair (RFC 9110 §8.3.1, §5.6.6). §3.1 hands the members off to "[RFC2616], Section 3.7", which is §8.3.1 today. The field is read on a response to any method, because §3.1 describes its presence "in response to any method" as an indication about the resource — an `Accept-Patch` sent in the OPTIONS response §3.1 asks for it in used to be validated by nothing at all. `1#` has a floor of one: `Accept-Patch:` and `Accept-Patch: ,` name no format and are the values §5.6.1.2 prints as invalid, while `Accept-Patch: text/example,` holds an empty member, which a sender MUST NOT generate (§5.6.1.1). Where the field appears on several lines in one section, the lines are one list (§5.2).
+**The grammar, on every response that carries the field.** `Accept-Patch = "Accept-Patch" ":" 1#media-type` (RFC 5789 §3.1), so every member is a media type: `type "/" subtype parameters` with each half a `token` and each parameter a `name=value` pair (RFC 9110 §8.3.1, §5.6.6). §3.1 hands the members off to "[RFC2616], Section 3.7", which is §8.3.1 today. The field is read on a response to any method, because §3.1 describes its presence "in response to any method" as an indication about the resource — an `Accept-Patch` sent in the OPTIONS response §3.1 asks for it in used to be validated by nothing at all. `1#` has a floor of one: `Accept-Patch:` and `Accept-Patch: ,` name no format and are the values §5.6.1.2 prints as invalid, while `Accept-Patch: text/example,` holds a null element and is not reported: RFC 5789 §1 writes its grammar in RFC 2616's notation, whose `#rule` allows null elements and asks only for one element that is not null (RFC 2616 §2.1), so RFC 9110 §5.6.1.1's sender MUST NOT is about a list construct this field does not use. Where the field appears on several lines in one section, the lines are one list (§5.2).
 
 **Where the field is asked for, and where it is not.** Two sentences, both SHOULD:
 
@@ -28,7 +28,6 @@ Scope: responses only — §3.1 defines `Accept-Patch` as a response header, and
 ## Violations
 
 - [accept_patch_missing](../violations/accept_patch_missing.md) — A response that should name the patch formats names none
-- [list_member_empty](../violations/list_member_empty.md) — List holds an empty element
 - [list_member_missing](../violations/list_member_missing.md) — List with a one-element floor holds no element
 - [media_type_empty](../violations/media_type_empty.md) — Media type is written with nothing in it
 - [media_type_malformed](../violations/media_type_malformed.md) — Media type is not a type/subtype pair
@@ -53,7 +52,7 @@ Scope: responses only — §3.1 defines `Accept-Patch` as a response header, and
 - [RFC 9110 §5.6.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.2): Tokens — `token = 1*tchar`, and the fifteen punctuation marks besides the digits and letters that `tchar` admits
 - [RFC 9110 §5.6.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.4): `quoted-string = DQUOTE *( qdtext / quoted-pair ) DQUOTE` — the two delimiters, the class between them, and the backslash escape
 - [RFC 9110 §5.6.1.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.1.2): The values a `1#element` production does not generate — the empty value among them — beside the recipient's instruction to ignore empty elements
-- [RFC 9110 §5.6.1.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.1.1): The list construct — `1#element => element *( OWS "," OWS element )`, and the sender's MUST NOT against an empty element
+- [RFC 2616 §2.1](https://www.rfc-editor.org/rfc/rfc2616.html#section-2.1): Augmented BNF — the notation RFC 6455 imports by name (§9.1 for the extension list, §4.3 for the collected grammar) and RFC 5789 for `Accept-Patch` (§1): the `#rule` whose null elements are allowed (RFC 9110 §5.6.1.1 forbids them) and which requires one that is not, and the implied *LWS rule that permits whitespace beside the separators. Obsolete and correct: the current document is what sends the reader here
 - [RFC 9110 §9.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.1): The method token is case-sensitive, which is why `PATCH` and `OPTIONS` are compared exactly and a `patch` request draws nothing from this rule
 - [RFC 9110 §10.2.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.1): `Allow` — the value read to decide whether the OPTIONS response's resource supports PATCH. Its own grammar is `allow_header_method_tokens_valid`'s
 
@@ -111,11 +110,11 @@ HTTP/1.1 200 OK
 Accept-Patch: ,
 ```
 
-### ❌ Bad A trailing comma is an empty member
+### ✅ Good A null element, which the RFC 2616 notation RFC 5789 writes in allows
 
 ```http
 HTTP/1.1 200 OK
-Accept-Patch: application/example,
+Accept-Patch: application/example, , text/example
 ```
 
 ### ❌ Bad §2.2's SHOULD — a 415 answering a PATCH says which formats it takes
