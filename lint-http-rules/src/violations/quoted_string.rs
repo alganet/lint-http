@@ -21,7 +21,10 @@
 //! `Content-Disposition`, `Strict-Transport-Security`, `Accept-Patch` — are
 //! judged a second time with every such backslash read as `qdtext`
 //! ([`judged_with_backslash_as_qdtext`]), and a value either reading derives
-//! draws none of these entries.
+//! draws none of these entries. `Sec-WebSocket-Extensions` is the one other
+//! field read here in RFC 2616's notation, and needs no second reading: RFC
+//! 6455 § 9.1 has a quoted value unescape to a `token`, and one whose string
+//! closes at a backslash ends in one, which no `token` does.
 //!
 //! [`judged_with_backslash_as_qdtext`]: crate::helpers::quoted_string::judged_with_backslash_as_qdtext
 //!

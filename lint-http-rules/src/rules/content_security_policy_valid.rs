@@ -309,6 +309,8 @@ fn is_host_or_scheme_source(source: &str) -> bool {
     };
     let end = rest.find([':', '/']).unwrap_or(rest.len());
     let (host, mut rest) = rest.split_at(end);
+    // Not `helpers::domain`: RFC 1035's labels refuse an edge hyphen and a
+    // length past 63, and `host-char` asks neither, so `nonce-` is a label.
     let labels = host.strip_suffix('.').unwrap_or(host);
     if labels.split('.').any(|label| {
         label.is_empty() || !label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
