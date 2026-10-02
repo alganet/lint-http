@@ -103,7 +103,7 @@ impl RuleMeta for ContentDispositionParameterValid {
     }
 
     fn description(&self) -> &'static str {
-        "`Content-Disposition` parameters provide metadata about how to handle a payload (for example, the suggested filename). Malformed parameters can break user agents or enable confusing behavior. This rule validates parameter name syntax and performs focused checks on common parameters:\n\n- `filename` — must be a `token` or a valid `quoted-string`.\n- `filename*` — must be a valid RFC 8187 `ext-value` (e.g., `UTF-8''%e2%82%ac%20rates`).\n- `size` — must be a numeric value (digits only), optionally quoted.\n\nWhen a parameter value is syntactically invalid, the rule raises a `warn`-level violation by default.\n\n**Scope:** this rule covers `disposition-parm` and nothing above it. An empty field value, a missing `disposition-type` and more than one `Content-Disposition` field line are all reported by `content_disposition_token_valid`, which owns that part of the grammar. Those inputs leave no parameters to inspect, so this rule stays silent on them rather than emitting a second, identical finding. Whitespace beside a parameter's `=` is not reported: RFC 6266 is written under RFC 2616's implied linear whitespace, and §4.1 says *\"OPTIONAL whitespace can appear between words (token or quoted-string) and separator characters\"*, so `filename = \"a.txt\"` conforms. RFC 9110 §5.6.6's *\"not even 'bad' whitespace\"* is about its own `parameters` production, which this field does not use. A value carrying an octet outside visible US-ASCII is read as written. RFC 6266 §4.3 makes a `filename` exactly as wide as ISO-8859-1, so inside a quoted `filename` such an octet is one of its characters and the `quoted-string` admits it as `obs-text`; in a `token` or an `ext-value` it is the octet neither production admits, and is reported as that. Either way the line's other parameters are judged."
+        "`Content-Disposition` parameters provide metadata about how to handle a payload (for example, the suggested filename). Malformed parameters can break user agents or enable confusing behavior. This rule validates parameter name syntax and performs focused checks on common parameters:\n\n- `filename` — must be a `token` or a valid `quoted-string`.\n- `filename*` — must be a valid RFC 8187 `ext-value` (e.g., `UTF-8''%e2%82%ac%20rates`).\n- `size` — must be a numeric value (digits only), optionally quoted.\n\nWhen a parameter value is syntactically invalid, the rule raises a `warn`-level violation by default.\n\n**Scope:** this rule covers `disposition-parm` and nothing above it. An empty field value, a missing `disposition-type` and more than one `Content-Disposition` field line are all reported by `content_disposition_token_valid`, which owns that part of the grammar. Those inputs leave no parameters to inspect, so this rule stays silent on them rather than emitting a second, identical finding. Whitespace beside a parameter's `=` is not reported: RFC 6266 is written under RFC 2616's implied linear whitespace, and §4.1 says *\"OPTIONAL whitespace can appear between words (token or quoted-string) and separator characters\"*, so `filename = \"a.txt\"` conforms. RFC 9110 §5.6.6's *\"not even 'bad' whitespace\"* is about its own `parameters` production, which this field does not use. A backslash before a closing quote is read as RFC 2616 reads it too: that grammar's `qdtext` admits the backslash, so `filename=\"C:\\tmp\\\"` is one complete parameter, where RFC 9110 §5.6.4 would read the last quote as escaped. A value carrying an octet outside visible US-ASCII is read as written. RFC 6266 §4.3 makes a `filename` exactly as wide as ISO-8859-1, so inside a quoted `filename` such an octet is one of its characters and the `quoted-string` admits it as `obs-text`; in a `token` or an `ext-value` it is the octet neither production admits, and is reported as that. Either way the line's other parameters are judged."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -251,7 +251,16 @@ impl Rule for ContentDispositionParameterValid {
                 |headers: &hyper::HeaderMap, party: crate::lint::Party| -> Vec<Violation> {
                     for hv in headers.get_all("content-disposition").iter() {
                         let s = crate::helpers::headers::field_line_as_written(hv);
-                        let found = check_value("Content-Disposition", &s, party);
+                        // RFC 6266 § 4.1 takes `quoted-string` from RFC 2616,
+                        // whose `qdtext` admits the backslash, so
+                        // `filename="C:\tmp\"` closes at its last DQUOTE. Read
+                        // with RFC 9110's escape it never closes, or closes on
+                        // the next parameter's quote.
+                        // cite(RFC 6266 § 4.1): "quoted-string = <quoted-string, defined in [RFC2616], Section 2.2>"
+                        let found = crate::helpers::quoted_string::judged_with_backslash_as_qdtext(
+                            &s,
+                            |v| check_value("Content-Disposition", v, party),
+                        );
                         if !found.is_empty() {
                             return found;
                         }
@@ -687,6 +696,11 @@ mod tests {
     #[case(Some("attachment"), false)]
     #[case(Some("attachment; size=\"123\""), false)]
     #[case(Some("attachment; x-title=\"abc\""), false)]
+    // RFC 2616's `qdtext` admits the backslash, so the DQUOTE after it may
+    // close the string; RFC 6266 takes `quoted-string` from that document.
+    #[case(Some(r#"attachment; filename="C:\tmp\""#), false)]
+    #[case(Some(r#"attachment; filename="C:\tmp\"; x="y""#), false)]
+    #[case(Some(r#"attachment; filename="a\"b"#), true)]
     fn response_cases(#[case] value: Option<&str>, #[case] expect_violation: bool) {
         let rule = ContentDispositionParameterValid;
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);

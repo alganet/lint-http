@@ -5,6 +5,7 @@
 use crate::helpers::field_placement::is_nominated_by_connection;
 use crate::helpers::headers::{combined_field_value_as_written, trim_ows};
 use crate::helpers::list::list_members_as_written;
+use crate::helpers::quoted_string::judged_with_backslash_as_qdtext;
 use crate::helpers::shown::{describe_char, shown_in_finding};
 use crate::helpers::word::{token_or_quoted_string, WordDefect};
 use crate::lint::Violation;
@@ -81,7 +82,7 @@ pub struct KeepAliveHeaderValid;
 /// The `value` half of a `keepalive-param`, and nothing else this rule says.
 ///
 /// RFC 2068 § 3.7 writes `value = token | quoted-string` and § 2.2 defines both
-/// — the same pair RFC 9110 § 5.6.2 and § 5.6.4 write, which
+/// — the pair RFC 9110 § 5.6.2 and § 5.6.4 write, but for the backslash, which
 /// [`validate_param_value`] documents rather than re-derives. So an octet the
 /// value may not hold answers here with the id an `Accept` parameter, an
 /// `auth-param` or a `Content-Type` parameter answers with.
@@ -492,7 +493,8 @@ fn judge(
     // The grammar first and the connection option after it, and both are
     // reported: they are two things to fix, and the second was reachable only
     // once the first found nothing.
-    let mut out = validate_keep_alive(&value, max_timeout_seconds);
+    let mut out =
+        judged_with_backslash_as_qdtext(&value, |v| validate_keep_alive(v, max_timeout_seconds));
     out.extend(missing_connection_option(headers, version));
     out.into_iter()
         .map(|defect| defect.in_context(|message| format!("{side} Keep-Alive header: {message}")))
@@ -668,10 +670,15 @@ fn validate_keepalive_param(member: &str, max_timeout_seconds: u64) -> Result<()
 /// This document's `token` and `quoted-string` are RFC 2068's, and the reader's
 /// are RFC 9110's. The seventeen `tspecials` are § 5.6.2's delimiters, both
 /// alphabets stop at US-ASCII, and RFC 2068's own prose licenses the backslash
-/// inside a quoted-string -- which is what RFC 2616 § 2.2 later wrote into the
-/// production and RFC 9110 § 5.6.4 still has. So the two documents' pairs are
-/// the same pair, and the cites below are why that is a reading rather than an
-/// assumption.
+/// as an escape inside a quoted-string -- which is what RFC 2616 § 2.2 later
+/// wrote into the production and RFC 9110 § 5.6.4 still has. **What RFC 9110
+/// changed is the other half**: RFC 2068's ABNF reads a backslash as `qdtext`,
+/// so `x="C:\tmp\"` is a value here and an unterminated string to the reader.
+/// That derivation is read where the field is, by
+/// [`judged_with_backslash_as_qdtext`] around the whole walk, because it moves
+/// where a member ends and not only what one holds.
+///
+/// [`judged_with_backslash_as_qdtext`]: crate::helpers::quoted_string::judged_with_backslash_as_qdtext
 ///
 /// [`token_or_quoted_string`]: crate::helpers::word::token_or_quoted_string
 /// [`parse_token_bws_word`]: crate::helpers::word::parse_token_bws_word
@@ -769,9 +776,11 @@ mod tests {
     #[rstest]
     #[case("timeout=5@0", "token_character_forbidden")]
     #[case("ext=\"unterminated", "quoted_string_delimiter_missing")]
-    // A backslash that eats the closing DQUOTE: the value never closes, and
-    // `\"` is a valid `quoted-pair` — the missing delimiter is the finding.
-    #[case("ext=\"a\\\"", "quoted_string_delimiter_missing")]
+    // A backslash before a DQUOTE that is not the last: read as RFC 9110's
+    // `quoted-pair` the value never closes, and read as RFC 2068's `qdtext` the
+    // string closes with a `b` after it. Neither derives, so the missing
+    // delimiter is the finding.
+    #[case("ext=\"a\\\"b", "quoted_string_delimiter_missing")]
     #[case("timeout=", "keep_alive_parameter_value_empty")]
     #[case("timeout", "keep_alive_parameter_equals_missing")]
     #[case("=5", "keep_alive_parameter_name_missing")]
@@ -1082,6 +1091,23 @@ mod tests {
         );
         headers.append("keep-alive", HeaderValue::from_static(" b\""));
         assert!(check(&tx, 3600).is_none(), "{:?}", check(&tx, 3600));
+    }
+
+    /// RFC 2068's ABNF writes `quoted-string = ( <"> *(qdtext) <"> )` and its
+    /// `qdtext` admits the backslash, so a quoted value may end in one: the
+    /// DQUOTE after it is the delimiter. Read with RFC 9110's escape, the first
+    /// never closed and the second closed on the next member's quote. The
+    /// connection option is asked whatever the grammar answers.
+    #[rstest]
+    #[case::a_windows_path(r#"timeout=5, x="C:\tmp\""#)]
+    #[case::beside_another_quoted_member(r#"timeout=5, x="a\", y="b""#)]
+    fn a_backslash_before_the_closing_quote_is_qdtext(#[case] value: &str) {
+        let mut tx = response_with(Some(value));
+        assert!(check(&tx, 3600).is_none(), "{:?}", check(&tx, 3600));
+
+        tx.response.as_mut().unwrap().headers.remove("connection");
+        let found = check(&tx, 3600).expect("the option is still owed");
+        assert_eq!(found.violation, "keep_alive_connection_option_missing");
     }
 
     /// `obs-text` is what a `to_str` reader folds into "this message has no

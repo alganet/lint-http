@@ -352,9 +352,95 @@ pub fn unescape_quoted_string(val: &str) -> Result<String, QuotedStringDefect> {
     Ok(out)
 }
 
+/// `value` spelled so that RFC 9110's escape reads every backslash inside a
+/// quoted-string as the octet it is, or `None` when no quoted-string in it
+/// holds one.
+///
+/// **RFC 2616's grammar has two derivations where RFC 9110's has one.** Its
+/// `qdtext` is any `TEXT` but the DQUOTE, which admits the backslash, and its
+/// `quoted-pair` starts with one, so `"C:\tmp\"` derives with the last
+/// backslash as `qdtext` and the DQUOTE after it as the delimiter. RFC 2068's
+/// ABNF has no `quoted-pair` inside the production at all, only prose allowing
+/// one. RFC 9110 § 5.6.4 took the backslash out of `qdtext`, and every reader
+/// in this module holds that escape — so for a field written in either older
+/// notation, a value they refuse may be one its own grammar derives.
+///
+/// Spelled rather than walked: inside a quoted-string each backslash is
+/// doubled, a `quoted-pair` standing for itself, and every DQUOTE is a
+/// delimiter because no backslash before it escapes anything. The readers
+/// that already hold the escape then read the other derivation without a mode
+/// of their own. The result is a value to *judge*, never one to quote in a
+/// finding, since its backslashes are not the sender's.
+// cite(RFC 2616 § 2.2): "quoted-string  = ( <"> *(qdtext | quoted-pair ) <"> )"
+// (Its `qdtext` line, any `TEXT` except the DQUOTE, writes that DQUOTE unpaired
+// and cannot be quoted here; `TEXT` is what admits the backslash.)
+// cite(RFC 2616 § 2.2): "TEXT           = <any OCTET except CTLs, but including LWS>"
+// cite(RFC 2068 § 2.2): "quoted-string  = ( <"> *(qdtext) <"> )"
+pub fn backslashes_as_qdtext(value: &str) -> Option<String> {
+    let mut out = String::with_capacity(value.len() + 4);
+    let mut in_quote = false;
+    let mut doubled = false;
+    for c in value.chars() {
+        match c {
+            '"' => in_quote = !in_quote,
+            '\\' if in_quote => {
+                out.push('\\');
+                doubled = true;
+            }
+            _ => {}
+        }
+        out.push(c);
+    }
+    doubled.then_some(out)
+}
+
+/// What `judge` finds in a value written in RFC 2616's or RFC 2068's
+/// notation: its findings under RFC 9110's escape, or none where the
+/// derivation [`backslashes_as_qdtext`] spells draws none.
+///
+/// **Either derivation is the value deriving**, so a clean second reading
+/// withdraws every finding of the first: they were about a production the
+/// field is not written in. A value defective under both keeps the first
+/// reading's findings, because § 5.6.4's escape is the one a recipient applies
+/// today and the second reading's findings would quote a value the sender did
+/// not write. A value whose backslashes are partly escapes and partly `qdtext`
+/// derives under RFC 2616 too, and is read by neither spelling.
+pub fn judged_with_backslash_as_qdtext<T>(value: &str, judge: impl Fn(&str) -> Vec<T>) -> Vec<T> {
+    let found = judge(value);
+    if found.is_empty() {
+        return found;
+    }
+    match backslashes_as_qdtext(value) {
+        Some(other) if judge(&other).is_empty() => Vec::new(),
+        _ => found,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The backslash before a closing DQUOTE closes the string in the second
+    /// spelling, and one outside a quoted-string is left as the sender wrote it.
+    #[rstest::rstest]
+    #[case::closing_quote_after_a_backslash(r#"x="C:\tmp\""#, Some(r#"x="C:\\tmp\\""#))]
+    #[case::the_next_parameter_is_its_own(r#"x="a\", y="b""#, Some(r#"x="a\\", y="b""#))]
+    #[case::an_escaped_quote_ends_the_string(r#"x="a\"b""#, Some(r#"x="a\\"b""#))]
+    #[case::outside_a_quoted_string(r"x=a\b", None)]
+    #[case::no_backslash(r#"x="a", y="b""#, None)]
+    fn backslashes_inside_quotes_are_doubled(#[case] value: &str, #[case] want: Option<&str>) {
+        assert_eq!(backslashes_as_qdtext(value).as_deref(), want);
+    }
+
+    /// The second spelling withdraws a finding only when it draws none itself.
+    #[rstest::rstest]
+    #[case::derives_only_with_the_backslash_as_qdtext(r#""C:\tmp\""#, 0)]
+    #[case::derives_under_rfc_9110(r#""a\"b""#, 0)]
+    #[case::derives_under_neither(r#""a\"b"#, 1)]
+    fn a_clean_second_reading_withdraws_the_first(#[case] value: &str, #[case] want: usize) {
+        let judge = |v: &str| check_quoted_string(v).err().into_iter().collect::<Vec<_>>();
+        assert_eq!(judged_with_backslash_as_qdtext(value, judge).len(), want);
+    }
 
     /// An `obs-text` octet between the quotes is content, so the value is not
     /// an empty one — the reading the `OWS` trim makes.

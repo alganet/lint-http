@@ -5,7 +5,7 @@
 //! Quoted-string defects — the ways the production between two DQUOTEs is not
 //! one.
 //!
-//! One grammar, everywhere. `quoted-string` is RFC 9110 § 5.6.4's, and this
+//! One grammar, nearly everywhere. `quoted-string` is RFC 9110 § 5.6.4's, and this
 //! crate reads one out of a `WWW-Authenticate` `auth-param`, a
 //! `Cache-Control` directive argument, a `Content-Disposition` `filename`, a
 //! `Warning` text, a `TE` parameter and a `Strict-Transport-Security` value —
@@ -13,6 +13,17 @@
 //! [`crate::helpers::quoted_string`]. So the defect belongs here rather than to
 //! whichever field noticed it, and an operator who does not care about an
 //! unescaped DQUOTE says so once.
+//!
+//! **One grammar, and one older notation beside it.** A field written in RFC
+//! 2616's or RFC 2068's notation takes its `quoted-string` from that document,
+//! whose `qdtext` admits the backslash, so `"C:\tmp\"` closes at its last
+//! DQUOTE there and never closes here. Those fields — `Keep-Alive`,
+//! `Content-Disposition`, `Strict-Transport-Security`, `Accept-Patch` — are
+//! judged a second time with every such backslash read as `qdtext`
+//! ([`judged_with_backslash_as_qdtext`]), and a value either reading derives
+//! draws none of these entries.
+//!
+//! [`judged_with_backslash_as_qdtext`]: crate::helpers::quoted_string::judged_with_backslash_as_qdtext
 //!
 //! The interior is where the reading happens, and the messages are written
 //! against the whole value: a caller embeds them after naming the parameter or
