@@ -46,7 +46,6 @@ severity = "error"
 - [content_security_policy_valid](../rules/content_security_policy_valid.md)
 - [cors_request_header_syntax](../rules/cors_request_header_syntax.md)
 - [cors_response_header_syntax](../rules/cors_response_header_syntax.md)
-- [digest_auth_valid](../rules/digest_auth_valid.md)
 - [expect_header_valid](../rules/expect_header_valid.md)
 - [forwarded_header_valid](../rules/forwarded_header_valid.md)
 - [language_tag_syntax](../rules/language_tag_syntax.md)
