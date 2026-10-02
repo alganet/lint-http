@@ -669,10 +669,13 @@ mod tests {
         assert!(check(&tx_with(&[b"foo=\"a,b\""], &[b"foo=\"a", b"b\""])).is_none());
     }
 
-    /// The join is also what makes an empty field line an empty list element.
+    /// An empty field line is a list of no preferences, not an empty element of
+    /// the joined list: the comma § 5.2 puts beside it is the recipient's. An
+    /// empty element a line wrote at its end is still found across the join.
     #[test]
-    fn an_empty_field_line_beside_a_member_is_an_empty_list_element() {
-        let v = check(&tx_with(&[b"foo"], &[b"", b"foo"])).expect("finding");
+    fn an_empty_field_line_beside_a_member_is_no_empty_list_element() {
+        assert!(check(&tx_with(&[b"foo"], &[b"", b"foo"])).is_none());
+        let v = check(&tx_with(&[b"foo"], &[b"foo,", b"foo"])).expect("finding");
         assert!(v.message.contains("empty list element"), "{}", v.message);
     }
 

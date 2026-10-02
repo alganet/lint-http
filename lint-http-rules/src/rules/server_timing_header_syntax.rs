@@ -1282,11 +1282,14 @@ mod tests {
     }
 
     /// The lines of one section are one list, so a metric may be split across
-    /// them and a member may be empty at a line boundary.
+    /// them and a member a line wrote empty at its end is found across the join.
+    /// A line holding nothing is a list of no metrics, not an empty member: the
+    /// comma § 5.2 puts beside it is the recipient's.
     #[test]
     fn the_lines_of_one_section_are_one_list() {
         assert!(run(&response(&[b"miss, db;dur=53", b"app;dur=47.2"], &[])).is_none());
-        let v = run(&response(&[b"miss", b""], &[])).expect("a finding");
+        assert!(run(&response(&[b"miss", b""], &[])).is_none());
+        let v = run(&response(&[b"miss,", b"db;dur=53"], &[])).expect("a finding");
         assert!(v.message.contains("empty list element"), "{:?}", v.message);
     }
 

@@ -10,7 +10,7 @@ SPDX-License-Identifier: ISC
 
 Validates the `Trailer` header field's own value — the list of field names a sender says it anticipates sending as trailer fields.
 
-The field is `Trailer = [ field-name *( OWS "," OWS field-name ) ]` (RFC 9110 §A). Every member must therefore be a `token`, and no member may be empty: `Trailer: ETag,,Expires` is a list a sender MUST NOT generate (RFC 9110 §5.6.1.1). An **empty value** is a different thing and is not reported — the production's outer brackets make a list of no field names a list, so `Trailer:` says only that nothing is announced. Where the field appears on several lines, the lines are one list (RFC 9110 §5.2), so an empty member written at a line boundary is an empty member.
+The field is `Trailer = [ field-name *( OWS "," OWS field-name ) ]` (RFC 9110 §A). Every member must therefore be a `token`, and no member may be empty: `Trailer: ETag,,Expires` is a list a sender MUST NOT generate (RFC 9110 §5.6.1.1). An **empty value** is a different thing and is not reported — the production's outer brackets make a list of no field names a list, so `Trailer:` says only that nothing is announced. Where the field appears on several lines, the lines are one list (RFC 9110 §5.2), so an empty member a line writes at its end is an empty member of it; a line holding nothing is a list of no members, and the comma §5.2 puts beside it is the recipient's.
 
 A member is reported when it names a field that cannot reach a recipient's trailer section:
 

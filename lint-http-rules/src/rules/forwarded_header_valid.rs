@@ -395,8 +395,14 @@ impl ForwardedHeaderValid {
         out
     }
 
-    /// One `Forwarded` field line.
-    fn check_field_line(&self, line: &str, ctx: &crate::rules::RuleContext<'_>) -> Vec<Violation> {
+    /// One `Forwarded` field line: its elements' findings, and whether it carried
+    /// an element at all. The `1#` floor is the field value's and not the line's,
+    /// so the caller decides it over every line.
+    fn check_field_line(
+        &self,
+        line: &str,
+        ctx: &crate::rules::RuleContext<'_>,
+    ) -> (Vec<Violation>, bool) {
         // Quote-aware, because a comma inside a quoted-string is `qdtext` and
         // not a member separator: the recipient's list reader used here before
         // cut `foo="a,b"` in two and reported both halves of a conforming value.
@@ -421,6 +427,10 @@ impl ForwardedHeaderValid {
         let mut out = Vec::new();
         let mut carried_an_element = false;
         let mut saw_an_empty_element = false;
+        // A line holding nothing is the list with no element, not one empty one.
+        if crate::helpers::headers::trim_ows(line).is_empty() {
+            return (out, carried_an_element);
+        }
 
         for elem in split_commas_respecting_quotes(line) {
             if elem.is_empty() {
@@ -443,27 +453,14 @@ impl ForwardedHeaderValid {
             out.extend(self.check_element(elem, ctx));
         }
 
-        if !carried_an_element {
-            out.push(ctx.by_client().report_with(
-                &LIST_MEMBER_MISSING,
-                "Forwarded field line carries no forwarded-element, and the field is a list of at least one".into(),
-            ));
-        }
-        // Only beside an element that *is* there, and the `else` is the whole
-        // reading rather than a tidy-up. An empty element is a position the
-        // sender wrote a delimiter for and then left blank, so it needs a
-        // neighbour to be a gap between; a line holding nothing else has not
-        // written an element badly, it has written none -- which is the `1#`
-        // floor above, saying the same defect once. Reporting both told an
-        // operator with one empty field that two things were wrong with it.
-        else if saw_an_empty_element {
+        if saw_an_empty_element {
             out.push(ctx.by_client().report_with(
                 &LIST_MEMBER_EMPTY,
                 format!("Forwarded field line holds an empty element: '{}'", line),
             ));
         }
 
-        out
+        (out, carried_an_element)
     }
 }
 
@@ -579,8 +576,29 @@ impl Rule for ForwardedHeaderValid {
             // this one now appears in.
             //
             // cite(RFC 7239 § 7.1): "Note that an HTTP list allows white spaces to occur between the identifiers, and the list may be split over multiple header fields."
-            for hv in tx.request.headers.get_all("forwarded").iter() {
-                out.extend(self.check_field_line(&field_line(hv.as_bytes()), ctx));
+            //
+            // The `1#` floor is the field value's. A line holding nothing beside
+            // one carrying an element is a list of no elements beside a list of
+            // one, and the field carries an element; only a field whose every line
+            // carries none is below the floor. That finding stands alone, and the
+            // empty elements a line of commas wrote are not reported beside it: a
+            // field holding nothing else has not written an element badly, it has
+            // written none, and reporting both told an operator with one empty
+            // field that two things were wrong with it.
+            let lines: Vec<(Vec<Violation>, bool)> = tx
+                .request
+                .headers
+                .get_all("forwarded")
+                .iter()
+                .map(|hv| self.check_field_line(&field_line(hv.as_bytes()), ctx))
+                .collect();
+            if !lines.is_empty() && lines.iter().all(|(_, carried)| !carried) {
+                out.push(ctx.by_client().report_with(
+                    &LIST_MEMBER_MISSING,
+                    "Forwarded carries no forwarded-element on any field line, and the field is a list of at least one".into(),
+                ));
+            } else {
+                out.extend(lines.into_iter().flat_map(|(found, _)| found));
             }
 
             // The field is a request field, and this is not a scope note: §4 says so
@@ -727,6 +745,21 @@ mod tests {
             !ids.contains(&"list_member_empty"),
             "the floor already said it: {ids:?}"
         );
+    }
+
+    /// The `1#` floor is the field value's: a line holding nothing beside one
+    /// carrying an element is a field carrying one, and the comma § 5.2 puts
+    /// between them is the recipient's. A line of commas beside an element
+    /// wrote its empty elements itself.
+    #[test]
+    fn an_empty_line_beside_an_element_is_no_finding() {
+        let ids = |lines: &[&str]| -> Vec<String> {
+            judge_all(lines).into_iter().map(|v| v.violation).collect()
+        };
+        assert!(ids(&["for=192.0.2.1", ""]).is_empty());
+        assert!(ids(&["", "for=192.0.2.1"]).is_empty());
+        assert_eq!(ids(&["for=192.0.2.1", ","]), ["list_member_empty"]);
+        assert_eq!(ids(&["", " "]), ["list_member_missing"]);
     }
 
     /// The same field line, judged for the defect it reports rather than for

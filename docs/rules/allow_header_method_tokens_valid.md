@@ -14,7 +14,7 @@ The field is `Allow = [ method *( OWS "," OWS method ) ]` (RFC 9110 §A), and a 
 
 **An empty value is not an empty member, and this rule used to report it.** The production's outer brackets make a list of no methods a list, and §10.2.1 goes further than tolerating it: "An empty Allow field value indicates that the resource allows no methods, which might occur in a 405 response if the resource has been temporarily disabled by configuration." So `Allow:` is a resource saying something, in the response the section names — and a rule reporting it contradicted the sentence it was written from. `Allow:   ` is the same value: §5.5 excludes whitespace around a field value before it is evaluated.
 
-Where the field appears on several lines in one section, the lines are one value (§5.2) — so `Allow: GET` followed by `Allow:` is a list whose second member is empty, which *is* reported, while a lone `Allow:` is not. A value carrying an octet outside US-ASCII is measured rather than skipped: `obs-text` is an octet `field-content` admits and `token` does not, so the member is reported for not being a token, which is what is wrong with it. The finding names that octet — `0xC9`, not the code point some encoding would read it as — while the member beside it is shown escaped for legibility, so the two halves of the message are read differently on purpose.
+Where the field appears on several lines in one section, the lines are one value (§5.2), and an empty element written at either end of a line is counted in it — `Allow: GET,` followed by `Allow: POST` is reported. **An empty line is not an empty element, and this rule used to report one.** `Allow: GET` followed by `Allow:` is a line listing one method beside a line listing none; the comma §5.2 puts between them is the recipient's combination, and a line holding no element is the whole of an empty list rather than a member of the other line's. A value carrying an octet outside US-ASCII is measured rather than skipped: `obs-text` is an octet `field-content` admits and `token` does not, so the member is reported for not being a token, which is what is wrong with it. The finding names that octet — `0xC9`, not the code point some encoding would read it as — while the member beside it is shown escaped for legibility, so the two halves of the message are read differently on purpose.
 
 **Not reported: a method name written in an unexpected case.** `Allow: get, POST` advertises a method whose name is `get`, and the method token is case-sensitive (§9.1) — but nothing in §10.2.1 restricts which names a resource may advertise, and separating a mis-cased standard name from a deployment's own lowercase extension needs the registry. `request_method_token_valid` is the rule that asks that question, of a request's method, and it carries the required `registered_methods` array the question needs; making that array required here would silence this grammar check on every deployment that has not written one.
 
@@ -77,6 +77,14 @@ Allow: GET
 Allow: POST
 ```
 
+### ✅ Good An empty line beside a non-empty one is a list of no methods, not an empty member: the comma between them is the combination's
+
+```http
+HTTP/1.1 200 OK
+Allow: GET
+Allow:
+```
+
 ### ❌ Bad An empty member — the list construct's sender requirement
 
 ```http
@@ -89,14 +97,6 @@ Allow: GET, , POST
 ```http
 HTTP/1.1 405 Method Not Allowed
 Allow: GET,
-```
-
-### ❌ Bad An empty line beside a non-empty one is an empty member of the joined list
-
-```http
-HTTP/1.1 200 OK
-Allow: GET
-Allow:
 ```
 
 ### ❌ Bad SP is not a `tchar`, so this is one member and no method

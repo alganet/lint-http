@@ -127,22 +127,33 @@ pub fn get_all_header_values(headers: &HeaderMap, name: &str) -> Option<String> 
 
 /// The combined field value for `name` in one field section, one `char` per octet.
 ///
-/// Two decisions, and the same sentence is behind both. A list-based field is one
-/// list however many lines carry it, so the lines are joined before the members are
-/// counted — an empty element written at a line boundary is an empty element. And
-/// the join is over the raw octets: a value outside US-ASCII is not a value most
-/// fields may carry, but it is the *member* that is wrong, so every octet is decoded
-/// to the `char` of the same value and reaches the check that owns it. `to_str`
-/// would fold the whole message into "no such field here", and
-/// [`get_all_header_values`] folds it into `None` for the same reason — right for a
-/// caller asking what a message advertised, wrong for one reporting what it wrote.
+/// Three decisions. A list-based field is one list however many lines carry it, so
+/// the lines are joined before the members are counted — an empty element written
+/// at either end of a line, `GET,` beside `POST`, is still there to be counted. The
+/// join is over the raw octets: a value outside US-ASCII is not a value most fields
+/// may carry, but it is the *member* that is wrong, so every octet is decoded to the
+/// `char` of the same value and reaches the check that owns it. `to_str` would fold
+/// the whole message into "no such field here", and [`get_all_header_values`] folds
+/// it into `None` for the same reason — right for a caller asking what a message
+/// advertised, wrong for one reporting what it wrote.
+///
+/// **And a line holding nothing joins nothing.** `Allow:` beside `Allow: GET` is
+/// § 5.2's `,GET` to a recipient, but the sender of that pair wrote two lists, one
+/// with no element and one with one; § 5.6.1.1 expands `#element` to
+/// `[ 1#element ]`, so the empty line is a whole value of the list and not an empty
+/// element of it, and the comma that would sit beside it is the combination's. The
+/// line is still a line — a singleton written twice is `field_line_duplicated`'s,
+/// which counts lines and never reads this value — and a section whose every line
+/// is empty combines to the empty value, which is what a lone empty line says.
 ///
 /// Use that one to read a value; use this one to measure the sender that wrote it.
 /// Neither is valid for `Set-Cookie`, which does not use list syntax; iterate the
 /// lines for that field.
 ///
 /// cite(RFC 9110 § 5.2): "When a field name is repeated within a section, its combined field value consists of the list of corresponding field line values within that section, concatenated in order, with each field line value separated by a comma."
+/// cite(RFC 9110 § 5.6.1.1): "In any production that uses the list construct, a sender MUST NOT generate empty list elements."
 /// cite(RFC 9110 § 5.5): "A recipient SHOULD treat other allowed octets in field content (i.e., obs-text) as opaque data."
+// cite(RFC 9110 § 5.6.1.1): "#element => [ 1#element ]"
 pub fn combined_field_value_as_written(headers: &HeaderMap, name: &str) -> Option<String> {
     Some(
         combined_field_value_octets(headers, name)?
@@ -322,22 +333,33 @@ pub fn transaction_field_sections(
 /// `&str`. The join itself -- and the sentence that licenses it -- lives here
 /// once, so neither caller decides separately what a field's value is.
 pub fn combined_field_value_octets(headers: &HeaderMap, name: &str) -> Option<Vec<u8>> {
-    let mut lines = headers.get_all(name).iter().peekable();
-    lines.peek()?;
-    let mut combined: Vec<u8> = Vec::new();
-    // The separator goes between the lines, and "between" is a count of lines and
-    // not of the characters written so far: a first line carrying nothing is a
-    // line, and joining on "is there anything yet" swallowed it — putting the one
-    // empty member the joining exists to expose back out of reach.
-    let mut first = true;
-    for hv in lines {
-        if !first {
-            combined.push(b',');
-        }
-        first = false;
-        combined.extend_from_slice(hv.as_bytes());
+    let lines: Vec<&[u8]> = headers
+        .get_all(name)
+        .iter()
+        .map(|hv| hv.as_bytes())
+        .collect();
+    if lines.is_empty() {
+        return None;
     }
-    Some(combined)
+    // The separator goes between two lines that each hold something, and "holds
+    // something" is asked of the line and not of what was written so far: a line
+    // of nothing but `OWS` is the list with no element, and the comma beside it
+    // would be an empty element nobody generated. A line of `,` holds something —
+    // an empty element its sender did write — and joins like any other.
+    let holds_something = |line: &&[u8]| !line.iter().all(|&b| b == b' ' || b == b'\t');
+    if !lines.iter().any(holds_something) {
+        // Every line is empty, and the value is too. It is kept as the octets the
+        // lines carried, whitespace and all, so a finding quoting it quotes what
+        // was written; every reader trims `OWS` before it counts.
+        return Some(lines.concat());
+    }
+    Some(
+        lines
+            .into_iter()
+            .filter(holds_something)
+            .collect::<Vec<_>>()
+            .join(&b','),
+    )
 }
 
 /// Trim `OWS` -- and only `OWS` -- from both ends of a field value or one of its
@@ -512,6 +534,33 @@ mod tests {
         assert_eq!(get_header_str(&map, "x-foo"), Some("bar"));
         assert_eq!(get_header_str(&map, "x-bin"), None);
         assert_eq!(get_header_str(&map, "x-missing"), None);
+    }
+
+    /// A line holding nothing is a list with no element, and joins nothing; a
+    /// line holding an empty element its sender wrote keeps it, at either end.
+    #[rstest::rstest]
+    #[case::empty_line_after(&["GET", ""], Some("GET"))]
+    #[case::empty_line_before(&["", "GET"], Some("GET"))]
+    #[case::ows_line_between(&["GET", " \t", "PUT"], Some("GET,PUT"))]
+    #[case::every_line_empty(&["", ""], Some(""))]
+    #[case::one_empty_line(&[""], Some(""))]
+    #[case::whitespace_is_kept_where_nothing_else_is(&[" ", "\t"], Some(" \t"))]
+    #[case::trailing_comma_kept(&["GET,", ""], Some("GET,"))]
+    #[case::leading_comma_kept(&["", ",GET"], Some(",GET"))]
+    #[case::a_line_of_a_comma_holds_something(&["GET", ","], Some("GET,,"))]
+    #[case::absent(&[], None)]
+    fn combined_value_joins_the_lines_that_hold_something(
+        #[case] lines: &[&str],
+        #[case] combined: Option<&str>,
+    ) {
+        let mut map = HeaderMap::new();
+        for line in lines {
+            map.append("allow", HeaderValue::from_str(line).unwrap());
+        }
+        assert_eq!(
+            combined_field_value_as_written(&map, "allow").as_deref(),
+            combined
+        );
     }
 
     /// The three decodes of one field line, side by side, on the value that

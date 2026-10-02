@@ -212,7 +212,7 @@ impl RuleMeta for TrailerHeaderValid {
     }
 
     fn description(&self) -> &'static str {
-        "Validates the `Trailer` header field's own value — the list of field names a sender says it anticipates sending as trailer fields.\n\nThe field is `Trailer = [ field-name *( OWS \",\" OWS field-name ) ]` (RFC 9110 §A). Every member must therefore be a `token`, and no member may be empty: `Trailer: ETag,,Expires` is a list a sender MUST NOT generate (RFC 9110 §5.6.1.1). An **empty value** is a different thing and is not reported — the production's outer brackets make a list of no field names a list, so `Trailer:` says only that nothing is announced. Where the field appears on several lines, the lines are one list (RFC 9110 §5.2), so an empty member written at a line boundary is an empty member.\n\nA member is reported when it names a field that cannot reach a recipient's trailer section:\n\n- **Nominated by this message's own `Connection`.** An intermediary MUST remove any header *or trailer* field named as a connection-option before forwarding (RFC 9110 §7.6.1), so the announced trailer cannot arrive. The `Connection` consulted is the one in the same field section as the `Trailer`; a request's connection options say nothing about a response's trailers.\n- **Connection-specific whatever the message says** — `Connection`, `Keep-Alive`, `Proxy-Connection`, `TE`, `Transfer-Encoding`, `Upgrade`, `Proxy-Authenticate`, `Proxy-Authorization`, and each for a different sentence. RFC 9110 §7.6.1 lists five of them (`Proxy-Connection`, `Keep-Alive`, `TE`, `Transfer-Encoding`, `Upgrade`) as fields an intermediary SHOULD remove whether or not a connection-option names them; `Connection` itself is removed by that section's MUST, once the intermediary has acted on it; and `Proxy-Authenticate` and `Proxy-Authorization` apply only to the next hop by their own definitions (§11.7.1, §11.7.2).\n- **`Trailer` itself**, which announces a section the recipient has already finished reading.\n\nThe broader question — whether a *nameable* field such as `ETag` or `Expires` may be sent in trailers at all (RFC 9110 §6.5.1 permits a trailer field only where the field's own definition does) — is asked of the fields that actually arrive, by `trailer_fields_valid`. This rule reads only the declaration."
+        "Validates the `Trailer` header field's own value — the list of field names a sender says it anticipates sending as trailer fields.\n\nThe field is `Trailer = [ field-name *( OWS \",\" OWS field-name ) ]` (RFC 9110 §A). Every member must therefore be a `token`, and no member may be empty: `Trailer: ETag,,Expires` is a list a sender MUST NOT generate (RFC 9110 §5.6.1.1). An **empty value** is a different thing and is not reported — the production's outer brackets make a list of no field names a list, so `Trailer:` says only that nothing is announced. Where the field appears on several lines, the lines are one list (RFC 9110 §5.2), so an empty member a line writes at its end is an empty member of it; a line holding nothing is a list of no members, and the comma §5.2 puts beside it is the recipient's.\n\nA member is reported when it names a field that cannot reach a recipient's trailer section:\n\n- **Nominated by this message's own `Connection`.** An intermediary MUST remove any header *or trailer* field named as a connection-option before forwarding (RFC 9110 §7.6.1), so the announced trailer cannot arrive. The `Connection` consulted is the one in the same field section as the `Trailer`; a request's connection options say nothing about a response's trailers.\n- **Connection-specific whatever the message says** — `Connection`, `Keep-Alive`, `Proxy-Connection`, `TE`, `Transfer-Encoding`, `Upgrade`, `Proxy-Authenticate`, `Proxy-Authorization`, and each for a different sentence. RFC 9110 §7.6.1 lists five of them (`Proxy-Connection`, `Keep-Alive`, `TE`, `Transfer-Encoding`, `Upgrade`) as fields an intermediary SHOULD remove whether or not a connection-option names them; `Connection` itself is removed by that section's MUST, once the intermediary has acted on it; and `Proxy-Authenticate` and `Proxy-Authorization` apply only to the next hop by their own definitions (§11.7.1, §11.7.2).\n- **`Trailer` itself**, which announces a section the recipient has already finished reading.\n\nThe broader question — whether a *nameable* field such as `ETag` or `Expires` may be sent in trailers at all (RFC 9110 §6.5.1 permits a trailer field only where the field's own definition does) — is asked of the fields that actually arrive, by `trailer_fields_valid`. This rule reads only the declaration."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -450,32 +450,27 @@ mod tests {
         }
     }
 
-    /// § 5.2: the lines are one value, so the boundary between them is a comma
-    /// and an empty line contributes an empty member to the list.
+    /// § 5.2: the lines are one value, so the boundary between them is a comma,
+    /// and an empty member a line wrote at its end is found across it. A line
+    /// holding nothing is a list of no field names rather than an empty member
+    /// of another line's: the comma § 5.2 puts beside it is the recipient's.
     #[test]
     fn field_lines_in_one_section_are_one_list() {
         let v = run(&tx_with(
             Section::Response,
-            &[("trailer", b"X-Checksum"), ("trailer", b"")],
+            &[("trailer", b"X-Checksum,"), ("trailer", b"X-Signature")],
         ))
-        .expect("the joined value holds an empty member");
+        .expect("the first line wrote an empty member");
         assert!(v.message.contains("empty member"), "{}", v.message);
 
-        // The empty line first, which is the same list and was the case a join
-        // written as "separate what is already there" put back out of reach.
-        let v = run(&tx_with(
-            Section::Response,
-            &[("trailer", b""), ("trailer", b"X-Checksum")],
-        ))
-        .expect("a first line carrying nothing is a first member carrying nothing");
-        assert!(v.message.contains("empty member"), "{}", v.message);
-
-        let v = run(&tx_with(
-            Section::Response,
-            &[("trailer", b""), ("trailer", b"")],
-        ))
-        .expect("two lines of nothing are two members, not the absence of a list");
-        assert!(v.message.contains("empty member"), "{}", v.message);
+        for lines in [
+            [("trailer", b"X-Checksum" as &[u8]), ("trailer", b"")],
+            [("trailer", b""), ("trailer", b"X-Checksum")],
+            [("trailer", b""), ("trailer", b"")],
+        ] {
+            let v = run(&tx_with(Section::Response, &lines));
+            assert!(v.is_none(), "{lines:?}: {v:?}");
+        }
 
         let v = run(&tx_with(
             Section::Response,

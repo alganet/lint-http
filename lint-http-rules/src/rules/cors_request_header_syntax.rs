@@ -90,7 +90,7 @@ registered_methods = ["GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTION
     }
 
     fn description(&self) -> &'static str {
-        "Reads the two CORS request header values Fetch §3.3.4 gives a grammar and no rule read: `Access-Control-Request-Method = method` and `Access-Control-Request-Headers = 1#field-name`.\n\nNeither field adds punctuation of its own, so every syntactic finding here is a statement about a production RFC 9110 owns, reported under that production's id: a value holding an octet `tchar` does not admit is the same defect a `Vary` field name or an `Allow` method has.\n\n**`Access-Control-Request-Headers` is `1#field-name`, not `#field-name`.** The `1#` has a floor, so a header line written with nothing on it states no header name and is reported — where the three list-valued *response* fields of the same ABNF block are plain `#element`, derive the empty list, and are silent on the same shape. An empty element *within* the list — a leading, trailing or doubled comma — is reported once for the line in both.\n\nOne finding here is not a grammar defect. A method in `Access-Control-Request-Method` written as a standardized name in another case — `get` for `GET` — parses perfectly and announces a method nothing defines, because the preflight's method is compared byte-for-byte. Reporting it needs the `registered_methods` array, for the reason `request_method_token_valid` needs it: the convention is what makes a lowercase spelling recognisable as a mistake, and no rule may compile in a registry that grows by IETF Review.\n\nWhat this rule does not decide: whether a preflight should have been sent at all, whether the server's answer matches what was asked for (`options_method_capabilities` and the `Access-Control-Allow-*` rules read that), and whether the named headers are ones the request would actually carry."
+        "Reads the two CORS request header values Fetch §3.3.4 gives a grammar and no rule read: `Access-Control-Request-Method = method` and `Access-Control-Request-Headers = 1#field-name`.\n\nNeither field adds punctuation of its own, so every syntactic finding here is a statement about a production RFC 9110 owns, reported under that production's id: a value holding an octet `tchar` does not admit is the same defect a `Vary` field name or an `Allow` method has.\n\n**`Access-Control-Request-Headers` is `1#field-name`, not `#field-name`.** The `1#` has a floor, so a field written with nothing on any of its lines states no header name and is reported (a line holding nothing beside one naming a header is a field naming one) — where the three list-valued *response* fields of the same ABNF block are plain `#element`, derive the empty list, and are silent on the same shape. An empty element *within* the list — a leading, trailing or doubled comma — is reported once for the line in both.\n\nOne finding here is not a grammar defect. A method in `Access-Control-Request-Method` written as a standardized name in another case — `get` for `GET` — parses perfectly and announces a method nothing defines, because the preflight's method is compared byte-for-byte. Reporting it needs the `registered_methods` array, for the reason `request_method_token_valid` needs it: the convention is what makes a lowercase spelling recognisable as a mistake, and no rule may compile in a registry that grows by IETF Review.\n\nWhat this rule does not decide: whether a preflight should have been sent at all, whether the server's answer matches what was asked for (`options_method_capabilities` and the `Access-Control-Allow-*` rules read that), and whether the named headers are ones the request would actually carry."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -165,55 +165,70 @@ impl Rule for CorsRequestHeaderSyntax {
         let headers = &tx.request.headers;
         let mut out = Vec::new();
 
-        // `Access-Control-Request-Headers = 1#field-name`. Per line rather than
-        // joined: a field repeated on two lines is `field_line_duplicated`'s
-        // finding, and joining would invent a comma the sender did not write.
-        for line in crate::helpers::headers::field_lines_as_written(
+        // `Access-Control-Request-Headers = 1#field-name`. Each line's members are
+        // walked on that line, so a comma the join would put between two lines is
+        // never read as one the sender wrote.
+        let lines = crate::helpers::headers::field_lines_as_written(
             headers,
             "access-control-request-headers",
-        ) {
-            // The floor, and the one reading that separates this field from the
-            // response side's three. `#element` derives the empty list and
-            // `1#element` does not, so this line states no header name at all.
-            // cite(RFC 9110 § 5.6.1.2): "In contrast, the following values would be invalid, since at least one non-empty element is required by the example-list production:"
-            if crate::helpers::list::list_members(&line).next().is_none() {
-                out.push(ctx.report_with(
-                    &LIST_MEMBER_MISSING,
-                    format!(
-                        "Access-Control-Request-Headers is `1#field-name` and names no header \
-                         field; the request's field line combines to '{}'",
-                        crate::helpers::shown::shown_in_finding(crate::helpers::headers::trim_ows(
-                            &line
-                        ))
-                    ),
-                ));
-                continue;
-            }
-
-            for defect in token_list_defects(&line) {
-                out.push(match defect {
-                    TokenListDefect::EmptyMember => ctx.report_with(
-                        &LIST_MEMBER_EMPTY,
-                        format!(
-                            "Access-Control-Request-Headers is a comma-separated list of \
-                             `field-name`s and holds an empty element (a leading, trailing or \
-                             doubled comma): '{}'",
-                            crate::helpers::shown::shown_in_finding(
-                                crate::helpers::headers::trim_ows(&line)
-                            )
-                        ),
-                    ),
-                    TokenListDefect::Character { member, offending } => ctx.report_with(
-                        token_character(offending),
-                        format!(
-                            "Access-Control-Request-Headers member '{}' contains {}, which is \
-                             not a `tchar`, so it derives from no `token` and therefore from no \
-                             `field-name`",
-                            crate::helpers::shown::shown_in_finding(member),
-                            crate::helpers::shown::describe_char(offending)
-                        ),
-                    ),
-                });
+        );
+        // The floor, and the one reading that separates this field from the
+        // response side's three. `#element` derives the empty list and `1#element`
+        // does not, and the floor is the field value's: a line holding nothing
+        // beside one naming a header is a field naming one, so only a field whose
+        // every line names nothing states no header name at all.
+        // cite(RFC 9110 § 5.6.1.2): "In contrast, the following values would be invalid, since at least one non-empty element is required by the example-list production:"
+        if !lines.is_empty()
+            && lines
+                .iter()
+                .all(|line| crate::helpers::list::list_members(line).next().is_none())
+        {
+            let combined = crate::helpers::headers::combined_field_value_as_written(
+                headers,
+                "access-control-request-headers",
+            )
+            .unwrap_or_default();
+            out.push(ctx.report_with(
+                &LIST_MEMBER_MISSING,
+                format!(
+                    "Access-Control-Request-Headers is `1#field-name` and names no header \
+                     field; the request's field lines combine to '{}'",
+                    crate::helpers::shown::shown_in_finding(crate::helpers::headers::trim_ows(
+                        &combined
+                    ))
+                ),
+            ));
+        } else {
+            for line in &lines {
+                // A line holding nothing is the list with no element.
+                if crate::helpers::headers::trim_ows(line).is_empty() {
+                    continue;
+                }
+                for defect in token_list_defects(line) {
+                    out.push(match defect {
+                            TokenListDefect::EmptyMember => ctx.report_with(
+                                &LIST_MEMBER_EMPTY,
+                                format!(
+                                    "Access-Control-Request-Headers is a comma-separated list of \
+                                     `field-name`s and holds an empty element (a leading, trailing or \
+                                     doubled comma): '{}'",
+                                    crate::helpers::shown::shown_in_finding(
+                                        crate::helpers::headers::trim_ows(line)
+                                    )
+                                ),
+                            ),
+                            TokenListDefect::Character { member, offending } => ctx.report_with(
+                                token_character(offending),
+                                format!(
+                                    "Access-Control-Request-Headers member '{}' contains {}, which is \
+                                     not a `tchar`, so it derives from no `token` and therefore from no \
+                                     `field-name`",
+                                    crate::helpers::shown::shown_in_finding(member),
+                                    crate::helpers::shown::describe_char(offending)
+                                ),
+                            ),
+                        });
+                }
             }
         }
 
@@ -378,6 +393,19 @@ mod tests {
             "{}",
             v[0].message
         );
+    }
+
+    /// The `1#` floor is the field value's: a line holding nothing beside one
+    /// naming a header is a field naming one, and the comma § 5.2 puts between
+    /// them is the recipient's. A line of commas beside a name wrote its empty
+    /// elements itself, and a field naming nothing on any line is one finding.
+    #[test]
+    fn an_empty_line_beside_a_name_is_no_finding() {
+        const F: &str = "access-control-request-headers";
+        assert!(ids(&[(F, "x-a"), (F, "")]).is_empty());
+        assert!(ids(&[(F, ""), (F, "x-a")]).is_empty());
+        assert_eq!(ids(&[(F, "x-a"), (F, ",")]), vec!["list_member_empty"]);
+        assert_eq!(ids(&[(F, ""), (F, " ")]), vec!["list_member_missing"]);
     }
 
     /// The one grammar difference across the ABNF block, asserted from both

@@ -83,7 +83,7 @@ impl RuleMeta for TimingAllowOriginValid {
     }
 
     fn description(&self) -> &'static str {
-        "Validate the `Timing-Allow-Origin` response header values. The header's value\nmust be `*` (wildcard), the lowercase literal `null` (the grammar's `%s\"null\"`\nis case-sensitive), or one or more serialized origins (`scheme://host[:port]`).\nMultiple header fields are allowed and their values are combined using HTTP\nlist semantics, so the rule reads the combined value as one list. It reports a\nvalue naming no member at all (an empty value, or nothing but commas), an\nempty list element anywhere in it (a leading, doubled or trailing comma, or an\nempty line beside a full one), and every member that is not a serialized\norigin."
+        "Validate the `Timing-Allow-Origin` response header values. The header's value\nmust be `*` (wildcard), the lowercase literal `null` (the grammar's `%s\"null\"`\nis case-sensitive), or one or more serialized origins (`scheme://host[:port]`).\nMultiple header fields are allowed and their values are combined using HTTP\nlist semantics, so the rule reads the combined value as one list. It reports a\nvalue naming no member at all (an empty value, or nothing but commas), an\nempty list element anywhere in it (a leading, doubled or trailing comma on any\nline; an empty line beside a full one is a list of no origins, and the comma\nbetween them is the recipient's), and every member that is not a serialized\norigin."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -268,9 +268,9 @@ impl Rule for TimingAllowOriginValid {
             // gaps the value holds -- what § 5.6.1.1 forbids generating is an
             // empty *element*, and a value written with three of them is one list
             // with gaps in it. The value is quoted as the combined one and the
-            // message says so, because where the gap is an empty line beside a
-            // full one the comma is the join's, and an operator grepping a
-            // capture for the quoted text would otherwise find nothing.
+            // message says so, because where a line's trailing comma meets the
+            // next line the second comma is the join's, and an operator grepping
+            // a capture for the quoted text would otherwise find nothing.
             else if saw_an_empty_member {
                 out.push(ctx.report_with(
                     &LIST_MEMBER_EMPTY,
@@ -481,11 +481,12 @@ mod tests {
         );
     }
 
-    /// Several lines are one value, so an empty line beside an origin is an
-    /// empty member of it -- the combined value is `https://a,` -- and not a
-    /// field naming nothing, which the floor would have said.
+    /// Several lines are one value, and an empty line beside an origin is a
+    /// list naming nothing beside one naming an origin: the comma § 5.2 puts
+    /// between them is the recipient's, so there is no empty member, and the
+    /// origin on the other line meets the floor.
     #[test]
-    fn an_empty_line_beside_an_origin_is_an_empty_member() {
+    fn an_empty_line_beside_an_origin_is_no_empty_member() {
         use crate::test_helpers::make_headers_from_pairs;
         use hyper::header::HeaderValue;
 
@@ -509,13 +510,7 @@ mod tests {
                 "timing_allow_origin_valid",
             ]),
         );
-        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
-        assert_eq!(ids, ["list_member_empty"], "{found:?}");
-        assert!(
-            found[0].message.contains("'https://a,'"),
-            "{}",
-            found[0].message
-        );
+        assert!(found.is_empty(), "{found:?}");
     }
 
     #[test]

@@ -133,8 +133,9 @@ impl RuleMeta for ViaHeaderSyntax {
          is reported. **A port is `*DIGIT`** (RFC 3986 §3.2.3): it carries no range, so `:0` and \
          `:99999` are syntax-conforming, and so is a colon with no digits after it. **An empty field \
          value is a list of no members** and is not reported, while an empty member — including one \
-         written at a line boundary, since the lines of one section are one list — is RFC 9110 \
-         §5.6.1.1's sender MUST NOT. \
+         a line writes at its end, since the lines of one section are one list — is RFC 9110 \
+         §5.6.1.1's sender MUST NOT. A line holding nothing beside a full one is a list of no \
+         members, and the comma §5.2 puts between them is the recipient's. \
          \n\n\
          A member's optional comment is parsed as §5.6.5's `comment`: nested parentheses and \
          backslash escapes are honoured, `obs-text` inside it is permitted, and it must be the last \
@@ -1015,16 +1016,24 @@ mod tests {
         );
     }
 
-    /// The lines of one field section are one list, so a member written empty
-    /// at a line boundary is an empty member -- invisible to a rule that reads
-    /// each line as a value of its own.
+    /// The lines of one field section are one list, so a member a line wrote
+    /// empty at its end is an empty member of it.
     #[test]
     fn an_empty_member_at_a_line_boundary_is_found() {
-        let hm = headers(&[("via", "1.1 fred"), ("via", "")]);
+        let hm = headers(&[("via", "1.1 fred,"), ("via", "1.1 wilma")]);
         let defect = one_judged(&hm, "Request").expect("an empty member");
         assert_eq!(defect.def.id, "list_member_empty");
         let err = defect.message;
         assert!(err.contains("member 2 is empty"), "got {err}");
+    }
+
+    /// A line holding nothing beside one holding a member is a list of no
+    /// members beside a list of one, and the comma § 5.2 puts between them is
+    /// the recipient's.
+    #[test]
+    fn an_empty_line_beside_a_member_is_no_empty_member() {
+        let hm = headers(&[("via", "1.1 fred"), ("via", "")]);
+        assert!(one_judged(&hm, "Request").is_none());
     }
 
     /// The same emptiness one line down is a list of no members, which is what
