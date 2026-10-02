@@ -8,9 +8,11 @@
 //! The spelling is borrowed and § 4.1 says so twice over: the alphabet the
 //! sentence spells out — U+0021 to U+007E less the separators — is `tchar`, and
 //! the ABNF beside it writes `1#token` in one word. So an octet no `token`
-//! admits, a member written blank and a value naming nothing are the
+//! admits and a value naming nothing are the
 //! [`token`](crate::violations::token) and [`list`](crate::violations::list)
-//! subjects', on both sides of the exchange.
+//! subjects', on both sides of the exchange. A member written blank is no
+//! subject's: the `#` is RFC 2616's, which § 4.3 imports by name and whose null
+//! elements are allowed.
 //!
 //! **What is left is what the list is, rather than how it is written.** § 4.1
 //! item 10 asks the client's names to be *unique strings*, and § 5.6.1.1 says
@@ -83,9 +85,10 @@ defects! {
     ///
     /// **The response's emptiness is the field's where the request's is the
     /// list's**, and one sentence is the whole of the difference. A client
-    /// writes `1#token`, so an element with nothing in it and a value naming no
-    /// element at all are arithmetic on a production and belong to
-    /// [`list`](crate::violations::list). A server writes one `token`, which
+    /// writes `1#token`, so a value naming no element at all is arithmetic on a
+    /// production and belongs to [`list`](crate::violations::list) — and an
+    /// element with nothing in it is RFC 2616's null element, which that
+    /// notation allows. A server writes one `token`, which
     /// has a floor of its own — but § 4.2.2 does not leave it at the floor: it
     /// says in as many words that the empty string *is not the same as the null
     /// value* here and is not legal. That distinction is what

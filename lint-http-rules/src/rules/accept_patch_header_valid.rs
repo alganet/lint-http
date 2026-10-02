@@ -9,9 +9,7 @@ use crate::helpers::shown::shown_in_finding;
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::accept_patch::{ACCEPT_PATCH_MISSING, RFC_5789_2_2, RFC_5789_3_1};
-use crate::violations::list::{
-    LIST_MEMBER_EMPTY, LIST_MEMBER_MISSING, RFC_9110_5_6_1_1, RFC_9110_5_6_1_2,
-};
+use crate::violations::list::{LIST_MEMBER_MISSING, RFC_9110_5_6_1_2};
 use crate::violations::media_type::{
     media_type_error, MEDIA_TYPE_EMPTY, MEDIA_TYPE_MALFORMED, RFC_9110_8_3_1,
 };
@@ -24,6 +22,7 @@ use crate::violations::quoted_string::{
     QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN, QUOTED_STRING_DELIMITER_MISSING,
     QUOTED_STRING_QUOTE_ESCAPE_MISSING, RFC_9110_5_6_4,
 };
+use crate::violations::sec_websocket_extensions::RFC_2616_2_1;
 use crate::violations::token::{
     media_type_defect, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN, TOKEN_EMPTY,
     TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
@@ -57,8 +56,7 @@ pub struct AcceptPatchHeaderValid;
 /// formats a resource accepts, and a `charset` parameter with nothing after its
 /// `=` is one defect with one name whichever of them wrote it.
 ///
-/// The list's own findings stay on the older API: an empty element, a `1#`
-/// naming no format, a member with no `/` in it, and the two SHOULDs about
+/// The list's own findings stay on the older API: a `1#` naming no format, a member with no `/` in it, and the two SHOULDs about
 /// where the field belongs. Those are the list construct's and RFC 5789's,
 /// which are subjects nothing has written yet.
 static DECLARED: &[&ViolationDef] = &[
@@ -66,7 +64,6 @@ static DECLARED: &[&ViolationDef] = &[
     &MEDIA_TYPE_EMPTY,
     &MEDIA_TYPE_MALFORMED,
     &LIST_MEMBER_MISSING,
-    &LIST_MEMBER_EMPTY,
     &TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
     &TOKEN_CHARACTER_FORBIDDEN,
     &TOKEN_EMPTY,
@@ -85,8 +82,8 @@ impl AcceptPatchHeaderValid {
     /// `value` is the response header section's combined field value: one field
     /// section is one list however many lines carry it, so a member written on a
     /// second line is a member of this list, and an `Accept-Patch:` line beside a
-    /// non-empty one is an empty *member* of it rather than a second empty
-    /// field. Reading it as octets rather than through a UTF-8 decode is what
+    /// non-empty one is a null element of it rather than a second empty field —
+    /// one this field's notation allows (below). Reading it as octets rather than through a UTF-8 decode is what
     /// keeps a value carrying `obs-text` measurable: an octet at or above %x80
     /// is one `field-content` admits and `token` does not, so it is the member
     /// that fails rather than the whole field becoming unreadable. Half of that
@@ -109,7 +106,6 @@ impl AcceptPatchHeaderValid {
         // is three formats the operator has to correct -- and a walk that
         // returned at the first named one.
         let mut out = Vec::new();
-        let mut saw_an_empty_element = false;
         let mut members_present = 0usize;
 
         // The split respects quoting because a `media-type`'s parameters may
@@ -125,25 +121,19 @@ impl AcceptPatchHeaderValid {
         // that no `media-type` generates, and with it the field names no format
         // at all, which is what the `1#` floor below reports.
         //
-        // The expansion quoted is the *sender's*, from § 5.6.1.1, and it is the
-        // one this field has: `Accept-Patch` is `1#media-type`, so every position
-        // in it holds an element and none of them is bracketed. § 5.6.1.2's
-        // recipient expansion is the lenient reading that the empty-member branch
-        // below explicitly declines to use.
-        // cite(RFC 9110 § 5.6.1.1): "1#element => element *( OWS "," OWS element )"
         // cite(RFC 9110 § 5.5): "A field value does not include leading or trailing whitespace.  When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value."
         for member in list_members_as_written(value) {
             if member.is_empty() {
-                // Reported after the members that are present, and reported as
-                // the list's defect rather than the element's: there is no such
-                // thing as an empty `media-type`, so what the sender generated is
-                // a member advertising nothing. § 5.6.1.2 has the *recipient*
-                // parse and ignore these, which is the other party's requirement
-                // and would erase this one.
+                // A null element, and not a defect of this field. RFC 5789 writes
+                // its grammar in RFC 2616's notation, whose `#rule` allows them,
+                // so `application/example, , text/example` advertises two formats
+                // and conforms. RFC 9110 § 5.6.1.1's sender MUST NOT is a sentence
+                // about its own list construct, which is not the one this field
+                // is written in -- the reading `Sec-WebSocket-Extensions` and the
+                // legacy `Digest` take of the same notation.
                 //
-                // cite(RFC 9110 § 5.6.1.1): "In any production that uses the list construct, a sender MUST NOT generate empty list elements."
-                // cite(RFC 9110 § 5.6.1.2): "Empty elements do not contribute to the count of elements present.  A recipient MUST parse and ignore a reasonable number of empty list elements: enough to handle common mistakes by senders that merge values, but not so much that they could be used as a denial-of-service mechanism."
-                saw_an_empty_element = true;
+                // cite(RFC 5789 § 1): "Furthermore, this document uses the ABNF syntax defined in Section 2.1 of [RFC2616]."
+                // cite(RFC 2616 § 2.1): "Wherever this construct is used, null elements are allowed, but do not contribute to the count of elements present."
                 continue;
             }
 
@@ -160,8 +150,8 @@ impl AcceptPatchHeaderValid {
             // cite(RFC 9110 § 8.3.1, label: media-type grammar): "media-type = type "/" subtype parameters"
             // The same reader `content_type_valid` and the `Accept` rule ask,
             // and the same two ids. Its third verdict cannot arrive here: an
-            // empty member was counted as the list's defect above and skipped,
-            // so what reaches this call is a non-empty run that is or is not a
+            // empty member is a null element and was passed over above, so
+            // what reaches this call is a non-empty run that is or is not a
             // pair. The mapping is asked for it anyway, because a reader that
             // grows a fourth verdict should not compile until this caller has
             // read it.
@@ -211,7 +201,9 @@ impl AcceptPatchHeaderValid {
         // The `1#` floor. § 5.6.1.2 prints the values this rejects, and they are
         // exactly the values above whose every position was empty: the empty
         // field value, a lone comma, and commas with only whitespace between
-        // them.
+        // them. RFC 2616's notation draws the same line in its own words, which
+        // is what pays for the null elements it allows.
+        // cite(RFC 2616 § 2.1): "Therefore, where at least one element is required, at least one non-null element MUST be present."
         //
         // What the message does *not* say is that the server should have omitted
         // the field instead. RFC 5789 § 3's sentence about a `PATCH` in `Allow`
@@ -227,27 +219,6 @@ impl AcceptPatchHeaderValid {
                 shown_in_finding(value)
             )));
         }
-        // Only beside a member that *is* there, and the `else` is the whole
-        // reading rather than a tidy-up. An empty element is a position the
-        // sender wrote a comma for and then left blank, so it needs a neighbour
-        // to be a gap between; a value holding nothing else has not written a
-        // member badly, it has written none -- which is the `1#` floor above,
-        // saying the same defect once. The one real `Accept-Patch:` in reach is
-        // empty, and reporting both told its operator that two things were
-        // wrong with one field.
-        else if saw_an_empty_element {
-            // The value is quoted as the section's *combined* value and the
-            // message says so, because for the case this branch exists to catch
-            // it is not a string the sender wrote: an `Accept-Patch:` line beside
-            // an `Accept-Patch: text/example` line combines to `text/example,`,
-            // whose comma is the join's. An operator grepping a capture for the
-            // quoted text would otherwise find nothing.
-            out.push(ctx.report_with(&LIST_MEMBER_EMPTY, format!(
-                "Accept-Patch holds an empty list element; the response's field lines combine to '{}'. Every position in `1#media-type` holds a media type, and a comma with nothing beside it holds none",
-                shown_in_finding(value)
-            )));
-        }
-
         out
     }
 }
@@ -305,7 +276,7 @@ impl RuleMeta for AcceptPatchHeaderValid {
     }
 
     fn description(&self) -> &'static str {
-        "Checks the `Accept-Patch` response header field — its grammar wherever it appears, and the two responses RFC 5789 asks for it in.\n\n**The grammar, on every response that carries the field.** `Accept-Patch = \"Accept-Patch\" \":\" 1#media-type` (RFC 5789 §3.1), so every member is a media type: `type \"/\" subtype parameters` with each half a `token` and each parameter a `name=value` pair (RFC 9110 §8.3.1, §5.6.6). §3.1 hands the members off to \"[RFC2616], Section 3.7\", which is §8.3.1 today. The field is read on a response to any method, because §3.1 describes its presence \"in response to any method\" as an indication about the resource — an `Accept-Patch` sent in the OPTIONS response §3.1 asks for it in used to be validated by nothing at all. `1#` has a floor of one: `Accept-Patch:` and `Accept-Patch: ,` name no format and are the values §5.6.1.2 prints as invalid, while `Accept-Patch: text/example,` holds an empty member, which a sender MUST NOT generate (§5.6.1.1). Where the field appears on several lines in one section, the lines are one list (§5.2).\n\n**Where the field is asked for, and where it is not.** Two sentences, both SHOULD:\n\n- §2.2 — a `415 (Unsupported Media Type)` answering a `PATCH` \"SHOULD include an Accept-Patch response header ... to notify the client what patch document media types are supported\". A 415 is what a server sends when the client's format is one it does not support — but RFC 9110 §15.5.16 defines the status over the content's *coding* too, and a server refusing a coding has no patch format to name. The same section says such a server \"ought to\" send `Accept-Encoding`, so a 415 carrying that field stands this finding down. The residue is a 415 that was about a coding and named none; it is reported, and there is nothing in the message that says which of the two happened.\n- §3.1 — \"Accept-Patch SHOULD appear in the OPTIONS response for any resource that supports the use of the PATCH method\". §3 says how a resource states that support: by listing the method in the `Allow` of that response. So the finding is an OPTIONS response whose `Allow` names `PATCH` and which carries no `Accept-Patch`. An `OPTIONS *` request is out: RFC 9110 §9.3.7 says such a request \"applies to the server in general rather than to a specific resource\", so its `Allow` states nothing about the resource §3.1's sentence is about. §3 leaves such a response's `Allow` listing conforming and names the cost — \"the list of allowed patch documents is not advertised\" — which the finding repeats rather than treating as an exemption; a SHOULD that no case could ever be measured against would be a sentence with nothing under it.\n\n**Not reported: a successful `PATCH` response with no `Accept-Patch`.** This rule used to report every response to a `PATCH` that lacked the field. Nothing asks for it there. RFC 5789 §2.1's own worked example is a successful `PATCH` answered `204 No Content` with `Content-Location` and `ETag` and no `Accept-Patch`, so the document's first illustration of the method was a finding; a test runs it.\n\n**Not reported: an asterisk.** `*` is a `tchar`, so `Accept-Patch: */*` derives from `media-type`, and this field's grammar contains no `media-range` for a wildcard to mean anything in. A server writing it has advertised a media type spelled with an asterisk. `patch_method_content_type_match` reports the request that reads it as permission.\n\n**Not reported: which formats are advertised.** RFC 5789 defines no default patch document format and no registry of them, so no list of media types is the right one. Whether a `PATCH` request's `Content-Type` is among those advertised is `patch_method_content_type_match`'s question; whether a `PATCH` carrying content names its format at all is `patch_partial_update`'s.\n\nScope: responses only — §3.1 defines `Accept-Patch` as a response header, and an `Accept-Patch` in a request is measured by nothing here. A trailer section is not read: whether a field name may arrive as a trailer at all is §6.5.1's question, asked of every name at once by `trailer_fields_valid`. Method comparisons are exact, because the method token is case-sensitive (§9.1)."
+        "Checks the `Accept-Patch` response header field — its grammar wherever it appears, and the two responses RFC 5789 asks for it in.\n\n**The grammar, on every response that carries the field.** `Accept-Patch = \"Accept-Patch\" \":\" 1#media-type` (RFC 5789 §3.1), so every member is a media type: `type \"/\" subtype parameters` with each half a `token` and each parameter a `name=value` pair (RFC 9110 §8.3.1, §5.6.6). §3.1 hands the members off to \"[RFC2616], Section 3.7\", which is §8.3.1 today. The field is read on a response to any method, because §3.1 describes its presence \"in response to any method\" as an indication about the resource — an `Accept-Patch` sent in the OPTIONS response §3.1 asks for it in used to be validated by nothing at all. `1#` has a floor of one: `Accept-Patch:` and `Accept-Patch: ,` name no format and are the values §5.6.1.2 prints as invalid, while `Accept-Patch: text/example,` holds a null element and is not reported: RFC 5789 §1 writes its grammar in RFC 2616's notation, whose `#rule` allows null elements and asks only for one element that is not null (RFC 2616 §2.1), so RFC 9110 §5.6.1.1's sender MUST NOT is about a list construct this field does not use. Where the field appears on several lines in one section, the lines are one list (§5.2).\n\n**Where the field is asked for, and where it is not.** Two sentences, both SHOULD:\n\n- §2.2 — a `415 (Unsupported Media Type)` answering a `PATCH` \"SHOULD include an Accept-Patch response header ... to notify the client what patch document media types are supported\". A 415 is what a server sends when the client's format is one it does not support — but RFC 9110 §15.5.16 defines the status over the content's *coding* too, and a server refusing a coding has no patch format to name. The same section says such a server \"ought to\" send `Accept-Encoding`, so a 415 carrying that field stands this finding down. The residue is a 415 that was about a coding and named none; it is reported, and there is nothing in the message that says which of the two happened.\n- §3.1 — \"Accept-Patch SHOULD appear in the OPTIONS response for any resource that supports the use of the PATCH method\". §3 says how a resource states that support: by listing the method in the `Allow` of that response. So the finding is an OPTIONS response whose `Allow` names `PATCH` and which carries no `Accept-Patch`. An `OPTIONS *` request is out: RFC 9110 §9.3.7 says such a request \"applies to the server in general rather than to a specific resource\", so its `Allow` states nothing about the resource §3.1's sentence is about. §3 leaves such a response's `Allow` listing conforming and names the cost — \"the list of allowed patch documents is not advertised\" — which the finding repeats rather than treating as an exemption; a SHOULD that no case could ever be measured against would be a sentence with nothing under it.\n\n**Not reported: a successful `PATCH` response with no `Accept-Patch`.** This rule used to report every response to a `PATCH` that lacked the field. Nothing asks for it there. RFC 5789 §2.1's own worked example is a successful `PATCH` answered `204 No Content` with `Content-Location` and `ETag` and no `Accept-Patch`, so the document's first illustration of the method was a finding; a test runs it.\n\n**Not reported: an asterisk.** `*` is a `tchar`, so `Accept-Patch: */*` derives from `media-type`, and this field's grammar contains no `media-range` for a wildcard to mean anything in. A server writing it has advertised a media type spelled with an asterisk. `patch_method_content_type_match` reports the request that reads it as permission.\n\n**Not reported: which formats are advertised.** RFC 5789 defines no default patch document format and no registry of them, so no list of media types is the right one. Whether a `PATCH` request's `Content-Type` is among those advertised is `patch_method_content_type_match`'s question; whether a `PATCH` carrying content names its format at all is `patch_partial_update`'s.\n\nScope: responses only — §3.1 defines `Accept-Patch` as a response header, and an `Accept-Patch` in a request is measured by nothing here. A trailer section is not read: whether a field name may arrive as a trailer at all is §6.5.1's question, asked of every name at once by `trailer_fields_valid`. Method comparisons are exact, because the method token is case-sensitive (§9.1)."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -318,7 +289,7 @@ impl RuleMeta for AcceptPatchHeaderValid {
             RFC_9110_5_6_2,
             RFC_9110_5_6_4,
             RFC_9110_5_6_1_2,
-            RFC_9110_5_6_1_1,
+            RFC_2616_2_1,
             RFC_9110_9_1,
             RFC_9110_10_2_1,
         ]
@@ -363,9 +334,9 @@ impl RuleMeta for AcceptPatchHeaderValid {
                 snippet: "HTTP/1.1 200 OK\nAccept-Patch: ,",
             },
             Example {
-                compliance: Compliance::NonCompliant,
-                label: Some("A trailing comma is an empty member"),
-                snippet: "HTTP/1.1 200 OK\nAccept-Patch: application/example,",
+                compliance: Compliance::Compliant,
+                label: Some("A null element, which the RFC 2616 notation RFC 5789 writes in allows"),
+                snippet: "HTTP/1.1 200 OK\nAccept-Patch: application/example, , text/example",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -531,12 +502,11 @@ mod tests {
         assert!(ids.contains(&"token_character_forbidden"), "{ids:?}");
     }
 
-    /// **A field naming no format has one defect, not two.** An empty element is
-    /// a position the sender wrote a comma for and left blank, so it needs a
-    /// neighbour to be a gap between. `Accept-Patch:` carries no member at all
-    /// and the `1#` floor is the whole story — the real one in reach is exactly
-    /// this value, and it drew both sentences until the branches were made
-    /// exclusive.
+    /// **A field naming no format has one defect, not two.** `Accept-Patch:`
+    /// carries no member at all and the `1#` floor is the whole story — the real
+    /// one in reach is exactly this value, and it once drew an empty-member
+    /// finding beside the floor's. The commas of `,` are null elements, which
+    /// this notation allows; what it does not allow is a list of nothing else.
     #[rstest]
     #[case("")]
     #[case("   ")]
@@ -811,20 +781,17 @@ mod tests {
         );
     }
 
-    /// An empty member is not an empty list — the other side of the same
-    /// sentence, and the branch that separates them is the count of members
-    /// present.
+    /// A null element beside a format is RFC 2616's, and that notation allows
+    /// it: RFC 5789 § 1 writes the field's grammar in it, so RFC 9110
+    /// § 5.6.1.1's sender MUST NOT is about another list construct. These were
+    /// each reported at `error` as an empty element the sender must not write.
     #[rstest]
     #[case("application/example,")]
     #[case(",application/example")]
     #[case("application/example,,text/example")]
-    fn an_empty_member_is_not_an_empty_list(#[case] value: &str) {
-        let violation = accept_patch(value).expect("empty list element is reported");
-        assert!(
-            violation.message.contains("empty list element"),
-            "{}",
-            violation.message
-        );
+    #[case("application/example, , text/example")]
+    fn a_null_element_beside_a_format_conforms(#[case] value: &str) {
+        assert!(accept_patch(value).is_none(), "{value}");
     }
 
     /// One field section is one list however many lines carry it. Reading the
@@ -858,9 +825,9 @@ mod tests {
             violation.message
         );
 
-        // The comma in the quoted value is the join's, and the finding says the
-        // lines were combined rather than quoting a string either line carries.
-        let empty = check(
+        // An empty second line joins as a null element of the one list, which
+        // this field's notation allows; it is no second field naming nothing.
+        assert!(check(
             "PATCH",
             200,
             &[
@@ -868,14 +835,7 @@ mod tests {
                 ("accept-patch", b""),
             ],
         )
-        .expect("an empty second line is an empty member");
-        assert!(
-            empty
-                .message
-                .contains("field lines combine to 'application/example,'"),
-            "{}",
-            empty.message
-        );
+        .is_none());
     }
 
     /// `obs-text` is an octet `field-content` admits and `token` does not.

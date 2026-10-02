@@ -2475,32 +2475,38 @@ sources:
 - label: RFC 2616
   url: https://www.rfc-editor.org/rfc/rfc2616.html
   fragments:
+  - label: accept_patch_header_valid
+    section: § 2.1
+    snippet: Therefore, where at least one element is required, at least one non-null element MUST be present.
+    cited_by:
+    - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
+      line: 206
+    - file: lint-http-rules/src/rules/sec_websocket_extensions_syntax.rs
+      line: 346
+    - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
+      line: 90
+    - file: lint-http-rules/src/violations/sec_websocket_extensions.rs
+      line: 108
+    - file: lint-http-rules/src/violations/sec_websocket_version.rs
+      line: 180
+  - label: accept_patch_header_valid (2)
+    section: § 2.1
+    snippet: Wherever this construct is used, null elements are allowed, but do not contribute to the count of elements present.
+    cited_by:
+    - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
+      line: 136
+    - file: lint-http-rules/src/rules/sec_websocket_extensions_syntax.rs
+      line: 345
+    - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
+      line: 280
+    - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
+      line: 63
   - label: sec_websocket_extensions_syntax
     section: § 2.1
     snippet: Except where noted otherwise, linear white space (LWS) can be included between any two adjacent words (token or quoted-string), and between adjacent words and separators, without changing the interpretation of a field.
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_extensions_syntax.rs
       line: 113
-  - label: sec_websocket_extensions_syntax (2)
-    section: § 2.1
-    snippet: Therefore, where at least one element is required, at least one non-null element MUST be present.
-    cited_by:
-    - file: lint-http-rules/src/rules/sec_websocket_extensions_syntax.rs
-      line: 346
-    - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
-      line: 90
-    - file: lint-http-rules/src/violations/sec_websocket_extensions.rs
-      line: 105
-    - file: lint-http-rules/src/violations/sec_websocket_version.rs
-      line: 180
-  - label: sec_websocket_extensions_syntax (3)
-    section: § 2.1
-    snippet: Wherever this construct is used, null elements are allowed, but do not contribute to the count of elements present.
-    cited_by:
-    - file: lint-http-rules/src/rules/sec_websocket_extensions_syntax.rs
-      line: 345
-    - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
-      line: 63
 - label: RFC 2617
   url: https://www.rfc-editor.org/rfc/rfc2617.html
   fragments:
@@ -3556,59 +3562,65 @@ sources:
     - file: lint-http-rules/src/violations/accept_patch.rs
       line: 76
   - label: accept_patch_header_valid
+    section: § 1
+    snippet: Furthermore, this document uses the ABNF syntax defined in Section 2.1 of [RFC2616].
+    cited_by:
+    - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
+      line: 135
+  - label: accept_patch_header_valid (2)
     section: § 2.2
     snippet: Can be specified using a 415 (Unsupported Media Type) response when the client sends a patch document format that the server does not support for the resource identified by the Request-URI.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 440
+      line: 411
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 278
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 313
     - file: lint-http-rules/src/rules/patch_partial_update.rs
       line: 199
-  - label: accept_patch_header_valid (2)
+  - label: accept_patch_header_valid (3)
     section: § 3
     snippet: A server can advertise its support for the PATCH method by adding it to the listing of allowed methods in the "Allow" OPTIONS response header defined in HTTP/1.1.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 263
-  - label: accept_patch_header_valid (3)
+      line: 234
+  - label: accept_patch_header_valid (4)
     section: § 3
     snippet: The PATCH method MAY appear in the "Allow" header even if the Accept-Patch header is absent, in which case the list of allowed patch documents is not advertised.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 480
+      line: 451
   - label: Accept-Patch grammar
     section: § 3.1
     snippet: Accept-Patch = "Accept-Patch" ":" 1#media-type
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 104
+      line: 101
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 92
-  - label: accept_patch_header_valid (4)
+  - label: accept_patch_header_valid (5)
     section: § 3.1
     snippet: The Accept-Patch header specifies a comma-separated listing of media-types (with optional parameters) as defined by [RFC2616], Section 3.7.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 105
+      line: 102
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 93
-  - label: accept_patch_header_valid (5)
+  - label: accept_patch_header_valid (6)
     section: § 3.1
     snippet: The presence of the Accept-Patch header in response to any method is an implicit indication that PATCH is allowed on the resource identified by the Request-URI.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 420
+      line: 391
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 259
-  - label: accept_patch_header_valid (6)
+  - label: accept_patch_header_valid (7)
     section: § 3.1
     snippet: This specification introduces a new response header Accept-Patch used to specify the patch document formats accepted by the server.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 391
+      line: 362
   - label: content_type_present
     section: § 2
     snippet: The set of changes is represented in a format called a "patch document" identified by a media type.
@@ -4450,19 +4462,19 @@ sources:
     snippet: Extensions not listed by the client MUST NOT be listed.
     cited_by:
     - file: lint-http-rules/src/violations/sec_websocket_extensions.rs
-      line: 189
+      line: 192
   - label: extension repetition
     section: § 9.1
     snippet: extension = extension-token *( ";" extension-param )
     cited_by:
     - file: lint-http-rules/src/violations/sec_websocket_extensions.rs
-      line: 127
+      line: 130
   - label: extension-param alternation
     section: § 9.1
     snippet: extension-param = token [ "=" (token | quoted-string) ]
     cited_by:
     - file: lint-http-rules/src/violations/sec_websocket_extensions.rs
-      line: 156
+      line: 159
   - label: quoted-string parameter note
     section: § 9.1
     snippet: ;When using the quoted-string syntax variant, the value ;after quoted-string unescaping MUST conform to the ;'token' ABNF.
@@ -4508,15 +4520,15 @@ sources:
     snippet: The ABNF for the value of this header field is 1#token, where the definitions of constructs and rules are as given in [RFC2616].
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 249
+      line: 253
   - label: sec_websocket_headers_consistent (2)
     section: § 4.1
     snippet: The elements that comprise this value MUST be non-empty strings with characters in the range U+0021 to U+007E not including separator characters as defined in [RFC2616] and MUST all be unique strings.
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 248
+      line: 252
     - file: lint-http-rules/src/violations/sec_websocket_protocol.rs
-      line: 72
+      line: 74
   - label: sec_websocket_headers_consistent (3)
     section: § 4.1
     snippet: The request MUST contain a |Connection| header field whose value MUST include the "Upgrade" token.
@@ -4570,7 +4582,7 @@ sources:
     snippet: Sec-WebSocket-Protocol-Client = 1#token
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 254
+      line: 258
   - label: Sec-WebSocket-Version-Server
     section: § 4.3
     snippet: Sec-WebSocket-Version-Server = 1#version
@@ -4580,6 +4592,14 @@ sources:
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
       line: 78
   - label: sec_websocket_headers_consistent (9)
+    section: § 4.3
+    snippet: This section is using ABNF syntax/rules from Section 2.1 of [RFC2616], including the "implied *LWS rule".
+    cited_by:
+    - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
+      line: 260
+    - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
+      line: 62
+  - label: sec_websocket_headers_consistent (10)
     section: § 4.4
     snippet: If the server doesn't support the requested version, it MUST respond with a |Sec-WebSocket-Version| header field (or multiple |Sec-WebSocket-Version| header fields) containing all versions it is willing to use.
     cited_by:
@@ -4587,7 +4607,7 @@ sources:
       line: 196
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
       line: 79
-  - label: sec_websocket_headers_consistent (10)
+  - label: sec_websocket_headers_consistent (11)
     section: § 4.4
     snippet: a client can initially request the version of the WebSocket Protocol that it prefers (which doesn't necessarily have to be the latest supported by the client)
     cited_by:
@@ -4604,13 +4624,13 @@ sources:
     snippet: The empty string is not the same as the null value for these purposes and is not a legal value for this field.
     cited_by:
     - file: lint-http-rules/src/violations/sec_websocket_protocol.rs
-      line: 102
+      line: 105
   - label: sec_websocket_protocol (2)
     section: § 4.2.2
     snippet: The value chosen MUST be derived from the client's handshake, specifically by selecting one of the values from the |Sec-WebSocket-Protocol| field that the server is willing to use for this connection (if any).
     cited_by:
     - file: lint-http-rules/src/violations/sec_websocket_protocol.rs
-      line: 136
+      line: 139
   - label: sec_websocket_version_advertised
     section: § 11.3.5
     snippet: In such a case, the header field includes the protocol version(s) supported by the server.
@@ -4631,12 +4651,6 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
       line: 229
-  - label: sec_websocket_version_advertised (4)
-    section: § 4.3
-    snippet: This section is using ABNF syntax/rules from Section 2.1 of [RFC2616], including the "implied *LWS rule".
-    cited_by:
-    - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
-      line: 62
   - label: websocket_frame
     section: § 5.1
     snippet: A server MUST NOT mask any frames that it sends to the client.
@@ -7455,7 +7469,7 @@ sources:
     snippet: The "Allow" header field lists the set of methods advertised as supported by the target resource.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 264
+      line: 235
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
       line: 53
     - file: lint-http-rules/src/rules/context_fields_direction.rs
@@ -7473,27 +7487,19 @@ sources:
     snippet: If the problem was caused by an unsupported content coding, the Accept-Encoding response header field (Section 12.5.3) ought to be used
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 442
+      line: 413
   - label: accept_patch_header_valid (3)
     section: § 15.5.16
     snippet: The format problem might be due to the request's indicated Content-Type or Content-Encoding, or as a result of inspecting the data directly.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 441
+      line: 412
   - label: accept_patch_header_valid (4)
-    section: § 5.6.1.2
-    snippet: 'Empty elements do not contribute to the count of elements present.  A recipient MUST parse and ignore a reasonable number of empty list elements: enough to handle common mistakes by senders that merge values, but not so much that they could be used as a denial-of-service mechanism.'
-    cited_by:
-    - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 145
-    - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
-      line: 107
-  - label: accept_patch_header_valid (5)
     section: § 5.6.1.2
     snippet: 'In contrast, the following values would be invalid, since at least one non-empty element is required by the example-list production:'
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 223
+      line: 215
     - file: lint-http-rules/src/rules/cors_request_header_syntax.rs
       line: 178
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
@@ -7506,12 +7512,12 @@ sources:
       line: 475
     - file: lint-http-rules/src/violations/list.rs
       line: 101
-  - label: accept_patch_header_valid (6)
+  - label: accept_patch_header_valid (5)
     section: § 9.3.7
     snippet: An OPTIONS request with an asterisk ("*") as the request target (Section 7.1) applies to the server in general rather than to a specific resource.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 481
+      line: 452
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 302
   - label: accept_ranges_and_206_consistent
@@ -7714,13 +7720,19 @@ sources:
       line: 54
     - file: lint-http-rules/src/violations/method.rs
       line: 363
+  - label: allow_header_method_tokens_valid (4)
+    section: § 5.6.1.2
+    snippet: 'Empty elements do not contribute to the count of elements present.  A recipient MUST parse and ignore a reasonable number of empty list elements: enough to handle common mistakes by senders that merge values, but not so much that they could be used as a denial-of-service mechanism.'
+    cited_by:
+    - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
+      line: 107
   - label: Allow grammar, sender-expanded
     section: § A
     snippet: Allow = [ method *( OWS "," OWS method ) ]
     cited_by:
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
       line: 79
-  - label: allow_header_method_tokens_valid (4)
+  - label: allow_header_method_tokens_valid (5)
     section: § A
     snippet: method = token minute = 2DIGIT
     cited_by:
@@ -9333,7 +9345,7 @@ sources:
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
       line: 271
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 262
+      line: 267
   - label: lint-http-rules/src/helpers/answered_challenge.rs
     section: § 11.5
     snippet: Note that a response can have multiple challenges with the same auth-scheme but with different realms.
@@ -9522,8 +9534,6 @@ sources:
       line: 257
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 625
-    - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 133
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 378
     - file: lint-http-rules/src/rules/content_encoding_and_type_consistent.rs
@@ -9570,8 +9580,6 @@ sources:
       line: 626
     - file: lint-http-rules/src/rules/accept_language_weight_valid.rs
       line: 182
-    - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 144
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 382
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
@@ -10391,7 +10399,7 @@ sources:
     - file: lint-http-rules/src/helpers/websocket.rs
       line: 248
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 134
+      line: 124
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
       line: 81
     - file: lint-http-rules/src/rules/connection_header_tokens_valid.rs
@@ -10529,7 +10537,7 @@ sources:
     - file: lint-http-rules/src/helpers/media_type.rs
       line: 88
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 160
+      line: 150
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
       line: 211
     - file: lint-http-rules/src/violations/media_type.rs
@@ -10735,9 +10743,9 @@ sources:
     - file: lint-http-rules/src/rules/accept_encoding_present.rs
       line: 125
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 265
+      line: 236
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 429
+      line: 400
     - file: lint-http-rules/src/rules/cache_coherence.rs
       line: 96
     - file: lint-http-rules/src/rules/cached_validators_reused.rs
@@ -11001,7 +11009,7 @@ sources:
     - file: lint-http-rules/src/rules/pragma_token_valid.rs
       line: 209
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 255
+      line: 259
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
       line: 548
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
