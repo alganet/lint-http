@@ -18,7 +18,7 @@ Reading it from that document rather than from RFC 9110 changes three answers.
 - **An empty member is not a finding.** RFC 2068 §2.1's `#rule` says null elements are allowed, where RFC 9110 §5.6.1.1 makes one a sender's MUST NOT. `Keep-Alive: timeout=30,,max=100` is reported by nothing here.
 - **An empty field value is not a finding either.** The list is `0#`, with no minimum, so `Keep-Alive:` declares no parameter rather than declaring one badly.
 
-**`timeout` is named by no document that is in force.** RFC 2068 writes the field's grammar and then says *"HTTP/1.1 does not define any parameters."* The only document that ever gave `timeout` a value grammar and a meaning is draft-thomson-hybi-http-timeout-03, an individual Internet-Draft that expired in January 2013, and its `"timeout" "=" delta-seconds` is quoted here as the only published reading of a value servers send anyway — not as a requirement. What that costs is worth being explicit about: a `timeout` whose value is a well-formed `token` or `quoted-string` satisfies RFC 2068's `keepalive-param` no matter what it holds, so `timeout="60"` and `timeout=+30` are reported against the draft's grammar alone. The draft would also have made the `=` optional (`keep-alive-extension = token [ "=" ( token / quoted-string ) ]`); RFC 2068 writes it into the production, and the document in force is what decides, so `Keep-Alive: max` is reported and the finding says which reading it comes from.
+**`timeout` is named by no document that is in force.** RFC 2068 writes the field's grammar and then says *"HTTP/1.1 does not define any parameters."* The only document that ever gave `timeout` a value grammar and a meaning is draft-thomson-hybi-http-timeout-03, an individual Internet-Draft that expired in January 2013, and its `"timeout" "=" delta-seconds` is quoted here as the only published reading of a value servers send anyway — not as a requirement. What that costs is worth being explicit about: a `timeout` whose value is a well-formed `token` or `quoted-string` satisfies RFC 2068's `keepalive-param` no matter what it holds. A quoted `timeout` is read with its quotes off, as HSTS's `max-age` and Alt-Svc's `ma` are, so `timeout="60"` is sixty seconds: the draft's `keep-alive-extension = token [ "=" ( token / quoted-string ) ]` derives it, and its prose calls the value *"a single integer in seconds"*. What is left must be that integer, so `timeout=+30` is reported, against the draft's `timeout` alternative and its prose, although its extension alternative would derive the same spelling as a token. The draft would also have made the `=` optional (the same `keep-alive-extension`); RFC 2068 writes it into the production, and the document in force is what decides, so `Keep-Alive: max` is reported and the finding says which reading it comes from.
 
 **`max_timeout_seconds` is this deployment's policy and not a requirement.** No document states any maximum for the parameter. The bound is required rather than defaulted so that the number in a finding is one an operator chose, and the finding names the config key rather than advising a smaller value. A configuration this rule cannot read stops the whole rule, grammar checks included.
 
@@ -137,7 +137,7 @@ Connection: keep-alive
 Keep-Alive: timeout=+30
 ```
 
-### ❌ Bad (a quoted timeout is a keepalive-param and not a delta-seconds)
+### ✅ Good (a quoted timeout, read with its quotes off)
 
 ```http
 HTTP/1.1 200 OK
