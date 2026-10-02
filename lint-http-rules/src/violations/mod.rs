@@ -1585,6 +1585,7 @@ mod tests {
         "content_range_missing",
         "content_range_numeral_invalid",
         "cookie_pair_equals_missing",
+        "cookie_path_percent_encoding_invalid",
         "cookie_scope_ignored",
         "cookie_value_character_forbidden",
         "date_missing",

@@ -1773,6 +1773,10 @@ severity = "warn"
 # SHOULD obliges the sender, so this defaults to warn.
 severity = "warn"
 
+[violations.cookie_path_percent_encoding_invalid]
+# Set-Cookie Path attribute holds a '%' that begins no percent-encoding
+severity = "info"
+
 [violations.cookie_path_whitespace_invalid]
 # Set-Cookie Path attribute holds unencoded whitespace
 severity = "info"

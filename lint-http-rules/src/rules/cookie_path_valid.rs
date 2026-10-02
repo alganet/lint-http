@@ -7,12 +7,10 @@ use crate::rules::{Rule, RuleMeta};
 use crate::violations::cookie::{
     path_defect, COOKIE_PATH_CONTROL_CHARACTER_FORBIDDEN, COOKIE_PATH_EMPTY,
     COOKIE_PATH_LEADING_SLASH_MISSING, COOKIE_PATH_MISSING, COOKIE_PATH_MISSING_WORDING,
-    COOKIE_PATH_NON_ASCII_CHARACTER_FORBIDDEN, COOKIE_PATH_WHITESPACE_INVALID, RFC_6265_4_1_1,
-    RFC_6265_5_2_4,
+    COOKIE_PATH_NON_ASCII_CHARACTER_FORBIDDEN, COOKIE_PATH_PERCENT_ENCODING_INVALID,
+    COOKIE_PATH_WHITESPACE_INVALID, RFC_6265_4_1_1, RFC_6265_5_1_4, RFC_6265_5_2_4,
 };
-use crate::violations::uri::{
-    PERCENT_ENCODING_DIGITS_MISSING, PERCENT_ENCODING_MALFORMED, RFC_3986_2_1,
-};
+use crate::violations::uri::RFC_3986_2_1;
 use crate::violations::ViolationDef;
 
 pub struct CookiePathValid;
@@ -22,19 +20,18 @@ pub struct CookiePathValid;
 /// array of references to statics is not const-promotable.
 ///
 /// Their definitions — title, default severity, and the sentence each enforces
-/// — are in `violations::cookie`, except the two percent-encoding entries,
-/// which are `violations::uri`'s: a `%` owes two hex digits wherever it is
-/// written, so that defect is not the cookie's to name. A defect belongs to
-/// the thing it is about, not to whichever rule noticed it.
+/// — are in `violations::cookie`. A `%` that two hex digits do not follow was
+/// reported under `violations::uri`'s two entries, on the argument that a `%`
+/// owes them wherever it is written; it does in a URI, and § 4.1.1's
+/// `path-value` derives it, so it is the cookie's own entry at `info`.
 static DECLARED: &[&ViolationDef] = &[
     &COOKIE_PATH_MISSING,
     &COOKIE_PATH_EMPTY,
     &COOKIE_PATH_LEADING_SLASH_MISSING,
-    &PERCENT_ENCODING_DIGITS_MISSING,
-    &PERCENT_ENCODING_MALFORMED,
     &COOKIE_PATH_NON_ASCII_CHARACTER_FORBIDDEN,
     &COOKIE_PATH_CONTROL_CHARACTER_FORBIDDEN,
     &COOKIE_PATH_WHITESPACE_INVALID,
+    &COOKIE_PATH_PERCENT_ENCODING_INVALID,
 ];
 
 /// The specification references this rule declares that no defect of its own
@@ -66,13 +63,14 @@ impl RuleMeta for CookiePathValid {
     }
 
     fn description(&self) -> &'static str {
-        "Validate the `Path` attribute in `Set-Cookie` header fields. The `Path` attribute should be a valid RFC 6265 `path-value` that begins with `/`, does not contain control characters or `;`, and uses valid percent-encodings where applicable. Raw non-ASCII characters are rejected by this rule — non-ASCII data should be percent-encoded (see RFC 3986 §2.1). This rule is intentionally stricter than RFC 6265: it also rejects unencoded whitespace in the `Path` attribute (spaces should be sent as `%20`) to reduce ambiguity in cookie scope and avoid syntactic errors that can affect cookie delivery and security."
+        "Validate the `Path` attribute in `Set-Cookie` header fields. The `Path` attribute should be a valid RFC 6265 `path-value` that begins with `/`, does not contain control characters or `;`. Raw non-ASCII characters are rejected by this rule — non-ASCII data should be percent-encoded (see RFC 3986 §2.1). This rule is intentionally stricter than RFC 6265 in two places, each reported at `info` under an entry of its own: it rejects unencoded whitespace in the `Path` attribute (spaces should be sent as `%20`) to reduce ambiguity in cookie scope, and it reports a `%` that two hex digits do not follow. RFC 6265 §4.1.1's `path-value` derives that `%`; what it costs is §5.1.4's path-match, which sends the cookie only with a request path holding the same octets, and no URI holds them (RFC 3986 §2.1)."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
         &[
             RFC_3986_2_1,
             RFC_6265_4_1_1,
+            RFC_6265_5_1_4,
             RFC_6265_5_2,
             RFC_6265_5_2_4,
             RFC_9110_5_6_3,
@@ -120,6 +118,11 @@ impl RuleMeta for CookiePathValid {
                 compliance: Compliance::Compliant,
                 label: Some("(non-ASCII percent-encoded)"),
                 snippet: "HTTP/1.1 200 OK\nSet-Cookie: SID=abcd; Path=/caf%C3%A9",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(a '%' no URI path holds, so no URI path-matches the cookie)"),
+                snippet: "HTTP/1.1 200 OK\nSet-Cookie: SID=abcd; Path=/100%",
             },
         ]
     }
@@ -385,6 +388,24 @@ mod tests {
                 "/has\ttab",
                 "cookie_path_control_character_forbidden",
                 crate::lint::Severity::Error,
+            ),
+            // `path-value` derives a `%` wherever it stands, and RFC 3986's
+            // `pct-encoded` is a URI's: the cookie's own profile, at `info`.
+            (
+                "/100%",
+                "cookie_path_percent_encoding_invalid",
+                crate::lint::Severity::Info,
+            ),
+            (
+                "/a%zz/b",
+                "cookie_path_percent_encoding_invalid",
+                crate::lint::Severity::Info,
+            ),
+            // Read after the character walk, so it hides no grammar defect.
+            (
+                "/a%zz/caf\u{e9}",
+                "cookie_path_non_ascii_character_forbidden",
+                crate::lint::Severity::Warn,
             ),
         ] {
             let v = check_set_cookie(&format!("SID=1; Path={path}"))
