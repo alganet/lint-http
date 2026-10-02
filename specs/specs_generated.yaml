@@ -2252,25 +2252,33 @@ sources:
     snippet: x-token := <The two characters "X-" or "x-" followed, with no intervening white space, by any token>
     cited_by:
     - file: lint-http-rules/src/rules/content_transfer_encoding_valid.rs
-      line: 141
+      line: 156
   - label: content_transfer_encoding_valid (2)
     section: § 6.1
     snippet: These values are not case sensitive
     cited_by:
     - file: lint-http-rules/src/rules/content_transfer_encoding_valid.rs
-      line: 153
+      line: 168
   - label: content_transfer_encoding_valid (3)
     section: § 6.1
     snippet: mechanism := "7bit" / "8bit" / "binary" / "quoted-printable" / "base64" / ietf-token / x-token
     cited_by:
     - file: lint-http-rules/src/rules/content_transfer_encoding_valid.rs
-      line: 116
+      line: 131
   - label: content_transfer_encoding_valid (4)
+    section: § 6.2
+    snippet: The Content-Transfer-Encoding values "7bit", "8bit", and "binary" all mean that the identity (i.e. NO) encoding transformation has been performed.
+    cited_by:
+    - file: lint-http-rules/src/rules/content_transfer_encoding_valid.rs
+      line: 194
+    - file: lint-http-rules/src/violations/content_transfer_encoding.rs
+      line: 89
+  - label: content_transfer_encoding_valid (5)
     section: § 6.3
     snippet: Implementors may, if necessary, define private Content-Transfer-Encoding values, but must use an x-token, which is a name prefixed by "X-", to indicate its non-standard status
     cited_by:
     - file: lint-http-rules/src/rules/content_transfer_encoding_valid.rs
-      line: 152
+      line: 167
   - label: lint-http-rules/src/helpers/token.rs
     section: § 5.1
     snippet: token := 1*<any (US-ASCII) CHAR except SPACE, CTLs, or tspecials>
@@ -9433,7 +9441,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 340
     - file: lint-http-rules/src/rules/content_transfer_encoding_valid.rs
-      line: 129
+      line: 144
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 448
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
@@ -14161,15 +14169,17 @@ sources:
     snippet: HTTP does not use the Content-Transfer-Encoding field of MIME.
     cited_by:
     - file: lint-http-rules/src/rules/content_transfer_encoding_valid.rs
-      line: 168
+      line: 183
     - file: lint-http-rules/src/violations/content_transfer_encoding.rs
-      line: 53
+      line: 64
+    - file: lint-http-rules/src/violations/content_transfer_encoding.rs
+      line: 90
   - label: content_transfer_encoding_valid (2)
     section: § B.5
     snippet: Proxies and gateways from MIME-compliant protocols to HTTP need to remove any Content-Transfer-Encoding prior to delivering the response message to an HTTP client.
     cited_by:
     - file: lint-http-rules/src/rules/content_transfer_encoding_valid.rs
-      line: 169
+      line: 184
   - label: content_type_present
     section: § 6.3
     snippet: Otherwise, this is a response message without a declared message body length, so the message body length is determined by the number of octets received prior to the server closing the connection.

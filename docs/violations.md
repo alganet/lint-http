@@ -158,6 +158,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [content_security_policy_source_delimiter_missing](violations/content_security_policy_source_delimiter_missing.md) — A nonce or hash source is written without its single quotes
 - [content_security_policy_source_empty](violations/content_security_policy_source_empty.md) — A quoted source expression is written with nothing in it
 - [content_transfer_encoding_forbidden](violations/content_transfer_encoding_forbidden.md) — A MIME field HTTP does not use survived into an HTTP message
+- [content_transfer_encoding_redundant](violations/content_transfer_encoding_redundant.md) — A MIME field HTTP does not use names the identity transformation
 - [content_type_charset_missing](violations/content_type_charset_missing.md) — A text media type does not say which character encoding it used
 - [content_type_missing](violations/content_type_missing.md) — A message carries content and does not say what it is
 - [cookie_attribute_duplicated](violations/cookie_attribute_duplicated.md) — Set-Cookie writes one attribute name more than once

@@ -31,6 +31,15 @@ pub const RFC_9112_B_5: SpecRef = SpecRef {
     note: "Why the field is reported at all: HTTP does not use Content-Transfer-Encoding, and gateways from MIME-compliant protocols must remove it",
 };
 
+/// What the three identity mechanisms mean: no transformation at all, so the
+/// content is as written.
+pub const RFC_2045_6_2: SpecRef = SpecRef {
+    spec: "RFC 2045",
+    section: Some("6.2"),
+    url: "https://www.rfc-editor.org/rfc/rfc2045.html#section-6.2",
+    note: "`7bit`, `8bit` and `binary` all mean the identity transformation: they name the domain of the data and encode nothing",
+};
+
 defects! {
     /// A `Content-Transfer-Encoding` on an HTTP message.
     ///
@@ -45,7 +54,9 @@ defects! {
     /// id. A `base64` that nothing stripped means the content is not what its
     /// `Content-Type` describes; an unrecognised `x-` token means the same
     /// thing less legibly; and a value deriving from no MIME `mechanism` at all
-    /// is still just this field, present. The message carries which.
+    /// is still just this field, present. The message carries which. The one
+    /// value the consequence below is untrue of is an identity mechanism, which
+    /// is the entry after this one.
     ///
     /// `warn`: a recipient ignores the field, as HTTP tells it to, and reads
     /// content that may still be encoded.
@@ -57,6 +68,32 @@ defects! {
         message: "",
         default_severity: Severity::Warn,
         spec: &[RFC_9112_B_5],
+    }
+
+    /// A `Content-Transfer-Encoding` naming one of the three identity
+    /// mechanisms: `7bit`, `8bit` or `binary`, in any case.
+    ///
+    /// **The same field as the entry above, and its argument does not hold
+    /// here.** That entry's consequence is content still encoded for MIME,
+    /// read by a recipient that ignores the field. These three name no
+    /// transformation at all — RFC 2045 says they only indicate the domain of
+    /// the data — so a recipient ignoring the field reads exactly the octets the
+    /// sender meant. What is left is a header HTTP gives no meaning, which an
+    /// origin writes out of habit (a download script's `binary`) and no gateway
+    /// stood between.
+    ///
+    /// **`_redundant`**: permitted to be ignored, and doing nothing. `info`, as
+    /// the ending defaults to, and stated by no keyword: RFC 9112's sentence
+    /// asks a gateway to remove the field and binds no origin that wrote it.
+    ///
+    // cite(RFC 2045 § 6.2): "The Content-Transfer-Encoding values "7bit", "8bit", and "binary" all mean that the identity (i.e. NO) encoding transformation has been performed."
+    // cite(RFC 9112 § B.5): "HTTP does not use the Content-Transfer-Encoding field of MIME."
+    CONTENT_TRANSFER_ENCODING_REDUNDANT = {
+        id: "content_transfer_encoding_redundant",
+        title: "A MIME field HTTP does not use names the identity transformation",
+        message: "",
+        default_severity: Severity::Info,
+        spec: &[RFC_9112_B_5, RFC_2045_6_2],
     }
 }
 
