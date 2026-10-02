@@ -188,12 +188,21 @@ pub fn content_evidence(
 /// as its answer. A declared `Content-Length: 0` still settles it, since a
 /// body of zero octets has nothing left to interrupt.
 ///
-/// A message with no captured count keeps the declaration as its only
-/// evidence, so an absent or zero `Content-Length` answers there, as it always
-/// has for captures that record no count.
+/// A message with no captured count keeps the sender's framing as its only
+/// evidence, and what that framing can say depends on the version. Over
+/// HTTP/1.x a request signals its body by `Content-Length` or
+/// `Transfer-Encoding`, so one carrying neither has none and one declaring a
+/// zero length has none; a `Transfer-Encoding` says a body follows and not how
+/// long it is, so it says nothing about whether there was content. Over HTTP/2
+/// and HTTP/3 content arrives in frames and no field signals it, so only a
+/// declared zero answers. A response's body is decided by more than its fields
+/// (§ 6.3), which is why this is a request's question.
 // cite(RFC 9110 § 10.1.1): "This allows the client to wait for an indication that it is worthwhile to send the content before actually doing so, which can improve efficiency when the data is huge or when the client anticipates that an error is likely (e.g., when sending a state-changing method, for the first time, without previously verified authentication credentials)."
+// cite(RFC 9112 § 6): "The presence of a message body in a request is signaled by a Content-Length or Transfer-Encoding header field."
+// cite(RFC 9113 § 8.1.1): "A request or response that includes message content can include a content-length header field."
 pub fn content_absent(
     headers: &HeaderMap,
+    version: &str,
     body_length: Option<u64>,
     body_interrupted: bool,
 ) -> bool {
@@ -201,7 +210,15 @@ pub fn content_absent(
         Some(n) if n > 0 => false,
         Some(_) if !body_interrupted => true,
         Some(_) => declared_content_length(headers) == Some(0),
-        None => declared_content_length(headers).is_none_or(|n| n == 0),
+        // The major digit decides whether a framing field signals the body at
+        // all; `http_version` owns the production that reads it.
+        None if matches!(crate::http_version::major(version), Some(2 | 3)) => {
+            declared_content_length(headers) == Some(0)
+        }
+        None => {
+            !headers.contains_key("transfer-encoding")
+                && declared_content_length(headers).is_none_or(|n| n == 0)
+        }
     }
 }
 
@@ -257,18 +274,41 @@ mod tests {
             crate::test_helpers::make_headers_from_pairs(&[("transfer-encoding", "chunked")]);
         let bare = crate::test_helpers::make_headers_from_pairs(&[]);
 
-        assert!(!content_absent(&chunked, Some(0), true));
-        assert!(!content_absent(&bare, Some(0), true));
-        assert!(content_absent(&zero, Some(0), true));
+        assert!(!content_absent(&chunked, "HTTP/1.1", Some(0), true));
+        assert!(!content_absent(&bare, "HTTP/1.1", Some(0), true));
+        assert!(content_absent(&zero, "HTTP/1.1", Some(0), true));
 
-        assert!(content_absent(&chunked, Some(0), false));
-        assert!(!content_absent(&bare, Some(7), true));
+        assert!(content_absent(&chunked, "HTTP/1.1", Some(0), false));
+        assert!(!content_absent(&bare, "HTTP/1.1", Some(7), true));
 
-        // No count at all: the declaration is the only evidence, as before.
-        assert!(content_absent(&bare, None, false));
-        assert!(content_absent(&zero, None, false));
+        // No count at all: the framing fields are the only evidence.
+        assert!(content_absent(&bare, "HTTP/1.1", None, false));
+        assert!(content_absent(&zero, "HTTP/1.1", None, false));
         let declared = crate::test_helpers::make_headers_from_pairs(&[("content-length", "4")]);
-        assert!(!content_absent(&declared, None, false));
+        assert!(!content_absent(&declared, "HTTP/1.1", None, false));
+    }
+
+    /// With no count, what the framing fields can say depends on the version.
+    /// Over HTTP/1.x a `Transfer-Encoding` signals a body without saying how
+    /// long it is, and a request carrying neither field has none. Over HTTP/2
+    /// and HTTP/3 no field signals a body, so only a declared zero answers.
+    #[rstest::rstest]
+    #[case("HTTP/1.1", &[], true)]
+    #[case("HTTP/1.0", &[], true)]
+    #[case("HTTP/1.1", &[("content-length", "0")], true)]
+    #[case("HTTP/1.1", &[("transfer-encoding", "chunked")], false)]
+    #[case("HTTP/1.1", &[("transfer-encoding", "chunked"), ("content-length", "0")], false)]
+    #[case("HTTP/2.0", &[], false)]
+    #[case("HTTP/3.0", &[], false)]
+    #[case("HTTP/2.0", &[("content-length", "0")], true)]
+    #[case("HTTP/3.0", &[("content-length", "4")], false)]
+    fn with_no_count_the_framing_fields_answer_by_version(
+        #[case] version: &str,
+        #[case] headers: &[(&str, &str)],
+        #[case] absent: bool,
+    ) {
+        let headers = crate::test_helpers::make_headers_from_pairs(headers);
+        assert_eq!(content_absent(&headers, version, None, false), absent);
     }
 
     // Quoted-string helper tests
