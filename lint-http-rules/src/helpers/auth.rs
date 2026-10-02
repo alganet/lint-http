@@ -244,6 +244,15 @@ pub fn split_scheme_and_tail(value: &str) -> (&str, Option<&str>) {
 /// of reading one field value.
 // cite(RFC 9110 § 5.6.1.2): "A recipient MUST parse and ignore a reasonable number of empty list elements:"
 pub fn split_and_group_challenges(s: &str) -> (Vec<String>, Vec<AuthDefect<'_>>) {
+    // **An empty value is the list with no members, not a list with an empty
+    // one.** `#challenge` expands to `[ 1#challenge ]`, so a field written with
+    // nothing in it derives, and the splitter's one empty slice is no element
+    // the sender generated. On a 401 or a 407 what is wrong is that no
+    // challenge was sent, which is the status rule's finding.
+    // cite(RFC 9110 § 5.6.1.1): "#element => [ 1#element ]"
+    if trim_ows(s).is_empty() {
+        return (Vec::new(), Vec::new());
+    }
     let members: Vec<&str> = split_commas_respecting_quotes(s);
     let mut challenges: Vec<String> = Vec::new();
     let mut defects: Vec<AuthDefect<'_>> = Vec::new();
@@ -1865,6 +1874,22 @@ mod tests {
     fn empty_member_is_error() {
         let r = grouped(", Basic realm=\"x\"");
         assert_eq!(r.unwrap_err(), AuthDefect::EmptyMember);
+    }
+
+    /// The other side of that: a value with nothing in it is `#challenge`'s
+    /// zero-element list, so there is no member to call empty and no challenge
+    /// either. A value of commas is empty elements a sender wrote.
+    #[rstest]
+    #[case("", Ok(0))]
+    #[case("  ", Ok(0))]
+    #[case("\t", Ok(0))]
+    #[case(",", Err(AuthDefect::EmptyMember))]
+    #[case(" , ", Err(AuthDefect::EmptyMember))]
+    fn an_empty_value_is_the_list_with_no_challenges(
+        #[case] value: &str,
+        #[case] expected: Result<usize, AuthDefect<'static>>,
+    ) {
+        assert_eq!(grouped(value).map(|c| c.len()), expected);
     }
 
     #[test]

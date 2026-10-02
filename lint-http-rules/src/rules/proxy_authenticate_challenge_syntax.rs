@@ -243,6 +243,8 @@ mod tests {
     #[case("Basic realm=\"proxy\"")]
     #[case("Negotiate YIIFxAYGKwYBBQUCoIIFuDCCBbSgh==")]
     #[case("NewScheme abcdef123=")]
+    // The zero-element list: `#challenge` is `[ 1#challenge ]`.
+    #[case("")]
     fn a_challenge_the_production_derives_is_not_reported(#[case] val: &str) {
         assert!(found(val).is_empty(), "val={val:?}");
     }

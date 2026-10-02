@@ -79,6 +79,10 @@ defects! {
     /// own account. It may sit between two challenges that are each well
     /// formed, which is why the sentence it cites is the list's.
     ///
+    /// A value with nothing in it is not one: `#challenge` is `[ 1#challenge
+    /// ]`, and that is the list with no members, on a 401 the status entry's
+    /// finding.
+    ///
     // cite(RFC 9110 § 11.6.1): "WWW-Authenticate = #challenge"
     CHALLENGE_MEMBER_EMPTY = {
         id: "challenge_member_empty",

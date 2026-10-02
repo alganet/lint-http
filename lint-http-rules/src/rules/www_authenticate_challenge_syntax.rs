@@ -234,7 +234,10 @@ mod tests {
     #[case("Negotiate YIIFxAYGKwYBBQUCoIIFuDCCBbSgh=", false)]
     #[case("Basic realm=\"a,b\"", false)]
     #[case("Basic", false)]
-    #[case("", true)]
+    // `#challenge` is `[ 1#challenge ]`: an empty value is the list with no
+    // members, and the 401 that sends it is the status rule's finding.
+    #[case("", false)]
+    #[case(",", true)]
     #[case(", Basic realm=\"x\"", true)]
     #[case("b@d realm=\"x\"", true)]
     #[case("Basic realm", true)]
