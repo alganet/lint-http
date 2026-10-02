@@ -1584,6 +1584,7 @@ mod tests {
         "conditional_date_redundant",
         "content_range_missing",
         "content_range_numeral_invalid",
+        "content_security_policy_host_source_ambiguous",
         "cookie_pair_equals_missing",
         "cookie_path_percent_encoding_invalid",
         "cookie_scope_ignored",
