@@ -8701,7 +8701,7 @@ sources:
     snippet: A client that receives a 417 (Expectation Failed) status code in response to a request containing a 100-continue expectation SHOULD repeat that request without a 100-continue expectation, since the 417 response merely indicates that the response chain does not support expectations (e.g., it passes through an HTTP/1.0 server).
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 346
+      line: 347
     - file: lint-http-rules/src/violations/status.rs
       line: 604
   - label: expect_header_valid (4)
@@ -8709,7 +8709,7 @@ sources:
     snippet: A server that receives an Expect field value containing a member other than 100-continue MAY respond with a 417 (Expectation Failed) status code to indicate that the unexpected expectation cannot be met.
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 371
+      line: 372
   - label: expect_header_valid (5)
     section: § 10.1.1
     snippet: The Expect field value is case-insensitive.
@@ -8731,7 +8731,7 @@ sources:
     snippet: expectation = token [ "=" ( token / quoted-string ) parameters ]
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 438
+      line: 439
     - file: lint-http-rules/src/violations/expect.rs
       line: 70
     - file: lint-http-rules/src/violations/expect.rs
@@ -8741,7 +8741,7 @@ sources:
     snippet: The 417 (Expectation Failed) status code indicates that the expectation given in the request's Expect header field (Section 10.1.1) could not be met by at least one of the inbound servers.
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 345
+      line: 346
   - label: expect_header_valid (8)
     section: § A
     snippet: Expect = [ expectation *( OWS "," OWS expectation ) ]
@@ -8759,7 +8759,7 @@ sources:
     snippet: Parameters in media type, media range, and expectation can be empty via one or more trailing semicolons.
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 613
+      line: 614
   - label: extension_headers_registered
     section: § 16.3
     snippet: Most fields are designed with the expectation that a recipient can safely ignore (but forward downstream) any field not recognized
@@ -9189,7 +9189,7 @@ sources:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 430
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 439
+      line: 440
     - file: lint-http-rules/src/rules/from_header_email_syntax.rs
       line: 299
     - file: lint-http-rules/src/rules/http_version_syntax.rs
@@ -9863,7 +9863,7 @@ sources:
     snippet: This allows the client to wait for an indication that it is worthwhile to send the content before actually doing so, which can improve efficiency when the data is huge or when the client anticipates that an error is likely (e.g., when sending a state-changing method, for the first time, without previously verified authentication credentials).
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
-      line: 194
+      line: 200
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 322
   - label: lint-http-rules/src/helpers/content_length.rs (2)
@@ -9897,7 +9897,7 @@ sources:
     snippet: When transferring a representation as content, Content-Length refers specifically to the amount of data enclosed so that it can be used to delimit framing
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
-      line: 214
+      line: 231
   - label: lint-http-rules/src/helpers/content_range.rs
     section: § 14.1
     snippet: This general notion of a "range unit" is used in the Accept-Ranges (Section 14.3) response header field to advertise support for range requests, the Range (Section 14.2) request header field to delineate the parts of a representation that are requested, and the Content-Range (Section 14.4) header field to describe which part of a representation is being transferred.
@@ -10423,7 +10423,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 526
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 646
+      line: 647
     - file: lint-http-rules/src/violations/parameter.rs
       line: 154
   - label: lint-http-rules/src/helpers/media_type.rs (3)
@@ -10451,7 +10451,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 459
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 568
+      line: 569
   - label: parameter-value grammar
     section: § 5.6.6
     snippet: parameter-value = ( token / quoted-string )
@@ -10461,7 +10461,7 @@ sources:
     - file: lint-http-rules/src/helpers/word.rs
       line: 26
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 569
+      line: 570
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 95
     - file: lint-http-rules/src/violations/parameter.rs
@@ -10479,7 +10479,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 241
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 566
+      line: 567
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
       line: 281
   - label: lint-http-rules/src/helpers/media_type.rs (6)
@@ -10553,7 +10553,7 @@ sources:
     - file: lint-http-rules/src/rules/content_disposition_parameter_valid.rs
       line: 328
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 567
+      line: 568
     - file: lint-http-rules/src/violations/parameter.rs
       line: 75
     - file: lint-http-rules/src/violations/parameter.rs
@@ -14193,6 +14193,14 @@ sources:
     - file: lint-http-rules/src/helpers/content_coding.rs
       line: 63
   - label: lint-http-rules/src/helpers/content_length.rs
+    section: § 6
+    snippet: The presence of a message body in a request is signaled by a Content-Length or Transfer-Encoding header field.
+    cited_by:
+    - file: lint-http-rules/src/helpers/content_length.rs
+      line: 201
+    - file: lint-http-rules/src/rules/multipart_content_type_and_body_consistent.rs
+      line: 221
+  - label: lint-http-rules/src/helpers/content_length.rs (2)
     section: § 6.3
     snippet: If a message is received without Transfer-Encoding and with an invalid Content-Length header field, then the message framing is invalid and the recipient MUST treat it as an unrecoverable error, unless the field value can be successfully parsed as a comma-separated list (Section 5.6.1 of [HTTP]), all values in the list are valid, and all values in the list are the same (in which case, the message is processed with that single value used as the Content-Length field value).
     cited_by:
@@ -14334,12 +14342,6 @@ sources:
     cited_by:
     - file: lint-http/src/proxy/websocket/handshake.rs
       line: 311
-  - label: multipart_content_type_and_body_consistent
-    section: § 6
-    snippet: The presence of a message body in a request is signaled by a Content-Length or Transfer-Encoding header field.
-    cited_by:
-    - file: lint-http-rules/src/rules/multipart_content_type_and_body_consistent.rs
-      line: 221
   - label: no_body_for_1xx_204_304
     section: § 6.1
     snippet: A server MUST NOT send a Transfer-Encoding header field in any response with a status code of 1xx (Informational) or 204 (No Content).
@@ -14703,12 +14705,6 @@ sources:
       line: 517
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
       line: 213
-  - label: content_length_vs_transfer_encoding
-    section: § 8.1.1
-    snippet: A request or response that includes message content can include a content-length header field.
-    cited_by:
-    - file: lint-http-rules/src/rules/content_length_vs_transfer_encoding.rs
-      line: 118
   - label: field
     section: § 8.2.2
     snippet: Any message containing connection-specific header fields MUST be treated as malformed (Section 8.1.1).
@@ -14853,6 +14849,14 @@ sources:
       line: 175
     - file: lint-http/src/proxy/hop_by_hop.rs
       line: 71
+  - label: lint-http-rules/src/helpers/content_length.rs
+    section: § 8.1.1
+    snippet: A request or response that includes message content can include a content-length header field.
+    cited_by:
+    - file: lint-http-rules/src/helpers/content_length.rs
+      line: 202
+    - file: lint-http-rules/src/rules/content_length_vs_transfer_encoding.rs
+      line: 118
   - label: lint-http-rules/src/helpers/field_placement.rs
     section: § 8.2.2
     snippet: This includes the Connection header field and those listed as having connection-specific semantics in Section 7.6.1 of [HTTP] (that is, Proxy-Connection, Keep-Alive, Transfer-Encoding, and Upgrade).
