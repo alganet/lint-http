@@ -2559,6 +2559,8 @@ sources:
       line: 206
     - file: lint-http-rules/src/rules/sec_websocket_extensions_syntax.rs
       line: 346
+    - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
+      line: 270
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
       line: 90
     - file: lint-http-rules/src/violations/sec_websocket_extensions.rs
@@ -2574,7 +2576,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_websocket_extensions_syntax.rs
       line: 345
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 280
+      line: 283
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
       line: 63
   - label: lint-http-rules/src/helpers/quoted_string.rs
@@ -4688,13 +4690,13 @@ sources:
     snippet: An HTTP/1.1 or higher GET request
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 449
+      line: 452
   - label: sec_websocket_headers_consistent (8)
     section: § 4.2.1
     snippet: the server MUST stop processing the client's handshake and return an HTTP response with an appropriate error code (such as 400 Bad Request)
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 450
+      line: 453
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
       line: 151
     - file: lint-http-rules/src/violations/status.rs
@@ -7641,7 +7643,7 @@ sources:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 477
     - file: lint-http-rules/src/violations/list.rs
-      line: 101
+      line: 111
   - label: accept_patch_header_valid (5)
     section: § 9.3.7
     snippet: An OPTIONS request with an asterisk ("*") as the request target (Section 7.1) applies to the server in general rather than to a specific resource.
@@ -9469,7 +9471,7 @@ sources:
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
       line: 276
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 267
+      line: 269
   - label: lint-http-rules/src/helpers/answered_challenge.rs
     section: § 11.5
     snippet: Note that a response can have multiple challenges with the same auth-scheme but with different realms.

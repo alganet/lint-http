@@ -98,6 +98,16 @@ defects! {
     /// a field of nothing but commas — reporting at one level whichever branch
     /// a rule happens to ask first.
     ///
+    /// **One entry in both notations, citing one of them.** A field written in
+    /// RFC 2616's augmented BNF — `Accept-Patch`, a WebSocket handshake's
+    /// `Sec-WebSocket-Protocol` — has the same floor under that document's
+    /// `#rule`, and an operator repairs the value the same way, so it draws this
+    /// entry and not one of its own. The entry still cites RFC 9110 alone: a
+    /// finding is cited when its entry names one sentence, and naming both would
+    /// leave every finding of every field that reports it uncited for the sake
+    /// of two. The readers of those two fields cite RFC 2616 § 2.1's floor
+    /// where they decide it.
+    ///
     // cite(RFC 9110 § 5.6.1.2): "In contrast, the following values would be invalid, since at least one non-empty element is required by the example-list production:"
     LIST_MEMBER_MISSING = {
         id: "list_member_missing",
