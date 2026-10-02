@@ -459,15 +459,23 @@ mod tests {
         assert!(v.message.contains("empty member"), "{}", v.message);
     }
 
-    /// The one case that exists only after the lines are joined: neither line holds
-    /// an empty member, and the value they make together does.
+    /// An empty member a line wrote at its end is still one once the lines are
+    /// joined.
+    #[test]
+    fn an_empty_member_written_at_a_line_boundary_is_an_empty_member() {
+        let v =
+            connection(Section::Request, &[b"keep-alive," as &[u8], b"close"]).expect("violation");
+        assert!(v.message.contains("empty member"), "{}", v.message);
+    }
+
+    /// A line holding nothing is a list of no options, and the comma § 5.2 puts
+    /// beside it when the lines are combined is the recipient's, not the sender's.
     #[rstest]
-    #[case(&[b"keep-alive," as &[u8], b"close"])]
     #[case(&[b"" as &[u8], b"close"])]
     #[case(&[b"close" as &[u8], b""])]
-    fn an_empty_member_written_at_a_line_boundary_is_an_empty_member(#[case] lines: &[&[u8]]) {
-        let v = connection(Section::Request, lines).expect("violation");
-        assert!(v.message.contains("empty member"), "{}", v.message);
+    fn an_empty_line_beside_an_option_is_no_empty_member(#[case] lines: &[&[u8]]) {
+        let v = connection(Section::Request, lines);
+        assert!(v.is_none(), "{v:?}");
     }
 
     #[test]

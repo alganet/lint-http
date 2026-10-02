@@ -196,6 +196,11 @@ impl Rule for ReferrerPolicyValid {
         if lines.is_empty() {
             return Vec::new();
         }
+        // A line holding nothing is the list with no element, and the comma the
+        // join would put beside it is the combination's and not the sender's:
+        // `combined_field_value_as_written` gives the reading. The field is still
+        // present, so a section of nothing but empty lines reads as the empty value.
+        lines.retain(|line| !line.is_empty());
 
         // Comma SP, in the order the lines arrived, because that is the value a
         // recipient acts on: § 5.3's exception turns on whether the field is a
@@ -459,6 +464,12 @@ mod tests {
             ids(&["no-referer", "also-not-a-policy"]),
             vec!["referrer_policy_invalid"]
         );
+        // A line holding nothing is a list of no tokens, and the comma § 5.2 puts
+        // beside it is the recipient's; an empty member a line wrote is the sender's.
+        assert!(ids(&["no-referrer", ""]).is_empty());
+        assert!(ids(&["", "no-referrer"]).is_empty());
+        assert_eq!(ids(&["no-referrer,", "origin"]), vec!["list_member_empty"]);
+        assert_eq!(ids(&["", ""]), vec!["list_member_missing"]);
     }
 
     /// A response with no field at all reaches none of this. The header is

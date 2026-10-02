@@ -200,8 +200,10 @@ impl RuleMeta for WarningHeaderSyntax {
          all — an empty value, or one that is nothing but commas — is reported, because at least \
          one non-empty element is required (RFC 9110 §5.6.1.2 prints `\"\"`, `\",\"` and `\",   ,\"` \
          as the invalid values of exactly this construct). An empty member *between* two real ones \
-         is a separate finding, RFC 9110 §5.6.1.1's sender MUST NOT, and a member written empty at \
-         a line boundary is one of those: the lines of one section are one list.\
+         is a separate finding, RFC 9110 §5.6.1.1's sender MUST NOT, and a member a line writes \
+         empty at its end is one of those: the lines of one section are one list. A line holding \
+         nothing beside a full one is a list of no members, and the comma §5.2 puts between them \
+         is the recipient's.\
          \n\n\
          **What this rule does not decide.**\
          \n\n\
@@ -1072,28 +1074,34 @@ mod tests {
         );
     }
 
-    /// The lines of one section are one list, so a member written empty at a
-    /// line boundary is an empty member and not an empty field value.
+    /// The lines of one section are one list, so a member a line wrote empty at
+    /// its end is an empty member of it; a line holding nothing is a list of no
+    /// warnings, and the comma § 5.2 puts beside it is the recipient's.
     #[test]
     fn two_field_lines_are_one_list() {
-        use hyper::header::HeaderValue;
-        let mut tx = crate::test_helpers::make_test_transaction_with_response(
-            200,
-            &[("Warning", "214 example.com \"T\"")],
-        );
-        tx.response
-            .as_mut()
-            .unwrap()
-            .headers
-            .append("Warning", HeaderValue::from_static(""));
-        let found = one_judged(&tx.response.as_ref().unwrap().headers, "Response")
-            .expect("the second line contributes an empty member");
+        use hyper::{header::HeaderValue, HeaderMap};
+        let lines = |second: &'static str| {
+            let mut hm = HeaderMap::new();
+            hm.append(
+                "Warning",
+                HeaderValue::from_static("214 example.com \"T\","),
+            );
+            hm.append("Warning", HeaderValue::from_static(second));
+            hm
+        };
+        let found = one_judged(&lines("299 - \"x\""), "Response")
+            .expect("the first line wrote an empty member");
         assert!(
             found.message.contains("member 2 is empty"),
             "got {:?}",
             found.message
         );
         assert_eq!(found.def.id, "list_member_empty");
+
+        let mut hm = HeaderMap::new();
+        hm.append("Warning", HeaderValue::from_static("214 example.com \"T\""));
+        hm.append("Warning", HeaderValue::from_static(""));
+        assert!(one_judged(&hm, "Response").is_none());
     }
 
     /// The three ways a `warn-date` fails are the three `HTTP-date` ids, and

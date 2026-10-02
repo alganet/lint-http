@@ -460,61 +460,71 @@ impl Rule for ContentSecurityPolicyValid {
             // `X-Frame-Options` — but that is an argument about enforcement,
             // and nothing about enforcement bears on whether the value parses.
             // cite(CSP3 § 3.2): "Content-Security-Policy-Report-Only = 1#serialized-policy"
-            for (shown, policy) in POLICY_FIELDS.into_iter().flat_map(|(shown, key)| {
-                crate::helpers::headers::field_lines_as_written(&resp.headers, key)
-                    .into_iter()
-                    .map(move |policy| (shown, policy))
-            }) {
-                // Policies before directives. A field line is a comma-delimited
-                // series of serialized policies, each enforced on its own, and
-                // RFC 9110 § 5.3 lets any recipient join two lines into one
-                // with a comma -- so a `;` split alone read `default-src
-                // 'self', script-src 'none'` as one directive holding an
-                // unclosed `'self',`. The cut is naive and exact: a
-                // `directive-value` admits every visible octet but `;` and
-                // `,`, so no comma is ever data inside a policy.
-                //
-                // cite(CSP3 § 2.2): "a comma-delimited series of serialized CSPs"
-                // cite(CSP3 § 2.2.2): "For each token returned by extracting header list values given Content-Security-Policy and response’s header list"
-                // cite(CSP3 § 2.3): "Directive values may contain whitespace and VCHAR characters, ; excluding ";" and ","."
-                let policies: Vec<&str> =
-                    crate::helpers::list::sender_list_members(&policy).collect();
-
-                if policies.iter().all(|p| p.is_empty()) {
-                    // The line names no policy at all, so there are no
-                    // directives in it to read: this is the whole of what is
-                    // wrong with this line, and the next line is its own.
+            for (shown, key) in POLICY_FIELDS {
+                let lines = crate::helpers::headers::field_lines_as_written(&resp.headers, key);
+                if lines.is_empty() {
+                    continue;
+                }
+                // The field names no policy on any line, so there are no
+                // directives in it to read: this is the whole of what is wrong
+                // with it. Asked of the field and not of a line, because a line
+                // holding nothing beside one holding a policy is a list of no
+                // policies beside a list of one -- the comma § 5.2 would put
+                // between them is the recipient's -- and that field enforces the
+                // policy it names.
+                if lines.iter().all(|line| {
+                    crate::helpers::list::sender_list_members(line).all(|p| p.is_empty())
+                }) {
                     out.push(ctx.report_with(
                         &CONTENT_SECURITY_POLICY_EMPTY,
                         format!("{shown} header MUST not be empty"),
                     ));
                     continue;
                 }
+                for policy in lines {
+                    // Policies before directives. A field line is a comma-delimited
+                    // series of serialized policies, each enforced on its own, and
+                    // RFC 9110 § 5.3 lets any recipient join two lines into one
+                    // with a comma -- so a `;` split alone read `default-src
+                    // 'self', script-src 'none'` as one directive holding an
+                    // unclosed `'self',`. The cut is naive and exact: a
+                    // `directive-value` admits every visible octet but `;` and
+                    // `,`, so no comma is ever data inside a policy.
+                    //
+                    // cite(CSP3 § 2.2): "a comma-delimited series of serialized CSPs"
+                    // cite(CSP3 § 2.2.2): "For each token returned by extracting header list values given Content-Security-Policy and response’s header list"
+                    // cite(CSP3 § 2.3): "Directive values may contain whitespace and VCHAR characters, ; excluding ";" and ","."
+                    if crate::helpers::headers::trim_ows(&policy).is_empty() {
+                        continue;
+                    }
+                    let policies: Vec<&str> =
+                        crate::helpers::list::sender_list_members(&policy).collect();
 
-                // A user agent skips a policy with no directives, which is the
-                // recipient's half; the sender's is § 5.6.1.1's, and the empty
-                // member is the evidence the skip erases. Once per line, since
-                // the line is where the sender put the stray comma.
-                // cite(RFC 9110 § 5.6.1.1): "In any production that uses the list construct, a sender MUST NOT generate empty list elements."
-                if policies.iter().any(|p| p.is_empty()) {
-                    out.push(ctx.report_with(
-                        &LIST_MEMBER_EMPTY,
-                        format!(
-                            "{shown} '{}' holds an empty policy between its commas, and a \
+                    // A user agent skips a policy with no directives, which is the
+                    // recipient's half; the sender's is § 5.6.1.1's, and the empty
+                    // member is the evidence the skip erases. Once per line, since
+                    // the line is where the sender put the stray comma.
+                    // cite(RFC 9110 § 5.6.1.1): "In any production that uses the list construct, a sender MUST NOT generate empty list elements."
+                    if policies.iter().any(|p| p.is_empty()) {
+                        out.push(ctx.report_with(
+                            &LIST_MEMBER_EMPTY,
+                            format!(
+                                "{shown} '{}' holds an empty policy between its commas, and a \
                              sender must not generate an empty list element",
-                            crate::helpers::shown::shown_in_finding(&policy)
-                        ),
-                    ));
-                }
-
-                for policy in policies.into_iter().filter(|p| !p.is_empty()) {
-                    for (position, directive) in policy.split(';').enumerate() {
-                        out.extend(self.directive_defects(
-                            shown,
-                            crate::helpers::headers::trim_ows(directive),
-                            position,
-                            ctx,
+                                crate::helpers::shown::shown_in_finding(&policy)
+                            ),
                         ));
+                    }
+
+                    for policy in policies.into_iter().filter(|p| !p.is_empty()) {
+                        for (position, directive) in policy.split(';').enumerate() {
+                            out.extend(self.directive_defects(
+                                shown,
+                                crate::helpers::headers::trim_ows(directive),
+                                position,
+                                ctx,
+                            ));
+                        }
                     }
                 }
             }
@@ -1050,6 +1060,36 @@ mod tests {
         )
         .expect("a finding");
         assert_eq!(v.violation, id, "{policy:?}");
+    }
+
+    /// A field naming no policy is asked of the field, not of a line: an empty
+    /// line beside a policy is a list of no policies beside a list of one, and
+    /// the field enforces the one. A line of commas beside it wrote its empty
+    /// policies itself; a field empty on every line is one finding.
+    #[rstest]
+    #[case::empty_line_after(&["default-src 'self'", ""], &[])]
+    #[case::empty_line_before(&["", "default-src 'self'"], &[])]
+    #[case::commas_beside_a_policy(&["default-src 'self'", ","], &["list_member_empty"])]
+    #[case::every_line_empty(&["", " "], &["content_security_policy_empty"])]
+    fn the_empty_field_is_asked_of_every_line(#[case] lines: &[&str], #[case] expected: &[&str]) {
+        let rule = ContentSecurityPolicyValid;
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().unwrap().headers = crate::test_helpers::make_headers_from_pairs(
+            &lines
+                .iter()
+                .map(|l| ("content-security-policy", *l))
+                .collect::<Vec<_>>(),
+        );
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(found, expected, "{lines:?}");
     }
 
     /// The three entries this half of the rule reports, each pinned to its id.

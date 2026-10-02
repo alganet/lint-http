@@ -202,6 +202,11 @@ impl Rule for AcceptRangesValuesValid {
             if lines.is_empty() {
                 continue;
             }
+            // A line holding nothing is the list with no element, and the comma the
+            // join would put beside it is the combination's and not the sender's:
+            // `combined_field_value_as_written` gives the reading. The field is still
+            // present, so a section of nothing but empty lines reads as the empty value.
+            lines.retain(|line| !line.is_empty());
 
             // Comma SP, in the order the lines arrived, because that is the
             // value a recipient acts on. The field's definition allows it: the
@@ -571,6 +576,11 @@ mod tests {
     #[case(&[b"none".as_slice(), b"bytes"], true)]
     #[case(&[b"bytes".as_slice(), b"pages"], false)]
     #[case(&[b"bytes".as_slice(), b"b ytes"], true)]
+    // A line holding nothing is a list of no units, not an empty member of the
+    // other line's; one a line wrote at its end still is.
+    #[case(&[b"bytes".as_slice(), b""], false)]
+    #[case(&[b"".as_slice(), b"bytes"], false)]
+    #[case(&[b"bytes,".as_slice(), b"pages"], true)]
     fn the_lines_of_one_section_are_joined(
         #[case] lines: &[&[u8]],
         #[case] expect_violation: bool,

@@ -14,8 +14,9 @@ is case-sensitive), or one or more serialized origins (`scheme://host[:port]`).
 Multiple header fields are allowed and their values are combined using HTTP
 list semantics, so the rule reads the combined value as one list. It reports a
 value naming no member at all (an empty value, or nothing but commas), an
-empty list element anywhere in it (a leading, doubled or trailing comma, or an
-empty line beside a full one), and every member that is not a serialized
+empty list element anywhere in it (a leading, doubled or trailing comma on any
+line; an empty line beside a full one is a list of no origins, and the comma
+between them is the recipient's), and every member that is not a serialized
 origin.
 
 ## Violations
