@@ -3678,6 +3678,10 @@ severity = "info"
 # X-Frame-Options carries the retired ALLOW-FROM variant
 severity = "error"
 
+[violations.x_frame_options_allow_from_redundant]
+# X-Frame-Options carries ALLOW-FROM beside the frame-ancestors directive that overrides it
+severity = "info"
+
 [violations.x_frame_options_invalid]
 # X-Frame-Options carries neither DENY nor SAMEORIGIN
 # GRAMMAR obliges the sender, so this defaults to error.

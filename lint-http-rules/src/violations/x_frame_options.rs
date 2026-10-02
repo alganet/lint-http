@@ -106,6 +106,37 @@ defects! {
         default_severity: Severity::Error,
         spec: &[HTML_SPECULATIVE_LOADING_7_7],
     }
+
+    /// The `ALLOW-FROM` variant beside an enforced Content-Security-Policy
+    /// `frame-ancestors` directive.
+    ///
+    /// **The same retired value as the entry above, in the one response where
+    /// that entry's argument does not hold.** HTML's processing model returns
+    /// as soon as an enforced policy names `frame-ancestors`, before it reads
+    /// this field at all, and CSP3 says the directive overrides the header. So
+    /// no browser that follows either document is left unprotected: the
+    /// directive beside it is the framing policy, and the `ALLOW-FROM` speaks
+    /// only to a user agent that predates the directive, which never
+    /// implemented `ALLOW-FROM` either. A response pairing the two is the
+    /// backwards-compatible deployment RFC 9700 § 4.16 prints as its example.
+    ///
+    /// **`_redundant` and not `_obsolete`**, because what the finding says is
+    /// not that the value was retired — the entry above says that — but that
+    /// the response says its framing policy twice and the directive is the one
+    /// doing it. `info`, as the ending defaults to, and stated by no keyword:
+    /// nothing reads the value, which costs a header and nothing else. A report-only policy
+    /// enforces nothing and overrides nothing, so an `ALLOW-FROM` beside one
+    /// is still the entry above, at its level.
+    ///
+    // cite(HTML Speculative Loading § 7.7): "If policy's directive set contains a frame-ancestors directive, then return true."
+    // cite(CSP3 § 6.4.2.2): "In order to allow backwards-compatible deployment, the frame-ancestors directive overrides the ``X-Frame-Options`` header."
+    X_FRAME_OPTIONS_ALLOW_FROM_REDUNDANT = {
+        id: "x_frame_options_allow_from_redundant",
+        title: "X-Frame-Options carries ALLOW-FROM beside the frame-ancestors directive that overrides it",
+        message: "",
+        default_severity: Severity::Info,
+        spec: &[HTML_SPECULATIVE_LOADING_7_7, crate::violations::content_security_policy::CSP3_6_4_2],
+    }
 }
 
 #[cfg(test)]
@@ -120,6 +151,16 @@ mod tests {
     /// longer can: that entry moved up to its own siblings for the same kind of
     /// reason, so the two now agree instead of contrasting. The claim that
     /// survives is the one inside this subject.
+    /// The overridden variant ranks below both: a browser reads the directive
+    /// beside it and not the field.
+    #[test]
+    fn the_overridden_variant_ranks_below_the_one_nothing_overrides() {
+        assert!(
+            X_FRAME_OPTIONS_ALLOW_FROM_REDUNDANT.default_severity
+                < X_FRAME_OPTIONS_ALLOW_FROM_OBSOLETE.default_severity
+        );
+    }
+
     #[test]
     fn the_retired_variant_ranks_with_the_value_that_was_never_one() {
         assert_eq!(
