@@ -130,12 +130,11 @@ defects! {
     /// HTTP/2 and HTTP/3 the option cannot be sent at all, so an entry demanding
     /// it would ask a sender to make its own message malformed.
     ///
-    /// `warn` rather than `error` despite the MUST, and
-    /// [`te_connection_option_missing`](crate::violations::te) is the sibling
-    /// that ranked it first: nothing about this message is unreadable, and the
-    /// defect is a guard that was not set rather than a statement that is wrong.
-    /// What it risks is a *later* hop being misled, which no recipient of this
-    /// message can detect.
+    /// `error`, from the MUST, as its sibling
+    /// [`te_connection_option_missing`](crate::violations::te) is. Nothing about
+    /// this message is unreadable, and the defect is a guard that was not set
+    /// rather than a statement that is wrong: what it risks is a *later* hop
+    /// being misled, which no recipient of this message can detect.
     ///
     // cite(RFC 9110 § 7.8): "A sender of Upgrade MUST also send an "Upgrade" connection option in the Connection header field (Section 7.6.1) to inform intermediaries not to forward this field."
     UPGRADE_CONNECTION_OPTION_MISSING = {

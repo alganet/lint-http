@@ -60,10 +60,13 @@ defects! {
     /// `ctext` is wide: HTAB, SP, most of the visible range and every octet at
     /// or above %x80, since a comment is where a product name in someone's
     /// language ends up. What it refuses is what a field value cannot carry
-    /// anyway, which is why this entry is `warn` and not the `error` its
-    /// namesakes in the `token` and `quoted_string` subjects default to: those
-    /// two report an octet that changes how a *recipient* cuts the value up,
-    /// and inside a comment nothing is cut on.
+    /// anyway, which is the `unreachable` note below.
+    ///
+    /// `error`, from the production, as its namesakes in the `token` and
+    /// `quoted_string` subjects are. Those two report an octet that changes how
+    /// a *recipient* cuts the value up, and inside a comment nothing is cut on,
+    /// so what a finding here would cost is the sender's text and not the
+    /// parse; the level is the grammar's and does not weigh that.
     ///
     // cite(RFC 9110 § 5.6.5): "ctext          = HTAB / SP / %x21-27 / %x2A-5B / %x5D-7E / obs-text"
     COMMENT_CHARACTER_FORBIDDEN = {
