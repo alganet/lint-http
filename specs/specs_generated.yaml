@@ -8307,9 +8307,9 @@ sources:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
       line: 322
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
-      line: 185
+      line: 196
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
-      line: 276
+      line: 287
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
       line: 213
   - label: content_location_and_uri_consistent
@@ -12205,7 +12205,7 @@ sources:
     snippet: As a result, a sender MUST NOT forward a message with a Content-Length header field value that is known to be incorrect.
     cited_by:
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
-      line: 265
+      line: 276
   - label: retry_after_date_or_delay
     section: § 10.2.3
     snippet: A delay-seconds value is a non-negative decimal integer, representing time in seconds.
@@ -14043,7 +14043,7 @@ sources:
     - file: lint-http-rules/src/rules/content_type_present.rs
       line: 245
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
-      line: 271
+      line: 282
   - label: head_response_headers_match_get
     section: § 6.1
     snippet: This indication is not required, however, because any recipient on the response chain (including the origin server) can remove transfer codings when they are not needed.
@@ -14395,9 +14395,9 @@ sources:
     snippet: For messages that do include content, the Content-Length field value provides the framing information necessary for determining where the data (and message) ends.
     cited_by:
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
-      line: 168
+      line: 179
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
-      line: 266
+      line: 277
     - file: lint-http-rules/src/violations/content_length.rs
       line: 84
   - label: request_body_length_accuracy (2)
@@ -14417,7 +14417,7 @@ sources:
     snippet: If the sender closes the connection or the recipient times out before the indicated number of octets are received, the recipient MUST consider the message to be incomplete and close the connection.
     cited_by:
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
-      line: 169
+      line: 180
   - label: request_body_length_accuracy (5)
     section: § 6.3
     snippet: The length of a message body is determined by one of the following (in order of precedence)
@@ -14897,6 +14897,14 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/no_connection_specific_fields.rs
       line: 68
+  - label: request_body_length_accuracy
+    section: § 8.1.1
+    snippet: A request or response is also malformed if the value of a content-length header field does not equal the sum of the DATA frame payload lengths that form the content, unless the message is defined as having no content.
+    cited_by:
+    - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
+      line: 165
+    - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
+      line: 264
   - label: request_target
     section: § 8.3.1
     snippet: All HTTP/2 requests MUST include exactly one valid value for the ":method", ":scheme", and ":path" pseudo-header fields, unless they are CONNECT requests (Section 8.5).
@@ -15270,6 +15278,14 @@ sources:
       line: 217
     - file: lint-http-rules/src/violations/quic_transport_parameters.rs
       line: 124
+  - label: request_body_length_accuracy
+    section: § 4.1.2
+    snippet: A request or response that is defined as having content when it contains a Content-Length header field (Section 8.6 of [HTTP]) is malformed if the value of the Content-Length header field does not equal the sum of the DATA frame lengths received.
+    cited_by:
+    - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
+      line: 166
+    - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
+      line: 265
   - label: request_method_token_valid
     section: § 4.3.1
     snippet: '":method":  Contains the HTTP method (Section 9 of [HTTP])'
