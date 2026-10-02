@@ -9,11 +9,11 @@ use crate::violations::ViolationDef;
 
 /// The one entry, and this rule is the widest declarer of it there will be.
 ///
-/// Eleven fields with no rule of their own are counted here; every other
-/// declarer reads one field and reports the same sentence about it. What stays
-/// this rule's own is the *table* — which field definitions have no
-/// comma-separated-list alternative — because that is a reading of eleven
-/// documents rather than of § 5.3.
+/// The fields in its table have no rule of their own counting their lines;
+/// every other declarer reads one field and reports the same sentence about it.
+/// What stays this rule's own is the *table* — which field definitions have no
+/// comma-separated-list alternative — because that is a reading of each
+/// field's document rather than of § 5.3.
 static DECLARED: &[&ViolationDef] = &[&FIELD_LINE_DUPLICATED];
 
 pub struct SingletonFieldsNotRepeated;
@@ -65,6 +65,18 @@ pub struct SingletonFieldsNotRepeated;
 // cite(RFC 9111 § 5.1): "The "Age" response header field conveys the sender's estimate of the time since the response was generated or successfully validated at the origin server."
 // cite(RFC 9111 § 5.1): "Although it is defined as a singleton header field, a cache encountering a message with a list-based Age field value SHOULD use the first member of the field value, discarding subsequent ones."
 // cite(RFC 9111 § 5.3): "The "Expires" response header field gives the date/time after which the response is considered stale."
+//
+// The three handshake fields of RFC 6455 are read here because no rule reading
+// their values counts their lines: each reads the joined value, so two key lines
+// were judged as one malformed key, and a key beside an empty line as one key.
+// RFC 6455 states each repetition in a sentence of its own, and the server's
+// version is the one of the three whose definition is a list.
+// cite(RFC 6455 § 4.3, label: Sec-WebSocket-Key grammar): "Sec-WebSocket-Key = base64-value-non-empty"
+// cite(RFC 6455 § 4.3, label: Sec-WebSocket-Version): "Sec-WebSocket-Version-Client = version"
+// cite(RFC 6455 § 4.3, label: Sec-WebSocket-Version-Server): "Sec-WebSocket-Version-Server = 1#version"
+// cite(RFC 6455 § 11.3.1): "The |Sec-WebSocket-Key| header field MUST NOT appear more than once in an HTTP request."
+// cite(RFC 6455 § 11.3.3): "The |Sec-WebSocket-Accept| header MUST NOT appear more than once in an HTTP response."
+// cite(RFC 6455 § 11.3.5): "However, the |Sec-WebSocket-Version| header field MUST NOT appear more than once in an HTTP request."
 const SINGLETON_FIELDS: &[(&str, &str, Split)] = &[
     (
         "server",
@@ -127,15 +139,31 @@ const SINGLETON_FIELDS: &[(&str, &str, Split)] = &[
          (RFC 6265 §4.2.1)",
         Split::PermittedOverHttp2And3,
     ),
+    (
+        "sec-websocket-key",
+        "`Sec-WebSocket-Key = base64-value-non-empty` (RFC 6455 §4.3)",
+        Split::Forbidden,
+    ),
+    (
+        "sec-websocket-accept",
+        "`Sec-WebSocket-Accept = base64-value-non-empty` (RFC 6455 §4.3)",
+        Split::Forbidden,
+    ),
+    (
+        "sec-websocket-version",
+        "`Sec-WebSocket-Version-Client = version` (RFC 6455 §4.3)",
+        Split::PermittedInAResponse,
+    ),
 ];
 
 /// Whether a version's own document restores the split this rule reports.
 ///
-/// **Eleven of the twelve rows can only be [`Forbidden`](Self::Forbidden)**,
-/// and that is not an accident of which fields have been read: § 5.3's
-/// exception turns on the field's *definition*, and no version rewrites a
-/// definition. A protocol document that wanted the split back would have to
-/// say so about the field by name, and for one field two of them do.
+/// **Every row but two can only be [`Forbidden`](Self::Forbidden)**, and that
+/// is not an accident of which fields have been read: § 5.3's exception turns
+/// on the field's *definition*, and no version rewrites a definition. A
+/// protocol document that wanted the split back would have to say so about the
+/// field by name, and for one field two of them do. The other exception is a
+/// definition that differs by direction, which `Sec-WebSocket-Version`'s does.
 ///
 /// **`Cookie` is that field, and the licence is not a curiosity.** Its pairs
 /// are delimited by a semicolon, so § 5.2's comma cannot recombine them — which
@@ -158,6 +186,10 @@ enum Split {
     /// require the lines rejoined with `"; "` before the message is passed
     /// anywhere else.
     PermittedOverHttp2And3,
+    /// The field's definition is a list in a response and a singleton in a
+    /// request: RFC 6455 writes `Sec-WebSocket-Version` twice, once per
+    /// direction, and only the server's is `1#version`.
+    PermittedInAResponse,
 }
 
 impl Split {
@@ -171,12 +203,13 @@ impl Split {
     /// that is `http_version_syntax`'s finding, not this rule's.
     ///
     // cite(RFC 9110 § 2.5): "The first digit (major version) indicates the messaging syntax"
-    fn permitted_on(self, version: &str) -> bool {
+    fn permitted_on(self, version: &str, side: &str) -> bool {
         match self {
             Self::Forbidden => false,
             Self::PermittedOverHttp2And3 => {
                 matches!(crate::http_version::major(version), Some(2 | 3))
             }
+            Self::PermittedInAResponse => side == "Response",
         }
     }
 
@@ -192,7 +225,7 @@ impl Split {
     // cite(RFC 6265 § 5.4): "When the user agent generates an HTTP request, the user agent MUST NOT attach more than one Cookie header field."
     fn caveat(self) -> &'static str {
         match self {
-            Self::Forbidden => "",
+            Self::Forbidden | Self::PermittedInAResponse => "",
             Self::PermittedOverHttp2And3 => {
                 ". RFC 6265 §5.4 says it of this field in its own words — a user agent must not \
                  attach more than one Cookie header field — and the split RFC 9113 §8.2.3 and \
@@ -219,8 +252,8 @@ const RFC_9110_5_6_1: crate::rules::SpecRef = crate::rules::SpecRef {
     section: Some("5.6.1"),
     url: "https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.1",
     note: "Lists: the `#rule` extension — the shape a field's definition has when \
-           §5.3's exception applies to it, and the shape none of the eleven \
-           grammars in this rule's table has",
+           §5.3's exception applies to it, and the shape no grammar in this rule's \
+           table has in the direction it is counted",
 };
 /// The prohibition stated for `Cookie` in its own document, addressed to the
 /// user agent that writes the field.
@@ -276,8 +309,8 @@ enabled = true
         "Reports a message writing more than one field line of a singleton field. RFC 9110 §5.3: \
          a sender MUST NOT generate multiple field lines with the same name in a message — \
          *whether in the headers or trailers* — unless at least one alternative of the field's \
-         definition allows a comma-separated list, and no definition of the twelve fields this \
-         rule counts has one. §5.5 is why the check is worth making at all: it asks senders to \
+         definition allows a comma-separated list, and no definition this rule counts has one in \
+         the direction it is counted. §5.5 is why the check is worth making at all: it asks senders to \
          anticipate recombination *\"since a singleton field might be erroneously sent with \
          multiple members and detecting such errors improves interoperability\"*.\
          \n\n\
@@ -291,11 +324,14 @@ enabled = true
          **A field absent from the table draws nothing.** The exception clause turns on the \
          field's *definition*, which a linter cannot read off the wire — so only fields whose \
          grammars this catalogue has read and cited are counted, and an unknown field name is \
-         never assumed to be a singleton. The twelve are: `Server`, `User-Agent`, `Date`, \
+         never assumed to be a singleton. They are: `Server`, `User-Agent`, `Date`, \
          `Last-Modified`, `Content-Range`, `Range`, `If-Range`, `Authorization`, \
-         `Proxy-Authorization`, `Age`, `Expires` and `Cookie` — for `Age`, RFC 9111 §5.1 says \
-         the word *singleton* outright, and for `Cookie` RFC 6265 §5.4 states the prohibition \
-         in as many words.\
+         `Proxy-Authorization`, `Age`, `Expires`, `Cookie`, and the WebSocket handshake's \
+         `Sec-WebSocket-Key`, `Sec-WebSocket-Accept` and, in a request, `Sec-WebSocket-Version` \
+         — for `Age`, RFC 9111 §5.1 says the word *singleton* outright; for `Cookie` RFC 6265 \
+         §5.4 states the prohibition in as many words, and RFC 6455 §11.3 does for each \
+         handshake field. The server's `Sec-WebSocket-Version` is `1#version`, so a response \
+         may repeat it.\
          \n\n\
          **`Cookie` is the one row a protocol version can excuse, and it is excused on two of \
          them.** RFC 6265 §4.2.1 delimits `cookie-pair`s with a semicolon, so §5.2's comma \
@@ -469,8 +505,8 @@ static REGISTRATION: &dyn crate::rules::Rule = &SingletonFieldsNotRepeated;
 // cite(RFC 9110 § 5.3, label: the exception's shape): "such as an ABNF rule of #(values) defined in Section 5.6.1"
 // cite(RFC 9110 § 5.5): "Fields that only anticipate a single member as the field value are referred to as "singleton fields"."
 // cite(RFC 9110 § 5.5): "This is true for both list-based and singleton fields, since a singleton field might be erroneously sent with multiple members and detecting such errors improves interoperability."
-/// **Every row is asked, and the return is a sentence per field.** The twelve
-/// are twelve fields with twelve definitions; a message repeating two of them
+/// **Every row is asked, and the return is a sentence per field.** Each row is
+/// a field with a definition of its own; a message repeating two of them
 /// has broken § 5.3 twice, and the two repairs are in two places. The sentence
 /// names the field it counted lines of, so answering with the first left the
 /// second field with no sentence at all -- an operator who deletes the extra
@@ -487,7 +523,7 @@ fn judge(
         // The version is read before the lines are counted, because for the one
         // row it can answer, a permitted split is not a defect a recipient
         // recovers from — it is the spelling the sender was asked for.
-        if split.permitted_on(version) {
+        if split.permitted_on(version, side) {
             continue;
         }
         let header_lines = headers.get_all(*name).iter().count();
@@ -614,7 +650,7 @@ mod tests {
         .collect()
     }
 
-    /// **Each repeated singleton is its own finding.** `judge` walked the twelve
+    /// **Each repeated singleton is its own finding.** `judge` walked the
     /// rows and returned at the first field whose lines it had counted, so a
     /// message repeating two of them was told about one. § 5.3 is broken once
     /// per field and repaired once per field, and the sentence names the field
@@ -934,6 +970,50 @@ mod tests {
     fn fields_owned_by_other_rules_draw_nothing_here(#[case] name: &str, #[case] value: &str) {
         let tx = response_with_lines(&[(name, value), (name, value)]);
         assert_eq!(run(&tx), None, "{name}");
+    }
+
+    /// RFC 6455 forbids repeating each handshake field in the message it
+    /// belongs to, and an empty second line is a second line: a reader of the
+    /// joined value sees one key there, and only the count sees two. The
+    /// server's `Sec-WebSocket-Version` is `1#version`, so a response may
+    /// repeat it and a request may not.
+    #[rstest]
+    #[case("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==", "")]
+    #[case(
+        "sec-websocket-key",
+        "dGhlIHNhbXBsZSBub25jZQ==",
+        "dGhlIHNhbXBsZSBub25jZQ=="
+    )]
+    #[case("sec-websocket-version", "13", "13")]
+    #[case("sec-websocket-version", "13", "")]
+    fn a_handshake_request_repeating_a_singleton_is_reported(
+        #[case] name: &str,
+        #[case] first: &str,
+        #[case] second: &str,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        for value in [first, second] {
+            tx.request.headers.append(
+                HeaderName::from_bytes(name.as_bytes()).expect("a test field name"),
+                HeaderValue::from_str(value).expect("a test field value"),
+            );
+        }
+        let message = run(&tx).expect("a finding");
+        assert!(message.contains(&format!("'{name}'")), "{message}");
+    }
+
+    #[test]
+    fn a_response_may_repeat_the_version_and_not_the_accept() {
+        let versions = response_with_lines(&[
+            ("sec-websocket-version", "13"),
+            ("sec-websocket-version", "8"),
+        ]);
+        assert_eq!(run(&versions), None);
+        let accepts = response_with_lines(&[
+            ("sec-websocket-accept", "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="),
+            ("sec-websocket-accept", "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="),
+        ]);
+        assert!(run(&accepts).is_some_and(|m| m.contains("'sec-websocket-accept'")));
     }
 
     #[test]
