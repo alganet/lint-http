@@ -65,11 +65,10 @@ pub enum CookiePathDefect<'a> {
     /// Carries the value **as written**, untrimmed, because that is what the
     /// server sent and the trim is this function's own tolerance.
     NotAbsolute(&'a str),
-    /// A `%` that no two hex digits follow. Delegated to
+    /// A `%` that no two hex digits follow. Found by
     /// [`crate::helpers::percent_encoding::percent_encoding_defect`], which owns the
-    /// production and phrases this one — and is carried typed rather than
-    /// rendered, so a caller can report *which* of the two it was under the
-    /// name the whole tree uses for it.
+    /// production, and carried typed so the message can name the octets. The
+    /// grammar derives it; what it costs is a cookie no URI path-matches.
     PercentEncoding(crate::helpers::percent_encoding::PercentEncodingDefect<'a>),
     /// A byte at or above %x80. `path-value` is built on `CHAR` = %x01-7F, so
     /// non-ASCII derives from nothing and has to be percent-encoded.
@@ -91,7 +90,23 @@ impl CookiePathDefect<'_> {
             Self::NotAbsolute(written) => {
                 format!("Path should start with '/': '{written}'")
             }
-            Self::PercentEncoding(defect) => defect.message(),
+            Self::PercentEncoding(defect) => {
+                let what = match defect {
+                    crate::helpers::percent_encoding::PercentEncodingDefect::Incomplete => {
+                        "Path ends in a '%' that two hex digits do not follow".to_string()
+                    }
+                    crate::helpers::percent_encoding::PercentEncodingDefect::NotHexDigits(seq) => {
+                        format!(
+                            "Path holds '{}', a '%' that two hex digits do not follow",
+                            crate::helpers::shown::shown_in_finding(seq)
+                        )
+                    }
+                };
+                format!(
+                    "{what}; a request path that path-matches the cookie holds the same octets, \
+                     and no URI does"
+                )
+            }
             Self::NonAscii(at) => format!("Path contains non-ASCII character at byte {at}"),
             Self::ControlCharacter(at) => format!("Path contains control character at byte {at}"),
             Self::Whitespace(at) => format!("Path contains whitespace character at byte {at}"),
@@ -126,11 +141,6 @@ pub fn validate_cookie_path(s: &str) -> Result<(), CookiePathDefect<'_>> {
         return Err(CookiePathDefect::NotAbsolute(s));
     }
 
-    // Validate percent-encodings using shared helper to avoid duplicate logic
-    if let Some(defect) = crate::helpers::percent_encoding::percent_encoding_defect(v) {
-        return Err(CookiePathDefect::PercentEncoding(defect));
-    }
-
     // The loop holds the server to §4.1.1's `path-value = <any CHAR except CTLs
     // or ";">`: CHAR is %x01-7F (so non-ASCII is rejected) and CTLs are excluded
     // (the `";"` is excluded structurally — the caller splits on it). Whitespace
@@ -154,6 +164,13 @@ pub fn validate_cookie_path(s: &str) -> Result<(), CookiePathDefect<'_>> {
             return Err(CookiePathDefect::Whitespace(i));
         }
         i += 1;
+    }
+
+    // After the walk, because the grammar derives a `%` wherever it stands and
+    // this is the rule's own profile at `info`: read first, it hid a raw
+    // non-ASCII octet the grammar does not derive behind it.
+    if let Some(defect) = crate::helpers::percent_encoding::percent_encoding_defect(v) {
+        return Err(CookiePathDefect::PercentEncoding(defect));
     }
 
     Ok(())

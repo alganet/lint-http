@@ -47,7 +47,6 @@ use crate::lint::Severity;
 use crate::lint::Strength;
 use crate::rules::SpecRef;
 use crate::violations::domain::preferred_name_defect;
-use crate::violations::uri::percent_encoding;
 use crate::violations::{defects, ViolationDef};
 
 /// The `Set-Cookie` grammar, which is what the character defects below are
@@ -121,6 +120,13 @@ pub const RFC_6265_5_1_1: SpecRef = SpecRef {
     section: Some("5.1.1"),
     url: "https://www.rfc-editor.org/rfc/rfc6265.html#section-5.1.1",
     note: "Dates — the algorithm a user agent MUST use to parse a cookie-date: delimiter-separated tokens, `-` among the delimiters, a two-to-four-digit year, and no zone read at all; and the two places it refuses, step 5's bound on each field and step 6's question of whether the fields name a day that exists",
+};
+
+pub const RFC_6265_5_1_4: SpecRef = SpecRef {
+    spec: "RFC 6265",
+    section: Some("5.1.4"),
+    url: "https://www.rfc-editor.org/rfc/rfc6265.html#section-5.1.4",
+    note: "Paths and path-match — a request-path matches a cookie-path it is identical to, or one it extends at a `/`, so a matching request-path holds every octet of the cookie-path",
 };
 
 pub const RFC_6265_5_1_3: SpecRef = SpecRef {
@@ -259,6 +265,30 @@ defects! {
         message: "",
         default_severity: Severity::Info,
         spec: &[],
+    }
+
+    /// A `%` that two hex digits do not follow. `path-value` is any `CHAR` but
+    /// the CTLs and `;`, so the grammar derives `/100%` and `/a%zz/b`, and no
+    /// sender requirement is broken: RFC 3986's `pct-encoded` is a URI's, and a
+    /// `Path` is not one.
+    ///
+    /// `info`, on [`COOKIE_PATH_WHITESPACE_INVALID`]'s footing: the rule's own
+    /// profile, with what it costs stated by § 5.1.4. A request-path matches a
+    /// cookie-path it is identical to, or one it extends at a `/`, so a request
+    /// this cookie is sent with holds the same `%` with the same octets after
+    /// it — and no URI does. The cookie scopes itself to request paths that are
+    /// not URIs.
+    ///
+    // cite(RFC 6265 § 4.1.1): "path-value        = <any CHAR except CTLs or ";">"
+    // cite(RFC 6265 § 5.1.4): "The cookie-path and the request-path are identical."
+    // cite(RFC 6265 § 5.1.4): "The cookie-path is a prefix of the request-path, and the first character of the request-path that is not included in the cookie-path is a %x2F ("/") character."
+    // cite(RFC 3986 § 2.1): "pct-encoded = "%" HEXDIG HEXDIG"
+    COOKIE_PATH_PERCENT_ENCODING_INVALID = {
+        id: "cookie_path_percent_encoding_invalid",
+        title: "Set-Cookie Path attribute holds a '%' that begins no percent-encoding",
+        message: "",
+        default_severity: Severity::Info,
+        spec: &[RFC_6265_5_1_4, crate::violations::uri::RFC_3986_2_1],
     }
 
     /// `Domain` written with no value, or with one that is empty before
@@ -892,7 +922,7 @@ pub fn path_defect(defect: &CookiePathDefect<'_>) -> &'static ViolationDef {
     match defect {
         CookiePathDefect::Empty => &COOKIE_PATH_EMPTY,
         CookiePathDefect::NotAbsolute(_) => &COOKIE_PATH_LEADING_SLASH_MISSING,
-        CookiePathDefect::PercentEncoding(defect) => percent_encoding(*defect),
+        CookiePathDefect::PercentEncoding(_) => &COOKIE_PATH_PERCENT_ENCODING_INVALID,
         CookiePathDefect::NonAscii(_) => &COOKIE_PATH_NON_ASCII_CHARACTER_FORBIDDEN,
         CookiePathDefect::ControlCharacter(_) => &COOKIE_PATH_CONTROL_CHARACTER_FORBIDDEN,
         CookiePathDefect::Whitespace(_) => &COOKIE_PATH_WHITESPACE_INVALID,

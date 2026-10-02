@@ -179,6 +179,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [cookie_path_leading_slash_missing](violations/cookie_path_leading_slash_missing.md) — Set-Cookie Path attribute is not rooted at `/`
 - [cookie_path_missing](violations/cookie_path_missing.md) — Set-Cookie Path attribute carries no value
 - [cookie_path_non_ascii_character_forbidden](violations/cookie_path_non_ascii_character_forbidden.md) — Set-Cookie Path attribute holds a raw non-ASCII character
+- [cookie_path_percent_encoding_invalid](violations/cookie_path_percent_encoding_invalid.md) — Set-Cookie Path attribute holds a '%' that begins no percent-encoding
 - [cookie_path_whitespace_invalid](violations/cookie_path_whitespace_invalid.md) — Set-Cookie Path attribute holds unencoded whitespace
 - [cookie_same_site_ignored](violations/cookie_same_site_ignored.md) — A cookie is sent in a context its SameSite excludes
 - [cookie_same_site_invalid](violations/cookie_same_site_invalid.md) — Set-Cookie SameSite names no policy the grammar defines

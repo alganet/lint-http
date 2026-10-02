@@ -34,7 +34,6 @@ severity = "error"
 - [alt_svc_header_syntax](../rules/alt_svc_header_syntax.md)
 - [alt_used_valid](../rules/alt_used_valid.md)
 - [content_location_and_uri_consistent](../rules/content_location_and_uri_consistent.md)
-- [cookie_path_valid](../rules/cookie_path_valid.md)
 - [forwarded_header_valid](../rules/forwarded_header_valid.md)
 - [host_header](../rules/host_header.md)
 - [http2_pseudo_headers_valid](../rules/http2_pseudo_headers_valid.md)
