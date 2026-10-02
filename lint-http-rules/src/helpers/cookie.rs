@@ -147,7 +147,12 @@ pub fn validate_cookie_path(s: &str) -> Result<(), CookiePathDefect<'_>> {
     // is a stricter-than-grammar profile (space is a legal CHAR; see the RFC
     // 9110 §5.6.3 SpecRef), except tab, which is itself a CTL.
     // cite(RFC 6265 § 4.1.1): "Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:"
+    //
+    // The space is remembered rather than returned: it is the profile, at
+    // `info`, and returned where it stood it answered for a raw non-ASCII
+    // octet after it, which the grammar does not derive.
     let bytes = v.as_bytes();
+    let mut space = None;
     let mut i = 0usize;
     while i < bytes.len() {
         let b = bytes[i];
@@ -160,10 +165,13 @@ pub fn validate_cookie_path(s: &str) -> Result<(), CookiePathDefect<'_>> {
             return Err(CookiePathDefect::ControlCharacter(i));
         }
         // Reject ASCII space and horizontal tab explicitly
-        if b == b' ' || b == b'\t' {
-            return Err(CookiePathDefect::Whitespace(i));
+        if (b == b' ' || b == b'\t') && space.is_none() {
+            space = Some(i);
         }
         i += 1;
+    }
+    if let Some(at) = space {
+        return Err(CookiePathDefect::Whitespace(at));
     }
 
     // After the walk, because the grammar derives a `%` wherever it stands and
