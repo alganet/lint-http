@@ -1100,6 +1100,7 @@ mod tests {
     #[case("Basic x = \"1\", y=", &["auth_param_value_empty", "bws_forbidden"])]
     #[case("Basic realm=\"a\", , Bearer error=", &["challenge_member_empty", "auth_param_value_empty"])]
     #[case("realm=\"x\", Basic charset=", &["challenge_scheme_missing", "auth_param_value_empty"])]
+    #[case("Basic, realm=\"x\", Bearer charset=", &["challenge_scheme_missing", "auth_param_value_empty"])]
     #[case("Basic realm=\"a\", , , Bearer", &["challenge_member_empty"])]
     #[case("Basic realm=\"a\", charset=\"UTF-8\", Bearer realm=\"b\"", &[])]
     fn every_defect_in_a_challenge_list_is_reported(
@@ -1119,6 +1120,37 @@ mod tests {
         );
         let ids: Vec<&str> = all.iter().map(|v| v.violation.as_str()).collect();
         assert_eq!(ids, expected, "{value:?}");
+    }
+
+    /// A scheme followed by a comma took no parameters, so the one after the
+    /// comma is in no challenge. The grouping joined it to the scheme and read
+    /// `Basic,` as one, so this drew `auth_scheme_character_forbidden` for a
+    /// comma no scheme was written with; the repair is a space, and the
+    /// sentence says where.
+    #[test]
+    fn a_parameter_after_a_scheme_written_alone_is_in_no_challenge() {
+        let all = crate::test_helpers::run_rule_all(
+            &WwwAuthenticateChallengeSyntax,
+            &crate::test_helpers::make_test_transaction_with_response(
+                401,
+                &[("www-authenticate", "Basic, realm=\"x\", charset=\"UTF-8\"")],
+            ),
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "www_authenticate_challenge_syntax",
+            ]),
+        );
+        let found: Vec<(&str, &str)> = all
+            .iter()
+            .map(|v| (v.violation.as_str(), v.message.as_str()))
+            .collect();
+        assert_eq!(
+            found,
+            [(
+                "challenge_scheme_missing",
+                "WWW-Authenticate writes the scheme 'Basic' alone and then ', realm=\"x\"': a challenge's parameters follow its scheme after a space, and after a comma they belong to no challenge -- 'Basic realm=\"x\"' gives them to it"
+            )]
+        );
     }
 
     /// Two findings of one id in one challenge have to say which member each

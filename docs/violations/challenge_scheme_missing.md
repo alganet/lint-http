@@ -6,7 +6,7 @@ SPDX-License-Identifier: ISC
 
 # challenge_scheme_missing
 
-Authentication parameter arrives before any scheme
+Authentication parameter belongs to no challenge
 
 ## Message
 
@@ -24,7 +24,7 @@ _Written where it is reported: this defect's message names the value that caused
 
 ```toml
 [violations.challenge_scheme_missing]
-# Authentication parameter arrives before any scheme
+# Authentication parameter belongs to no challenge
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 ```
