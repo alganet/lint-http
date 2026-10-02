@@ -3634,9 +3634,9 @@ sources:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
       line: 419
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 278
+      line: 286
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 313
+      line: 321
     - file: lint-http-rules/src/rules/patch_partial_update.rs
       line: 199
   - label: accept_patch_header_valid (3)
@@ -3658,7 +3658,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
       line: 101
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 92
+      line: 98
   - label: accept_patch_header_valid (5)
     section: § 3.1
     snippet: The Accept-Patch header specifies a comma-separated listing of media-types (with optional parameters) as defined by [RFC2616], Section 3.7.
@@ -3668,7 +3668,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
       line: 397
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 93
+      line: 99
   - label: accept_patch_header_valid (6)
     section: § 3.1
     snippet: The presence of the Accept-Patch header in response to any method is an implicit indication that PATCH is allowed on the resource identified by the Request-URI.
@@ -3676,7 +3676,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
       line: 391
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 259
+      line: 267
   - label: accept_patch_header_valid (7)
     section: § 3.1
     snippet: This specification introduces a new response header Accept-Patch used to specify the patch document formats accepted by the server.
@@ -3704,7 +3704,7 @@ sources:
     snippet: The presence of a specific patch document format in this header indicates that that specific format is allowed on the resource identified by the Request-URI.
     cited_by:
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 267
+      line: 275
     - file: lint-http-rules/src/violations/accept_patch.rs
       line: 100
   - label: patch_partial_update
@@ -7253,7 +7253,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 300
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 294
+      line: 302
     - file: lint-http-rules/src/violations/media_range.rs
       line: 67
     - file: lint-http-rules/src/violations/media_type.rs
@@ -7307,7 +7307,7 @@ sources:
     - file: lint-http-rules/src/rules/content_type_valid.rs
       line: 231
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 228
+      line: 236
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
       line: 161
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
@@ -8599,7 +8599,7 @@ sources:
     - file: lint-http-rules/src/rules/content_type_valid.rs
       line: 230
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 227
+      line: 235
   - label: context_fields_direction
     section: § 10.1
     snippet: The request header fields below provide additional information about the request context, including information about the user, user agent, and resource behind the request.
@@ -10349,7 +10349,7 @@ sources:
     - file: lint-http-rules/src/rules/multipart_content_type_and_body_consistent.rs
       line: 191
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 244
+      line: 252
     - file: lint-http-rules/src/rules/server_header_product_valid.rs
       line: 184
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
@@ -10593,7 +10593,7 @@ sources:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 570
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 95
+      line: 101
     - file: lint-http-rules/src/violations/parameter.rs
       line: 98
   - label: lint-http-rules/src/helpers/media_type.rs (5)
@@ -10651,7 +10651,7 @@ sources:
     - file: lint-http-rules/src/helpers/media_type.rs
       line: 305
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 94
+      line: 100
   - label: media-type grammar
     section: § 8.3.1
     snippet: media-type = type "/" subtype parameters
@@ -10907,7 +10907,7 @@ sources:
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 361
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 213
+      line: 221
     - file: lint-http-rules/src/rules/patch_partial_update.rs
       line: 148
     - file: lint-http-rules/src/rules/post_creates_resource.rs
@@ -11679,19 +11679,19 @@ sources:
     snippet: When content negotiation preferences are sent in a server's response, the listed preferences are called "request content negotiation" because they intend to influence selection of an appropriate content for subsequent requests to that resource.
     cited_by:
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 311
+      line: 319
   - label: patch_method_content_type_match (2)
     section: § 12.4.3
     snippet: If no wildcard is present, values that are not explicitly mentioned in the field are considered unacceptable.
     cited_by:
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 312
+      line: 320
   - label: patch_method_content_type_match (3)
     section: § 12.4.3
     snippet: Most of these header fields, where indicated, define a wildcard value ("*") to select unspecified values.
     cited_by:
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 293
+      line: 301
   - label: patch_method_content_type_match (4)
     section: § 8.3.1
     snippet: The presence or absence of a parameter might be significant to the processing of a media type, depending on its definition within the media type registry.
