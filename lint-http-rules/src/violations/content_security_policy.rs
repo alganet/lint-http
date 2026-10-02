@@ -187,16 +187,18 @@ defects! {
     }
 
     /// A nonce or hash source written without the single quotes the production
-    /// prints, or with only the opening one: `nonce-abc123`, `sha256-xyz`,
-    /// `'nonce-abc123`.
+    /// prints, where what is left derives from no source expression:
+    /// `sha256-abc+def=`, `nonce-ab_c`, and `'nonce-abc123` with only the
+    /// opening one.
     ///
     /// **The quotes are inside the production, not around it.**
     /// `nonce-source = "'nonce-" base64-value "'"` opens with a literal that
     /// includes the quote, and `hash-source` prints one on each side of the
-    /// algorithm and digest — so an unquoted `nonce-abc` is not a badly
-    /// punctuated nonce, it is a `host-source` naming a host called
-    /// `nonce-abc`. A user agent parses it as one, matches nothing against it,
-    /// and the inline script the nonce was minted for is blocked.
+    /// algorithm and digest. Without them, a value whose characters are all
+    /// `host-char` is a `host-source` and derives —
+    /// [`CONTENT_SECURITY_POLICY_HOST_SOURCE_AMBIGUOUS`] is that one. A `+`, an
+    /// `_` or an `=` is no `host-char`, so `sha256-abc+def=` is no source
+    /// expression at all.
     ///
     /// The unterminated case is the same defect from the other end and shares
     /// the id: a value that opens with `'` and never closes derives from no
@@ -211,6 +213,34 @@ defects! {
         default_severity: Severity::Error,
         spec: &[CSP3_2_3_1],
         strength: Strength::Grammar,
+    }
+
+    /// A `host-source` spelled like a nonce or hash source with its single
+    /// quotes left off: `nonce-abc123`, `sha256-abc`, `nonce-`.
+    ///
+    /// **The value derives, from the alternative its sender probably did not
+    /// mean.** `host-char` is `ALPHA / DIGIT / "-"`, so `nonce-abc123` is a
+    /// `host-part` and the source a `host-source` naming a host called
+    /// `nonce-abc123`. A user agent parses it as one, nothing it loads comes
+    /// from such a host, and the inline script the nonce was minted for is
+    /// blocked. No production is broken, which is why this is not
+    /// [`CONTENT_SECURITY_POLICY_SOURCE_DELIMITER_MISSING`]: that one keeps the
+    /// unquoted nonce or hash no source expression derives.
+    ///
+    /// `warn`, and no keyword: nothing obliges a host not to be called
+    /// `nonce-…` or `sha256-…`, and the finding is a reading of what the sender
+    /// meant. A single-label host so named is improbable where a nonce is
+    /// common, and if the reading is right the policy blocks what it was
+    /// written to allow.
+    ///
+    // cite(CSP3 § 2.3.1): "host-part   = "*" / [ "*." ] 1*host-char *( "." 1*host-char ) [ "." ]"
+    // cite(CSP3 § 2.3.1): "host-char   = ALPHA / DIGIT / "-""
+    CONTENT_SECURITY_POLICY_HOST_SOURCE_AMBIGUOUS = {
+        id: "content_security_policy_host_source_ambiguous",
+        title: "A host-source is spelled like a nonce or hash source missing its quotes",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[CSP3_2_3_1],
     }
 
     /// A quoted source expression with nothing between the quotes: `''`.
@@ -233,8 +263,7 @@ defects! {
         strength: Strength::Grammar,
     }
 
-    /// A nonce or hash source naming no value: `'nonce-'`, `'sha256-'`,
-    /// `nonce-`, `sha256-`.
+    /// A nonce or hash source naming no value: `'nonce-'`, `'sha256-'`.
     ///
     /// **One entry over both, because one production fails.** `base64-value`
     /// is written once and carried by `nonce-source` and all three
@@ -244,9 +273,10 @@ defects! {
     /// reporting this had four messages for it, one per algorithm and one for
     /// the nonce; the message still names which was written.
     ///
-    /// **Where the quotes are missing too, this is the finding.** An unquoted
-    /// `nonce-` fails both this and the entry above, and naming the value is
-    /// the useful half: putting quotes around nothing fixes nothing.
+    /// **Not where the quotes are missing too.** An unquoted `nonce-` is a
+    /// `host-source` (`host-char` admits the hyphen), so it derives and is
+    /// [`CONTENT_SECURITY_POLICY_HOST_SOURCE_AMBIGUOUS`]'s, whose message says
+    /// the value is missing as well as the quotes.
     ///
     // cite(CSP3 § 2.3.1, label: base64-value grammar): "base64-value  = 1*( ALPHA / DIGIT / "+" / "/" / "-" / "_" )*2( "=" )"
     CONTENT_SECURITY_POLICY_BASE64_VALUE_EMPTY = {

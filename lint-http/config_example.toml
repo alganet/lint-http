@@ -1648,6 +1648,10 @@ severity = "error"
 # frame-ancestors and X-Frame-Options state different framing policies
 severity = "warn"
 
+[violations.content_security_policy_host_source_ambiguous]
+# A host-source is spelled like a nonce or hash source missing its quotes
+severity = "warn"
+
 [violations.content_security_policy_report_to_malformed]
 # A report-to directive names no endpoint group, so violation reports go nowhere
 # GRAMMAR obliges the sender, so this defaults to error.

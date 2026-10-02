@@ -8,6 +8,7 @@ use crate::violations::content_security_policy::{
     CONTENT_SECURITY_POLICY_BASE64_VALUE_EMPTY, CONTENT_SECURITY_POLICY_BASE64_VALUE_MALFORMED,
     CONTENT_SECURITY_POLICY_DIRECTIVE_EMPTY,
     CONTENT_SECURITY_POLICY_DIRECTIVE_NAME_CHARACTER_FORBIDDEN, CONTENT_SECURITY_POLICY_EMPTY,
+    CONTENT_SECURITY_POLICY_HOST_SOURCE_AMBIGUOUS,
     CONTENT_SECURITY_POLICY_SOURCE_DELIMITER_MISSING, CONTENT_SECURITY_POLICY_SOURCE_EMPTY,
     CSP3_2_2, CSP3_2_3, CSP3_2_3_1, CSP3_3_2,
 };
@@ -17,14 +18,17 @@ use crate::violations::ViolationDef;
 /// The policy and directive level of the field, which is what the rule reads
 /// before it reaches a source expression.
 ///
-/// Eight entries. Three are ranked apart where the rule's one severity could
+/// Nine entries. Three are ranked apart where the rule's one severity could
 /// not — a header enforcing nothing at all, a directive a user agent will not
 /// recognise and therefore not apply, and a stray semicolon in a policy that
 /// still works. The four below them are the source expressions, and they sit
 /// at one level: each is a source the user agent will parse as something else
 /// or drop, and in every case the policy stops doing what its author wrote.
-/// The eighth is the list's: a line is `1#serialized-policy`, and a stray comma
-/// in it is the empty element every other `#` field's reader reports.
+/// The fifth source entry is a level below them, because its value derives: a
+/// host-source spelled like a nonce or hash, which is a reading of what the
+/// sender meant. The ninth is the list's: a line is `1#serialized-policy`, and
+/// a stray comma in it is the empty element every other `#` field's reader
+/// reports.
 static DECLARED: &[&ViolationDef] = &[
     &CONTENT_SECURITY_POLICY_EMPTY,
     &LIST_MEMBER_EMPTY,
@@ -34,6 +38,7 @@ static DECLARED: &[&ViolationDef] = &[
     &CONTENT_SECURITY_POLICY_SOURCE_EMPTY,
     &CONTENT_SECURITY_POLICY_BASE64_VALUE_EMPTY,
     &CONTENT_SECURITY_POLICY_BASE64_VALUE_MALFORMED,
+    &CONTENT_SECURITY_POLICY_HOST_SOURCE_AMBIGUOUS,
 ];
 
 /// Basic Content-Security-Policy validation focusing on directive name syntax,
@@ -240,40 +245,97 @@ impl ContentSecurityPolicyValid {
             return None;
         }
 
-        // Unquoted. The value half is named first where both are wrong,
-        // because putting quotes around nothing fixes nothing.
-        if let Some(nonce) = source.strip_prefix("nonce-") {
-            if nonce.is_empty() {
-                return Some(ctx.report_with(
-                    &CONTENT_SECURITY_POLICY_BASE64_VALUE_EMPTY,
-                    format!("Empty nonce value in {shown} directive '{}'", directive),
-                ));
-            }
+        // Unquoted, and spelled like a nonce or hash. Which entry depends on
+        // whether some other source expression derives it: `host-char`
+        // admits every character of `nonce-abc` and of `nonce-` alone, so
+        // those are host-sources a user agent parses as hosts, and only a
+        // value no alternative derives is the grammar's.
+        let prefix = std::iter::once("nonce-")
+            .chain(HASH_PREFIXES)
+            .find(|prefix| source.starts_with(prefix))?;
+        let kind = if prefix == "nonce-" { "nonce" } else { "hash" };
+        let shown_source = crate::helpers::shown::shown_in_finding(source);
+        if is_host_or_scheme_source(source) {
+            let value = if source.len() == prefix.len() {
+                " and its value"
+            } else {
+                ""
+            };
             return Some(ctx.report_with(
-                &CONTENT_SECURITY_POLICY_SOURCE_DELIMITER_MISSING,
+                &CONTENT_SECURITY_POLICY_HOST_SOURCE_AMBIGUOUS,
                 format!(
-                    "Nonce source expressions in {shown} MUST be single-quoted (e.g., 'nonce-...')"
+                    "'{shown_source}' in {shown} directive '{directive}' is a host-source, so a \
+                     user agent reads it as a host of that name; spelled like a {kind} source, \
+                     it is missing the single quotes{value} a {kind} source is written with \
+                     ('{prefix}...')"
                 ),
-            ));
-        }
-
-        let prefix = HASH_PREFIXES
-            .iter()
-            .find(|prefix| source.starts_with(**prefix))?;
-        if source.len() == prefix.len() {
-            return Some(ctx.report_with(
-                &CONTENT_SECURITY_POLICY_BASE64_VALUE_EMPTY,
-                format!("Empty hash value in {shown} directive '{}'", directive),
             ));
         }
         Some(ctx.report_with(
             &CONTENT_SECURITY_POLICY_SOURCE_DELIMITER_MISSING,
             format!(
-                "Hash source expressions in {shown} MUST be single-quoted (e.g., '{}...')",
-                prefix
+                "'{shown_source}' in {shown} directive '{directive}' derives from no source \
+                 expression: a {kind} source is written inside single quotes ('{prefix}...')"
             ),
         ))
     }
+}
+
+/// Whether `source` derives as a `host-source` or a `scheme-source`, the two
+/// alternatives an unquoted source can be.
+///
+/// Written for the one question the caller asks of a source spelled like a
+/// nonce or hash, and complete for it: an `ALPHA` first character makes the
+/// `"*"` and `"*."` openings irrelevant, and a path is read only for the
+/// characters `path-absolute` admits.
+// cite(CSP3 § 2.3.1): "scheme-source = scheme-part ":""
+// cite(CSP3 § 2.3.1): "host-source = [ scheme-part "://" ] host-part [ ":" port-part ] [ path-part ]"
+// cite(CSP3 § 2.3.1): "host-part   = "*" / [ "*." ] 1*host-char *( "." 1*host-char ) [ "." ]"
+// cite(CSP3 § 2.3.1): "port-part   = 1*DIGIT / "*""
+// cite(CSP3 § 2.3.1): "path-part   = path-absolute (but not including ";" or ",")"
+fn is_host_or_scheme_source(source: &str) -> bool {
+    // cite(RFC 3986 § 3.1): "scheme      = ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )"
+    let is_scheme = |s: &str| {
+        let mut chars = s.chars();
+        chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+            && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+    };
+    if source.strip_suffix(':').is_some_and(is_scheme) {
+        return true;
+    }
+    let rest = match source.split_once("://") {
+        Some((scheme, rest)) if is_scheme(scheme) => rest,
+        _ => source,
+    };
+    let end = rest.find([':', '/']).unwrap_or(rest.len());
+    let (host, mut rest) = rest.split_at(end);
+    let labels = host.strip_suffix('.').unwrap_or(host);
+    if labels.split('.').any(|label| {
+        label.is_empty() || !label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+    }) {
+        return false;
+    }
+    if let Some(after) = rest.strip_prefix(':') {
+        let end = after.find('/').unwrap_or(after.len());
+        let port = &after[..end];
+        if port != "*" && (port.is_empty() || !port.chars().all(|c| c.is_ascii_digit())) {
+            return false;
+        }
+        rest = &after[end..];
+    }
+    // cite(RFC 3986 § 3.3): "path-absolute = "/" [ segment-nz *( "/" segment ) ]"
+    // cite(RFC 3986 § 3.3): "pchar         = unreserved / pct-encoded / sub-delims / ":" / "@""
+    rest.is_empty()
+        || (rest.starts_with('/')
+            && !rest.starts_with("//")
+            && crate::helpers::percent_encoding::percent_encoding_defect(rest).is_none()
+            && rest.chars().all(|c| {
+                c != ';'
+                    && c != ','
+                    && (crate::helpers::uri::is_unreserved(c)
+                        || crate::helpers::uri::is_sub_delim(c)
+                        || matches!(c, ':' | '@' | '/' | '%'))
+            }))
 }
 
 impl RuleMeta for ContentSecurityPolicyValid {
@@ -287,7 +349,7 @@ impl RuleMeta for ContentSecurityPolicyValid {
     }
 
     fn description(&self) -> &'static str {
-        "Validate basic policy syntax in responses, in both fields § 3 delivers a policy in — `Content-Security-Policy` and `Content-Security-Policy-Report-Only`, whose § 3.1 and § 3.2 write the identical `1#serialized-policy`. The report-only field is the one it matters most to read: § 3.2 exists so a developer can watch a policy while *monitoring (but not enforcing)* its effects, so a directive the user agent cannot parse breaks nothing and is never noticed. Each finding names the field it read. This rule checks that the header value is UTF-8, not empty, directives are present and well-formed (directive names follow CSP's `directive-name = 1*( ALPHA / DIGIT / \"-\" )` grammar — narrower than the HTTP `token`), and common structural issues are flagged (unterminated single-quoted keywords, empty directives due to trailing semicolons, empty nonces/hashes).\n\nThis rule is intentionally conservative: it is not a full CSP grammar validator, but catches common, obvious mistakes and misconfigurations."
+        "Validate basic policy syntax in responses, in both fields § 3 delivers a policy in — `Content-Security-Policy` and `Content-Security-Policy-Report-Only`, whose § 3.1 and § 3.2 write the identical `1#serialized-policy`. The report-only field is the one it matters most to read: § 3.2 exists so a developer can watch a policy while *monitoring (but not enforcing)* its effects, so a directive the user agent cannot parse breaks nothing and is never noticed. Each finding names the field it read. This rule checks that the header value is UTF-8, not empty, directives are present and well-formed (directive names follow CSP's `directive-name = 1*( ALPHA / DIGIT / \"-\" )` grammar — narrower than the HTTP `token`), and common structural issues are flagged (unterminated single-quoted keywords, empty directives due to trailing semicolons, empty nonces/hashes). A nonce or hash written without its single quotes is read for what it is: `nonce-abc123` and `sha256-abc` are a `host-source` (CSP3 § 2.3.1's `host-char` is `ALPHA / DIGIT / \"-\"`) that a user agent matches against hosts, reported at `warn` as a source spelled like a nonce or hash, since no grammar is broken; one no source expression derives, such as `sha256-abc+def=`, is the grammar's finding.\n\nThis rule is intentionally conservative: it is not a full CSP grammar validator, but catches common, obvious mistakes and misconfigurations."
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -327,6 +389,11 @@ impl RuleMeta for ContentSecurityPolicyValid {
                 compliance: Compliance::NonCompliant,
                 label: None,
                 snippet: "HTTP/1.1 200 OK\nContent-Security-Policy: def@ult-src 'self'",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(a nonce without its quotes is a host-source naming a host called nonce-abc123)"),
+                snippet: "HTTP/1.1 200 OK\nContent-Security-Policy: script-src nonce-abc123",
             },
             Example {
                 compliance: Compliance::Compliant,
@@ -794,7 +861,8 @@ mod tests {
             &cfg,
         )
         .unwrap();
-        assert!(v.message.contains("Empty nonce value"));
+        assert_eq!(v.violation, "content_security_policy_host_source_ambiguous");
+        assert!(v.message.contains("and its value"), "{}", v.message);
     }
 
     #[test]
@@ -814,7 +882,8 @@ mod tests {
             &cfg,
         )
         .unwrap();
-        assert!(v.message.contains("Empty hash value"));
+        assert_eq!(v.violation, "content_security_policy_host_source_ambiguous");
+        assert!(v.message.contains("and its value"), "{}", v.message);
     }
 
     /// **Every source expression the policy names is answered, in every
@@ -857,7 +926,7 @@ mod tests {
         // A second directive, behind the first, and a second field line behind
         // the whole policy.
         assert!(
-            ids.contains(&"content_security_policy_source_delimiter_missing"),
+            ids.contains(&"content_security_policy_host_source_ambiguous"),
             "{ids:?}"
         );
         assert!(
@@ -918,27 +987,49 @@ mod tests {
     }
 
     /// The source-expression half, each shape pinned to the entry it draws. The
-    /// two nonce rows and the two hash rows are the point: one `base64-value`
-    /// production is carried by both, so a nonce with no nonce in it and a
-    /// `sha256-` with no digest after it are one defect and one id.
+    /// quoted nonce and hash rows are the point: one `base64-value` production
+    /// is carried by both, so a nonce with no nonce in it and a `sha384-` with
+    /// no digest after it are one defect and one id.
     #[rstest]
     #[case(
         "script-src 'nonce-abc",
         "content_security_policy_source_delimiter_missing"
     )]
+    // Unquoted and spelled like a nonce or hash: a host-source where
+    // `host-char` derives it, the grammar's where nothing does.
     #[case(
         "script-src nonce-abc",
-        "content_security_policy_source_delimiter_missing"
+        "content_security_policy_host_source_ambiguous"
     )]
     #[case(
         "script-src sha256-abc",
+        "content_security_policy_host_source_ambiguous"
+    )]
+    #[case(
+        "img-src nonce-cdn.example.com:443/a",
+        "content_security_policy_host_source_ambiguous"
+    )]
+    #[case(
+        "script-src nonce-abc:",
+        "content_security_policy_host_source_ambiguous"
+    )]
+    #[case(
+        "script-src sha256-abc+def=",
+        "content_security_policy_source_delimiter_missing"
+    )]
+    #[case(
+        "script-src nonce-ab_c",
+        "content_security_policy_source_delimiter_missing"
+    )]
+    #[case(
+        "script-src nonce-a..b",
         "content_security_policy_source_delimiter_missing"
     )]
     #[case("script-src ''", "content_security_policy_source_empty")]
     #[case("script-src 'nonce-'", "content_security_policy_base64_value_empty")]
     #[case("script-src 'sha384-'", "content_security_policy_base64_value_empty")]
-    #[case("script-src nonce-", "content_security_policy_base64_value_empty")]
-    #[case("script-src sha512-", "content_security_policy_base64_value_empty")]
+    #[case("script-src nonce-", "content_security_policy_host_source_ambiguous")]
+    #[case("script-src sha512-", "content_security_policy_host_source_ambiguous")]
     #[case(
         "script-src 'nonce-a\u{a0}b'",
         "content_security_policy_base64_value_malformed"
@@ -999,7 +1090,7 @@ mod tests {
             &cfg,
         )
         .unwrap();
-        assert!(v.message.contains("single-quoted"));
+        assert_eq!(v.violation, "content_security_policy_host_source_ambiguous");
     }
 
     #[test]
@@ -1059,7 +1150,7 @@ mod tests {
             &cfg,
         )
         .unwrap();
-        assert!(v.message.contains("single-quoted"));
+        assert_eq!(v.violation, "content_security_policy_host_source_ambiguous");
     }
 
     #[test]
@@ -1099,7 +1190,7 @@ mod tests {
             &cfg,
         )
         .unwrap();
-        assert!(v.message.contains("single-quoted"));
+        assert_eq!(v.violation, "content_security_policy_host_source_ambiguous");
     }
 
     #[test]
@@ -1139,7 +1230,7 @@ mod tests {
             &cfg,
         )
         .unwrap();
-        assert!(v.message.contains("single-quoted"));
+        assert_eq!(v.violation, "content_security_policy_host_source_ambiguous");
     }
 
     #[test]
@@ -1258,7 +1349,8 @@ mod tests {
             &cfg,
         )
         .unwrap();
-        assert!(v.message.contains("Empty hash value"));
+        assert_eq!(v.violation, "content_security_policy_host_source_ambiguous");
+        assert!(v.message.contains("and its value"), "{}", v.message);
     }
 
     #[test]
@@ -1277,7 +1369,8 @@ mod tests {
             &cfg,
         )
         .unwrap();
-        assert!(v.message.contains("Empty hash value"));
+        assert_eq!(v.violation, "content_security_policy_host_source_ambiguous");
+        assert!(v.message.contains("and its value"), "{}", v.message);
     }
 
     #[test]
