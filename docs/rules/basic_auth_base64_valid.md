@@ -15,7 +15,6 @@ Validate that `Basic` credentials are syntactically valid Base64-encoded `user-i
 - [base64_malformed](../violations/base64_malformed.md) — Value is not a base64 encoding
 - [basic_credentials_control_character_forbidden](../violations/basic_credentials_control_character_forbidden.md) — Basic credentials hold a control character
 - [basic_credentials_separator_missing](../violations/basic_credentials_separator_missing.md) — Basic credentials hold no ':' separator
-- [credentials_missing](../violations/credentials_missing.md) — Credentials are absent after the scheme
 
 ## Specifications
 

@@ -31,5 +31,3 @@ severity = "warn"
 ## Reported By
 
 - [authorization_credentials_valid](../rules/authorization_credentials_valid.md)
-- [basic_auth_base64_valid](../rules/basic_auth_base64_valid.md)
-- [bearer_token_syntax](../rules/bearer_token_syntax.md)

@@ -103,9 +103,9 @@ defects! {
 /// The defect a parsed [`BearerTokenDefect`] reports as.
 ///
 /// Two arms are worth reading. An empty token is not this production's defect
-/// at all — `credentials = auth-scheme [ 1*SP … ]` is what says something has
-/// to be there — so it reports as the framework's `credentials_missing`, the
-/// same id `Basic` and the framework rule itself report. And the bad-character
+/// at all — the field's definition is what says something has to be there —
+/// so it maps to the framework's `credentials_missing`; the `Bearer` rule
+/// never asks with one, since the framework rule reports a bare scheme. And the bad-character
 /// arm is sorted by the character: the reader finds one octet outside the
 /// alphabet, and *which* octet decides whether it is the one nobody typed.
 ///
