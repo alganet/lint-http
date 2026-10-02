@@ -373,7 +373,9 @@ sources:
     - file: lint-http-rules/src/helpers/framing.rs
       line: 28
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 222
+      line: 243
+    - file: lint-http-rules/src/violations/x_frame_options.rs
+      line: 131
   - label: lint-http-rules/src/helpers/framing.rs (3)
     section: § 7.7
     snippet: If xFrameOptions's size is greater than 1, and xFrameOptions contains any of "deny", "allowall", or "sameorigin", then return false.
@@ -381,7 +383,7 @@ sources:
     - file: lint-http-rules/src/helpers/framing.rs
       line: 87
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 224
+      line: 245
     - file: lint-http-rules/src/violations/x_frame_options.rs
       line: 70
   - label: lint-http-rules/src/helpers/framing.rs (4)
@@ -417,7 +419,7 @@ sources:
     - file: lint-http-rules/src/helpers/framing.rs
       line: 90
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 226
+      line: 247
   - label: refresh_header_syntax
     section: § 7.8
     snippet: It takes the same value and works largely the same.
@@ -449,19 +451,19 @@ sources:
     snippet: HTTP response header is a way of controlling whether and how a Document may be loaded inside of a child navigable
     cited_by:
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 115
+      line: 127
   - label: x_frame_options_value_valid (2)
     section: § 7.7
     snippet: It was originally defined in HTTP Header Field X-Frame-Options, but the definition and processing model here supersedes that document.
     cited_by:
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 114
+      line: 126
   - label: x_frame_options_value_valid (3)
     section: § 7.7
     snippet: This means it contains multiple invalid values, which we treat the same way as if the header was omitted entirely.
     cited_by:
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 225
+      line: 246
 - label: HTML Semantics
   url: https://html.spec.whatwg.org/multipage/semantics.html
   type: text/html
@@ -793,7 +795,9 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
       line: 519
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 223
+      line: 244
+    - file: lint-http-rules/src/violations/x_frame_options.rs
+      line: 132
   - label: content_security_policy_and_frame_options_consistent (4)
     section: § 6.4.2.2
     snippet: the frame-ancestors directive overrides the ``X-Frame-Options`` header.
@@ -10343,7 +10347,7 @@ sources:
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
       line: 226
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 127
+      line: 139
     - file: lint-http-rules/src/rules/x_xss_protection_value_valid.rs
       line: 131
     - file: lint-http-rules/src/violations/field.rs

@@ -6,7 +6,8 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::field::{FIELD_LINE_DUPLICATED, RFC_9110_5_3};
 use crate::violations::x_frame_options::{
-    HTML_SPECULATIVE_LOADING_7_7, X_FRAME_OPTIONS_ALLOW_FROM_OBSOLETE, X_FRAME_OPTIONS_INVALID,
+    HTML_SPECULATIVE_LOADING_7_7, X_FRAME_OPTIONS_ALLOW_FROM_OBSOLETE,
+    X_FRAME_OPTIONS_ALLOW_FROM_REDUNDANT, X_FRAME_OPTIONS_INVALID,
 };
 use crate::violations::ViolationDef;
 
@@ -18,6 +19,7 @@ static DECLARED: &[&ViolationDef] = &[
     &FIELD_LINE_DUPLICATED,
     &X_FRAME_OPTIONS_INVALID,
     &X_FRAME_OPTIONS_ALLOW_FROM_OBSOLETE,
+    &X_FRAME_OPTIONS_ALLOW_FROM_REDUNDANT,
 ];
 
 pub struct XFrameOptionsValueValid;
@@ -43,11 +45,16 @@ impl RuleMeta for XFrameOptionsValueValid {
     }
 
     fn description(&self) -> &'static str {
-        "The `X-Frame-Options` response header protects content from being embedded in frames by other origins. This rule validates that the header, when present, uses one of the two values in the HTML Standard's conformance ABNF: `DENY` or `SAMEORIGIN` (matched case-insensitively). The `ALLOW-FROM` variant from RFC 7034 is flagged: the HTML Standard supersedes that document, browsers do not implement it, and a resource relying on it is unprotected — use the CSP `frame-ancestors` directive instead. Multiple header occurrences are also rejected.\n\n**Every finding says what a browser applies**, because HTML's processing model answers for any value, not only a conforming one. It reads several lines as the one comma-separated list they join into, and folds the list into a set of distinct values: more than one naming `DENY`, `SAMEORIGIN` or `ALLOWALL` refuses every frame, more than one naming none of them is treated as an absent field, and a lone unrecognised value is too. So `DENY` and `SAMEORIGIN` on two lines leave the resource unframeable from any origin, which is `DENY`'s policy, and two `SAMEORIGIN` lines are one `SAMEORIGIN`. Where an enforced Content-Security-Policy `frame-ancestors` directive sits beside the field, the model returns before it reads the field at all, and the finding says that instead: the field then speaks only to a user agent that predates the directive."
+        "The `X-Frame-Options` response header protects content from being embedded in frames by other origins. This rule validates that the header, when present, uses one of the two values in the HTML Standard's conformance ABNF: `DENY` or `SAMEORIGIN` (matched case-insensitively). The `ALLOW-FROM` variant from RFC 7034 is flagged: the HTML Standard supersedes that document, browsers do not implement it, and a resource relying on it is unprotected — use the CSP `frame-ancestors` directive instead. Multiple header occurrences are also rejected.\n\n**Every finding says what a browser applies**, because HTML's processing model answers for any value, not only a conforming one. It reads several lines as the one comma-separated list they join into, and folds the list into a set of distinct values: more than one naming `DENY`, `SAMEORIGIN` or `ALLOWALL` refuses every frame, more than one naming none of them is treated as an absent field, and a lone unrecognised value is too. So `DENY` and `SAMEORIGIN` on two lines leave the resource unframeable from any origin, which is `DENY`'s policy, and two `SAMEORIGIN` lines are one `SAMEORIGIN`. Where an enforced Content-Security-Policy `frame-ancestors` directive sits beside the field, the model returns before it reads the field at all, and the finding says that instead: the field then speaks only to a user agent that predates the directive. An `ALLOW-FROM` there leaves nothing unprotected — the directive is already doing what it tried to do — so it is reported as redundant, at `info`, and not as the retired value a resource relies on; a report-only policy enforces nothing and changes neither."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[HTML_SPECULATIVE_LOADING_7_7, RFC_7034_2_1, RFC_9110_5_3]
+        &[
+            HTML_SPECULATIVE_LOADING_7_7,
+            RFC_7034_2_1,
+            RFC_9110_5_3,
+            crate::violations::content_security_policy::CSP3_6_4_2,
+        ]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -75,6 +82,11 @@ impl RuleMeta for XFrameOptionsValueValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("`ALLOW-FROM` is obsolete and not implemented"),
                 snippet: "HTTP/1.1 200 OK\nX-Frame-Options: ALLOW-FROM https://example.com/\n\n...response body...",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("Beside an enforced `frame-ancestors` the directive decides, and the obsolete value is reported at `info`"),
+                snippet: "HTTP/1.1 200 OK\nContent-Security-Policy: frame-ancestors https://example.com\nX-Frame-Options: ALLOW-FROM https://example.com/\n\n...response body...",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -178,12 +190,21 @@ impl Rule for XFrameOptionsValueValid {
                 .get(..10)
                 .is_some_and(|prefix| prefix.eq_ignore_ascii_case("ALLOW-FROM"))
             {
+                // Beside an enforced `frame-ancestors` nothing reads it, and the
+                // directive it would be replaced by is already there: the
+                // response is protected, and the value is only obsolete.
                 return Some(ctx.report_with(
-                    &X_FRAME_OPTIONS_ALLOW_FROM_OBSOLETE,
+                    match overridden {
+                        true => &X_FRAME_OPTIONS_ALLOW_FROM_REDUNDANT,
+                        false => &X_FRAME_OPTIONS_ALLOW_FROM_OBSOLETE,
+                    },
                     format!(
-                        "X-Frame-Options: ALLOW-FROM is obsolete and not implemented by browsers \
-                         (use the Content-Security-Policy frame-ancestors directive instead): '{}', \
-                         {}",
+                        "X-Frame-Options: ALLOW-FROM is obsolete and not implemented by browsers{}: \
+                         '{}', {}",
+                        match overridden {
+                            true => "",
+                            false => " (use the Content-Security-Policy frame-ancestors directive instead)",
+                        },
                         crate::helpers::shown::shown_in_finding(val),
                         what_a_user_agent_applies(&read, false, overridden)
                     ),
@@ -592,6 +613,52 @@ mod tests {
         .expect("a finding")
         .message;
         assert!(message.contains(says), "{lines:?}: {message}");
+    }
+
+    /// `ALLOW-FROM` beside an enforced `frame-ancestors` is redundant, not a
+    /// missing protection: the directive decides the framing. Beside a
+    /// report-only policy, which decides nothing, it is still the retired value
+    /// that leaves the response unprotected, and the advice to move to the
+    /// directive is given only there.
+    #[rstest]
+    #[case(
+        "content-security-policy",
+        "x_frame_options_allow_from_redundant",
+        false
+    )]
+    #[case(
+        "content-security-policy-report-only",
+        "x_frame_options_allow_from_obsolete",
+        true
+    )]
+    fn an_allow_from_beside_frame_ancestors_is_redundant_where_it_is_enforced(
+        #[case] policy_field: &str,
+        #[case] id: &str,
+        #[case] advises_the_directive: bool,
+    ) {
+        let rule = XFrameOptionsValueValid;
+        let tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[
+                (policy_field, "frame-ancestors https://a.example"),
+                ("x-frame-options", "ALLOW-FROM https://a.example"),
+            ],
+        );
+        let v = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        )
+        .expect("a finding");
+        assert_eq!(v.violation, id);
+        assert_eq!(
+            v.message
+                .contains("use the Content-Security-Policy frame-ancestors directive"),
+            advises_the_directive,
+            "{}",
+            v.message
+        );
     }
 
     #[test]
