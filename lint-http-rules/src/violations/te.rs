@@ -162,10 +162,10 @@ defects! {
     /// option cannot be sent at all, so an entry demanding it would ask a
     /// sender to make its own message malformed.
     ///
-    /// `warn` rather than `error` despite the MUST: nothing about this message
-    /// is unreadable, and the defect is a guard that was not set rather than a
-    /// statement that is wrong. What it risks is a *later* hop being misled,
-    /// which no recipient of this message can detect.
+    /// `error`, from the MUST binding the sender of the message being reported.
+    /// Nothing about this message is unreadable, and the defect is a guard that
+    /// was not set rather than a statement that is wrong: what it risks is a
+    /// *later* hop being misled, which no recipient of this message can detect.
     ///
     // cite(RFC 9110 § 10.1.4): "A sender of TE MUST also send a "TE" connection option within the Connection header field (Section 7.6.1) to inform intermediaries not to forward this field."
     TE_CONNECTION_OPTION_MISSING = {

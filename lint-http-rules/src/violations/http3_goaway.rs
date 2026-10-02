@@ -76,8 +76,9 @@ defects! {
     /// push id and bounds no request stream, so comparing an opened stream
     /// against one would be comparing two id spaces.
     ///
-    /// `warn` rather than the `error` beside it: § 5.2 states no answer a
-    /// recipient owes this, unlike the identifier that grew.
+    /// `error`, from the MUST NOT addressed to the endpoint that opened the
+    /// stream, as the identifier that grew is. § 5.2 names no error code for
+    /// this one, and the level does not rest on one.
     ///
     // cite(RFC 9114 § 5.2): "Endpoints MUST NOT initiate new requests or promise new pushes on the connection after receipt of a GOAWAY frame from the peer."
     HTTP3_GOAWAY_IGNORED = {

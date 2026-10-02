@@ -4918,7 +4918,7 @@ sources:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
       line: 216
     - file: lint-http-rules/src/violations/upgrade.rs
-      line: 211
+      line: 210
   - label: websocket_handshake_valid (13)
     section: § 4.2.2
     snippet: If the requested service is not available, the server MUST send an appropriate HTTP error code (such as 404 Not Found) and abort the WebSocket handshake.
@@ -5503,7 +5503,7 @@ sources:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
       line: 287
     - file: lint-http-rules/src/violations/node.rs
-      line: 148
+      line: 149
   - label: nodename grammar
     section: § 6
     snippet: nodename = IPv4address / "[" IPv6address "]" / "unknown" / obfnode
@@ -5541,7 +5541,7 @@ sources:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
       line: 231
     - file: lint-http-rules/src/violations/node.rs
-      line: 134
+      line: 135
   - label: lint-http-rules/src/helpers/forwarded_node.rs (4)
     section: § 6.2
     snippet: The "unknown" identifier is used when the identity of the preceding entity is not known, but the proxy server still wants to signal that a forwarding of the request was made.
@@ -9809,7 +9809,7 @@ sources:
     - file: lint-http-rules/src/helpers/comment.rs
       line: 25
     - file: lint-http-rules/src/violations/comment.rs
-      line: 68
+      line: 71
   - label: lint-http-rules/src/helpers/comment.rs (4)
     section: § A
     snippet: quoted-pair = "\" ( HTAB / SP / VCHAR / obs-text )
@@ -12529,9 +12529,9 @@ sources:
     - file: lint-http-rules/src/rules/status_426_upgrade_valid.rs
       line: 140
     - file: lint-http-rules/src/violations/upgrade.rs
-      line: 239
+      line: 238
     - file: lint-http-rules/src/violations/upgrade.rs
-      line: 260
+      line: 259
   - label: status_426_upgrade_valid (3)
     section: § 7.8
     snippet: A server MAY send an Upgrade header field in any other response to advertise that it implements support for upgrading to the listed protocols, in order of descending preference, when appropriate for a future request.
@@ -12785,15 +12785,15 @@ sources:
     snippet: The server MUST generate an Upgrade header field in the response that indicates which protocol(s) will be in effect after this response.
     cited_by:
     - file: lint-http-rules/src/violations/upgrade.rs
-      line: 154
+      line: 153
     - file: lint-http-rules/src/violations/upgrade.rs
-      line: 174
+      line: 173
   - label: upgrade (2)
     section: § 7.8
     snippet: A sender of Upgrade MUST also send an "Upgrade" connection option in the Connection header field (Section 7.6.1) to inform intermediaries not to forward this field.
     cited_by:
     - file: lint-http-rules/src/violations/upgrade.rs
-      line: 140
+      line: 139
     - file: lint-http/src/proxy/exchange.rs
       line: 545
   - label: upgrade_and_connection_consistent
@@ -15077,7 +15077,7 @@ sources:
     snippet: Endpoints MUST NOT initiate new requests or promise new pushes on the connection after receipt of a GOAWAY frame from the peer.
     cited_by:
     - file: lint-http-rules/src/violations/http3_goaway.rs
-      line: 82
+      line: 83
   - label: http3_goaway (2)
     section: § 5.2
     snippet: Receiving a GOAWAY containing a larger identifier than previously received MUST be treated as a connection error of type H3_ID_ERROR.

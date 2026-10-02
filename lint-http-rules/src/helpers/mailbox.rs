@@ -565,8 +565,8 @@ impl<'a> Reader<'a> {
     /// `no[body]@example.com` arrives here positioned on the `[` with its `"@"`
     /// four characters further on. Blaming the stop on a missing at-sign says
     /// something the value contradicts — and says it as `mailbox_at_sign_missing`,
-    /// which is `warn`, where the character that really broke the reading is an
-    /// `error`. So the stop is described rather than attributed to the thing the
+    /// where the character that really broke the reading is another entry's.
+    /// So the stop is described rather than attributed to the thing the
     /// reader happened to be about to look for.
     ///
     /// **So the absence is checked before it is reported**, which is the whole

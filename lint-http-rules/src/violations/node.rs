@@ -126,10 +126,11 @@ defects! {
     }
 
     /// A well-formed `IPv6address` written against §6.1's recommendation —
-    /// uppercase hexadecimal, or zeroes left uncompressed. `info`, and the only
-    /// entry in this subject below `warn`: the address is the address the sender
-    /// meant, the octets are not in dispute, and a SHOULD about how they are
-    /// spelled does not outrank a value that has no parse at all.
+    /// uppercase hexadecimal, or zeroes left uncompressed. `warn`, from the
+    /// SHOULD, and the only entry in this subject below `error`: the address is
+    /// the address the sender meant, the octets are not in dispute, and a
+    /// SHOULD about how they are spelled does not outrank a value that has no
+    /// parse at all.
     ///
     // cite(RFC 7239 § 6.1): "The "IPv6address" SHOULD comply with textual representation recommendations [RFC5952] (for example, lowercase, compression of zeros)."
     NODE_IPV6_REPRESENTATION_INVALID = {
