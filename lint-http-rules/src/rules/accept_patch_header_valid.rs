@@ -390,7 +390,15 @@ impl Rule for AcceptPatchHeaderValid {
             //
             // cite(RFC 5789 § 3.1): "The presence of the Accept-Patch header in response to any method is an implicit indication that PATCH is allowed on the resource identified by the Request-URI."
             if let Some(value) = combined_field_value_as_written(&resp.headers, "accept-patch") {
-                return self.check_value(&value, ctx);
+                // A parameter's `quoted-string` is RFC 2616's, whose `qdtext`
+                // admits the backslash: `text/x; a="b\", text/y` is two
+                // members, where RFC 9110's escape keeps the first one open
+                // across the comma.
+                // cite(RFC 2616 § 3.6): "value                   = token | quoted-string"
+                return crate::helpers::quoted_string::judged_with_backslash_as_qdtext(
+                    &value,
+                    |v| self.check_value(v, ctx),
+                );
             }
 
             // Compared exactly, both of them: a request whose method is `patch` or
@@ -611,6 +619,27 @@ mod tests {
     fn a_member_that_is_no_pair_draws_the_shared_readers_id(#[case] value: &[u8]) {
         let found = check("PATCH", 200, &[("accept-patch", value)]).expect("a finding");
         assert_eq!(found.violation, "media_type_malformed");
+    }
+
+    /// A parameter value is RFC 2616's `quoted-string`, whose `qdtext` admits
+    /// the backslash: the first value is two members, the second's last DQUOTE
+    /// closes it. Read with RFC 9110's escape, the first was one member open
+    /// across the comma and the second never closed. The third derives under
+    /// neither reading.
+    #[rstest]
+    #[case::two_members(r#"text/x; a="b\", text/y"#, None)]
+    #[case::one_member(r#"text/x; a="C:\tmp\""#, None)]
+    #[case::neither(r#"text/x; a="b\"c"#, Some("quoted_string_delimiter_missing"))]
+    fn a_backslash_before_the_closing_quote_is_qdtext(
+        #[case] value: &str,
+        #[case] id: Option<&str>,
+    ) {
+        let found = accept_patch(value);
+        assert_eq!(
+            found.as_ref().map(|v| v.violation.as_ref()),
+            id,
+            "{found:?}"
+        );
     }
 
     fn accept_patch(value: &str) -> Option<Violation> {

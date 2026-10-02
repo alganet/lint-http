@@ -1745,19 +1745,19 @@ sources:
     snippet: keep-alive-extension = token [ "=" ( token / quoted-string ) ]
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 596
+      line: 598
   - label: keep_alive_header_valid (2)
     section: § 2
     snippet: keep-alive-info      =   "timeout" "=" delta-seconds
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 644
+      line: 646
   - label: keep_alive_header_valid (3)
     section: § 2.1
     snippet: The value of the "timeout" parameter is a single integer in seconds.
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 723
+      line: 730
 - label: draft-reschke-http-jfv-07
   url: https://datatracker.ietf.org/doc/html/draft-reschke-http-jfv-07
   fragments:
@@ -2366,31 +2366,31 @@ sources:
     snippet: HTTP/1.1 does not define any parameters.
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 645
+      line: 647
   - label: keep_alive_header_valid (2)
     section: § 19.7.1.1
     snippet: Keep-Alive-header = "Keep-Alive" ":" 0# keepalive-param
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 540
+      line: 542
   - label: keep_alive_header_valid (3)
     section: § 19.7.1.1
     snippet: The Keep-Alive header itself is optional, and is used only if a parameter is being sent.
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 559
+      line: 561
   - label: keep_alive_header_valid (4)
     section: § 19.7.1.1
     snippet: When the Keep-Alive connection-token has been transmitted with a request or a response, a Keep-Alive header field MAY also be included.
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 348
+      line: 349
   - label: keepalive-param
     section: § 19.7.1.1
     snippet: keepalive-param = param-name "=" value
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 595
+      line: 597
     - file: lint-http-rules/src/violations/keep_alive.rs
       line: 116
     - file: lint-http-rules/src/violations/keep_alive.rs
@@ -2400,51 +2400,53 @@ sources:
     snippet: At least one delimiter (tspecials) must exist between any two tokens, since they would otherwise be interpreted as a single token.
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 605
+      line: 607
   - label: keep_alive_header_valid (6)
     section: § 2.1
     snippet: Wherever this construct is used, null elements are allowed, but do not contribute
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 558
+      line: 560
   - label: keep_alive_header_valid (7)
     section: § 2.1
     snippet: linear whitespace (LWS) can be included between any two adjacent words (token or quoted-string), and between adjacent tokens and delimiters (tspecials), without changing the interpretation of a field.
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 622
+      line: 624
   - label: LWS grammar
     section: § 2.2
     snippet: LWS            = [CRLF] 1*( SP | HT )
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 623
+      line: 625
   - label: keep_alive_header_valid (8)
     section: § 2.2
     snippet: The backslash character ("\") may be used as a single-character quoting mechanism only within quoted-string and comment constructs.
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 681
+      line: 688
   - label: keep_alive_header_valid (9)
-    section: § 2.2
-    snippet: quoted-string  = ( <"> *(qdtext) <"> )
-    cited_by:
-    - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 680
-  - label: keep_alive_header_valid (10)
     section: § 2.2
     snippet: token          = 1*<any CHAR except CTLs or tspecials>
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 679
+      line: 686
   - label: keepalive value
     section: § 3.7
     snippet: value          = token | quoted-string
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 678
+      line: 685
     - file: lint-http-rules/src/violations/keep_alive.rs
       line: 159
+  - label: lint-http-rules/src/helpers/quoted_string.rs
+    section: § 2.2
+    snippet: quoted-string  = ( <"> *(qdtext) <"> )
+    cited_by:
+    - file: lint-http-rules/src/helpers/quoted_string.rs
+      line: 378
+    - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
+      line: 687
 - label: RFC 2119
   url: https://www.rfc-editor.org/rfc/rfc2119.html
   fragments:
@@ -2501,6 +2503,24 @@ sources:
       line: 280
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
       line: 63
+  - label: accept_patch_header_valid (3)
+    section: § 3.6
+    snippet: value                   = token | quoted-string
+    cited_by:
+    - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
+      line: 397
+  - label: lint-http-rules/src/helpers/quoted_string.rs
+    section: § 2.2
+    snippet: TEXT           = <any OCTET except CTLs, but including LWS>
+    cited_by:
+    - file: lint-http-rules/src/helpers/quoted_string.rs
+      line: 377
+  - label: lint-http-rules/src/helpers/quoted_string.rs (2)
+    section: § 2.2
+    snippet: quoted-string  = ( <"> *(qdtext | quoted-pair ) <"> )
+    cited_by:
+    - file: lint-http-rules/src/helpers/quoted_string.rs
+      line: 374
   - label: sec_websocket_extensions_syntax
     section: § 2.1
     snippet: Except where noted otherwise, linear white space (LWS) can be included between any two adjacent words (token or quoted-string), and between adjacent words and separators, without changing the interpretation of a field.
@@ -3572,7 +3592,7 @@ sources:
     snippet: Can be specified using a 415 (Unsupported Media Type) response when the client sends a patch document format that the server does not support for the resource identified by the Request-URI.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 411
+      line: 419
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 278
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
@@ -3590,7 +3610,7 @@ sources:
     snippet: The PATCH method MAY appear in the "Allow" header even if the Accept-Patch header is absent, in which case the list of allowed patch documents is not advertised.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 451
+      line: 459
   - label: Accept-Patch grammar
     section: § 3.1
     snippet: Accept-Patch = "Accept-Patch" ":" 1#media-type
@@ -4196,7 +4216,7 @@ sources:
     snippet: OPTIONAL whitespace can appear between words (token or quoted-string) and separator characters.
     cited_by:
     - file: lint-http-rules/src/rules/content_disposition_parameter_valid.rs
-      line: 350
+      line: 359
   - label: content_disposition_parameter_valid (2)
     section: § 4.1
     snippet: content-disposition = "Content-Disposition" ":" disposition-type *( ";" disposition-parm )
@@ -4209,10 +4229,16 @@ sources:
       line: 286
   - label: content_disposition_parameter_valid (3)
     section: § 4.1
+    snippet: quoted-string = <quoted-string, defined in [RFC2616], Section 2.2>
+    cited_by:
+    - file: lint-http-rules/src/rules/content_disposition_parameter_valid.rs
+      line: 259
+  - label: content_disposition_parameter_valid (4)
+    section: § 4.1
     snippet: '| ext-token "=" ext-value'
     cited_by:
     - file: lint-http-rules/src/rules/content_disposition_parameter_valid.rs
-      line: 396
+      line: 405
   - label: content_disposition_token_valid
     section: § 1
     snippet: This document does not apply to Content-Disposition header fields appearing in payload bodies transmitted over HTTP, such as when using the media type "multipart/form-data" ([RFC2388]).
@@ -5156,7 +5182,7 @@ sources:
     snippet: All directives MUST appear only once in an STS header field.
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 366
+      line: 370
     - file: lint-http-rules/src/violations/strict_transport_security.rs
       line: 141
   - label: strict_transport_security_valid (2)
@@ -5164,61 +5190,67 @@ sources:
     snippet: Directive names are case-insensitive.
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 367
+      line: 371
   - label: strict_transport_security_valid (3)
     section: § 6.1
     snippet: UAs MUST ignore any STS header field containing directives, or other header field value data, that does not conform to the syntax defined in this specification.
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 250
+      line: 254
   - label: strict_transport_security_valid (4)
     section: § 6.1
     snippet: directive-name            = token
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 563
+      line: 573
   - label: strict_transport_security_valid (5)
     section: § 6.1
     snippet: directive-value           = token | quoted-string
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 592
+      line: 602
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 672
+      line: 682
+  - label: strict_transport_security_valid (6)
+    section: § 6.1
+    snippet: quoted-string  = <quoted-string, defined in [RFC2616], Section 2.2>
+    cited_by:
+    - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
+      line: 447
   - label: max-age carries a value
     section: § 6.1.1
     snippet: 'The syntax of the max-age directive''s REQUIRED value (after quoted-string unescaping, if necessary) is defined as:'
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 593
+      line: 603
     - file: lint-http-rules/src/violations/strict_transport_security.rs
       line: 157
-  - label: strict_transport_security_valid (6)
+  - label: strict_transport_security_valid (7)
     section: § 7.1
     snippet: If an STS header field is included, the HSTS Host MUST include only one such header field.
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 274
-  - label: strict_transport_security_valid (7)
+      line: 278
+  - label: strict_transport_security_valid (8)
     section: § 7.2
     snippet: An HSTS Host MUST NOT include the STS header field in HTTP responses conveyed over non-secure transport.
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 473
+      line: 483
     - file: lint-http-rules/src/violations/strict_transport_security.rs
       line: 217
-  - label: strict_transport_security_valid (8)
+  - label: strict_transport_security_valid (9)
     section: § 8.1
     snippet: If a UA receives more than one STS header field in an HTTP response message over secure transport, then the UA MUST process only the first such header field.
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 275
-  - label: strict_transport_security_valid (9)
+      line: 279
+  - label: strict_transport_security_valid (10)
     section: § 8.1
     snippet: If an HTTP response is received over insecure transport, the UA MUST ignore any present STS header field(s).
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 474
+      line: 484
     - file: lint-http-rules/src/violations/strict_transport_security.rs
       line: 218
 - label: RFC 6838
@@ -7489,13 +7521,13 @@ sources:
     snippet: If the problem was caused by an unsupported content coding, the Accept-Encoding response header field (Section 12.5.3) ought to be used
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 413
+      line: 421
   - label: accept_patch_header_valid (3)
     section: § 15.5.16
     snippet: The format problem might be due to the request's indicated Content-Type or Content-Encoding, or as a result of inspecting the data directly.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 412
+      line: 420
   - label: accept_patch_header_valid (4)
     section: § 5.6.1.2
     snippet: 'In contrast, the following values would be invalid, since at least one non-empty element is required by the example-list production:'
@@ -7519,7 +7551,7 @@ sources:
     snippet: An OPTIONS request with an asterisk ("*") as the request target (Section 7.1) applies to the server in general rather than to a specific resource.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 452
+      line: 460
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 302
   - label: accept_ranges_and_206_consistent
@@ -8953,7 +8985,7 @@ sources:
     snippet: Keep-Alive (Section 19.7.1 of [RFC2068])
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 517
+      line: 519
   - label: language_tag_syntax
     section: § 8.5
     snippet: 'Content-Language = #language-tag'
@@ -9205,7 +9237,7 @@ sources:
     - file: lint-http-rules/src/rules/http_version_syntax.rs
       line: 182
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 539
+      line: 541
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 717
     - file: lint-http-rules/src/rules/link_header_valid.rs
@@ -10033,7 +10065,7 @@ sources:
     - file: lint-http-rules/src/rules/http3_pseudo_headers_valid.rs
       line: 488
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 542
+      line: 544
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 720
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
@@ -10225,7 +10257,7 @@ sources:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 468
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 276
+      line: 280
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
       line: 226
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
@@ -10387,7 +10419,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
       line: 158
     - file: lint-http-rules/src/violations/quoted_string.rs
-      line: 44
+      line: 55
   - label: lint-http-rules/src/helpers/list.rs (5)
     section: § 8.8.3
     snippet: etagc      = %x21 / %x23-7E / obs-text ; VCHAR except double quotes, plus obs-text
@@ -10589,7 +10621,7 @@ sources:
     - file: lint-http-rules/src/helpers/parameter.rs
       line: 111
     - file: lint-http-rules/src/rules/content_disposition_parameter_valid.rs
-      line: 328
+      line: 337
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 568
     - file: lint-http-rules/src/violations/parameter.rs
@@ -10679,9 +10711,9 @@ sources:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 774
     - file: lint-http-rules/src/violations/quoted_string.rs
-      line: 60
+      line: 71
     - file: lint-http-rules/src/violations/quoted_string.rs
-      line: 77
+      line: 88
   - label: qvalue grammar
     section: § 12.4.2
     snippet: qvalue = ( "0" [ "." 0*3DIGIT ] ) / ( "1" [ "." 0*3("0") ] )
@@ -10775,7 +10807,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
       line: 236
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 400
+      line: 408
     - file: lint-http-rules/src/rules/cache_coherence.rs
       line: 96
     - file: lint-http-rules/src/rules/cached_validators_reused.rs
@@ -13410,7 +13442,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
       line: 573
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 724
+      line: 731
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
       line: 107
     - file: lint-http-rules/src/violations/delta_seconds.rs

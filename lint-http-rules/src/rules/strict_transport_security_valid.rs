@@ -48,11 +48,15 @@ pub struct StrictTransportSecurityValid;
 /// under § 5.6.4 where RFC 2616's production would refuse it. **That is an
 /// under-report of one octet class in a superseded document's grammar, and it is
 /// the deliberate answer**: § 5.6.4 is the escape a recipient applies today, and
-/// no finding here claims otherwise. A backslash before the closing DQUOTE
-/// escapes it, so `foo="ab\"` is an unterminated string —
-/// `quoted_string_delimiter_missing` — and not a dangling escape; `\"` is a
-/// `quoted-pair` in either document. The reader is what decides this, which is
-/// why it is written down beside the ids rather than at the site.
+/// no finding here claims otherwise. **A backslash before the closing DQUOTE
+/// is where the two documents part.** RFC 2616's `qdtext` admits the
+/// backslash, so `foo="ab\"` derives with it as `qdtext` and the DQUOTE as the
+/// delimiter, while § 5.6.4 reads that DQUOTE as escaped and the string as
+/// never closing. The value derives if either reading does, so it draws
+/// nothing; `foo="ab\"c` derives under neither and draws
+/// `quoted_string_delimiter_missing`. The whole value is read both ways,
+/// because the reading decides where a directive ends and not only what it
+/// holds.
 ///
 /// `quoted_pair_malformed` and `quoted_string_control_character_forbidden` are
 /// declared and unreachable for the one reason that survives an octet-wise read:
@@ -308,8 +312,8 @@ impl Rule for StrictTransportSecurityValid {
             let Some(line) = lines.into_iter().next() else {
                 return Vec::new();
             };
-            {
-                let v = crate::helpers::headers::trim_ows(&line);
+            let judge = |v: &str| -> Vec<Violation> {
+                let v = crate::helpers::headers::trim_ows(v);
 
                 // Unnamed, and the grammar is the reason. § 6.1 writes
                 // `[ directive ] *( ";" [ directive ] )`, so the empty value
@@ -435,7 +439,13 @@ impl Rule for StrictTransportSecurityValid {
                 }
 
                 out
-            }
+            };
+            // § 6.1 takes `quoted-string` from RFC 2616, whose `qdtext` admits
+            // the backslash, so `foo="a\"` closes at its last DQUOTE where RFC
+            // 9110's escape reads it as never closing, or as closing on the
+            // next directive's quote.
+            // cite(RFC 6797 § 6.1): "quoted-string  = <quoted-string, defined in [RFC2616], Section 2.2>"
+            crate::helpers::quoted_string::judged_with_backslash_as_qdtext(&line, judge)
         };
         // Beside what the value reading collected, and ahead of it. The two
         // are independent repairs: a policy in the wrong place is still
@@ -938,8 +948,8 @@ mod tests {
         "Invalid quoted-string",
         "quoted_string_quote_escape_missing"
     )]
-    #[case::escaped_final_quote(
-        "max-age=1; foo=\"ab\\\"",
+    #[case::escaped_quote_and_no_close(
+        "max-age=1; foo=\"ab\\\"c",
         "Invalid quoted-string",
         "quoted_string_delimiter_missing"
     )]
@@ -1068,6 +1078,18 @@ mod tests {
     #[test]
     fn a_conforming_policy_is_silent() {
         assert!(all_sts("max-age=31536000; includeSubDomains; preload").is_empty());
+    }
+
+    /// § 6.1 takes `quoted-string` from RFC 2616, whose `qdtext` admits the
+    /// backslash, so a quoted value may end in one. Read with RFC 9110's
+    /// escape, the first never closed, the second closed on the next
+    /// directive's quote, and the third hid its `max-age` inside the string.
+    #[rstest]
+    #[case::at_the_end(r#"max-age=1; foo="ab\""#)]
+    #[case::before_another_quoted_directive(r#"max-age=1; foo="a\"; bar="b""#)]
+    #[case::before_max_age(r#"foo="a\"; max-age=1"#)]
+    fn a_backslash_before_the_closing_quote_is_qdtext(#[case] value: &str) {
+        assert!(all_sts(value).is_empty(), "{:?}", all_sts(value));
     }
 
     /// A separator is not an answer to a policy that states no duration.
