@@ -917,13 +917,13 @@ sources:
     snippet: For each token returned by extracting header list values given Content-Security-Policy and response’s header list
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 476
+      line: 478
   - label: content_security_policy_valid (2)
     section: § 2.3
     snippet: Directive values may contain whitespace and VCHAR characters, ; excluding ";" and ",".
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 477
+      line: 479
   - label: content_security_policy_valid (3)
     section: § 2.3
     snippet: directive-name = 1*( ALPHA / DIGIT / "-" )
@@ -975,7 +975,7 @@ sources:
     snippet: Content-Security-Policy-Report-Only = 1#serialized-policy
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 460
+      line: 462
   - label: lint-http-rules/src/helpers/framing.rs
     section: § 2.2
     snippet: a comma-delimited series of serialized CSPs
@@ -985,7 +985,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_report_to_named.rs
       line: 136
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 475
+      line: 477
   - label: lint-http-rules/src/helpers/framing.rs (2)
     section: § 2.2.1
     snippet: directive set contains a directive whose name is directive name
@@ -2541,12 +2541,6 @@ sources:
       line: 280
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
       line: 63
-  - label: accept_patch_header_valid (3)
-    section: § 3.6
-    snippet: value                   = token | quoted-string
-    cited_by:
-    - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 397
   - label: lint-http-rules/src/helpers/quoted_string.rs
     section: § 2.2
     snippet: TEXT           = <any OCTET except CTLs, but including LWS>
@@ -2625,7 +2619,7 @@ sources:
     snippet: path-absolute = "/" [ segment-nz *( "/" segment ) ]
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 326
+      line: 328
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
       line: 307
   - label: lint-http-rules/src/helpers/authority.rs
@@ -3007,7 +3001,7 @@ sources:
     - file: lint-http-rules/src/helpers/scheme.rs
       line: 42
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 327
+      line: 329
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
       line: 216
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
@@ -3671,6 +3665,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
       line: 102
+    - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
+      line: 397
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 93
   - label: accept_patch_header_valid (6)
@@ -9699,7 +9695,7 @@ sources:
     - file: lint-http-rules/src/rules/content_encoding_registered.rs
       line: 226
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 496
+      line: 498
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 415
     - file: lint-http-rules/src/rules/language_tag_syntax.rs
@@ -10483,7 +10479,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
       line: 158
     - file: lint-http-rules/src/violations/quoted_string.rs
-      line: 55
+      line: 58
   - label: lint-http-rules/src/helpers/list.rs (5)
     section: § 8.8.3
     snippet: etagc      = %x21 / %x23-7E / obs-text ; VCHAR except double quotes, plus obs-text
@@ -10775,9 +10771,9 @@ sources:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 774
     - file: lint-http-rules/src/violations/quoted_string.rs
-      line: 71
+      line: 74
     - file: lint-http-rules/src/violations/quoted_string.rs
-      line: 88
+      line: 91
   - label: qvalue grammar
     section: § 12.4.2
     snippet: qvalue = ( "0" [ "." 0*3DIGIT ] ) / ( "1" [ "." 0*3("0") ] )

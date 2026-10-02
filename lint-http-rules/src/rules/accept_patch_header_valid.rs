@@ -394,7 +394,7 @@ impl Rule for AcceptPatchHeaderValid {
                 // admits the backslash: `text/x; a="b\", text/y` is two
                 // members, where RFC 9110's escape keeps the first one open
                 // across the comma.
-                // cite(RFC 2616 § 3.6): "value                   = token | quoted-string"
+                // cite(RFC 5789 § 3.1): "The Accept-Patch header specifies a comma-separated listing of media-types (with optional parameters) as defined by [RFC2616], Section 3.7."
                 return crate::helpers::quoted_string::judged_with_backslash_as_qdtext(
                     &value,
                     |v| self.check_value(v, ctx),
