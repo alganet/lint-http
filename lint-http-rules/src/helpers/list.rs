@@ -206,6 +206,40 @@ pub fn list_members_as_written(value: &str) -> Vec<&str> {
     split_commas_respecting_quotes(value)
 }
 
+/// Every member of a `#entity-tag` list, `OWS`-trimmed, with the empty ones
+/// kept, as [`list_members_as_written`] keeps them.
+///
+/// **Not that walk, because an `opaque-tag` is not a `quoted-string`.** Both
+/// are delimited by DQUOTE, and the walk above is right that a comma between
+/// the two is data. But § 8.8.3's `etagc` admits the backslash as an ordinary
+/// octet and the production has no `quoted-pair`, so `"a\"` is one complete
+/// tag and the DQUOTE after its backslash closes it. Read with
+/// `quoted-string`'s escape, that DQUOTE was data, the tag stayed open across
+/// the comma, and `If-None-Match: "a\", "b"` was one member holding a
+/// DQUOTE -- reported as no entity-tag, and compared with a stored `"b"` as a
+/// list that does not name it.
+///
+/// Here a DQUOTE always toggles, and only a comma outside a tag separates.
+// cite(RFC 9110 § 8.8.3): "opaque-tag = DQUOTE *etagc DQUOTE"
+// cite(RFC 9110 § 8.8.3): "etagc      = %x21 / %x23-7E / obs-text ; VCHAR except double quotes, plus obs-text"
+pub fn entity_tag_members(value: &str) -> Vec<&str> {
+    let mut members = Vec::new();
+    let mut start = 0usize;
+    let mut in_tag = false;
+    for (i, b) in value.bytes().enumerate() {
+        match b {
+            b'"' => in_tag = !in_tag,
+            b',' if !in_tag => {
+                members.push(trim_ows(&value[start..i]));
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    members.push(trim_ows(&value[start..]));
+    members
+}
+
 /// Split a comma-separated header value into top-level members while respecting quoted-strings
 /// and backslash escapes. Returns a Vec of slices referencing the original string.
 ///
@@ -556,5 +590,32 @@ mod tests {
         let got: Vec<&str> = parse_semicolon_list("token=\"a;b\";x").collect();
         // naive split will break the quoted-string into multiple parts
         assert_eq!(got, vec!["token=\"a", "b\"", "x"]);
+    }
+
+    /// A backslash is an `etagc`, so the DQUOTE after one closes the tag, and
+    /// the comma after that is a separator. The rows the other walk agrees on
+    /// are kept beside it: a comma inside a tag is data, and an empty member
+    /// survives for the caller's § 5.6.1.1 finding.
+    #[rstest::rstest]
+    #[case(r#""a\", "b""#, &[r#""a\""#, r#""b""#])]
+    #[case(r#"W/"x\",W/"y""#, &[r#"W/"x\""#, r#"W/"y""#])]
+    #[case(r#""a\"b""#, &[r#""a\"b""#])]
+    #[case(r#""a,b", "c""#, &[r#""a,b""#, r#""c""#])]
+    #[case(r#""a", , "b""#, &[r#""a""#, "", r#""b""#])]
+    #[case("*", &["*"])]
+    fn entity_tag_members_close_each_tag_at_its_dquote(
+        #[case] value: &str,
+        #[case] expected: &[&str],
+    ) {
+        assert_eq!(entity_tag_members(value), expected);
+    }
+
+    /// The walk this one replaces for entity-tags, on the value that tells
+    /// them apart: one member there, two here.
+    #[test]
+    fn the_quoted_string_walk_merges_a_tag_ending_in_a_backslash() {
+        let value = r#""a\", "b""#;
+        assert_eq!(list_members_as_written(value).len(), 1);
+        assert_eq!(entity_tag_members(value).len(), 2);
     }
 }

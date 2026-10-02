@@ -299,9 +299,9 @@ fn listed_tags(headers: &hyper::HeaderMap, name: &str) -> Vec<String> {
     crate::helpers::headers::field_lines_as_written(headers, name)
         .into_iter()
         .flat_map(|line| {
-            crate::helpers::list::split_commas_respecting_quotes(&line)
+            crate::helpers::list::entity_tag_members(&line)
                 .into_iter()
-                .map(|member| crate::helpers::headers::trim_ows(member).to_string())
+                .map(str::to_string)
                 .collect::<Vec<_>>()
         })
         .filter(|member| !member.is_empty())
@@ -656,9 +656,9 @@ impl ConditionalRequestHandling {
             .iter()
             .flat_map(|name| crate::helpers::headers::field_lines_as_written(headers, name))
             .flat_map(|line| {
-                crate::helpers::list::split_commas_respecting_quotes(&line)
+                crate::helpers::list::entity_tag_members(&line)
                     .into_iter()
-                    .map(|member| crate::helpers::headers::trim_ows(member).to_string())
+                    .map(str::to_string)
                     .collect::<Vec<_>>()
             })
             .any(|member| !member.is_empty() && member != "*")
@@ -1956,6 +1956,18 @@ mod tests {
         let found = conditional_get("\"a,b\"", &[("etag", "\"a,b\"")]);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].violation, "status_304_missing");
+    }
+
+    /// A backslash is an `etagc` as well, and an opaque-tag has no escape, so
+    /// the DQUOTE after one closes the tag and the comma after that separates.
+    /// Read with quoted-string's escape, the list was one member naming no
+    /// entity-tag: the condition was declined, the owed `304` went unreported,
+    /// and `conditional_validator_missing` said the history carried none of it.
+    #[test]
+    fn a_tag_ending_in_a_backslash_ends_at_its_dquote() {
+        let found = conditional_get("\"x\\\", \"a\"", &[("etag", "\"a\"")]);
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, ["status_304_missing"]);
     }
 
     /// `*` asks whether the origin holds a current representation, and a `200`
