@@ -5,13 +5,17 @@
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::content_transfer_encoding::{
-    CONTENT_TRANSFER_ENCODING_FORBIDDEN, RFC_9112_B_5,
+    CONTENT_TRANSFER_ENCODING_FORBIDDEN, CONTENT_TRANSFER_ENCODING_REDUNDANT, RFC_2045_6_2,
+    RFC_9112_B_5,
 };
 use crate::violations::ViolationDef;
 
 /// One entry, and the value is not what it is about: the field survived a hop
 /// that was asked to strip it.
-static DECLARED: &[&ViolationDef] = &[&CONTENT_TRANSFER_ENCODING_FORBIDDEN];
+static DECLARED: &[&ViolationDef] = &[
+    &CONTENT_TRANSFER_ENCODING_FORBIDDEN,
+    &CONTENT_TRANSFER_ENCODING_REDUNDANT,
+];
 
 pub struct ContentTransferEncodingValid;
 
@@ -48,11 +52,17 @@ impl RuleMeta for ContentTransferEncodingValid {
     }
 
     fn description(&self) -> &'static str {
-        "Flags any `Content-Transfer-Encoding` header in an HTTP message. HTTP does not use this field: it belongs to MIME, and a gateway from a MIME-compliant protocol is required to remove it before the message reaches an HTTP client, so one arriving over HTTP means that removal did not happen.\n\nThe consequence is silent corruption rather than a mere style problem — an HTTP recipient ignores the field, so a body that was (say) base64-encoded for MIME transport is read without being decoded.\n\nThe value is reported as detail: a single `token` naming one of `7bit`, `8bit`, `binary`, `quoted-printable`, `base64` (case-insensitive), or a private `x-` mechanism, is well-formed MIME — but being well-formed MIME does not make the field belong in HTTP."
+        "Flags any `Content-Transfer-Encoding` header in an HTTP message. HTTP does not use this field: it belongs to MIME, and a gateway from a MIME-compliant protocol is required to remove it before the message reaches an HTTP client, so one arriving over HTTP means that removal did not happen.\n\nThe consequence is silent corruption rather than a mere style problem — an HTTP recipient ignores the field, so a body that was (say) base64-encoded for MIME transport is read without being decoded.\n\n**Except for the identity mechanisms.** `7bit`, `8bit` and `binary` mean no transformation was performed (RFC 2045 §6.2), so a recipient ignoring the field reads the content exactly as meant; a download script writing `Content-Transfer-Encoding: binary` corrupts nothing. Those are reported under `content_transfer_encoding_redundant`, at `info`: the field still means nothing in HTTP and can be removed.\n\nThe value is reported as detail: a single `token` naming one of `7bit`, `8bit`, `binary`, `quoted-printable`, `base64` (case-insensitive), or a private `x-` mechanism, is well-formed MIME — but being well-formed MIME does not make the field belong in HTTP."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[RFC_9112_B_5, RFC_2045_5_1, RFC_2045_6_1, RFC_2045_6_3]
+        &[
+            RFC_9112_B_5,
+            RFC_2045_5_1,
+            RFC_2045_6_1,
+            RFC_2045_6_2,
+            RFC_2045_6_3,
+        ]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -79,6 +89,11 @@ impl RuleMeta for ContentTransferEncodingValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("well-formed MIME, but HTTP does not use the field"),
                 snippet: "HTTP/1.1 200 OK\nContent-Transfer-Encoding: base64\n\n<response body>",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("an identity mechanism: the field means nothing in HTTP and the content is as written, reported at `info`"),
+                snippet: "HTTP/1.1 200 OK\nContent-Type: application/octet-stream\nContent-Transfer-Encoding: binary\n\n<response body>",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -173,6 +188,25 @@ impl Rule for ContentTransferEncodingValid {
              -> Option<Violation> {
                 let hv = headers.get_all("content-transfer-encoding").iter().next()?;
                 let shown = hv.to_str().unwrap_or("<non-UTF-8>");
+                // An identity mechanism transforms nothing, so a recipient ignoring
+                // the field reads the octets the sender meant: what is left is a
+                // field HTTP gives no meaning, and nothing is read wrongly.
+                // cite(RFC 2045 § 6.2): "The Content-Transfer-Encoding values "7bit", "8bit", and "binary" all mean that the identity (i.e. NO) encoding transformation has been performed."
+                let mechanism = crate::helpers::headers::trim_ows(shown);
+                let identity = ["7bit", "8bit", "binary"]
+                    .iter()
+                    .any(|m| mechanism.eq_ignore_ascii_case(m));
+                if identity {
+                    return Some(ctx.by(party).report_with(
+                        &CONTENT_TRANSFER_ENCODING_REDUNDANT,
+                        format!(
+                            "Content-Transfer-Encoding: {mechanism} present in {which}; HTTP gives \
+                             this field no meaning, and '{mechanism}' names MIME's identity \
+                             transformation, so the content is read as written and the field can \
+                             be removed"
+                        ),
+                    ));
+                }
                 let detail = describe_value(shown).map(|d| format!("; {}", d));
                 Some(ctx.by(party).report_with(&CONTENT_TRANSFER_ENCODING_FORBIDDEN, format!(
                         "Content-Transfer-Encoding: {} present in {}; HTTP does not use this field and a gateway is required to remove it{}",
@@ -213,11 +247,47 @@ mod tests {
     use super::*;
     use rstest::rstest;
 
+    /// The identity mechanisms transform nothing, so a recipient ignoring the
+    /// field reads the content as meant: those take the `info` entry, and every
+    /// value that encodes, or names nothing an HTTP recipient could know, keeps
+    /// the `warn` one. Request and response alike.
+    #[rstest]
+    #[case("binary", "content_transfer_encoding_redundant")]
+    #[case("7bit", "content_transfer_encoding_redundant")]
+    #[case(" 8BIT ", "content_transfer_encoding_redundant")]
+    #[case("base64", "content_transfer_encoding_forbidden")]
+    #[case("quoted-printable", "content_transfer_encoding_forbidden")]
+    #[case("x-binary", "content_transfer_encoding_forbidden")]
+    #[case("binary, 8bit", "content_transfer_encoding_forbidden")]
+    fn an_identity_mechanism_is_redundant_and_an_encoding_is_not(
+        #[case] value: &str,
+        #[case] id: &str,
+        #[values(true, false)] in_response: bool,
+    ) {
+        let rule = ContentTransferEncodingValid;
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        let headers =
+            crate::test_helpers::make_headers_from_pairs(&[("content-transfer-encoding", value)]);
+        match in_response {
+            true => tx.response.as_mut().unwrap().headers = headers,
+            false => tx.request.headers = headers,
+        }
+        let found = crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg,
+        );
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, [id], "{value:?}");
+    }
+
     /// Only absence is compliant: HTTP does not use the field, so every value —
-    /// including a perfectly well-formed MIME mechanism — is reported.
+    /// including a perfectly well-formed MIME mechanism — is reported. The
+    /// identity mechanisms take an entry of their own, pinned above.
     #[rstest]
     #[case(None, false)]
-    #[case(Some("7bit"), true)]
     #[case(Some("BASE64"), true)]
     #[case(Some("quoted-printable"), true)]
     // `x-token` is how RFC 2045 §6.3 says to spell a private mechanism: it is
@@ -253,8 +323,9 @@ mod tests {
             &cfg,
         );
         if expect_violation {
-            // One entry however the value reads: what is wrong is that the
-            // field survived a hop that was asked to strip it.
+            // One entry however a value that is no identity mechanism reads:
+            // what is wrong is that the field survived a hop that was asked to
+            // strip it, and the content may still be encoded.
             let found = violation.expect("a finding");
             assert_eq!(found.violation, "content_transfer_encoding_forbidden");
             assert_eq!(found.severity, crate::lint::Severity::Warn);
