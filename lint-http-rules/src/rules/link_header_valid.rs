@@ -798,6 +798,16 @@ fn validate_link(value: &str, is_response: bool) -> Vec<Defect> {
 /// So the shared answer still moves on a second caller, and the candidate that
 /// looked like one is the argument for keeping this private: **two productions
 /// can both bracket something and still need different machines to read it.**
+///
+/// **A `<` met inside an open target closes nothing, and says the target never
+/// closed.** No `URI-Reference` admits a `<`, and a `<` is how a member opens,
+/// so `<a.css; rel=preload, <b.js>; rel=preload` is two members, the first
+/// missing its `>`. Read as one target running to the next member's `>`, the
+/// first member was reported for holding a space in a "target" that was its own
+/// parameters, at `warn`, and the second member was never judged. The member
+/// ends at the last comma before that `<` outside a DQUOTE pair, since its
+/// parameters may quote one; with no such comma there is no member boundary to
+/// recover and the target simply restarts.
 // cite(RFC 8288 § 3): "link-value = "<" URI-Reference ">" *( OWS ";" OWS link-param )"
 // cite(RFC 3986 § 2.2): "sub-delims  = "!" / "$" / "&" / "'" / "(" / ")" / "*" / "+" / "," / ";" / "=""
 fn split_link_values(s: &str) -> Vec<&str> {
@@ -807,11 +817,27 @@ fn split_link_values(s: &str) -> Vec<&str> {
     let mut in_angle = false;
     let mut in_quote = false;
     let mut prev_backslash = false;
+    // Inside an open target: the parity of the DQUOTEs seen, and the last comma
+    // outside a pair of them -- where the member ends if the target turns out
+    // never to have closed.
+    let mut angle_quote = false;
+    let mut angle_comma: Option<usize> = None;
 
     for (i, &b) in bytes.iter().enumerate() {
         if in_angle {
             if b == b'>' {
                 in_angle = false;
+            } else if b == b'"' {
+                angle_quote = !angle_quote;
+            } else if b == b',' && !angle_quote {
+                angle_comma = Some(i);
+            } else if b == b'<' {
+                if let Some(comma) = angle_comma {
+                    res.push(&s[start..comma]);
+                    start = comma + 1;
+                }
+                angle_quote = false;
+                angle_comma = None;
             }
             continue;
         }
@@ -826,6 +852,8 @@ fn split_link_values(s: &str) -> Vec<&str> {
             in_quote = !in_quote;
         } else if b == b'<' && !in_quote {
             in_angle = true;
+            angle_quote = false;
+            angle_comma = None;
         } else if b == b',' && !in_quote {
             res.push(&s[start..i]);
             start = i + 1;
@@ -2558,6 +2586,43 @@ mod tests {
         // A DQUOTE inside the brackets is the finding, not a quote: letting it
         // flip parity would swallow every later member into one.
         assert_eq!(split_link_values("</a\">, </b>"), vec!["</a\">", " </b>"]);
+    }
+
+    /// A `<` inside an open target is the next member opening: no
+    /// `URI-Reference` admits one. The member before it ends at its last comma
+    /// outside a DQUOTE pair, so a quoted comma in its parameters stays data;
+    /// with no comma at all there is no boundary to recover.
+    #[rstest]
+    #[case("</a; rel=next, </b>; rel=prev", &["</a; rel=next", " </b>; rel=prev"])]
+    #[case("</a; title=\"x, y\", </b>", &["</a; title=\"x, y\"", " </b>"])]
+    #[case("</a; rel=next </b>; rel=prev", &["</a; rel=next </b>; rel=prev"])]
+    #[case("</a,b>; rel=next, </c>", &["</a,b>; rel=next", " </c>"])]
+    fn an_open_target_ends_where_the_next_member_opens(
+        #[case] value: &str,
+        #[case] expected: &[&str],
+    ) {
+        assert_eq!(split_link_values(value), expected);
+    }
+
+    /// The finding that follows: the first member is missing its `>`, at the
+    /// entry's level, and the second member is judged on its own.
+    #[test]
+    fn a_missing_close_before_the_next_member_is_the_missing_close() {
+        let found = judge(
+            &crate::test_helpers::make_headers_from_octet_pairs(&[(
+                "Link",
+                b"<https://cdn.example/a.css; rel=preload; as=style, <https://cdn.example/b.js>; as=script",
+            )]),
+            "Response",
+            true,
+        );
+        let ids: Vec<&str> = found.iter().map(|d| d.def.id).collect();
+        assert_eq!(
+            ids,
+            vec!["link_target_delimiter_missing", "link_rel_missing"],
+            "{:?}",
+            found.iter().map(|d| &d.message).collect::<Vec<_>>()
+        );
     }
 
     /// `reg-rel-type` is narrower than `token` and `ext-rel-type` is wider, so
