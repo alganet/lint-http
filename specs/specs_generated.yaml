@@ -1477,6 +1477,12 @@ sources:
   url: https://www.w3.org/TR/referrer-policy/
   type: text/html
   fragments:
+  - label: referer_uri_valid
+    section: § 10.1
+    snippet: The referrer policies "origin", "origin-when-cross-origin" and "unsafe-url" might leak the origin and the URL of a secure site respectively via insecure transport.
+    cited_by:
+    - file: lint-http-rules/src/rules/referer_uri_valid.rs
+      line: 532
   - label: referrer_policy_valid
     section: § 11.1
     snippet: As described in §8.1 Parse a referrer policy from a Referrer-Policy header and in the meta referrer algorithm, unknown
@@ -2643,7 +2649,7 @@ sources:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 429
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 389
+      line: 396
   - label: path-absolute
     section: § 3.3
     snippet: path-absolute = "/" [ segment-nz *( "/" segment ) ]
@@ -3017,7 +3023,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1658
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 407
+      line: 414
     - file: lint-http-rules/src/violations/uri.rs
       line: 170
     - file: lint-http-rules/src/violations/uri.rs
@@ -3045,7 +3051,7 @@ sources:
     - file: lint-http-rules/src/helpers/scheme.rs
       line: 43
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 408
+      line: 415
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 162
   - label: lint-http-rules/src/helpers/uri.rs
@@ -3083,7 +3089,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 812
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 285
+      line: 292
   - label: location_header_uri_valid
     section: § 4.1
     snippet: URI-reference = URI / relative-ref
@@ -3097,7 +3103,7 @@ sources:
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
       line: 294
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 324
+      line: 331
   - label: oauth2_code_flow
     section: § 3.4
     snippet: as query components are often used to carry identifying information in the form of "key=value" pairs
@@ -3117,7 +3123,7 @@ sources:
     snippet: Use of the format "user:password" in the userinfo field is deprecated.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 442
+      line: 449
     - file: lint-http-rules/src/violations/referer.rs
       line: 62
   - label: referer_uri_valid (2)
@@ -3125,7 +3131,7 @@ sources:
     snippet: The fragment identifier component of a URI allows indirect identification of a secondary resource by reference to a primary resource and additional identifying information.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 390
+      line: 397
   - label: request_target_no_fragment
     section: § 2.2
     snippet: If data for a URI component would conflict with a reserved character's purpose as a delimiter, then the conflicting data must be percent-encoded before the URI is formed.
@@ -8455,7 +8461,7 @@ sources:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 427
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 387
+      line: 394
     - file: lint-http-rules/src/violations/content_location.rs
       line: 76
   - label: content_location_and_uri_consistent (2)
@@ -8465,7 +8471,7 @@ sources:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 428
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 388
+      line: 395
   - label: content_location_and_uri_consistent (3)
     section: § 5.5
     snippet: Field values are usually constrained to the range of US-ASCII characters [USASCII].
@@ -8641,7 +8647,7 @@ sources:
     - file: lint-http-rules/src/rules/from_header_email_syntax.rs
       line: 151
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 181
+      line: 188
     - file: lint-http-rules/src/violations/field.rs
       line: 230
   - label: context_fields_direction (2)
@@ -8667,7 +8673,7 @@ sources:
     - file: lint-http-rules/src/rules/context_fields_direction.rs
       line: 31
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 270
+      line: 277
   - label: context_fields_direction (5)
     section: § 10.1.4
     snippet: The "TE" header field describes capabilities of the client with regard to transfer codings and trailer sections.
@@ -9337,7 +9343,7 @@ sources:
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
       line: 431
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 345
+      line: 352
     - file: lint-http-rules/src/rules/request_method_token_valid.rs
       line: 194
     - file: lint-http-rules/src/rules/request_method_token_valid.rs
@@ -10571,7 +10577,7 @@ sources:
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 258
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 301
+      line: 308
     - file: lint-http-rules/src/rules/status_426_upgrade_valid.rs
       line: 247
     - file: lint-http-rules/src/rules/te_header_valid.rs
@@ -10833,7 +10839,7 @@ sources:
     - file: lint-http-rules/src/helpers/request_target.rs
       line: 255
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 520
+      line: 527
     - file: lint-http-rules/src/violations/referer.rs
       line: 123
   - label: lint-http-rules/src/helpers/request_target.rs (2)
@@ -12149,7 +12155,7 @@ sources:
     snippet: A user agent MUST NOT include the fragment and userinfo components of the URI reference [URI], if any, when generating the Referer field value.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 386
+      line: 393
     - file: lint-http-rules/src/violations/referer.rs
       line: 61
     - file: lint-http-rules/src/violations/referer.rs
@@ -12159,7 +12165,7 @@ sources:
     snippet: A user agent MUST NOT send a Referer header field in an unsecured HTTP request if the referring resource was accessed with a secure protocol.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 516
+      line: 523
     - file: lint-http-rules/src/violations/referer.rs
       line: 122
   - label: referer_uri_valid (3)
@@ -12167,7 +12173,7 @@ sources:
     snippet: If the target URI was obtained from a source that does not have its own URI (e.g., input from the user keyboard, or an entry within the user's bookmarks/favorites), the user agent MUST either exclude the Referer header field or send it with a value of "about:blank".
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 325
+      line: 332
     - file: lint-http-rules/src/violations/referer.rs
       line: 152
   - label: Referer grammar
@@ -12175,13 +12181,13 @@ sources:
     snippet: Referer = absolute-URI / partial-URI
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 271
+      line: 278
   - label: referer_uri_valid (4)
     section: § 17.9
     snippet: Since the Referer header field tells a target site about the context that resulted in a request, it has the potential to reveal information about the user's immediate browsing history and any personal information that might be found in the referring resource's URI.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 521
+      line: 533
     - file: lint-http-rules/src/violations/referer.rs
       line: 23
   - label: partial-URI
@@ -12189,25 +12195,25 @@ sources:
     snippet: partial-URI   = relative-part [ "?" query ]
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 323
+      line: 330
   - label: referer_uri_valid (5)
     section: § 4.2.1
     snippet: The "http" URI scheme is hereby defined for minting identifiers within the hierarchical namespace governed by a potential HTTP origin server listening for TCP ([TCP]) connections on a given port.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 519
+      line: 526
   - label: referer_uri_valid (6)
     section: § 4.2.2
     snippet: A client MUST ensure that its HTTP requests for an "https" resource are secured, prior to being communicated, and that it only accepts secured responses to those requests.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 518
+      line: 525
   - label: referer_uri_valid (7)
     section: § 4.2.2
     snippet: The "https" URI scheme is hereby defined for minting identifiers within the hierarchical namespace governed by a potential origin server listening for TCP connections on a given port and capable of establishing a TLS ([TLS13]) connection that has been secured for HTTP communication.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 517
+      line: 524
   - label: request_method_token_valid
     section: § 18.2
     snippet: The method name "*" is reserved because using "*" as a method name would conflict with its usage as a wildcard in some fields (e.g., "Access-Control-Request-Method").
