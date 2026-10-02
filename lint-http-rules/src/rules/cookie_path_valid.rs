@@ -196,13 +196,13 @@ impl CookiePathValid {
                 if let Err(defect) = crate::helpers::cookie::validate_cookie_path(v) {
                     // The message stays here, where its argument is;
                     // which defect it is comes from the helper's own
-                    // answer, named in `violations::cookie`.
+                    // answer, named in `violations::cookie`. Not called
+                    // invalid: two of the defects are the rule's profile
+                    // over a value § 4.1.1 derives, and each sentence says
+                    // what it is about the path.
                     out.push(ctx.report_with(
                         path_defect(&defect),
-                        about(&format!(
-                            "Set-Cookie attribute 'Path' invalid: {}",
-                            defect.message()
-                        )),
+                        about(&format!("Set-Cookie {}", defect.message())),
                     ));
                 }
             }
@@ -415,6 +415,11 @@ mod tests {
         ] {
             let v = check_set_cookie(&format!("SID=1; Path={path}"))
                 .unwrap_or_else(|| panic!("{path} reports"));
+            assert!(
+                !v.message.contains("invalid"),
+                "a profile over a derived value is not invalid: {}",
+                v.message
+            );
             assert_eq!(v.rule, "cookie_path_valid");
             assert_eq!(v.violation, violation);
             assert_eq!(v.severity, severity);
