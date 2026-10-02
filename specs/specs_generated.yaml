@@ -8647,13 +8647,13 @@ sources:
     snippet: if the origin server sends the same validator for a representation with a gzip content coding applied as it does for a representation with no content coding, then that validator is weak.
     cited_by:
     - file: lint-http-rules/src/violations/etag.rs
-      line: 162
+      line: 163
   - label: etag (2)
     section: § 8.8.3.3
     snippet: Content codings are a property of the representation data, so a strong entity tag for a content-encoded representation has to be distinct from the entity tag of an unencoded representation to prevent potential conflicts during cache updates and range requests.
     cited_by:
     - file: lint-http-rules/src/violations/etag.rs
-      line: 163
+      line: 164
   - label: etag_or_last_modified_present
     section: § 3.2
     snippet: This "selected representation" provides the data and metadata for evaluating conditional requests (Section 13)
@@ -10391,7 +10391,7 @@ sources:
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
       line: 191
     - file: lint-http-rules/src/violations/etag.rs
-      line: 100
+      line: 101
   - label: opaque-tag
     section: § 8.8.3
     snippet: opaque-tag = DQUOTE *etagc DQUOTE
@@ -11069,7 +11069,7 @@ sources:
     - file: lint-http-rules/src/rules/etag_syntax.rs
       line: 157
     - file: lint-http-rules/src/violations/etag.rs
-      line: 124
+      line: 125
   - label: entity-tag grammar
     section: § 8.8.3
     snippet: entity-tag = [ weak ] opaque-tag weak = %s"W/" opaque-tag = DQUOTE *etagc DQUOTE

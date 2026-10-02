@@ -90,12 +90,13 @@ defects! {
     /// A character `etagc` does not admit.
     ///
     /// One entry over the whole class, and the reason is the class: `%x21 /
-    /// %x23-7E / obs-text` is one line refusing the DQUOTE, the controls and
-    /// DEL together, and an operator who wants the tag re-quoted wants it
-    /// re-quoted whichever of them arrived. The DQUOTE is the reachable one —
-    /// a control octet cannot enter a `HeaderValue` — and it is also the
-    /// interesting one, because a tag holding a DQUOTE closed somewhere its
-    /// sender did not mean it to.
+    /// %x23-7E / obs-text` is one line refusing the DQUOTE, SP, the controls
+    /// and DEL together, and an operator who wants the tag re-quoted wants it
+    /// re-quoted whichever of them arrived. Three of them reach it: the
+    /// DQUOTE, SP and HTAB, which a `HeaderValue` admits (`"a b"`, `"a<HTAB>b"`);
+    /// the other controls and DEL are refused before any rule reads the value.
+    /// The DQUOTE is the interesting one, because a tag holding a DQUOTE closed
+    /// somewhere its sender did not mean it to.
     ///
     // cite(RFC 9110 § 8.8.3): "etagc      = %x21 / %x23-7E / obs-text ; VCHAR except double quotes, plus obs-text"
     ETAG_CHARACTER_FORBIDDEN = {

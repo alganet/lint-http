@@ -373,6 +373,10 @@ mod tests {
     #[case("w/\"abc\"", Err(EntityTagDefect::WeakIndicatorInvalid))]
     #[case("W\"abc\"", Err(EntityTagDefect::DelimiterMissing))]
     #[case("\"\"", Ok(()))]
+    // Neither is `etagc`, and both enter a `HeaderValue`, so both reach the
+    // entry the class maps to.
+    #[case("\"a b\"", Err(EntityTagDefect::BadCharacter(' ')))]
+    #[case("\"a\tb\"", Err(EntityTagDefect::BadCharacter('\t')))]
     #[case("\"", Err(EntityTagDefect::DelimiterMissing))]
     fn an_opaque_tag_is_not_a_quoted_string(
         #[case] value: &str,
