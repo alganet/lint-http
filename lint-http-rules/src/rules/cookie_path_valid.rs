@@ -401,9 +401,14 @@ mod tests {
                 "cookie_path_percent_encoding_invalid",
                 crate::lint::Severity::Info,
             ),
-            // Read after the character walk, so it hides no grammar defect.
+            // Neither profile hides a grammar defect after it.
             (
                 "/a%zz/caf\u{e9}",
+                "cookie_path_non_ascii_character_forbidden",
+                crate::lint::Severity::Warn,
+            ),
+            (
+                "/a b/caf\u{e9}",
                 "cookie_path_non_ascii_character_forbidden",
                 crate::lint::Severity::Warn,
             ),
