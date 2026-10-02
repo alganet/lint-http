@@ -279,9 +279,14 @@ max_timeout_seconds = 3600
          2013, and its `\"timeout\" \"=\" delta-seconds` is quoted here as the only published \
          reading of a value servers send anyway — not as a requirement. What that costs is worth \
          being explicit about: a `timeout` whose value is a well-formed `token` or `quoted-string` \
-         satisfies RFC 2068's `keepalive-param` no matter what it holds, so `timeout=\"60\"` and \
-         `timeout=+30` are reported against the draft's grammar alone. The draft would also have \
-         made the `=` optional (`keep-alive-extension = token [ \"=\" ( token / quoted-string ) ]`); \
+         satisfies RFC 2068's `keepalive-param` no matter what it holds. A quoted `timeout` is read \
+         with its quotes off, as HSTS's `max-age` and Alt-Svc's `ma` are, so `timeout=\"60\"` is \
+         sixty seconds: the draft's `keep-alive-extension = token [ \"=\" ( token / quoted-string ) ]` \
+         derives it, and its prose calls the value *\"a single integer in seconds\"*. What is left \
+         must be that integer, so `timeout=+30` is reported, against the draft's `timeout` \
+         alternative and its prose, although its extension alternative would derive the same \
+         spelling as a token. The draft would also have \
+         made the `=` optional (the same `keep-alive-extension`); \
          RFC 2068 writes it into the production, and the document in force is what decides, so \
          `Keep-Alive: max` is reported and the finding says which reading it comes from.\
          \n\n\
@@ -396,8 +401,8 @@ max_timeout_seconds = 3600
                 snippet: "HTTP/1.1 200 OK\nConnection: keep-alive\nKeep-Alive: timeout=+30",
             },
             Example {
-                compliance: Compliance::NonCompliant,
-                label: Some("(a quoted timeout is a keepalive-param and not a delta-seconds)"),
+                compliance: Compliance::Compliant,
+                label: Some("(a quoted timeout, read with its quotes off)"),
                 snippet: "HTTP/1.1 200 OK\nConnection: keep-alive\nKeep-Alive: timeout=\"60\"",
             },
             Example {
@@ -637,22 +642,26 @@ fn validate_keepalive_param(member: &str, max_timeout_seconds: u64) -> Result<()
         ));
     }
 
-    validate_param_value(value)?;
+    let value = validate_param_value(value)?;
 
     // The parameter is the whole subject of this rule and no document in force
     // names it. The comparison folds case because the only grammar that writes
     // the name writes it as an ABNF string literal, which RFC 5234 §2.3 makes
-    // case-insensitive.
+    // case-insensitive. What is compared is the value with its quotes off: the
+    // draft's `keep-alive-extension` derives `timeout="5"` and its prose calls
+    // the value an integer, so the quotes are the `quoted-string`'s and the
+    // integer is what they hold, as HSTS's `max-age` and Alt-Svc's `ma` read.
     // cite(draft-thomson-hybi-http-timeout-03 § 2): "keep-alive-info      =   "timeout" "=" delta-seconds"
     // cite(RFC 2068 § 19.7.1.1): "HTTP/1.1 does not define any parameters."
     if name.eq_ignore_ascii_case("timeout") {
-        validate_timeout(value, max_timeout_seconds)?;
+        validate_timeout(&value, max_timeout_seconds)?;
     }
 
     Ok(())
 }
 
-/// Validate the right-hand half of a `keepalive-param`.
+/// Validate the right-hand half of a `keepalive-param`, and hand back what it
+/// stands for: a `token` as written, a `quoted-string` unescaped.
 ///
 /// The alternation is decided by the first octet, because only one branch of it
 /// can begin with a DQUOTE: `token` excludes that character as a `tspecials`.
@@ -686,9 +695,9 @@ fn validate_keepalive_param(member: &str, max_timeout_seconds: u64) -> Result<()
 // cite(RFC 2068 § 2.2): "token          = 1*<any CHAR except CTLs or tspecials>"
 // cite(RFC 2068 § 2.2): "quoted-string  = ( <"> *(qdtext) <"> )"
 // cite(RFC 2068 § 2.2): "The backslash character ("\") may be used as a single-character quoting mechanism only within quoted-string and comment constructs."
-fn validate_param_value(value: &str) -> Result<(), Defect> {
+fn validate_param_value(value: &str) -> Result<std::borrow::Cow<'_, str>, Defect> {
     match token_or_quoted_string(value) {
-        Ok(_) => Ok(()),
+        Ok(word) => Ok(word),
         // Neither alternative derives the empty string -- `token` is `1*<...>`
         // and a `quoted-string` is at least its two DQUOTEs -- so a member
         // ending on its `=` has a value the grammar cannot generate. No
@@ -786,6 +795,10 @@ mod tests {
     #[case("=5", "keep_alive_parameter_name_missing")]
     #[case("timeout=5x", "delta_seconds_character_forbidden")]
     #[case("timeout=99999999", "keep_alive_timeout_invalid")]
+    // A quoted timeout is read with its quotes off, so what they hold is what
+    // the draft's integer and the configured bound are asked of.
+    #[case("timeout=\"+5\"", "delta_seconds_character_forbidden")]
+    #[case("timeout=\"99999999\"", "keep_alive_timeout_invalid")]
     fn the_value_half_borrows_and_the_rest_does_not(#[case] value: &str, #[case] id: &str) {
         let tx = crate::test_helpers::make_test_transaction_with_headers(&[
             ("connection", "keep-alive"),
@@ -948,9 +961,10 @@ mod tests {
     #[case("note=a b", true)]
     #[case("note=\"unterminated", true)]
     #[case("note=(x)", true)]
-    // `delta-seconds` is 1*DIGIT, which a leading sign and a quoted value fail.
+    // `delta-seconds` is 1*DIGIT, which a leading sign fails. A quoted value is
+    // read with its quotes off, so `"60"` is sixty seconds.
     #[case("timeout=+30", true)]
-    #[case("timeout=\"60\"", true)]
+    #[case("timeout=\"60\"", false)]
     #[case("timeout=30.5", true)]
     #[case("timeout=bad", true)]
     // Zero is a delta-seconds and no sentence forbids it.
@@ -1090,6 +1104,14 @@ mod tests {
             HeaderValue::from_static("timeout=30, note=\"a"),
         );
         headers.append("keep-alive", HeaderValue::from_static(" b\""));
+        assert!(check(&tx, 3600).is_none(), "{:?}", check(&tx, 3600));
+    }
+
+    /// The draft's `keep-alive-extension` derives `timeout="60"` and its prose
+    /// calls the value an integer: the quotes are the `quoted-string`'s.
+    #[test]
+    fn a_quoted_timeout_is_read_with_its_quotes_off() {
+        let tx = response_with(Some("timeout=\"60\", max=100"));
         assert!(check(&tx, 3600).is_none(), "{:?}", check(&tx, 3600));
     }
 
