@@ -5285,7 +5285,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 772
     - file: lint-http-rules/src/rules/bearer_token_syntax.rs
-      line: 124
+      line: 123
 - label: RFC 6797
   url: https://www.rfc-editor.org/rfc/rfc6797.html
   fragments:
@@ -6223,7 +6223,7 @@ sources:
     snippet: The value is computed based on user-id and password as defined below.
     cited_by:
     - file: lint-http-rules/src/rules/basic_auth_base64_valid.rs
-      line: 134
+      line: 132
   - label: lint-http-rules/src/helpers/auth.rs
     section: § 2
     snippet: For credentials, the "token68" syntax defined in Section 2.1 of [RFC7235] is used.
@@ -7971,7 +7971,7 @@ sources:
     - file: lint-http-rules/src/rules/authorization_credentials_valid.rs
       line: 280
     - file: lint-http-rules/src/violations/credentials.rs
-      line: 84
+      line: 90
   - label: cache_coherence
     section: § 15.3.1
     snippet: The content sent in a 200 response depends on the request method.
@@ -9533,9 +9533,9 @@ sources:
     - file: lint-http-rules/src/rules/auth_scheme_registered.rs
       line: 190
     - file: lint-http-rules/src/rules/basic_auth_base64_valid.rs
-      line: 116
+      line: 115
     - file: lint-http-rules/src/rules/bearer_token_syntax.rs
-      line: 118
+      line: 117
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
       line: 174
     - file: lint-http-rules/src/rules/digest_challenge_valid.rs
@@ -9639,7 +9639,7 @@ sources:
     - file: lint-http-rules/src/violations/credentials.rs
       line: 68
     - file: lint-http-rules/src/violations/credentials.rs
-      line: 101
+      line: 107
   - label: lint-http-rules/src/helpers/auth.rs (8)
     section: § 11.5
     snippet: For historical reasons, a sender MUST only generate the quoted-string syntax.

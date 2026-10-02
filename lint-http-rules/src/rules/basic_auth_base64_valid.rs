@@ -9,22 +9,21 @@ use crate::violations::basic_credentials::{
     basic_credentials_defect, BASIC_CREDENTIALS_CONTROL_CHARACTER_FORBIDDEN,
     BASIC_CREDENTIALS_SEPARATOR_MISSING, RFC_7617_2,
 };
-use crate::violations::credentials::{CREDENTIALS_MISSING, RFC_9110_11_6_2};
+use crate::violations::credentials::RFC_9110_11_6_2;
 use crate::violations::ViolationDef;
 
 pub struct BasicAuthBase64Valid;
 
 /// The defects this rule reports. Two are RFC 7617's own — the separator and
-/// the control characters it forbids — and two are not this scheme's at all: a
-/// `Basic` with nothing after it is the framework's `credentials_missing`,
-/// which `authorization_credentials_valid` reports about the same request,
-/// and a value that does not decode is `base64_malformed`, which the WebSocket
-/// handshake's key will report under the same name. Naming either of them after
-/// this scheme would give an operator one id per field for one mistake.
+/// the control characters it forbids — and one is not this scheme's at all: a
+/// value that does not decode is `base64_malformed`, which the WebSocket
+/// handshake's key reports under the same name. Naming it after this scheme
+/// would give an operator one id per field for one mistake. A `Basic` with
+/// nothing after it is the framework's `credentials_missing`, which
+/// `authorization_credentials_valid` reports, and not this rule's.
 static DECLARED: &[&ViolationDef] = &[
     &BASIC_CREDENTIALS_SEPARATOR_MISSING,
     &BASIC_CREDENTIALS_CONTROL_CHARACTER_FORBIDDEN,
-    &CREDENTIALS_MISSING,
     &BASE64_MALFORMED,
 ];
 
@@ -117,15 +116,14 @@ impl Rule for BasicAuthBase64Valid {
                 let (scheme, tail) = crate::helpers::auth::split_scheme_and_tail(s);
                 if scheme.eq_ignore_ascii_case("Basic") {
                     let creds = tail.unwrap_or("");
+                    // **A bare `Basic` is the field's finding, and the
+                    // framework rule reports it.** `credentials_missing` is
+                    // § 11.6.2's -- the value "consists of credentials" -- and
+                    // `authorization_credentials_valid` says it of every
+                    // scheme; this said it again under the same id, so one
+                    // missing credential was two findings.
                     if creds.is_empty() {
-                        // The framework's defect rather than this
-                        // scheme's: a scheme with nothing after it is
-                        // what `credentials` says must not happen,
-                        // whichever scheme was named.
-                        return Some(ctx.report_with(
-                            &CREDENTIALS_MISSING,
-                            format!("Basic {shown} missing credentials"),
-                        ));
+                        continue;
                     }
                     // The rule's own claim: the credential the client sends encodes a
                     // user-id and password. How that value is built and checked — the
@@ -161,14 +159,12 @@ mod tests {
     use hyper::header::HeaderValue;
     use rstest::rstest;
 
-    /// Four names where the rule had one, and two of them are not this
-    /// scheme's: a `Basic` with nothing after it is the framework's defect,
-    /// reported under the id `authorization_credentials_valid` reports about
-    /// the same request, and a value that does not decode is the encoding's.
-    /// The control octet defaults a level above the rest — RFC 7617 forbids it
-    /// in either half in so many words.
+    /// Three names where the rule had one, and one of them is not this
+    /// scheme's: a value that does not decode is the encoding's. The control
+    /// octet defaults a level above the rest — RFC 7617 forbids it in either
+    /// half in so many words. A `Basic` with nothing after it is the
+    /// framework's `credentials_missing`, and this rule draws nothing on it.
     #[rstest]
-    #[case("Basic", "credentials_missing", crate::lint::Severity::Warn)]
     #[case("Basic not-base64", "base64_malformed", crate::lint::Severity::Error)]
     #[case(
         "Basic YWJj",
@@ -308,36 +304,6 @@ mod tests {
         assert!(v.is_some());
     }
 
-    #[test]
-    fn missing_credentials_reports_violation() {
-        let mut tx1 = crate::test_helpers::make_test_transaction();
-        tx1.request
-            .headers
-            .append("authorization", HeaderValue::from_static("Basic"));
-        let rule = BasicAuthBase64Valid;
-        let v1 = crate::test_helpers::run_rule(
-            &rule,
-            &tx1,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        assert!(v1.is_some());
-        assert!(v1.unwrap().message.contains("missing credentials"));
-
-        let mut tx2 = crate::test_helpers::make_test_transaction();
-        tx2.request
-            .headers
-            .append("authorization", HeaderValue::from_static("Basic "));
-        let v2 = crate::test_helpers::run_rule(
-            &rule,
-            &tx2,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        assert!(v2.is_some());
-        assert!(v2.unwrap().message.contains("missing credentials"));
-    }
-
     /// An octet outside visible US-ASCII is an octet the Base64 alphabet does
     /// not hold, which is what the credential is measured against — not a
     /// verdict about the field's encoding, which is what the reader this
@@ -406,5 +372,22 @@ mod tests {
         crate::test_helpers::enable_rule(&mut cfg, "basic_auth_base64_valid");
         crate::rules::validate_rules(&cfg)?;
         Ok(())
+    }
+
+    /// A bare `Basic` is the field's `credentials_missing`, which
+    /// `authorization_credentials_valid` reports for every scheme; this rule
+    /// reported it a second time under the same id.
+    #[test]
+    fn a_bare_scheme_is_the_frameworks_finding() {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("authorization", "Basic")]);
+        assert!(crate::test_helpers::run_rule(
+            &BasicAuthBase64Valid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["basic_auth_base64_valid"]),
+        )
+        .is_none());
     }
 }

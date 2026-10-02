@@ -3920,6 +3920,13 @@ enabled = "true"
     /// existing shared id's costs one here and buys the seam nothing it did
     /// not already have.
     ///
+    /// **122 after it, and the one that left is `credentials_missing`.** It is
+    /// RFC 9110 § 11.6.2's -- the field's value consists of credentials -- and
+    /// the framework rule reports a bare scheme for every scheme; the `Basic`
+    /// and `Bearer` readers mapped their empty token to it as well, so one bare
+    /// scheme was two findings. They read only what follows the scheme now, and
+    /// the id has one declarer.
+    ///
     /// **123, and both are `token68`'s, which the framework reads on both
     /// sides.** § 11.2 writes `token68` for every scheme, and the three rules
     /// reading `challenge` and `credentials` asked only whether a word after
@@ -3992,7 +3999,7 @@ enabled = "true"
     #[test]
     fn no_violation_is_emitted_by_two_rules() {
         /// Read from what the assertion prints, never incremented.
-        const CEILING: usize = 123;
+        const CEILING: usize = 122;
 
         let mut declarers: std::collections::BTreeMap<&str, Vec<&str>> =
             std::collections::BTreeMap::new();

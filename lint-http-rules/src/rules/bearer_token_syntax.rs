@@ -5,7 +5,7 @@
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::auth_scheme::RFC_9110_11_2;
-use crate::violations::credentials::{CREDENTIALS_MISSING, RFC_9110_11_6_2};
+use crate::violations::credentials::RFC_9110_11_6_2;
 use crate::violations::token68::{
     bearer_token_defect, TOKEN68_BODY_EMPTY, TOKEN68_CHARACTER_FORBIDDEN,
     TOKEN68_PADDING_MALFORMED, TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN,
@@ -19,14 +19,13 @@ pub struct BearerTokenSyntax;
 /// again with the same alphabet — so the four grammar defects are the
 /// production's, and a `WWW-Authenticate` challenge carrying a bare word
 /// reports the first of them under the same id. A `Bearer` with nothing after
-/// it is the framework's `credentials_missing`, which is what two other rules
-/// say about the same request.
+/// it is the framework's `credentials_missing`, which
+/// `authorization_credentials_valid` reports, and not this rule's.
 static DECLARED: &[&ViolationDef] = &[
     &TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN,
     &TOKEN68_CHARACTER_FORBIDDEN,
     &TOKEN68_BODY_EMPTY,
     &TOKEN68_PADDING_MALFORMED,
-    &CREDENTIALS_MISSING,
 ];
 
 /// The specification references this rule declares, each named so a finding
@@ -123,14 +122,14 @@ impl Rule for BearerTokenSyntax {
                     // enforce; the b64token grammar itself is owned by helpers::auth (§2.1).
                     // cite(RFC 6750 § 2.1): "credentials = "Bearer" 1*SP b64token"
                     let creds = tail.unwrap_or("");
+                    // **A bare `Bearer` is the field's finding, and the
+                    // framework rule reports it.** `credentials_missing` is
+                    // § 11.6.2's -- the value "consists of credentials" -- and
+                    // `authorization_credentials_valid` says it of every
+                    // scheme; this said it again under the same id, so one
+                    // missing token was two findings.
                     if creds.is_empty() {
-                        // The framework's defect and not this scheme's: what
-                        // must follow a scheme is `credentials`' sentence,
-                        // whichever scheme was named.
-                        return Some(ctx.report_with(
-                            &CREDENTIALS_MISSING,
-                            format!("{shown}: Bearer missing token"),
-                        ));
+                        continue;
                     }
 
                     if let Err(defect) = crate::helpers::auth::validate_bearer_token(creds) {
@@ -156,13 +155,11 @@ mod tests {
     use super::*;
     use rstest::rstest;
 
-    /// Five names where the rule had one, and none of them is `Bearer`'s: the
-    /// token is `token68` under another spelling, and a scheme with nothing
-    /// after it is the framework's defect. The whitespace row defaults a level
-    /// above the rest — a space inside credentials is the value having been
-    /// split or joined by something on the way, not a sender's choice.
+    /// Four names where the rule had one, and none of them is `Bearer`'s: the
+    /// token is `token68` under another spelling. The whitespace row defaults
+    /// a level above the rest — a space inside credentials is the value having
+    /// been split or joined by something on the way, not a sender's choice.
     #[rstest]
-    #[case("Bearer", "credentials_missing", crate::lint::Severity::Warn)]
     #[case(
         "Bearer a b",
         "token68_whitespace_or_control_forbidden",
@@ -216,7 +213,7 @@ mod tests {
     #[case("proxy-authorization", "Proxy-Authorization")]
     fn the_token_is_read_in_both_fields_that_carry_it(#[case] key: &str, #[case] shown: &str) {
         let mut tx = crate::test_helpers::make_test_transaction();
-        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[(key, "Bearer")]);
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[(key, "Bearer a@b")]);
         let v = crate::test_helpers::run_rule(
             &BearerTokenSyntax,
             &tx,
@@ -224,7 +221,7 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&["bearer_token_syntax"]),
         )
         .unwrap_or_else(|| panic!("nothing reported for {key}"));
-        assert_eq!(v.violation, "credentials_missing");
+        assert_eq!(v.violation, "token68_character_forbidden");
         assert!(
             v.message.contains(shown),
             "a finding about {key} says {:?}, which does not name the field it read",
@@ -237,7 +234,7 @@ mod tests {
     #[case(Some("Bearer abc.def~+/_"), false)]
     #[case(Some("Bearer abc=="), false)]
     #[case(Some("Bearer a b"), true)]
-    #[case(Some("Bearer"), true)]
+    #[case(Some("Bearer"), false)]
     #[case(Some("Bearer \"quoted\""), true)]
     #[case(Some("Bearer a@b"), true)]
     #[case(None, false)]
@@ -399,5 +396,32 @@ mod tests {
     fn needs_no_response() {
         let rule = BearerTokenSyntax;
         assert!(!rule.needs_response());
+    }
+
+    /// A bare `Bearer` is the field's `credentials_missing`, which
+    /// `authorization_credentials_valid` reports for every scheme; this rule
+    /// reported it a second time under the same id. The next field line is
+    /// still read.
+    #[test]
+    fn a_bare_scheme_is_the_frameworks_finding() {
+        let judge = |pairs: &[(&str, &str)]| {
+            let mut tx = crate::test_helpers::make_test_transaction();
+            tx.request.headers = crate::test_helpers::make_headers_from_pairs(pairs);
+            crate::test_helpers::run_rule(
+                &BearerTokenSyntax,
+                &tx,
+                &crate::transaction_history::TransactionHistory::empty(),
+                &crate::test_helpers::make_test_config_with_enabled_rules(&["bearer_token_syntax"]),
+            )
+        };
+        assert!(judge(&[("authorization", "Bearer")]).is_none());
+        assert_eq!(
+            judge(&[
+                ("authorization", "Bearer"),
+                ("proxy-authorization", "Bearer a@b")
+            ])
+            .map(|v| v.violation),
+            Some("token68_character_forbidden".into())
+        );
     }
 }

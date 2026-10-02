@@ -76,10 +76,16 @@ defects! {
     }
 
     /// A scheme with nothing after it. § 11.4's grammar makes the second half
-    /// optional, so this defect is *not* the framework's — it is every
-    /// concrete scheme's. `Basic` (RFC 7617), `Bearer` (RFC 6750) and `Digest`
-    /// (RFC 7616) each mandate credentials, and the field's own definition says
-    /// its value consists of them, which is the sentence carried here.
+    /// optional, so this defect is *not* the grammar's — it is every concrete
+    /// scheme's. `Basic` (RFC 7617), `Bearer` (RFC 6750) and `Digest` (RFC
+    /// 7616) each mandate credentials, and the field's own definition says its
+    /// value consists of them, which is the sentence carried here.
+    ///
+    /// **One rule reports it**, `authorization_credentials_valid`, for every
+    /// scheme. The `Basic` and `Bearer` readers mapped their empty token to
+    /// this id as well and reported it a second time about the same request;
+    /// they read only what follows the scheme now. A bare `Digest` draws this
+    /// and RFC 7616 § 3.4's missing parameters, one finding per document.
     ///
     // cite(RFC 9110 § 11.6.2): "Its value consists of credentials containing the authentication information of the user agent for the realm of the resource being requested"
     CREDENTIALS_MISSING = {
