@@ -21,7 +21,9 @@ use crate::violations::quoted_string::{
     QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN, QUOTED_STRING_DELIMITER_MISSING,
     QUOTED_STRING_QUOTE_ESCAPE_MISSING, RFC_9110_5_6_4,
 };
-use crate::violations::token68::TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN;
+use crate::violations::token68::{
+    TOKEN68_CHARACTER_FORBIDDEN, TOKEN68_PADDING_MALFORMED, TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN,
+};
 use crate::violations::ViolationDef;
 
 /// The response-side twin of `www_authenticate_challenge_syntax`, over the
@@ -53,7 +55,7 @@ use crate::violations::ViolationDef;
 /// would be to any other.
 pub struct ProxyAuthenticateChallengeSyntax;
 
-/// The same thirteen `www_authenticate_challenge_syntax` declares, because they
+/// The same ones `www_authenticate_challenge_syntax` declares, because they
 /// are the production's rather than the field's. A defect list that differed
 /// between the two fields would be claiming the grammar does.
 static DECLARED: &[&ViolationDef] = &[
@@ -61,6 +63,8 @@ static DECLARED: &[&ViolationDef] = &[
     &CHALLENGE_SCHEME_MISSING,
     &AUTH_SCHEME_CHARACTER_FORBIDDEN,
     &TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN,
+    &TOKEN68_CHARACTER_FORBIDDEN,
+    &TOKEN68_PADDING_MALFORMED,
     &CHALLENGE_TOKEN68_INVALID,
     &AUTH_PARAM_NAME_EMPTY,
     &AUTH_PARAM_EQUALS_MISSING,

@@ -401,6 +401,20 @@ pub enum AuthDefect<'a> {
     /// ALPHA / DIGIT / "-" / "." / "_" / "~" / "+" / "/" and its padding, and a
     /// control octet is in none of it.
     Token68ControlCharacter,
+    /// A word after the scheme, with no `=` in it, holding an octet outside
+    /// `token68`'s alphabet: `Negotiate ab@cd`. With no `=` it is no
+    /// `auth-param` either, so neither alternative derives it. Carries the
+    /// word and the first such octet.
+    Token68Character {
+        /// The word after the scheme, as written.
+        word: &'a str,
+        /// The first octet the alphabet does not admit.
+        character: char,
+    },
+    /// A word after the scheme made of `token68`'s octets with something
+    /// other than `=` after its first `=`: `abc/def=xyz`. Its first part is
+    /// no `token`, so it is no `auth-param` either. Carries the word.
+    Token68PaddingMalformed(&'a str),
     /// A single bare word after the scheme that is a `token68` by the grammar
     /// and a value-less `auth-param` by eye. Carries the word.
     SuspiciousSingleToken(&'a str),
@@ -525,6 +539,15 @@ impl AuthDefect<'_> {
             Self::Token68ControlCharacter => {
                 format!("{field} token68 contains control characters")
             }
+            Self::Token68Character { word, character } => format!(
+                "{field} writes '{}' after its scheme, which holds {}: `token68`'s alphabet is letters, digits and `-._~+/`, and with no '=' the word is no auth-param either",
+                crate::helpers::shown::shown_in_finding(word),
+                crate::helpers::shown::describe_char(character)
+            ),
+            Self::Token68PaddingMalformed(word) => format!(
+                "{field} writes '{}' after its scheme, which is no token68 -- only '=' may follow the first '=' -- and no auth-param, since what comes before the '=' is no token",
+                crate::helpers::shown::shown_in_finding(word)
+            ),
             Self::SuspiciousSingleToken(word) => format!(
                 "{field} challenge carries the single word '{word}' after its scheme, and the grammar refuses nothing about it: `token68` derives that word, and so does an `auth-param` whose value was left off, so the value cannot say which of the two was written"
             ),
@@ -594,14 +617,17 @@ impl AuthDefect<'_> {
 // cite(RFC 9110 § 11.2): "token68    = 1*( ALPHA / DIGIT / "-" / "." / "_" / "~" / "+" / "/" ) *"=""
 fn token68_padding(value: &str) -> Option<usize> {
     let body = value.trim_end_matches('=');
-    if body.is_empty()
-        || !body
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_' | '~' | '+' | '/'))
-    {
+    if body.is_empty() || !body.chars().all(is_token68_char) {
         return None;
     }
     Some(value.len() - body.len())
+}
+
+/// Whether `c` is one of the octets `token68`'s body is made of: letters,
+/// digits and six marks, the padding aside.
+// cite(RFC 9110 § 11.2): "token68    = 1*( ALPHA / DIGIT / "-" / "." / "_" / "~" / "+" / "/" ) *"=""
+fn is_token68_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_' | '~' | '+' | '/')
 }
 
 /// Every way one assembled `WWW-Authenticate` challenge fails § 11.3, as
@@ -731,6 +757,25 @@ pub fn validate_scheme_tail(
             return out;
         }
 
+        // **A `Basic` or `Bearer` credential is its own document's `token68`,
+        // and that document's reader answers for it.** RFC 7617 § 2 writes
+        // `Basic`'s credentials as the `token68` of a base64 `user-pass`, and
+        // RFC 6750 § 2.1 writes `Bearer`'s as `b64token`, the same alphabet;
+        // neither has an `#auth-param` alternative, so this reading's choice
+        // between the two is not a question for them, and every octet it
+        // would refuse is refused again, under the scheme's own reading, by
+        // the rule that reads that document. Read here as well, a tab in a
+        // `Bearer` credential was one octet drawing one entry twice. The
+        // challenge side stays read: a `Basic` or `Bearer` challenge is
+        // `#auth-param`, and nothing else reads it.
+        // cite(RFC 7617 § 2): "For credentials, the "token68" syntax defined in Section 2.1 of [RFC7235] is used."
+        // cite(RFC 6750 § 2.1): "credentials = "Bearer" 1*SP b64token"
+        if side == Side::Credentials
+            && (scheme.eq_ignore_ascii_case("basic") || scheme.eq_ignore_ascii_case("bearer"))
+        {
+            return out;
+        }
+
         // `token68` closes with `*"="`, and the routing below reads an `=`
         // anywhere in the rest as the mark of an `auth-param`. That sends a
         // padded credential to the parameter parser, which finds the second
@@ -753,9 +798,21 @@ pub fn validate_scheme_tail(
             return out;
         }
 
+        // **A word is a `token68` only if `token68`'s alphabet derives it.**
+        // With no `=` there is no `auth-param` to read, so a word holding an
+        // octet outside the alphabet is neither alternative. This branch asked
+        // about control octets and then, on the challenge side only, whether
+        // the word looked like a forgotten parameter -- so `Negotiate ab@cd`
+        // was told the grammar refused nothing about it, and the same word in
+        // an `Authorization` drew nothing at all.
         if !rest.contains('=') {
             if has_control(rest) {
                 out.push(AuthDefect::Token68ControlCharacter);
+            } else if let Some(character) = rest.chars().find(|&c| !is_token68_char(c)) {
+                out.push(AuthDefect::Token68Character {
+                    word: rest,
+                    character,
+                });
             } else if side == Side::Challenge
                 && !rest
                     .chars()
@@ -771,11 +828,25 @@ pub fn validate_scheme_tail(
         let after_eq = trim_ows(rest.split_once('=').map(|x| x.1).unwrap_or(""));
         let first_invalid = crate::helpers::token::find_invalid_token_char(first_part).is_some();
         if !rest.contains(',') {
+            // A first part no `token` derives, before an unquoted value, is
+            // read as a `token68`, and this branch passed every such word as
+            // one. **The alphabet decides which of the two the sender was
+            // writing.** `abc/def=` is a `token68` closed by its padding and
+            // conforms. `abc/def=xyz` is all `token68`'s octets with something
+            // after the first `=`, which the padding forbids: that is the
+            // `token68` reading's defect, since `abc/def` is no `token` either.
+            // `re@lm=foo` holds an octet neither alphabet admits before an `=`
+            // and a value, which is an `auth-param` whose name `token`
+            // refuses, and the walk below names it.
+            // cite(RFC 9110 § 11.2): "token68        = 1*( ALPHA / DIGIT / "-" / "." / "_" / "~" / "+" / "/" ) *"=""
             if first_invalid && !after_eq.starts_with('"') {
-                if has_control(rest) {
-                    out.push(AuthDefect::Token68ControlCharacter);
+                if token68_padding(rest).is_some() {
+                    return out;
                 }
-                return out;
+                if rest.chars().all(|c| c == '=' || is_token68_char(c)) {
+                    out.push(AuthDefect::Token68PaddingMalformed(rest));
+                    return out;
+                }
             }
 
             if rest.ends_with('=') && after_eq.is_empty() {
@@ -2242,10 +2313,23 @@ mod tests {
         );
     }
 
+    /// A word holding an octet neither alphabet admits, before an `=` and a
+    /// value, is an `auth-param` whose name `token` refuses. This test used to
+    /// assert `NewSch bad@=abc` conformed, as a `token68`, which `@` is not.
     #[test]
-    fn first_part_invalid_and_after_eq_no_quotes_permitted_as_token68() {
-        let r = one(validate_challenge_syntax("NewSch bad@=abc"));
-        assert!(r.is_ok());
+    fn first_part_invalid_before_an_unquoted_value_is_read_for_what_it_is() {
+        assert_eq!(
+            one(validate_challenge_syntax("NewSch bad@=abc")),
+            Err(AuthDefect::ParameterNameCharacter {
+                name: "bad@",
+                character: '@'
+            })
+        );
+        assert_eq!(
+            one(validate_challenge_syntax("NewSch abc/def=xyz")),
+            Err(AuthDefect::Token68PaddingMalformed("abc/def=xyz"))
+        );
+        assert_eq!(one(validate_challenge_syntax("NewSch abc/def=")), Ok(()));
     }
 
     // Tests for validate_bearer_token helper
@@ -2471,7 +2555,15 @@ mod tests {
                 character: '@'
             })
         );
-        assert_eq!(one(validate_challenge_syntax("Basic re@alm=xy")), Ok(()));
+        // Alone after the scheme, the same member was read as a `token68` and
+        // passed; `@` is in neither alphabet.
+        assert_eq!(
+            one(validate_challenge_syntax("Basic re@alm=xy")),
+            Err(AuthDefect::ParameterNameCharacter {
+                name: "re@alm",
+                character: '@'
+            })
+        );
     }
 
     #[test]

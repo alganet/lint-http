@@ -3920,6 +3920,17 @@ enabled = "true"
     /// existing shared id's costs one here and buys the seam nothing it did
     /// not already have.
     ///
+    /// **123, and both are `token68`'s, which the framework reads on both
+    /// sides.** § 11.2 writes `token68` for every scheme, and the three rules
+    /// reading `challenge` and `credentials` asked only whether a word after
+    /// the scheme held a control octet; `bearer_token_syntax` read RFC 6750's
+    /// `b64token`, the same alphabet, for one scheme. Asking the alphabet of
+    /// every word made `token68_character_forbidden` and
+    /// `token68_padding_malformed` the framework's too, beside the
+    /// whitespace entry those three already shared with the `Bearer` reader.
+    /// The two never reach one value: the credentials side leaves a `Basic`
+    /// or `Bearer` credential to its own document's reader.
+    ///
     /// **121 is the third of that paragraph's readings.**
     /// `ext_value_utf8_invalid` is § 3.2.1's same sentence read of the octets
     /// rather than the name: a value naming `UTF-8` whose escapes decode to no
@@ -3981,7 +3992,7 @@ enabled = "true"
     #[test]
     fn no_violation_is_emitted_by_two_rules() {
         /// Read from what the assertion prints, never incremented.
-        const CEILING: usize = 121;
+        const CEILING: usize = 123;
 
         let mut declarers: std::collections::BTreeMap<&str, Vec<&str>> =
             std::collections::BTreeMap::new();

@@ -1147,7 +1147,6 @@ const WITHOUT_EXAMPLE: &[&str] = &[
     "structured_field_empty",
     "structured_field_malformed",
     "token68_body_empty",
-    "token68_padding_malformed",
     "transfer_coding_parameter_missing",
     "upgrade_101_empty",
     "upgrade_101_invalid",

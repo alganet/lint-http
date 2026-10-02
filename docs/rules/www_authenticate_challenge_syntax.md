@@ -14,7 +14,7 @@ This rule validates that each challenge:
 
 - Begins with a valid `auth-scheme` token (no illegal characters).
 - If parameters are present, each parameter is of the form `token=token` or `token="quoted-string"` and quoted-strings are well-formed.
-- Token68 values are accepted as a single token-like remainder (no control characters).
+- A `token68` value is one word of its alphabet -- letters, digits and `-._~+/` -- closed by any `=` padding; a word holding anything else, or something after its padding, is reported.
 - No `auth-param` name occurs twice in one challenge (RFC 9110 §11.2), the names being folded before they are compared as the same sentence requires. The count is taken inside a challenge and never across the field line, because `WWW-Authenticate = #challenge` and §11.6.1 prints two challenges each naming their own `realm` as the ordinary case.
 
 **A repeated parameter is not reported about an `Authorization`.** §11.2's sentence counts per *challenge*, and §11.4 gives `credentials` no such unit; RFC 7616 states nothing of its own about a Digest credential naming a parameter twice. So the silence there is the documents', not this reader's.
@@ -37,6 +37,8 @@ This rule validates that each challenge:
 - [quoted_string_control_character_forbidden](../violations/quoted_string_control_character_forbidden.md) — Quoted-string holds a control character
 - [quoted_string_delimiter_missing](../violations/quoted_string_delimiter_missing.md) — Quoted-string is missing one of its DQUOTEs
 - [quoted_string_quote_escape_missing](../violations/quoted_string_quote_escape_missing.md) — Quoted-string holds an unescaped DQUOTE
+- [token68_character_forbidden](../violations/token68_character_forbidden.md) — token68 holds a character outside its alphabet
+- [token68_padding_malformed](../violations/token68_padding_malformed.md) — token68 padding holds something other than '='
 - [token68_whitespace_or_control_forbidden](../violations/token68_whitespace_or_control_forbidden.md) — token68 holds whitespace or a control character
 
 ## Specifications

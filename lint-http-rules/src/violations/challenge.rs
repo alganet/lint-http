@@ -42,6 +42,7 @@
 //! member boundaries are where those two are visible.
 
 use crate::helpers::auth::AuthDefect;
+use crate::helpers::headers::is_ows_or_ctl;
 use crate::lint::Severity;
 use crate::lint::Strength;
 use crate::rules::SpecRef;
@@ -52,7 +53,9 @@ use crate::violations::auth_param::{
 use crate::violations::auth_scheme::{AUTH_SCHEME_CHARACTER_FORBIDDEN, RFC_9110_11_2};
 use crate::violations::list::LIST_MEMBER_EMPTY;
 use crate::violations::quoted_string::quoted_string_defect;
-use crate::violations::token68::TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN;
+use crate::violations::token68::{
+    TOKEN68_CHARACTER_FORBIDDEN, TOKEN68_PADDING_MALFORMED, TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN,
+};
 use crate::violations::{defects, ViolationDef};
 
 /// The challenge itself: a scheme, and then one of two alternatives.
@@ -116,7 +119,10 @@ defects! {
     }
 
     /// A single bare word after the scheme: `token68` by the grammar, and an
-    /// `auth-param` whose value someone forgot by eye. The one entry here that
+    /// `auth-param` whose value someone forgot by eye. Only a word the
+    /// alphabet derives reaches it: `ab@cd` is no `token68`, and is
+    /// [`TOKEN68_CHARACTER_FORBIDDEN`]'s, which this entry once answered for
+    /// with a sentence saying the grammar refused nothing. The one entry here that
     /// no sentence refuses — which is why it carries no `spec` and defaults to
     /// `info`. An operator reading challenges as data leaves it there; one who
     /// has been bitten by `Bearer realm` raises it. Neither was expressible
@@ -190,6 +196,11 @@ pub fn challenge_defect(defect: AuthDefect<'_>) -> &'static ViolationDef {
         }
         AuthDefect::SchemeCharacter(_) => &AUTH_SCHEME_CHARACTER_FORBIDDEN,
         AuthDefect::Token68ControlCharacter => &TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN,
+        AuthDefect::Token68Character { character, .. } if is_ows_or_ctl(character) => {
+            &TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN
+        }
+        AuthDefect::Token68Character { .. } => &TOKEN68_CHARACTER_FORBIDDEN,
+        AuthDefect::Token68PaddingMalformed(_) => &TOKEN68_PADDING_MALFORMED,
         AuthDefect::SuspiciousSingleToken(_) => &CHALLENGE_TOKEN68_INVALID,
         AuthDefect::ParameterMemberEmpty => &LIST_MEMBER_EMPTY,
         AuthDefect::EmptyParameterName(_) => &AUTH_PARAM_NAME_EMPTY,
@@ -269,6 +280,31 @@ mod tests {
             (
                 AuthDefect::Token68ControlCharacter,
                 "token68_whitespace_or_control_forbidden",
+            ),
+            (
+                AuthDefect::Token68Character {
+                    word: "ab@cd",
+                    character: '@',
+                },
+                "token68_character_forbidden",
+            ),
+            (
+                AuthDefect::Token68Character {
+                    word: "a b",
+                    character: ' ',
+                },
+                "token68_whitespace_or_control_forbidden",
+            ),
+            (
+                AuthDefect::Token68Character {
+                    word: "ab\u{a0}",
+                    character: '\u{a0}',
+                },
+                "token68_character_forbidden",
+            ),
+            (
+                AuthDefect::Token68PaddingMalformed("abc/def=xyz"),
+                "token68_padding_malformed",
             ),
             (
                 AuthDefect::SuspiciousSingleToken("realm"),
