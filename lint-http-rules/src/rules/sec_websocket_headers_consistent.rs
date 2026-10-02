@@ -263,8 +263,11 @@ impl SecWebsocketHeadersConsistent {
         let members: Vec<&str> = sender_list_members(&raw).collect();
 
         // The floor, which a field carrying only separators reaches without being
-        // empty: `1#token` needs one element and `,` supplies none.
+        // empty: `1#token` needs one element and `,` supplies none. The field is
+        // written in RFC 2616's notation, which states the same floor in its own
+        // words; the entry cites RFC 9110's, and says why on its page.
         // cite(RFC 9110 § 5.6.1.2): "In contrast, the following values would be invalid, since at least one non-empty element is required by the example-list production"
+        // cite(RFC 2616 § 2.1): "Therefore, where at least one element is required, at least one non-null element MUST be present."
         if members.iter().all(|m| m.is_empty()) {
             return Some(Defect::named(
                 &LIST_MEMBER_MISSING,
