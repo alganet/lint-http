@@ -7,9 +7,11 @@
 //!
 //! RFC 9110 § 11.2 writes `token68` for the whole authentication framework, and
 //! RFC 6750 § 2.1 writes `b64token` for `Bearer` with the same alphabet and the
-//! same trailing `*"="`. So a `WWW-Authenticate` challenge's bare word and an
-//! `Authorization: Bearer` token are one production read by two rules, and the
-//! defects are named after the production.
+//! same trailing `*"="`. So a word after any scheme, in a challenge or in
+//! credentials, and an `Authorization: Bearer` token are one production read
+//! by the framework's three rules and by the `Bearer` one, and the defects are
+//! named after the production. The two never read one value: a `Bearer` or
+//! `Basic` credential is its own document's to read.
 //!
 //! The four entries split the way every other subject's character defects do —
 //! the octets nobody typed above the octets a sender chose — and add the two

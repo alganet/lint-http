@@ -20,14 +20,17 @@ use crate::violations::quoted_string::{
     QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN, QUOTED_STRING_DELIMITER_MISSING,
     QUOTED_STRING_QUOTE_ESCAPE_MISSING, RFC_9110_5_6_4,
 };
-use crate::violations::token68::TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN;
+use crate::violations::token68::{
+    TOKEN68_CHARACTER_FORBIDDEN, TOKEN68_PADDING_MALFORMED, TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN,
+};
 use crate::violations::ViolationDef;
 
 pub struct WwwAuthenticateChallengeSyntax;
 
-/// The defects this rule reports, and none of them is its own. The seven
-/// `challenge_*` belong to `challenge = auth-scheme [ 1*SP ( token68 /
-/// #auth-param ) ]`, which `Proxy-Authenticate` carries under another name; the
+/// The defects this rule reports, and none of them is its own. The
+/// `challenge_*`, `token68_*` and `auth_param_*` belong to `challenge =
+/// auth-scheme [ 1*SP ( token68 / #auth-param ) ]`, which `Proxy-Authenticate`
+/// carries under another name and `Authorization` writes as `credentials`; the
 /// four `quoted_string_*` belong to the production a parameter's value may
 /// take, which seven other rules read through the same helper; and the scheme's
 /// own defect is shared with the request side of the framework, where
@@ -37,6 +40,8 @@ static DECLARED: &[&ViolationDef] = &[
     &CHALLENGE_SCHEME_MISSING,
     &AUTH_SCHEME_CHARACTER_FORBIDDEN,
     &TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN,
+    &TOKEN68_CHARACTER_FORBIDDEN,
+    &TOKEN68_PADDING_MALFORMED,
     &CHALLENGE_TOKEN68_INVALID,
     &AUTH_PARAM_NAME_EMPTY,
     &AUTH_PARAM_EQUALS_MISSING,
@@ -63,7 +68,7 @@ impl RuleMeta for WwwAuthenticateChallengeSyntax {
     }
 
     fn description(&self) -> &'static str {
-        "The `WWW-Authenticate` response header advertises authentication schemes that the server supports. Each challenge consists of an `auth-scheme` (a `token`) followed by optional parameters (`auth-param`) or a `token68` value.\n\nThis rule validates that each challenge:\n\n- Begins with a valid `auth-scheme` token (no illegal characters).\n- If parameters are present, each parameter is of the form `token=token` or `token=\"quoted-string\"` and quoted-strings are well-formed.\n- Token68 values are accepted as a single token-like remainder (no control characters).\n- No `auth-param` name occurs twice in one challenge (RFC 9110 \u{a7}11.2), the names being folded before they are compared as the same sentence requires. The count is taken inside a challenge and never across the field line, because `WWW-Authenticate = #challenge` and \u{a7}11.6.1 prints two challenges each naming their own `realm` as the ordinary case.\n\n**A repeated parameter is not reported about an `Authorization`.** \u{a7}11.2's sentence counts per *challenge*, and \u{a7}11.4 gives `credentials` no such unit; RFC 7616 states nothing of its own about a Digest credential naming a parameter twice. So the silence there is the documents', not this reader's."
+        "The `WWW-Authenticate` response header advertises authentication schemes that the server supports. Each challenge consists of an `auth-scheme` (a `token`) followed by optional parameters (`auth-param`) or a `token68` value.\n\nThis rule validates that each challenge:\n\n- Begins with a valid `auth-scheme` token (no illegal characters).\n- If parameters are present, each parameter is of the form `token=token` or `token=\"quoted-string\"` and quoted-strings are well-formed.\n- A `token68` value is one word of its alphabet -- letters, digits and `-._~+/` -- closed by any `=` padding; a word holding anything else, or something after its padding, is reported.\n- No `auth-param` name occurs twice in one challenge (RFC 9110 \u{a7}11.2), the names being folded before they are compared as the same sentence requires. The count is taken inside a challenge and never across the field line, because `WWW-Authenticate = #challenge` and \u{a7}11.6.1 prints two challenges each naming their own `realm` as the ordinary case.\n\n**A repeated parameter is not reported about an `Authorization`.** \u{a7}11.2's sentence counts per *challenge*, and \u{a7}11.4 gives `credentials` no such unit; RFC 7616 states nothing of its own about a Digest credential naming a parameter twice. So the silence there is the documents', not this reader's."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -401,7 +406,7 @@ mod tests {
         );
         assert_eq!(
             judge(b"Basic ab\xffcd").expect("a finding").violation,
-            "challenge_token68_invalid"
+            "token68_character_forbidden"
         );
         assert!(judge(b"Basic realm=\"a\xffb\"").is_none());
     }
@@ -878,7 +883,7 @@ mod tests {
         ]);
         let tx = crate::test_helpers::make_test_transaction_with_response(
             401,
-            &[("www-authenticate", "NewScheme abc+/.=-_123")],
+            &[("www-authenticate", "NewScheme abc+/.-_123==")],
         );
         let v = crate::test_helpers::run_rule(
             &rule,
@@ -887,6 +892,28 @@ mod tests {
             &cfg,
         );
         assert!(v.is_none());
+    }
+
+    /// `token68` closes with its padding, so an `=` inside the word is no
+    /// `token68` octet: everything after it is padding by position. The test
+    /// above held `abc+/.=-_123` for a conforming word, which it is not.
+    #[test]
+    fn an_equals_inside_a_token68_is_malformed_padding() {
+        let v = crate::test_helpers::run_rule(
+            &WwwAuthenticateChallengeSyntax,
+            &crate::test_helpers::make_test_transaction_with_response(
+                401,
+                &[("www-authenticate", "NewScheme abc+/.=-_123")],
+            ),
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "www_authenticate_challenge_syntax",
+            ]),
+        );
+        assert_eq!(
+            v.map(|v| v.violation),
+            Some("token68_padding_malformed".into())
+        );
     }
 
     #[test]
@@ -910,24 +937,35 @@ mod tests {
         assert!(v.unwrap().message.contains("auth-param name"));
     }
 
-    #[test]
-    fn first_part_invalid_treated_as_token68_if_rhs_not_quoted() {
-        let rule = WwwAuthenticateChallengeSyntax;
-        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[
-            "www_authenticate_challenge_syntax",
-        ]);
-        // left contains invalid char '/', RHS does not start with '"' -> treat as token68
-        let tx = crate::test_helpers::make_test_transaction_with_response(
-            401,
-            &[("www-authenticate", "New abc/def=xyz")],
-        );
+    /// A first part no `token` derives, before an unquoted value, is read by
+    /// its alphabet. This test used to hold `New abc/def=xyz` conforming as a
+    /// `token68`; it is one with something after its padding. `re@lm=foo`
+    /// holds an octet `token68` refuses too, and is the `auth-param` it looks
+    /// like; `abc/def=` is the `token68` it looks like.
+    #[rstest]
+    #[case("New abc/def=xyz", Some("token68_padding_malformed"))]
+    #[case("Basic re@lm=foo", Some("auth_param_name_character_forbidden"))]
+    #[case("New abc/def=", None)]
+    fn first_part_invalid_before_an_unquoted_value_is_read_by_its_alphabet(
+        #[case] value: &str,
+        #[case] expected: Option<&str>,
+    ) {
         let v = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
+            &WwwAuthenticateChallengeSyntax,
+            &crate::test_helpers::make_test_transaction_with_response(
+                401,
+                &[("www-authenticate", value)],
+            ),
             &crate::transaction_history::TransactionHistory::empty(),
-            &cfg,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "www_authenticate_challenge_syntax",
+            ]),
         );
-        assert!(v.is_none());
+        assert_eq!(
+            v.as_ref().map(|v| v.violation.as_str()),
+            expected,
+            "{value:?}"
+        );
     }
 
     #[test]

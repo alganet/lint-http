@@ -21,7 +21,9 @@ use crate::violations::quoted_string::{
     QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN, QUOTED_STRING_DELIMITER_MISSING,
     QUOTED_STRING_QUOTE_ESCAPE_MISSING, RFC_9110_5_6_4,
 };
-use crate::violations::token68::TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN;
+use crate::violations::token68::{
+    TOKEN68_CHARACTER_FORBIDDEN, TOKEN68_PADDING_MALFORMED, TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN,
+};
 use crate::violations::ViolationDef;
 
 /// `Authorization`'s framework grammar: an `auth-scheme`, and the credentials
@@ -57,16 +59,18 @@ pub struct AuthorizationCredentialsValid;
 /// `credentials` is one value with no list around it. The `#auth-param` inside
 /// it *is* a list, and its empty member is `list_member_empty`, which is here.
 ///
-/// **`token68_whitespace_or_control_forbidden` is here for one octet.** A
+/// **The three `token68_*` entries are a word's that is no `token68`.** A
 /// control octet in the credentials is refused by both alternatives, so this
 /// rule answers it before the alternative is chosen, as
 /// `credentials_control_character_forbidden`. HTAB is the exception that
 /// reading makes, because `#auth-param` prints `OWS` beside every comma, so a
 /// tab anywhere else -- inside `a<HTAB>bc`, which is no `token68` and no
-/// `#auth-param` -- is answered by the `token68` reading instead, under this
-/// id. It was left off the list while that exception already sent it here, and
-/// a report under an undeclared id keeps neither the severity nor the `enabled`
-/// flag configured for it.
+/// `#auth-param` -- is answered by the `token68` reading instead, under the
+/// whitespace id, as a space is. Any other octet outside the alphabet in a word
+/// with no `=` is `token68_character_forbidden`'s, and a word of the alphabet
+/// with something after its first `=` is `token68_padding_malformed`'s. None of
+/// them is said of a `Basic` or `Bearer` credential, which its own document's
+/// rule reads.
 ///
 /// **There is no non-UTF-8 finding.** The verdict that once stood here named an
 /// encoding where the defect is an octet the field's grammar does not admit;
@@ -90,6 +94,8 @@ static DECLARED: &[&ViolationDef] = &[
     &QUOTED_STRING_QUOTE_ESCAPE_MISSING,
     &QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
     &TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN,
+    &TOKEN68_CHARACTER_FORBIDDEN,
+    &TOKEN68_PADDING_MALFORMED,
 ];
 
 /// The specification references this rule declares, each named so a finding
@@ -129,7 +135,7 @@ impl RuleMeta for AuthorizationCredentialsValid {
     }
 
     fn description(&self) -> &'static str {
-        "The `Authorization` and `Proxy-Authorization` request header fields both carry credentials: an authentication scheme, then the authentication information that scheme defines. § 11.6.2 and § 11.7.2 write the same production for them and differ only in which hop consumes the value, so this rule reads that framework structure in either and names the field it read. It reports a field that is empty, one whose `auth-scheme` carries a character no `token` admits, one that stops after the scheme where the scheme wants credentials, and a control octet in the credentials themselves — and then it reads what § 11.4 writes after the scheme, `[ 1*SP ( token68 / #auth-param ) ]`, which § 11.3 writes identically for a challenge and one reader answers for both. A single `token68` is accepted whatever it holds, because a bare word is derived by that alternative and by an `auth-param` whose value was left off, and on this side of the framework nothing is missing from it; the parameters are read in full. **A word closing on one `=` is the same ambiguity a second time and is settled the same way.** `token68` ends in `*\"=\"`, so `Basic dXNlcjpwYXNzMTI=` is a padded credential and is equally an `auth-param` written with its `=` and no value — and RFC 7617 § 2 and RFC 6750 § 2.1 both write a `token68` for this side, so it is accepted here and reported in a challenge, where those documents write parameters instead. `Digest` is the one scheme that decides without a direction: RFC 7616 gives it no `token68` form at all. Every field line is read, because a sender wrote each — that a request carries more than one line of either field is `singleton_fields_not_repeated`'s finding. What the credentials must *be* once the scheme is known belongs to the scheme's own rule; whether the scheme is one the deployment accepts belongs to `auth_scheme_registered`."
+        "The `Authorization` and `Proxy-Authorization` request header fields both carry credentials: an authentication scheme, then the authentication information that scheme defines. § 11.6.2 and § 11.7.2 write the same production for them and differ only in which hop consumes the value, so this rule reads that framework structure in either and names the field it read. It reports a field that is empty, one whose `auth-scheme` carries a character no `token` admits, one that stops after the scheme where the scheme wants credentials, and a control octet in the credentials themselves — and then it reads what § 11.4 writes after the scheme, `[ 1*SP ( token68 / #auth-param ) ]`, which § 11.3 writes identically for a challenge and one reader answers for both. A single word is a `token68` only if `token68`'s alphabet derives it -- letters, digits and `-._~+/`, closed by any `=` padding -- so a word holding anything else, or something after its padding, is reported; one the alphabet derives is accepted, because a bare word is derived by that alternative and by an `auth-param` whose value was left off, and on this side of the framework nothing is missing from it. The parameters are read in full. A `Basic` or `Bearer` credential is left to the rule reading its own document, RFC 7617 or RFC 6750, which writes it as a `token68` and answers for every octet of it. **A word closing on one `=` is the same ambiguity a second time and is settled the same way.** `token68` ends in `*\"=\"`, so `Basic dXNlcjpwYXNzMTI=` is a padded credential and is equally an `auth-param` written with its `=` and no value — and RFC 7617 § 2 and RFC 6750 § 2.1 both write a `token68` for this side, so it is accepted here and reported in a challenge, where those documents write parameters instead. `Digest` is the one scheme that decides without a direction: RFC 7616 gives it no `token68` form at all. Every field line is read, because a sender wrote each — that a request carries more than one line of either field is `singleton_fields_not_repeated`'s finding. What the credentials must *be* once the scheme is known belongs to the scheme's own rule; whether the scheme is one the deployment accepts belongs to `auth_scheme_registered`."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -223,6 +229,16 @@ impl RuleMeta for AuthorizationCredentialsValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(an octet no `token` admits, in an unquoted value)"),
                 snippet: "GET /resource HTTP/1.1\nHost: example.com\nAuthorization: Custom realm=a@b",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(a word `token68`'s alphabet does not derive, and with no `=` no parameter either)"),
+                snippet: "GET /resource HTTP/1.1\nHost: example.com\nAuthorization: Custom 4768119604:5563538378",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(a `token68` with something after its `=` padding)"),
+                snippet: "GET /resource HTTP/1.1\nHost: example.com\nAuthorization: Custom abc/def=xyz",
             },
         ]
     }
@@ -435,7 +451,28 @@ mod tests {
     // `#auth-param` comma it is `OWS`. Inside one word it is neither, and the
     // `token68` reading refuses it under an id this rule has to declare.
     #[case("X-MyAuth a\tbc", Some("token68_whitespace_or_control_forbidden"))]
-    #[case("Bearer a\tbc", Some("token68_whitespace_or_control_forbidden"))]
+    // **`Basic` and `Bearer` are their own documents' `token68`**, and the rules
+    // reading RFC 7617 and RFC 6750 answer for every octet of them: the same tab
+    // in a `Bearer` credential drew this entry here and again from
+    // `bearer_token_syntax`, one octet reported twice.
+    #[case("Bearer a\tbc", None)]
+    #[case("Bearer ab@cd", None)]
+    #[case("Basic ab@cd", None)]
+    // A word is a `token68` only if `token68`'s alphabet derives it, and with
+    // no `=` it is no `auth-param` either. A browser's push registration
+    // writes the first; this side read no further than control octets.
+    #[case(
+        "AidLogin 4768119604267850399:5563538378026166464",
+        Some("token68_character_forbidden")
+    )]
+    #[case("Negotiate ab@cd", Some("token68_character_forbidden"))]
+    #[case("Negotiate ab cd", Some("token68_whitespace_or_control_forbidden"))]
+    // And a non-`token` octet before an unquoted value was read as a `token68`
+    // and passed, where it is the `auth-param` it looks like, or a `token68`
+    // with something after its padding.
+    #[case("Custom re@lm=foo", Some("auth_param_name_character_forbidden"))]
+    #[case("Digest us@er=x", Some("auth_param_name_character_forbidden"))]
+    #[case("Custom abc/def=xyz", Some("token68_padding_malformed"))]
     // A lone final `=` is a credential's padding, but not after whitespace:
     // no `token68` holds it, so what is left is an `auth-param` missing its
     // value -- what the same member draws second in a list. The tab is `BWS`
