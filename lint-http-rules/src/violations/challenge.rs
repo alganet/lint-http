@@ -37,7 +37,7 @@
 //! shared production is a claim about which side wrote it.
 //!
 //! Two defects here are the *list's* rather than one challenge's — an empty
-//! member, and a parameter arriving before any scheme — because
+//! member, and a parameter where a challenge must begin — because
 //! `WWW-Authenticate = #challenge` is read before its members are, and the
 //! member boundaries are where those two are visible.
 
@@ -93,14 +93,22 @@ defects! {
         strength: Strength::Grammar,
     }
 
-    /// An `auth-param` where the list has not had an `auth-scheme` yet. The
-    /// parameter belongs to a challenge, and there is no challenge for it to
-    /// belong to.
+    /// An `auth-param` where a challenge must begin. The parameter belongs to
+    /// a challenge, and there is no challenge for it to belong to: either the
+    /// list has not had an `auth-scheme` yet, or the challenge before it is a
+    /// scheme written alone, `Basic, realm="x"`. A scheme followed by a comma
+    /// took no `1*SP`, so it took no parameters, and the member after the
+    /// comma is one of `#challenge` whose scheme is missing.
+    ///
+    /// **Not [`AUTH_SCHEME_CHARACTER_FORBIDDEN`] on `Basic,`**, which is what
+    /// the second shape drew while the grouping joined the parameter onto the
+    /// scheme: the comma is the list's delimiter and no octet of the scheme,
+    /// and the repair is a space where it stands.
     ///
     // cite(RFC 9110 § 11.3): "challenge = auth-scheme [ 1*SP ( token68 / #auth-param ) ]"
     CHALLENGE_SCHEME_MISSING = {
         id: "challenge_scheme_missing",
-        title: "Authentication parameter arrives before any scheme",
+        title: "Authentication parameter belongs to no challenge",
         message: "",
         default_severity: Severity::Error,
         spec: &[RFC_9110_11_3],
@@ -177,7 +185,9 @@ defects! {
 pub fn challenge_defect(defect: AuthDefect<'_>) -> &'static ViolationDef {
     match defect {
         AuthDefect::EmptyMember => &CHALLENGE_MEMBER_EMPTY,
-        AuthDefect::SchemeMissing => &CHALLENGE_SCHEME_MISSING,
+        AuthDefect::SchemeMissing | AuthDefect::ParameterAfterSchemeAlone { .. } => {
+            &CHALLENGE_SCHEME_MISSING
+        }
         AuthDefect::SchemeCharacter(_) => &AUTH_SCHEME_CHARACTER_FORBIDDEN,
         AuthDefect::Token68ControlCharacter => &TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN,
         AuthDefect::SuspiciousSingleToken(_) => &CHALLENGE_TOKEN68_INVALID,
@@ -236,16 +246,22 @@ pub fn challenge_list_defects(field: &str, value: &str) -> Vec<(&'static Violati
 mod tests {
     use super::*;
 
-    /// Ten variants, ten ids, spelled out — two of them belonging to other
-    /// subjects, which are the mappings most worth pinning: the scheme is
-    /// § 11.2's `auth-scheme` wherever it was written, and a quoted value
-    /// inside an `auth-param` is a `quoted-string` defect and not a challenge
-    /// one.
+    /// Every variant and its id, spelled out — the ones belonging to other
+    /// subjects are the mappings most worth pinning: the scheme is § 11.2's
+    /// `auth-scheme` wherever it was written, and a quoted value inside an
+    /// `auth-param` is a `quoted-string` defect and not a challenge one.
     #[test]
     fn each_challenge_defect_maps_to_its_own_id() {
         for (defect, id) in [
             (AuthDefect::EmptyMember, "challenge_member_empty"),
             (AuthDefect::SchemeMissing, "challenge_scheme_missing"),
+            (
+                AuthDefect::ParameterAfterSchemeAlone {
+                    scheme: "Basic",
+                    parameter: "realm=\"x\"",
+                },
+                "challenge_scheme_missing",
+            ),
             (
                 AuthDefect::SchemeCharacter('@'),
                 "auth_scheme_character_forbidden",

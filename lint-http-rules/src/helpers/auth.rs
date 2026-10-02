@@ -225,8 +225,8 @@ pub fn split_scheme_and_tail(value: &str) -> (&str, Option<&str>) {
 /// the current challenge.
 ///
 /// Returns the challenges, and beside them the [`AuthDefect`]s of the list
-/// itself: an empty member, or a parameter with no challenge before it. There
-/// was a third — *missing scheme on a member that starts with whitespace* — and
+/// itself: an empty member, a parameter with no challenge before it, or a
+/// parameter after a scheme written alone, which took none. There was a fourth — *missing scheme on a member that starts with whitespace* — and
 /// it was the same problem read off a character the list grammar puts outside
 /// the element.
 ///
@@ -256,6 +256,19 @@ pub fn split_and_group_challenges(s: &str) -> (Vec<String>, Vec<AuthDefect<'_>>)
     let members: Vec<&str> = split_commas_respecting_quotes(s);
     let mut challenges: Vec<String> = Vec::new();
     let mut defects: Vec<AuthDefect<'_>> = Vec::new();
+    // **A scheme written alone took no parameters**, and the next member is no
+    // continuation of it. `challenge` puts `1*SP` between the scheme and its
+    // `#auth-param`, so `Basic, realm="x"` is two members of `#challenge`: a
+    // challenge that is a scheme alone, and an `auth-param` where a challenge
+    // must begin. Joining the two read `Basic,` as the scheme and reported a
+    // comma in it, which no scheme was written with. The member slice is kept
+    // while the last challenge is a scheme alone, and taken once a parameter
+    // has been reported against it: one comma, one repair, however many
+    // parameters follow it. The members after it are set aside unread, as a
+    // parameter before any scheme is: there is no challenge to read them in.
+    // cite(RFC 9110 § 11.3): "challenge   = auth-scheme [ 1*SP ( token68 / #auth-param ) ]"
+    let mut scheme_alone: Option<&str> = None;
+    let mut stray_reported = false;
 
     for m in members {
         // The `OWS` the `#rule` prints around its commas is the splitter's to
@@ -298,6 +311,16 @@ pub fn split_and_group_challenges(s: &str) -> (Vec<String>, Vec<AuthDefect<'_>>)
 
         if is_new {
             challenges.push(mm.to_string());
+            scheme_alone = (!mm.contains(is_sp_or_htab)).then_some(mm);
+            stray_reported = false;
+        } else if let Some(scheme) = scheme_alone {
+            if !stray_reported {
+                stray_reported = true;
+                defects.push(AuthDefect::ParameterAfterSchemeAlone {
+                    scheme,
+                    parameter: mm,
+                });
+            }
         } else if let Some(last) = challenges.last_mut() {
             last.push_str(", ");
             last.push_str(mm);
@@ -332,9 +355,10 @@ pub fn split_and_group_challenges(s: &str) -> (Vec<String>, Vec<AuthDefect<'_>>)
 /// `ChallengeDefect` while one side read it, which made the second reader's
 /// findings look like they were about a challenge that was not in the message.
 ///
-/// Two variants are the *list's* and reach this from the challenge side only:
-/// [`EmptyMember`](Self::EmptyMember) and [`SchemeMissing`](Self::SchemeMissing)
-/// are `#challenge`'s, found while the members were being grouped, and
+/// Three variants are the *list's* and reach this from the challenge side
+/// only: [`EmptyMember`](Self::EmptyMember), [`SchemeMissing`](Self::SchemeMissing)
+/// and [`ParameterAfterSchemeAlone`](Self::ParameterAfterSchemeAlone) are
+/// `#challenge`'s, found while the members were being grouped, and
 /// `credentials` is one value with no list around it.
 ///
 /// The rest split by *what was being read*, which is the only way they group:
@@ -360,6 +384,17 @@ pub enum AuthDefect<'a> {
     /// A member that continues a challenge with no challenge before it: an
     /// `auth-param` arriving where the list has not yet had an `auth-scheme`.
     SchemeMissing,
+    /// An `auth-param` after a challenge that is a scheme alone: `Basic,
+    /// realm="x"`. The scheme was followed by a comma and not by the `1*SP`
+    /// its parameters follow, so it took none, and the member after the comma
+    /// is one of `#challenge` with no scheme of its own. Carries the scheme
+    /// and the first such parameter, as written.
+    ParameterAfterSchemeAlone {
+        /// The scheme, written alone.
+        scheme: &'a str,
+        /// The first member after it, as written.
+        parameter: &'a str,
+    },
     /// A non-`token` octet in the `auth-scheme`, carrying the character.
     SchemeCharacter(char),
     /// A control octet where a `token68` was read. `token68`'s alphabet is
@@ -479,6 +514,11 @@ impl AuthDefect<'_> {
             Self::SchemeMissing => {
                 format!("{field} contains parameter before any auth-scheme")
             }
+            Self::ParameterAfterSchemeAlone { scheme, parameter } => format!(
+                "{field} writes the scheme '{scheme}' alone and then ', {parameter}': a challenge's parameters follow its scheme after a space, and after a comma they belong to no challenge -- '{scheme} {parameter}' gives them to it",
+                scheme = crate::helpers::shown::shown_in_finding(scheme),
+                parameter = crate::helpers::shown::shown_in_finding(parameter),
+            ),
             Self::SchemeCharacter(c) => {
                 format!("Invalid character '{c}' in {field} auth-scheme")
             }
@@ -1778,10 +1818,29 @@ mod tests {
         );
     }
 
+    /// A parameter continues a challenge that has a tail, and not one that is
+    /// a scheme written alone: `challenge` puts `1*SP` before its parameters,
+    /// so after `Basic,` the parameter is in no challenge. This test used to
+    /// assert the join, which read `Basic,` as the scheme.
     #[test]
-    fn multiple_members_grouped_into_challenge() {
-        let got = grouped("Basic, realm=\"x\"").unwrap();
-        assert_eq!(got, vec!["Basic, realm=\"x\"".to_string()]);
+    fn a_parameter_continues_only_a_challenge_with_a_tail() {
+        let got = grouped("Basic realm=\"x\", charset=\"UTF-8\"").unwrap();
+        assert_eq!(
+            got,
+            vec!["Basic realm=\"x\", charset=\"UTF-8\"".to_string()]
+        );
+
+        let (challenges, defects) =
+            split_and_group_challenges("Basic, realm=\"x\", charset=\"UTF-8\", Bearer");
+        assert_eq!(challenges, ["Basic", "Bearer"]);
+        assert_eq!(
+            defects,
+            [AuthDefect::ParameterAfterSchemeAlone {
+                scheme: "Basic",
+                parameter: "realm=\"x\"",
+            }],
+            "one comma is one finding, however many parameters follow it"
+        );
     }
 
     #[test]
