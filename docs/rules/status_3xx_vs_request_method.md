@@ -22,6 +22,8 @@ SPDX-License-Identifier: ISC
 
 **The method is compared exactly**, because §9.1 says the method token is case-sensitive: a request whose method is `post` is not a `POST` request. `request_method_token_valid` is the rule that reports it.
 
+**Not reported: a request from a Fetch user agent.** Browsers follow Fetch, whose redirect algorithm (§4.5) sets the method to `GET` for a `POST` answered `301` or `302`, so for them the response does determine the method, and a form answered `302` is the Post/Redirect/Get pattern working as written. Fetch appends its metadata headers to every request it makes (§4.6), so a request carrying `Sec-Fetch-Mode` is declined; any other client is still reported.
+
 **Not reported:** a `301` or `302` carrying no `Location`. With nothing to follow there is no redirected request whose method could differ, and the missing field is `location_on_redirect_present`'s finding.
 
 ## Violations
@@ -86,6 +88,17 @@ Host: example.com
 
 HTTP/1.1 301 Moved Permanently
 Location: /doc-new
+```
+
+### ✅ Good A browser's form POST: Fetch follows a 302 with GET, so the method is determined
+
+```http
+POST /login HTTP/1.1
+Host: example.com
+Sec-Fetch-Mode: navigate
+
+HTTP/1.1 302 Found
+Location: /dashboard
 ```
 
 ### ❌ Bad 301: the redirected request may arrive as POST or as GET

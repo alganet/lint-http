@@ -161,6 +161,24 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
       line: 198
+  - label: status_3xx_vs_request_method
+    section: § 4.5
+    snippet: Set request’s method to `GET` and request’s body to null.
+    cited_by:
+    - file: lint-http-rules/src/rules/status_3xx_vs_request_method.rs
+      line: 223
+  - label: status_3xx_vs_request_method (2)
+    section: § 4.5
+    snippet: internalResponse’s status is 301 or 302 and request’s method is `POST`
+    cited_by:
+    - file: lint-http-rules/src/rules/status_3xx_vs_request_method.rs
+      line: 222
+  - label: status_3xx_vs_request_method (3)
+    section: § 4.6
+    snippet: Append the Fetch metadata headers for httpRequest.
+    cited_by:
+    - file: lint-http-rules/src/rules/status_3xx_vs_request_method.rs
+      line: 224
   - label: timing_allow_origin_valid
     section: § 3.2
     snippet: origin-or-null = serialized-origin / %s"null" ; case-sensitive
@@ -10933,7 +10951,7 @@ sources:
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
       line: 174
     - file: lint-http-rules/src/rules/status_3xx_vs_request_method.rs
-      line: 206
+      line: 211
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
       line: 57
     - file: lint-http-rules/src/rules/trace_method_echo.rs
@@ -11385,7 +11403,7 @@ sources:
     - file: lint-http-rules/src/rules/redirect_status_and_location_valid.rs
       line: 51
     - file: lint-http-rules/src/rules/status_3xx_vs_request_method.rs
-      line: 193
+      line: 198
   - label: location_on_redirect_present (4)
     section: § 15.4.1
     snippet: For request methods other than HEAD, the server SHOULD generate content in the 300 response containing a list of representation metadata and URI reference(s) from which the user or user agent can choose the one most preferred.
@@ -12581,7 +12599,7 @@ sources:
     snippet: If the result of processing a POST would be equivalent to a representation of an existing resource, an origin server MAY redirect the user agent to that resource by sending a 303 (See Other) response with the existing resource's identifier in the Location field.
     cited_by:
     - file: lint-http-rules/src/rules/status_3xx_vs_request_method.rs
-      line: 215
+      line: 233
   - label: status_405_allow_valid
     section: § 10.2.1
     snippet: The actual set of allowed methods is defined by the origin server at the time of each request.
