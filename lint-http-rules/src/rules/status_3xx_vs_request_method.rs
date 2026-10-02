@@ -103,7 +103,7 @@ impl RuleMeta for Status3xxVsRequestMethod {
     }
 
     fn description(&self) -> &'static str {
-        "`301 Moved Permanently` and `302 Found` are the two redirect statuses whose own definitions permit a user agent to change the request method, and the method they name is `POST`. This rule reports a `301` or a `302` that answers a `POST` request and carries a `Location` for the user agent to follow — the response does not determine whether the redirected request arrives as a `POST` or as a `GET`.\n\n**This is advice, not a violation.** The sentence it rests on is a note carrying a `MAY` addressed to user agents (RFC 9110 §15.4.2, §15.4.3); no sentence forbids a server from answering a `POST` with a `301` or a `302`, and a server that knows its clients may have nothing to fix. What the finding buys is that the ambiguity is a choice, not an accident.\n\n**The alternative is per status, and they are not interchangeable:**\n\n- `301` → `308 Permanent Redirect` — §15.4.2 names it, and it keeps the redirect permanent\n- `302` → `307 Temporary Redirect` — §15.4.3 names it, and it keeps the redirect temporary\n- either → `303 See Other`, where the change to `GET` is what the server wants. §9.3.3 permits this with a `MAY`, under a condition this rule cannot see: that the result of processing the `POST` is equivalent to a representation of an existing resource.\n\n**No method other than `POST` is reported.** The two notes name `POST`, and §15.4's history records that `301` and `302` \"have been adjusted to allow a POST request to be redirected as GET\" — a `PUT`, `PATCH` or `DELETE` following one of them keeps its method, so there is nothing ambiguous to report. This rule previously reported every method not known to be safe.\n\n**The method is compared exactly**, because §9.1 says the method token is case-sensitive: a request whose method is `post` is not a `POST` request. `request_method_token_valid` is the rule that reports it.\n\n**Not reported:** a `301` or `302` carrying no `Location`. With nothing to follow there is no redirected request whose method could differ, and the missing field is `location_on_redirect_present`'s finding."
+        "`301 Moved Permanently` and `302 Found` are the two redirect statuses whose own definitions permit a user agent to change the request method, and the method they name is `POST`. This rule reports a `301` or a `302` that answers a `POST` request and carries a `Location` for the user agent to follow — the response does not determine whether the redirected request arrives as a `POST` or as a `GET`.\n\n**This is advice, not a violation.** The sentence it rests on is a note carrying a `MAY` addressed to user agents (RFC 9110 §15.4.2, §15.4.3); no sentence forbids a server from answering a `POST` with a `301` or a `302`, and a server that knows its clients may have nothing to fix. What the finding buys is that the ambiguity is a choice, not an accident.\n\n**The alternative is per status, and they are not interchangeable:**\n\n- `301` → `308 Permanent Redirect` — §15.4.2 names it, and it keeps the redirect permanent\n- `302` → `307 Temporary Redirect` — §15.4.3 names it, and it keeps the redirect temporary\n- either → `303 See Other`, where the change to `GET` is what the server wants. §9.3.3 permits this with a `MAY`, under a condition this rule cannot see: that the result of processing the `POST` is equivalent to a representation of an existing resource.\n\n**No method other than `POST` is reported.** The two notes name `POST`, and §15.4's history records that `301` and `302` \"have been adjusted to allow a POST request to be redirected as GET\" — a `PUT`, `PATCH` or `DELETE` following one of them keeps its method, so there is nothing ambiguous to report. This rule previously reported every method not known to be safe.\n\n**The method is compared exactly**, because §9.1 says the method token is case-sensitive: a request whose method is `post` is not a `POST` request. `request_method_token_valid` is the rule that reports it.\n\n**Not reported: a request from a Fetch user agent.** Browsers follow Fetch, whose redirect algorithm (§4.5) sets the method to `GET` for a `POST` answered `301` or `302`, so for them the response does determine the method, and a form answered `302` is the Post/Redirect/Get pattern working as written. Fetch appends its metadata headers to every request it makes (§4.6), so a request carrying `Sec-Fetch-Mode` is declined; any other client is still reported.\n\n**Not reported:** a `301` or `302` carrying no `Location`. With nothing to follow there is no redirected request whose method could differ, and the missing field is `location_on_redirect_present`'s finding."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -148,6 +148,11 @@ impl RuleMeta for Status3xxVsRequestMethod {
                 compliance: Compliance::Compliant,
                 label: Some("A PUT is not reported: no sentence lets a user agent rewrite it"),
                 snippet: "PUT /doc HTTP/1.1\nHost: example.com\n\nHTTP/1.1 301 Moved Permanently\nLocation: /doc-new",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("A browser's form POST: Fetch follows a 302 with GET, so the method is determined"),
+                snippet: "POST /login HTTP/1.1\nHost: example.com\nSec-Fetch-Mode: navigate\n\nHTTP/1.1 302 Found\nLocation: /dashboard",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -205,6 +210,19 @@ impl Rule for Status3xxVsRequestMethod {
             // *that* is `request_method_token_valid`'s to report.
             // cite(RFC 9110 § 9.1): "The method token is case-sensitive because it might be used as a gateway to object-based systems with case-sensitive method names."
             if tx.request.method != "POST" {
+                return None;
+            }
+
+            // A Fetch user agent has no MAY to exercise: its redirect algorithm
+            // sets the method to GET for exactly this pair, so the method that
+            // reaches the `Location` is determined, and the 307 or 308 advice would
+            // turn a Post/Redirect/Get form into a resubmission. Fetch appends its
+            // metadata headers to every request it makes, so a request carrying
+            // `Sec-Fetch-Mode` names its algorithm; another client is still reported.
+            // cite(Fetch § 4.5): "internalResponse’s status is 301 or 302 and request’s method is `POST`"
+            // cite(Fetch § 4.5): "Set request’s method to `GET` and request’s body to null."
+            // cite(Fetch § 4.6): "Append the Fetch metadata headers for httpRequest."
+            if tx.request.headers.contains_key("sec-fetch-mode") {
                 return None;
             }
 
@@ -279,6 +297,30 @@ mod tests {
         assert!(v.message.contains(alternative), "{}", v.message);
         assert!(v.message.contains(section), "{}", v.message);
         assert!(v.message.contains("303 (See Other)"), "{}", v.message);
+    }
+
+    /// A Fetch user agent follows a 301 or 302 to a POST with GET, by its own
+    /// redirect algorithm, and says it is one with `Sec-Fetch-Mode` on every
+    /// request. The same exchange without the header is still reported.
+    #[rstest]
+    #[case(301, "navigate")]
+    #[case(302, "navigate")]
+    #[case(302, "cors")]
+    #[case(302, "no-cors")]
+    fn a_post_from_a_fetch_user_agent_is_not_reported(#[case] status: u16, #[case] mode: &str) {
+        let mut tx = exchange("POST", status, Some("/new"));
+        tx.request.headers.insert(
+            "sec-fetch-mode",
+            hyper::header::HeaderValue::from_str(mode).unwrap(),
+        );
+        assert!(judge(&tx).is_none());
+
+        let mut tx = exchange("POST", status, Some("/new"));
+        tx.request.headers.insert(
+            "sec-fetch-site",
+            hyper::header::HeaderValue::from_static("same-origin"),
+        );
+        assert!(judge(&tx).is_some(), "another Fetch header is not the mode");
     }
 
     /// Every other status a `Location` can appear on. 307 and 308 exist to say the
@@ -442,11 +484,21 @@ mod tests {
                 panic!("example is not a request/response pair: {}", ex.snippet)
             });
 
-            let method = req
-                .lines()
+            let mut req_lines = req.lines();
+            let method = req_lines
                 .next()
                 .and_then(|line| line.split_whitespace().next())
                 .unwrap_or_else(|| panic!("example has no request line: {req:?}"));
+            // The request's header lines are read too: whether the client is a
+            // Fetch user agent is a fact about the request.
+            let req_pairs: Vec<(&str, &str)> = req_lines
+                .map(|line| {
+                    let (name, value) = line.split_once(':').unwrap_or_else(|| {
+                        panic!("example header line is not `Name: value`: {line:?}")
+                    });
+                    (name, value.trim())
+                })
+                .collect();
 
             let mut lines = resp.lines();
             let status = lines
@@ -467,6 +519,7 @@ mod tests {
 
             let mut tx = crate::test_helpers::make_test_transaction_with_response(status, &pairs);
             tx.request.method = method.to_string();
+            tx.request.headers = crate::test_helpers::make_headers_from_pairs(&req_pairs);
             let v = judge(&tx);
 
             match ex.compliance {
