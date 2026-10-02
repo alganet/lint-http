@@ -48,7 +48,7 @@ impl RuleMeta for RequestBodyLengthAccuracy {
     }
 
     fn description(&self) -> &'static str {
-        "Checks that a request's `Content-Length` matches the number of body octets actually observed. RFC 9112 §6.2 makes that number the framing — \"the Content-Length field value provides the framing information necessary for determining where the data (and message) ends\" — and §6.3 says a recipient that does not receive that many octets \"MUST consider the message to be incomplete and close the connection\". A mismatch is that message.\n\n**Only when there is no `Transfer-Encoding`.** §6.3 licenses the comparison in exactly those terms: \"If a valid Content-Length header field is present *without Transfer-Encoding*, its decimal value defines the expected message body length in octets.\" When both fields are present the Transfer-Encoding overrides, and the declared length is a number the specification says to disregard — so this rule stays silent. Sending both is its own MUST NOT (§6.2) and `content_length_vs_transfer_encoding` reports it.\n\n**Syntax belongs to another rule.** A `Content-Length` that is not a valid `1*DIGIT` — or whose field lines disagree, or which no integer can represent — leaves no number to compare, so this rule declines and `content_length_valid` reports it. That rule is also where §6.3's comma-list allowance lives: `Content-Length: 3, 3` is one value of three, not a malformed field.\n\n**What the comparison is against.** The recorded length counts the octets that streamed through with the transfer coding resolved and any `Content-Encoding` left encoded — which is what `Content-Length` counts too, so the two are directly comparable. Where no body was captured, nothing is claimed — and where the reading of one stopped before its end, nothing is claimed either. An upload the client abandoned leaves an incomplete message on the wire, which is §6.3's business with the recipient, and not a `Content-Length` the client declared wrongly, which is what this finding says; a partial count cannot be told from a genuinely short body, so the comparison declines. This is not the same condition as an over-limit capture, where only the retained prefix is short and the count stays exact."
+        "Checks that a request's `Content-Length` matches the number of body octets actually observed. RFC 9112 §6.2 makes that number the framing — \"the Content-Length field value provides the framing information necessary for determining where the data (and message) ends\" — and §6.3 says a recipient that does not receive that many octets \"MUST consider the message to be incomplete and close the connection\". A mismatch is that message.\n\n**Only when there is no `Transfer-Encoding`.** §6.3 licenses the comparison in exactly those terms: \"If a valid Content-Length header field is present *without Transfer-Encoding*, its decimal value defines the expected message body length in octets.\" When both fields are present the Transfer-Encoding overrides, and the declared length is a number the specification says to disregard — so this rule stays silent. Sending both is its own MUST NOT (§6.2) and `content_length_vs_transfer_encoding` reports it. **That is HTTP/1.x's.** HTTP/2 and HTTP/3 have no transfer codings, so there the field overrides nothing: it is forbidden, `no_connection_specific_fields` reports it, and the length is still the one the content is held to (RFC 9113 §8.1.1, RFC 9114 §4.1.2), so it is still compared.\n\n**Syntax belongs to another rule.** A `Content-Length` that is not a valid `1*DIGIT` — or whose field lines disagree, or which no integer can represent — leaves no number to compare, so this rule declines and `content_length_valid` reports it. That rule is also where §6.3's comma-list allowance lives: `Content-Length: 3, 3` is one value of three, not a malformed field.\n\n**What the comparison is against.** The recorded length counts the octets that streamed through with the transfer coding resolved and any `Content-Encoding` left encoded — which is what `Content-Length` counts too, so the two are directly comparable. Where no body was captured, nothing is claimed — and where the reading of one stopped before its end, nothing is claimed either. An upload the client abandoned leaves an incomplete message on the wire, which is §6.3's business with the recipient, and not a `Content-Length` the client declared wrongly, which is what this finding says; a partial count cannot be told from a genuinely short body, so the comparison declines. This is not the same condition as an over-limit capture, where only the retained prefix is short and the count stays exact."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -155,7 +155,18 @@ impl Rule for RequestBodyLengthAccuracy {
             // rule's.
             // cite(RFC 9112 § 6.2): "When a message does not have a Transfer-Encoding header field, a Content-Length header field (Section 8.6 of [HTTP]) can provide the anticipated size, as a decimal number of octets, for potential content."
             // cite(RFC 9112 § 6.2): "A sender MUST NOT send a Content-Length header field in any message that contains a Transfer-Encoding header field."
-            if req.headers.contains_key(hyper::header::TRANSFER_ENCODING) {
+            //
+            // § 6.3 is HTTP/1.1's, and so is the field that overrides. HTTP/2 and
+            // HTTP/3 have no transfer codings: the field is forbidden there, and
+            // `no_connection_specific_fields` reports it, while the length is the
+            // one the content is held to and a disagreement makes the message
+            // malformed. So on those versions a `Transfer-Encoding` overrides
+            // nothing and the comparison below is still owed.
+            // cite(RFC 9113 § 8.1.1): "A request or response is also malformed if the value of a content-length header field does not equal the sum of the DATA frame payload lengths that form the content, unless the message is defined as having no content."
+            // cite(RFC 9114 § 4.1.2): "A request or response that is defined as having content when it contains a Content-Length header field (Section 8.6 of [HTTP]) is malformed if the value of the Content-Length header field does not equal the sum of the DATA frame lengths received."
+            if req.headers.contains_key(hyper::header::TRANSFER_ENCODING)
+                && !matches!(crate::http_version::major(&req.version), Some(2 | 3))
+            {
                 return None;
             }
 
@@ -579,6 +590,22 @@ mod tests {
             run(&tx).is_none(),
             "Transfer-Encoding: {te:?} overrides the Content-Length"
         );
+    }
+
+    /// On a version with no transfer codings the field overrides nothing. It is
+    /// forbidden there, which is another rule's finding, and the length is the
+    /// one the content is held to.
+    #[rstest]
+    #[case("HTTP/2.0")]
+    #[case("HTTP/3.0")]
+    fn a_version_with_no_transfer_codings_still_has_its_length_measured(#[case] version: &str) {
+        let mut tx = req_with(
+            &[("content-length", "10"), ("transfer-encoding", "chunked")],
+            Some(3),
+        );
+        tx.request.version = version.into();
+        let v = run(&tx).expect("a length the content does not match");
+        assert_eq!(v.violation, "content_length_conflicting");
     }
 
     /// Without one, the comparison is exactly what § 6.3 licenses.
