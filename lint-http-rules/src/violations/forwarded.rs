@@ -131,7 +131,9 @@ defects! {
     /// `Pragma` and `Cache-Control` tolerating an empty directive argument on
     /// the record. `Forwarded` does not: §5 hands each of its four parameters
     /// to a production measured *after* unescaping, and no `node`, `Host` value
-    /// or scheme name is the empty string.
+    /// or scheme name is the empty string. An extension parameter has no such
+    /// production, and `ext=""` is a `forwarded-pair`, so only the unquoted
+    /// spelling reaches the entry there.
     ///
     /// `error`, from the production, which writes a `value` after the `=`. The
     /// pair says nothing about the hop it was written to describe, and a

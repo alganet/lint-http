@@ -5371,7 +5371,7 @@ sources:
     snippet: '"Forwarded" is only for use in HTTP requests and is not to be used in HTTP responses.'
     cited_by:
     - file: lint-http-rules/src/violations/forwarded.rs
-      line: 197
+      line: 199
   - label: forwarded-element grammar
     section: § 4
     snippet: forwarded-element = [ forwarded-pair ] *( ";" [ forwarded-pair ] )
@@ -5385,19 +5385,19 @@ sources:
     - file: lint-http-rules/src/violations/forwarded.rs
       line: 107
     - file: lint-http-rules/src/violations/forwarded.rs
-      line: 140
+      line: 142
   - label: forwarded (2)
     section: § 8.2
     snippet: This header field should never be copied into response messages by origin servers or intermediaries, as it can reveal the whole proxy chain to the client.
     cited_by:
     - file: lint-http-rules/src/violations/forwarded.rs
-      line: 198
+      line: 200
   - label: forwarded_header_valid
     section: § 3
     snippet: This specification uses the Augmented Backus-Naur Form (ABNF) notation of [RFC5234] with the list rule extension defined in Section 7 of [RFC7230].
     cited_by:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
-      line: 406
+      line: 413
     - file: lint-http-rules/src/violations/forwarded.rs
       line: 28
   - label: forwarded_header_valid (2)
@@ -5407,13 +5407,13 @@ sources:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 231
     - file: lint-http-rules/src/violations/forwarded.rs
-      line: 168
+      line: 170
   - label: Forwarded grammar
     section: § 4
     snippet: Forwarded   = 1#forwarded-element
     cited_by:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
-      line: 407
+      line: 414
   - label: forwarded_header_valid (3)
     section: § 4
     snippet: Note that as ":" and "[]" are not valid characters in "token", IPv6 addresses are written as "quoted-string".
@@ -5459,7 +5459,7 @@ sources:
     snippet: All extension parameters SHOULD be registered in the "HTTP Forwarded Parameter" registry.
     cited_by:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
-      line: 375
+      line: 382
   - label: forwarded_header_valid (10)
     section: § 6
     snippet: It is important to note that an IPv6 address and any nodename with node-port specified MUST be quoted, since ":" is not an allowed character in "token".
@@ -5473,13 +5473,15 @@ sources:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 210
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
-      line: 574
+      line: 581
   - label: forwarded_header_valid (12)
     section: § 9
     snippet: New parameters and their values MUST conform with the forwarded-pair as defined in ABNF in Section 4.
     cited_by:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
-      line: 376
+      line: 360
+    - file: lint-http-rules/src/rules/forwarded_header_valid.rs
+      line: 383
   - label: lint-http-rules/src/helpers/forwarded_node.rs
     section: § 6
     snippet: To distinguish an "obfport" from a port, the "obfport" MUST have a leading underscore. Further, it MUST also consist of only "ALPHA", "DIGIT", and the characters ".", "_", and "-".
@@ -9319,7 +9321,7 @@ sources:
     - file: lint-http-rules/src/rules/content_transfer_encoding_valid.rs
       line: 129
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
-      line: 431
+      line: 438
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 572
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
@@ -9603,7 +9605,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
       line: 429
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
-      line: 408
+      line: 415
     - file: lint-http-rules/src/rules/language_tag_syntax.rs
       line: 238
     - file: lint-http-rules/src/rules/link_header_valid.rs
@@ -10355,7 +10357,7 @@ sources:
     - file: lint-http-rules/src/helpers/quoted_string.rs
       line: 208
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
-      line: 619
+      line: 626
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 822
     - file: lint-http-rules/src/violations/quoted_pair.rs
