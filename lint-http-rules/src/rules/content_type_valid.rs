@@ -88,7 +88,7 @@ impl RuleMeta for ContentTypeValid {
     }
 
     fn description(&self) -> &'static str {
-        "Check that a `Content-Type` header — in a request or a response — reads as a valid `media-type`: a non-empty `type` and `subtype`, each a `token`, separated by `/`, followed by well-formed parameters if any are present. A parameter is a `name=value` pair whose name is a `token` and whose value is a `token` or a `quoted-string`; a trailing `;` with nothing after it is fine, since the grammar brackets each parameter as optional.\n\n**More than one `Content-Type` field line is reported.** RFC 9110 §8.3 calls Content-Type a singleton and says duplicated ones are handled by recipients \"using the last syntactically valid member of the list, leading to potential interoperability and security issues if different implementations have different error handling behaviors\" — so the media type a peer acts on is not the one the message states. Header and trailer sections are counted together.\n\n**A wildcard is reported**, though `*` is a legal `token` and `text/*` parses as a `media-type`. The asterisk is defined in §12.5.1 as what groups media types into *ranges* — `media-range`, which Accept takes and Content-Type does not — so a Content-Type carrying one names a set where a single media type is expected. This is the rule's judgement, not a grammar violation. (`*/plain` is rejected too, though it is not a valid `media-range` either: `media-range` allows `*/*` and `type/*`, never a wildcard type with a concrete subtype.)\n\n**Precedence:** when more than one field line is present, the duplication is reported and the individual values are not validated. A section yields one finding, and which value applies comes before whether a value is well formed. The precedence is within a section: a defective request `Content-Type` and a defective response `Content-Type` are two peers' defects and are both reported.\n\n**Whitespace beside a parameter's `=` is reported.** RFC 9110 §5.6.6 forbids it in the production and again in prose — not even the \"bad\" whitespace HTTP tolerates elsewhere — so `charset =utf-8` derives from nothing. This rule used to trim it and publish the leniency here; the other two ways a `parameter` fails to derive were already reported from the same reader, and enforcing two thirds of one sentence made a claim about the third that nothing backed."
+        "Check that a `Content-Type` header — in a request or a response — reads as a valid `media-type`: a non-empty `type` and `subtype`, each a `token`, separated by `/`, followed by well-formed parameters if any are present. A parameter is a `name=value` pair whose name is a `token` and whose value is a `token` or a `quoted-string`; a trailing `;` with nothing after it is fine, since the grammar brackets each parameter as optional.\n\n**More than one `Content-Type` field line is reported.** RFC 9110 §8.3 calls Content-Type a singleton and says duplicated ones are handled by recipients \"using the last syntactically valid member of the list, leading to potential interoperability and security issues if different implementations have different error handling behaviors\" — so the media type a peer acts on is not the one the message states. Header and trailer sections are counted together.\n\n**A wildcard is reported**, though `*` is a legal `token` and `text/*` parses as a `media-type`. The asterisk is defined in §12.5.1 as what groups media types into *ranges* — `media-range`, which Accept takes and Content-Type does not — so a Content-Type carrying one names a set where a single media type is expected. This is the rule's judgement, not a grammar violation. (`*/plain` is rejected too, though it is not a valid `media-range` either: `media-range` allows `*/*` and `type/*`, never a wildcard type with a concrete subtype.)\n\n**Precedence:** when more than one field line is present, the duplication is reported and the individual values are not validated. That section yields the one finding, since which value applies comes before whether a value is well formed. With one line, every malformed part of its value is reported: the type, the subtype and each parameter are written separately, and are separate things to correct. The precedence is within a section: a defective request `Content-Type` and a defective response `Content-Type` are two peers' defects and are both reported.\n\n**Whitespace beside a parameter's `=` is reported.** RFC 9110 §5.6.6 forbids it in the production and again in prose — not even the \"bad\" whitespace HTTP tolerates elsewhere — so `charset =utf-8` derives from nothing. This rule used to trim it and publish the leniency here; the other two ways a `parameter` fails to derive were already reported from the same reader, and enforcing two thirds of one sentence made a claim about the third that nothing backed."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -197,14 +197,14 @@ impl Rule for ContentTypeValid {
         // the one a response states describes the representation it returns.
         // A defect in each is two peers' defects. Within a section nothing
         // changes: the duplicated field line still precedes every question
-        // about a value, and the first malformed value is still the one named.
+        // about a value, and every malformed part of the one value is named.
         let mut out = Vec::new();
         {
             let check_message = |which: &str,
                                  party: crate::lint::Party,
                                  headers: &hyper::HeaderMap,
                                  trailers: Option<&hyper::HeaderMap>|
-             -> Option<Violation> {
+             -> Vec<Violation> {
                 // Every field line, not just the first. `HeaderMap::get` returns one
                 // value, and RFC 9110 §8.3 says recipients often resolve a duplicated
                 // Content-Type by taking the *last* syntactically valid member — so
@@ -254,12 +254,13 @@ impl Rule for ContentTypeValid {
                         })
                         .collect::<Vec<_>>()
                         .join(", ");
-                    return Some(ctx.by(party).report_with(&FIELD_LINE_DUPLICATED, format!(
+                    return vec![ctx.by(party).report_with(&FIELD_LINE_DUPLICATED, format!(
                             "The {} writes {} Content-Type field lines, which recombine into the one value '{}'; Content-Type is a singleton field (RFC 9110 §8.3) and recipients differ over which member wins, so the media type the peer acts on is not the one this message states. Individual values are not validated while more than one is present",
                             which, vals.len(), joined
-                        )));
+                        ))];
                 }
 
+                let mut found = Vec::new();
                 for hv in vals {
                     // Decoded from the raw octets rather than through `to_str`, which
                     // refuses anything outside visible US-ASCII and so refuses
@@ -269,12 +270,10 @@ impl Rule for ContentTypeValid {
                     // reject it, so the decode decides nothing on its own.
                     // cite(RFC 9110 § 5.5): "A recipient SHOULD treat other allowed octets in field content (i.e., obs-text) as opaque data."
                     let s = crate::helpers::headers::field_line_as_written(hv);
-                    if let Some(v) = check_content_type(which, &s, party, ctx) {
-                        return Some(v);
-                    }
+                    found.extend(check_content_type(which, &s, party, ctx));
                 }
 
-                None
+                found
             };
 
             out.extend(check_message(
@@ -298,7 +297,8 @@ impl Rule for ContentTypeValid {
 }
 
 /// The reading of one field line, converted at the site that fans out and
-/// unconverted at the two that do not.
+/// unconverted at the two that do not. A value that is no media type, or a
+/// wildcard, is one finding; a media type's malformed parts are one each.
 ///
 /// It takes the whole context rather than a severity because the two APIs
 /// coexist here: the parts of the media type report declared defects and
@@ -311,7 +311,7 @@ fn check_content_type(
     val: &str,
     party: crate::lint::Party,
     ctx: &crate::rules::RuleContext<'_>,
-) -> Option<Violation> {
+) -> Vec<Violation> {
     use crate::helpers::media_type::parse_media_type;
 
     // `media-type = type "/" subtype parameters` is transcribed at
@@ -335,7 +335,7 @@ fn check_content_type(
                     format!("Invalid Content-Type '{}': empty type or subtype", val)
                 }
             };
-            return Some(ctx.by(party).report_with(media_type_error(defect), message));
+            return vec![ctx.by(party).report_with(media_type_error(defect), message)];
         }
     };
 
@@ -346,13 +346,13 @@ fn check_content_type(
     // ranges belong to the `media-range` production Accept uses. A wildcard
     // here identifies nothing, so the field says nothing.
     if parsed.type_ == "*" || parsed.subtype == "*" {
-        return Some(ctx.by(party).report_with(
+        return vec![ctx.by(party).report_with(
             &MEDIA_TYPE_WILDCARD_FORBIDDEN,
             format!(
                 "Content-Type '{}' uses a wildcard, which names a set of media types rather than one; a representation's Content-Type is expected to identify a single media type (wildcards belong to Accept's media-range)",
                 val
             ),
-        ));
+        )];
     }
 
     // The helper split on "/" and rejected an empty half; what each half must
@@ -368,15 +368,18 @@ fn check_content_type(
     // still names its own field in the finding while the defect names the
     // production the part is written in — a `token`, a `quoted-string`, or the
     // `=` a parameter is joined by. The wording did not move: the `format!` is
-    // still here, with the clause the reader rendered inside it.
-    if let Some(defect) = crate::helpers::media_type::media_type_parts_defect(&parsed) {
-        return Some(ctx.by(party).report_with(
-            crate::violations::token::media_type_defect(defect),
-            format!("Invalid Content-Type '{}': {}", val, defect.message()),
-        ));
-    }
-
-    None
+    // still here, with the clause the reader rendered inside it. One finding per
+    // part: each names the part it is about, so two of them in one value are
+    // two things to correct and not one said twice.
+    crate::helpers::media_type::media_type_parts_defects(&parsed)
+        .into_iter()
+        .map(|defect| {
+            ctx.by(party).report_with(
+                crate::violations::token::media_type_defect(defect),
+                format!("Invalid Content-Type '{}': {}", val, defect.message()),
+            )
+        })
+        .collect()
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -397,7 +400,7 @@ mod tests {
     /// directly, under a context assembled the way the engine assembles one —
     /// which is what makes a declared defect resolve its configured severity
     /// here too.
-    fn check_one_value(val: &str) -> Option<Violation> {
+    fn check_one_value(val: &str) -> Vec<Violation> {
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&["content_type_valid"]);
         let resolved = ContentTypeValid.prepare(&cfg).expect("a preparable config");
         let severities = crate::rules::violations_for(&ContentTypeValid, &cfg);
@@ -442,15 +445,47 @@ mod tests {
     fn content_type_parsing_cases(#[case] val: &str, #[case] expect_violation: bool) {
         let res = check_one_value(val);
         if expect_violation {
-            assert!(res.is_some(), "expected violation for '{}'", val);
+            assert!(!res.is_empty(), "expected violation for '{}'", val);
         } else {
             assert!(
-                res.is_none(),
+                res.is_empty(),
                 "unexpected violation for '{}': {:?}",
                 val,
                 res
             );
         }
+    }
+
+    /// Every malformed part of one value is its own finding, in the order
+    /// written, and each sentence names its part. The reading answered with the
+    /// first part that failed and stopped, so the empty `c` in the first row
+    /// was reported by nothing, and the unclosed charset in the third only by
+    /// the rule that reads the charset's name.
+    #[rstest]
+    #[case("text/plain; a=b@; c=", &["token_character_forbidden", "parameter_value_empty"])]
+    #[case("te@xt/plain; a=", &["token_character_forbidden", "parameter_value_empty"])]
+    #[case(
+        "text/plain; a=b@; charset=\"x",
+        &["token_character_forbidden", "quoted_string_delimiter_missing"]
+    )]
+    #[case("text/plain; badparam; c=", &["parameter_equals_missing", "parameter_value_empty"])]
+    #[case("text/plain; =x; =y", &["token_empty", "token_empty"])]
+    #[case(
+        "text/plain; a =b@",
+        &["parameter_equals_whitespace_forbidden", "token_character_forbidden"]
+    )]
+    #[case("text/plain; a=b@; c=d", &["token_character_forbidden"])]
+    fn every_malformed_part_is_a_finding(#[case] val: &str, #[case] ids: &[&str]) {
+        let found = check_one_value(val);
+        let found_ids: Vec<&str> = found.iter().map(|v| &*v.violation).collect();
+        assert_eq!(found_ids, ids, "for '{val}'");
+        let messages: std::collections::HashSet<&str> =
+            found.iter().map(|v| v.message.as_str()).collect();
+        assert_eq!(
+            messages.len(),
+            found.len(),
+            "two sentences alike: {found:?}"
+        );
     }
 
     /// The octet between the two constructs is § 5.6.6's Note, not § 5.6.2's
@@ -463,7 +498,9 @@ mod tests {
     #[case("text/plain; charset= utf-8")]
     #[case("multipart/mixed; boundary= abc")]
     fn whitespace_beside_the_equals_is_the_parameter_entry(#[case] val: &str) {
-        let v = check_one_value(val).expect("a violation");
+        let found = check_one_value(val);
+        assert_eq!(found.len(), 1, "for '{val}': {found:?}");
+        let v = &found[0];
         assert_eq!(
             v.violation, "parameter_equals_whitespace_forbidden",
             "for '{}'",
@@ -490,10 +527,10 @@ mod tests {
     fn extra_content_type_cases(#[case] val: &str, #[case] expect_violation: bool) {
         let res = check_one_value(val);
         if expect_violation {
-            assert!(res.is_some(), "expected violation for '{}'", val);
+            assert!(!res.is_empty(), "expected violation for '{}'", val);
         } else {
             assert!(
-                res.is_none(),
+                res.is_empty(),
                 "unexpected violation for '{}': {:?}",
                 val,
                 res

@@ -4,7 +4,7 @@
 
 use crate::helpers::headers::{combined_field_value_as_written, trim_ows};
 use crate::helpers::list::list_members_as_written;
-use crate::helpers::media_type::{media_type_parts_defect, parse_media_type};
+use crate::helpers::media_type::{media_type_parts_defects, parse_media_type};
 use crate::helpers::shown::shown_in_finding;
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
@@ -95,7 +95,7 @@ impl AcceptPatchHeaderValid {
     ///
     /// The `[RFC2616]` in the sentence that hands the members off is the RFC's
     /// own wording and stays byte-exact; § 3.7 of that document is RFC 9110
-    /// § 8.3.1 today, which is where `media_type_parts_defect` takes the grammar
+    /// § 8.3.1 today, which is where `media_type_parts_defects` takes the grammar
     /// from.
     ///
     /// cite(RFC 5789 § 3.1, label: Accept-Patch grammar): "Accept-Patch = "Accept-Patch" ":" 1#media-type"
@@ -178,15 +178,21 @@ impl AcceptPatchHeaderValid {
             // octets, while the helper is also called on a `Content-Type` that
             // was not, so `describe_octet` would be claiming more than the helper
             // knows.
-            if let Some(defect) = media_type_parts_defect(&parsed) {
-                out.push(ctx.report_with(
-                    media_type_defect(defect),
-                    format!(
-                        "Accept-Patch member '{}' derives from no media-type: {}",
-                        shown_in_finding(member),
-                        defect.message()
-                    ),
-                ));
+            //
+            // One finding per malformed part, since each names its part: a
+            // member with two bad parameters is two things to correct.
+            let defects = media_type_parts_defects(&parsed);
+            if !defects.is_empty() {
+                for defect in defects {
+                    out.push(ctx.report_with(
+                        media_type_defect(defect),
+                        format!(
+                            "Accept-Patch member '{}' derives from no media-type: {}",
+                            shown_in_finding(member),
+                            defect.message()
+                        ),
+                    ));
+                }
                 continue;
             }
 
@@ -680,6 +686,39 @@ mod tests {
         assert_ne!(
             field.message, member.message,
             "each rule names its own field"
+        );
+    }
+
+    /// Every malformed part of a member is its own finding. The shared reading
+    /// answered with the first part that failed, so the empty `c` here was
+    /// reported by nothing.
+    #[test]
+    fn every_malformed_part_of_a_member_is_a_finding() {
+        let rule = AcceptPatchHeaderValid;
+        let mut tx = make_test_transaction();
+        tx.request.method = "PATCH".into();
+        tx.response = Some(ResponseInfo {
+            status: 200,
+            version: "HTTP/1.1".into(),
+            headers: crate::test_helpers::make_headers_from_pairs(&[(
+                "accept-patch",
+                "text/plain; a=b@; c=",
+            )]),
+            body_length: None,
+            body_interrupted: false,
+            trailers: None,
+        });
+        let found = crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        );
+        let ids: Vec<&str> = found.iter().map(|v| &*v.violation).collect();
+        assert_eq!(
+            ids,
+            ["token_character_forbidden", "parameter_value_empty"],
+            "{found:?}"
         );
     }
 

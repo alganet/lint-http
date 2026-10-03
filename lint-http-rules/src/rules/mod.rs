@@ -3856,7 +3856,7 @@ enabled = "true"
     /// `expect_header_valid` alone for as long as the rules reading a media type
     /// trimmed the octet and published the leniency in their `description()`.
     /// Ending that leniency in the shared walk gave the id three more declarers
-    /// at once — the two rules reading through `media_type_parts_defect` and the
+    /// at once — the two rules reading through `media_type_parts_defects` and the
     /// one walking an `Accept` member itself — which is this ceiling doing its
     /// job: an operator can now be shown that defect from four seams, and the
     /// number says so.

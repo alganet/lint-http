@@ -13,7 +13,7 @@
 //!
 //! [`parse_media_type`] returns the parts as written and refuses only what the
 //! shape refuses — an absent slash, an empty half. Whether those halves are
-//! *good tokens* is [`media_type_parts_defect`]'s separate question, kept
+//! *good tokens* is [`media_type_parts_defects`]'s separate question, kept
 //! separate because a caller reporting on a registered type and a caller
 //! reporting on a malformed one want different sentences from the same value.
 
@@ -50,7 +50,7 @@ pub enum MediaTypeError {
 /// Parse a Media Type string into type, subtype, and optional params.
 ///
 /// This does NOT fully validate the tokens (e.g. wildcards or invalid chars),
-/// but it separates the structure. [`media_type_parts_defect`] below is the
+/// but it separates the structure. [`media_type_parts_defects`] below is the
 /// other half.
 /// Returns an error message if the structure is invalid (missing slash, empty parts).
 ///
@@ -144,8 +144,12 @@ pub enum MediaTypeDefect<'a> {
     /// A parameter whose name half is empty: `;=value`, which has a value and
     /// nothing it belongs to. `token = 1*tchar` has a one-character floor, and
     /// a scan for an invalid character cannot see this — the empty string holds
-    /// none.
-    ParameterNameEmpty,
+    /// none. Carries the value as written, which is the only thing that tells
+    /// two of them in one field apart.
+    ParameterNameEmpty {
+        /// The `parameter-value` the missing name was written before.
+        value: &'a str,
+    },
     /// A non-`token` octet in a `parameter-name`, carrying the character and
     /// the name it was found in.
     ParameterNameCharacter {
@@ -199,7 +203,10 @@ impl MediaTypeDefect<'_> {
                 "parameter '{}' writes whitespace beside its '=', which parameters do not allow, not even \"bad\" whitespace",
                 name.escape_debug()
             ),
-            Self::ParameterNameEmpty => "empty parameter name".to_string(),
+            Self::ParameterNameEmpty { value } => format!(
+                "empty parameter name before the value '{}'",
+                value.escape_debug()
+            ),
             Self::ParameterNameCharacter { name, character } => format!(
                 "invalid character '{}' in parameter name '{}'",
                 character.escape_debug(),
@@ -256,11 +263,21 @@ impl MediaTypeDefect<'_> {
 /// The half of `media-type` that `parse_media_type` above deliberately leaves:
 /// having separated the parts, what each of them must *be*.
 ///
-/// `None` where the parts derive from the production; otherwise the
-/// [`MediaTypeDefect`] naming which part failed and how. Written when the
-/// second caller arrived; before that these four checks lived inside the first
-/// rule, where a second copy was the only way to ask the same question of
-/// another field.
+/// Empty where the parts derive from the production; otherwise one
+/// [`MediaTypeDefect`] for every part that failed, in the order written. Written
+/// when the second caller arrived; before that these four checks lived inside
+/// the first rule, where a second copy was the only way to ask the same question
+/// of another field.
+///
+/// **Every part, not the first that fails.** The type, the subtype and each
+/// parameter are separate constructs a sender writes separately, so a value can
+/// carry a defect in each and each is a separate thing to correct. This answered
+/// with the first and stopped, which hid every later one: in `text/plain; a=b@;
+/// c=` the empty `c` was reported by nothing, and in `text/plain; a=b@;
+/// charset="x` the charset's unclosed quote was said only by the rule that reads
+/// the charset's *name*, which re-read the parameter's form on its way there.
+/// Within one parameter the `=`, the name and the value are still read apart,
+/// for the same reason.
 ///
 /// **The asterisk is not judged here.** `*` is a `tchar`, so `*/plain` and
 /// `*/*` both derive from `media-type`; what an asterisk *means* is each
@@ -287,23 +304,27 @@ impl MediaTypeDefect<'_> {
 ///
 /// cite(RFC 9110 § 8.3.1): "type       = token subtype    = token"
 /// cite(RFC 9110 § 8.3.1): "The type and subtype tokens are case-insensitive."
-pub fn media_type_parts_defect<'a>(parsed: &ParsedMediaType<'a>) -> Option<MediaTypeDefect<'a>> {
+pub fn media_type_parts_defects<'a>(parsed: &ParsedMediaType<'a>) -> Vec<MediaTypeDefect<'a>> {
+    let mut defects = Vec::new();
+
     // Case is not checked because there is nothing to check: both halves are
     // case-insensitive, so no spelling of them is wrong.
     if let Some(c) = crate::helpers::token::find_invalid_token_char(parsed.type_) {
-        return Some(MediaTypeDefect::TypeCharacter(c));
+        defects.push(MediaTypeDefect::TypeCharacter(c));
     }
 
     // Same production, other half; the quote above covers both lines of it.
     if let Some(c) = crate::helpers::token::find_invalid_token_char(parsed.subtype) {
-        return Some(MediaTypeDefect::SubtypeCharacter(c));
+        defects.push(MediaTypeDefect::SubtypeCharacter(c));
     }
 
     // A media type with no parameters is a media type: the term is `parameters`,
     // whose whole expansion is starred, so a value that stops after the subtype
     // has satisfied it and there is nothing below to run.
     // cite(RFC 9110 § 8.3.1): "The type/subtype MAY be followed by semicolon-delimited parameters (Section 5.6.6) in the form of name/value pairs."
-    let params = parsed.params?;
+    let Some(params) = parsed.params else {
+        return defects;
+    };
 
     // Quote-aware, because a `;` inside a `quoted-string` parameter value does
     // not start the next parameter. Each segment comes back already trimmed of
@@ -320,25 +341,29 @@ pub fn media_type_parts_defect<'a>(parsed: &ParsedMediaType<'a>) -> Option<Media
             // The "=" is not optional inside `parameter`, so a bare token among
             // the parameters is not a valueless flag.
             Err(ParameterDefect::NoEquals(segment)) => {
-                return Some(MediaTypeDefect::ParameterMissingEquals(segment))
+                defects.push(MediaTypeDefect::ParameterMissingEquals(segment));
+                continue;
             }
         };
 
-        // Reported before the name is judged, which is the order
-        // `expect_header_valid` has always read these two in: the octet sits
-        // between the constructs and a sender put it there on purpose, while an
-        // empty or non-`token` name is a defect of one construct alone.
+        // Read before the name, which is the order `expect_header_valid` has
+        // always read these two in: the octet sits between the constructs and a
+        // sender put it there on purpose, while an empty or non-`token` name is
+        // a defect of one construct alone. The name and value come back trimmed
+        // of it, so neither check below meets the same octet again.
         // cite(RFC 9110 § 5.6.6): "Note: Parameters do not allow whitespace (not even "bad" whitespace) around the "=" character."
         if parameter.whitespace_beside_equals {
-            return Some(MediaTypeDefect::ParameterEqualsWhitespace(parameter.name));
+            defects.push(MediaTypeDefect::ParameterEqualsWhitespace(parameter.name));
         }
 
         if parameter.name.is_empty() {
-            return Some(MediaTypeDefect::ParameterNameEmpty);
+            defects.push(MediaTypeDefect::ParameterNameEmpty {
+                value: parameter.value,
+            });
         }
         // cite(RFC 9110 § 5.6.6): "parameter-name  = token"
-        if let Some(c) = crate::helpers::token::find_invalid_token_char(parameter.name) {
-            return Some(MediaTypeDefect::ParameterNameCharacter {
+        else if let Some(c) = crate::helpers::token::find_invalid_token_char(parameter.name) {
+            defects.push(MediaTypeDefect::ParameterNameCharacter {
                 name: parameter.name,
                 character: c,
             });
@@ -351,7 +376,7 @@ pub fn media_type_parts_defect<'a>(parsed: &ParsedMediaType<'a>) -> Option<Media
         // helper.
         // cite(RFC 9110 § 5.6.6): "parameter-value = ( token / quoted-string )"
         if let Err(defect) = token_or_quoted_string(parameter.value) {
-            return Some(MediaTypeDefect::ParameterValue {
+            defects.push(MediaTypeDefect::ParameterValue {
                 name: parameter.name,
                 value: parameter.value,
                 defect,
@@ -359,7 +384,7 @@ pub fn media_type_parts_defect<'a>(parsed: &ParsedMediaType<'a>) -> Option<Media
         }
     }
 
-    None
+    defects
 }
 
 /// Extract the value of a `boundary` parameter from a `multipart/*` Content-Type header.
@@ -393,7 +418,7 @@ pub fn extract_multipart_boundary(val: &str) -> Option<String> {
     for parameter in parameters(params) {
         // A malformed segment names no boundary, and reporting is not this
         // function's job: `content_type_valid` reads the same
-        // value through `media_type_parts_defect` and says so there.
+        // value through `media_type_parts_defects` and says so there.
         let Ok(parameter) = parameter else { continue };
 
         // cite(RFC 9110 § 5.6.6): "Parameter names are case-insensitive."

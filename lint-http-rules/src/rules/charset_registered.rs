@@ -214,7 +214,7 @@ impl Rule for CharsetRegistered {
                     // split, the bracketed-empty skip and the cut at the first `=`.
                     // A segment with no `=` is not this rule's finding —
                     // `content_type_valid` reads the same field
-                    // through `media_type_parts_defect` and reports it there — so it
+                    // through `media_type_parts_defects` and reports it there — so it
                     // is skipped rather than judged, and the whitespace beside the
                     // `=` is the leniency this rule publishes.
                     for parameter in crate::helpers::parameter::parameters(params) {

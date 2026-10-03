@@ -28,7 +28,7 @@
 //! `Cache-Control` tolerate an empty directive argument on the record. A
 //! *parameter* value is not one of those: four sites in this tree report it,
 //! independently, and all four cite the same line to do it —
-//! [`media_type_parts_defect`](crate::helpers::media_type::media_type_parts_defect),
+//! [`media_type_parts_defects`](crate::helpers::media_type::media_type_parts_defects),
 //! `accept_header_media_type_syntax`, `charset_registered` for its `charset`
 //! and `multipart_boundary_syntax` for its `boundary`. Where the callers
 //! already agree, the def records the agreement rather than making it.
