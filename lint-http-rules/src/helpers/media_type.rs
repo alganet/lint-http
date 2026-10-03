@@ -276,8 +276,12 @@ impl MediaTypeDefect<'_> {
 /// c=` the empty `c` was reported by nothing, and in `text/plain; a=b@;
 /// charset="x` the charset's unclosed quote was said only by the rule that reads
 /// the charset's *name*, which re-read the parameter's form on its way there.
-/// Within one parameter the `=`, the name and the value are still read apart,
-/// for the same reason.
+///
+/// **Within one parameter the reading is a chain, and answers once.** The `=`,
+/// the name and the value are three readings of one `parameter`, and a value
+/// whose parameter is already condemned is text the first finding has claimed.
+/// The `Accept` rule reads its media-range parameters the same way, and the two
+/// readers of § 5.6.6 have to agree about one value.
 ///
 /// **The asterisk is not judged here.** `*` is a `tchar`, so `*/plain` and
 /// `*/*` both derive from `media-type`; what an asterisk *means* is each
@@ -349,24 +353,27 @@ pub fn media_type_parts_defects<'a>(parsed: &ParsedMediaType<'a>) -> Vec<MediaTy
         // Read before the name, which is the order `expect_header_valid` has
         // always read these two in: the octet sits between the constructs and a
         // sender put it there on purpose, while an empty or non-`token` name is
-        // a defect of one construct alone. The name and value come back trimmed
-        // of it, so neither check below meets the same octet again.
+        // a defect of one construct alone. Each `continue` below ends the one
+        // parameter's chain and goes on to the next parameter.
         // cite(RFC 9110 § 5.6.6): "Note: Parameters do not allow whitespace (not even "bad" whitespace) around the "=" character."
         if parameter.whitespace_beside_equals {
             defects.push(MediaTypeDefect::ParameterEqualsWhitespace(parameter.name));
+            continue;
         }
 
         if parameter.name.is_empty() {
             defects.push(MediaTypeDefect::ParameterNameEmpty {
                 value: parameter.value,
             });
+            continue;
         }
         // cite(RFC 9110 § 5.6.6): "parameter-name  = token"
-        else if let Some(c) = crate::helpers::token::find_invalid_token_char(parameter.name) {
+        if let Some(c) = crate::helpers::token::find_invalid_token_char(parameter.name) {
             defects.push(MediaTypeDefect::ParameterNameCharacter {
                 name: parameter.name,
                 character: c,
             });
+            continue;
         }
 
         // `parameter-value = ( token / quoted-string )`, read by the function

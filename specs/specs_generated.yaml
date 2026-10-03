@@ -10653,7 +10653,7 @@ sources:
     snippet: 'Note: Parameters do not allow whitespace (not even "bad" whitespace) around the "=" character.'
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
-      line: 354
+      line: 358
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 526
     - file: lint-http-rules/src/rules/expect_header_valid.rs
@@ -10665,7 +10665,7 @@ sources:
     snippet: Parameter names are case-insensitive.
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
-      line: 423
+      line: 430
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 312
     - file: lint-http-rules/src/rules/charset_registered.rs
@@ -10677,7 +10677,7 @@ sources:
     snippet: parameter-name  = token
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
-      line: 364
+      line: 370
     - file: lint-http-rules/src/helpers/parameter.rs
       line: 85
     - file: lint-http-rules/src/helpers/parameter.rs
@@ -10691,7 +10691,7 @@ sources:
     snippet: parameter-value = ( token / quoted-string )
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
-      line: 377
+      line: 384
     - file: lint-http-rules/src/helpers/word.rs
       line: 26
     - file: lint-http-rules/src/rules/expect_header_valid.rs
@@ -10721,7 +10721,7 @@ sources:
     snippet: The type and subtype tokens are case-insensitive.
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
-      line: 306
+      line: 310
     - file: lint-http-rules/src/helpers/response_content.rs
       line: 91
     - file: lint-http-rules/src/registries/mod.rs
@@ -10753,7 +10753,7 @@ sources:
     snippet: The type/subtype MAY be followed by semicolon-delimited parameters (Section 5.6.6) in the form of name/value pairs.
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
-      line: 324
+      line: 328
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 100
   - label: media-type grammar
@@ -10775,7 +10775,7 @@ sources:
     snippet: type       = token subtype    = token
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
-      line: 305
+      line: 309
   - label: lint-http-rules/src/helpers/parameter.rs
     section: § 5.6.6
     snippet: parameter       = parameter-name "=" parameter-value
