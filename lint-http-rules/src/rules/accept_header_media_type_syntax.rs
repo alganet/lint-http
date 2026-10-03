@@ -220,12 +220,13 @@ impl Rule for AcceptHeaderMediaTypeSyntax {
             // media-range carries the parameters.
             // cite(RFC 9110 § 12.5.1): "Accept = #( media-range [ weight ] )"
             // cite(RFC 9110 § 12.5.1): "Each media-range might be followed by optional applicable media type parameters (e.g., charset), followed by an optional "q" parameter for indicating a relative weight (Section 12.4.2)."
-            // One member's reading, and the unit this rule answers in. A
-            // media-range and everything hanging off it is one thing the sender
-            // wrote, so the first defect in it answers for it. But the *next*
-            // member is a second preference the sender stated, and while this
-            // sat inside the walk it was never read once the first member had
-            // anything wrong with it.
+            // One member's reading. Each member is a second preference the
+            // sender stated, and while this sat inside the walk it was never
+            // read once the first member had anything wrong with it. Inside a
+            // member the type, the subtype and each parameter are written
+            // separately, so each answers for itself; only a member that is no
+            // `type "/" subtype` pair at all ends here, having nothing for a
+            // parameter to hang off.
             let member_defect = |hdr: &str,
                                  member: &str,
                                  party: crate::lint::Party|
@@ -241,6 +242,7 @@ impl Rule for AcceptHeaderMediaTypeSyntax {
                 // cite(RFC 9110 § 5.6.6): "parameters      = *( OWS ";" OWS [ parameter ] )"
                 // cite(RFC 9110 § 5.6.3, label: OWS grammar): "OWS            = *( SP / HTAB )"
                 let media = crate::helpers::headers::trim_ows(parts.next().unwrap_or(""));
+                let mut out = Vec::new();
 
                 // A bare asterisk is none of the three shapes, and it needs
                 // no branch of its own to say so: it holds no `/`, so the
@@ -309,16 +311,21 @@ impl Rule for AcceptHeaderMediaTypeSyntax {
                         // The subtype is exempted when it is the literal
                         // asterisk, since that is the wildcard rather than
                         // a name.
+                        //
+                        // None of the three ends the member: the parameters
+                        // after a malformed half are still parameters of a
+                        // pair, and `te@xt/plain;a=` has an empty `a` to
+                        // correct whatever the type is.
                         if let Some(c) =
                             crate::helpers::token::find_invalid_token_char(parsed.type_)
                         {
-                            return vec![ctx.by(party).report_with(
+                            out.push(ctx.by(party).report_with(
                                 token_character(c),
                                 format!(
                                     "Invalid token '{}' in media type '{}' of {}",
                                     c, parsed.type_, hdr
                                 ),
-                            )];
+                            ));
                         }
                         // A wildcard type with a concrete subtype is not one of
                         // the shapes the asterisk has a meaning in. This is a
@@ -331,22 +338,22 @@ impl Rule for AcceptHeaderMediaTypeSyntax {
                         // `content_type_valid` takes the same
                         // position on the same shape in Content-Type.
                         if parsed.type_ == "*" {
-                            return vec![ctx.by(party).report_with(&MEDIA_RANGE_WILDCARD_INVALID, format!(
+                            out.push(ctx.by(party).report_with(&MEDIA_RANGE_WILDCARD_INVALID, format!(
                                         "Invalid media-range '{}' in {} header: a wildcard type is only meaningful with a wildcard subtype ('*/*'), since the asterisk names all media types or all subtypes of one type and nothing else",
                                         media, hdr
-                                    ))];
+                                    )));
                         }
                         if parsed.subtype != "*" {
                             if let Some(c) =
                                 crate::helpers::token::find_invalid_token_char(parsed.subtype)
                             {
-                                return vec![ctx.by(party).report_with(
+                                out.push(ctx.by(party).report_with(
                                     token_character(c),
                                     format!(
                                         "Invalid token '{}' in media subtype '{}' of {}",
                                         c, parsed.subtype, hdr
                                     ),
-                                )];
+                                ));
                             }
                         }
                     }
@@ -361,7 +368,6 @@ impl Rule for AcceptHeaderMediaTypeSyntax {
                 // still a chain: a name that is not a token and a value that is
                 // not a word are two readings of one `parameter`, and the
                 // second reads text the first has already condemned.
-                let mut out = Vec::new();
                 let mut weight_seen = false;
                 for p in parts {
                     let p = p.trim();
@@ -1163,6 +1169,26 @@ mod tests {
             "{:?}",
             found[1].message
         );
+    }
+
+    /// A malformed half of the pair does not end the media-range: its
+    /// parameters are still written, and still read. The type, the subtype and
+    /// the wildcard each returned before the parameter walk, so the empty `a`
+    /// here was reported by nothing.
+    #[rstest]
+    #[case("te@xt/plain;a=", &["token_character_forbidden", "parameter_value_empty"])]
+    #[case("text/pl@in;a=", &["token_character_forbidden", "parameter_value_empty"])]
+    #[case("*/json;a=", &["media_range_wildcard_invalid", "parameter_value_empty"])]
+    #[case(
+        "te@xt/pl@in;a=",
+        &["token_character_forbidden", "token_character_forbidden", "parameter_value_empty"]
+    )]
+    // One parameter's `=`, name and value are still a chain answered once.
+    #[case("text/plain;a =b@", &["parameter_equals_whitespace_forbidden"])]
+    fn a_malformed_half_does_not_hide_the_parameters(#[case] value: &str, #[case] ids: &[&str]) {
+        let found = all_accept(value);
+        let found_ids: Vec<&str> = found.iter().map(|v| &*v.violation).collect();
+        assert_eq!(found_ids, ids, "{value}: {found:?}");
     }
 
     /// Two media-ranges writing the same defective parameter are two sentences
