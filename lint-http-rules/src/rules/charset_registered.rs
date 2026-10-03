@@ -5,44 +5,29 @@
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::charset::{CHARSET_EMPTY, CHARSET_UNREGISTERED, RFC_9110_8_3_2};
-use crate::violations::parameter::{PARAMETER_VALUE_EMPTY, RFC_9110_5_6_6};
-use crate::violations::quoted_pair::QUOTED_PAIR_MALFORMED;
-use crate::violations::quoted_string::{
-    quoted_string_defect, QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
-    QUOTED_STRING_DELIMITER_MISSING, QUOTED_STRING_QUOTE_ESCAPE_MISSING, RFC_9110_5_6_4,
-};
-use crate::violations::token::{
-    token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN,
-    TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
-};
+use crate::violations::parameter::RFC_9110_5_6_6;
+use crate::violations::quoted_string::RFC_9110_5_6_4;
+use crate::violations::token::RFC_9110_5_6_2;
 use crate::violations::ViolationDef;
 
 pub struct CharsetRegistered;
 
-/// What this rule reports about the *parameter* it reads, which is everything
-/// it can say before the name is a charset at all. `charset=` with nothing
-/// after it, a `quoted-string` that does not close, an unquoted value holding
-/// an octet no `tchar` admits: none of those is about character sets, and each
-/// is the same defect `content_type_valid` reports about the same field line.
+/// What this rule is named for, and nothing else: a name that is in neither
+/// the registry nor the configured list, and a `charset=""` whose quoting is
+/// well formed and whose *name* is empty. The second is the pair worth keeping
+/// apart: `charset=` is a parameter with no value and `charset=""` is a
+/// parameter whose value is a `quoted-string` deriving exactly as it should,
+/// holding a charset name of nothing. One is § 5.6.6's defect and the other is
+/// § 8.3.2's.
 ///
-/// What stays on the older API is what this rule is named for — a name that is
-/// not in the configured list, and a `charset=""` whose quoting is well formed
-/// and whose *name* is empty. The second is the pair worth keeping apart:
-/// `charset=` is a parameter with no value and `charset=""` is a parameter
-/// whose value is a `quoted-string` deriving exactly as it should, holding a
-/// charset name of nothing. One is § 5.6.6's defect and the other is § 8.3.2's,
-/// and the `charset` subject that owns the second is unwritten.
-static DECLARED: &[&ViolationDef] = &[
-    &CHARSET_EMPTY,
-    &CHARSET_UNREGISTERED,
-    &PARAMETER_VALUE_EMPTY,
-    &TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
-    &TOKEN_CHARACTER_FORBIDDEN,
-    &QUOTED_STRING_DELIMITER_MISSING,
-    &QUOTED_PAIR_MALFORMED,
-    &QUOTED_STRING_QUOTE_ESCAPE_MISSING,
-    &QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
-];
+/// **The parameter's form is not here.** `charset=` with nothing after it, a
+/// `quoted-string` that does not close, an unquoted value holding an octet no
+/// `tchar` admits: none of those is about character sets, and each is a defect
+/// `content_type_valid` reports about the same field line, since that rule
+/// reads every part of the `media-type`. This rule declared the seven too and
+/// reported them a second time; a value that is no `parameter-value` names no
+/// charset to look up, and it is passed over.
+static DECLARED: &[&ViolationDef] = &[&CHARSET_EMPTY, &CHARSET_UNREGISTERED];
 
 /// The specification references this rule declares beyond the catalogue's
 /// § 8.3.2, each named so a finding site can cite the one it enforces.
@@ -95,7 +80,7 @@ allowed = []
     }
 
     fn description(&self) -> &'static str {
-        "Check charset names against the IANA Character Sets registry, wherever HTTP writes one. A `Content-Type`'s `charset` parameter is one site and an `Accept-Charset` member is the other; the rule also reports an empty `charset`, a malformed quoted-string, and characters that do not belong in the name.\n\n**Two fields, one question, and that is what the rule is named after.** RFC 9110 §8.3.2 defines charset names once and §12.5.2 sends a reader there for the ones an `Accept-Charset` carries, so the same name reached through a `parameter` value and through a bare `token` is the same name. Reading only `Content-Type` left a field whose every member *is* a charset name unasked. **Every unregistered member of an `Accept-Charset` is reported**, unlike the `Content-Type` walk, which picks the first of however many lines: `#( ( token / \"*\" ) [ weight ] )` states a preference per position, so three names nobody registered are three names to correct. The `*` is exempt, being the production's other alternative rather than a charset; an empty member and a name that is not a `token` are `accept_charset_valid`'s findings, since a name that does not derive is not a name to look up.\n\n**The registry is the check.** RFC 9110 §8.3.2 says charset names *ought to* be registered in the IANA \"Character Sets\" registry, and this crate carries a snapshot of it: every name, preferred MIME name and alias, so `latin1` is as registered as `ISO-8859-1`. It used to ask a three-name list in its configuration instead, which reported `Shift_JIS`, `windows-1252` and every other registered charset as unregistered. **`allowed` adds to the registry**: a deployment that knowingly sends a name nobody registered names it there. Matching is case-insensitive, as §8.3.2 requires, and a quoted value is compared after unescaping, since the quoted and unquoted forms are equivalent.\n\n**`token` is not the charset production.** An unquoted name is checked against `token`, while a charset name follows `mime-charset` (RFC 2978 §2.3). The two sets are *incomparable*: `mime-charset` admits `{` and `}` that `token` rejects, and `token` admits `*`, `.` and `|` that `mime-charset` rejects — so `charset=utf.8` reaches the registry check rather than being called malformed. Neither direction changes a verdict: RFC 9110 §8.3.2 says no registered charset name uses braces, and a name carrying `.` or `*` is reported by the registry check unless the registry or `allowed` holds it. Only the wording of the finding differs.\n\n**Scope:** this rule reports only on charsets. A `Content-Type` that does not parse as a `media-type`, and the presence of more than one `Content-Type` field line, are both `content_type_valid`'s findings; everything about an `Accept-Charset` member other than its name — the weight, the empty element, the deprecation — is `accept_charset_valid`'s. It reads every `Content-Type` and every `Accept-Charset` line in the header section of each message, in both directions, and attributes each to whoever wrote it; trailers are not read, since a `Content-Type` there is malformed framing rather than a charset question.\n\n**One silence worth knowing about:** an unbalanced quote in an *earlier* parameter swallows the rest of the value, so `boundary=\"unterminated; charset=bogus` yields no charset finding here. The value is malformed and `content_type_valid` reports it; there is genuinely no parameter list left to read once the quoting breaks."
+        "Check charset names against the IANA Character Sets registry, wherever HTTP writes one. A `Content-Type`'s `charset` parameter is one site and an `Accept-Charset` member is the other; the rule also reports a quoted charset name of nothing (`charset=\"\"`).\n\n**Two fields, one question, and that is what the rule is named after.** RFC 9110 §8.3.2 defines charset names once and §12.5.2 sends a reader there for the ones an `Accept-Charset` carries, so the same name reached through a `parameter` value and through a bare `token` is the same name. Reading only `Content-Type` left a field whose every member *is* a charset name unasked. **Every unregistered member of an `Accept-Charset` is reported**, unlike the `Content-Type` walk, which picks the first of however many lines: `#( ( token / \"*\" ) [ weight ] )` states a preference per position, so three names nobody registered are three names to correct. The `*` is exempt, being the production's other alternative rather than a charset; an empty member and a name that is not a `token` are `accept_charset_valid`'s findings, since a name that does not derive is not a name to look up.\n\n**The registry is the check.** RFC 9110 §8.3.2 says charset names *ought to* be registered in the IANA \"Character Sets\" registry, and this crate carries a snapshot of it: every name, preferred MIME name and alias, so `latin1` is as registered as `ISO-8859-1`. It used to ask a three-name list in its configuration instead, which reported `Shift_JIS`, `windows-1252` and every other registered charset as unregistered. **`allowed` adds to the registry**: a deployment that knowingly sends a name nobody registered names it there. Matching is case-insensitive, as §8.3.2 requires, and a quoted value is compared after unescaping, since the quoted and unquoted forms are equivalent.\n\n**`token` is not the charset production.** An unquoted name is checked against `token`, while a charset name follows `mime-charset` (RFC 2978 §2.3). The two sets are *incomparable*: `mime-charset` admits `{` and `}` that `token` rejects, and `token` admits `*`, `.` and `|` that `mime-charset` rejects — so `charset=utf.8` reaches the registry check rather than being called malformed. Neither direction changes a verdict: RFC 9110 §8.3.2 says no registered charset name uses braces, and a name carrying `.` or `*` is reported by the registry check unless the registry or `allowed` holds it. Only which rule says so differs.\n\n**Scope:** this rule reports only on charsets. A `Content-Type` that does not parse as a `media-type`, a `charset` parameter whose value is no `token` or `quoted-string` (`charset=`, `charset=\"utf-8`, `charset=utf@8`), and the presence of more than one `Content-Type` field line are all `content_type_valid`'s findings, since that rule reads every part of the `media-type`, and a value that is not a `parameter-value` names no charset to look up; everything about an `Accept-Charset` member other than its name — the weight, the empty element, the deprecation — is `accept_charset_valid`'s. It reads every `Content-Type` and every `Accept-Charset` line in the header section of each message, in both directions, and attributes each to whoever wrote it; trailers are not read, since a `Content-Type` there is malformed framing rather than a charset question.\n\n**One silence worth knowing about:** an unbalanced quote in an *earlier* parameter swallows the rest of the value, so `boundary=\"unterminated; charset=bogus` yields no charset finding here. The value is malformed and `content_type_valid` reports it; there is genuinely no parameter list left to read once the quoting breaks."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -152,8 +137,8 @@ allowed = []
             },
             Example {
                 compliance: Compliance::NonCompliant,
-                label: None,
-                snippet: "HTTP/1.1 200 OK\nContent-Type: text/plain; charset=\"unfinished",
+                label: Some("(a quoted charset name of nothing)"),
+                snippet: "HTTP/1.1 200 OK\nContent-Type: text/plain; charset=\"\"",
             },
         ]
     }
@@ -225,17 +210,10 @@ impl Rule for CharsetRegistered {
                             // Nothing after the "=" is not a charset name that
                             // happens to be unregistered — it is not a
                             // `parameter-value` at all, which is the parameter's
-                            // defect and not this field's. The sentence saying so
-                            // is on the def, where the three other rules reporting
-                            // it read the same one.
+                            // defect and `content_type_valid`'s finding about the
+                            // same line. There is no name to look up.
                             if value.is_empty() {
-                                return Some(ctx.by(party).report_with(
-                                    &PARAMETER_VALUE_EMPTY,
-                                    format!(
-                                        "Invalid Content-Type in {}: empty 'charset' parameter",
-                                        which
-                                    ),
-                                ));
+                                continue;
                             }
 
                             // The two alternatives of `parameter-value`, each
@@ -244,19 +222,14 @@ impl Rule for CharsetRegistered {
                             // step, `token` is checked character by character.
                             // A charset name is compared after unescaping, since
                             // "the quoted and unquoted values are equivalent".
+                            // A value deriving from neither names no charset, and
+                            // the defect is `content_type_valid`'s, which reads
+                            // every parameter of the same `media-type`.
                             let mut value_owned: Option<String> = None;
                             if value.starts_with('"') {
                                 match crate::helpers::quoted_string::unescape_quoted_string(value) {
                                     Ok(u) => value_owned = Some(u),
-                                    Err(defect) => {
-                                        return Some(ctx.by(party).report_with(
-                                            quoted_string_defect(defect),
-                                            format!(
-                                                "Invalid Content-Type in {}: 'charset' quoted-string invalid: {}",
-                                                which, defect.message(value)
-                                            ),
-                                        ))
-                                    }
+                                    Err(_) => continue,
                                 }
                             } else {
                                 // `token` is not the charset production, and the
@@ -273,19 +246,13 @@ impl Rule for CharsetRegistered {
                                 // with braces is not registered (RFC 9110 §8.3.2
                                 // says so outright), and a name with "." or "*"
                                 // that is not in the allowlist is reported by the
-                                // membership check below. Only the wording of the
-                                // finding differs. (§8.3.2 makes this point in a
-                                // gutter-marked note apycite cannot quote.)
-                                if let Some(c) =
-                                    crate::helpers::token::find_invalid_token_char(value)
-                                {
-                                    return Some(ctx.by(party).report_with(
-                                        token_character(c),
-                                        format!(
-                                            "Invalid Content-Type in {}: charset contains invalid character '{}'",
-                                            which, c
-                                        ),
-                                    ));
+                                // membership check below. Only which rule says so
+                                // differs: a value that is no `token` is
+                                // `content_type_valid`'s finding. (§8.3.2 makes
+                                // this point in a gutter-marked note apycite
+                                // cannot quote.)
+                                if crate::helpers::token::find_invalid_token_char(value).is_some() {
+                                    continue;
                                 }
                             }
                             let value = value_owned.as_deref().unwrap_or(value);
@@ -632,57 +599,48 @@ mod tests {
         cfg
     }
 
-    /// One `Content-Type` line, two rules, one id — and a third field with a
-    /// different parameter name reaching the same one.
-    ///
-    /// `charset=` is read by this rule for its name and by
-    /// `content_type_valid` for its grammar, and before the def existed the two
-    /// wrote different sentences about the same absent value with no name in
-    /// common. `boundary=` is the same defect under another parameter, which is
-    /// the claim a subject named after the *production* makes and a subject
-    /// named after a field cannot.
-    #[test]
-    fn an_empty_parameter_value_is_one_id_across_three_readings() {
-        let response_with = |ct: &str| {
-            let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
-            tx.response.as_mut().expect("a response").headers =
-                crate::test_helpers::make_headers_from_pairs(&[("content-type", ct)]);
-            tx
-        };
+    /// A parameter's form is one defect, reported once, by the rule that reads
+    /// every part of the `media-type`. The charset and boundary readers used to
+    /// re-read it on their way to the name and report it a second time, under
+    /// the same id about the same octets; a value that is no `parameter-value`
+    /// names no charset and no boundary, so they now pass it over.
+    #[rstest]
+    #[case("text/plain; charset=", "parameter_value_empty")]
+    #[case("text/plain; charset=\"utf-8", "quoted_string_delimiter_missing")]
+    #[case("text/plain; charset=\"ut\"f8\"", "quoted_string_quote_escape_missing")]
+    #[case("text/plain; charset=ut@f8", "token_character_forbidden")]
+    #[case("multipart/mixed; boundary=", "parameter_value_empty")]
+    #[case("multipart/mixed; boundary=\"abcd", "quoted_string_delimiter_missing")]
+    #[case(
+        "multipart/mixed; boundary=\"ab\"cd\"",
+        "quoted_string_quote_escape_missing"
+    )]
+    #[case("multipart/mixed; boundary=ab@cd", "token_character_forbidden")]
+    fn a_parameters_form_is_reported_once(#[case] ct: &str, #[case] id: &str) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().expect("a response").headers =
+            crate::test_helpers::make_headers_from_pairs(&[("content-type", ct)]);
         let history = crate::transaction_history::TransactionHistory::empty();
+        let run = |rule: &dyn Rule, cfg: &crate::config::Config| {
+            crate::test_helpers::run_rule_all(rule, &tx, &history, cfg)
+        };
 
-        let charset = crate::test_helpers::run_rule(
-            &CharsetRegistered,
-            &response_with("text/plain; charset="),
-            &history,
-            &make_cfg(),
-        )
-        .expect("a finding about the charset parameter");
-        assert_eq!(charset.violation, "parameter_value_empty");
-
-        let grammar = crate::test_helpers::run_rule(
+        let grammar = run(
             &crate::rules::content_type_valid::ContentTypeValid,
-            &response_with("text/plain; charset="),
-            &history,
             &crate::test_helpers::make_test_config_with_enabled_rules(&["content_type_valid"]),
-        )
-        .expect("a finding about the field");
-        assert_eq!(grammar.violation, charset.violation);
-        assert_ne!(
-            grammar.message, charset.message,
-            "each rule keeps its wording"
         );
+        let ids: Vec<&str> = grammar.iter().map(|v| &*v.violation).collect();
+        assert_eq!(ids, [id], "{ct}: {grammar:?}");
 
-        let boundary = crate::test_helpers::run_rule(
+        let charset = run(&CharsetRegistered, &make_cfg());
+        assert!(charset.is_empty(), "{ct}: {charset:?}");
+        let boundary = run(
             &crate::rules::multipart_boundary_syntax::MultipartBoundarySyntax,
-            &response_with("multipart/mixed; boundary="),
-            &history,
             &crate::test_helpers::make_test_config_with_enabled_rules(&[
                 "multipart_boundary_syntax",
             ]),
-        )
-        .expect("a finding about the boundary parameter");
-        assert_eq!(boundary.violation, charset.violation);
+        );
+        assert!(boundary.is_empty(), "{ct}: {boundary:?}");
     }
 
     /// `charset=""` is the pair that must not collapse into the one above: the
@@ -961,7 +919,8 @@ mod tests {
     #[case(Some("text/plain; charset=utf-8"), false)]
     #[case(Some("text/plain; charset=unknown-charset"), true)]
     #[case(Some("text/plain; charset=us!ascii"), true)]
-    #[case(Some("text/plain; charset=\"broken"), true)]
+    // Not a `parameter-value`, so no name to look up: `content_type_valid`'s.
+    #[case(Some("text/plain; charset=\"broken"), false)]
     #[case(None, false)]
     fn check_request_cases(
         #[case] ct: Option<&str>,
@@ -1247,14 +1206,11 @@ mod tests {
     }
 
     #[test]
-    fn obs_text_in_an_unquoted_charset_is_reported() {
-        // This asserted `is_none()` under the name "non_utf8_header_values_are
-        // _ignored" — the name was the claim and the claim was the defect. An
-        // unquoted value must satisfy `token`, which admits no octet above
-        // %x7F, so a bare obs-text byte here is not a charset name at all.
-        let rule = CharsetRegistered;
-        let cfg = make_cfg();
-
+    fn obs_text_in_an_unquoted_charset_is_the_media_type_readers() {
+        // An unquoted value must satisfy `token`, which admits no octet above
+        // %x7F, so a bare obs-text byte here is not a charset name at all. This
+        // rule reported it too, under the same id as the rule reading every
+        // parameter; it is that rule's alone now.
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
         let bad = HeaderValue::from_bytes(b"text/plain; charset=\xff").unwrap();
         tx.response
@@ -1262,12 +1218,15 @@ mod tests {
             .unwrap()
             .headers
             .insert("content-type", bad);
+        let history = crate::transaction_history::TransactionHistory::empty();
 
+        let here = crate::test_helpers::run_rule(&CharsetRegistered, &tx, &history, &make_cfg());
+        assert!(here.is_none(), "{here:?}");
         let msg = crate::test_helpers::run_rule(
-            &rule,
+            &crate::rules::content_type_valid::ContentTypeValid,
             &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &cfg,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["content_type_valid"]),
         )
         .expect("must be reported")
         .message;

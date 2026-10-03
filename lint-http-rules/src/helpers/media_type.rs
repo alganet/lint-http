@@ -400,8 +400,7 @@ pub fn media_type_parts_defects<'a>(parsed: &ParsedMediaType<'a>) -> Vec<MediaTy
 /// the strength of a value the grammar does not generate. Both alternatives now
 /// go through [`token_or_quoted_string`], so the function does what its own
 /// second bullet says. What the sender meant by a malformed boundary is not
-/// recoverable, and `multipart_boundary_syntax` is the rule that reports
-/// it.
+/// recoverable, and `content_type_valid` is the rule that reports it.
 pub fn extract_multipart_boundary(val: &str) -> Option<String> {
     let parsed = parse_media_type(val).ok()?;
     if !parsed.type_.eq_ignore_ascii_case("multipart") {

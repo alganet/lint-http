@@ -177,6 +177,18 @@ impl RuleMeta for ContentTypeValid {
             },
             Example {
                 compliance: Compliance::NonCompliant,
+                label: Some("(nothing after the `=` is not a parameter-value)"),
+                snippet: "Content-Type: multipart/mixed; boundary=",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some(
+                    "(a colon is a boundary character and no `tchar`, so the value must be quoted)",
+                ),
+                snippet: "Content-Type: multipart/mixed; boundary=gc0pJq0M:08jU534c0p",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
                 label: Some("(two field lines in one message — Content-Type is a singleton)"),
                 snippet:
                     "HTTP/1.1 200 OK\nContent-Type: text/plain\nContent-Type: application/json",

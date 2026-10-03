@@ -26,12 +26,14 @@
 //! field.** `WordDefect::Empty` has no id because six callers of the
 //! alternation had settled it four different ways — `Pragma` and
 //! `Cache-Control` tolerate an empty directive argument on the record. A
-//! *parameter* value is not one of those: four sites in this tree report it,
-//! independently, and all four cite the same line to do it —
-//! [`media_type_parts_defects`](crate::helpers::media_type::media_type_parts_defects),
-//! `accept_header_media_type_syntax`, `charset_registered` for its `charset`
-//! and `multipart_boundary_syntax` for its `boundary`. Where the callers
-//! already agree, the def records the agreement rather than making it.
+//! *parameter* value is not one of those: two sites in this tree report it,
+//! independently, and both cite the same line to do it —
+//! [`media_type_parts_defects`](crate::helpers::media_type::media_type_parts_defects)
+//! and `accept_header_media_type_syntax`. `charset_registered` and
+//! `multipart_boundary_syntax` were a third and a fourth, re-reading one
+//! `Content-Type` parameter the first already reads, and now pass a value that
+//! is no `parameter-value` over. Where the callers already agree, the def
+//! records the agreement rather than making it.
 //!
 //! **All three default to `error`**, and they get there the way every
 //! [`Strength::Grammar`](crate::lint::Strength) entry does: RFC 9110 § 2.2

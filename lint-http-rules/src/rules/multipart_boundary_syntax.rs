@@ -8,45 +8,30 @@ use crate::violations::boundary::{
     BOUNDARY_CHARACTER_FORBIDDEN, BOUNDARY_LENGTH_INVALID, BOUNDARY_MISSING,
     BOUNDARY_TRAILING_SPACE_FORBIDDEN, RFC_2046_5_1_1,
 };
-use crate::violations::parameter::{PARAMETER_VALUE_EMPTY, RFC_9110_5_6_6};
-use crate::violations::quoted_pair::QUOTED_PAIR_MALFORMED;
-use crate::violations::quoted_string::{
-    quoted_string_defect, QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
-    QUOTED_STRING_DELIMITER_MISSING, QUOTED_STRING_QUOTE_ESCAPE_MISSING, RFC_9110_5_6_4,
-};
-use crate::violations::token::{
-    token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN,
-    TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
-};
+use crate::violations::parameter::RFC_9110_5_6_6;
+use crate::violations::quoted_string::RFC_9110_5_6_4;
+use crate::violations::token::RFC_9110_5_6_2;
 use crate::violations::ViolationDef;
 
 pub struct MultipartBoundarySyntax;
 
-/// What this rule reports about the *parameter* carrying the boundary, before
-/// anything about the boundary itself: `boundary=` with nothing after it, a
-/// `quoted-string` that does not close, an unquoted value holding an octet no
-/// `tchar` admits. Those are § 5.6.6's defects, read here because this rule
-/// walks the parameters, and they are the same seven `charset_registered`
-/// declares about the parameter *it* reads.
+/// RFC 2046 § 5.1.1's, which is the whole of what this rule is named for: an
+/// absent boundary, an octet outside `bchars`, the 1-to-70 length and the
+/// trailing space.
 ///
-/// What stays on the older API is RFC 2046 § 5.1.1's, which is the whole of
-/// what this rule is named for: an absent boundary, an octet outside `bchars`,
-/// the 1-to-70 length and the trailing space. The two grammars are separate
-/// questions asked of one value — whether it may be written in a parameter at
-/// all, and whether it is a boundary — and only the first has a subject
-/// written.
+/// **The parameter's form is not here.** Two grammars are asked of one value —
+/// whether it may be written in a parameter at all, and whether it is a
+/// boundary — and the first is § 5.6.6's, which `content_type_valid` reads for
+/// every parameter of the `media-type`. `boundary=` with nothing after it, a
+/// `quoted-string` that does not close, an unquoted value holding an octet no
+/// `tchar` admits: this rule declared those seven too and reported them a second
+/// time about the same octets. A value that is no `parameter-value` names no
+/// boundary, so it is passed over here.
 static DECLARED: &[&ViolationDef] = &[
     &BOUNDARY_MISSING,
     &BOUNDARY_CHARACTER_FORBIDDEN,
     &BOUNDARY_LENGTH_INVALID,
     &BOUNDARY_TRAILING_SPACE_FORBIDDEN,
-    &PARAMETER_VALUE_EMPTY,
-    &TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
-    &TOKEN_CHARACTER_FORBIDDEN,
-    &QUOTED_STRING_DELIMITER_MISSING,
-    &QUOTED_PAIR_MALFORMED,
-    &QUOTED_STRING_QUOTE_ESCAPE_MISSING,
-    &QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
 ];
 
 /// The specification references this rule declares, each named so a finding
@@ -80,7 +65,7 @@ impl RuleMeta for MultipartBoundarySyntax {
     }
 
     fn description(&self) -> &'static str {
-        "Check that a `Content-Type` naming a `multipart/*` media type carries a `boundary` parameter, and that the parameter's value is one RFC 2046 §5.1.1 allows: 1 to 70 characters drawn from `bchars` — letters, digits, `'`, `(`, `)`, `+`, `_`, `,`, `-`, `.`, `/`, `:`, `=`, `?` and space — and not ending in a space. A quoted value is judged after unescaping, since the quoted and unquoted forms name the same value.\n\n**RFC 9110 §8.3.3 is why a MIME rule applies to HTTP at all:** it adopts §5.1.1 wholesale for every multipart type and says the boundary parameter is part of the media type value. The two multipart types HTTP itself deals in run in opposite directions — `multipart/form-data` in requests, `multipart/byteranges` in 206 responses — which is why both are checked.\n\n**Quoting is often not optional.** Seven characters `bchars` permits (`(`, `)`, `,`, `/`, `:`, `=`, `?`) and space are not `tchar`, so a boundary using any of them can only be transmitted inside a quoted-string; unquoted, it is reported as an invalid token character. RFC 2046 warns implementors of exactly this.\n\n**Scope:** this rule reports only on the boundary parameter. A `Content-Type` that does not parse as a `media-type`, and the presence of more than one `Content-Type` field line, are both `content_type_valid`'s findings. Every `Content-Type` line in the header section of each message is read, since recipients differ over which one they act on; trailers are not read, as a `Content-Type` there is a framing question rather than a boundary one.\n\n**What is not checked:** this is a header rule, so the rest of RFC 2046 §5.1.1 — that the delimiter must not appear inside the encapsulated material, and that nested multipart entities must use different boundaries — is outside it. Whether the declared boundary actually delimits the body is `multipart_content_type_and_body_consistent`'s question. A conforming boundary also says nothing about message length: RFC 9110 §8.3.3 is explicit that HTTP framing does not use the boundary.\n\n**Quoting that never closes is declined, not guessed at.** After a stray `\"` no separator can be trusted, so `multipart/mixed; foo=\"unterminated; boundary=abc` is not reported as missing a boundary — whether that text is a parameter is precisely what the broken quoting makes unknowable, and the malformed value is `content_type_valid`'s finding. This applies only to the *absence* claim: a boundary the scan did find is still judged, so `boundary=\"unfinished` is reported as the malformed quoted-string it is.\n\n**Whitespace beside the `=` is read through here and reported elsewhere.** RFC 9110 §5.6.6 forbids it, and this rule trims it before judging the boundary, so `boundary= abc` names the boundary `abc` — the value a recipient would use, and the one worth judging. The octet itself is `content_type_valid`'s finding, and that rule no longer passes over it."
+        "Check that a `Content-Type` naming a `multipart/*` media type carries a `boundary` parameter, and that the parameter's value is one RFC 2046 §5.1.1 allows: 1 to 70 characters drawn from `bchars` — letters, digits, `'`, `(`, `)`, `+`, `_`, `,`, `-`, `.`, `/`, `:`, `=`, `?` and space — and not ending in a space. A quoted value is judged after unescaping, since the quoted and unquoted forms name the same value.\n\n**RFC 9110 §8.3.3 is why a MIME rule applies to HTTP at all:** it adopts §5.1.1 wholesale for every multipart type and says the boundary parameter is part of the media type value. The two multipart types HTTP itself deals in run in opposite directions — `multipart/form-data` in requests, `multipart/byteranges` in 206 responses — which is why both are checked.\n\n**Quoting is often not optional.** Seven characters `bchars` permits (`(`, `)`, `,`, `/`, `:`, `=`, `?`) and space are not `tchar`, so a boundary using any of them can only be transmitted inside a quoted-string; unquoted, the value is no `parameter-value` and `content_type_valid` reports the character. RFC 2046 warns implementors of exactly this.\n\n**Scope:** this rule reports only on the boundary. A `Content-Type` that does not parse as a `media-type`, a `boundary` parameter whose value is no `token` or `quoted-string` (`boundary=`, `boundary=\"abc`, `boundary=a:b`), and the presence of more than one `Content-Type` field line are all `content_type_valid`'s findings, since that rule reads every part of the `media-type`; a value that is not a `parameter-value` names no boundary to judge. Every `Content-Type` line in the header section of each message is read, since recipients differ over which one they act on; trailers are not read, as a `Content-Type` there is a framing question rather than a boundary one.\n\n**What is not checked:** this is a header rule, so the rest of RFC 2046 §5.1.1 — that the delimiter must not appear inside the encapsulated material, and that nested multipart entities must use different boundaries — is outside it. Whether the declared boundary actually delimits the body is `multipart_content_type_and_body_consistent`'s question. A conforming boundary also says nothing about message length: RFC 9110 §8.3.3 is explicit that HTTP framing does not use the boundary.\n\n**Quoting that never closes is declined, not guessed at.** After a stray `\"` no separator can be trusted, so `multipart/mixed; foo=\"unterminated; boundary=abc` is not reported as missing a boundary — whether that text is a parameter is precisely what the broken quoting makes unknowable, and the malformed value is `content_type_valid`'s finding. This applies only to the *absence* claim: a boundary the scan did find is still judged, and `boundary=\"unfinished`, whose quoted-string never closes, names none — the malformed parameter is `content_type_valid`'s.\n\n**Whitespace beside the `=` is read through here and reported elsewhere.** RFC 9110 §5.6.6 forbids it, and this rule trims it before judging the boundary, so `boundary= abc` names the boundary `abc` — the value a recipient would use, and the one worth judging. The octet itself is `content_type_valid`'s finding, and that rule no longer passes over it."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -144,11 +129,6 @@ impl RuleMeta for MultipartBoundarySyntax {
             },
             Example {
                 compliance: Compliance::NonCompliant,
-                label: Some("(nothing after the \"=\" is not a parameter-value)"),
-                snippet: "Content-Type: multipart/mixed; boundary=",
-            },
-            Example {
-                compliance: Compliance::NonCompliant,
                 label: Some("(empty after unquoting)"),
                 snippet: "Content-Type: multipart/mixed; boundary=\"\"",
             },
@@ -156,11 +136,6 @@ impl RuleMeta for MultipartBoundarySyntax {
                 compliance: Compliance::NonCompliant,
                 label: Some("(must not end in white space)"),
                 snippet: "Content-Type: multipart/mixed; boundary=\"abc \"",
-            },
-            Example {
-                compliance: Compliance::NonCompliant,
-                label: Some("(a colon is not a tchar, so it must be quoted)"),
-                snippet: "Content-Type: multipart/mixed; boundary=gc0pJq0M:08jU534c0p",
             },
         ]
     }
@@ -294,16 +269,10 @@ fn check_multipart_boundary(
                     // Nothing after the "=" is not a boundary that happens
                     // to be too short — it is not a `parameter-value` at
                     // all, since both alternatives are non-empty. That is the
-                    // parameter's defect rather than the boundary's, and the
-                    // sentence saying so is on the def three other rules read.
+                    // parameter's defect rather than the boundary's, and
+                    // `content_type_valid` reports it about the same line.
                     if value.is_empty() {
-                        return Some(ctx.by(party).report_with(
-                            &PARAMETER_VALUE_EMPTY,
-                            format!(
-                                "Invalid multipart Content-Type in {}: empty 'boundary' parameter",
-                                which
-                            ),
-                        ));
+                        return None;
                     }
 
                     // The two alternatives of `parameter-value`, each handed
@@ -320,20 +289,15 @@ fn check_multipart_boundary(
                     // cite(RFC 9110 § 5.6.6): "A parameter value that matches the token production can be transmitted either as a token or within a quoted-string."
                     // cite(RFC 9110 § 5.6.6): "The quoted and unquoted values are equivalent."
                     // cite(RFC 2046 § 5.1.1): "The grammar for parameters on the Content-type field is such that it is often necessary to enclose the boundary parameter values in quotes on the Content-type line."
+                    //
+                    // A value deriving from neither alternative names no
+                    // boundary to judge, and the defect is
+                    // `content_type_valid`'s, which reads every parameter of
+                    // the same `media-type`.
                     let boundary_unquoted = if value.starts_with('"') {
-                        // Unescape quoted-string interior using helper
                         match crate::helpers::quoted_string::unescape_quoted_string(value) {
                             Ok(u) => u,
-                            Err(defect) => {
-                                return Some(ctx.by(party).report_with(
-                                    quoted_string_defect(defect),
-                                    format!(
-                                        "Invalid multipart Content-Type in {}: boundary quoted-string invalid: {}",
-                                        which,
-                                        defect.message(value)
-                                    ),
-                                ))
-                            }
+                            Err(_) => return None,
                         }
                     } else {
                         // The unquoted alternative is `token`, and it is
@@ -345,14 +309,8 @@ fn check_multipart_boundary(
                         // and "}" — neither of which is a `bchars`, so both
                         // are rejected either way and only the wording of the
                         // finding differs.
-                        if let Some(c) = crate::helpers::token::find_invalid_token_char(value) {
-                            return Some(ctx.by(party).report_with(
-                                token_character(c),
-                                format!(
-                                    "Invalid multipart Content-Type in {}: boundary contains invalid token character '{}'",
-                                    which, c
-                                ),
-                            ));
+                        if crate::helpers::token::find_invalid_token_char(value).is_some() {
+                            return None;
                         }
                         value.to_string()
                     };
@@ -654,10 +612,14 @@ mod tests {
     )]
     #[case(Some("multipart/mixed; boundary=\"gc0pJq0M:08jU534c0p\""), false)]
     #[case(Some("multipart/mixed"), true)]
-    #[case(Some("multipart/mixed; boundary="), true)]
+    // Not a `parameter-value`, so no boundary to judge: `content_type_valid`'s.
+    #[case(Some("multipart/mixed; boundary="), false)]
     #[case(Some("multipart/mixed; boundary=\"\""), true)]
-    #[case(Some("multipart/mixed; boundary=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabb"), true)] // >70 chars
-    #[case(Some("multipart/mixed; boundary=gc0pJq0M:08jU534c0p"), true)]
+    #[case(Some("multipart/mixed; boundary=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabb"), true)]
+    // >70 chars
+    // `:` is a `bchars` and no `tchar`: the unquoted value is the parameter's
+    // defect, and `content_type_valid`'s.
+    #[case(Some("multipart/mixed; boundary=gc0pJq0M:08jU534c0p"), false)]
     #[case(Some("multipart/mixed; boundary=\"abc \""), true)]
     // A `;` inside a quoted value is not a parameter separator. There is no
     // boundary parameter here at all — the text that looks like one is part of
@@ -676,9 +638,9 @@ mod tests {
     // plainly carries the text.
     #[case(Some("multipart/mixed; foo=\"unterminated; boundary=abc"), false)]
     #[case(Some("multipart/mixed; p=a\"b"), false)]
-    // A boundary the scan did find is still judged: the parameter was legible,
-    // and its own quoting is the thing that broke.
-    #[case(Some("multipart/mixed; boundary=\"unfinished"), true)]
+    // A boundary whose own quoting broke names no boundary: the parameter's
+    // defect, and `content_type_valid`'s.
+    #[case(Some("multipart/mixed; boundary=\"unfinished"), false)]
     // A valid boundary before the break is still valid.
     #[case(Some("multipart/mixed; boundary=abc; foo=\"x"), false)]
     // A backslash outside a quoted-string escapes nothing, so this list is
@@ -759,28 +721,6 @@ mod tests {
             &cfg,
         );
         assert!(v.is_none());
-    }
-
-    #[test]
-    fn quoted_string_unterminated_reports_violation() {
-        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[
-            "multipart_boundary_syntax",
-        ]);
-        let mut tx = crate::test_helpers::make_test_transaction();
-        // boundary quoted-string not terminated
-        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[(
-            "content-type",
-            "multipart/mixed; boundary=\"unfinished",
-        )]);
-        let v = crate::test_helpers::run_rule(
-            &MultipartBoundarySyntax,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &cfg,
-        );
-        assert!(v.is_some());
-        let msg = v.unwrap().message;
-        assert!(msg.contains("boundary quoted-string invalid"));
     }
 
     #[rstest]
