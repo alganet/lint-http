@@ -266,7 +266,7 @@ sources:
       line: 170
   - label: cross_origin_embedder_policy_valid (3)
     section: § 7.1.4.1
-    snippet: The token may also have attached parameters; of these, the "report-to" parameter can have a valid URL string identifying an appropriate reporting endpoint.
+    snippet: The token may also have attached parameters; of these, the "report-to" parameter can have the name of an appropriate endpoint.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
       line: 169
@@ -292,7 +292,7 @@ sources:
       line: 197
   - label: cross_origin_opener_policy_valid (4)
     section: § 7.1.3.1
-    snippet: The token may also have attached parameters; of these, the "report-to" parameter can have a valid URL string identifying an appropriate reporting endpoint.
+    snippet: The token may also have attached parameters; of these, the "report-to" parameter can have the name of an appropriate endpoint.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
       line: 172

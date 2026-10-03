@@ -169,7 +169,7 @@ impl Rule for CrossOriginOpenerPolicyValid {
             // An Item that does not parse is ignored outright, and the context
             // gets `unsafe-none`, the policy the sender was writing the header
             // to leave.
-            // cite(HTML § 7.1.3.1): "The token may also have attached parameters; of these, the "report-to" parameter can have a valid URL string identifying an appropriate reporting endpoint."
+            // cite(HTML § 7.1.3.1): "The token may also have attached parameters; of these, the "report-to" parameter can have the name of an appropriate endpoint."
             // cite(HTML § 7.1.3.1): "Likewise, user agents will ignore this header if the value cannot be parsed as a token."
             if let Some(defect) = crate::helpers::structured_fields::parse_item(val) {
                 return Some(ctx.report_with(
