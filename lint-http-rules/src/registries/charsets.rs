@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-//! The IANA "Character Sets" registry, as last updated on 2024-06-06.
+//! The IANA "Character Sets" registry, as last updated on 2026-10-02.
 //!
 //! Every name, preferred MIME name and alias, folded to lowercase and sorted.
 //!
