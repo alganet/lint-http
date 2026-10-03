@@ -482,10 +482,10 @@ mod tests {
     )]
     #[case("text/plain; badparam; c=", &["parameter_equals_missing", "parameter_value_empty"])]
     #[case("text/plain; =x; =y", &["token_empty", "token_empty"])]
-    #[case(
-        "text/plain; a =b@",
-        &["parameter_equals_whitespace_forbidden", "token_character_forbidden"]
-    )]
+    // One parameter's `=`, name and value are a chain answered once, as the
+    // `Accept` rule reads them.
+    #[case("text/plain; a =b@", &["parameter_equals_whitespace_forbidden"])]
+    #[case("text/plain; a@=b@; c=", &["token_character_forbidden", "parameter_value_empty"])]
     #[case("text/plain; a=b@; c=d", &["token_character_forbidden"])]
     fn every_malformed_part_is_a_finding(#[case] val: &str, #[case] ids: &[&str]) {
         let found = check_one_value(val);
