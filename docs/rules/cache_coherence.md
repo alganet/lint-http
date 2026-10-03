@@ -14,38 +14,31 @@ revalidation or invalidation.  Misconfigured caches or origin servers may
 return an older version of a document after a newer one has been observed.
 
 This rule reconstructs a simple timeline for each resource observed by the
-client.  Each response is assigned a timestamp derived from its
-`Last-Modified` header if present, otherwise from the `Date` header.  If a
-subsequent response for the *same URI* carries a timestamp that is strictly
-older than one seen previously *on that same header*, we report a violation —
-two responses disagree about which version of the resource is current.
+client from the `Last-Modified` header of its responses.  If a subsequent
+response for the *same URI* carries a `Last-Modified` strictly older than one
+seen previously, we report a violation — two responses disagree about which
+version of the resource is current.  The finding quotes both values and says
+whether the later response carried `Age`, since a cache holding an old copy
+and two servers that disagree are two different repairs.
 
-A `Date` names when a message was sent and no version, so a response timed
-only by `Date` is reported only when it is stale by its own terms: it carries
-`Age`, which a cache MUST write when it serves a stored response unvalidated,
-and it states a lifetime (`max-age`, `s-maxage`, `Expires`, or a bare
-`no-cache`) that its age has run past.  Without `Age` the response was
-generated for its own request, and two of those out of order are two servers'
-clocks; with `Age` and no lifetime, a cache may have assigned one
-heuristically.  The finding says which field it read, quotes both values, and
-says whether the later response carried `Age`, since a cache holding an old
-copy and two servers that disagree are two different repairs.
+`Date` is not read.  It names when a message was sent and no version, so two
+responses out of order on it are two servers' clocks.  The one shape it could
+still show is a copy served with an `Age` past the lifetime it states, and
+that lifetime may be a gateway's: a gateway answers as the origin server, the
+lifetime it writes addresses the caches after it, and a proxy cannot tell
+that edge from a shared cache serving something stale.  A `Last-Modified` is
+never compared with a `Date` either: within one response the edit precedes
+the sending, so comparing across them reports a page whose siblings simply
+omit `Last-Modified` as stale.
 
-The two headers are never compared with each other.  `Last-Modified` is when
-the representation was edited and `Date` is when the message was sent, so the
-first is at or before the second in any one response; comparing across them
-reports a page whose siblings simply omit `Last-Modified` as stale.
-
-Only transactions whose response contains a parseable HTTP-date are
-examined; missing or unparseable headers are ignored.  Only a 200 or a 206
+Only transactions whose response contains a parseable `Last-Modified` are
+examined; a missing or unparseable one is ignored.  Only a 200 or a 206
 answering a GET or a HEAD joins the timeline, on either side of the
 comparison.  Those carry the resource; a 3xx, a 4xx, a 5xx, a 204 or a 304
-is generated when the request arrives and so dates the asking, and even a
-200 represents the communication options rather than the resource when it
-answers an OPTIONS, or our own request when it answers a TRACE.  Reading
-one of those as a previous observation raises the timeline to *now* and
-reports every later cache hit — which correctly carries the stored
-response's older Date — as stale.
+is generated when the request arrives and carries no representation of it,
+and even a 200 represents the communication options rather than the
+resource when it answers an OPTIONS, or our own request when it answers a
+TRACE.  None of those has a modification time the resource owns.
 
 A previous response is compared only when its `Vary` nominates nothing the
 two requests wrote differently.  Two encodings of one page are two stored
@@ -59,9 +52,8 @@ age, a lifetime that exceeds the age makes the response fresh, and a fresh
 response is one every cache on the path was permitted to serve — a cache
 hit under `max-age=600` with `Age: 31` is not stale because a sibling node
 handed over a newer copy five seconds earlier.  Such a response is not
-reported.  One whose age has run past its lifetime, or one timed by
-`Last-Modified` that advertises no lifetime at all, is reported by the
-timeline as before.
+reported.  One whose age has run past its lifetime, or one that advertises
+no lifetime at all, is reported by the timeline as before.
 
 ## Violations
 
@@ -73,7 +65,8 @@ timeline as before.
 - [RFC 9111 §4.2](https://www.rfc-editor.org/rfc/rfc9111.html#section-4.2): Freshness — a response is fresh while its freshness lifetime exceeds its current age, and a fresh response is one a cache may serve
 - [RFC 9111 §4.1](https://www.rfc-editor.org/rfc/rfc9111.html#section-4.1): Vary — the cache key's second half, so two variants are two timelines
 - [RFC 9110 §8.8.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.8.2): Last-Modified — the representation's modification time (preferred signal)
-- [RFC 9110 §6.6.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-6.6.1): Date — the message's origination time (coarser fallback signal)
+- [RFC 9110 §6.6.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-6.6.1): Date — the message's origination time, which names no version and is not read
+- [RFC 9110 §3.7](https://www.rfc-editor.org/rfc/rfc9110.html#section-3.7): A gateway answers as the origin server, so a lifetime it writes addresses the caches after it
 - [RFC 9110 §15.3.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.1): 200 OK — what its content represents depends on the request method
 - [RFC 9111 §4.3.5](https://www.rfc-editor.org/rfc/rfc9111.html#section-4.3.5): HEAD answers as the GET would have, so it dates the same resource
 - [RFC 9110 §15.3.7](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.7): 206 Partial Content — parts of the same selected representation, so it dates it
@@ -147,7 +140,7 @@ enabled = true
 < Last-Modified: Wed, 21 Oct 2015 07:00:00 GMT    # an older file, put back
 ```
 
-### ❌ Bad — a stored copy past its lifetime, behind a newer `Date`
+### ✅ Good — a copy past the lifetime a gateway wrote, behind a newer `Date`
 
 ```http
 < HTTP/1.1 200 OK
@@ -157,7 +150,7 @@ enabled = true
 < HTTP/1.1 200 OK
 < Date: Wed, 21 Oct 2015 07:28:00 GMT
 < Cache-Control: max-age=60
-< Age: 3700    # served from storage, stale
+< Age: 3700    # max-age addresses the caches after the gateway
 ```
 
 ### ❌ Bad — `Last-Modified` decreases

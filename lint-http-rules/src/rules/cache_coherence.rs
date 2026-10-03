@@ -13,17 +13,11 @@ use crate::rules::{Rule, RuleMeta};
 /// arithmetic decides: a response whose lifetime exceeds its age is fresh and
 /// is not reported, whatever its representation time says against the
 /// history.  Elsewhere we approximate the observable symptom — a later response
-/// carrying an older representation timestamp than one already seen for the
-/// same URI — by computing a simple timestamp from the `Last-Modified` header
-/// (RFC 9110 §8.8.2, the representation's own modification time) or, failing
-/// that, the `Date` header (RFC 9110 §6.6.1, only the message's origination
-/// time, a coarser proxy).  A `Date` names no version, so a response timed by
-/// it alone is reported only when it says a cache served it (`Age`) past a
-/// lifetime it states — see `states_a_lifetime` and the gate in `findings`.
-/// The two are compared only with themselves — a
-/// `Last-Modified` read against a `Date` reports staleness that is an artefact
-/// of which headers the pair of responses carried rather than of the traffic,
-/// for the reason the private `Clock` type records.  Only a GET or HEAD
+/// carrying an older `Last-Modified` (RFC 9110 §8.8.2, the representation's own
+/// modification time) than one already seen for the same URI.  `Date` is not
+/// read, for the reasons `rep_time` gives: it names no version, and the one
+/// shape it could still show is a copy past a lifetime that may have been
+/// written for the caches after a gateway.  Only a GET or HEAD
 /// response that carries the resource is read at all — see
 /// `dates_the_resource`.  The engine keys the history it hands this rule on the
 /// client and the request target; the method and the Vary secondary key are
@@ -32,31 +26,6 @@ use crate::rules::{Rule, RuleMeta};
 /// such as `ETag`, so two representations one origin distinguishes and `Vary`
 /// does not are read as one.
 pub struct CacheCoherence;
-
-/// Which of two clocks a representation time was read off.
-///
-/// They are never compared with one another. `Last-Modified` names when the
-/// origin believes the representation was edited; `Date` names when it
-/// originated the message carrying it. For any one response the first is at or
-/// before the second — a server cannot describe a representation before it has
-/// one — so reading a later response's `Last-Modified` against an earlier
-/// response's `Date` compares a smaller number with a larger one for reasons
-/// that have nothing to do with staleness. Two responses for an unchanged page,
-/// one of which happens not to advertise its modification time, are enough to
-/// produce it.
-///
-/// Keeping the clocks apart costs nothing the rule was entitled to: the maximum
-/// within one clock is a maximum over a subset, so every finding that survives
-/// is one the mixed comparison also made.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Clock {
-    /// `Last-Modified` — the representation's own edit time, and the signal the
-    /// rule is really after: a decrease is the representation going backwards.
-    Representation,
-    /// `Date` — the message's origination time, the coarser fallback used only
-    /// when a response times nothing else.
-    Message,
-}
 
 /// Whether a response times the *target resource* rather than the exchange
 /// that asked for it. Both halves of the question have to be asked, because a
@@ -130,24 +99,6 @@ fn selects_the_same_representation(
     )
 }
 
-/// Whether a response states the freshness lifetime § 4.2's inequality needs,
-/// rather than leaving a cache to assign one heuristically.
-///
-/// `max-age`, `s-maxage` and `Expires` are the three § 4.2.1 reads, and an
-/// `Expires` counts whatever it holds, because § 5.3 has a cache read one it
-/// cannot parse as already expired. A bare `no-cache` or `no-store` states one
-/// too: nothing may be reused unvalidated under it, which is a lifetime of zero.
-// cite(RFC 9111 § 5.3): "A cache recipient MUST interpret invalid date formats, especially the value "0", as representing a time in the past (i.e., "already expired")."
-fn states_a_lifetime(headers: &hyper::HeaderMap) -> bool {
-    use crate::helpers::cache_control::{
-        forbids_storage_or_reuse, get_cache_control_max_age, get_cache_control_s_maxage,
-    };
-    get_cache_control_max_age(headers).is_some()
-        || get_cache_control_s_maxage(headers).is_some()
-        || headers.contains_key("expires")
-        || forbids_storage_or_reuse(headers)
-}
-
 /// The specification references this rule declares, each named so a finding
 /// site can cite the one it enforces. `specifications()` below is built from
 /// exactly these, so the docs and the citations cannot name different text.
@@ -168,7 +119,13 @@ const RFC_9110_6_6_1: crate::rules::SpecRef = crate::rules::SpecRef {
     spec: "RFC 9110",
     section: Some("6.6.1"),
     url: "https://www.rfc-editor.org/rfc/rfc9110.html#section-6.6.1",
-    note: "Date — the message's origination time (coarser fallback signal)",
+    note: "Date — the message's origination time, which names no version and is not read",
+};
+const RFC_9110_3_7: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "RFC 9110",
+    section: Some("3.7"),
+    url: "https://www.rfc-editor.org/rfc/rfc9110.html#section-3.7",
+    note: "A gateway answers as the origin server, so a lifetime it writes addresses the caches after it",
 };
 const RFC_9111_4_1: crate::rules::SpecRef = crate::rules::SpecRef {
     spec: "RFC 9111",
@@ -218,7 +175,7 @@ impl RuleMeta for CacheCoherence {
     }
 
     fn description(&self) -> &'static str {
-        "Cache coherence ensures that once a newer representation of a resource is\navailable, earlier (stale) copies are not inadvertently served without\nrevalidation or invalidation.  Misconfigured caches or origin servers may\nreturn an older version of a document after a newer one has been observed.\n\nThis rule reconstructs a simple timeline for each resource observed by the\nclient.  Each response is assigned a timestamp derived from its\n`Last-Modified` header if present, otherwise from the `Date` header.  If a\nsubsequent response for the *same URI* carries a timestamp that is strictly\nolder than one seen previously *on that same header*, we report a violation —\ntwo responses disagree about which version of the resource is current.\n\nA `Date` names when a message was sent and no version, so a response timed\nonly by `Date` is reported only when it is stale by its own terms: it carries\n`Age`, which a cache MUST write when it serves a stored response unvalidated,\nand it states a lifetime (`max-age`, `s-maxage`, `Expires`, or a bare\n`no-cache`) that its age has run past.  Without `Age` the response was\ngenerated for its own request, and two of those out of order are two servers'\nclocks; with `Age` and no lifetime, a cache may have assigned one\nheuristically.  The finding says which field it read, quotes both values, and\nsays whether the later response carried `Age`, since a cache holding an old\ncopy and two servers that disagree are two different repairs.\n\nThe two headers are never compared with each other.  `Last-Modified` is when\nthe representation was edited and `Date` is when the message was sent, so the\nfirst is at or before the second in any one response; comparing across them\nreports a page whose siblings simply omit `Last-Modified` as stale.\n\nOnly transactions whose response contains a parseable HTTP-date are\nexamined; missing or unparseable headers are ignored.  Only a 200 or a 206\nanswering a GET or a HEAD joins the timeline, on either side of the\ncomparison.  Those carry the resource; a 3xx, a 4xx, a 5xx, a 204 or a 304\nis generated when the request arrives and so dates the asking, and even a\n200 represents the communication options rather than the resource when it\nanswers an OPTIONS, or our own request when it answers a TRACE.  Reading\none of those as a previous observation raises the timeline to *now* and\nreports every later cache hit — which correctly carries the stored\nresponse's older Date — as stale.\n\nA previous response is compared only when its `Vary` nominates nothing the\ntwo requests wrote differently.  Two encodings of one page are two stored\nentries, and the timestamps of one say nothing about the freshness of the\nother.\n\nA response that carries the terms of §4.2's definition is judged by the\ndefinition rather than by the timeline.  Where `max-age`, `s-maxage` or\n`Expires` gives a freshness lifetime and `Age` or `Date` gives a current\nage, a lifetime that exceeds the age makes the response fresh, and a fresh\nresponse is one every cache on the path was permitted to serve — a cache\nhit under `max-age=600` with `Age: 31` is not stale because a sibling node\nhanded over a newer copy five seconds earlier.  Such a response is not\nreported.  One whose age has run past its lifetime, or one timed by\n`Last-Modified` that advertises no lifetime at all, is reported by the\ntimeline as before."
+        "Cache coherence ensures that once a newer representation of a resource is\navailable, earlier (stale) copies are not inadvertently served without\nrevalidation or invalidation.  Misconfigured caches or origin servers may\nreturn an older version of a document after a newer one has been observed.\n\nThis rule reconstructs a simple timeline for each resource observed by the\nclient from the `Last-Modified` header of its responses.  If a subsequent\nresponse for the *same URI* carries a `Last-Modified` strictly older than one\nseen previously, we report a violation — two responses disagree about which\nversion of the resource is current.  The finding quotes both values and says\nwhether the later response carried `Age`, since a cache holding an old copy\nand two servers that disagree are two different repairs.\n\n`Date` is not read.  It names when a message was sent and no version, so two\nresponses out of order on it are two servers' clocks.  The one shape it could\nstill show is a copy served with an `Age` past the lifetime it states, and\nthat lifetime may be a gateway's: a gateway answers as the origin server, the\nlifetime it writes addresses the caches after it, and a proxy cannot tell\nthat edge from a shared cache serving something stale.  A `Last-Modified` is\nnever compared with a `Date` either: within one response the edit precedes\nthe sending, so comparing across them reports a page whose siblings simply\nomit `Last-Modified` as stale.\n\nOnly transactions whose response contains a parseable `Last-Modified` are\nexamined; a missing or unparseable one is ignored.  Only a 200 or a 206\nanswering a GET or a HEAD joins the timeline, on either side of the\ncomparison.  Those carry the resource; a 3xx, a 4xx, a 5xx, a 204 or a 304\nis generated when the request arrives and carries no representation of it,\nand even a 200 represents the communication options rather than the\nresource when it answers an OPTIONS, or our own request when it answers a\nTRACE.  None of those has a modification time the resource owns.\n\nA previous response is compared only when its `Vary` nominates nothing the\ntwo requests wrote differently.  Two encodings of one page are two stored\nentries, and the timestamps of one say nothing about the freshness of the\nother.\n\nA response that carries the terms of §4.2's definition is judged by the\ndefinition rather than by the timeline.  Where `max-age`, `s-maxage` or\n`Expires` gives a freshness lifetime and `Age` or `Date` gives a current\nage, a lifetime that exceeds the age makes the response fresh, and a fresh\nresponse is one every cache on the path was permitted to serve — a cache\nhit under `max-age=600` with `Age: 31` is not stale because a sibling node\nhanded over a newer copy five seconds earlier.  Such a response is not\nreported.  One whose age has run past its lifetime, or one that advertises\nno lifetime at all, is reported by the timeline as before."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -228,6 +185,7 @@ impl RuleMeta for CacheCoherence {
             RFC_9111_4_1,
             RFC_9110_8_8_2,
             RFC_9110_6_6_1,
+            RFC_9110_3_7,
             RFC_9110_15_3_1,
             RFC_9111_4_3_5,
             RFC_9110_15_3_7,
@@ -268,9 +226,9 @@ impl RuleMeta for CacheCoherence {
                 snippet: "> GET /foo HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Last-Modified: Wed, 21 Oct 2015 08:28:00 GMT\n\n> PUT /foo HTTP/1.1\n> Host: example.com\n> Content-Length: 0\n\n< HTTP/1.1 204 No Content\n\n> GET /foo HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Last-Modified: Wed, 21 Oct 2015 07:00:00 GMT    # an older file, put back",
             },
             Example {
-                compliance: Compliance::NonCompliant,
-                label: Some("— a stored copy past its lifetime, behind a newer `Date`"),
-                snippet: "< HTTP/1.1 200 OK\n< Date: Wed, 21 Oct 2015 08:28:00 GMT\n< Cache-Control: max-age=60\n\n< HTTP/1.1 200 OK\n< Date: Wed, 21 Oct 2015 07:28:00 GMT\n< Cache-Control: max-age=60\n< Age: 3700    # served from storage, stale",
+                compliance: Compliance::Compliant,
+                label: Some("— a copy past the lifetime a gateway wrote, behind a newer `Date`"),
+                snippet: "< HTTP/1.1 200 OK\n< Date: Wed, 21 Oct 2015 08:28:00 GMT\n< Cache-Control: max-age=60\n\n< HTTP/1.1 200 OK\n< Date: Wed, 21 Oct 2015 07:28:00 GMT\n< Cache-Control: max-age=60\n< Age: 3700    # max-age addresses the caches after the gateway",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -306,66 +264,38 @@ impl Rule for CacheCoherence {
                 return None;
             }
 
-            // helper to extract a "representation time" from headers.  We prefer
-            // Last-Modified but fall back to Date.  Return None if neither can be
-            // parsed. The value is returned as the field wrote it too, so the
-            // finding can name the octets an operator will find on the wire.
+            // The representation time, read off `Last-Modified`: it timestamps
+            // the *representation* itself, so a decrease directly signals the
+            // representation went backwards. The value is returned as the field
+            // wrote it too, so the finding can name the octets an operator will
+            // find on the wire. The HTTP-date grammar is owned by the parse
+            // helper (§5.6.7).
+            //
+            // `Date` is not read. It is when the message was sent and names no
+            // version, so two responses out of order on it are two servers'
+            // clocks — a mirror pool whose nodes disagree by seconds produces
+            // nothing else. The one shape it could still show is a copy served
+            // with an `Age` past the lifetime it states, and that is stale only
+            // if the lifetime was written for the cache that served it. A
+            // gateway answers as the origin server, so a lifetime it writes
+            // addresses the caches after it, and a proxy cannot tell that edge
+            // from a shared cache.
+            // cite(RFC 9110 § 8.8.2): "The "Last-Modified" header field in a response provides a timestamp indicating the date and time at which the origin server believes the selected representation was last modified"
+            // cite(RFC 9110 § 6.6.1): "The "Date" header field represents the date and time at which the message was originated"
+            // cite(RFC 9110 § 3.7): "All HTTP requirements applicable to an origin server also apply to the outbound communication of a gateway."
             fn rep_time(
                 headers: &hyper::HeaderMap,
-            ) -> Option<(chrono::DateTime<chrono::Utc>, Clock, &str)> {
-                // Prefer Last-Modified: it timestamps the *representation* itself, so
-                // a decrease directly signals the representation went backwards. The
-                // HTTP-date grammar is owned by the parse helper (§5.6.7).
-                // cite(RFC 9110 § 8.8.2): "The "Last-Modified" header field in a response provides a timestamp indicating the date and time at which the origin server believes the selected representation was last modified"
-                if let Some(hv) = headers.get("last-modified") {
-                    if let Ok(s) = hv.to_str() {
-                        let s = s.trim();
-                        if let Ok(dt) = crate::http_date::parse_http_date_to_datetime(s) {
-                            return Some((dt, Clock::Representation, s));
-                        }
-                    }
-                }
-                // Date is only the *message's* origination time, not the
-                // representation's — a coarser proxy, and the source of this rule's
-                // heuristic nature: a fresh response may legitimately carry a Date
-                // earlier than a prior message for the same URI, which this rule
-                // cannot distinguish from a genuine regression.
-                // cite(RFC 9110 § 6.6.1): "The "Date" header field represents the date and time at which the message was originated"
-                if let Some(hv) = headers.get("date") {
-                    if let Ok(s) = hv.to_str() {
-                        let s = s.trim();
-                        if let Ok(dt) = crate::http_date::parse_http_date_to_datetime(s) {
-                            return Some((dt, Clock::Message, s));
-                        }
-                    }
-                }
-                None
+            ) -> Option<(chrono::DateTime<chrono::Utc>, &str)> {
+                let s = headers.get("last-modified")?.to_str().ok()?.trim();
+                let dt = crate::http_date::parse_http_date_to_datetime(s).ok()?;
+                Some((dt, s))
             }
 
-            let (curr_time, curr_clock, curr_value) = rep_time(&resp.headers)?; // nothing we can compare
-
-            // A `Date` names when a message was sent and no version at all, so on
-            // that clock the order of two responses is evidence of nothing but
-            // the order: only a copy stale by its own terms is left to report.
-            // That takes both halves of § 4.2's inequality on the wire. `Age` is
-            // the one a cache MUST write when it serves a stored response
-            // unvalidated, so a response without it was generated for its own
-            // request, and two of those out of order are two servers' clocks —
-            // a mirror pool whose nodes disagree by seconds produces nothing
-            // else. A lifetime is the other half: with none stated, § 4.2.2 lets
-            // a cache assign one heuristically, and this reader cannot know it.
-            // cite(RFC 9111 § 4): "When a stored response is used to satisfy a request without validation, a cache MUST generate an Age header field (Section 5.1), replacing any present in the response with a value equal to the stored response's current_age; see Section 4.2.3."
-            // cite(RFC 9111 § 4.2.2): "Since origin servers do not always provide explicit expiration times, a cache MAY assign a heuristic expiration time when an explicit time is not specified, employing algorithms that use other field values (such as the Last-Modified time) to estimate a plausible expiration time."
+            let (curr_time, curr_value) = rep_time(&resp.headers)?; // nothing we can compare
             let served_from_storage = resp.headers.get("age").and_then(|v| v.to_str().ok());
-            if curr_clock == Clock::Message
-                && !(served_from_storage.is_some() && states_a_lifetime(&resp.headers))
-            {
-                return None;
-            }
 
             // Scan previous history entries for the same URI and track the largest
-            // timestamp read off THE SAME CLOCK, which is the only comparison that
-            // means anything: see `Clock`.
+            // `Last-Modified` among them.
             //
             // The scan stops at a non-error response to an unsafe method: the
             // representation was replaced there, and § 4.4 had every cache on
@@ -400,10 +330,7 @@ impl Rule for CacheCoherence {
                 ) {
                     continue;
                 }
-                if let Some((t, prev_clock, value)) = rep_time(&prev_resp.headers) {
-                    if prev_clock != curr_clock {
-                        continue;
-                    }
+                if let Some((t, value)) = rep_time(&prev_resp.headers) {
                     if max_prev.is_none_or(|(existing, _)| t > existing) {
                         max_prev = Some((t, value));
                     }
@@ -431,24 +358,21 @@ impl Rule for CacheCoherence {
                     ) {
                         return None;
                     }
-                    // The sentence names the field, both values as written, and what
+                    // The sentence names both values as written, and what
                     // the response says about where it came from, because those
                     // are what differ between the two repairs: a cache holding an
-                    // old copy, or two servers that disagree.
+                    // old copy, or two servers that disagree. `Age` is what a cache
+                    // MUST write when it serves a stored response unvalidated, so its
+                    // absence says no cache on the path served one.
+                    // cite(RFC 9111 § 4): "When a stored response is used to satisfy a request without validation, a cache MUST generate an Age header field (Section 5.1), replacing any present in the response with a value equal to the stored response's current_age; see Section 4.2.3."
                     let uri = &tx.request.uri;
-                    let message = match (curr_clock, served_from_storage) {
-                        (Clock::Message, age) => format!(
-                            "response for '{uri}' was served from storage (Age: {}) past the \
-                             freshness lifetime it states, with a Date of '{curr_value}', \
-                             older than the '{prev_value}' an earlier response for it carried",
-                            age.unwrap_or_default()
-                        ),
-                        (Clock::Representation, Some(age)) => format!(
+                    let message = match served_from_storage {
+                        Some(age) => format!(
                             "response for '{uri}' carries Last-Modified '{curr_value}', older \
                              than the '{prev_value}' an earlier response for it carried, and \
                              was served from storage (Age: {age})"
                         ),
-                        (Clock::Representation, None) => format!(
+                        None => format!(
                             "response for '{uri}' carries Last-Modified '{curr_value}', older \
                              than the '{prev_value}' an earlier response for it carried, and \
                              no Age: no cache on the path says it served a stored copy"
@@ -513,15 +437,11 @@ mod tests {
         tx
     }
 
-    /// A cached copy stale by its own terms, dated `date`: the only response
-    /// the `Date` clock reports, so a test of what joins that timeline has to
-    /// be written with one or it passes because nothing could fire.
-    fn stale_copy(date: &str) -> [(&str, &str); 3] {
-        [
-            ("date", date),
-            ("cache-control", "max-age=0"),
-            ("age", "300"),
-        ]
+    /// A response timed by `Last-Modified`, the one field the rule reads, so a
+    /// test of what joins the timeline has to be written with one or it passes
+    /// because nothing could fire.
+    fn edited(last_modified: &str) -> [(&str, &str); 1] {
+        [("last-modified", last_modified)]
     }
 
     #[test]
@@ -531,98 +451,61 @@ mod tests {
         let tx = make_resp_tx(
             "https://example.com/foo",
             200,
-            &[("date", "Wed, 21 Oct 2015 07:28:00 GMT")],
+            &edited("Wed, 21 Oct 2015 07:28:00 GMT"),
         );
         let history = crate::transaction_history::TransactionHistory::empty();
         assert!(crate::test_helpers::run_rule(&rule, &tx, &history, &cfg).is_none());
     }
 
     #[test]
-    fn increasing_date_ok() {
+    fn increasing_last_modified_ok() {
         let rule = CacheCoherence;
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
         let prev = make_resp_tx(
             "https://example.com/foo",
             200,
-            &[("date", "Wed, 21 Oct 2015 07:28:00 GMT")],
+            &edited("Wed, 21 Oct 2015 07:28:00 GMT"),
         );
         let mut curr = make_resp_tx(
             "https://example.com/foo",
             200,
-            &[("date", "Wed, 21 Oct 2015 08:28:00 GMT")],
+            &edited("Wed, 21 Oct 2015 08:28:00 GMT"),
         );
         curr.timestamp = prev.timestamp + chrono::Duration::seconds(1);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         assert!(crate::test_helpers::run_rule(&rule, &curr, &history, &cfg,).is_none());
     }
 
-    /// Two `Date`s out of order on responses carrying no `Age` are two
-    /// servers' clocks. A cache serving a stored copy unvalidated MUST write
-    /// `Age`, so neither response came from one, and a `Date` names no version
-    /// for the two to disagree about: a mirror pool whose nodes' clocks differ
-    /// by seconds serves exactly this.
-    #[test]
-    fn a_date_out_of_order_without_age_is_two_clocks() {
+    /// A `Date` names when a message was sent and no version, so two out of
+    /// order are two servers' clocks whatever else the later one carries: no
+    /// `Age`; an `Age` and no lifetime; or an `Age` past the `max-age` or
+    /// `s-maxage` it states, which a gateway answering as the origin server
+    /// writes for the caches after it.
+    #[rstest]
+    #[case(&[])]
+    #[case(&[("cache-control", "max-age=0")])]
+    #[case(&[("age", "3600")])]
+    #[case(&[("cache-control", "max-age=60"), ("age", "3700")])]
+    #[case(&[("cache-control", "s-maxage=5"), ("age", "16")])]
+    #[case(&[("cache-control", "private, s-maxage=0, max-age=0, must-revalidate"), ("age", "17")])]
+    #[case(&[("expires", "0"), ("age", "300")])]
+    fn a_date_out_of_order_is_never_reported(#[case] later: &[(&str, &str)]) {
         let rule = CacheCoherence;
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
         let prev = make_resp_tx(
-            "https://example.com/foo",
-            200,
-            &[("date", "Sat, 19 Sep 2026 21:50:24 GMT")],
-        );
-        let mut curr = make_resp_tx(
             "https://example.com/foo",
             200,
             &[
-                ("date", "Sat, 19 Sep 2026 21:50:15 GMT"),
-                ("cache-control", "max-age=0"),
+                ("date", "Sat, 19 Sep 2026 21:50:24 GMT"),
+                ("cache-control", "max-age=60"),
             ],
         );
+        let mut fields = vec![("date", "Sat, 19 Sep 2026 21:50:15 GMT")];
+        fields.extend_from_slice(later);
+        let mut curr = make_resp_tx("https://example.com/foo", 200, &fields);
         curr.timestamp = prev.timestamp + chrono::Duration::seconds(2);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         assert!(crate::test_helpers::run_rule(&rule, &curr, &history, &cfg).is_none());
-    }
-
-    /// A stored copy with an `Age` and no lifetime of its own is one a cache
-    /// may have held under a heuristic lifetime, which the response does not
-    /// carry, so its older `Date` shows nothing stale.
-    #[test]
-    fn a_stored_copy_stating_no_lifetime_may_be_heuristically_fresh() {
-        let rule = CacheCoherence;
-        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
-        let prev = make_resp_tx(
-            "https://example.com/foo",
-            200,
-            &[("date", "Wed, 21 Oct 2015 08:28:00 GMT")],
-        );
-        let mut curr = make_resp_tx(
-            "https://example.com/foo",
-            200,
-            &[("date", "Wed, 21 Oct 2015 07:28:00 GMT"), ("age", "3600")],
-        );
-        curr.timestamp = prev.timestamp + chrono::Duration::seconds(1);
-        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
-        assert!(crate::test_helpers::run_rule(&rule, &curr, &history, &cfg).is_none());
-    }
-
-    /// Every lifetime § 4.2.1 reads states one, and so does an `Expires` no
-    /// date derives from and a bare `no-cache`; `Age` alone does not.
-    #[rstest]
-    #[case(&[("cache-control", "max-age=60")], true)]
-    #[case(&[("cache-control", "s-maxage=60")], true)]
-    #[case(&[("expires", "0")], true)]
-    #[case(&[("cache-control", "no-cache")], true)]
-    #[case(&[("cache-control", "public")], false)]
-    #[case(&[("age", "60")], false)]
-    fn a_lifetime_is_stated_by_any_term_section_4_2_1_reads(
-        #[case] fields: &[(&str, &str)],
-        #[case] expected: bool,
-    ) {
-        let tx = make_resp_tx("https://example.com/foo", 200, fields);
-        assert_eq!(
-            states_a_lifetime(&tx.response.as_ref().unwrap().headers),
-            expected
-        );
     }
 
     #[test]
@@ -758,43 +641,6 @@ mod tests {
         }
     }
 
-    /// The `Date` clock under the same definition: a hit whose `Date` sits
-    /// below the previous one and whose `Age` has run past a `max-age=0` is
-    /// stale by arithmetic as well as by shape, and still reports.
-    #[test]
-    fn a_date_that_descends_past_a_zero_lifetime_is_stale() {
-        let rule = CacheCoherence;
-        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
-        let prev = make_resp_tx(
-            "https://example.com/foo",
-            200,
-            &[
-                ("date", "Sun, 30 Aug 2026 01:12:53 GMT"),
-                ("cache-control", "public, max-age=0, must-revalidate"),
-                ("age", "329"),
-            ],
-        );
-        let mut curr = make_resp_tx(
-            "https://example.com/foo",
-            200,
-            &[
-                ("date", "Sun, 30 Aug 2026 01:12:41 GMT"),
-                ("cache-control", "public, max-age=0, must-revalidate"),
-                ("age", "350"),
-            ],
-        );
-        curr.timestamp = prev.timestamp + chrono::Duration::seconds(9);
-        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
-        let v = crate::test_helpers::run_rule(&rule, &curr, &history, &cfg).expect("a finding");
-        assert_eq!(v.violation, "cache_response_conflicting");
-        assert_eq!(
-            v.message,
-            "response for 'https://example.com/foo' was served from storage (Age: 350) past the \
-             freshness lifetime it states, with a Date of 'Sun, 30 Aug 2026 01:12:41 GMT', older \
-             than the 'Sun, 30 Aug 2026 01:12:53 GMT' an earlier response for it carried"
-        );
-    }
-
     /// The shape a real origin serves: one unchanging page, fetched three
     /// times, where the middle response happens to omit `Last-Modified`. Its
     /// `Date` is *now* and the page's edit time is months back, so a rule that
@@ -866,24 +712,23 @@ mod tests {
         assert_eq!(v.unwrap().violation, "cache_response_conflicting");
     }
 
-    /// The shape a CDN serves all day: a cache hit whose `Date` is the stored
-    /// response's, with one conditional request answered `304` standing between
-    /// two of them. The 304 was generated on the spot, so its `Date` is *now* —
-    /// and reading it as a previous observation makes the next hit, a byte for
-    /// byte identical response, the one that went backwards.
+    /// A `304` conveys no representation, so whatever `Last-Modified` it
+    /// carries is not a point on the resource's timeline: reading one newer
+    /// than the copy around it as a previous observation makes the next hit,
+    /// identical to the first, the one that went backwards.
     #[test]
     fn a_304_between_two_hits_is_not_the_resource_going_backwards() {
         let rule = CacheCoherence;
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
         let stored = "Sat, 29 Aug 2026 23:57:32 GMT";
-        let hit = make_resp_tx("https://example.com/foo", 200, &stale_copy(stored));
+        let hit = make_resp_tx("https://example.com/foo", 200, &edited(stored));
         let mut revalidated = make_resp_tx(
             "https://example.com/foo",
             304,
-            &[("date", "Sun, 30 Aug 2026 00:02:09 GMT")],
+            &edited("Sun, 30 Aug 2026 00:02:09 GMT"),
         );
         revalidated.timestamp = hit.timestamp + chrono::Duration::seconds(1);
-        let mut curr = make_resp_tx("https://example.com/foo", 200, &stale_copy(stored));
+        let mut curr = make_resp_tx("https://example.com/foo", 200, &edited(stored));
         curr.timestamp = hit.timestamp + chrono::Duration::seconds(2);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
             revalidated,
@@ -893,22 +738,23 @@ mod tests {
     }
 
     /// A conditional request the origin refused with `412`, or a `TRACE` it
-    /// refused with `405`, dates the refusal. Neither says the resource is
-    /// newer than the copy the cache is still serving.
+    /// refused with `405`, describes the refusal. Neither says the resource is
+    /// newer than the copy the cache is still serving, whatever
+    /// `Last-Modified` it carries.
     #[test]
     fn a_refusal_does_not_date_the_resource() {
         let rule = CacheCoherence;
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
         for refused in [405u16, 412, 416, 404, 204, 302] {
             let stored = "Sun, 30 Aug 2026 01:12:41 GMT";
-            let hit = make_resp_tx("https://example.com/foo", 200, &stale_copy(stored));
+            let hit = make_resp_tx("https://example.com/foo", 200, &edited(stored));
             let mut declined = make_resp_tx(
                 "https://example.com/foo",
                 refused,
-                &[("date", "Sun, 30 Aug 2026 01:18:28 GMT")],
+                &edited("Sun, 30 Aug 2026 01:18:28 GMT"),
             );
             declined.timestamp = hit.timestamp + chrono::Duration::seconds(1);
-            let mut curr = make_resp_tx("https://example.com/foo", 200, &stale_copy(stored));
+            let mut curr = make_resp_tx("https://example.com/foo", 200, &edited(stored));
             curr.timestamp = hit.timestamp + chrono::Duration::seconds(2);
             let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
                 declined, hit,
@@ -922,7 +768,7 @@ mod tests {
 
     /// The other side of the same reading: a response that only explains why
     /// the request failed is not itself a representation that went backwards,
-    /// however old its `Date` is against the hits around it.
+    /// however old its `Last-Modified` is against the hits around it.
     #[test]
     fn a_refusal_is_not_a_representation_that_regressed() {
         let rule = CacheCoherence;
@@ -930,12 +776,12 @@ mod tests {
         let hit = make_resp_tx(
             "https://example.com/foo",
             200,
-            &[("date", "Sun, 30 Aug 2026 01:41:18 GMT")],
+            &edited("Sun, 30 Aug 2026 01:41:18 GMT"),
         );
         let mut curr = make_resp_tx(
             "https://example.com/foo",
             416,
-            &stale_copy("Sun, 30 Aug 2026 01:41:17 GMT"),
+            &edited("Sun, 30 Aug 2026 01:41:17 GMT"),
         );
         curr.timestamp = hit.timestamp + chrono::Duration::seconds(1);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![hit]);
@@ -965,24 +811,24 @@ mod tests {
     }
 
     /// A 200 to OPTIONS represents the communication options and a 200 to TRACE
-    /// is a copy of the request that asked for it. Both are written when the
-    /// request arrives, so both date the asking, and neither is the resource
-    /// the cache hits around them are serving.
+    /// is a copy of the request that asked for it. Neither is the resource the
+    /// cache hits around them are serving, so neither's `Last-Modified` is a
+    /// point on its timeline.
     #[test]
     fn a_200_to_another_method_does_not_date_the_resource() {
         let rule = CacheCoherence;
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
         for method in ["OPTIONS", "TRACE", "POST", "PUT"] {
             let stored = "Sat, 29 Aug 2026 23:57:32 GMT";
-            let hit = make_resp_tx("https://example.com/foo", 200, &stale_copy(stored));
+            let hit = make_resp_tx("https://example.com/foo", 200, &edited(stored));
             let mut aside = make_method_tx(
                 method,
                 "https://example.com/foo",
                 200,
-                &[("date", "Sun, 30 Aug 2026 00:02:09 GMT")],
+                &edited("Sun, 30 Aug 2026 00:02:09 GMT"),
             );
             aside.timestamp = hit.timestamp + chrono::Duration::seconds(1);
-            let mut curr = make_resp_tx("https://example.com/foo", 200, &stale_copy(stored));
+            let mut curr = make_resp_tx("https://example.com/foo", 200, &edited(stored));
             curr.timestamp = hit.timestamp + chrono::Duration::seconds(2);
             let history =
                 crate::transaction_history::TransactionHistory::from_transactions(vec![aside, hit]);
@@ -993,8 +839,9 @@ mod tests {
         }
     }
 
-    /// And the other side of it: an `OPTIONS` answered from an older clock than
-    /// the GET beside it is not the resource regressing, so it is not reported.
+    /// And the other side of it: an `OPTIONS` carrying an older `Last-Modified`
+    /// than the GET beside it is not the resource regressing, so it is not
+    /// reported.
     #[test]
     fn a_200_to_another_method_is_not_a_representation_that_regressed() {
         let rule = CacheCoherence;
@@ -1002,13 +849,13 @@ mod tests {
         let hit = make_resp_tx(
             "https://example.com/foo",
             200,
-            &[("date", "Sun, 30 Aug 2026 01:12:53 GMT")],
+            &edited("Sun, 30 Aug 2026 01:12:53 GMT"),
         );
         let mut curr = make_method_tx(
             "OPTIONS",
             "https://example.com/foo",
             200,
-            &stale_copy("Sun, 30 Aug 2026 01:07:09 GMT"),
+            &edited("Sun, 30 Aug 2026 01:07:09 GMT"),
         );
         curr.timestamp = hit.timestamp + chrono::Duration::seconds(1);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![hit]);
@@ -1231,7 +1078,7 @@ mod tests {
             200,
             &[
                 ("vary", "rsc, next-router-prefetch"),
-                ("date", "Sun, 30 Aug 2026 01:12:53 GMT"),
+                ("last-modified", "Sun, 30 Aug 2026 01:12:53 GMT"),
             ],
         );
         let mut curr = make_negotiated_tx(
@@ -1240,9 +1087,7 @@ mod tests {
             200,
             &[
                 ("vary", "rsc, next-router-prefetch"),
-                ("date", "Sun, 30 Aug 2026 01:12:41 GMT"),
-                ("cache-control", "max-age=0"),
-                ("age", "300"),
+                ("last-modified", "Sun, 30 Aug 2026 01:12:41 GMT"),
             ],
         );
         curr.timestamp = first.timestamp + chrono::Duration::seconds(1);
