@@ -62,6 +62,15 @@ pub const FETCH_CORS_HTTP_CACHES: SpecRef = SpecRef {
     note: "CORS protocol and HTTP caches (informative) — where Access-Control-Allow-Origin depends on the request's Origin, Vary is to be used, or a cached non-CORS response is handed to a later CORS request",
 };
 
+/// Field Name Registry: what a registration records, including the status
+/// that says whether a field is still recommended.
+pub const RFC_9110_16_3_1: SpecRef = SpecRef {
+    spec: "RFC 9110",
+    section: Some("16.3.1"),
+    url: "https://www.rfc-editor.org/rfc/rfc9110.html#section-16.3.1",
+    note: "Field Name Registry — every registration carries a status, \"permanent\", \"provisional\", \"deprecated\" or \"obsoleted\"; the last two are the registry saying a field is retired",
+};
+
 defects! {
     /// A response saying it applied a preference that changes what the entity
     /// is, without nominating `Prefer` in its `Vary`.
@@ -208,6 +217,45 @@ defects! {
         message: "",
         default_severity: Severity::Warn,
         spec: &[FETCH_CORS_HTTP_CACHES],
+        strength: Strength::Unstated,
+    }
+
+    /// A `Vary` member naming a field the HTTP Field Name Registry records as
+    /// `deprecated` or `obsoleted`.
+    ///
+    /// **The member is legal, and what it says is the finding.** § 12.5.5
+    /// lets a `Vary` name any field the selection read, and naming one costs a
+    /// cache only a wider key. But the response is telling every cache that
+    /// its content was chosen by reading a field the registry has retired:
+    /// `Accept-Charset`, which RFC 9110 § 12.5.2 deprecates and no
+    /// general-purpose user agent sends, or `Cookie2`, whose only definition
+    /// is a document RFC 6265 replaced. Either the server still negotiates on
+    /// it, or the `Vary` names a selection the server stopped making. Both are
+    /// configuration the operator can remove.
+    ///
+    /// **Read from the registry's Status column, not from a list of names.**
+    /// The registry is where § 16.3.1 has a field's retirement recorded, and
+    /// [`crate::registries`] carries it as a snapshot, so a field retired
+    /// later is reported once the snapshot is regenerated, with no rule
+    /// changed.
+    ///
+    /// **This is the `Vary`'s entry, not the field's.** A request carrying
+    /// `Accept-Charset` is `accept_charset_obsolete`, the client's. Here the
+    /// field is only named, the sender is the server, and the fix is its
+    /// configuration.
+    ///
+    /// `info`, and `Unstated`: § 16.3.1 lists the statuses and attaches no
+    /// requirement to any of them, and nothing in the exchange stops working.
+    /// It is the level of every other entry about a field a specification
+    /// retired.
+    ///
+    // cite(RFC 9110 § 16.3.1): "Status: "permanent", "provisional", "deprecated", or "obsoleted"."
+    VARY_FIELD_OBSOLETE = {
+        id: "vary_field_obsolete",
+        title: "Vary names a field the registry has retired",
+        message: "",
+        default_severity: Severity::Info,
+        spec: &[RFC_9110_16_3_1],
         strength: Strength::Unstated,
     }
 }

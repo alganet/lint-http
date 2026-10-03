@@ -3525,6 +3525,10 @@ severity = "warn"
 # A default response omits a field its siblings name in Vary
 severity = "warn"
 
+[violations.vary_field_obsolete]
+# Vary names a field the registry has retired
+severity = "info"
+
 [violations.vary_origin_missing]
 # An Access-Control-Allow-Origin chosen from the Origin is not keyed on it
 severity = "warn"
