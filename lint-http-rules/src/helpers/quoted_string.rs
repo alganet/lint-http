@@ -313,8 +313,9 @@ pub fn check_quoted_string(val: &str) -> Result<(), QuotedStringDefect> {
 /// The empty verdict itself belongs to no def: a `quoted-string` holding
 /// nothing derives from § 5.6.4 exactly as written, so what an empty one means
 /// is the *field's* question and each caller answers it. That is the same line
-/// `charset_registered` draws between `charset=`, a parameter value that does
-/// not exist, and `charset=""`, a well-formed pair of DQUOTEs around no name.
+/// drawn between `charset=`, a parameter value that does not exist and
+/// `content_type_valid`'s finding, and `charset=""`, a well-formed pair of
+/// DQUOTEs around no name and `charset_registered`'s.
 pub fn quoted_string_inner_trimmed_is_empty(val: &str) -> Result<bool, QuotedStringDefect> {
     // Reuse `unescape_quoted_string` to perform unescaping and validation
     unescape_quoted_string(val).map(|s| crate::helpers::headers::trim_ows(&s).is_empty())

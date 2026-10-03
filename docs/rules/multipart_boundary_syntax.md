@@ -12,13 +12,13 @@ Check that a `Content-Type` naming a `multipart/*` media type carries a `boundar
 
 **RFC 9110 §8.3.3 is why a MIME rule applies to HTTP at all:** it adopts §5.1.1 wholesale for every multipart type and says the boundary parameter is part of the media type value. The two multipart types HTTP itself deals in run in opposite directions — `multipart/form-data` in requests, `multipart/byteranges` in 206 responses — which is why both are checked.
 
-**Quoting is often not optional.** Seven characters `bchars` permits (`(`, `)`, `,`, `/`, `:`, `=`, `?`) and space are not `tchar`, so a boundary using any of them can only be transmitted inside a quoted-string; unquoted, it is reported as an invalid token character. RFC 2046 warns implementors of exactly this.
+**Quoting is often not optional.** Seven characters `bchars` permits (`(`, `)`, `,`, `/`, `:`, `=`, `?`) and space are not `tchar`, so a boundary using any of them can only be transmitted inside a quoted-string; unquoted, the value is no `parameter-value` and `content_type_valid` reports the character. RFC 2046 warns implementors of exactly this.
 
-**Scope:** this rule reports only on the boundary parameter. A `Content-Type` that does not parse as a `media-type`, and the presence of more than one `Content-Type` field line, are both `content_type_valid`'s findings. Every `Content-Type` line in the header section of each message is read, since recipients differ over which one they act on; trailers are not read, as a `Content-Type` there is a framing question rather than a boundary one.
+**Scope:** this rule reports only on the boundary. A `Content-Type` that does not parse as a `media-type`, a `boundary` parameter whose value is no `token` or `quoted-string` (`boundary=`, `boundary="abc`, `boundary=a:b`), and the presence of more than one `Content-Type` field line are all `content_type_valid`'s findings, since that rule reads every part of the `media-type`; a value that is not a `parameter-value` names no boundary to judge. Every `Content-Type` line in the header section of each message is read, since recipients differ over which one they act on; trailers are not read, as a `Content-Type` there is a framing question rather than a boundary one.
 
 **What is not checked:** this is a header rule, so the rest of RFC 2046 §5.1.1 — that the delimiter must not appear inside the encapsulated material, and that nested multipart entities must use different boundaries — is outside it. Whether the declared boundary actually delimits the body is `multipart_content_type_and_body_consistent`'s question. A conforming boundary also says nothing about message length: RFC 9110 §8.3.3 is explicit that HTTP framing does not use the boundary.
 
-**Quoting that never closes is declined, not guessed at.** After a stray `"` no separator can be trusted, so `multipart/mixed; foo="unterminated; boundary=abc` is not reported as missing a boundary — whether that text is a parameter is precisely what the broken quoting makes unknowable, and the malformed value is `content_type_valid`'s finding. This applies only to the *absence* claim: a boundary the scan did find is still judged, so `boundary="unfinished` is reported as the malformed quoted-string it is.
+**Quoting that never closes is declined, not guessed at.** After a stray `"` no separator can be trusted, so `multipart/mixed; foo="unterminated; boundary=abc` is not reported as missing a boundary — whether that text is a parameter is precisely what the broken quoting makes unknowable, and the malformed value is `content_type_valid`'s finding. This applies only to the *absence* claim: a boundary the scan did find is still judged, and `boundary="unfinished`, whose quoted-string never closes, names none — the malformed parameter is `content_type_valid`'s.
 
 **Whitespace beside the `=` is read through here and reported elsewhere.** RFC 9110 §5.6.6 forbids it, and this rule trims it before judging the boundary, so `boundary= abc` names the boundary `abc` — the value a recipient would use, and the one worth judging. The octet itself is `content_type_valid`'s finding, and that rule no longer passes over it.
 
@@ -28,13 +28,6 @@ Check that a `Content-Type` naming a `multipart/*` media type carries a `boundar
 - [boundary_length_invalid](../violations/boundary_length_invalid.md) — Boundary is empty or longer than seventy characters
 - [boundary_missing](../violations/boundary_missing.md) — A multipart media type carries no boundary parameter
 - [boundary_trailing_space_forbidden](../violations/boundary_trailing_space_forbidden.md) — Boundary ends with a space
-- [parameter_value_empty](../violations/parameter_value_empty.md) — Parameter is written with no value after its '='
-- [quoted_pair_malformed](../violations/quoted_pair_malformed.md) — Escape is not a quoted-pair
-- [quoted_string_control_character_forbidden](../violations/quoted_string_control_character_forbidden.md) — Quoted-string holds a control character
-- [quoted_string_delimiter_missing](../violations/quoted_string_delimiter_missing.md) — Quoted-string is missing one of its DQUOTEs
-- [quoted_string_quote_escape_missing](../violations/quoted_string_quote_escape_missing.md) — Quoted-string holds an unescaped DQUOTE
-- [token_character_forbidden](../violations/token_character_forbidden.md) — Token holds a character outside tchar
-- [token_whitespace_or_control_forbidden](../violations/token_whitespace_or_control_forbidden.md) — Token holds whitespace or a control character
 
 ## Specifications
 
@@ -84,12 +77,6 @@ Content-Type: multipart/mixed
 Content-Type: multipart/mixed; foo="a; boundary=abc; b=1"
 ```
 
-### ❌ Bad (nothing after the "=" is not a parameter-value)
-
-```http
-Content-Type: multipart/mixed; boundary=
-```
-
 ### ❌ Bad (empty after unquoting)
 
 ```http
@@ -100,10 +87,4 @@ Content-Type: multipart/mixed; boundary=""
 
 ```http
 Content-Type: multipart/mixed; boundary="abc "
-```
-
-### ❌ Bad (a colon is not a tchar, so it must be quoted)
-
-```http
-Content-Type: multipart/mixed; boundary=gc0pJq0M:08jU534c0p
 ```

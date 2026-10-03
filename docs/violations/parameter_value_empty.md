@@ -33,9 +33,7 @@ severity = "error"
 
 - [accept_header_media_type_syntax](../rules/accept_header_media_type_syntax.md)
 - [accept_patch_header_valid](../rules/accept_patch_header_valid.md)
-- [charset_registered](../rules/charset_registered.md)
 - [content_disposition_parameter_valid](../rules/content_disposition_parameter_valid.md)
 - [content_type_valid](../rules/content_type_valid.md)
 - [expect_header_valid](../rules/expect_header_valid.md)
-- [multipart_boundary_syntax](../rules/multipart_boundary_syntax.md)
 - [te_header_valid](../rules/te_header_valid.md)

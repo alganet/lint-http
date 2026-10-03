@@ -1020,7 +1020,6 @@ const WITHOUT_EXAMPLE: &[&str] = &[
     "cache_control_no_cache_argument_empty",
     "cache_control_private_argument_empty",
     "challenge_member_empty",
-    "charset_empty",
     "comment_character_forbidden",
     "conditional_date_conflicting",
     "conditional_empty",

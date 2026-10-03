@@ -2359,13 +2359,13 @@ sources:
     snippet: All subtypes of "multipart" must use this syntax.
     cited_by:
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
-      line: 257
+      line: 232
   - label: multipart_boundary_syntax (2)
     section: § 5.1.1
     snippet: The boundary delimiter line is then defined as a line consisting entirely of two hyphen characters ("-", decimal value 45) followed by the boundary parameter value from the Content-Type header field, optional linear whitespace, and a terminating CRLF.
     cited_by:
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
-      line: 446
+      line: 404
     - file: lint-http-rules/src/rules/multipart_content_type_and_body_consistent.rs
       line: 291
   - label: multipart_boundary_syntax (3)
@@ -2373,15 +2373,15 @@ sources:
     snippet: The grammar for parameters on the Content-type field is such that it is often necessary to enclose the boundary parameter values in quotes on the Content-type line.
     cited_by:
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
-      line: 322
+      line: 291
   - label: boundary production
     section: § 5.1.1
     snippet: boundary := 0*69<bchars> bcharsnospace
     cited_by:
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
-      line: 408
+      line: 366
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
-      line: 428
+      line: 386
     - file: lint-http-rules/src/violations/boundary.rs
       line: 76
     - file: lint-http-rules/src/violations/boundary.rs
@@ -2518,7 +2518,7 @@ sources:
     snippet: quoted-string  = ( <"> *(qdtext) <"> )
     cited_by:
     - file: lint-http-rules/src/helpers/quoted_string.rs
-      line: 378
+      line: 379
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
       line: 696
 - label: RFC 2119
@@ -2584,13 +2584,13 @@ sources:
     snippet: TEXT           = <any OCTET except CTLs, but including LWS>
     cited_by:
     - file: lint-http-rules/src/helpers/quoted_string.rs
-      line: 377
+      line: 378
   - label: lint-http-rules/src/helpers/quoted_string.rs (2)
     section: § 2.2
     snippet: quoted-string  = ( <"> *(qdtext | quoted-pair ) <"> )
     cited_by:
     - file: lint-http-rules/src/helpers/quoted_string.rs
-      line: 374
+      line: 375
   - label: sec_websocket_extensions_syntax
     section: § 2.1
     snippet: Except where noted otherwise, linear white space (LWS) can be included between any two adjacent words (token or quoted-string), and between adjacent words and separators, without changing the interpretation of a field.
@@ -7387,7 +7387,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 204
     - file: lint-http-rules/src/rules/content_type_valid.rs
-      line: 231
+      line: 243
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 236
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
@@ -7451,7 +7451,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 188
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 376
+      line: 343
   - label: accept_charset_valid (4)
     section: § 12.5.2
     snippet: Charset names are defined in Section 8.3.2.
@@ -7459,7 +7459,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 262
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 377
+      line: 344
   - label: accept_charset_valid (5)
     section: § 12.5.2
     snippet: The "Accept-Charset" header field can be sent by a user agent to indicate its preferences for charsets in textual response content.
@@ -7475,7 +7475,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 242
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 397
+      line: 364
   - label: accept_encoding_parameter_valid
     section: § 12.5.3
     snippet: 'Accept-Encoding  = #( codings [ weight ] ) codings          = content-coding / "identity" / "*"'
@@ -8095,13 +8095,13 @@ sources:
     snippet: 'The "Content-Type" header field indicates the media type of the associated representation: either the representation enclosed in the message content or the selected representation, as determined by the message semantics.'
     cited_by:
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 125
+      line: 110
     - file: lint-http-rules/src/rules/content_type_valid.rs
       line: 118
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
       line: 121
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
-      line: 112
+      line: 97
     - file: lint-http-rules/src/rules/multipart_content_type_and_body_consistent.rs
       line: 77
   - label: compression_and_transfer_encoding_consistent
@@ -8621,7 +8621,7 @@ sources:
     - file: lint-http-rules/src/rules/content_type_present.rs
       line: 274
     - file: lint-http-rules/src/rules/content_type_valid.rs
-      line: 229
+      line: 241
   - label: content_type_present (3)
     section: § 8.3
     snippet: If a Content-Type header field is not present, the recipient MAY either assume a media type of "application/octet-stream" ([RFC2046], Section 4.5.1) or examine the data to determine its type.
@@ -8679,7 +8679,7 @@ sources:
     snippet: Although Content-Type is defined as a singleton field, it is sometimes incorrectly generated multiple times, resulting in a combined field value that appears to be a list.
     cited_by:
     - file: lint-http-rules/src/rules/content_type_valid.rs
-      line: 230
+      line: 242
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 235
   - label: context_fields_direction
@@ -10397,7 +10397,7 @@ sources:
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
       line: 288
     - file: lint-http-rules/src/rules/content_type_valid.rs
-      line: 232
+      line: 244
     - file: lint-http-rules/src/rules/deprecation_header_syntax.rs
       line: 117
     - file: lint-http-rules/src/rules/etag_syntax.rs
@@ -10441,15 +10441,15 @@ sources:
     - file: lint-http-rules/src/helpers/shown.rs
       line: 43
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 353
+      line: 320
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 302
     - file: lint-http-rules/src/rules/content_type_valid.rs
-      line: 271
+      line: 283
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
       line: 299
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
-      line: 203
+      line: 178
     - file: lint-http-rules/src/rules/multipart_content_type_and_body_consistent.rs
       line: 191
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
@@ -10659,19 +10659,19 @@ sources:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 647
     - file: lint-http-rules/src/violations/parameter.rs
-      line: 154
+      line: 156
   - label: lint-http-rules/src/helpers/media_type.rs (3)
     section: § 5.6.6
     snippet: Parameter names are case-insensitive.
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
-      line: 424
+      line: 423
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 312
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 223
+      line: 208
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
-      line: 291
+      line: 266
   - label: lint-http-rules/src/helpers/media_type.rs (4)
     section: § 5.6.6
     snippet: parameter-name  = token
@@ -10699,7 +10699,7 @@ sources:
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 101
     - file: lint-http-rules/src/violations/parameter.rs
-      line: 98
+      line: 100
   - label: lint-http-rules/src/helpers/media_type.rs (5)
     section: § 5.6.6
     snippet: parameters      = *( OWS ";" OWS [ parameter ] )
@@ -10715,7 +10715,7 @@ sources:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 567
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
-      line: 281
+      line: 256
   - label: lint-http-rules/src/helpers/media_type.rs (6)
     section: § 8.3.1
     snippet: The type and subtype tokens are case-insensitive.
@@ -10739,7 +10739,7 @@ sources:
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
       line: 250
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
-      line: 258
+      line: 233
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 50
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
@@ -10789,9 +10789,9 @@ sources:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 568
     - file: lint-http-rules/src/violations/parameter.rs
-      line: 75
+      line: 77
     - file: lint-http-rules/src/violations/parameter.rs
-      line: 153
+      line: 155
   - label: lint-http-rules/src/helpers/product.rs
     section: § 10.1.5
     snippet: The User-Agent field value consists of one or more product identifiers, each followed by zero or more comments (Section 5.6.5), which together identify the user agent software and its significant subproducts.
@@ -11381,11 +11381,11 @@ sources:
     - file: lint-http-rules/src/registries/mod.rs
       line: 36
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 82
+      line: 67
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 317
+      line: 284
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 406
+      line: 373
   - label: lint-http/src/proxy/exchange.rs
     section: § 15.2.2
     snippet: The 101 (Switching Protocols) status code indicates that the server understands and is willing to comply with the client's request, via the Upgrade header field
@@ -11605,25 +11605,25 @@ sources:
     snippet: A parameter value that matches the token production can be transmitted either as a token or within a quoted-string.
     cited_by:
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
-      line: 320
+      line: 289
   - label: multipart_boundary_syntax (2)
     section: § 5.6.6
     snippet: Parameter values might or might not be case-sensitive, depending on the semantics of the parameter name.
     cited_by:
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
-      line: 373
+      line: 331
   - label: multipart_boundary_syntax (3)
     section: § 5.6.6
     snippet: The quoted and unquoted values are equivalent.
     cited_by:
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
-      line: 321
+      line: 290
   - label: multipart_boundary_syntax (4)
     section: § 8.3.3
     snippet: All multipart types share a common syntax, as defined in Section 5.1.1 of [RFC2046], and include a boundary parameter as part of the media type value.
     cited_by:
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
-      line: 256
+      line: 231
     - file: lint-http-rules/src/rules/multipart_content_type_and_body_consistent.rs
       line: 144
   - label: multipart_content_type_and_body_consistent

@@ -108,6 +108,18 @@ Content-Type: text/html; charset = utf-8
 Content-Type: text/plain; charset="unclosed
 ```
 
+### ❌ Bad (nothing after the `=` is not a parameter-value)
+
+```http
+Content-Type: multipart/mixed; boundary=
+```
+
+### ❌ Bad (a colon is a boundary character and no `tchar`, so the value must be quoted)
+
+```http
+Content-Type: multipart/mixed; boundary=gc0pJq0M:08jU534c0p
+```
+
 ### ❌ Bad (two field lines in one message — Content-Type is a singleton)
 
 ```http
