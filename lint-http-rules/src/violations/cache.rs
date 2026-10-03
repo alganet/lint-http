@@ -53,17 +53,17 @@ defects! {
     /// freshness of its own: what stands in for "stale" is a representation
     /// time that went down, read from `Last-Modified`.
     ///
-    /// **A `Date` names no version, so on its own it stands in for nothing.**
-    /// It is when a message was sent, and two out of order are evidence of the
-    /// order alone. A cache that serves a stored copy unvalidated MUST write
-    /// `Age`, so a response without one was generated for its own request, and
-    /// two of those out of order are two servers' clocks: every finding this
-    /// entry drew from `Date` on public origins was a mirror pool whose nodes
-    /// disagreed by seconds, carrying no validator, no lifetime and no `Age`.
-    /// With an `Age` and no lifetime stated, § 4.2.2 lets a cache assign one
-    /// heuristically. So a response timed only by `Date` is reported only when
-    /// it was served from storage past a lifetime it states, which is stale by
-    /// the definition whatever the order.
+    /// **A `Date` names no version, so it stands in for nothing.** It is when
+    /// a message was sent, and two out of order are evidence of the order
+    /// alone: every finding this entry drew from `Date` on public origins
+    /// without an `Age` was a mirror pool whose nodes disagreed by seconds,
+    /// carrying no validator and no lifetime. With an `Age` and no lifetime,
+    /// § 4.2.2 lets a cache assign one heuristically. With an `Age` past a
+    /// lifetime the response states, the copy is stale only if that lifetime
+    /// was written for the cache that served it, and a gateway answers as the
+    /// origin server: the `max-age` it writes addresses the caches after it,
+    /// and a proxy cannot tell that edge from a shared cache. So `Date` is not
+    /// read at all.
     ///
     /// **Where the response carries § 4.2's terms, the definition outranks
     /// the shape.** "Stale" is defined against a freshness lifetime and a
@@ -78,14 +78,6 @@ defects! {
     /// reported as before, and so is one that advertises no lifetime at all,
     /// because the definition then has nothing to say and the shape is all
     /// there is.
-    ///
-    /// **A time only ever descends against another read off the same header.**
-    /// `Last-Modified` and `Date` measure different events, and within one
-    /// response the edit precedes the sending, so a later message's
-    /// `Last-Modified` sits below an earlier message's `Date` whenever the two
-    /// responses merely differ in which header they carry. An unchanged page
-    /// served twice, once by a hop that omits `Last-Modified`, is enough — and
-    /// says nothing about any version being current.
     ///
     /// **`_conflicting` because that is what the evidence supports.** Two
     /// responses for one resource disagree about which version is current, and
