@@ -2556,7 +2556,7 @@ sources:
     snippet: Therefore, where at least one element is required, at least one non-null element MUST be present.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 206
+      line: 212
     - file: lint-http-rules/src/rules/sec_websocket_extensions_syntax.rs
       line: 346
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
@@ -3670,7 +3670,7 @@ sources:
     snippet: Can be specified using a 415 (Unsupported Media Type) response when the client sends a patch document format that the server does not support for the resource identified by the Request-URI.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 419
+      line: 425
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 286
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
@@ -3682,13 +3682,13 @@ sources:
     snippet: A server can advertise its support for the PATCH method by adding it to the listing of allowed methods in the "Allow" OPTIONS response header defined in HTTP/1.1.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 234
+      line: 240
   - label: accept_patch_header_valid (4)
     section: § 3
     snippet: The PATCH method MAY appear in the "Allow" header even if the Accept-Patch header is absent, in which case the list of allowed patch documents is not advertised.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 459
+      line: 465
   - label: Accept-Patch grammar
     section: § 3.1
     snippet: Accept-Patch = "Accept-Patch" ":" 1#media-type
@@ -3704,7 +3704,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
       line: 102
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 397
+      line: 403
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 99
   - label: accept_patch_header_valid (6)
@@ -3712,7 +3712,7 @@ sources:
     snippet: The presence of the Accept-Patch header in response to any method is an implicit indication that PATCH is allowed on the resource identified by the Request-URI.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 391
+      line: 397
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 267
   - label: accept_patch_header_valid (7)
@@ -3720,7 +3720,7 @@ sources:
     snippet: This specification introduces a new response header Accept-Patch used to specify the patch document formats accepted by the server.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 362
+      line: 368
   - label: content_type_present
     section: § 2
     snippet: The set of changes is represented in a format called a "patch document" identified by a media type.
@@ -7645,7 +7645,7 @@ sources:
     snippet: The "Allow" header field lists the set of methods advertised as supported by the target resource.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 235
+      line: 241
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
       line: 53
     - file: lint-http-rules/src/rules/context_fields_direction.rs
@@ -7663,19 +7663,19 @@ sources:
     snippet: If the problem was caused by an unsupported content coding, the Accept-Encoding response header field (Section 12.5.3) ought to be used
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 421
+      line: 427
   - label: accept_patch_header_valid (3)
     section: § 15.5.16
     snippet: The format problem might be due to the request's indicated Content-Type or Content-Encoding, or as a result of inspecting the data directly.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 420
+      line: 426
   - label: accept_patch_header_valid (4)
     section: § 5.6.1.2
     snippet: 'In contrast, the following values would be invalid, since at least one non-empty element is required by the example-list production:'
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 215
+      line: 221
     - file: lint-http-rules/src/rules/cors_request_header_syntax.rs
       line: 180
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
@@ -7693,7 +7693,7 @@ sources:
     snippet: An OPTIONS request with an asterisk ("*") as the request target (Section 7.1) applies to the server in general rather than to a specific resource.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 460
+      line: 466
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 302
   - label: accept_ranges_and_206_consistent
@@ -10445,7 +10445,7 @@ sources:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 302
     - file: lint-http-rules/src/rules/content_type_valid.rs
-      line: 270
+      line: 271
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
       line: 299
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
@@ -10653,7 +10653,7 @@ sources:
     snippet: 'Note: Parameters do not allow whitespace (not even "bad" whitespace) around the "=" character.'
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
-      line: 331
+      line: 354
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 526
     - file: lint-http-rules/src/rules/expect_header_valid.rs
@@ -10665,7 +10665,7 @@ sources:
     snippet: Parameter names are case-insensitive.
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
-      line: 399
+      line: 424
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 312
     - file: lint-http-rules/src/rules/charset_registered.rs
@@ -10677,7 +10677,7 @@ sources:
     snippet: parameter-name  = token
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
-      line: 339
+      line: 364
     - file: lint-http-rules/src/helpers/parameter.rs
       line: 85
     - file: lint-http-rules/src/helpers/parameter.rs
@@ -10691,7 +10691,7 @@ sources:
     snippet: parameter-value = ( token / quoted-string )
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
-      line: 352
+      line: 377
     - file: lint-http-rules/src/helpers/word.rs
       line: 26
     - file: lint-http-rules/src/rules/expect_header_valid.rs
@@ -10721,7 +10721,7 @@ sources:
     snippet: The type and subtype tokens are case-insensitive.
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
-      line: 289
+      line: 306
     - file: lint-http-rules/src/helpers/response_content.rs
       line: 91
     - file: lint-http-rules/src/registries/mod.rs
@@ -10753,7 +10753,7 @@ sources:
     snippet: The type/subtype MAY be followed by semicolon-delimited parameters (Section 5.6.6) in the form of name/value pairs.
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
-      line: 305
+      line: 324
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 100
   - label: media-type grammar
@@ -10775,7 +10775,7 @@ sources:
     snippet: type       = token subtype    = token
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
-      line: 288
+      line: 305
   - label: lint-http-rules/src/helpers/parameter.rs
     section: § 5.6.6
     snippet: parameter       = parameter-name "=" parameter-value
@@ -10969,9 +10969,9 @@ sources:
     - file: lint-http-rules/src/rules/accept_encoding_present.rs
       line: 125
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 236
+      line: 242
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 408
+      line: 414
     - file: lint-http-rules/src/rules/cache_coherence.rs
       line: 96
     - file: lint-http-rules/src/rules/cached_validators_reused.rs

@@ -204,7 +204,7 @@ pub fn media_type_defect(defect: MediaTypeDefect<'_>) -> &'static ViolationDef {
         }
         MediaTypeDefect::ParameterMissingEquals(_) => &PARAMETER_EQUALS_MISSING,
         MediaTypeDefect::ParameterEqualsWhitespace(_) => &PARAMETER_EQUALS_WHITESPACE_FORBIDDEN,
-        MediaTypeDefect::ParameterNameEmpty => &TOKEN_EMPTY,
+        MediaTypeDefect::ParameterNameEmpty { .. } => &TOKEN_EMPTY,
         MediaTypeDefect::ParameterNameCharacter { character, .. } => token_character(character),
         MediaTypeDefect::ParameterValue { defect, .. } => {
             word_defect(defect).unwrap_or(&PARAMETER_VALUE_EMPTY)
@@ -259,7 +259,7 @@ mod tests {
 
     /// A media type's parts answer with three subjects' ids and none of its
     /// own, which is the claim the typed reader was written to make. The rows
-    /// are the whole of `media_type_parts_defect`'s fan-out.
+    /// are the whole of `media_type_parts_defects`'s fan-out.
     #[test]
     fn a_media_types_parts_report_the_productions_they_are_written_in() {
         use crate::helpers::quoted_string::QuotedStringDefect;
@@ -286,7 +286,10 @@ mod tests {
                 MediaTypeDefect::ParameterEqualsWhitespace("charset"),
                 "parameter_equals_whitespace_forbidden",
             ),
-            (MediaTypeDefect::ParameterNameEmpty, "token_empty"),
+            (
+                MediaTypeDefect::ParameterNameEmpty { value: "x" },
+                "token_empty",
+            ),
             (
                 MediaTypeDefect::ParameterNameCharacter {
                     name: "ba@d",
