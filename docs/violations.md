@@ -561,6 +561,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [validator_missing](violations/validator_missing.md) — A response gives a later request nothing to validate against
 - [vary_accept_encoding_missing](violations/vary_accept_encoding_missing.md) — A response coded from Accept-Encoding does not name it in Vary
 - [vary_conflicting](violations/vary_conflicting.md) — A default response omits a field its siblings name in Vary
+- [vary_field_obsolete](violations/vary_field_obsolete.md) — Vary names a field the registry has retired
 - [vary_origin_missing](violations/vary_origin_missing.md) — An Access-Control-Allow-Origin chosen from the Origin is not keyed on it
 - [vary_prefer_missing](violations/vary_prefer_missing.md) — A response applied a preference its Vary does not nominate
 - [via_comment_duplicated](violations/via_comment_duplicated.md) — Via member carries more than one comment

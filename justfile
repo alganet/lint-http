@@ -259,7 +259,23 @@ genregistries:
           ("RFC 9651 § 5", "The \"Structured Type\" column indicates the type of the field (per RFC 9651), if any, and may be \"Dictionary\", \"List\", or \"Item\"."),
           [("ITEMS", typed["Item"], 15), ("LISTS", typed["List"], 6), ("DICTIONARIES", typed["Dictionary"], 8)])
 
-    subprocess.run(["rustfmt", "--edition", "2021"] + [str(OUT / f"{s}.rs") for s in ("media_types", "charsets", "auth_schemes", "structured_types")], check=True)
+    # The same table's Status column. "permanent" and "provisional" retire
+    # nothing, and are the rows not kept; a status the section does not name
+    # is refused rather than read as either.
+    retired = {"deprecated": [], "obsoleted": []}
+    for r in rows("http-fields/field-names.csv", "Field Name,Status,Structured Type"):
+        s = r["Status"].strip().lower()
+        if s in retired:
+            retired[s].append(r["Field Name"].strip().lower())
+        elif s not in ("permanent", "provisional"):
+            raise SystemExit(f"field_statuses.rs: {r['Field Name']} has status {r['Status']!r}, which RFC 9110 § 16.3.1 does not name")
+    write("field_statuses", "HTTP Field Name", "http-fields/http-fields.xhtml",
+          ["http-fields/field-names.csv"],
+          "Every field name whose Status column says the field is retired, one list per status",
+          ("RFC 9110 § 16.3.1", "Status: \"permanent\", \"provisional\", \"deprecated\", or \"obsoleted\"."),
+          [("DEPRECATED", retired["deprecated"], 5), ("OBSOLETED", retired["obsoleted"], 30)])
+
+    subprocess.run(["rustfmt", "--edition", "2021"] + [str(OUT / f"{s}.rs") for s in ("media_types", "charsets", "auth_schemes", "structured_types", "field_statuses")], check=True)
 
 # The workspace still builds on the oldest Rust it claims to support.
 #

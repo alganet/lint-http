@@ -189,12 +189,12 @@ sources:
     snippet: If CORS protocol requirements are more complicated than setting `Access-Control-Allow-Origin` to * or a static origin, `Vary` is to be used.
     cited_by:
     - file: lint-http-rules/src/violations/vary.rs
-      line: 203
+      line: 212
   - label: vary (2)
     snippet: When a user agent receives a response to a non-CORS request for that resource (for example, as the result of a navigation request), the response will lack `Access-Control-Allow-Origin` and the user agent will cache that response.
     cited_by:
     - file: lint-http-rules/src/violations/vary.rs
-      line: 204
+      line: 213
   - label: vary_and_cors_consistent
     snippet: consider what happens if `Vary` is not used and a server is configured to send `Access-Control-Allow-Origin` for a certain resource only in response to a CORS request.
     cited_by:
@@ -5774,7 +5774,7 @@ sources:
     - file: lint-http-rules/src/rules/prefer_header_and_preference_applied.rs
       line: 29
     - file: lint-http-rules/src/violations/vary.rs
-      line: 87
+      line: 96
   - label: Preference-Applied grammar
     section: § 3
     snippet: Preference-Applied = "Preference-Applied" ":" 1#applied-pref
@@ -9531,7 +9531,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1236
     - file: lint-http-rules/src/registries/mod.rs
-      line: 37
+      line: 43
     - file: lint-http-rules/src/rules/auth_scheme_registered.rs
       line: 190
     - file: lint-http-rules/src/rules/basic_auth_base64_valid.rs
@@ -10727,7 +10727,7 @@ sources:
     - file: lint-http-rules/src/helpers/response_content.rs
       line: 91
     - file: lint-http-rules/src/registries/mod.rs
-      line: 35
+      line: 41
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 360
     - file: lint-http-rules/src/rules/charset_present.rs
@@ -11313,7 +11313,7 @@ sources:
     - file: lint-http-rules/src/helpers/vary.rs
       line: 77
     - file: lint-http-rules/src/rules/vary_header_valid.rs
-      line: 126
+      line: 139
   - label: lint-http-rules/src/helpers/vary.rs
     section: § 5.3
     snippet: A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma (",") and optional whitespace (OWS, defined in Section 5.6.3).
@@ -11352,6 +11352,18 @@ sources:
       line: 14
     - file: lint-http-rules/src/violations/charset.rs
       line: 72
+  - label: lint-http-rules/src/registries/field_statuses.rs
+    section: § 16.3.1
+    snippet: 'Status: "permanent", "provisional", "deprecated", or "obsoleted".'
+    cited_by:
+    - file: lint-http-rules/src/registries/field_statuses.rs
+      line: 14
+    - file: lint-http-rules/src/registries/mod.rs
+      line: 110
+    - file: lint-http-rules/src/rules/vary_header_valid.rs
+      line: 217
+    - file: lint-http-rules/src/violations/vary.rs
+      line: 252
   - label: lint-http-rules/src/registries/media_types.rs
     section: § 8.3.1
     snippet: Media types ought to be registered with IANA according to the procedures defined in [BCP13].
@@ -11367,7 +11379,7 @@ sources:
     snippet: Field names are case-insensitive and ought to be registered within the "Hypertext Transfer Protocol (HTTP) Field Name Registry"; see Section 16.3.1.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 83
+      line: 89
     - file: lint-http-rules/src/rules/post_creates_resource.rs
       line: 143
     - file: lint-http-rules/src/rules/trailer_fields_valid.rs
@@ -11381,7 +11393,7 @@ sources:
     snippet: In both cases, charset names are matched case-insensitively.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 36
+      line: 42
     - file: lint-http-rules/src/rules/charset_registered.rs
       line: 67
     - file: lint-http-rules/src/rules/charset_registered.rs
@@ -13049,13 +13061,13 @@ sources:
     snippet: An origin server SHOULD generate a Vary header field on a cacheable response when it wishes that response to be selectively reused for subsequent requests. Generally, that is the case when the response content has been tailored to better fit the preferences expressed by those selecting header fields
     cited_by:
     - file: lint-http-rules/src/violations/vary.rs
-      line: 125
+      line: 134
   - label: vary (2)
     section: § 12.5.5
     snippet: Vary might be elided when an origin server considers variance in content selection to be less significant than Vary's performance impact on caching, particularly when reuse is already limited by cache response directives
     cited_by:
     - file: lint-http-rules/src/violations/vary.rs
-      line: 126
+      line: 135
   - label: vary_and_cache_consistent
     section: § 12.5.5
     snippet: A recipient will not be able to determine whether this response is appropriate for a later request without forwarding the request to the origin server.
@@ -13067,7 +13079,7 @@ sources:
     snippet: The "Vary" header field in a response describes what parts of a request message, aside from the method and target URI, might have influenced the origin server's process for selecting the content of this response.
     cited_by:
     - file: lint-http-rules/src/rules/vary_header_valid.rs
-      line: 118
+      line: 131
   - label: via_header_syntax
     section: § 4.1
     snippet: port = <port, see [URI], Section 3.2.3>
@@ -14140,7 +14152,7 @@ sources:
     snippet: Some resources mistakenly omit the Vary header field from their default response (i.e., the one sent when the request does not express any preferences), with the effect of choosing it for subsequent requests to that resource even when more preferable responses are available.
     cited_by:
     - file: lint-http-rules/src/violations/vary.rs
-      line: 164
+      line: 173
   - label: vary_consistent
     section: § 4.1
     snippet: Some resources mistakenly omit the Vary header field from their default response (i.e., the one sent when the request does not express any preferences)
@@ -16316,7 +16328,7 @@ sources:
     snippet: Given an array of bytes as input_bytes that represent the chosen field's field-value (which is empty if that field is not present) and field_type (one of "dictionary", "list", or "item"), return the parsed field value.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 69
+      line: 75
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
       line: 446
   - label: lint-http-rules/src/registries/structured_types.rs

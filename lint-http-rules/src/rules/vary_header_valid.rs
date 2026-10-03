@@ -9,6 +9,7 @@ use crate::violations::token::{
     token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN,
     TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
 };
+use crate::violations::vary::{RFC_9110_16_3_1, VARY_FIELD_OBSOLETE};
 use crate::violations::ViolationDef;
 
 /// Validate the `Vary` response header against RFC 9110 §12.5.5:
@@ -22,11 +23,13 @@ pub struct VaryHeaderValid;
 /// field-name )` is a list of `token`s and the field's own contribution is what
 /// the tokens *mean*, not what they may be. One rule reads methods and the
 /// other field names; a stray comma and an octet outside `tchar` are the same
-/// two defects in both.
+/// two defects in both. The fourth is what a well-formed member *names*: a
+/// field the registry has retired.
 static DECLARED: &[&ViolationDef] = &[
     &LIST_MEMBER_EMPTY,
     &TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
     &TOKEN_CHARACTER_FORBIDDEN,
+    &VARY_FIELD_OBSOLETE,
 ];
 
 /// The specification references this rule declares, each named so a finding
@@ -50,11 +53,16 @@ impl RuleMeta for VaryHeaderValid {
     }
 
     fn description(&self) -> &'static str {
-        "Validate the `Vary` response header against its grammar `Vary = #( \"*\" / field-name )` (RFC 9110 §12.5.5). This rule enforces that:\n\n- Each field-name conforms to the `token` grammar (RFC `tchar`).\n- The list contains no empty elements (a stray, leading, or trailing comma).\n\nBecause `Vary` is a comma-separated (`#`) list, an entirely empty value is a legal zero-element list and is not flagged. The wildcard `*` is an ordinary list member: under RFC 9110 it may appear alongside field-names, so the combination is not reported (RFC 7231's `\"*\" / 1#field-name` exclusivity no longer applies)."
+        "Validate the `Vary` response header against its grammar `Vary = #( \"*\" / field-name )` (RFC 9110 §12.5.5). This rule enforces that:\n\n- Each field-name conforms to the `token` grammar (RFC `tchar`).\n- The list contains no empty elements (a stray, leading, or trailing comma).\n\nIt also reports, at `info`, a field-name the IANA HTTP Field Name Registry records as `deprecated` or `obsoleted` (RFC 9110 §16.3.1), such as `Accept-Charset` or `Cookie2`: the member is legal, and it says the response was selected by reading a field the registry has retired. The registry is read from the snapshot `just genregistries` writes, not from a list in this rule.\n\nBecause `Vary` is a comma-separated (`#`) list, an entirely empty value is a legal zero-element list and is not flagged. The wildcard `*` is an ordinary list member: under RFC 9110 it may appear alongside field-names, so the combination is not reported (RFC 7231's `\"*\" / 1#field-name` exclusivity no longer applies)."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[RFC_9110_12_5_5, RFC_9110_5_6_1_1, RFC_9110_5_6_2]
+        &[
+            RFC_9110_12_5_5,
+            RFC_9110_5_6_1_1,
+            RFC_9110_5_6_2,
+            RFC_9110_16_3_1,
+        ]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -92,6 +100,11 @@ impl RuleMeta for VaryHeaderValid {
                 compliance: Compliance::NonCompliant,
                 label: None,
                 snippet: "Vary: x@bad                # invalid token characters in field-name\nVary: Accept-Encoding,     # empty element (trailing comma) is invalid",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— a field the registry has retired"),
+                snippet: "Vary: Accept-Encoding, Accept-Charset    # Accept-Charset is deprecated",
             },
         ]
     }
@@ -193,6 +206,22 @@ impl Rule for VaryHeaderValid {
                                 "Vary header member '{}' contains {}, which is not a `tchar`, so it derives from no `token` and therefore from no `field-name`",
                                 crate::helpers::shown::shown_in_finding(token),
                                 crate::helpers::shown::describe_char(c)
+                            ),
+                        ));
+                    }
+
+                    // A member names a field, and the registry says whether
+                    // that field is still in use. A member that is no token
+                    // is no registered name either, so the lookup answers
+                    // nothing for one the scan above reported.
+                    // cite(RFC 9110 § 16.3.1): "Status: "permanent", "provisional", "deprecated", or "obsoleted"."
+                    if let Some(status) = crate::registries::field_status(token) {
+                        out.push(ctx.report_with(
+                            &VARY_FIELD_OBSOLETE,
+                            format!(
+                                "Vary member '{}' names a field the IANA HTTP Field Name Registry records as {}: the response says its content was selected by reading a field the registry has retired, so either the server still negotiates on it or the Vary names a selection it no longer makes",
+                                crate::helpers::shown::shown_in_finding(token),
+                                status.name()
                             ),
                         ));
                     }
@@ -471,5 +500,65 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
         assert!(v.is_none());
+    }
+
+    /// **A member naming a retired field is reported, once per member, and
+    /// names the member and its status.** The registry's two retiring statuses
+    /// draw it; a permanent, a provisional and an unregistered name do not,
+    /// and neither does the wildcard.
+    #[rstest]
+    #[case("Accept-Charset", &["deprecated"])]
+    #[case("accept-encoding, accept-charset", &["deprecated"])]
+    #[case("Cookie2", &["obsoleted"])]
+    #[case("Pragma, Content-MD5", &["deprecated", "obsoleted"])]
+    #[case("Accept-Language", &[])]
+    #[case("CMCD-Request", &[])]
+    #[case("X-Requested-With", &[])]
+    #[case("*", &[])]
+    fn a_retired_field_is_named_with_its_status(#[case] value: &str, #[case] statuses: &[&str]) {
+        let rule = VaryHeaderValid;
+        let tx = crate::test_helpers::make_test_transaction_with_response(200, &[("vary", value)]);
+        let found = crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        );
+        assert!(
+            found.iter().all(|v| v.violation == "vary_field_obsolete"),
+            "{found:?}"
+        );
+        assert_eq!(found.len(), statuses.len(), "{found:?}");
+        for (v, status) in found.iter().zip(statuses) {
+            assert!(
+                v.message.contains(&format!("records as {status}:")),
+                "{}",
+                v.message
+            );
+        }
+    }
+
+    /// A member is read once by each question: a name that is no token draws
+    /// the token finding and nothing about the registry.
+    #[test]
+    fn a_malformed_member_is_not_asked_of_the_registry() {
+        let rule = VaryHeaderValid;
+        let tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("vary", "Accept-Charset, Cook@e2")],
+        );
+        let found = crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        );
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(
+            ids,
+            ["vary_field_obsolete", "token_character_forbidden"],
+            "{found:?}"
+        );
+        assert!(found[0].message.contains("'Accept-Charset'"));
     }
 }

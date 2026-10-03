@@ -22,9 +22,15 @@
 //! wire carries one, so a reader that does not know it can only ask whether
 //! the value parses as *some* type. The registry's Structured Type column is
 //! where the type is published.
+//!
+//! **And which status.** The same table records whether a field is still in
+//! use: RFC 9110 § 16.3.1 gives it one of four statuses, and the two that
+//! retire a field are kept, so a rule can say that a name it was handed
+//! belongs to a field the registry no longer recommends.
 
 mod auth_schemes;
 mod charsets;
+mod field_statuses;
 mod media_types;
 mod structured_types;
 
@@ -91,6 +97,48 @@ pub fn structured_type(name: &str) -> Option<StructuredType> {
     .find_map(|(names, ty)| holds(names, name).then_some(ty))
 }
 
+/// The two statuses RFC 9110 § 16.3.1 gives a field that is no longer
+/// recommended, of the four it lists.
+///
+/// The section names them and says no more, and the registry's own entries
+/// show the difference: a `deprecated` field still has a current
+/// specification that tells senders to stop (RFC 9110 § 12.5.2 for
+/// `Accept-Charset`, RFC 9111 § 5.4 for `Pragma`), where an `obsoleted` one
+/// is defined only by a document that has been replaced (RFC 2965's `Cookie2`,
+/// RFC 2616's `Content-MD5`) or by a revision that removed it (RFC 9111
+/// § 5.5's `Warning`).
+// cite(RFC 9110 § 16.3.1): "Status: "permanent", "provisional", "deprecated", or "obsoleted"."
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldStatus {
+    Deprecated,
+    Obsoleted,
+}
+
+impl FieldStatus {
+    /// The status as the registry writes it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Deprecated => "deprecated",
+            Self::Obsoleted => "obsoleted",
+        }
+    }
+}
+
+/// The status the HTTP Field Name registry gives the field `name`, when it is
+/// one that retires the field.
+///
+/// `None` for a `permanent` or `provisional` field and for a name the
+/// registry does not list: neither says anything about whether the field is
+/// still in use.
+pub fn field_status(name: &str) -> Option<FieldStatus> {
+    [
+        (field_statuses::DEPRECATED, FieldStatus::Deprecated),
+        (field_statuses::OBSOLETED, FieldStatus::Obsoleted),
+    ]
+    .into_iter()
+    .find_map(|(names, status)| holds(names, name).then_some(status))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -106,6 +154,8 @@ mod tests {
     #[case::structured_items(structured_types::ITEMS)]
     #[case::structured_lists(structured_types::LISTS)]
     #[case::structured_dictionaries(structured_types::DICTIONARIES)]
+    #[case::fields_deprecated(field_statuses::DEPRECATED)]
+    #[case::fields_obsoleted(field_statuses::OBSOLETED)]
     fn a_snapshot_is_folded_sorted_and_unique(#[case] names: &[&str]) {
         for pair in names.windows(2) {
             assert!(
@@ -190,5 +240,26 @@ mod tests {
         #[case] expected: Option<StructuredType>,
     ) {
         assert_eq!(structured_type(name), expected);
+    }
+
+    /// A field has one status, so the two lists are disjoint.
+    #[test]
+    fn a_field_has_one_status() {
+        for name in field_statuses::DEPRECATED {
+            assert!(!holds(field_statuses::OBSOLETED, name), "{name}");
+        }
+    }
+
+    #[rstest]
+    #[case("Accept-Charset", Some(FieldStatus::Deprecated))]
+    #[case("pragma", Some(FieldStatus::Deprecated))]
+    #[case("Cookie2", Some(FieldStatus::Obsoleted))]
+    #[case("Warning", Some(FieldStatus::Obsoleted))]
+    #[case("Content-MD5", Some(FieldStatus::Obsoleted))]
+    #[case("Accept-Language", None)] // permanent
+    #[case("CMCD-Request", None)] // provisional
+    #[case("X-Requested-With", None)] // not registered
+    fn field_statuses_are_the_registrys(#[case] name: &str, #[case] expected: Option<FieldStatus>) {
+        assert_eq!(field_status(name), expected);
     }
 }
