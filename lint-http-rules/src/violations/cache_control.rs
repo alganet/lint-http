@@ -717,6 +717,7 @@ defects! {
     ///
     // cite(RFC 9110 § 15.4.5): "The 304 (Not Modified) status code indicates that a conditional GET or HEAD request has been received and would have resulted in a 200 (OK) response if it were not for the fact that the condition evaluated to false."
     // cite(RFC 9110 § 9.3.2): "The HEAD method is identical to GET except that the server MUST NOT send content in the response."
+    ///
     /// **And `If-Range` is a third place to send the validator.** The claim
     /// left is that the client *held* a tag and sent none, and § 13.1.5's field
     /// carries an `entity-tag` — a client that has one is required to put that
@@ -777,6 +778,7 @@ defects! {
     ///
     // cite(RFC 9110 § 15.4.5): "The 304 (Not Modified) status code indicates that a conditional GET or HEAD request has been received and would have resulted in a 200 (OK) response if it were not for the fact that the condition evaluated to false."
     // cite(RFC 9110 § 9.3.2): "The HEAD method is identical to GET except that the server MUST NOT send content in the response."
+    ///
     /// **And `If-Range` is a third place to send the validator.** The claim
     /// left is that the client *held* a tag and sent none, and § 13.1.5's field
     /// carries an `entity-tag` — a client that has one is required to put that

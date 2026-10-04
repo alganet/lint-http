@@ -127,16 +127,6 @@ fn parse_units_config(
     Ok(RangeConsistencyConfig { units: out })
 }
 
-/// Whether the response declares the media type § 15.3.7.2 requires of a 206
-/// that carries multiple parts. Only the first `Content-Type` field line is
-/// read; a message carrying more than one is `content_type_valid`'s
-/// finding, and the parameters (the boundary among them) belong to
-/// `multipart_boundary_syntax`.
-///
-/// The comparison is case-insensitive because the production says so, not
-/// because it is being kind: `multipart/byteranges` and `Multipart/ByteRanges`
-/// are one media type.
-// cite(RFC 9110 § 8.3.1): "The type and subtype tokens are case-insensitive."
 /// The first `Content-Range` field line, one `char` per octet.
 ///
 /// The field's grammar is inside visible US-ASCII, so an octet above %x7F is a
@@ -147,6 +137,16 @@ fn content_range_as_written(headers: &hyper::HeaderMap) -> Option<String> {
     crate::helpers::headers::first_field_line_as_written(headers, "content-range")
 }
 
+/// Whether the response declares the media type § 15.3.7.2 requires of a 206
+/// that carries multiple parts. Only the first `Content-Type` field line is
+/// read; a message carrying more than one is `content_type_valid`'s
+/// finding, and the parameters (the boundary among them) belong to
+/// `multipart_boundary_syntax`.
+///
+/// The comparison is case-insensitive because the production says so, not
+/// because it is being kind: `multipart/byteranges` and `Multipart/ByteRanges`
+/// are one media type.
+// cite(RFC 9110 § 8.3.1): "The type and subtype tokens are case-insensitive."
 fn response_is_multipart_byteranges(headers: &hyper::HeaderMap) -> bool {
     // As written: a parameter beside `boundary` may carry `obs-text` in a
     // quoted-string, and a line `to_str` refused read as no Content-Type at all,

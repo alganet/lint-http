@@ -447,6 +447,7 @@ defects! {
     /// was made to obtain, and it is wrong.
     ///
     // cite(RFC 9110 § 8.6): "A server MAY send a Content-Length header field in a response to a HEAD request (Section 9.3.2); a server MUST NOT send Content-Length in such a response unless its field value equals the decimal number of octets that would have been sent in the content of a response if the same request had used the GET method."
+    ///
     /// **The comparison is only as good as the sameness behind it.** § 8.6
     /// states a counterfactual — the number a `GET` *would have* delivered for
     /// this same request — and an observer has no such GET, only a neighbouring

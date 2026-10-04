@@ -505,6 +505,7 @@ static REGISTRATION: &dyn crate::rules::Rule = &SingletonFieldsNotRepeated;
 // cite(RFC 9110 § 5.3, label: the exception's shape): "such as an ABNF rule of #(values) defined in Section 5.6.1"
 // cite(RFC 9110 § 5.5): "Fields that only anticipate a single member as the field value are referred to as "singleton fields"."
 // cite(RFC 9110 § 5.5): "This is true for both list-based and singleton fields, since a singleton field might be erroneously sent with multiple members and detecting such errors improves interoperability."
+///
 /// **Every row is asked, and the return is a sentence per field.** Each row is
 /// a field with a definition of its own; a message repeating two of them
 /// has broken § 5.3 twice, and the two repairs are in two places. The sentence

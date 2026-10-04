@@ -147,10 +147,6 @@ fn content_length_evidence(
         .map(ContentLengthEvidence::Delivered)
 }
 
-/// The `Content-Length` half, which is the one requirement here that is not
-/// § 9.3.2's SHOULD.
-///
-// cite(RFC 9110 § 8.6): "A server MAY send a Content-Length header field in a response to a HEAD request (Section 9.3.2); a server MUST NOT send Content-Length in such a response unless its field value equals the decimal number of octets that would have been sent in the content of a response if the same request had used the GET method."
 /// Whether the two responses name one representation, rather than merely
 /// failing to contradict each other.
 ///
@@ -175,7 +171,11 @@ fn representation_confirmed(prev: &hyper::HeaderMap, cur: &hyper::HeaderMap) -> 
         || agrees("last-modified", str::to_string)
 }
 
-/// The entry the evidence supports, and the sentence to report it with.
+/// The entry the evidence supports, and the sentence to report it with: the
+/// `Content-Length` half, which is the one requirement here that is not
+/// § 9.3.2's SHOULD.
+///
+// cite(RFC 9110 § 8.6): "A server MAY send a Content-Length header field in a response to a HEAD request (Section 9.3.2); a server MUST NOT send Content-Length in such a response unless its field value equals the decimal number of octets that would have been sent in the content of a response if the same request had used the GET method."
 ///
 /// A count of zero standing against content a `GET` was seen to deliver is the
 /// one difference that needs no stable representation to read: whatever the
