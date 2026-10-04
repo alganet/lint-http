@@ -288,7 +288,7 @@ impl Rule for BearerChallengeValid {
                 let (params, _) = crate::helpers::auth::parse_auth_params_in_order(rest);
                 out.extend(self.attribute_characters(ctx, field.shown, &params));
                 if field.key == "www-authenticate" {
-                    out.extend(self.error_information(ctx, tx, resp.status, &params));
+                    out.extend(self.error_information(ctx, tx, resp.status, challenge, &params));
                 }
             }
         }
@@ -380,6 +380,7 @@ impl BearerChallengeValid {
         ctx: &crate::rules::RuleContext<'_>,
         tx: &crate::http_transaction::HttpTransaction,
         status: u16,
+        challenge: &str,
         params: &[(String, String)],
     ) -> Vec<Violation> {
         let mut out = Vec::new();
@@ -412,7 +413,10 @@ impl BearerChallengeValid {
         if status == 401 && !error_written && bearer_token_sent(&tx.request) {
             out.push(ctx.by_server().report_with(
                 &BEARER_ERROR_MISSING,
-                "WWW-Authenticate's Bearer challenge refuses a request that sent a bearer token, with a 401 and no error attribute; the client cannot tell an expired token, which a new one fixes, from one that was never accepted. Add error=\"invalid_token\" (or the code that applies)".to_string(),
+                format!(
+                    "WWW-Authenticate's challenge '{}' refuses a request that sent a bearer token, with a 401 and no error attribute; the client cannot tell an expired token, which a new one fixes, from one that was never accepted. Add error=\"invalid_token\" (or the code that applies)",
+                    crate::helpers::shown::shown_in_finding(challenge)
+                ),
             ));
         }
 
@@ -421,7 +425,8 @@ impl BearerChallengeValid {
             out.push(ctx.by_server().report_with(
                 &BEARER_ERROR_UNSOLICITED,
                 format!(
-                    "WWW-Authenticate's Bearer challenge carries {} answering a request that presented no access token (no Bearer Authorization, no access_token query parameter); such a request is owed the challenge alone, so drop the error information and keep the realm",
+                    "WWW-Authenticate's challenge '{}' carries {} answering a request that presented no access token (no Bearer Authorization, no access_token query parameter); such a request is owed the challenge alone, so drop the error information and keep the realm",
+                    crate::helpers::shown::shown_in_finding(challenge),
                     written.join(", ")
                 ),
             ));
@@ -638,6 +643,29 @@ mod tests {
             ids(&v).contains(&"bearer_error_missing"),
             missing,
             "{status} {value} {request:?}: {v:?}"
+        );
+    }
+
+    /// The challenge is named as written: a response offering two realms is
+    /// told which one refused the token.
+    #[test]
+    fn the_refusal_names_its_challenge() {
+        let v = judge(
+            401,
+            "www-authenticate",
+            "Bearer realm=\"one\", Bearer realm=\"two\", error=\"invalid_token\"",
+            &[TOKEN],
+            None,
+        );
+        let missing: Vec<_> = v
+            .iter()
+            .filter(|f| f.violation == "bearer_error_missing")
+            .collect();
+        assert_eq!(missing.len(), 1, "{v:?}");
+        assert!(
+            missing[0].message.contains("realm=\"one\""),
+            "{}",
+            missing[0].message
         );
     }
 
