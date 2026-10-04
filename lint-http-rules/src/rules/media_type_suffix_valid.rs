@@ -259,10 +259,15 @@ impl Rule for MediaTypeSuffixValid {
                     // the plus, seven years before RFC 6838 wrote the comment above
                     // down; it is the one registered subtype ending in "+". The
                     // registration is what the name means, and a server serving
-                    // that codec has no other name to write.
-                    if suffix.is_empty()
-                        && !crate::registries::media_type_registered(parsed.type_, parsed.subtype)
-                    {
+                    // that codec has no other name to write. So there is no suffix
+                    // to judge at all, and the `allowed` list below is not asked
+                    // about an empty one either: answering here once, rather than
+                    // skipping this report alone, is what keeps the name from
+                    // falling through as an unrecognized suffix '+'.
+                    if suffix.is_empty() {
+                        if crate::registries::media_type_registered(parsed.type_, parsed.subtype) {
+                            return None;
+                        }
                         return Some(ctx.by(party).report_with(
                             &MEDIA_TYPE_SUFFIX_EMPTY,
                             format!(
@@ -1005,11 +1010,18 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &make_cfg(),
         );
-        assert_eq!(
-            v.is_some_and(|v| v.violation == "media_type_suffix_empty"),
-            reported,
-            "{field}: {value}"
-        );
+        // Any finding, not the one entry: a registered name skipped by the
+        // empty-suffix arm alone fell through to the `allowed` list and was
+        // reported as an unrecognized suffix '+'.
+        match v {
+            Some(v) => assert!(
+                reported && v.violation == "media_type_suffix_empty",
+                "{field}: {value}: {} {}",
+                v.violation,
+                v.message
+            ),
+            None => assert!(!reported, "{field}: {value}"),
+        }
     }
 
     #[test]
