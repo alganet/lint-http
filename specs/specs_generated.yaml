@@ -6666,7 +6666,7 @@ sources:
     - file: lint-http-rules/src/rules/immutable_requires_freshness.rs
       line: 179
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 878
+      line: 880
   - label: immutable_cache_never_stale (2)
     section: § 2
     snippet: The immutable extension only applies during the freshness lifetime of the stored response.
@@ -6676,7 +6676,7 @@ sources:
     - file: lint-http-rules/src/rules/immutable_requires_freshness.rs
       line: 178
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 857
+      line: 859
 - label: RFC 8259
   url: https://www.rfc-editor.org/rfc/rfc8259.html
   fragments:
@@ -8079,7 +8079,7 @@ sources:
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 718
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 778
+      line: 779
     - file: lint-http-rules/src/violations/status.rs
       line: 798
   - label: challenge
@@ -8271,9 +8271,9 @@ sources:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 62
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 727
+      line: 728
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 787
+      line: 789
     - file: lint-http-rules/src/violations/if_range.rs
       line: 163
   - label: conditional_request_handling
@@ -9027,7 +9027,7 @@ sources:
     snippet: A server MAY send a Content-Length header field in a response to a HEAD request (Section 9.3.2); a server MUST NOT send Content-Length in such a response unless its field value equals the decimal number of octets that would have been sent in the content of a response if the same request had used the GET method.
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 153
+      line: 178
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 185
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
@@ -9035,9 +9035,9 @@ sources:
     - file: lint-http-rules/src/violations/method.rs
       line: 449
     - file: lint-http-rules/src/violations/method.rs
-      line: 461
+      line: 462
     - file: lint-http-rules/src/violations/method.rs
-      line: 491
+      line: 492
   - label: head_response_headers_match_get (5)
     section: § 8.8
     snippet: In responses to safe requests, validator fields describe the selected representation chosen by the origin server while handling the response.
@@ -10767,7 +10767,7 @@ sources:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
       line: 203
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 139
+      line: 149
   - label: lint-http-rules/src/helpers/media_type.rs (7)
     section: § 8.3.1
     snippet: The type/subtype MAY be followed by semicolon-delimited parameters (Section 5.6.6) in the form of name/value pairs.
@@ -11061,7 +11061,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
       line: 352
     - file: lint-http-rules/src/violations/method.rs
-      line: 565
+      line: 566
   - label: lint-http-rules/src/helpers/response_content.rs (5)
     section: § 9.3.2
     snippet: The HEAD method is identical to GET except that the server MUST NOT send content in the response.
@@ -11083,9 +11083,9 @@ sources:
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 719
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 779
+      line: 780
     - file: lint-http-rules/src/violations/method.rs
-      line: 526
+      line: 527
   - label: lint-http-rules/src/helpers/rule_config.rs
     section: § 16.1.1
     snippet: The "Hypertext Transfer Protocol (HTTP) Method Registry", maintained by IANA at <https://www.iana.org/assignments/http-methods>, registers method names.
@@ -11151,7 +11151,7 @@ sources:
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
       line: 295
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 973
+      line: 975
   - label: lint-http-rules/src/helpers/status.rs (3)
     section: § 15.2
     snippet: Since HTTP/1.0 did not define any 1xx status codes, a server MUST NOT send a 1xx response to an HTTP/1.0 client.
@@ -11679,9 +11679,9 @@ sources:
     - file: lint-http-rules/src/rules/no_cache_revalidation.rs
       line: 236
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 728
+      line: 729
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 788
+      line: 790
     - file: lint-http-rules/src/violations/if_range.rs
       line: 138
   - label: no_body_for_1xx_204_304
@@ -12323,7 +12323,7 @@ sources:
     - file: lint-http-rules/src/rules/request_method_token_valid.rs
       line: 316
     - file: lint-http-rules/src/violations/method.rs
-      line: 566
+      line: 567
   - label: request_method_token_valid (3)
     section: § 9.1
     snippet: By convention, standardized methods are defined in all-uppercase US-ASCII letters.
@@ -13432,7 +13432,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_present.rs
       line: 141
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 916
+      line: 918
   - label: cache_validation_chain
     section: § 4
     snippet: request header fields nominated by the stored response (if any) match those presented (see Section 4.1)
@@ -13522,7 +13522,7 @@ sources:
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
       line: 89
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 808
+      line: 810
   - label: caching_directive_interaction (3)
     section: § 5.2.2.9
     snippet: The public response directive indicates that a cache MAY store the response even if it would otherwise be prohibited, subject to the constraints defined in Section 3.
@@ -13762,7 +13762,7 @@ sources:
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
       line: 191
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 831
+      line: 833
   - label: lint-http-rules/src/helpers/cache_control.rs (16)
     section: § 5.2.2.3
     snippet: A response that contains the must-understand directive SHOULD also contain the no-store directive.
@@ -13792,7 +13792,7 @@ sources:
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
       line: 88
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 789
+      line: 791
   - label: lint-http-rules/src/helpers/cache_control.rs (19)
     section: § 5.2.2.4
     snippet: The qualified form of the no-cache response directive, with an argument that lists one or more field names, indicates that a cache MAY use the response to satisfy a subsequent request
@@ -14086,7 +14086,7 @@ sources:
     - file: lint-http-rules/src/rules/must_revalidate_enforced.rs
       line: 304
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 729
+      line: 730
   - label: pragma_token_valid
     section: § 5.4
     snippet: As a result, this specification deprecates Pragma.
@@ -14535,7 +14535,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
       line: 346
     - file: lint-http-rules/src/violations/method.rs
-      line: 527
+      line: 528
   - label: lint-http/src/proxy/exchange.rs
     section: § 3.2.2
     snippet: A proxy that forwards such a request MUST generate a new Host field value based on the received request-target rather than forward the received Host field value.
