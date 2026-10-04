@@ -22,6 +22,15 @@
 //! not recognise rather than rejecting the input. These are whole-string
 //! predicates, called on a value whose bounds the caller has already found, so
 //! where an algorithm says "return output_string" they answer false.
+//!
+//! Every part these readers cut is trimmed with `trim_ows`, never `str::trim`.
+//! A caller reading the line as written hands in one `char` per octet, and
+//! `str::trim` also takes U+00A0 and U+0085, which there are the `obs-text`
+//! octets %xA0 and %x85: `same-origin` with %xA0 before it parsed as that token,
+//! and a key or parameter with the octet beside it as a valid one. Over the
+//! ASCII a field value can hold, SP and HTAB, the two trims agree.
+
+use crate::helpers::headers::trim_ows;
 
 /// Whether the character a scan has reached is outside a quoted-string.
 ///
@@ -98,13 +107,13 @@ fn split_top_level(s: &str, delimiter: u8) -> Vec<&str> {
             b'(' => paren_depth += 1,
             b')' if paren_depth > 0 => paren_depth -= 1,
             _ if b == delimiter && paren_depth == 0 => {
-                parts.push(s[start..i].trim());
+                parts.push(trim_ows(&s[start..i]));
                 start = i + 1;
             }
             _ => {}
         }
     }
-    parts.push(s[start..].trim());
+    parts.push(trim_ows(&s[start..]));
     parts
 }
 
@@ -130,7 +139,7 @@ pub(crate) fn split_spaces_outside_quotes(s: &str) -> Vec<&str> {
         }
         if b == b' ' {
             if start <= i {
-                parts.push(s[start..i].trim());
+                parts.push(trim_ows(&s[start..i]));
             }
             start = i + 1;
             while start < bytes.len() && bytes[start] == b' ' {
@@ -141,7 +150,7 @@ pub(crate) fn split_spaces_outside_quotes(s: &str) -> Vec<&str> {
     if start >= bytes.len() {
         parts.push("");
     } else {
-        parts.push(s[start..].trim());
+        parts.push(trim_ows(&s[start..]));
     }
     parts
 }
@@ -519,7 +528,7 @@ pub(crate) struct DictMember<'a> {
 /// dropped earlier member was meant to do something.
 pub(crate) fn parse_dictionary(s: &str) -> Result<Vec<DictMember<'_>>, SfDefect> {
     // cite(RFC 9651 § 4.2): "Discard any leading SP characters from input_string."
-    let s = s.trim();
+    let s = trim_ows(s);
     // An empty field value is an empty Dictionary, not a failure -- the
     // algorithm's last step says so, and it is why a bare `Priority:` costs
     // nothing rather than discarding a policy that was never there.
@@ -529,7 +538,7 @@ pub(crate) fn parse_dictionary(s: &str) -> Result<Vec<DictMember<'_>>, SfDefect>
     }
     let mut members = Vec::new();
     for m in split_commas_outside_quotes(s) {
-        let m = m.trim();
+        let m = trim_ows(m);
         // cite(RFC 9651 § 4.2.2): "If input_string is empty, there is a trailing comma; fail parsing."
         if m.is_empty() {
             return Err(SfDefect::at(
@@ -543,12 +552,12 @@ pub(crate) fn parse_dictionary(s: &str) -> Result<Vec<DictMember<'_>>, SfDefect>
         // a key of `flag;p`, which is not a key and not what is wrong.
         // cite(RFC 9651 § 4.2.2): "Let this_key be the result of running Parsing a Key (Section 4.2.3.3) with input_string."
         let parts = split_semicolons_outside_quotes(m);
-        let head = parts.first().map(|p| p.trim()).unwrap_or("");
+        let head = parts.first().map(|p| trim_ows(p)).unwrap_or("");
         // cite(RFC 9651 § 4.2.2): "If the first character of input_string is "=":"
         let (key, value) = match find_char_outside_quotes(head, '=') {
             Some(eq) => {
                 let (k, v) = head.split_at(eq);
-                (k.trim(), Some(v[1..].trim()))
+                (trim_ows(k), Some(trim_ows(&v[1..])))
             }
             // cite(RFC 9651 § 4.2.2): "Let value be Boolean true."
             None => (head, None),
@@ -578,7 +587,7 @@ pub(crate) fn parse_dictionary(s: &str) -> Result<Vec<DictMember<'_>>, SfDefect>
 /// § 4.2.1 -- a comma-separated sequence of Items or Inner Lists.
 pub(crate) fn parse_list(s: &str) -> Option<SfDefect> {
     for m in split_commas_outside_quotes(s) {
-        let m = m.trim();
+        let m = trim_ows(m);
         // Step 2.6 names the common way to reach this: a trailing comma leaves
         // an empty string where a member was expected. A doubled comma is the
         // same shape one step earlier.
@@ -598,7 +607,7 @@ pub(crate) fn parse_list(s: &str) -> Option<SfDefect> {
 /// § 4.2.1.1 -- an Item or an Inner List, either of them parameterized.
 pub(crate) fn parse_item_or_inner_list(s: &str) -> Option<SfDefect> {
     let parts = split_semicolons_outside_quotes(s);
-    let head = parts.first().map(|p| p.trim()).unwrap_or("");
+    let head = parts.first().map(|p| trim_ows(p)).unwrap_or("");
     parse_member_value(head).or_else(|| parse_parameters(&parts[1..]))
 }
 
@@ -638,7 +647,7 @@ pub(crate) fn parse_inner_list(head: &str) -> Option<SfDefect> {
     // cite(RFC 9651 § 4.2.3.2): "Discard any leading SP characters from input_string."
     let mut members: Vec<String> = Vec::new();
     for part in split_spaces_outside_quotes(inner) {
-        let part = part.trim();
+        let part = trim_ows(part);
         // A run of spaces, or a space before the closing paren, leaves an empty
         // string here and means nothing: the loop discards leading SP before
         // deciding whether the list has ended, so `(a  b)`, `( a)` and `(a )`
@@ -696,7 +705,7 @@ pub(crate) fn split_item(s: &str) -> (&str, Option<SfDefect>) {
 /// § 4.2.3 -- a bare Item and its Parameters.
 pub(crate) fn parse_item(s: &str) -> Option<SfDefect> {
     let parts = split_semicolons_outside_quotes(s);
-    let head = parts.first().map(|p| p.trim()).unwrap_or("");
+    let head = parts.first().map(|p| trim_ows(p)).unwrap_or("");
     if head.is_empty() {
         return Some(SfDefect::at(SfDefectKind::ValueEmpty, "empty item"));
     }
@@ -720,7 +729,7 @@ pub(crate) fn parse_item(s: &str) -> Option<SfDefect> {
 // cite(RFC 9651 § 3.1.2): "The keys are unique within the scope of the Parameters they occur within, and the values are bare items (i.e., they themselves cannot be parameterized; see Section 3.3)."
 pub(crate) fn parse_parameters(parts: &[&str]) -> Option<SfDefect> {
     for p in parts {
-        let p = p.trim();
+        let p = trim_ows(p);
         if p.is_empty() {
             // A `;` with nothing after it, which the algorithm reaches by a
             // different door than a `,` does: § 4.2.3.2 consumes the ";" and
@@ -733,7 +742,7 @@ pub(crate) fn parse_parameters(parts: &[&str]) -> Option<SfDefect> {
         match find_char_outside_quotes(p, '=') {
             Some(eq) => {
                 let (k, v) = p.split_at(eq);
-                let (k, v) = (k.trim(), v[1..].trim());
+                let (k, v) = (trim_ows(k), trim_ows(&v[1..]));
                 // cite(RFC 9651 § 4.2.3.2): "Let param_key be the result of running Parsing a Key (Section 4.2.3.3) with input_string."
                 if !is_valid_sf_key(k) {
                     return Some(SfDefect::at(
@@ -788,6 +797,34 @@ mod tests {
     ) {
         let (item, parameters) = split_item(input);
         assert_eq!((item, parameters.is_some()), (bare, defective), "{input:?}");
+    }
+
+    /// %xA0 and %x85 beside a delimiter are octets the sender wrote, and each
+    /// reader refuses them where it refuses %xA4: `str::trim` took the first two
+    /// as whitespace, so the key, parameter or token beside them parsed. SP and
+    /// HTAB are still trimmed, which is the control.
+    #[rstest]
+    #[case::item_head("\u{a0}same-origin")]
+    #[case::item_tail("same-origin\u{85}")]
+    #[case::parameter_key("same-origin;\u{a0}report-to=\"e\"")]
+    #[case::parameter_value("same-origin;report-to=\u{a0}\"e\"")]
+    #[case::reference("same-origin;\u{a4}report-to=\"e\"")]
+    fn an_obs_text_octet_at_an_item_edge_is_not_trimmed(#[case] input: &str) {
+        assert!(parse_item(input).is_some(), "{input:?}");
+        assert!(parse_item(&input.replace(['\u{a0}', '\u{85}', '\u{a4}'], " \t")).is_none());
+    }
+
+    #[rstest]
+    #[case::key_head("\u{a0}sha-256=:AAAA:", SfDefectKind::KeyMalformed)]
+    #[case::after_comma("a=1,\u{85} sha-256=:AAAA:", SfDefectKind::KeyMalformed)]
+    #[case::value_head("sha-256=\u{a0}:AAAA:", SfDefectKind::ValueMalformed)]
+    #[case::reference("\u{a4}sha-256=:AAAA:", SfDefectKind::KeyMalformed)]
+    fn an_obs_text_octet_at_a_member_edge_is_not_trimmed(
+        #[case] input: &str,
+        #[case] kind: SfDefectKind,
+    ) {
+        let defect = parse_dictionary(input).err();
+        assert_eq!(defect.map(|d| d.kind), Some(kind), "{input:?}");
     }
 
     /// A DQUOTE that a "\" escaped does not end the String, so no delimiter
