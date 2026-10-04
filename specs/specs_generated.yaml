@@ -2634,13 +2634,13 @@ sources:
     snippet: The Want-Digest message header field indicates the sender's desire to receive an instance digest
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 305
+      line: 306
   - label: digest_header_syntax (4)
     section: § 4.3.1
     snippet: 'Want-Digest = "Want-Digest" ":" #(digest-algorithm [ ";" "q" "=" qvalue])'
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 201
+      line: 202
 - label: RFC 3986
   url: https://www.rfc-editor.org/rfc/rfc3986.html
   fragments:
@@ -15833,7 +15833,7 @@ sources:
     snippet: 'It is a Dictionary (see Section 3.2 of [STRUCTURED-FIELDS]), where each:'
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 207
+      line: 208
     - file: lint-http-rules/src/violations/digest.rs
       line: 29
   - label: digest_header_syntax
@@ -15855,13 +15855,13 @@ sources:
     snippet: If Want-Content-Digest or Want-Repr-Digest are used in a response, it indicates that the server would like the client to provide the respective Integrity field on future requests.
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 306
+      line: 307
   - label: digest_header_syntax (4)
     section: § 4
     snippet: 'Want-Content-Digest and Want-Repr-Digest are of type Dictionary where each:'
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 211
+      line: 212
   - label: want-digest preference type
     section: § 4
     snippet: value is an Integer (Section 3.3.1 of [STRUCTURED-FIELDS]) that conveys an ascending, relative, weighted preference. It must be in the range 0 to 10 inclusive.
@@ -15904,13 +15904,13 @@ sources:
     snippet: To preserve forward compatibility, field specifications are discouraged from defining the presence of an unrecognized parameter as an error condition.
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 506
+      line: 507
   - label: digest_header_syntax (2)
     section: § 3.2
     snippet: the values are Items (Section 3.3) or arrays of Items, both of which can be Parameterized (Section 3.1.2).
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 505
+      line: 506
   - label: digest_header_syntax (3)
     section: § 4.2.2
     snippet: Note that when duplicate Dictionary keys are encountered, all but the last instance are ignored.

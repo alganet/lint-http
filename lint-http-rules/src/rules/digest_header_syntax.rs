@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
+use crate::helpers::headers::trim_ows;
 use crate::helpers::shown::{describe_char, shown_in_finding};
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
@@ -444,7 +445,7 @@ fn key_value_members(
     // no member because there is no member to name.
     let mut saw_an_empty_member = false;
     for (member, head) in members {
-        let (member, head) = (member.trim(), head.trim());
+        let (member, head) = (trim_ows(member), trim_ows(head));
         if member.is_empty() {
             saw_an_empty_member = true;
             continue;
@@ -460,7 +461,7 @@ fn key_value_members(
             out.push(Defect::named(def.def, def.message.replace("{}", member)));
             continue;
         };
-        let algorithm = head[..eq].trim();
+        let algorithm = trim_ows(&head[..eq]);
         if algorithm.is_empty() {
             out.push(Defect::named(
                 empty_algorithm.def,
@@ -468,7 +469,7 @@ fn key_value_members(
             ));
             continue;
         }
-        read.push((algorithm.to_string(), head[eq + 1..].trim().to_string()));
+        read.push((algorithm.to_string(), trim_ows(&head[eq + 1..]).to_string()));
     }
     if saw_an_empty_member {
         out.push(Defect::named(
@@ -544,11 +545,10 @@ fn dictionary_members<'a>(value: &'a str, out: &mut Vec<Defect>) -> Vec<(&'a str
 /// A member's checks are a chain — the weight is read only once the algorithm
 /// is one — and the member boundary is not, as in the `Digest` walk below.
 fn legacy_want_digest_defect(value: &str) -> Vec<Defect> {
-    use crate::helpers::headers::trim_ows;
     let mut out = Vec::new();
     let mut saw_an_empty_member = false;
     for member in value.split(',') {
-        let member = member.trim();
+        let member = trim_ows(member);
         if member.is_empty() {
             saw_an_empty_member = true;
             continue;
@@ -1281,6 +1281,37 @@ mod tests {
         )
         .unwrap_or_else(|| panic!("expected a finding for {field}: {value}"));
         assert_eq!(finding.violation, violation, "{field}: {value}");
+    }
+
+    /// %xA0 and %x85 at a member's edge are octets the sender wrote, refused
+    /// where %xA4 is. Read as written they are U+00A0 and U+0085, which
+    /// `str::trim` took as whitespace, and the member left behind conformed.
+    #[rstest]
+    #[case::legacy_algorithm("digest", b"\xa0sha-256=YWJj", "token_character_forbidden")]
+    #[case::legacy_value("digest", b"sha-256=\x85YWJj", "base64_malformed")]
+    #[case::legacy_want("want-digest", b"\xa0sha-256", "token_character_forbidden")]
+    #[case::legacy_want_weight("want-digest", b"sha-256;q=1\x85", "qvalue_malformed")]
+    #[case::structured_key("repr-digest", b"\xa0sha-256=:YWJj:", "structured_field_key_malformed")]
+    #[case::structured_value("content-digest", b"sha-256=\xa0:YWJj:", "digest_value_malformed")]
+    #[case::want_weight("want-content-digest", b"sha-256=\xa05", "digest_preference_malformed")]
+    #[case::reference("content-digest", b"sha-256=\xa4:YWJj:", "digest_value_malformed")]
+    fn an_obs_text_octet_at_a_member_edge_is_not_trimmed(
+        #[case] field: &str,
+        #[case] value: &[u8],
+        #[case] violation: &str,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.request.headers = crate::test_helpers::make_headers_from_octet_pairs(&[(field, value)]);
+        tx.response.as_mut().unwrap().headers =
+            crate::test_helpers::make_headers_from_octet_pairs(&[(field, value)]);
+        let found = crate::test_helpers::run_rule_all(
+            &DigestHeaderSyntax,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["digest_header_syntax"]),
+        );
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert!(ids.contains(&violation), "{field}: {value:?} -> {ids:?}");
     }
 
     #[rstest]
