@@ -225,7 +225,9 @@ impl Rule for CachingDirectiveInteraction {
                     // Collect numeric values (unquoted token form) and compare
                     let mut nums: Vec<String> = Vec::new();
                     for s in vals.iter().flatten() {
-                        let s = s.trim();
+                        // `OWS` only: `str::trim` also took %xA0 and %x85, and
+                        // `<%xA0>60` beside `60` read as one lifetime twice.
+                        let s = crate::helpers::headers::trim_ows(s);
                         let inner = if s.starts_with('"') && s.ends_with('"') && s.len() >= 2 {
                             &s[1..s.len() - 1]
                         } else {
@@ -409,6 +411,29 @@ mod tests {
         } else {
             assert!(v.is_none(), "unexpected violation for '{}': {:?}", val, v);
         }
+    }
+
+    /// A value that is no numeral is compared as written, and %xA0 before `60`
+    /// is written: the two `max-age` values differ, as they do with %xA4 there.
+    /// Read as U+00A0, `str::trim` took the octet and called them one value.
+    #[rstest]
+    #[case(b"max-age=\xa060, max-age=60")]
+    #[case(b"max-age=60\x85, max-age=60")]
+    #[case(b"max-age=\xa460, max-age=60")]
+    fn an_obs_text_octet_makes_two_lifetimes_differ(#[case] value: &[u8]) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().unwrap().headers =
+            crate::test_helpers::make_headers_from_octet_pairs(&[("cache-control", value)]);
+        let found = crate::test_helpers::run_rule_all(
+            &CachingDirectiveInteraction,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "caching_directive_interaction",
+            ]),
+        );
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, ["cache_control_freshness_conflicting"], "{value:?}");
     }
 
     /// The octet is not this rule's finding, and the directives written beside
