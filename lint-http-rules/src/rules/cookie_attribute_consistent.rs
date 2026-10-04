@@ -7,14 +7,15 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::cookie::DRAFT_IETF_HTTPBIS_RFC6265BIS;
 use crate::violations::cookie::{
-    COOKIE_ATTRIBUTE_DUPLICATED, COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING, COOKIE_DOMAIN_MISSING,
-    COOKIE_DOMAIN_MISSING_WORDING, COOKIE_EXPIRES_MALFORMED, COOKIE_EXPIRES_MISSING,
-    COOKIE_FLAG_VALUE_FORBIDDEN, COOKIE_MAX_AGE_MALFORMED, COOKIE_MAX_AGE_MISSING,
-    COOKIE_NAME_DUPLICATED, COOKIE_PAIR_EQUALS_MISSING, COOKIE_PAIR_MISSING, COOKIE_PATH_EMPTY,
+    COOKIE_ATTRIBUTE_DUPLICATED, COOKIE_ATTRIBUTE_OBSOLETE,
+    COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING, COOKIE_DOMAIN_MISSING, COOKIE_DOMAIN_MISSING_WORDING,
+    COOKIE_EXPIRES_MALFORMED, COOKIE_EXPIRES_MISSING, COOKIE_FLAG_VALUE_FORBIDDEN,
+    COOKIE_MAX_AGE_MALFORMED, COOKIE_MAX_AGE_MISSING, COOKIE_NAME_DUPLICATED,
+    COOKIE_PAIR_EQUALS_MISSING, COOKIE_PAIR_MISSING, COOKIE_PATH_EMPTY,
     COOKIE_PATH_LEADING_SLASH_MISSING, COOKIE_PATH_MISSING, COOKIE_PATH_MISSING_WORDING,
     COOKIE_SAME_SITE_INVALID, COOKIE_SAME_SITE_MISSING, COOKIE_SECURE_MISSING,
-    COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_4_1_1, RFC_6265_5_1_1, RFC_6265_5_2, RFC_6265_5_2_2,
-    RFC_6265_5_2_3, RFC_6265_5_2_4,
+    COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1, RFC_6265_4_1_1, RFC_6265_5_1_1, RFC_6265_5_2,
+    RFC_6265_5_2_2, RFC_6265_5_2_3, RFC_6265_5_2_4,
 };
 use crate::violations::domain::{DOMAIN_NAME_WHITESPACE_OR_CONTROL_FORBIDDEN, RFC_1035_2_3_1};
 use crate::violations::http_date::{
@@ -51,9 +52,10 @@ pub struct CookieAttributeConsistent;
 ///
 /// What is left in the rule's own words is the shape of the field line and the
 /// attributes nothing else reads — `SameSite`, `Max-Age`, the two flags, and
-/// the pairing that makes a `SameSite=None` cookie disappear — and § 4.1.1's
-/// two repetitions: an attribute name a line writes twice, and a cookie-name a
-/// response sets on two lines.
+/// the pairing that makes a `SameSite=None` cookie disappear — § 4.1.1's two
+/// repetitions: an attribute name a line writes twice, and a cookie-name a
+/// response sets on two lines — and the two attributes RFC 2109 defined and
+/// RFC 6265 left out.
 static DECLARED: &[&ViolationDef] = &[
     &HTTP_DATE_MALFORMED,
     &HTTP_DATE_EMPTY,
@@ -64,6 +66,7 @@ static DECLARED: &[&ViolationDef] = &[
     &COOKIE_FLAG_VALUE_FORBIDDEN,
     &COOKIE_ATTRIBUTE_DUPLICATED,
     &COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING,
+    &COOKIE_ATTRIBUTE_OBSOLETE,
     &COOKIE_NAME_DUPLICATED,
     &COOKIE_SECURE_MISSING,
     &COOKIE_SAME_SITE_MISSING,
@@ -366,6 +369,8 @@ impl CookieAttributeConsistent {
     ///
     /// An attribute this rule does not know is not a defect: the grammar ends
     /// in `extension-av`, and a user agent ignores what it does not recognise.
+    /// Two it does know are ignored for that reason, and are reported for it:
+    /// RFC 2109's `Version` and `Comment`, which RFC 6265 did not keep.
     // cite(RFC 6265 § 4.1.1): "extension-av      = <any CHAR except CTLs or ";">"
     fn attribute_defect(
         &self,
@@ -657,6 +662,27 @@ impl CookieAttributeConsistent {
             });
         }
 
+        // RFC 2109 gave the field six attributes and RFC 6265 kept four. The
+        // other two still derive, as extensions, and no step of § 5.2 reads
+        // them; the finding quotes the attribute as written, because that is
+        // what the operator deletes.
+        // cite(RFC 6265 § 1): "Change the status of [RFC2109] to Historic (it has already been obsoleted by [RFC2965])."
+        // cite(RFC 6265 § 5.2): "(Notice that attributes with unrecognized attribute-names are ignored.)"
+        if ["Version", "Comment"].iter().any(|name| attribute.is(name)) {
+            let written = match attribute.value {
+                Some(value) => format!("{}={value}", attribute.name),
+                None => attribute.name.to_string(),
+            };
+            return Some(ctx.report_with(
+                &COOKIE_ATTRIBUTE_OBSOLETE,
+                about(&format!(
+                    "Set-Cookie attribute '{written}' is RFC 2109's, which RFC 6265 moved to \
+                     Historic: a user agent ignores an attribute it does not recognise, so the \
+                     cookie is set as though it were not there, and the attribute can be removed"
+                )),
+            ));
+        }
+
         None
     }
 }
@@ -672,11 +698,12 @@ impl RuleMeta for CookieAttributeConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Validate `Set-Cookie` attributes for syntactic correctness and common security consistency rules. This rule parses `Set-Cookie` header values and flags:\n\n- Invalid cookie-name tokens.\n- Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).\n- `Path` values that don't start with `/`.\n- `Domain` values that are empty or contain spaces.\n- `SameSite` values other than `Strict`, `Lax`, or `None`.\n- `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).\n- `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).\n- One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).\n- One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly."
+        "Validate `Set-Cookie` attributes for syntactic correctness and common security consistency rules. This rule parses `Set-Cookie` header values and flags:\n\n- Invalid cookie-name tokens.\n- Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).\n- `Path` values that don't start with `/`.\n- `Domain` values that are empty or contain spaces.\n- `SameSite` values other than `Strict`, `Lax`, or `None`.\n- `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).\n- `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).\n- One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).\n- One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.\n\nIt also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
         &[
+            RFC_6265_1,
             RFC_6265_4_1_1,
             RFC_6265_5_1_1,
             RFC_6265_5_2,
@@ -752,6 +779,11 @@ impl RuleMeta for CookieAttributeConsistent {
                     "— one cookie, two attributes, two findings: the attributes sit beside each other and neither is read out of the other",
                 ),
                 snippet: "Set-Cookie: a=1; Expires=NotADate; Max-Age=soon",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— Version and Comment are RFC 2109's, and no user agent reads either"),
+                snippet: "Set-Cookie: SID=1; Version=1; Comment=\"session\"; Path=/",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -1465,6 +1497,40 @@ mod tests {
         // Unknown attribute 'Foo=bar' should not cause a violation
         let v = check_set_cookie("id=1; Foo=bar");
         assert!(v.is_none());
+    }
+
+    /// `Version` and `Comment` are the two attributes RFC 2109 gave the field
+    /// and RFC 6265 left out: each is reported once, quoted as written,
+    /// whatever case it is spelled in and whether or not it carries a value.
+    /// An attribute nobody defined is not retired, RFC 2965's `Set-Cookie2`
+    /// attributes were never this field's, and the four RFC 6265 kept are not
+    /// either.
+    #[rstest]
+    #[case("a=1; Version=1", &["'Version=1'"])]
+    #[case("a=1; version=1; Path=/", &["'version=1'"])]
+    #[case("a=1; Comment=\"for privacy\"", &["'Comment=\"for privacy\"'"])]
+    #[case("a=1; Version=1; Comment=x", &["'Version=1'", "'Comment=x'"])]
+    #[case("a=1; Version", &["'Version'"])]
+    #[case("a=1; Foo=bar", &[])]
+    #[case("a=1; CommentURL=http://x.test/; Discard; Port=80", &[])]
+    #[case("a=1; Path=/; Domain=example.com; Max-Age=60; Secure", &[])]
+    fn an_attribute_rfc_2109_defined_and_rfc_6265_left_out(
+        #[case] value: &str,
+        #[case] quoted: &[&str],
+    ) {
+        let found: Vec<_> = all_set_cookie(value)
+            .into_iter()
+            .filter(|v| v.violation == "cookie_attribute_obsolete")
+            .collect();
+        assert_eq!(found.len(), quoted.len(), "{found:?}");
+        for (v, attribute) in found.iter().zip(quoted) {
+            assert!(
+                v.message
+                    .starts_with(&format!("Set-Cookie attribute {attribute} is RFC 2109's")),
+                "{}",
+                v.message
+            );
+        }
     }
 
     #[test]

@@ -1689,6 +1689,10 @@ severity = "warn"
 # SHOULD obliges the sender, so this defaults to warn.
 severity = "warn"
 
+[violations.cookie_attribute_obsolete]
+# Set-Cookie carries an attribute only RFC 2109 defined
+severity = "info"
+
 [violations.cookie_attribute_separator_space_missing]
 # Set-Cookie separates an attribute with ';' and no space
 # SHOULD obliges the sender, so this defaults to warn.
