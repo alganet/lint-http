@@ -13374,7 +13374,7 @@ sources:
     snippet: This directive uses the quoted-string form of the argument syntax. A sender SHOULD NOT generate the token form (even if quoting appears not to be needed for single-entry lists).
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 692
+      line: 696
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 426
   - label: private argument syntax
@@ -13388,7 +13388,7 @@ sources:
     snippet: This directive uses the quoted-string form of the argument syntax. A sender SHOULD NOT generate the token form (even if quoting appears not to be needed for single-entry lists).
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 693
+      line: 697
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 427
   - label: cache_control_directive_valid (5)

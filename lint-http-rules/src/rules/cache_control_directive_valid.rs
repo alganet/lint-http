@@ -639,7 +639,11 @@ fn field_name_list_defect(name: &str, argument: &str, side: &str) -> Vec<Defect>
     // production. `private=","` is the other one: an element a sender wrote and
     // left blank, which is the list's sender MUST NOT.
     // cite(RFC 9110 § 5.6.1): "#element => [ element ] *( OWS "," OWS [ element ] )"
-    let lists_no_field = list.trim().is_empty();
+    //
+    // Both trims below take `OWS` and nothing else. The line is read as
+    // written, and `str::trim` also took %xA0 and %x85: `private="<%xA0>"` read
+    // as listing nothing, and `no-cache="<%xA0>Foo"` as naming `Foo`.
+    let lists_no_field = crate::helpers::headers::trim_ows(&list).is_empty();
 
     // Each name in this list is a field the sender chose to qualify the
     // directive with, and each is corrected on its own, so the walk answers
@@ -651,7 +655,7 @@ fn field_name_list_defect(name: &str, argument: &str, side: &str) -> Vec<Defect>
     let mut saw_an_empty_field = false;
 
     for field in list.split(',') {
-        let field = field.trim();
+        let field = crate::helpers::headers::trim_ows(field);
         if field.is_empty() {
             saw_an_empty_field = true;
             continue;
@@ -864,6 +868,26 @@ mod tests {
         );
         assert!(v.is_none());
         Ok(())
+    }
+
+    /// A field-name in a qualified `no-cache` or `private` holding %xA0 or %x85
+    /// is a token defect, as it is holding %xA4. Read as U+00A0 and U+0085,
+    /// `str::trim` took both: the name beside the octet read as conforming, and
+    /// a list that was only the octet read as listing nothing.
+    #[rstest]
+    #[case::before_a_name("no-cache", "\"\u{a0}Foo\"")]
+    #[case::after_a_name("private", "\"Foo\u{85}, Bar\"")]
+    #[case::alone("private", "\"\u{a0}\"")]
+    #[case::reference("private", "\"\u{a4}\"")]
+    fn an_obs_text_octet_in_a_field_name_list_is_a_token_defect(
+        #[case] name: &str,
+        #[case] argument: &str,
+    ) {
+        let ids: Vec<_> = field_name_list_defect(name, argument, "response")
+            .iter()
+            .map(|d| d.def.id)
+            .collect();
+        assert_eq!(ids, ["token_character_forbidden"], "{name}={argument:?}");
     }
 
     #[test]
