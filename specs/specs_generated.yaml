@@ -9825,7 +9825,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 742
     - file: lint-http-rules/src/rules/pragma_token_valid.rs
-      line: 200
+      line: 202
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
       line: 339
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
@@ -11253,7 +11253,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 422
     - file: lint-http-rules/src/rules/pragma_token_valid.rs
-      line: 209
+      line: 211
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
       line: 259
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
@@ -14092,7 +14092,7 @@ sources:
     snippet: As a result, this specification deprecates Pragma.
     cited_by:
     - file: lint-http-rules/src/rules/pragma_token_valid.rs
-      line: 159
+      line: 161
   - label: priority_and_cacheability_consistent
     section: § 5.3
     snippet: The "Expires" response header field gives the date/time after which the response is considered stale.
