@@ -127,6 +127,7 @@ Alt-Svc: h@=":443"                # '@' is no tchar
 Alt-Svc: x%3dy=":443"             # hex digits are uppercase
 Alt-Svc: %68%32=":443"            # a tchar is not percent-encoded
 Alt-Svc: clear, h2=":443"         # clear beside an alternative
+Alt-Svc: clear; ma=0              # the keyword takes no parameters
 Alt-Svc: h2 = ":443"              # no OWS beside the '='
 Alt-Svc: h2=":443";;ma=3600       # a repetition with no parameter in it
 Alt-Svc: h2=":443"; ma            # a parameter is a name, an '=' and a value
