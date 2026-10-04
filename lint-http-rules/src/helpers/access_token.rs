@@ -105,6 +105,28 @@ fn readable(tx: &HttpTransaction, resp: &ResponseInfo) -> bool {
         && !super::content_coding::captured_octets_coded(&resp.headers)
 }
 
+/// The value of the `access_token` parameter in a request target's query, or
+/// `None` where the query carries no such parameter.
+///
+/// RFC 6750 § 2.3 writes it as a parameter of the query component among
+/// others separated by `&`, so the query is the text after the first `?` and
+/// before any `#`, each member's name is what precedes its first `=`, and a
+/// member with no `=` is a name with an empty value. The name is compared as
+/// written: `access%5Ftoken` decodes to it, and no client spells it so.
+// cite(RFC 6750 § 2.3): "The HTTP request URI query can include other request-specific parameters, in which case the "access_token" parameter MUST be properly separated from the request-specific parameters using "&" character(s) (ASCII code 38)."
+pub fn in_query(target: &str) -> Option<&str> {
+    let (_, query) = target.split_once('?')?;
+    let query = query.split('#').next().unwrap_or("");
+    query.split('&').find_map(|member| {
+        let (name, value) = member.split_once('=').unwrap_or((member, ""));
+        if name == "access_token" {
+            Some(value)
+        } else {
+            None
+        }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

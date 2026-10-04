@@ -95,14 +95,7 @@ fn interior(value: &str) -> Option<String> {
 // cite(RFC 6750 § 2.3): "When sending the access token in the HTTP request URI, the client adds the access token to the request URI query component as defined by "Uniform Resource Identifier (URI): Generic Syntax" [RFC3986], using the "access_token" parameter."
 fn bearer_token_sent(request: &crate::http_transaction::RequestInfo) -> bool {
     let in_authorization = authorization_schemes(request).any(|s| s.eq_ignore_ascii_case("bearer"));
-    let query = request
-        .uri
-        .split_once('?')
-        .map(|(_, q)| q.split('#').next().unwrap_or(""))
-        .unwrap_or("");
-    let in_query = query
-        .split('&')
-        .any(|pair| pair.split('=').next() == Some("access_token"));
+    let in_query = crate::helpers::access_token::in_query(&request.uri).is_some();
     in_authorization || in_query
 }
 

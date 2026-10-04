@@ -1,0 +1,158 @@
+// SPDX-FileCopyrightText: 2026 Alexandre Gomes Gaigalas <alganet@gmail.com>
+//
+// SPDX-License-Identifier: ISC
+
+use crate::lint::Violation;
+use crate::rules::{Rule, RuleMeta};
+use crate::violations::request_target::{REQUEST_TARGET_ACCESS_TOKEN_FORBIDDEN, RFC_9700_4_3_2};
+use crate::violations::ViolationDef;
+
+/// One entry: an OAuth access token carried in the request target's query.
+static DECLARED: &[&ViolationDef] = &[&REQUEST_TARGET_ACCESS_TOKEN_FORBIDDEN];
+
+/// The method RFC 6750 § 2.3 described and RFC 9700 § 4.3.2 forbids: the
+/// query parameter the first document defined, and the countermeasure the
+/// second wrote against it.
+const RFC_6750_2_3: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "RFC 6750",
+    section: Some("2.3"),
+    url: "https://www.rfc-editor.org/rfc/rfc6750.html#section-2.3",
+    note: "URI Query Parameter — the access_token parameter in the request URI's query, which the document already advised against for the logging it invites",
+};
+
+/// Report a request whose target's query carries an `access_token` parameter.
+///
+/// **Read from the target, on every version.** The recorded target is the
+/// request-line's over HTTP/1.x and the reassembled `:path` over HTTP/2 and
+/// HTTP/3, and the query is the same component in each.
+pub struct RequestTargetNoAccessToken;
+
+impl RuleMeta for RequestTargetNoAccessToken {
+    fn id(&self) -> &'static str {
+        "request_target_no_access_token"
+    }
+
+    fn config_example(&self) -> &'static str {
+        r#"enabled = true
+"#
+    }
+
+    fn description(&self) -> &'static str {
+        "Reports a request whose target carries an `access_token` parameter in its query: an OAuth access token sent the way RFC 6750 §2.3 described. RFC 9700 §4.3.2, which updates RFC 6750, takes the method away: \"Clients MUST NOT pass access tokens in a URI query parameter in the way described in Section 2.3 of [RFC6750].\" The reason is where a URI goes — browser history, every proxy's and server's access log, a `Referer` sent onward — and none of those records `Authorization`.\n\n**A WebSocket handshake or an `EventSource` request is reported too.** A browser cannot set `Authorization` on either, which is why client libraries put the token in the query, and RFC 6750 §2.3 had excused the method where the header was impossible; RFC 9700 does not, and the handshake's URI is logged like any other. A short-lived single-use ticket in the query, or a cookie, is the repair there.\n\nThe parameter is found by its name in the query component (after the first `?`, before any `#`, members separated by `&`). A token in the fragment, as an implicit-grant redirect carries one, is not in the request target and is not read; the finding shows the parameter's length, not the token."
+    }
+
+    fn specifications(&self) -> &'static [crate::rules::SpecRef] {
+        &[RFC_9700_4_3_2, RFC_6750_2_3]
+    }
+
+    fn violations(&self) -> &'static [&'static ViolationDef] {
+        DECLARED
+    }
+
+    /// The sentence binds the client that put the token there, and the token
+    /// was on the wire whether or not anything answered.
+    fn party(&self) -> crate::rules::RuleParty {
+        crate::rules::RuleParty::Presumed(crate::lint::Party::Client)
+    }
+
+    fn examples(&self) -> &'static [crate::rules::Example] {
+        use crate::rules::{Compliance, Example};
+        &[
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("(the token in the header)"),
+                snippet: "GET /resource HTTP/1.1\nHost: server.example.com\nAuthorization: Bearer mF_9.B5f-4.1JqM",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(the token in the query, among other parameters)"),
+                snippet: "GET /resource?access_token=mF_9.B5f-4.1JqM&p=q HTTP/1.1\nHost: server.example.com",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(a WebSocket handshake is not excepted)"),
+                snippet: "GET /hub?id=1&access_token=mF_9.B5f-4.1JqM HTTP/1.1\nHost: server.example.com\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\nSec-WebSocket-Version: 13",
+            },
+        ]
+    }
+}
+
+impl Rule for RequestTargetNoAccessToken {
+    fn findings(
+        &self,
+        tx: &crate::http_transaction::HttpTransaction,
+        _history: &crate::transaction_history::TransactionHistory,
+        ctx: &crate::rules::RuleContext<'_>,
+    ) -> Vec<Violation> {
+        // cite(RFC 6750 § 2.3): "When sending the access token in the HTTP request URI, the client adds the access token to the request URI query component as defined by "Uniform Resource Identifier (URI): Generic Syntax" [RFC3986], using the "access_token" parameter."
+        let Some(token) = crate::helpers::access_token::in_query(&tx.request.uri) else {
+            return Vec::new();
+        };
+        // **The length and not the value.** The token is a live credential,
+        // and a report is one more place a URI's contents would be copied to,
+        // which is the harm the sentence is about.
+        // cite(RFC 9700 § 4.3.2): "Clients MUST NOT pass access tokens in a URI query parameter in the way described in Section 2.3 of [RFC6750]."
+        vec![ctx.report_with(
+            &REQUEST_TARGET_ACCESS_TOKEN_FORBIDDEN,
+            format!(
+                "The request target's query carries access_token ({} characters, not shown here): a URI is kept by browser history and by every access log on the path, which keep no Authorization field, so the token is handed to each of them. Send it as Authorization: Bearer; where the header cannot be set, as on a browser WebSocket or EventSource, send a short-lived single-use ticket or use a cookie",
+                token.chars().count()
+            ),
+        )]
+    }
+}
+
+/// Registers this rule into the engine's auto-collected catalogue.
+#[linkme::distributed_slice(crate::rules::REGISTERED_RULES)]
+static REGISTRATION: &dyn crate::rules::Rule = &RequestTargetNoAccessToken;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rstest::rstest;
+
+    fn judge(uri: &str) -> Vec<Violation> {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.uri = uri.to_string();
+        crate::test_helpers::run_rule_all(
+            &RequestTargetNoAccessToken,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "request_target_no_access_token",
+            ]),
+        )
+    }
+
+    #[rstest]
+    #[case("/resource?access_token=mF_9.B5f-4.1JqM", true)]
+    #[case("/resource?p=q&access_token=abc", true)]
+    #[case("http://example.com/hub?id=1&access_token=abc", true)]
+    // A parameter written with no value is still the parameter.
+    #[case("/resource?access_token", true)]
+    #[case("/resource", false)]
+    #[case("/resource?p=q", false)]
+    // Another parameter whose name contains the word is another parameter.
+    #[case("/resource?my_access_token=abc", false)]
+    #[case("/resource?access_token_hint=abc", false)]
+    // The fragment is no part of the query, and the path no part either.
+    #[case("/resource?p=q#access_token=abc", false)]
+    #[case("/access_token=abc", false)]
+    fn the_parameter_is_read_in_the_query(#[case] uri: &str, #[case] reported: bool) {
+        let v = judge(uri);
+        assert_eq!(v.len(), usize::from(reported), "{uri}: {v:?}");
+    }
+
+    /// The finding never copies the credential it is about.
+    #[test]
+    fn the_token_is_not_repeated() {
+        let v = judge("/resource?access_token=secret-value-123");
+        assert_eq!(v.len(), 1);
+        assert!(
+            !v[0].message.contains("secret-value-123"),
+            "{}",
+            v[0].message
+        );
+        assert!(v[0].message.contains("16 characters"), "{}", v[0].message);
+    }
+}
