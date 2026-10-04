@@ -5343,7 +5343,7 @@ sources:
     snippet: If the protected resource request included an access token and failed authentication, the resource server SHOULD include the "error" attribute to provide the client with the reason why the access request was declined.
     cited_by:
     - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
-      line: 410
+      line: 411
     - file: lint-http-rules/src/violations/bearer_challenge.rs
       line: 142
   - label: bearer_challenge_valid (5)
@@ -5385,7 +5385,7 @@ sources:
     snippet: If the request lacks any authentication information (e.g., the client was unaware that authentication is necessary or attempted using an unsupported authentication method), the resource server SHOULD NOT include an error code or other error information.
     cited_by:
     - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
-      line: 420
+      line: 424
     - file: lint-http-rules/src/violations/bearer_challenge.rs
       line: 164
   - label: bearer_challenge_valid (11)
@@ -5393,7 +5393,7 @@ sources:
     snippet: 'When a request fails, the resource server responds using the appropriate HTTP status code (typically, 400, 401, 403, or 405) and includes one of the following error codes in the response:'
     cited_by:
     - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
-      line: 390
+      line: 391
   - label: bearer b64token grammar
     section: § 2.1
     snippet: b64token    = 1*( ALPHA / DIGIT / "-" / "." / "_" / "~" / "+" / "/" ) *"="
