@@ -270,6 +270,38 @@ const OBSOLETE_CONTENT_MD5: MemberDefect = MemberDefect {
     message: "Content-MD5 was removed from HTTP by RFC 7231; use Content-Digest (RFC 9530) instead",
 };
 
+/// The same retirement, on a response whose content is not the selected
+/// representation: the two RFC 9530 fields digest different octets there, and
+/// which one a `Content-MD5` moves to is what its value digested. A `206`
+/// encloses ranges of the representation, so a value over the whole is
+/// `Repr-Digest` and one over the part `Content-Digest`; a response with no
+/// content leaves `Content-Digest` digesting nothing, and a value there is the
+/// representation's. A full response has the two fields digesting the same
+/// octets, which is why the plain sentence names one. RFC 7231's reason for
+/// the removal is this very ambiguity, and range servers still differ: one
+/// sends the whole representation's MD5 on every `206`.
+// cite(RFC 7231): "The Content-MD5 header field has been removed because it was inconsistently implemented with respect to partial responses."
+const OBSOLETE_CONTENT_MD5_PARTIAL: MemberDefect = MemberDefect {
+    def: &CONTENT_MD5_OBSOLETE,
+    message: "Content-MD5 was removed from HTTP by RFC 7231, for being inconsistently implemented on partial responses; this 206 encloses ranges of the representation, so a value digesting the whole representation moves to Repr-Digest and one digesting the enclosed content to Content-Digest (RFC 9530)",
+};
+const OBSOLETE_CONTENT_MD5_NO_CONTENT: MemberDefect = MemberDefect {
+    def: &CONTENT_MD5_OBSOLETE,
+    message: "Content-MD5 was removed from HTTP by RFC 7231; this response carries no content, so a value digesting the representation moves to Repr-Digest (RFC 9530), and a Content-Digest here would digest empty content",
+};
+
+/// Which `Content-MD5` sentence a response's exchange takes, or `None` for the
+/// plain one: a request, or a response whose content is the representation.
+fn content_md5_beside(tx: &crate::http_transaction::HttpTransaction) -> Option<MemberDefect> {
+    use crate::helpers::response_content::{response_content, ResponseContent};
+    let resp = tx.response.as_ref()?;
+    match response_content(&tx.request.method, resp.status, &resp.headers) {
+        ResponseContent::Absent => Some(OBSOLETE_CONTENT_MD5_NO_CONTENT),
+        _ if resp.status == 206 => Some(OBSOLETE_CONTENT_MD5_PARTIAL),
+        _ => None,
+    }
+}
+
 /// Every field this rule reads, in the order it reads them — which is the order
 /// findings are reported in, so it is the order the rule's tests pin.
 const FIELDS: &[Field] = &[
@@ -971,7 +1003,7 @@ impl RuleMeta for DigestHeaderSyntax {
     }
 
     fn description(&self) -> &'static str {
-        "RFC 9530 obsoletes RFC 3230 and defines modern Integrity fields: `Content-Digest` (for message content), `Repr-Digest` (for representation data) and their preference counterparts `Want-Content-Digest` / `Want-Repr-Digest`. This rule validates:\n\n- **Legacy** `Digest` (`alg=base64`) and `Want-Digest` (algorithms, each with an optional `;q=` weight) header syntax, and flags their use as obsoleted by RFC 9530.\n- **New** RFC 9530 Integrity fields (`Content-Digest`, `Repr-Digest`) must follow the structured dictionary syntax (e.g., `sha-256=:BASE64:`) with byte sequences that decode as valid Base64. A member's parameters are not part of its value: RFC 9530 defines none and RFC 9651 gives every member room for them, so `sha-256=:BASE64:;x=1` is read as the digest it carries, and only a parameter that is not one is reported.\n- **Integrity preference** fields (`Want-Content-Digest`, `Want-Repr-Digest`) use algorithm=weight pairs where weight is an integer in 0..=10.\n- **Obsolete field**: presence of `Content-MD5` is flagged. It was removed from HTTP by RFC 7231 (not by RFC 9530, which does not mention it); prefer `Content-Digest`.\n\nAlgorithm names in the RFC 9530 fields are structured-field Dictionary keys and so must be lowercase (`sha-256`, not the `SHA-256` spelling used by the obsolete `Digest` field, whose algorithm token is case-insensitive).\n\n**A key written twice is the finding, not the member it replaced.** RFC 9651 §4.2.2 keeps the last member of a repeated key, so in `Want-Content-Digest: sha-256=11, sha-256=5` the `11` is text no recipient reads: the repetition is reported, once per key, and only the member kept is judged. A Dictionary that fails to parse is discarded whole, and there every member is judged as written.\n\n`Content-Digest` and `Repr-Digest` are read in the **trailer section** as well as the header section, in either direction: RFC 9530 §2 and §3 each say the field \"can be sent in a trailer section\", which is where a digest computed while the content streams arrives. No other field here is granted the section, and one written there is `trailer_fields_valid`'s finding."
+        "RFC 9530 obsoletes RFC 3230 and defines modern Integrity fields: `Content-Digest` (for message content), `Repr-Digest` (for representation data) and their preference counterparts `Want-Content-Digest` / `Want-Repr-Digest`. This rule validates:\n\n- **Legacy** `Digest` (`alg=base64`) and `Want-Digest` (algorithms, each with an optional `;q=` weight) header syntax, and flags their use as obsoleted by RFC 9530.\n- **New** RFC 9530 Integrity fields (`Content-Digest`, `Repr-Digest`) must follow the structured dictionary syntax (e.g., `sha-256=:BASE64:`) with byte sequences that decode as valid Base64. A member's parameters are not part of its value: RFC 9530 defines none and RFC 9651 gives every member room for them, so `sha-256=:BASE64:;x=1` is read as the digest it carries, and only a parameter that is not one is reported.\n- **Integrity preference** fields (`Want-Content-Digest`, `Want-Repr-Digest`) use algorithm=weight pairs where weight is an integer in 0..=10.\n- **Obsolete field**: presence of `Content-MD5` is flagged. It was removed from HTTP by RFC 7231 (not by RFC 9530, which does not mention it); prefer `Content-Digest`. On a response whose content is not the representation — a `206`, or one with no content such as the answer to `HEAD` — the two RFC 9530 fields digest different octets, and the finding names `Repr-Digest` for a value over the whole representation.\n\nAlgorithm names in the RFC 9530 fields are structured-field Dictionary keys and so must be lowercase (`sha-256`, not the `SHA-256` spelling used by the obsolete `Digest` field, whose algorithm token is case-insensitive).\n\n**A key written twice is the finding, not the member it replaced.** RFC 9651 §4.2.2 keeps the last member of a repeated key, so in `Want-Content-Digest: sha-256=11, sha-256=5` the `11` is text no recipient reads: the repetition is reported, once per key, and only the member kept is judged. A Dictionary that fails to parse is discarded whole, and there every member is judged as written.\n\n`Content-Digest` and `Repr-Digest` are read in the **trailer section** as well as the header section, in either direction: RFC 9530 §2 and §3 each say the field \"can be sent in a trailer section\", which is where a digest computed while the content streams arrives. No other field here is granted the section, and one written there is `trailer_fields_valid`'s finding."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -1125,6 +1157,14 @@ impl Rule for DigestHeaderSyntax {
                     // field — and telling them to correct the value they are to
                     // stop sending is a second sentence about the same act.
                     if let Some(obsolete) = field.obsolete {
+                        // `Content-MD5`'s replacement depends on what the
+                        // response's content is, and the exchange says.
+                        let obsolete = match field.side {
+                            Side::Response if field.name == "content-md5" => {
+                                content_md5_beside(tx).unwrap_or(obsolete)
+                            }
+                            _ => obsolete,
+                        };
                         if value_is_readable {
                             out.push(
                                 ctx.by(field.side.party())
@@ -1900,6 +1940,43 @@ mod tests {
             &cfg,
         );
         assert!(v.is_some());
+    }
+
+    /// What `Content-MD5` moves to depends on what the response's content is.
+    /// On a full response both RFC 9530 fields digest the same octets and the
+    /// sentence names one; on a `206` and on a response with no content they
+    /// differ, and a range server sending the whole representation's MD5 on
+    /// every `206` was told to put it in the field that digests the part.
+    #[rstest]
+    #[case::full("GET", 200, &[], "use Content-Digest (RFC 9530) instead")]
+    #[case::head("HEAD", 200, &[], "carries no content, so a value digesting the representation moves to Repr-Digest")]
+    #[case::not_modified("GET", 304, &[], "carries no content")]
+    #[case::single_range("GET", 206, &[("content-range", "bytes 0-9/9272")], "this 206 encloses ranges")]
+    #[case::multipart(
+        "GET",
+        206,
+        &[("content-type", "multipart/byteranges; boundary=0000000000000000")],
+        "a value digesting the whole representation moves to Repr-Digest"
+    )]
+    fn the_content_md5_replacement_follows_the_exchange(
+        #[case] method: &str,
+        #[case] status: u16,
+        #[case] beside: &[(&str, &str)],
+        #[case] says: &str,
+    ) {
+        let mut headers = vec![("content-md5", "FBe5rDE194l9Z4/A477S+A==")];
+        headers.extend_from_slice(beside);
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(status, &headers);
+        tx.request.method = method.into();
+        let finding = crate::test_helpers::run_rule(
+            &DigestHeaderSyntax,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["digest_header_syntax"]),
+        )
+        .expect("Content-MD5 is reported");
+        assert_eq!(finding.violation, "content_md5_obsolete");
+        assert!(finding.message.contains(says), "{}", finding.message);
     }
 
     #[test]
