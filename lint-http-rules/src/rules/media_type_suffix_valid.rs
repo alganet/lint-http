@@ -94,7 +94,7 @@ allowed = ["ber", "cbor", "cbor-seq", "cose", "csv", "cwt", "der",
     }
 
     fn description(&self) -> &'static str {
-        "Flags media types — in `Content-Type` on either side of a transaction, or in any member of a request `Accept` — whose subtype ends in a `+suffix` that is not in the list you configure. A suffix names the structured syntax the payload is written in (`+json`, `+xml`), so a misspelled one is a claim about the payload that recipients cannot act on: RFC 6838 §4.2.8 says media types \"MUST NOT be given names incorporating suffixes for structured syntaxes they do not actually employ\", and that \"+suffix constructs for as-yet unregistered structured syntaxes SHOULD NOT be used\". A subtype ending in a bare `+` is reported too — it appends nothing and so names no syntax — as is one that is *only* a suffix (`application/+json`), which has no base name for the suffix to qualify.\n\n**It does not consult the IANA registry**, despite what its SpecRef points at: there is no lookup, and a suffix is \"registered\" as far as this rule is concerned exactly when your `allowed` array covers it. Comparison is case-insensitive, because the subtype a suffix lives in is.\n\n**Scope:** only the suffix, and only on a subtype that is a well-formed name. Whether the media type parses at all, whether the subtype's characters are legal, and whether more than one `Content-Type` field line is present are all `content_type_valid`'s findings; whether the full media type is registered is `content_type_registered`'s. A subtype carrying characters no name may contain is skipped here rather than reported as a bad suffix — that would name the wrong defect, and say it twice."
+        "Flags media types — in `Content-Type` on either side of a transaction, or in any member of a request `Accept` — whose subtype ends in a `+suffix` that is not in the list you configure. A suffix names the structured syntax the payload is written in (`+json`, `+xml`), so a misspelled one is a claim about the payload that recipients cannot act on: RFC 6838 §4.2.8 says media types \"MUST NOT be given names incorporating suffixes for structured syntaxes they do not actually employ\", and that \"+suffix constructs for as-yet unregistered structured syntaxes SHOULD NOT be used\". A subtype ending in a bare `+` is reported too — it appends nothing and so names no syntax, unless the Media Types registry lists the whole name, as RFC 4352 does `audio/amr-wb+` — as is one that is *only* a suffix (`application/+json`), which has no base name for the suffix to qualify.\n\n**It does not consult the suffix registry**, despite what its SpecRef points at: there is no lookup, and a suffix is \"registered\" as far as this rule is concerned exactly when your `allowed` array covers it. Comparison is case-insensitive, because the subtype a suffix lives in is.\n\n**Scope:** only the suffix, and only on a subtype that is a well-formed name. Whether the media type parses at all, whether the subtype's characters are legal, and whether more than one `Content-Type` field line is present are all `content_type_valid`'s findings; whether the full media type is registered is `content_type_registered`'s. A subtype carrying characters no name may contain is skipped here rather than reported as a bad suffix — that would name the wrong defect, and say it twice."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -253,7 +253,16 @@ impl Rule for MediaTypeSuffixValid {
                     // syntax. `restricted-name-chars` admits "+" anywhere after the
                     // first character, so the grammar permits this shape; the
                     // reading is the construct's purpose, as above.
-                    if suffix.is_empty() {
+                    //
+                    // **Not of a name IANA registered.** RFC 4352 registered
+                    // `audio/amr-wb+` in 2006, for a codec whose own name ends in
+                    // the plus, seven years before RFC 6838 wrote the comment above
+                    // down; it is the one registered subtype ending in "+". The
+                    // registration is what the name means, and a server serving
+                    // that codec has no other name to write.
+                    if suffix.is_empty()
+                        && !crate::registries::media_type_registered(parsed.type_, parsed.subtype)
+                    {
                         return Some(ctx.by(party).report_with(
                             &MEDIA_TYPE_SUFFIX_EMPTY,
                             format!(
@@ -969,6 +978,38 @@ mod tests {
         )
         .unwrap_or_else(|| panic!("expected a finding for {value}"));
         assert_eq!(v.violation, id, "{}", v.message);
+    }
+
+    /// RFC 4352 registered `audio/amr-wb+` before RFC 6838 gave the trailing
+    /// plus its meaning, so the bare `+` is the codec's name and not an empty
+    /// suffix. The same spelling under a subtype nobody registered still is.
+    #[rstest]
+    #[case::served("content-type", "audio/amr-wb+", false)]
+    #[case::offered("accept", "audio/amr-wb+", false)]
+    #[case::any_casing("content-type", "Audio/AMR-WB+", false)]
+    #[case::unregistered_twin("content-type", "audio/amr-wbx+", true)]
+    fn a_registered_subtype_ending_in_a_plus_is_its_name(
+        #[case] field: &str,
+        #[case] value: &str,
+        #[case] reported: bool,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        if field == "accept" {
+            tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[(field, value)]);
+        } else if let Some(resp) = tx.response.as_mut() {
+            resp.headers = crate::test_helpers::make_headers_from_pairs(&[(field, value)]);
+        }
+        let v = crate::test_helpers::run_rule(
+            &MediaTypeSuffixValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        );
+        assert_eq!(
+            v.is_some_and(|v| v.violation == "media_type_suffix_empty"),
+            reported,
+            "{field}: {value}"
+        );
     }
 
     #[test]
