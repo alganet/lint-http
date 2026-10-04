@@ -288,15 +288,15 @@ defects! {
         strength: Strength::Grammar,
     }
 
-    /// A nonce whose value holds a character `base64-value` does not admit —
-    /// in practice an octet like %xA0, since a source list is cut apart on
-    /// ASCII whitespace and an ordinary space can never reach the inside of one.
+    /// A nonce whose value does not derive from `base64-value`: a character
+    /// outside its alphabet, an octet like %xA0 or ASCII like `!` (a source list
+    /// is cut apart on ASCII whitespace, so a space never reaches the inside of
+    /// one), an `=` before its end, or a third `=` there.
     ///
-    /// `_malformed` rather than the `_character_forbidden` half of the pair,
-    /// and it is the directive-name reasoning run the other way: here the octet
-    /// that *can* arrive is precisely the one nobody typed, so naming the
-    /// character class would draw the id whose case does not occur. What the
-    /// finding says is that the value does not derive.
+    /// `_malformed` rather than a `_character_forbidden` half: what the finding
+    /// says is that the value does not derive, which is as true of a third `=`
+    /// as of a stray character, and the message names what stopped it. A hash
+    /// source's value is read for emptiness alone, not against this alphabet.
     ///
     // cite(CSP3 § 2.3.1, label: base64-value grammar): "base64-value  = 1*( ALPHA / DIGIT / "+" / "/" / "-" / "_" )*2( "=" )"
     CONTENT_SECURITY_POLICY_BASE64_VALUE_MALFORMED = {
