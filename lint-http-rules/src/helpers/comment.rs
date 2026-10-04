@@ -53,8 +53,13 @@ pub fn scan_comment(v: &[u8], start: usize) -> Result<usize, CommentDefect> {
         if b == b'\\' {
             // cite(RFC 9110 § 5.6.4): "The backslash octet ("\") can be used as a single-octet quoting mechanism within quoted-string and comment constructs."
             // cite(RFC 9110 § A): "quoted-pair = "\" ( HTAB / SP / VCHAR / obs-text )"
+            //
+            // A backslash the value ends on leaves the comment open, which is
+            // what is wrong with it: `(bar\x` completes the escape and is still
+            // missing its `)`. A `quoted-string` ending `"bar\` is read the same
+            // way, as one that never closed.
             let Some(&next) = v.get(i + 1) else {
-                return Err(CommentDefect::TrailingEscape);
+                return Err(CommentDefect::Unterminated);
             };
             if !(next == b'\t' || (0x20..=0x7e).contains(&next) || next >= 0x80) {
                 return Err(CommentDefect::BadQuotedPair(next));
@@ -82,15 +87,17 @@ pub fn scan_comment(v: &[u8], start: usize) -> Result<usize, CommentDefect> {
 
 /// Why a value is not a `comment`.
 ///
-/// Two of the four are the production's own — a comment that never closes, an
-/// octet `ctext` does not admit — and two are `quoted-pair`'s, which § 5.6.4
+/// Two of the three are the production's own — a comment that never closes, an
+/// octet `ctext` does not admit — and one is `quoted-pair`'s, which § 5.6.4
 /// defines for `quoted-string` **and** for this construct. That split is why
 /// this type is not simply the quoted-string's: the escape is shared and the
 /// container is not.
+///
+/// A backslash with nothing after it is not a fourth. It used to be, and named
+/// the escape for a comment whose `)` was what the value lacked; it is
+/// [`Unterminated`](Self::Unterminated).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CommentDefect {
-    /// A backslash with nothing after it.
-    TrailingEscape,
     /// A backslash before an octet `quoted-pair` does not admit.
     BadQuotedPair(u8),
     /// An octet outside `ctext`, the parentheses and the backslash aside.
@@ -104,7 +111,6 @@ impl CommentDefect {
     /// sat in, and put this after it.
     pub fn message(self) -> String {
         match self {
-            Self::TrailingEscape => "comment ends with a dangling backslash".to_string(),
             Self::BadQuotedPair(b) => format!(
                 "comment contains an invalid quoted-pair: {}",
                 describe_octet(b)
@@ -136,6 +142,18 @@ mod tests {
         assert_eq!(scan_comment(b"(a\\), b) rest", 0), Ok(8));
     }
 
+    /// A backslash the value ends on is a comment still open, not a bad
+    /// escape: completing the escape leaves it as broken, and closing the
+    /// comment after an escaped octet repairs it. `(a\\` pairs its two
+    /// backslashes and is open for the same reason `(a` is.
+    #[test]
+    fn a_comment_ending_mid_escape_is_one_that_never_closed() {
+        assert_eq!(scan_comment(b"(a\\", 0), Err(CommentDefect::Unterminated));
+        assert_eq!(scan_comment(b"(a\\x", 0), Err(CommentDefect::Unterminated));
+        assert_eq!(scan_comment(b"(a\\\\", 0), Err(CommentDefect::Unterminated));
+        assert_eq!(scan_comment(b"(a\\x)", 0), Ok(5));
+    }
+
     #[test]
     fn an_unterminated_comment_is_an_error() {
         assert_eq!(
@@ -148,12 +166,11 @@ mod tests {
             .contains("unterminated"));
     }
 
-    /// The four verdicts, as verdicts. Two of them are `quoted-pair`'s rather
+    /// The three verdicts, as verdicts. One of them is `quoted-pair`'s rather
     /// than the comment's, which is what the type keeps apart and a rendered
     /// sentence did not.
     #[test]
     fn each_way_a_comment_fails_is_its_own_verdict() {
-        assert_eq!(scan_comment(b"(a\\", 0), Err(CommentDefect::TrailingEscape));
         assert_eq!(
             scan_comment(b"(a\\\x01b)", 0),
             Err(CommentDefect::BadQuotedPair(0x01))

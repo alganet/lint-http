@@ -969,7 +969,7 @@ mod tests {
     /// Every production this field is made of, answering with the id it
     /// answers with everywhere else: the list's empty member, both `token`s of
     /// the `received-protocol`, the `pseudonym`, RFC 3986's port, and the
-    /// comment with its escape. The last four rows are the member's own
+    /// comment. The last four rows are the member's own
     /// assembly, which no borrowed production has a defect for and which the
     /// `via` subject holds.
     #[rstest]
@@ -980,7 +980,8 @@ mod tests {
     #[case("1.1/ fred", "token_empty")]
     #[case("1.1 fred:80x", "uri_port_character_forbidden")]
     #[case("1.1 fred (unterminated", "comment_delimiter_missing")]
-    #[case("1.1 fred (a\\", "quoted_pair_malformed")]
+    // Ending mid-escape leaves the comment open: the `)` is what is missing.
+    #[case("1.1 fred (a\\", "comment_delimiter_missing")]
     #[case("1.1 [::1]", "via_received_by_obsolete")]
     #[case("1.1 ::1", "token_character_forbidden")]
     #[case("1.1", "via_received_by_missing")]
