@@ -28,20 +28,22 @@ use crate::violations::quoted_string::RFC_9110_5_6_4;
 
 defects! {
     /// An escape that is not a `quoted-pair`: a backslash before an octet the
-    /// pair does not admit, or a backslash with nothing after it at all. One
-    /// def for both, because the operator's fix is the escape either way.
+    /// pair does not admit.
     ///
     /// Read out of a `quoted-string` — an `auth-param` value, a `Warning` text,
     /// a `filename` — and out of a `comment`, which `Server`, `User-Agent` and
     /// `Via` all admit after their first element. Neither construct restates
     /// the production; § 5.6.4 writes it once and names them both.
     ///
-    /// **Reachable, through the comment half.** A comment that ends mid-escape —
-    /// `Server: foo (bar\` — is a backslash with nothing after it, and nothing
-    /// refuses that octet. The quoted-string half no longer reaches it: a
-    /// backslash before the closing DQUOTE escapes that DQUOTE, so `"a\"` is a
-    /// string that never closes and is `quoted_string_delimiter_missing`. Only
-    /// the backslash-before-a-control-octet shape is refused on the way in.
+    /// **Unreachable from a field value, and both halves are why.** A backslash
+    /// the value ends on is not this entry in either construct: before a
+    /// closing DQUOTE it escapes that DQUOTE, so `"a\"` is a string that never
+    /// closes and is `quoted_string_delimiter_missing`, and a comment ending
+    /// mid-escape — `Server: foo (bar\` — is one whose `)` is missing and is
+    /// `comment_delimiter_missing`. Completing the escape repairs neither. That
+    /// was this entry's one route until the comment half read it the way the
+    /// quoted-string half did; what is left is a backslash before an octet
+    /// `quoted-pair` refuses, and every such octet is a control octet.
     ///
     // cite(RFC 9110 § 5.6.4): "quoted-pair    = "\" ( HTAB / SP / VCHAR / obs-text )"
     // cite(RFC 9110 § 5.6.4): "The backslash octet ("\") can be used as a single-octet quoting mechanism within quoted-string and comment constructs."
@@ -52,6 +54,10 @@ defects! {
         default_severity: Severity::Error,
         spec: &[RFC_9110_5_6_4],
         strength: Strength::Grammar,
+        unreachable: "`quoted-pair` admits every octet but the controls, and no route \
+                      carries a control octet to the rules: on the wire the parser \
+                      refuses the message before there is a transaction, and from a \
+                      capture file `HeaderValue` refuses the record",
     }
 }
 
@@ -67,14 +73,18 @@ mod tests {
         assert_eq!(QUOTED_PAIR_MALFORMED.default_severity, Severity::Error);
     }
 
-    /// A comment that ends mid-escape reaches this entry, so it is not one the
-    /// catalogue may mark as reachable by no input — the marker stays off while
-    /// a dangling backslash in a comment is a field value `HeaderValue` accepts.
+    /// A comment that ends mid-escape is one that never closed, as a
+    /// quoted-string ending the same way is, so neither container's dangling
+    /// backslash reaches this entry; the marker says so, and the two readers
+    /// say where those values go instead.
     #[test]
-    fn the_entry_is_reachable_through_a_comment_that_ends_mid_escape() {
-        assert!(
-            QUOTED_PAIR_MALFORMED.unreachable.is_none(),
-            "quoted_pair_malformed is reachable through a comment's dangling backslash"
+    fn a_dangling_backslash_is_the_containers_delimiter_and_not_this() {
+        use crate::helpers::comment::{scan_comment, CommentDefect};
+        assert!(QUOTED_PAIR_MALFORMED.unreachable.is_some());
+        assert_eq!(scan_comment(b"(bar\\", 0), Err(CommentDefect::Unterminated));
+        assert_eq!(
+            crate::helpers::quoted_string::check_quoted_string("\"bar\\"),
+            Err(crate::helpers::quoted_string::QuotedStringDefect::NotQuoted)
         );
     }
 }

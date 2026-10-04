@@ -3319,13 +3319,13 @@ sources:
     snippet: The equal sign separates the name from the definition of the rule.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1248
+      line: 1251
   - label: mod (2)
     section: § 3.3
     snippet: 'ABNF permits this incremental definition through the construct:'
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1249
+      line: 1252
 - label: RFC 5322
   url: https://www.rfc-editor.org/rfc/rfc5322.html
   fragments:
@@ -6546,19 +6546,19 @@ sources:
     snippet: The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all capitals, as shown here.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1216
+      line: 1219
   - label: mod (2)
     section: § 2
     snippet: The words have the meanings specified herein only when they are in all capitals.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1193
+      line: 1196
   - label: mod (3)
     section: § 2
     snippet: When these words are not capitalized, they have their normal English meanings and are not affected by this document.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1194
+      line: 1197
 - label: RFC 8187
   url: https://www.rfc-editor.org/rfc/rfc8187.html
   fragments:
@@ -9429,7 +9429,7 @@ sources:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 474
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1236
+      line: 1239
     - file: lint-http-rules/src/violations/request_target.rs
       line: 319
     - file: lint-http-rules/src/violations/request_target.rs
@@ -10009,7 +10009,7 @@ sources:
     - file: lint-http-rules/src/helpers/comment.rs
       line: 54
     - file: lint-http-rules/src/violations/quoted_pair.rs
-      line: 47
+      line: 49
   - label: lint-http-rules/src/helpers/comment.rs (2)
     section: § 5.6.5
     snippet: comment        = "(" *( ctext / quoted-pair / comment ) ")"
@@ -10579,7 +10579,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 848
     - file: lint-http-rules/src/violations/quoted_pair.rs
-      line: 46
+      line: 48
   - label: lint-http-rules/src/helpers/list.rs (4)
     section: § 5.6.4
     snippet: quoted-string  = DQUOTE *( qdtext / quoted-pair ) DQUOTE

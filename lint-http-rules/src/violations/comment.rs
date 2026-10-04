@@ -85,12 +85,12 @@ defects! {
 
 /// The defect a parsed [`CommentDefect`] reports as.
 ///
-/// Two of the four arms leave this subject: an escape inside a comment is
+/// One of the three arms leaves this subject: an escape inside a comment is
 /// § 5.6.4's `quoted-pair`, which `quoted-string` reads too and which is why
 /// that entry is a subject of its own rather than either construct's.
 pub fn comment_defect(defect: CommentDefect) -> &'static ViolationDef {
     match defect {
-        CommentDefect::TrailingEscape | CommentDefect::BadQuotedPair(_) => &QUOTED_PAIR_MALFORMED,
+        CommentDefect::BadQuotedPair(_) => &QUOTED_PAIR_MALFORMED,
         CommentDefect::BadCharacter(_) => &COMMENT_CHARACTER_FORBIDDEN,
         CommentDefect::Unterminated => &COMMENT_DELIMITER_MISSING,
     }
@@ -100,7 +100,7 @@ pub fn comment_defect(defect: CommentDefect) -> &'static ViolationDef {
 mod tests {
     use super::*;
 
-    /// The mapping, spelled out — including the two arms that answer with
+    /// The mapping, spelled out — including the arm that answers with
     /// another subject's entry, which is a decision and not an oversight.
     #[test]
     fn each_comment_defect_maps_to_its_own_id() {
@@ -110,7 +110,6 @@ mod tests {
                 CommentDefect::BadCharacter(0x00),
                 "comment_character_forbidden",
             ),
-            (CommentDefect::TrailingEscape, "quoted_pair_malformed"),
             (CommentDefect::BadQuotedPair(0x01), "quoted_pair_malformed"),
         ] {
             assert_eq!(comment_defect(defect).id, id, "{defect:?}");
