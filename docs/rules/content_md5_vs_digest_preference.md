@@ -10,7 +10,7 @@ SPDX-License-Identifier: ISC
 
 This rule flags messages (requests or responses) that carry both `Content-Digest` (the RFC 9530 structured field) and the legacy `Content-MD5` header.
 
-Carrying both is a hazard in its own right: they are independent integrity values over the same content, computed by different algorithms, and no specification says which one a recipient validates — so a mismatch between them has no defined resolution.
+Carrying both is a hazard in its own right: they are independent integrity values over the same content, computed by different algorithms, and no specification says which one a recipient validates — so a mismatch between them has no defined resolution. A response whose content is not the representation — a `206`, or one with no content such as the answer to `HEAD` — is not read: there `Content-Digest` digests the enclosed ranges or nothing, a range server's `Content-MD5` is the whole representation's, and the two are digests of different octets. `digest_header_syntax` still reports the `Content-MD5`, naming `Repr-Digest` for such a value.
 
 `Content-MD5` should simply be dropped. It is not merely discouraged but absent from HTTP: RFC 7231 removed it, for being inconsistently implemented with respect to partial responses. (RFC 9530, which defines `Content-Digest`, does not mention `Content-MD5` at all and so is not the document that retired it.)
 
