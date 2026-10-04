@@ -20,9 +20,12 @@ Validate `Set-Cookie` attributes for syntactic correctness and common security c
 - One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).
 - One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.
 
+It also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both.
+
 ## Violations
 
 - [cookie_attribute_duplicated](../violations/cookie_attribute_duplicated.md) — Set-Cookie writes one attribute name more than once
+- [cookie_attribute_obsolete](../violations/cookie_attribute_obsolete.md) — Set-Cookie carries an attribute only RFC 2109 defined
 - [cookie_attribute_separator_space_missing](../violations/cookie_attribute_separator_space_missing.md) — Set-Cookie separates an attribute with ';' and no space
 - [cookie_domain_missing](../violations/cookie_domain_missing.md) — Set-Cookie Domain attribute carries no value
 - [cookie_expires_malformed](../violations/cookie_expires_malformed.md) — Set-Cookie Expires is readable but is not an rfc1123-date
@@ -50,6 +53,7 @@ Validate `Set-Cookie` attributes for syntactic correctness and common security c
 
 ## Specifications
 
+- [RFC 6265 §1](https://www.rfc-editor.org/rfc/rfc6265.html#section-1): Introduction — RFC 2109, already obsoleted by RFC 2965, moved to Historic along with it; neither describes the field as it is used
 - [RFC 6265 §4.1.1](https://www.rfc-editor.org/rfc/rfc6265.html#section-4.1.1): Set-Cookie syntax — servers SHOULD NOT send a non-conforming Set-Cookie; the `cookie-av` list, where each attribute is written with or without a value, and the `path-value` that excludes control characters and `;`
 - [RFC 6265 §5.1.1](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.1.1): Dates — the algorithm a user agent MUST use to parse a cookie-date: delimiter-separated tokens, `-` among the delimiters, a two-to-four-digit year, and no zone read at all; and the two places it refuses, step 5's bound on each field and step 6's question of whether the fields name a day that exists
 - [RFC 6265 §5.2](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.2): The Set-Cookie Header — the algorithm a user agent MUST use to parse a set-cookie-string: it discards each attribute's leading `;` and removes leading and trailing WSP from the name and value
@@ -123,6 +127,12 @@ Set-Cookie: b=2; SameSite=maybe
 
 ```http
 Set-Cookie: a=1; Expires=NotADate; Max-Age=soon
+```
+
+### ❌ Bad — Version and Comment are RFC 2109's, and no user agent reads either
+
+```http
+Set-Cookie: SID=1; Version=1; Comment="session"; Path=/
 ```
 
 ### ❌ Bad — Expires names no instant at all

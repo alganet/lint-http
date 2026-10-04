@@ -60,6 +60,16 @@ pub const RFC_6265_4_1_1: SpecRef = SpecRef {
     note: "Set-Cookie syntax — servers SHOULD NOT send a non-conforming Set-Cookie; the `cookie-av` list, where each attribute is written with or without a value, and the `path-value` that excludes control characters and `;`",
 };
 
+/// RFC 6265's account of the cookie specifications before it, which is where
+/// RFC 2109 is recorded as replaced: the document whose attributes a
+/// `Set-Cookie` line still carries after RFC 6265 left them out.
+pub const RFC_6265_1: SpecRef = SpecRef {
+    spec: "RFC 6265",
+    section: Some("1"),
+    url: "https://www.rfc-editor.org/rfc/rfc6265.html#section-1",
+    note: "Introduction — RFC 2109, already obsoleted by RFC 2965, moved to Historic along with it; neither describes the field as it is used",
+};
+
 /// The algorithm a user agent runs over a whole `set-cookie-string`, which is
 /// where the separator between two attributes is read: it discards the `;`
 /// and strips whitespace from what follows, so an `SP` the grammar requires
@@ -355,6 +365,40 @@ defects! {
             cookie-domain is the one the server would have written without it and \
             nothing any conforming user agent does changes. The same bracket as \
             `cookie_attribute_separator_space_missing` and `cookie_expires_malformed`.",
+    }
+
+    /// `Version` or `Comment` on a `Set-Cookie` line: the two attributes RFC
+    /// 2109 gave the field that RFC 6265 did not keep.
+    ///
+    /// **Legal, and read by nobody.** Each is an `extension-av` to § 4.1.1,
+    /// which admits any attribute, and § 5.2 has a user agent ignore an
+    /// attribute-name it does not recognise. None of § 5.2's subsections names
+    /// either, so the cookie a user agent stores is the one the line would set
+    /// without them. What the attribute says is that the server writes to RFC
+    /// 2109, which RFC 6265 § 1 has moved to Historic: `Version=1` was required
+    /// there and selects nothing now, and a `Comment` written for the user to
+    /// read is shown to nobody.
+    ///
+    /// **Only RFC 2109's two.** `Domain`, `Path`, `Max-Age` and `Secure` are
+    /// RFC 2109's too, and RFC 6265 kept them. RFC 2965 added `CommentURL`,
+    /// `Discard` and `Port`, but for `Set-Cookie2`, a field of its own; on
+    /// `Set-Cookie` they were never more than an extension, so this entry does
+    /// not call them retired.
+    ///
+    /// `info`, and `Unstated`: neither document attaches a keyword to the
+    /// attribute, and nothing a conforming user agent does changes. The level
+    /// of [`COOKIE_DOMAIN_LEADING_DOT_OBSOLETE`], the other RFC 2109 form a
+    /// server still writes.
+    ///
+    // cite(RFC 6265 § 1): "Change the status of [RFC2109] to Historic (it has already been obsoleted by [RFC2965])."
+    // cite(RFC 6265 § 5.2): "(Notice that attributes with unrecognized attribute-names are ignored.)"
+    COOKIE_ATTRIBUTE_OBSOLETE = {
+        id: "cookie_attribute_obsolete",
+        title: "Set-Cookie carries an attribute only RFC 2109 defined",
+        message: "",
+        default_severity: Severity::Info,
+        spec: &[RFC_6265_1, RFC_6265_5_2],
+        strength: Strength::Unstated,
     }
 
     /// A dotted-quad where a host name goes. The cookie is not thereby
