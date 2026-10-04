@@ -6,7 +6,7 @@ SPDX-License-Identifier: ISC
 
 # language_tag_leading_letter_missing
 
-Language tag does not begin with a letter
+Language tag's first subtag is not letters alone
 
 ## Message
 
@@ -24,7 +24,7 @@ _Written where it is reported: this defect's message names the value that caused
 
 ```toml
 [violations.language_tag_leading_letter_missing]
-# Language tag does not begin with a letter
+# Language tag's first subtag is not letters alone
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 ```

@@ -44,7 +44,7 @@ Parses the `Link` field of a request and of a response — every field line of o
 - [language_tag_character_forbidden](../violations/language_tag_character_forbidden.md) — Language tag holds a character outside letters, digits and hyphen
 - [language_tag_edge_hyphen_forbidden](../violations/language_tag_edge_hyphen_forbidden.md) — Language tag starts or ends with a hyphen
 - [language_tag_empty](../violations/language_tag_empty.md) — Language tag is empty
-- [language_tag_leading_letter_missing](../violations/language_tag_leading_letter_missing.md) — Language tag does not begin with a letter
+- [language_tag_leading_letter_missing](../violations/language_tag_leading_letter_missing.md) — Language tag's first subtag is not letters alone
 - [language_tag_subtag_empty](../violations/language_tag_subtag_empty.md) — Language tag has an empty subtag
 - [language_tag_subtag_length_invalid](../violations/language_tag_subtag_length_invalid.md) — Language subtag is longer than eight characters
 - [language_tag_whitespace_or_control_forbidden](../violations/language_tag_whitespace_or_control_forbidden.md) — Language tag holds whitespace or a control character

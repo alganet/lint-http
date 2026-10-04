@@ -122,15 +122,21 @@ defects! {
         spec: &[RFC_5646_2_1],
     }
 
-    /// A first subtag opening on a digit. The one property RFC 5646's
+    /// A first subtag holding a digit, whether it opens on one (`123-US`) or
+    /// reaches one after letters (`e1-US`). The one property RFC 5646's
     /// `language` and RFC 4647's `language-range` agree on where they
-    /// otherwise diverge, which is why a validator serving both fields may
-    /// still enforce it.
+    /// otherwise diverge — both write the first subtag as letters alone — which
+    /// is why a validator serving both fields may still enforce it.
+    ///
+    /// **The id says less than the entry**, which is the `x_xss_protection_invalid`
+    /// shape: it is the key an operator writes in `[violations.<id>]`, so it
+    /// outlives a reading that grew past the leading character. The title and
+    /// the sentence say what is wrong with the value.
     ///
     // cite(RFC 5646 § 2.1): "language      = 2*3ALPHA            ; shortest ISO 639 code"
     LANGUAGE_TAG_LEADING_LETTER_MISSING = {
         id: "language_tag_leading_letter_missing",
-        title: "Language tag does not begin with a letter",
+        title: "Language tag's first subtag is not letters alone",
         message: "",
         default_severity: Severity::Error,
         spec: &[RFC_5646_2_1],
@@ -159,7 +165,7 @@ pub fn tag_defect(defect: LanguageTagDefect<'_>) -> &'static ViolationDef {
         LanguageTagDefect::WhitespaceOrControl => &LANGUAGE_TAG_WHITESPACE_OR_CONTROL_FORBIDDEN,
         LanguageTagDefect::BadCharacter(_) => &LANGUAGE_TAG_CHARACTER_FORBIDDEN,
         LanguageTagDefect::HyphenPlacement => &LANGUAGE_TAG_EDGE_HYPHEN_FORBIDDEN,
-        LanguageTagDefect::DoesNotBeginWithLetter => &LANGUAGE_TAG_LEADING_LETTER_MISSING,
+        LanguageTagDefect::FirstSubtagNotLetters(_) => &LANGUAGE_TAG_LEADING_LETTER_MISSING,
         LanguageTagDefect::EmptySubtag => &LANGUAGE_TAG_SUBTAG_EMPTY,
         LanguageTagDefect::SubtagTooLong(_) => &LANGUAGE_TAG_SUBTAG_LENGTH_INVALID,
     }
@@ -190,7 +196,7 @@ mod tests {
                 "language_tag_edge_hyphen_forbidden",
             ),
             (
-                LanguageTagDefect::DoesNotBeginWithLetter,
+                LanguageTagDefect::FirstSubtagNotLetters("1a"),
                 "language_tag_leading_letter_missing",
             ),
             (LanguageTagDefect::EmptySubtag, "language_tag_subtag_empty"),
