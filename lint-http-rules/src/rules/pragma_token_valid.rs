@@ -144,7 +144,9 @@ impl Rule for PragmaTokenValid {
             ) {
                 // An entirely empty Pragma value is a legal zero-element list, distinct from
                 // an empty element *within* a list (flagged in check_pragma_value). Skip it.
-                let v = v.trim();
+                // `OWS` is all the trim may take: `str::trim` also took %xA0 and
+                // %x85, and `<%xA0>, no-cache` became a list opening on a gap.
+                let v = crate::helpers::headers::trim_ows(&v);
                 if !v.is_empty() {
                     out.extend(check_pragma_value(v).into_iter().map(|(def, msg)| {
                         ctx.by_client()
@@ -162,7 +164,7 @@ impl Rule for PragmaTokenValid {
                     &resp.headers,
                     "pragma",
                 ) {
-                    let v = v.trim();
+                    let v = crate::helpers::headers::trim_ows(&v);
                     if !v.is_empty() {
                         out.extend(check_pragma_value(v).into_iter().map(|(def, msg)| {
                             ctx.by_server().report_with(
@@ -207,7 +209,7 @@ fn check_pragma_value(s: &str) -> Vec<(&'static ViolationDef, String)> {
         // A directive name is a `token`, which is `1*tchar` — at least one character, so an empty
         // name (as in `=abc`) is invalid. `find_invalid_token_char` below owns the tchar set.
         // cite(RFC 9110 § 5.6.2): "token = 1*tchar tchar = "!" / "#" / "$" / "%" / "&" / "'" / "*" / "+" / "-" / "." / "^" / "_" / "`" / "|" / "~" / DIGIT / ALPHA"
-        let name = kv.next().unwrap().trim();
+        let name = crate::helpers::headers::trim_ows(kv.next().unwrap());
         if name.is_empty() {
             found.push((
                 &TOKEN_EMPTY,
@@ -229,7 +231,7 @@ fn check_pragma_value(s: &str) -> Vec<(&'static ViolationDef, String)> {
         }
 
         if let Some(vpart) = kv.next() {
-            let vpart = vpart.trim();
+            let vpart = crate::helpers::headers::trim_ows(vpart);
             // The `( token / quoted-string )` alternation is read by the shared
             // helper that owns it; what stays here is what this field says about
             // each answer.
@@ -551,6 +553,27 @@ mod tests {
             "Invalid Pragma header in request: Directive name contains invalid character: 0xFF"
         );
         Ok(())
+    }
+
+    /// %xA0 and %x85 are `obs-text` as %xFF is. Read as U+00A0 and U+0085,
+    /// `str::trim` took them as whitespace: before a name the name was left
+    /// conforming, and before a comma the list read as opening on a gap.
+    #[rstest]
+    #[case::before_a_name(b"\xa0no-cache")]
+    #[case::alone_before_a_comma(b"\xa0, no-cache")]
+    #[case::before_the_equals(b"foo\x85=bar")]
+    fn an_obs_text_octet_str_trim_would_take_is_a_token_defect(#[case] value: &[u8]) {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_octet_pairs(&[("pragma", value)]);
+        let found = crate::test_helpers::run_rule_all(
+            &PragmaTokenValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["pragma_token_valid"]),
+        );
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, ["token_character_forbidden"], "{value:?}");
     }
 
     #[test]
