@@ -2771,7 +2771,7 @@ sources:
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
       line: 218
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 721
+      line: 741
     - file: lint-http-rules/src/violations/uri.rs
       line: 278
   - label: lint-http-rules/src/helpers/authority.rs (10)
@@ -5480,31 +5480,31 @@ sources:
     snippet: Warning = 1#warning-value
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 476
+      line: 487
   - label: warning_header_syntax (2)
     section: § 5.5
     snippet: Warning header fields can in general be applied to any message, however some warn-codes are specific to caches and can only be applied to response messages.
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 269
+      line: 280
   - label: warning_header_syntax (3)
     section: § 5.5
     snippet: Warnings are assigned three digit warn-codes.
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 538
+      line: 549
   - label: warning_header_syntax (4)
     section: § 5.5
     snippet: warn-agent = ( uri-host [ ":" port ] ) / pseudonym
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 693
+      line: 709
   - label: warn-code grammar
     section: § 5.5
     snippet: warn-code = 3DIGIT warn-agent = ( uri-host [ ":" port ] ) / pseudonym
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 537
+      line: 548
     - file: lint-http-rules/src/violations/warning.rs
       line: 105
   - label: warning_header_syntax (5)
@@ -5512,15 +5512,15 @@ sources:
     snippet: warn-date = DQUOTE HTTP-date DQUOTE
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 637
+      line: 648
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 751
+      line: 782
   - label: warn-text position
     section: § 5.5
     snippet: warn-text = quoted-string
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 595
+      line: 606
     - file: lint-http-rules/src/violations/warning.rs
       line: 144
   - label: warning-value assembly
@@ -5528,7 +5528,7 @@ sources:
     snippet: warning-value = warn-code SP warn-agent SP warn-text [ SP warn-date ]
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 531
+      line: 542
     - file: lint-http-rules/src/violations/warning.rs
       line: 50
     - file: lint-http-rules/src/violations/warning.rs
@@ -7701,7 +7701,7 @@ sources:
     - file: lint-http-rules/src/rules/timing_allow_origin_valid.rs
       line: 255
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 477
+      line: 488
     - file: lint-http-rules/src/violations/list.rs
       line: 110
   - label: accept_patch_header_valid (5)
@@ -9275,7 +9275,7 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 302
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 775
+      line: 806
     - file: lint-http-rules/src/violations/http_date.rs
       line: 157
   - label: lint-http-core/src/http_date.rs (4)
@@ -9309,7 +9309,7 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 537
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 793
+      line: 824
     - file: lint-http-rules/src/violations/http_date.rs
       line: 196
   - label: lint-http-core/src/http_date.rs (7)
@@ -9329,7 +9329,7 @@ sources:
     - file: lint-http-rules/src/rules/retry_after_date_or_delay.rs
       line: 198
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 833
+      line: 864
     - file: lint-http-rules/src/violations/http_date.rs
       line: 128
   - label: lint-http-core/src/http_date.rs (8)
@@ -9425,7 +9425,7 @@ sources:
     - file: lint-http-rules/src/rules/status_code_valid_range.rs
       line: 185
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 463
+      line: 474
     - file: lint-http-rules/src/violations/mod.rs
       line: 1236
     - file: lint-http-rules/src/violations/request_target.rs
@@ -10259,7 +10259,7 @@ sources:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 358
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 465
+      line: 476
   - label: lint-http-rules/src/helpers/field_placement.rs
     section: § 11.6.3
     snippet: Authentication-Info can be sent as a trailer field (Section 6.5) when the authentication scheme explicitly allows this.
@@ -10891,7 +10891,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 507
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 776
+      line: 807
     - file: lint-http-rules/src/violations/quoted_string.rs
       line: 74
     - file: lint-http-rules/src/violations/quoted_string.rs
@@ -13167,7 +13167,7 @@ sources:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 594
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 726
+      line: 746
   - label: via_header_syntax (11)
     section: § 7.6.3
     snippet: received-protocol = [ protocol-name "/" ] protocol-version
@@ -13203,7 +13203,7 @@ sources:
     snippet: Prior to 1995, there were three different formats commonly used by servers to communicate timestamps.
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 832
+      line: 863
 - label: RFC 9111
   url: https://www.rfc-editor.org/rfc/rfc9111.html
   fragments:
@@ -14186,13 +14186,13 @@ sources:
     snippet: The information it carried can be gleaned from examining other header fields, such as Age.
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 410
+      line: 421
   - label: the obsoletion
     section: § 5.5
     snippet: This specification obsoletes it, as it is not widely generated or surfaced to users.
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 409
+      line: 420
     - file: lint-http-rules/src/violations/warning.rs
       line: 210
 - label: RFC 9112

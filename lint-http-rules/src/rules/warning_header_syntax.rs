@@ -24,6 +24,10 @@ use crate::violations::quoted_string::{
     quoted_string_defect, QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
     QUOTED_STRING_DELIMITER_MISSING, QUOTED_STRING_QUOTE_ESCAPE_MISSING, RFC_9110_5_6_4,
 };
+use crate::violations::token::{
+    token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN,
+    TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
+};
 use crate::violations::uri::{
     host_and_port, PERCENT_ENCODING_DIGITS_MISSING, PERCENT_ENCODING_MALFORMED, RFC_3986_2_1,
     RFC_3986_3_2_2, RFC_3986_3_2_3, URI_HOST_BRACKET_FORBIDDEN, URI_HOST_CHARACTER_FORBIDDEN,
@@ -69,6 +73,8 @@ static DECLARED: &[&ViolationDef] = &[
     &QUOTED_PAIR_MALFORMED,
     &QUOTED_STRING_QUOTE_ESCAPE_MISSING,
     &QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
+    &TOKEN_CHARACTER_FORBIDDEN,
+    &TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
     &URI_HOST_CHARACTER_FORBIDDEN,
     &URI_HOST_CLOSING_BRACKET_MISSING,
     &URI_HOST_IP_LITERAL_DELIMITER_MISSING,
@@ -183,7 +189,11 @@ impl RuleMeta for WarningHeaderSyntax {
          - **A `warn-agent` is a host and optional port, or a token.** `user@example.com`, `a^b`, \
          `{a}` and `[not-an-address]` derive from neither alternative and are reported; `a|b^c` \
          and `%zz` are `token`s and are not, because the second alternative does not have to agree \
-         with the first about what a character means. A \
+         with the first about what a character means. Which alternative a value failing both is \
+         reported against is decided by what it holds: a colon or an opening `[` commits it to the \
+         host, the alternative that carries a port and an IP literal, and anything else is read as \
+         the pseudonym — so `anderson/1.3.37` is a token holding `/`, as `Via` reads the same \
+         octets, and `cache/a.example:80` is a host holding one. A \
          bracketed IPv6 literal *is* generated here, unlike in `Via`, whose identical \
          `( uri-host [ \":\" port ] ) / pseudonym` RFC 9110 §B.2 narrowed to a bare pseudonym; \
          RFC 7234's copy was never narrowed. A port is `*DIGIT` — no range and no minimum — so \
@@ -243,6 +253,7 @@ impl RuleMeta for WarningHeaderSyntax {
             RFC_9110_2_2,
             RFC_9110_5_6_1_1,
             RFC_9110_5_6_1_2,
+            RFC_9110_5_6_2,
             RFC_9110_5_6_4,
             RFC_9110_5_6_7,
             RFC_9110_7_6_3,
@@ -682,8 +693,13 @@ fn validate_warning_value(member: &str) -> Result<(), Defect> {
 /// The alternation is decided rather than unioned. A pseudonym is a bare token
 /// and a `uri-host` is not — `(`, `)`, `,`, `;` and `=` are `sub-delims` and no
 /// `tchar`, the brackets belong to an IP literal alone — so a value failing both
-/// is reported against the host reading, which is the one that carries a port
-/// and therefore the one a `warn-agent` with a colon in it must be.
+/// is reported against one of them, and which one is read off the value. A
+/// colon is no `tchar` and is how a port is written, and an opening `[` is how
+/// an IP literal is: either commits the agent to the host reading. **Anything
+/// else is read as the pseudonym**, because nothing in it says host — and
+/// reading `anderson/1.3.37` as a host reported at `error` a value `Via` reads
+/// as a token at `warn`, when the argument for the host reading (the port) was
+/// never on the line.
 ///
 /// The same production is `Via`'s `received-by` before RFC 9110 §B.2 removed
 /// `uri-host` from it "because it can be encompassed by the existing grammar for
@@ -699,9 +715,13 @@ fn validate_warn_agent(agent: &str) -> Result<(), Defect> {
     // function commits to: an alternation owns no defect, and a `warn-agent`
     // failing both halves is read against the one carrying a port. The message
     // names both halves, which is what the reading actually found.
+    let reads_as_host = agent.contains(':') || agent.starts_with('[');
     if let Some(c) = agent.chars().find(|c| !c.is_ascii()) {
         return Err(Defect::named(
-            &URI_HOST_CHARACTER_FORBIDDEN,
+            match reads_as_host {
+                true => &URI_HOST_CHARACTER_FORBIDDEN,
+                false => token_character(c),
+            },
             format!(
                 "has a warn-agent holding {}, which no uri-host admits and is not a tchar",
                 describe_char(c)
@@ -724,8 +744,19 @@ fn validate_warn_agent(agent: &str) -> Result<(), Defect> {
     }
 
     // cite(RFC 9110 § 7.6.3): "received-by = pseudonym [ ":" port ] pseudonym = token"
-    if find_invalid_token_char(agent).is_none() {
+    let Some(c) = find_invalid_token_char(agent) else {
         return Ok(());
+    };
+    if !reads_as_host {
+        return Err(Defect::named(
+            token_character(c),
+            format!(
+                "has a warn-agent '{}' that is neither a pseudonym nor a host and port: it holds \
+                 {}, which is no tchar, and with no ':' or '[' in it nothing makes it a host",
+                shown_in_finding(agent),
+                describe_char(c)
+            ),
+        ));
     }
 
     validate_host_and_optional_port(agent).map_err(|defect| {
@@ -1156,8 +1187,16 @@ mod tests {
     #[case("214 host text", "quoted_string_delimiter_missing")]
     #[case("214 host \"x\" nodate", "quoted_string_delimiter_missing")]
     // Borrowed: an alternation owns no defect, and the `warn-agent` reading
-    // commits to the host — the alternative that carries a port.
-    #[case("214 h\u{e9}st \"x\"", "uri_host_character_forbidden")]
+    // commits to the host where a colon or a bracket says host, and to the
+    // pseudonym everywhere else.
+    #[case("214 h\u{e9}st:80 \"x\"", "uri_host_character_forbidden")]
+    #[case("214 h\u{e9}st \"x\"", "token_character_forbidden")]
+    #[case(
+        "110 anderson/1.3.37 \"Response is stale\"",
+        "token_character_forbidden"
+    )]
+    #[case("110 cache/a.example:80 \"x\"", "uri_host_character_forbidden")]
+    #[case("110 [::1/x] \"x\"", "uri_host_ip_literal_malformed")]
     fn each_finding_reports_as_the_entry_that_owns_it(#[case] value: &str, #[case] id: &str) {
         let tx =
             crate::test_helpers::make_test_transaction_with_response(200, &[("Warning", value)]);

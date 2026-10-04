@@ -73,4 +73,5 @@ severity = "error"
 - [user_agent_token_valid](../rules/user_agent_token_valid.md)
 - [vary_header_valid](../rules/vary_header_valid.md)
 - [via_header_syntax](../rules/via_header_syntax.md)
+- [warning_header_syntax](../rules/warning_header_syntax.md)
 - [websocket_handshake_valid](../rules/websocket_handshake_valid.md)
