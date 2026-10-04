@@ -384,6 +384,46 @@ defects! {
 
 }
 
+/// Access Token in Browser History: the OAuth security BCP's countermeasure,
+/// which takes RFC 6750 § 2.3's query parameter away from clients.
+pub const RFC_9700_4_3_2: SpecRef = SpecRef {
+    spec: "RFC 9700",
+    section: Some("4.3.2"),
+    url: "https://www.rfc-editor.org/rfc/rfc9700.html#section-4.3.2",
+    note: "Access Token in Browser History — clients MUST NOT pass access tokens in a URI query parameter as RFC 6750 §2.3 described",
+};
+
+defects! {
+    /// A request target whose query carries an `access_token` parameter: an
+    /// OAuth access token sent the way RFC 6750 § 2.3 described and RFC 9700
+    /// § 4.3.2 forbids.
+    ///
+    /// **The target is the part of a request everything on the path keeps.**
+    /// A browser's history, a proxy's access log, a CDN's and the origin's own,
+    /// a `Referer` sent onward — each records the URI and none records the
+    /// `Authorization` field, so a bearer token there is a credential handed to
+    /// every one of them for as long as it lives. RFC 6750 § 2.3 already said
+    /// the method "SHOULD NOT be used unless it is impossible" to use the
+    /// header or the body; RFC 9700 updates it to a MUST NOT, without the
+    /// exception.
+    ///
+    /// **A WebSocket handshake or an `EventSource` request is not excepted.**
+    /// A browser cannot set `Authorization` on either, which is why libraries
+    /// put the token in the query, and the URI is logged there exactly as
+    /// anywhere else. The repair there is a short-lived, single-use ticket in
+    /// the query, or a cookie.
+    ///
+    // cite(RFC 9700 § 4.3.2): "Clients MUST NOT pass access tokens in a URI query parameter in the way described in Section 2.3 of [RFC6750]."
+    REQUEST_TARGET_ACCESS_TOKEN_FORBIDDEN = {
+        id: "request_target_access_token_forbidden",
+        title: "A request target carries an access token in its query",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9700_4_3_2],
+        strength: Strength::Must,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
