@@ -3319,13 +3319,13 @@ sources:
     snippet: The equal sign separates the name from the definition of the rule.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1251
+      line: 1252
   - label: mod (2)
     section: § 3.3
     snippet: 'ABNF permits this incremental definition through the construct:'
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1252
+      line: 1253
 - label: RFC 5322
   url: https://www.rfc-editor.org/rfc/rfc5322.html
   fragments:
@@ -5290,6 +5290,84 @@ sources:
 - label: RFC 6750
   url: https://www.rfc-editor.org/rfc/rfc6750.html
   fragments:
+  - label: bearer_challenge
+    section: § 3
+    snippet: Values for the "error_uri" attribute (specified in Appendix A.9 of [RFC6749]) MUST conform to the URI-reference syntax and thus MUST NOT include characters outside the set %x21 / %x23-5B / %x5D-7E.
+    cited_by:
+    - file: lint-http-rules/src/violations/bearer_challenge.rs
+      line: 96
+  - label: bearer_challenge (2)
+    section: § 3
+    snippet: Values for the "scope" attribute (specified in Appendix A.4 of [RFC6749]) MUST NOT include characters outside the set %x21 / %x23-5B / %x5D-7E for representing scope values and %x20 for delimiters between scope values.
+    cited_by:
+    - file: lint-http-rules/src/violations/bearer_challenge.rs
+      line: 94
+  - label: bearer_challenge (3)
+    section: § 3.1
+    snippet: The resource SHOULD respond with the HTTP 401 (Unauthorized) status code.
+    cited_by:
+    - file: lint-http-rules/src/violations/bearer_challenge.rs
+      line: 119
+  - label: bearer_challenge (4)
+    section: § 3.1
+    snippet: The resource server SHOULD respond with the HTTP 400 (Bad Request) status code.
+    cited_by:
+    - file: lint-http-rules/src/violations/bearer_challenge.rs
+      line: 118
+  - label: bearer_challenge (5)
+    section: § 3.1
+    snippet: The resource server SHOULD respond with the HTTP 403 (Forbidden) status code
+    cited_by:
+    - file: lint-http-rules/src/violations/bearer_challenge.rs
+      line: 120
+  - label: bearer_challenge_valid
+    section: § 1
+    snippet: The Bearer authentication scheme is intended primarily for server authentication using the WWW-Authenticate and Authorization HTTP headers but does not preclude its use for proxy authentication.
+    cited_by:
+    - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
+      line: 225
+  - label: bearer_challenge_valid (2)
+    section: § 2.2
+    snippet: the client adds the access token to the request-body using the "access_token" parameter.
+    cited_by:
+    - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
+      line: 100
+  - label: bearer_challenge_valid (3)
+    section: § 2.3
+    snippet: 'When sending the access token in the HTTP request URI, the client adds the access token to the request URI query component as defined by "Uniform Resource Identifier (URI): Generic Syntax" [RFC3986], using the "access_token" parameter.'
+    cited_by:
+    - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
+      line: 101
+  - label: bearer_challenge_valid (4)
+    section: § 3
+    snippet: This scheme MUST be followed by one or more auth-param values.
+    cited_by:
+    - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
+      line: 275
+    - file: lint-http-rules/src/violations/bearer_challenge.rs
+      line: 66
+  - label: bearer_challenge_valid (5)
+    section: § 3
+    snippet: Values for the "error" and "error_description" attributes (specified in Appendixes A.7 and A.8 of [RFC6749]) MUST NOT include characters outside the set %x20-21 / %x23-5B / %x5D-7E.
+    cited_by:
+    - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
+      line: 326
+    - file: lint-http-rules/src/violations/bearer_challenge.rs
+      line: 95
+  - label: bearer_challenge_valid (6)
+    section: § 3.1
+    snippet: If the request lacks any authentication information (e.g., the client was unaware that authentication is necessary or attempted using an unsupported authentication method), the resource server SHOULD NOT include an error code or other error information.
+    cited_by:
+    - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
+      line: 377
+    - file: lint-http-rules/src/violations/bearer_challenge.rs
+      line: 142
+  - label: bearer_challenge_valid (7)
+    section: § 3.1
+    snippet: 'When a request fails, the resource server responds using the appropriate HTTP status code (typically, 400, 401, 403, or 405) and includes one of the following error codes in the response:'
+    cited_by:
+    - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
+      line: 356
   - label: bearer b64token grammar
     section: § 2.1
     snippet: b64token    = 1*( ALPHA / DIGIT / "-" / "." / "_" / "~" / "+" / "/" ) *"="
@@ -6548,19 +6626,19 @@ sources:
     snippet: The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all capitals, as shown here.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1219
+      line: 1220
   - label: mod (2)
     section: § 2
     snippet: The words have the meanings specified herein only when they are in all capitals.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1196
+      line: 1197
   - label: mod (3)
     section: § 2
     snippet: When these words are not capitalized, they have their normal English meanings and are not affected by this document.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1197
+      line: 1198
 - label: RFC 8187
   url: https://www.rfc-editor.org/rfc/rfc8187.html
   fragments:
@@ -9431,7 +9509,7 @@ sources:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 474
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1239
+      line: 1240
     - file: lint-http-rules/src/violations/request_target.rs
       line: 319
     - file: lint-http-rules/src/violations/request_target.rs
@@ -9556,6 +9634,8 @@ sources:
       line: 190
     - file: lint-http-rules/src/rules/basic_auth_base64_valid.rs
       line: 115
+    - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
+      line: 237
     - file: lint-http-rules/src/rules/bearer_token_syntax.rs
       line: 117
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
@@ -9578,6 +9658,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1625
+    - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
+      line: 82
   - label: auth-param grammar
     section: § 11.2
     snippet: auth-param     = token BWS "=" BWS ( token / quoted-string )

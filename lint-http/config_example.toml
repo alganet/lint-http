@@ -206,6 +206,9 @@ enabled = true
 [rules.basic_auth_base64_valid]
 enabled = true
 
+[rules.bearer_challenge_valid]
+enabled = true
+
 [rules.bearer_token_syntax]
 enabled = true
 
@@ -1269,6 +1272,26 @@ severity = "error"
 
 [violations.basic_credentials_separator_missing]
 # Basic credentials hold no ':' separator
+severity = "warn"
+
+[violations.bearer_challenge_attribute_character_forbidden]
+# A Bearer challenge attribute holds a character outside the set its definition allows
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
+[violations.bearer_challenge_parameter_missing]
+# A Bearer challenge carries no auth-param
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
+[violations.bearer_error_status_conflicting]
+# A Bearer error code is sent on a status its definition does not name
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
+
+[violations.bearer_error_unsolicited]
+# A Bearer challenge reports an error to a request that presented no access token
+# SHOULD obliges the sender, so this defaults to warn.
 severity = "warn"
 
 [violations.boundary_character_forbidden]
