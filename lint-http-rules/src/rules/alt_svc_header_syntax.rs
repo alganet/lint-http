@@ -758,6 +758,20 @@ fn alternative_defect<'a>(shown: &str, alternative: &'a str) -> Result<&'a str, 
         // is the same one either way**: what the value is does not change
         // because a reader can say how its sender got there.
         // cite(RFC 7838 § 3): "clear         = %s"clear"; "clear", case-sensitive"
+        //
+        // The keyword spelled exactly, reaching here, is the keyword with
+        // parameters after it: `clear` on its own never becomes an `alt-value`.
+        // It was told it was mis-cased. The keyword is the whole field value
+        // and the grammar gives it no parameters, so what makes it an
+        // `alt-value` is the `;`, and the sentence says that.
+        if alternative == CLEAR {
+            return Err(Defect::named(
+                &ALT_SVC_ALTERNATIVE_EQUALS_MISSING,
+                format!(
+                    "Alt-Svc alt-value '{shown}' writes parameters after the keyword `clear`, which takes none: `Alt-Svc = clear / 1#alt-value`, so with a ';' after it the value is read as an `alt-value` instead, and an `alt-value` opens with `protocol-id \"=\" alt-authority`"
+                ),
+            ));
+        }
         if alternative.eq_ignore_ascii_case(CLEAR) {
             return Err(Defect::named(
                 &ALT_SVC_ALTERNATIVE_EQUALS_MISSING,
@@ -901,7 +915,7 @@ impl RuleMeta for AltSvcHeaderSyntax {
             Example {
                 compliance: Compliance::NonCompliant,
                 label: None,
-                snippet: "Alt-Svc: h2=example.com:443       # alt-authority is a quoted-string\nAlt-Svc: h2=\"example.com\"         # the colon and the port are not optional\nAlt-Svc: h2=\"example.com:\"        # the delimiter and no port number\nAlt-Svc: h2=\"example.com:notaport\" # port is *DIGIT\nAlt-Svc: h2=\"exämple.com:443\"      # the authority is US-ASCII; an IDN is A-labels\nAlt-Svc: h2=\"2001:db8::1:443\"      # an IPv6 literal is bracketed\nAlt-Svc: h2=\":99999\"              # a port registry is sixteen bits wide\nAlt-Svc: h2example.com:443        # no '=' in the alternative\nAlt-Svc: h@=\":443\"                # '@' is no tchar\nAlt-Svc: x%3dy=\":443\"             # hex digits are uppercase\nAlt-Svc: %68%32=\":443\"            # a tchar is not percent-encoded\nAlt-Svc: clear, h2=\":443\"         # clear beside an alternative\nAlt-Svc: h2 = \":443\"              # no OWS beside the '='\nAlt-Svc: h2=\":443\";;ma=3600       # a repetition with no parameter in it\nAlt-Svc: h2=\":443\"; ma            # a parameter is a name, an '=' and a value\nAlt-Svc: h2=\":443\"; persist=2     # persist's only value is \"1\"\nAlt-Svc: h2=\":443\"; ma=0          # fresh for zero seconds\nAlt-Svc: h2=\":443\"; ma=+5         # 1*DIGIT writes no sign\nAlt-Svc: h2=\":443\"; ma=\"\"         # a quoted-string stating no lifetime\nAlt-Svc: ,                        # empty list element",
+                snippet: "Alt-Svc: h2=example.com:443       # alt-authority is a quoted-string\nAlt-Svc: h2=\"example.com\"         # the colon and the port are not optional\nAlt-Svc: h2=\"example.com:\"        # the delimiter and no port number\nAlt-Svc: h2=\"example.com:notaport\" # port is *DIGIT\nAlt-Svc: h2=\"exämple.com:443\"      # the authority is US-ASCII; an IDN is A-labels\nAlt-Svc: h2=\"2001:db8::1:443\"      # an IPv6 literal is bracketed\nAlt-Svc: h2=\":99999\"              # a port registry is sixteen bits wide\nAlt-Svc: h2example.com:443        # no '=' in the alternative\nAlt-Svc: h@=\":443\"                # '@' is no tchar\nAlt-Svc: x%3dy=\":443\"             # hex digits are uppercase\nAlt-Svc: %68%32=\":443\"            # a tchar is not percent-encoded\nAlt-Svc: clear, h2=\":443\"         # clear beside an alternative\nAlt-Svc: clear; ma=0              # the keyword takes no parameters\nAlt-Svc: h2 = \":443\"              # no OWS beside the '='\nAlt-Svc: h2=\":443\";;ma=3600       # a repetition with no parameter in it\nAlt-Svc: h2=\":443\"; ma            # a parameter is a name, an '=' and a value\nAlt-Svc: h2=\":443\"; persist=2     # persist's only value is \"1\"\nAlt-Svc: h2=\":443\"; ma=0          # fresh for zero seconds\nAlt-Svc: h2=\":443\"; ma=+5         # 1*DIGIT writes no sign\nAlt-Svc: h2=\":443\"; ma=\"\"         # a quoted-string stating no lifetime\nAlt-Svc: ,                        # empty list element",
             },
         ]
     }
@@ -1324,6 +1338,16 @@ mod tests {
         "alt_svc_clear_conflicting"
     )]
     #[case("CLEAR", "case-sensitive string", "alt_svc_alternative_equals_missing")]
+    #[case(
+        "clear; ma=0",
+        "parameters after the keyword `clear`, which takes none",
+        "alt_svc_alternative_equals_missing"
+    )]
+    #[case(
+        "Clear; ma=0",
+        "case-sensitive string",
+        "alt_svc_alternative_equals_missing"
+    )]
     #[case(",", "empty field value", "list_member_missing")]
     #[case("h2=\":443\",", "empty list element", "list_member_empty")]
     #[case(
