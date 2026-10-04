@@ -160,8 +160,10 @@ impl Rule for ContentEncodingAndTypeConsistent {
                 let mut found = Vec::new();
                 // cite(RFC 9110 § 8.4): "Content-Encoding = #content-coding"
                 for part in crate::helpers::list::list_members(val) {
-                    // Strip parameters (not expected for Content-Encoding but be forgiving)
-                    let token = part.split(';').next().unwrap().trim();
+                    // Strip parameters (not expected for Content-Encoding but be
+                    // forgiving), and `OWS` only: `str::trim` also took %xA0 and
+                    // %x85, and a member that was one of them read as empty.
+                    let token = crate::helpers::headers::trim_ows(part.split(';').next().unwrap());
                     // **Not `list_member_empty`, though the message says
                     // "member".** The walk above drops the list's empty members
                     // before this sees them, so what reaches here is a member
@@ -560,6 +562,28 @@ mod tests {
             assert!(violation.is_none());
         }
         Ok(())
+    }
+
+    /// A member that is %xA0 or %x85 holds an octet, so it is not the empty
+    /// coding `token_empty` describes. Read as U+00A0 and U+0085, `str::trim`
+    /// took it and the member was called empty.
+    #[rstest]
+    #[case::alone(b"\xa0")]
+    #[case::after_a_coding(b"gzip, \x85;q=1")]
+    fn a_member_that_is_one_obs_text_octet_is_not_empty(#[case] value: &[u8]) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().unwrap().headers =
+            crate::test_helpers::make_headers_from_octet_pairs(&[("content-encoding", value)]);
+        let found = crate::test_helpers::run_rule_all(
+            &ContentEncodingAndTypeConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "content_encoding_and_type_consistent",
+            ]),
+        );
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, ["token_character_forbidden"], "{value:?}");
     }
 
     #[test]

@@ -8491,7 +8491,7 @@ sources:
     snippet: Metadata in the response header fields refer to the target resource and its selected representation after the requested action was applied.
     cited_by:
     - file: lint-http-rules/src/rules/content_encoding_and_type_consistent.rs
-      line: 317
+      line: 319
   - label: content_encoding_registered
     section: § 12.5.3
     snippet: codings = content-coding / "identity" / "*"
@@ -8503,7 +8503,7 @@ sources:
     snippet: content-coding = token
     cited_by:
     - file: lint-http-rules/src/rules/content_encoding_registered.rs
-      line: 182
+      line: 184
   - label: content_length_valid
     section: § 8.6
     snippet: The "Content-Length" header field indicates the associated representation's data length as a decimal non-negative integer number of octets.
@@ -9233,7 +9233,7 @@ sources:
     - file: lint-http-rules/src/rules/compression_and_transfer_encoding_consistent.rs
       line: 233
     - file: lint-http-rules/src/rules/content_encoding_and_type_consistent.rs
-      line: 247
+      line: 249
     - file: lint-http-rules/src/rules/host_header.rs
       line: 224
     - file: lint-http-rules/src/rules/language_tag_syntax.rs
@@ -9755,7 +9755,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 383
     - file: lint-http-rules/src/rules/content_encoding_and_type_consistent.rs
-      line: 245
+      line: 247
     - file: lint-http-rules/src/rules/language_tag_syntax.rs
       line: 239
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
@@ -9813,9 +9813,9 @@ sources:
     - file: lint-http-rules/src/rules/connection_header_tokens_valid.rs
       line: 93
     - file: lint-http-rules/src/rules/content_encoding_and_type_consistent.rs
-      line: 246
+      line: 248
     - file: lint-http-rules/src/rules/content_encoding_registered.rs
-      line: 226
+      line: 228
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
       line: 507
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
