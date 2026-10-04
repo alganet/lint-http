@@ -309,7 +309,10 @@ fn syntax_finding(
         // the grammar has no complaint. The rule is deliberately stricter:
         // a sender that emits `Content-Location:` with nothing after it is
         // stating nothing, and means to state something.
-        if s.trim().is_empty() {
+        // Empty after `OWS`, not after `str::trim`: a value that is the octet
+        // %xA0 or %x85 holds a character no URI is composed from, which the
+        // alphabet check below names.
+        if crate::helpers::headers::trim_ows(s).is_empty() {
             return Some(ctx.by(party).report_with(
                 &CONTENT_LOCATION_EMPTY,
                 "Content-Location header must not be empty".into(),
@@ -936,6 +939,30 @@ mod tests {
             &cfg,
         );
         assert!(v.is_some());
+    }
+
+    /// A value that is one `obs-text` octet is not empty, and the octet is a
+    /// character no URI is composed from, whichever octet it is. Read as
+    /// U+00A0 and U+0085, %xA0 and %x85 were taken by `str::trim`, and the
+    /// value was called empty where %xA4 was named.
+    #[rstest]
+    #[case(b"\xa0")]
+    #[case(b"\x85")]
+    #[case(b"\xa4")]
+    fn a_value_that_is_one_obs_text_octet_is_not_empty(#[case] value: &[u8]) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().unwrap().headers =
+            crate::test_helpers::make_headers_from_octet_pairs(&[("content-location", value)]);
+        let found = crate::test_helpers::run_rule_all(
+            &ContentLocationAndUriConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "content_location_and_uri_consistent",
+            ]),
+        );
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, ["uri_character_forbidden"], "{value:?}");
     }
 
     /// This test used to assert the exact opposite — that `/foo#frag` was
