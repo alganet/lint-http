@@ -5325,49 +5325,75 @@ sources:
     snippet: The Bearer authentication scheme is intended primarily for server authentication using the WWW-Authenticate and Authorization HTTP headers but does not preclude its use for proxy authentication.
     cited_by:
     - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
-      line: 225
+      line: 252
   - label: bearer_challenge_valid (2)
     section: § 2.2
     snippet: the client adds the access token to the request-body using the "access_token" parameter.
     cited_by:
     - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
-      line: 100
+      line: 135
   - label: bearer_challenge_valid (3)
     section: § 2.3
     snippet: 'When sending the access token in the HTTP request URI, the client adds the access token to the request URI query component as defined by "Uniform Resource Identifier (URI): Generic Syntax" [RFC3986], using the "access_token" parameter.'
     cited_by:
     - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
-      line: 101
+      line: 95
   - label: bearer_challenge_valid (4)
+    section: § 3
+    snippet: If the protected resource request included an access token and failed authentication, the resource server SHOULD include the "error" attribute to provide the client with the reason why the access request was declined.
+    cited_by:
+    - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
+      line: 410
+    - file: lint-http-rules/src/violations/bearer_challenge.rs
+      line: 142
+  - label: bearer_challenge_valid (5)
+    section: § 3
+    snippet: The "error", "error_description", and "error_uri" attributes MUST NOT appear more than once.
+    cited_by:
+    - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
+      line: 287
+  - label: bearer_challenge_valid (6)
+    section: § 3
+    snippet: The "realm" attribute MUST NOT appear more than once.
+    cited_by:
+    - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
+      line: 285
+  - label: bearer_challenge_valid (7)
+    section: § 3
+    snippet: The "scope" attribute MUST NOT appear more than once.
+    cited_by:
+    - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
+      line: 286
+  - label: bearer_challenge_valid (8)
     section: § 3
     snippet: This scheme MUST be followed by one or more auth-param values.
     cited_by:
     - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
-      line: 275
+      line: 309
     - file: lint-http-rules/src/violations/bearer_challenge.rs
       line: 66
-  - label: bearer_challenge_valid (5)
+  - label: bearer_challenge_valid (9)
     section: § 3
     snippet: Values for the "error" and "error_description" attributes (specified in Appendixes A.7 and A.8 of [RFC6749]) MUST NOT include characters outside the set %x20-21 / %x23-5B / %x5D-7E.
     cited_by:
     - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
-      line: 326
+      line: 360
     - file: lint-http-rules/src/violations/bearer_challenge.rs
       line: 95
-  - label: bearer_challenge_valid (6)
+  - label: bearer_challenge_valid (10)
     section: § 3.1
     snippet: If the request lacks any authentication information (e.g., the client was unaware that authentication is necessary or attempted using an unsupported authentication method), the resource server SHOULD NOT include an error code or other error information.
     cited_by:
     - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
-      line: 377
+      line: 420
     - file: lint-http-rules/src/violations/bearer_challenge.rs
-      line: 142
-  - label: bearer_challenge_valid (7)
+      line: 164
+  - label: bearer_challenge_valid (11)
     section: § 3.1
     snippet: 'When a request fails, the resource server responds using the appropriate HTTP status code (typically, 400, 401, 403, or 405) and includes one of the following error codes in the response:'
     cited_by:
     - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
-      line: 356
+      line: 390
   - label: bearer b64token grammar
     section: § 2.1
     snippet: b64token    = 1*( ALPHA / DIGIT / "-" / "." / "_" / "~" / "+" / "/" ) *"="
@@ -9635,7 +9661,7 @@ sources:
     - file: lint-http-rules/src/rules/basic_auth_base64_valid.rs
       line: 115
     - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
-      line: 237
+      line: 264
     - file: lint-http-rules/src/rules/bearer_token_syntax.rs
       line: 117
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
@@ -9659,7 +9685,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1625
     - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
-      line: 82
+      line: 84
   - label: auth-param grammar
     section: § 11.2
     snippet: auth-param     = token BWS "=" BWS ( token / quoted-string )

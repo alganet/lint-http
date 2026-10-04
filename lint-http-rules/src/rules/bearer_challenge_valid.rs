@@ -6,7 +6,8 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::bearer_challenge::{
     BEARER_CHALLENGE_ATTRIBUTE_CHARACTER_FORBIDDEN, BEARER_CHALLENGE_PARAMETER_MISSING,
-    BEARER_ERROR_STATUS_CONFLICTING, BEARER_ERROR_UNSOLICITED, RFC_6750_3, RFC_6750_3_1,
+    BEARER_ERROR_MISSING, BEARER_ERROR_STATUS_CONFLICTING, BEARER_ERROR_UNSOLICITED, RFC_6750_3,
+    RFC_6750_3_1,
 };
 use crate::violations::ViolationDef;
 
@@ -14,6 +15,7 @@ static DECLARED: &[&ViolationDef] = &[
     &BEARER_CHALLENGE_PARAMETER_MISSING,
     &BEARER_CHALLENGE_ATTRIBUTE_CHARACTER_FORBIDDEN,
     &BEARER_ERROR_STATUS_CONFLICTING,
+    &BEARER_ERROR_MISSING,
     &BEARER_ERROR_UNSOLICITED,
 ];
 
@@ -88,6 +90,35 @@ fn interior(value: &str) -> Option<String> {
     }
 }
 
+/// Whether the request sent a bearer token where this reader can see one: in
+/// `Authorization` under `Bearer`, or as the query's `access_token` (§ 2.3).
+// cite(RFC 6750 § 2.3): "When sending the access token in the HTTP request URI, the client adds the access token to the request URI query component as defined by "Uniform Resource Identifier (URI): Generic Syntax" [RFC3986], using the "access_token" parameter."
+fn bearer_token_sent(request: &crate::http_transaction::RequestInfo) -> bool {
+    let in_authorization = authorization_schemes(request).any(|s| s.eq_ignore_ascii_case("bearer"));
+    let query = request
+        .uri
+        .split_once('?')
+        .map(|(_, q)| q.split('#').next().unwrap_or(""))
+        .unwrap_or("");
+    let in_query = query
+        .split('&')
+        .any(|pair| pair.split('=').next() == Some("access_token"));
+    in_authorization || in_query
+}
+
+/// The scheme of each `Authorization` line, read as written.
+fn authorization_schemes(
+    request: &crate::http_transaction::RequestInfo,
+) -> impl Iterator<Item = String> {
+    crate::helpers::headers::field_lines_as_written(&request.headers, "authorization")
+        .into_iter()
+        .map(|line| {
+            crate::helpers::auth::split_scheme_and_tail(&line)
+                .0
+                .to_string()
+        })
+}
+
 /// Whether the request presented an access token by any of the three methods
 /// § 2 defines, or could have without this reader seeing it.
 ///
@@ -97,31 +128,22 @@ fn interior(value: &str) -> Option<String> {
 /// authentication information a deployment can carry a token in that the
 /// section did not foresee and this reader cannot rule out. A `DPoP`
 /// credential is a token presented under RFC 9449's scheme, and is one too.
+///
+/// The `Content-Type` is read as written: a line `to_str` refuses is still the
+/// form-encoded body's announcement, and dropping it would make this the loud
+/// direction.
 // cite(RFC 6750 § 2.2): "the client adds the access token to the request-body using the "access_token" parameter."
-// cite(RFC 6750 § 2.3): "When sending the access token in the HTTP request URI, the client adds the access token to the request URI query component as defined by "Uniform Resource Identifier (URI): Generic Syntax" [RFC3986], using the "access_token" parameter."
 fn token_presented(request: &crate::http_transaction::RequestInfo) -> bool {
-    let in_authorization =
-        crate::helpers::headers::field_lines_as_written(&request.headers, "authorization")
+    let dpop = authorization_schemes(request).any(|s| s.eq_ignore_ascii_case("dpop"));
+    let form_body =
+        crate::helpers::headers::field_lines_as_written(&request.headers, "content-type")
             .iter()
-            .any(|line| {
-                let (scheme, _) = crate::helpers::auth::split_scheme_and_tail(line);
-                scheme.eq_ignore_ascii_case("bearer") || scheme.eq_ignore_ascii_case("dpop")
+            .any(|ct| {
+                crate::helpers::headers::trim_ows(ct)
+                    .to_ascii_lowercase()
+                    .starts_with("application/x-www-form-urlencoded")
             });
-    let query = request
-        .uri
-        .split_once('?')
-        .map(|(_, q)| q.split('#').next().unwrap_or(""))
-        .unwrap_or("");
-    let in_query = query
-        .split('&')
-        .any(|pair| pair.split('=').next() == Some("access_token"));
-    let form_body = crate::helpers::headers::get_header_str(&request.headers, "content-type")
-        .is_some_and(|ct| {
-            ct.trim_start()
-                .to_ascii_lowercase()
-                .starts_with("application/x-www-form-urlencoded")
-        });
-    in_authorization || in_query || form_body || request.headers.contains_key("cookie")
+    bearer_token_sent(request) || dpop || form_body || request.headers.contains_key("cookie")
 }
 
 /// Report a `Bearer` challenge that breaks what RFC 6750 § 3 and § 3.1 say of
@@ -147,7 +169,7 @@ impl RuleMeta for BearerChallengeValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a `Bearer` challenge that breaks what RFC 6750 §3 and §3.1 say of it. §3 writes the challenge as RFC 9110 §11.2's auth-param list and narrows it: \"This scheme MUST be followed by one or more auth-param values\", so a bare `Bearer` or a `Bearer` followed by a `token68` is reported; and the `scope`, `error`, `error_description` and `error_uri` attributes admit only printable US-ASCII without DQUOTE or backslash (and `error_uri` no space), measured after `quoted-string` processing, so an escaped quote or a description in another script is reported though the field's grammar carries it.\n\n**§3.1 ties each error code to a status**: `invalid_request` to 400, `invalid_token` to 401, `insufficient_scope` to 403, each a SHOULD, because a client acts on the status first and a 401 invites it to fetch a new token. An extension code names no status and is not read. **And a request that presented no access token gets no error information**: \"the resource server SHOULD NOT include an error code or other error information\". A token counts as presented in `Authorization` (under `Bearer`, or `DPoP`), in the query's `access_token` parameter, or possibly in a form-encoded body or a cookie, which this rule does not read and so treats as presented.\n\nBoth `WWW-Authenticate` and `Proxy-Authenticate` are read for the challenge's shape and characters, since RFC 6750 §1 declines to preclude the scheme's use for proxy authentication. The error-code readings are about a resource server's statuses and read `WWW-Authenticate` only. The challenge's grammar — an unclosed `quoted-string`, a parameter written twice — is `www_authenticate_challenge_syntax`'s and is not reported here."
+        "Reports a `Bearer` challenge that breaks what RFC 6750 §3 and §3.1 say of it. §3 writes the challenge as RFC 9110 §11.2's auth-param list and narrows it: \"This scheme MUST be followed by one or more auth-param values\", so a bare `Bearer` or a `Bearer` followed by a `token68` is reported; and the `scope`, `error`, `error_description` and `error_uri` attributes admit only printable US-ASCII without DQUOTE or backslash (and `error_uri` no space), measured after `quoted-string` processing, so an escaped quote or a description in another script is reported though the field's grammar carries it.\n\n**§3.1 ties each error code to a status**: `invalid_request` to 400, `invalid_token` to 401, `insufficient_scope` to 403, each a SHOULD, because a client acts on the status first and a 401 invites it to fetch a new token. An extension code names no status and is not read. **A 401 refusing a token the request sent owes the `error` attribute**, which the server SHOULD include to give the client \"the reason why the access request was declined\"; and **a request that presented no access token gets no error information**: \"the resource server SHOULD NOT include an error code or other error information\". A token counts as presented in `Authorization` (under `Bearer`, or `DPoP`), in the query's `access_token` parameter, or possibly in a form-encoded body or a cookie, which this rule does not read and so treats as presented.\n\nBoth `WWW-Authenticate` and `Proxy-Authenticate` are read for the challenge's shape and characters, since RFC 6750 §1 declines to preclude the scheme's use for proxy authentication. The error-code readings are about a resource server's statuses and read `WWW-Authenticate` only. The challenge's grammar — an unclosed `quoted-string`, a parameter written twice — is `www_authenticate_challenge_syntax`'s and is not reported here."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -192,6 +214,11 @@ impl RuleMeta for BearerChallengeValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(insufficient_scope belongs on a 403)"),
                 snippet: "> GET /resource HTTP/1.1\n> Host: server.example.com\n> Authorization: Bearer mF_9.B5f-4.1JqM\n\n< HTTP/1.1 401 Unauthorized\n< WWW-Authenticate: Bearer error=\"insufficient_scope\", scope=\"admin\"",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(a token refused with no word on why)"),
+                snippet: "> GET /resource HTTP/1.1\n> Host: server.example.com\n> Authorization: Bearer mF_9.B5f-4.1JqM\n\n< HTTP/1.1 401 Unauthorized\n< WWW-Authenticate: Bearer realm=\"example\"",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -251,6 +278,13 @@ impl Rule for BearerChallengeValid {
                     out.extend(self.parameter_missing(ctx, field.shown, challenge, tail));
                     continue;
                 };
+                // § 3's "MUST NOT appear more than once" about five attributes is
+                // § 11.2's sentence about every parameter, and the framework
+                // reader's `challenge_parameter_duplicated` answers it; the walk
+                // keeps the first of each, as a recipient does.
+                // cite(RFC 6750 § 3): "The "realm" attribute MUST NOT appear more than once."
+                // cite(RFC 6750 § 3): "The "scope" attribute MUST NOT appear more than once."
+                // cite(RFC 6750 § 3): "The "error", "error_description", and "error_uri" attributes MUST NOT appear more than once."
                 let (params, _) = crate::helpers::auth::parse_auth_params_in_order(rest);
                 out.extend(self.attribute_characters(ctx, field.shown, &params));
                 if field.key == "www-authenticate" {
@@ -373,6 +407,15 @@ impl BearerChallengeValid {
             .map(|(name, _)| name.as_str())
             .filter(|name| ERROR_INFORMATION.contains(name))
             .collect();
+        // cite(RFC 6750 § 3): "If the protected resource request included an access token and failed authentication, the resource server SHOULD include the "error" attribute to provide the client with the reason why the access request was declined."
+        let error_written = params.iter().any(|(name, _)| name == "error");
+        if status == 401 && !error_written && bearer_token_sent(&tx.request) {
+            out.push(ctx.by_server().report_with(
+                &BEARER_ERROR_MISSING,
+                "WWW-Authenticate's Bearer challenge refuses a request that sent a bearer token, with a 401 and no error attribute; the client cannot tell an expired token, which a new one fixes, from one that was never accepted. Add error=\"invalid_token\" (or the code that applies)".to_string(),
+            ));
+        }
+
         if !written.is_empty() && !token_presented(&tx.request) {
             // cite(RFC 6750 § 3.1): "If the request lacks any authentication information (e.g., the client was unaware that authentication is necessary or attempted using an unsupported authentication method), the resource server SHOULD NOT include an error code or other error information."
             out.push(ctx.by_server().report_with(
@@ -567,6 +610,52 @@ mod tests {
             unsolicited,
             "{request:?} {uri:?}: {v:?}"
         );
+    }
+
+    /// § 3: a 401 refusing a bearer token the request sent says why. A
+    /// token under another scheme, a 403, and a challenge already carrying a
+    /// code (however it is spelled) are not this.
+    #[rstest]
+    #[case(401, "Bearer realm=\"r\"", &[TOKEN], None, true)]
+    #[case(401, "Bearer realm=\"r\"", &[], Some("http://example.com/r?access_token=abc"), true)]
+    #[case(401, "Bearer realm=\"r\"", &[], None, false)]
+    #[case(401, "Bearer realm=\"r\"", &[("authorization", "DPoP abc")], None, false)]
+    #[case(401, "Bearer realm=\"r\"", &[("cookie", "token=abc")], None, false)]
+    #[case(403, "Bearer realm=\"r\", scope=\"admin\"", &[TOKEN], None, false)]
+    #[case(401, "Bearer realm=\"r\", error=\"invalid_token\"", &[TOKEN], None, false)]
+    #[case(401, "Bearer realm=\"r\", error=\"unclosed", &[TOKEN], None, false)]
+    // A bare scheme is the parameter entry's, and says the rest.
+    #[case(401, "Bearer", &[TOKEN], None, false)]
+    fn a_refused_token_is_told_why(
+        #[case] status: u16,
+        #[case] value: &str,
+        #[case] request: &[(&str, &str)],
+        #[case] uri: Option<&str>,
+        #[case] missing: bool,
+    ) {
+        let v = judge(status, "www-authenticate", value, request, uri);
+        assert_eq!(
+            ids(&v).contains(&"bearer_error_missing"),
+            missing,
+            "{status} {value} {request:?}: {v:?}"
+        );
+    }
+
+    /// A form-encoded body is announced by its `Content-Type` even on a line
+    /// `to_str` refuses, and is read as a token possibly presented.
+    #[test]
+    fn a_form_body_announced_with_obs_text_is_still_a_form_body() {
+        let v = judge(
+            401,
+            "www-authenticate",
+            "Bearer realm=\"r\", error=\"invalid_token\"",
+            &[(
+                "content-type",
+                "application/x-www-form-urlencoded; a=\u{a4}",
+            )],
+            None,
+        );
+        assert!(!ids(&v).contains(&"bearer_error_unsolicited"), "{v:?}");
     }
 
     /// `error_description` and `error_uri` are error information too, and the

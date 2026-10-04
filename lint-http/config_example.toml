@@ -1284,6 +1284,11 @@ severity = "error"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.bearer_error_missing]
+# A Bearer challenge refusing a presented token does not say why
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
+
 [violations.bearer_error_status_conflicting]
 # A Bearer error code is sent on a status its definition does not name
 # SHOULD obliges the sender, so this defaults to warn.

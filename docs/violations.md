@@ -69,6 +69,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [basic_credentials_separator_missing](violations/basic_credentials_separator_missing.md) — Basic credentials hold no ':' separator
 - [bearer_challenge_attribute_character_forbidden](violations/bearer_challenge_attribute_character_forbidden.md) — A Bearer challenge attribute holds a character outside the set its definition allows
 - [bearer_challenge_parameter_missing](violations/bearer_challenge_parameter_missing.md) — A Bearer challenge carries no auth-param
+- [bearer_error_missing](violations/bearer_error_missing.md) — A Bearer challenge refusing a presented token does not say why
 - [bearer_error_status_conflicting](violations/bearer_error_status_conflicting.md) — A Bearer error code is sent on a status its definition does not name
 - [bearer_error_unsolicited](violations/bearer_error_unsolicited.md) — A Bearer challenge reports an error to a request that presented no access token
 - [boundary_character_forbidden](violations/boundary_character_forbidden.md) — Boundary holds a character outside the delimiter set
