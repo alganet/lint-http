@@ -153,8 +153,10 @@ impl Rule for ContentEncodingRegistered {
                 // correct, and a walk that returned at the first named one.
                 let mut found = Vec::new();
                 for part in crate::helpers::list::list_members(val) {
-                    // Split off any parameters (e.g., gzip;q=0.8)
-                    let token = part.split(';').next().unwrap().trim();
+                    // Split off any parameters (e.g., gzip;q=0.8). `OWS` is all
+                    // the trim may take: `str::trim` also took %xA0 and %x85, so
+                    // a member that was one of them asked about a coding ''.
+                    let token = crate::helpers::headers::trim_ows(part.split(';').next().unwrap());
                     if token == "*" {
                         // A wildcard is a preference, so it means something only where
                         // preferences are expressed. In Content-Encoding there is
@@ -672,6 +674,36 @@ mod tests {
                 || v.message.contains("Unrecognized content-coding")
         );
         Ok(())
+    }
+
+    /// %xA0 and %x85 are `obs-text` as %xFF is, and the member holding one is
+    /// a token defect where it holds %xFF. Read as U+00A0 and U+0085, both were
+    /// taken by `str::trim`: alone they left a coding '' that no `allowed` list
+    /// names, and before a name they left the name.
+    #[rstest]
+    #[case::content_alone("content-encoding", b"\xa0")]
+    #[case::content_head("content-encoding", b"\x85gzip")]
+    #[case::accept_alone("accept-encoding", b"\xa0")]
+    #[case::accept_head("accept-encoding", b"\xa0gzip;q=1.0")]
+    fn an_obs_text_octet_str_trim_would_take_is_a_token_defect(
+        #[case] field: &str,
+        #[case] value: &[u8],
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        let headers = crate::test_helpers::make_headers_from_octet_pairs(&[(field, value)]);
+        if field == "accept-encoding" {
+            tx.request.headers = headers;
+        } else {
+            tx.response.as_mut().unwrap().headers = headers;
+        }
+        let found = crate::test_helpers::run_rule_all(
+            &ContentEncodingRegistered,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        );
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, ["token_character_forbidden"], "{field}: {value:?}");
     }
 
     /// This used to assert the opposite -- that a value outside visible
