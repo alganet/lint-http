@@ -8895,7 +8895,7 @@ sources:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 320
     - file: lint-http-rules/src/violations/expect.rs
-      line: 121
+      line: 123
   - label: expect_header_valid (3)
     section: § 10.1.1
     snippet: A client that receives a 417 (Expectation Failed) status code in response to a request containing a 100-continue expectation SHOULD repeat that request without a 100-continue expectation, since the 417 response merely indicates that the response chain does not support expectations (e.g., it passes through an HTTP/1.0 server).
@@ -8925,7 +8925,7 @@ sources:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 103
     - file: lint-http-rules/src/violations/expect.rs
-      line: 147
+      line: 149
   - label: expectation production
     section: § 10.1.1
     snippet: expectation = token [ "=" ( token / quoted-string ) parameters ]
@@ -8933,9 +8933,9 @@ sources:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 439
     - file: lint-http-rules/src/violations/expect.rs
-      line: 70
+      line: 72
     - file: lint-http-rules/src/violations/expect.rs
-      line: 92
+      line: 94
   - label: expect_header_valid (7)
     section: § 15.5.18
     snippet: The 417 (Expectation Failed) status code indicates that the expectation given in the request's Expect header field (Section 10.1.1) could not be met by at least one of the inbound servers.
@@ -8959,7 +8959,7 @@ sources:
     snippet: Parameters in media type, media range, and expectation can be empty via one or more trailing semicolons.
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 614
+      line: 636
   - label: extension_headers_registered
     section: § 16.3
     snippet: Most fields are designed with the expectation that a recipient can safely ignore (but forward downstream) any field not recognized
@@ -10675,7 +10675,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 532
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 647
+      line: 669
     - file: lint-http-rules/src/violations/parameter.rs
       line: 156
   - label: lint-http-rules/src/helpers/media_type.rs (3)
@@ -10703,7 +10703,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 465
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 569
+      line: 591
   - label: parameter-value grammar
     section: § 5.6.6
     snippet: parameter-value = ( token / quoted-string )
@@ -10713,7 +10713,7 @@ sources:
     - file: lint-http-rules/src/helpers/word.rs
       line: 26
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 570
+      line: 592
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 101
     - file: lint-http-rules/src/violations/parameter.rs
@@ -10731,7 +10731,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 242
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 567
+      line: 589
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
       line: 256
   - label: lint-http-rules/src/helpers/media_type.rs (6)
@@ -10805,7 +10805,7 @@ sources:
     - file: lint-http-rules/src/rules/content_disposition_parameter_valid.rs
       line: 337
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 568
+      line: 590
     - file: lint-http-rules/src/violations/parameter.rs
       line: 77
     - file: lint-http-rules/src/violations/parameter.rs

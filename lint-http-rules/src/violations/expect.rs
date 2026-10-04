@@ -54,13 +54,15 @@ pub const RFC_9110_10_1_1: SpecRef = SpecRef {
 defects! {
     /// A member holding octets the production does not admit: an octet after
     /// the expectation's name where only the `=` opening the optional group may
-    /// stand, or octets left over after the value ended and before any `;`.
+    /// stand, whitespace between that `=` and the value, or octets left over
+    /// after the value ended and before any `;`.
     ///
-    /// **One entry for two positions.** Both are the same failure — the member
-    /// does not derive from `expectation` — and neither is a defect of any part
+    /// **One entry for three positions.** All are the same failure — the member
+    /// does not derive from `expectation` — and none is a defect of any part
     /// the member is assembled from: the name is a well-formed `token` that
     /// ended, and the value is a well-formed `token` or `quoted-string` that
-    /// ended. What is wrong is what came next. The site's message says where.
+    /// ended or arrived one whitespace late. What is wrong is what sits between
+    /// them. The site's message says where.
     ///
     /// `error`, with the rest of the grammar entries a member can reach: the
     /// value derives from no `expectation`. A recipient that cannot read one

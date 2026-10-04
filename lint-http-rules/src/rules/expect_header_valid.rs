@@ -527,6 +527,28 @@ pub(crate) fn parse_expectation(member: &str) -> (Option<Expectation<'_>>, Vec<D
         // A `token` value runs to the first octet no `tchar` admits; whatever
         // follows has to be `parameters`.
         let end = token_run_end(rest);
+        // The value is there, one whitespace late: the production prints no
+        // `OWS` after the '=' any more than before it, so this is the member's
+        // assembly -- the entry the space before the '=' already draws -- and
+        // not a value that was never written.
+        let after_ws = rest.trim_start_matches([' ', '\t']);
+        if end == 0
+            && after_ws.len() < rest.len()
+            && (after_ws.starts_with('"') || token_run_end(after_ws) > 0)
+        {
+            return (
+                None,
+                vec![Defect::named(
+                    &EXPECT_MEMBER_MALFORMED,
+                    format!(
+                        "Expect member '{}' has whitespace between its '=' and the value; the \
+                         production writes the value directly after the '=', with no OWS on \
+                         either side of it",
+                        crate::helpers::shown::shown_in_finding(member)
+                    ),
+                )],
+            );
+        }
         if end == 0 {
             // The alternation's reason for having no entry of its own: an
             // *expectation's* value being empty is a per-field verdict, and
@@ -859,6 +881,21 @@ mod tests {
             DECLARED.iter().any(|d| d.id == id),
             "{id} is reported here and not declared, so its configuration is ignored",
         );
+    }
+
+    /// Whitespace beside the expectation's `=` is the member's assembly on
+    /// either side, and a value one space late is not a value missing: `foo=
+    /// bar` was told its '=' had nothing after it. Only a `=` followed by
+    /// nothing a value can start with is the empty value.
+    #[rstest]
+    #[case("foo= bar", "expect_member_malformed")]
+    #[case("foo=\t\"bar\"", "expect_member_malformed")]
+    #[case("foo =bar", "expect_member_malformed")]
+    #[case("foo=", "expect_value_empty")]
+    #[case("foo= ;a=b", "expect_value_empty")]
+    fn whitespace_beside_the_equals_is_not_an_empty_value(#[case] value: &str, #[case] id: &str) {
+        let found = judge_value(value).unwrap_or_else(|| panic!("a finding for {value:?}"));
+        assert_eq!(found.violation, id, "{value:?}: {}", found.message);
     }
 
     /// A member that is no `expectation` at all still answers once: the
