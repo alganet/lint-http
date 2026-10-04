@@ -10395,7 +10395,7 @@ sources:
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
       line: 125
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 522
+      line: 528
   - label: lint-http-rules/src/helpers/headers.rs (3)
     section: § 5.3
     snippet: Since it cannot be combined into a single field value, recipients ought to handle "Set-Cookie" as a special case while processing fields.
@@ -10599,7 +10599,7 @@ sources:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
       line: 457
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 534
+      line: 540
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
       line: 158
     - file: lint-http-rules/src/violations/quoted_string.rs
@@ -10891,7 +10891,7 @@ sources:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 123
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 535
+      line: 541
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 807
     - file: lint-http-rules/src/violations/quoted_string.rs
@@ -12901,7 +12901,7 @@ sources:
     - file: lint-http-rules/src/rules/te_header_valid.rs
       line: 86
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 598
+      line: 604
   - label: te_header_valid (3)
     section: § 5.6.3
     snippet: The BWS rule is used where the grammar allows optional whitespace only for historical reasons.  A sender MUST NOT generate BWS in messages.  A recipient MUST parse for such bad whitespace and remove it before interpreting the protocol element.
@@ -12995,7 +12995,7 @@ sources:
     snippet: 'TE                 = #t-codings t-codings          = "trailers" / ( transfer-coding [ weight ] ) transfer-coding    = token *( OWS ";" OWS transfer-parameter ) transfer-parameter = token BWS "=" BWS ( token / quoted-string )'
     cited_by:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 459
+      line: 464
   - label: upgrade
     section: § 15.2.2
     snippet: The server MUST generate an Upgrade header field in the response that indicates which protocol(s) will be in effect after this response.
@@ -14405,7 +14405,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 392
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 494
+      line: 500
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
       line: 200
     - file: lint-http-rules/src/violations/transfer_coding.rs
@@ -14823,7 +14823,7 @@ sources:
     - file: lint-http-rules/src/rules/te_header_valid.rs
       line: 118
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 597
+      line: 603
   - label: te_header_valid (4)
     section: § 7.4
     snippet: Since the TE header field only applies to the immediate connection, a sender of TE MUST also send a "TE" connection option within the Connection header field (Section 7.6.1 of [HTTP]) in order to prevent the TE header field from being forwarded by intermediaries that do not support its semantics.
@@ -14837,7 +14837,7 @@ sources:
     - file: lint-http-rules/src/rules/te_header_valid.rs
       line: 351
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 460
+      line: 465
   - label: transfer_coding
     section: § 7.2
     snippet: The compression codings do not define any parameters.
@@ -14855,13 +14855,13 @@ sources:
     snippet: A server that receives a request message with a transfer coding it does not understand SHOULD respond with 501 (Not Implemented).
     cited_by:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 482
+      line: 488
   - label: transfer_coding_registered (2)
     section: § 6.1
     snippet: 'Transfer-Encoding = #transfer-coding'
     cited_by:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 563
+      line: 569
     - file: lint-http/src/proxy/exchange.rs
       line: 514
   - label: transfer_coding_registered (3)
@@ -14869,13 +14869,13 @@ sources:
     snippet: The chunked coding does not define any parameters.
     cited_by:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 433
+      line: 435
   - label: transfer_coding_registered (4)
     section: § 7.1
     snippet: Their presence SHOULD be treated as an error.
     cited_by:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 434
+      line: 436
   - label: transfer_coding_registered (5)
     section: § 7.3
     snippet: The "HTTP Transfer Coding Registry" defines the namespace for transfer coding names.
@@ -14934,7 +14934,7 @@ sources:
     - file: lint-http-rules/src/rules/compression_and_transfer_encoding_consistent.rs
       line: 166
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 553
+      line: 559
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
       line: 213
   - label: field
@@ -15194,7 +15194,7 @@ sources:
     - file: lint-http-rules/src/rules/te_header_valid.rs
       line: 255
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 554
+      line: 560
     - file: lint-http-rules/src/violations/te.rs
       line: 96
 - label: RFC 9114
@@ -15241,7 +15241,7 @@ sources:
     - file: lint-http-rules/src/rules/te_header_valid.rs
       line: 99
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 555
+      line: 561
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
       line: 214
   - label: extension_headers_registered
