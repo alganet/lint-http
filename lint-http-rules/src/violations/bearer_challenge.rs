@@ -127,6 +127,28 @@ defects! {
         strength: Strength::Should,
     }
 
+    /// A `401` whose `Bearer` challenge carries no `error` attribute,
+    /// answering a request that sent a bearer token.
+    ///
+    /// **The other half of [`BEARER_ERROR_UNSOLICITED`]**: § 3.1 says when a
+    /// challenge must not explain itself, and § 3 says when it should. A
+    /// client whose token was refused is owed the reason, because the reason
+    /// decides its next request: `invalid_token` means a new token may
+    /// succeed, and a challenge carrying only a realm leaves it to guess
+    /// whether the token expired or was never accepted. A `403` is no failed
+    /// authentication, and a challenge with no auth-param at all is
+    /// [`BEARER_CHALLENGE_PARAMETER_MISSING`]'s.
+    ///
+    // cite(RFC 6750 § 3): "If the protected resource request included an access token and failed authentication, the resource server SHOULD include the "error" attribute to provide the client with the reason why the access request was declined."
+    BEARER_ERROR_MISSING = {
+        id: "bearer_error_missing",
+        title: "A Bearer challenge refusing a presented token does not say why",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_6750_3],
+        strength: Strength::Should,
+    }
+
     /// An `error`, `error_description` or `error_uri` in a `Bearer` challenge
     /// answering a request that presented no access token.
     ///
