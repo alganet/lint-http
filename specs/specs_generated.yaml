@@ -732,14 +732,6 @@ sources:
     cited_by:
     - file: lint-http-rules/src/violations/content_security_policy.rs
       line: 153
-  - label: base64-value grammar
-    section: § 2.3.1
-    snippet: base64-value  = 1*( ALPHA / DIGIT / "+" / "/" / "-" / "_" )*2( "=" )
-    cited_by:
-    - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 281
-    - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 301
   - label: hash-source grammar
     section: § 2.3.1
     snippet: hash-source    = "'" hash-algorithm "-" base64-value "'"
@@ -939,13 +931,13 @@ sources:
     snippet: For each token returned by extracting header list values given Content-Security-Policy and response’s header list
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 495
+      line: 523
   - label: content_security_policy_valid (2)
     section: § 2.3
     snippet: Directive values may contain whitespace and VCHAR characters, ; excluding ";" and ",".
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 496
+      line: 524
   - label: content_security_policy_valid (3)
     section: § 2.3
     snippet: directive-name = 1*( ALPHA / DIGIT / "-" )
@@ -960,12 +952,22 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
       line: 72
+  - label: base64-value grammar
+    section: § 2.3.1
+    snippet: base64-value  = 1*( ALPHA / DIGIT / "+" / "/" / "-" / "_" )*2( "=" )
+    cited_by:
+    - file: lint-http-rules/src/rules/content_security_policy_valid.rs
+      line: 296
+    - file: lint-http-rules/src/violations/content_security_policy.rs
+      line: 281
+    - file: lint-http-rules/src/violations/content_security_policy.rs
+      line: 301
   - label: content_security_policy_valid (5)
     section: § 2.3.1
     snippet: host-part   = "*" / [ "*." ] 1*host-char *( "." 1*host-char ) [ "." ]
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 293
+      line: 321
     - file: lint-http-rules/src/violations/content_security_policy.rs
       line: 236
   - label: content_security_policy_valid (6)
@@ -973,31 +975,31 @@ sources:
     snippet: host-source = [ scheme-part "://" ] host-part [ ":" port-part ] [ path-part ]
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 292
+      line: 320
   - label: content_security_policy_valid (7)
     section: § 2.3.1
     snippet: path-part   = path-absolute (but not including ";" or ",")
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 295
+      line: 323
   - label: content_security_policy_valid (8)
     section: § 2.3.1
     snippet: port-part   = 1*DIGIT / "*"
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 294
+      line: 322
   - label: content_security_policy_valid (9)
     section: § 2.3.1
     snippet: scheme-source = scheme-part ":"
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 291
+      line: 319
   - label: content_security_policy_valid (10)
     section: § 3.2
     snippet: Content-Security-Policy-Report-Only = 1#serialized-policy
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 462
+      line: 490
   - label: lint-http-rules/src/helpers/framing.rs
     section: § 2.2
     snippet: a comma-delimited series of serialized CSPs
@@ -1007,7 +1009,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_report_to_named.rs
       line: 136
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 494
+      line: 522
   - label: lint-http-rules/src/helpers/framing.rs (2)
     section: § 2.2.1
     snippet: directive set contains a directive whose name is directive name
@@ -2657,7 +2659,7 @@ sources:
     snippet: path-absolute = "/" [ segment-nz *( "/" segment ) ]
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 328
+      line: 356
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
       line: 307
   - label: lint-http-rules/src/helpers/authority.rs
@@ -3021,7 +3023,7 @@ sources:
     - file: lint-http-rules/src/helpers/scheme.rs
       line: 108
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 297
+      line: 325
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1658
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
@@ -3039,7 +3041,7 @@ sources:
     - file: lint-http-rules/src/helpers/scheme.rs
       line: 42
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 329
+      line: 357
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
       line: 216
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
@@ -9817,7 +9819,7 @@ sources:
     - file: lint-http-rules/src/rules/content_encoding_registered.rs
       line: 228
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 507
+      line: 535
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 421
     - file: lint-http-rules/src/rules/language_tag_syntax.rs

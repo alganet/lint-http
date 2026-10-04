@@ -216,16 +216,22 @@ impl ContentSecurityPolicyValid {
                         format!("Empty nonce value in {shown} directive '{}'", directive),
                     ));
                 }
-                // Unicode whitespace rather than ASCII, and the difference is
-                // the whole reachable set: a source list is cut apart on
-                // `required-ascii-whitespace`, so an ordinary space never
-                // arrives inside a source expression and %xA0 does.
-                if nonce.chars().any(char::is_whitespace) {
+                // The alphabet, not a whitespace test. This asked
+                // `char::is_whitespace`, which over a value read one `char` per
+                // octet is true of %xA0 and %x85 and of no other octet a source
+                // can hold, so `'nonce-ab<%xA0>c'` was called a value with
+                // whitespace in it and `'nonce-ab<%xA4>c'` and `'nonce-ab!c'`,
+                // as far outside `base64-value`, drew nothing.
+                if let Some(stray) = base64_value_stray(nonce) {
                     return Some(ctx.report_with(
                         &CONTENT_SECURITY_POLICY_BASE64_VALUE_MALFORMED,
                         format!(
-                            "Invalid nonce value containing whitespace in {shown} directive '{}'",
-                            directive
+                            "Invalid nonce value '{}' in {shown} directive '{}': {} is not \
+                             base64-value, which is letters, digits, '+', '/', '-' and '_' \
+                             and at most two '=' at its end",
+                            crate::helpers::shown::shown_in_finding(nonce),
+                            directive,
+                            stray
                         ),
                     ));
                 }
@@ -278,6 +284,28 @@ impl ContentSecurityPolicyValid {
                  expression: a {kind} source is written inside single quotes ('{prefix}...')"
             ),
         ))
+    }
+}
+
+/// What stops `value` deriving from `base64-value`, described, or `None`.
+///
+/// The padding is read apart from the alphabet because the production does:
+/// `=` is no member of the repeated set, so one before the end is a character
+/// the value may not hold there, and a third at the end is one more than
+/// `*2( "=" )` admits.
+// cite(CSP3 § 2.3.1, label: base64-value grammar): "base64-value  = 1*( ALPHA / DIGIT / "+" / "/" / "-" / "_" )*2( "=" )"
+fn base64_value_stray(value: &str) -> Option<String> {
+    let body = value.trim_end_matches('=');
+    if let Some(c) = body
+        .chars()
+        .find(|c| !(c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '-' | '_')))
+    {
+        return Some(crate::helpers::shown::describe_char(c));
+    }
+    match value.len() - body.len() {
+        _ if body.is_empty() => Some("a value of padding alone".into()),
+        0..=2 => None,
+        n => Some(format!("{n} '=' at its end")),
     }
 }
 
@@ -1060,6 +1088,44 @@ mod tests {
         )
         .expect("a finding");
         assert_eq!(v.violation, id, "{policy:?}");
+    }
+
+    /// A nonce is read against `base64-value`, so every octet outside the
+    /// alphabet is refused alike and named. `char::is_whitespace` stood here
+    /// and answered for %xA0 and %x85 only, calling them whitespace.
+    #[rstest]
+    #[case::nbsp(b"script-src 'nonce-ab\xa0c'", Some("0xA0"))]
+    #[case::nel(b"script-src 'nonce-ab\x85c'", Some("0x85"))]
+    #[case::currency(b"script-src 'nonce-ab\xa4c'", Some("0xA4"))]
+    #[case::ascii(b"script-src 'nonce-ab!c'", Some("'!'"))]
+    #[case::inner_padding(b"script-src 'nonce-ab=c'", Some("'='"))]
+    #[case::three_pads(b"script-src 'nonce-abc==='", Some("3 '='"))]
+    #[case::padding_alone(b"script-src 'nonce-=='", Some("padding alone"))]
+    #[case::conforming(b"script-src 'nonce-YWJj+/-_=='", None)]
+    fn a_nonce_is_read_against_base64_value(#[case] policy: &[u8], #[case] named: Option<&str>) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().unwrap().headers = crate::test_helpers::make_headers_from_octet_pairs(
+            &[("content-security-policy", policy)],
+        );
+        let found = crate::test_helpers::run_rule_all(
+            &ContentSecurityPolicyValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        );
+        match named {
+            Some(named) => {
+                let [v] = found.as_slice() else {
+                    panic!("{policy:?} -> {found:?}")
+                };
+                assert_eq!(
+                    v.violation,
+                    "content_security_policy_base64_value_malformed"
+                );
+                assert!(v.message.contains(named), "{}", v.message);
+            }
+            None => assert!(found.is_empty(), "{policy:?} -> {found:?}"),
+        }
     }
 
     /// A field naming no policy is asked of the field, not of a line: an empty
