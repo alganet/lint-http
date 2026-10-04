@@ -295,6 +295,13 @@ mod tests {
         "Mon, 06 Nov 1994 08:49:37 GMT",
         Some("http_date_day_name_conflicting")
     )]
+    // The same fault in either obsolete spelling, which derives from its
+    // production as surely and was called neither a date nor a delay.
+    #[case(
+        "Monday, 06-Nov-94 08:49:37 GMT",
+        Some("http_date_day_name_conflicting")
+    )]
+    #[case("Mon Nov  6 08:49:37 1994", Some("http_date_day_name_conflicting"))]
     #[case("tomorrow", Some("retry_after_malformed"))]
     #[case("", Some("retry_after_malformed"))]
     #[case("Wed, 21 Oct 2015 07:28:00 GMT", None)]

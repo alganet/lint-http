@@ -3344,13 +3344,13 @@ sources:
     snippet: The year is any numeric year 1900 or later.
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 125
+      line: 152
   - label: lint-http-core/src/http_date.rs (2)
     section: § 3.3
     snippet: the time-of-day MUST be in the range 00:00:00 through 23:59:60
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 126
+      line: 153
   - label: lint-http-rules/src/helpers/mailbox.rs
     section: § 3.2.1
     snippet: quoted-pair = ("\" (VCHAR / WSP)) / obs-qp
@@ -9193,7 +9193,7 @@ sources:
     snippet: OWS            = *( SP / HTAB )
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 350
+      line: 373
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1278
     - file: lint-http-rules/src/helpers/headers.rs
@@ -9259,7 +9259,7 @@ sources:
     snippet: 00:00:00 - 23:59:60 (leap second)
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 124
+      line: 151
   - label: lint-http-core/src/http_date.rs (2)
     section: § 5.6.7
     snippet: A recipient that parses a timestamp value in an HTTP field MUST accept all three HTTP-date formats.
@@ -9267,13 +9267,13 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 30
     - file: lint-http-core/src/http_date.rs
-      line: 226
+      line: 256
   - label: lint-http-core/src/http_date.rs (3)
     section: § 5.6.7
     snippet: A sender MUST NOT generate additional whitespace in an HTTP-date beyond that specifically included as SP in the grammar
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 272
+      line: 302
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 775
     - file: lint-http-rules/src/violations/http_date.rs
@@ -9295,19 +9295,19 @@ sources:
     snippet: IMF-fixdate  = day-name "," SP date1 SP time-of-day SP GMT
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 150
+      line: 180
     - file: lint-http-core/src/http_date.rs
-      line: 271
+      line: 301
   - label: lint-http-core/src/http_date.rs (6)
     section: § 5.6.7
     snippet: The semantics of day-name, day, month, year, and time-of-day are the same as those defined for the Internet Message Format constructs with the corresponding name ([RFC5322], Section 3.3).
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 123
+      line: 150
     - file: lint-http-core/src/http_date.rs
-      line: 427
+      line: 463
     - file: lint-http-core/src/http_date.rs
-      line: 501
+      line: 537
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 793
     - file: lint-http-rules/src/violations/http_date.rs
@@ -9317,7 +9317,7 @@ sources:
     snippet: When a sender generates a field that contains one or more timestamps defined as HTTP-date, the sender MUST generate those timestamps in the IMF-fixdate format.
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 488
+      line: 524
     - file: lint-http-rules/src/rules/conditional_date_syntax.rs
       line: 194
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
@@ -9337,7 +9337,7 @@ sources:
     snippet: obs-date = rfc850-date / asctime-date
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 489
+      line: 525
   - label: lint-http-core/src/http_transaction.rs
     section: § 15
     snippet: 'A single request can have multiple associated responses: zero or more "interim" (non-final) responses with status codes in the "informational" (1xx) range, followed by exactly one "final" response with a status code in one of the other ranges.'
