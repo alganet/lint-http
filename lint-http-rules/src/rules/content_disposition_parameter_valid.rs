@@ -194,11 +194,17 @@ impl Rule for ContentDispositionParameterValid {
                                val: &str,
                                party: crate::lint::Party|
              -> Vec<Violation> {
-                let s = val.trim();
+                // `OWS` and only `OWS`, at every trim below: the line is read as
+                // written, and `str::trim` also took %xA0 and %x85, which are
+                // `obs-text` and not whitespace of any kind.
+                let s = crate::helpers::headers::trim_ows(val);
 
                 let mut parts = s.splitn(2, ';');
                 let _dispo = parts.next().unwrap_or("");
-                let params_part = parts.next().map(|p| p.trim()).unwrap_or("");
+                let params_part = parts
+                    .next()
+                    .map(crate::helpers::headers::trim_ows)
+                    .unwrap_or("");
 
                 if params_part.is_empty() {
                     return Vec::new();
@@ -219,7 +225,7 @@ impl Rule for ContentDispositionParameterValid {
                 let mut seen: HashSet<String> = HashSet::new();
 
                 for p_raw in crate::helpers::list::split_semicolons_respecting_quotes(params_part) {
-                    let p = p_raw.trim();
+                    let p = crate::helpers::headers::trim_ows(p_raw);
                     if p.is_empty() {
                         continue;
                     }
@@ -469,7 +475,7 @@ fn parameter_defect(
         // allow token or quoted-string with digits only
         let raw_val = if val.starts_with('"') {
             match crate::helpers::quoted_string::unescape_quoted_string(val) {
-                Ok(u) => u.trim().to_string(),
+                Ok(u) => crate::helpers::headers::trim_ows(&u).to_string(),
                 Err(defect) => {
                     return Some((
                         quoted_string_defect(defect),
@@ -839,6 +845,33 @@ mod tests {
     )]
     #[case(
         b"attachment; filename=\"caf\xe9.txt\"; size=big",
+        Some("content_disposition_size_invalid"),
+        None
+    )]
+    // %xA0 and %x85 are judged where %xE9 is. Read as U+00A0 and U+0085, both
+    // were taken by `str::trim`, and what was left beside them conformed.
+    #[case(
+        b"attachment;\xa0 filename=\"a.txt\"",
+        Some("token_character_forbidden"),
+        Some("0xA0")
+    )]
+    #[case(
+        b"attachment; filename=\"a.txt\"\xa0",
+        Some("quoted_string_delimiter_missing"),
+        None
+    )]
+    #[case(
+        b"attachment; filename*=UTF-8''a.txt\x85",
+        Some("ext_value_malformed"),
+        Some("0x85")
+    )]
+    #[case(
+        b"inline; filename=\"a.pdf\"; size=10\xa0",
+        Some("content_disposition_size_invalid"),
+        None
+    )]
+    #[case(
+        b"inline; size=\"10\xa0\"",
         Some("content_disposition_size_invalid"),
         None
     )]
