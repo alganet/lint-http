@@ -7,13 +7,14 @@ use crate::rules::{Rule, RuleMeta};
 use crate::violations::field::{RFC_9113_8_2_2, RFC_9114_4_2};
 use crate::violations::list::{LIST_MEMBER_EMPTY, RFC_9110_5_6_1_1};
 use crate::violations::quoted_string::{QUOTED_STRING_DELIMITER_MISSING, RFC_9110_5_6_4};
-use crate::violations::te::{RFC_9112_7_4, TE_CHUNKED_FORBIDDEN};
+use crate::violations::te::{RFC_9110_A, RFC_9112_7_4, TE_CHUNKED_FORBIDDEN};
 use crate::violations::token::{
     token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN, TOKEN_EMPTY,
     TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
 };
 use crate::violations::transfer_coding::{
-    RFC_9112_7, RFC_9112_7_2, TRANSFER_CODING_PARAMETER_FORBIDDEN, TRANSFER_CODING_UNREGISTERED,
+    RFC_9112_7, RFC_9112_7_2, TRANSFER_CODING_PARAMETER_FORBIDDEN,
+    TRANSFER_CODING_PARAMETER_MISSING, TRANSFER_CODING_UNREGISTERED,
 };
 use crate::violations::ViolationDef;
 
@@ -44,7 +45,9 @@ pub struct TransferCodingRegistered;
 ///
 /// What stays is the registry reading this rule is named for, `chunked` in a
 /// `TE`, and the coding's parameters — which are `token BWS "=" BWS ( token /
-/// quoted-string )` and belong to a later commit.
+/// quoted-string )`. Of those, a `Transfer-Encoding` member's `;` with no
+/// parameter after it is read here; `TE`'s whole member syntax is
+/// `te_header_valid`'s.
 static DECLARED: &[&ViolationDef] = &[
     &LIST_MEMBER_EMPTY,
     &TOKEN_EMPTY,
@@ -53,6 +56,7 @@ static DECLARED: &[&ViolationDef] = &[
     &QUOTED_STRING_DELIMITER_MISSING,
     &TE_CHUNKED_FORBIDDEN,
     &TRANSFER_CODING_PARAMETER_FORBIDDEN,
+    &TRANSFER_CODING_PARAMETER_MISSING,
     &TRANSFER_CODING_UNREGISTERED,
 ];
 
@@ -143,6 +147,7 @@ allowed = ["chunked", "compress", "gzip", "deflate"]
             RFC_9112_7_2,
             RFC_9112_7_4,
             RFC_9110_10_1_4,
+            RFC_9110_A,
             RFC_9110_5_6_4,
             IANA_HTTP_PARAMETERS,
             RFC_9110_5_6_2,
@@ -389,6 +394,29 @@ impl Rule for TransferCodingRegistered {
                     {
                         found.push(ctx.by(party).report(&TE_CHUNKED_FORBIDDEN));
                         continue;
+                    }
+                    // The repetition prints the `;` and a `transfer-parameter`
+                    // together, so a `;` with nothing after it -- trailing, or one
+                    // of two in a row -- generates no `transfer-coding`. Asked of
+                    // `Transfer-Encoding` alone: `TE`'s member syntax is
+                    // `te_header_valid`'s, which reports the same `;` there. The
+                    // name is still looked up below, since an unrecognized coding
+                    // is a second thing wrong with the member.
+                    // cite(RFC 9110 § A, label: transfer-coding): "transfer-coding = token *( OWS ";" OWS transfer-parameter )"
+                    if !hdr_name.eq_ignore_ascii_case("TE")
+                        && crate::helpers::list::split_semicolons_respecting_quotes(part)
+                            .iter()
+                            .skip(1)
+                            .any(|param| param.trim().is_empty())
+                    {
+                        found.push(ctx.by(party).report_with(
+                            &TRANSFER_CODING_PARAMETER_MISSING,
+                            format!(
+                                "Transfer-Encoding member '{}' holds a ';' with no parameter \
+                                 after it",
+                                crate::helpers::shown::shown_in_finding(part.trim())
+                            ),
+                        ));
                     }
                     // § 7.2 defines exactly these five names by reference to the
                     // content codings of the same name, and then says outright what
@@ -1011,6 +1039,39 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A `;` with no `transfer-parameter` after it, in the field that carries
+    /// the coding. `TE: gzip;` drew `transfer_coding_parameter_missing` from
+    /// `te_header_valid` and `Transfer-Encoding: chunked;` drew nothing. `TE`
+    /// is not read for it here, which is the other rule's half.
+    #[rstest]
+    #[case("chunked;", 1)]
+    #[case("gzip;;x=1, chunked", 1)]
+    #[case("gzip ; , chunked", 1)]
+    #[case("chunked", 0)]
+    #[case("gzip, chunked", 0)]
+    fn a_semicolon_with_no_parameter_after_it_is_reported(
+        #[case] value: &str,
+        #[case] expected: usize,
+    ) {
+        let rule = TransferCodingRegistered;
+        let cfg = make_cfg();
+        let history = crate::transaction_history::TransactionHistory::empty();
+        let missing = |field: &str, value: &str| {
+            let mut tx = crate::test_helpers::make_test_transaction();
+            tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[(field, value)]);
+            crate::test_helpers::run_rule_all(&rule, &tx, &history, &cfg)
+                .iter()
+                .filter(|v| v.violation == "transfer_coding_parameter_missing")
+                .count()
+        };
+        assert_eq!(missing("transfer-encoding", value), expected, "{value:?}");
+        assert_eq!(
+            missing("te", "gzip;"),
+            0,
+            "TE's member syntax is te_header_valid's"
+        );
     }
 
     /// The codings that define no parameters -- § 7.2's five compression

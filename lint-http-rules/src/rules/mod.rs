@@ -3996,10 +3996,18 @@ enabled = "true"
     /// A fourth entry over that seam is not a fourth seam, and the credentials
     /// side is deliberately not a third declarer: the sentence's scope term is
     /// the challenge, and § 11.4 has no analogue of it.
+    ///
+    /// **123 again, and it is `transfer-coding` read in the second field that
+    /// carries it.** `transfer_coding_parameter_missing` had one declarer,
+    /// `te_header_valid`, so `TE: gzip;` drew it and `Transfer-Encoding:
+    /// chunked;` drew nothing, though the entry's own doc names both fields.
+    /// `transfer_coding_registered` reads `Transfer-Encoding` and now declares
+    /// it, asking it of that field alone; the two cannot reach one value
+    /// between them, which is the seam `Alt-Used` made at 120.
     #[test]
     fn no_violation_is_emitted_by_two_rules() {
         /// Read from what the assertion prints, never incremented.
-        const CEILING: usize = 122;
+        const CEILING: usize = 123;
 
         let mut declarers: std::collections::BTreeMap<&str, Vec<&str>> =
             std::collections::BTreeMap::new();
