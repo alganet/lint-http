@@ -161,6 +161,12 @@ defects! {
     /// `_empty` and not `_malformed` for that reason: the name derives, and the
     /// slot the `+` opened was left with nothing in it.
     ///
+    /// **Not of a registered name.** RFC 4352 registered `audio/amr-wb+`, the
+    /// AMR-WB+ codec's type, seven years before RFC 6838 gave a trailing plus
+    /// this meaning, and it is the only registered subtype ending in one. Its
+    /// sender has no other name to write, so a pair the Media Types registry
+    /// lists is read as the name it was registered as.
+    ///
     // cite(RFC 6838 § 4.2): "restricted-name-chars =/ "+" ; Characters after last plus always ; specify a structured syntax suffix"
     MEDIA_TYPE_SUFFIX_EMPTY = {
         id: "media_type_suffix_empty",
