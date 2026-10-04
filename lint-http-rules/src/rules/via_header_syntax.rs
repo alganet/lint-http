@@ -481,14 +481,6 @@ fn member_as_written(v: &[u8], start: usize) -> String {
     crate::helpers::shown::shown_in_finding(String::from_utf8_lossy(&v[start..end]).trim())
 }
 
-/// Validate one list member, returning the offset just past it and whether the
-/// optional comment was there.
-///
-/// The three parts are consumed in the order the production writes them, so the
-/// octet that stops each one is reported against the part it interrupted rather
-/// than against the member as a whole -- including the caller's report of what
-/// follows the member, which is why it is told whether a comment was taken.
-// cite(RFC 9110 § 7.6.3): "Via = #( received-protocol RWS received-by [ RWS comment ] )"
 /// The sentence for a member that is one bare token where the production
 /// writes two.
 ///
@@ -521,6 +513,42 @@ fn one_token_member(v: &[u8], start: usize, n: usize, protocol_is_certain: bool)
     )
 }
 
+/// The sentence for a member that is one token and a comment, where the
+/// production writes two tokens before the comment. The same two readings as
+/// [`one_token_member`], for the same reason: `Via: varnish (Varnish/6.0)` has
+/// dropped its `1.1`, and `Via: 1.1 (squid)` its recipient.
+fn token_and_comment_member(
+    v: &[u8],
+    start: usize,
+    token_end: usize,
+    n: usize,
+    protocol_is_certain: bool,
+) -> String {
+    let written = member_as_written(v, start);
+    let token =
+        crate::helpers::shown::shown_in_finding(&String::from_utf8_lossy(&v[start..token_end]));
+    if protocol_is_certain {
+        return format!(
+            "member {n} '{written}' has a received-protocol and a comment, and no received-by \
+             between them"
+        );
+    }
+    format!(
+        "member {n} '{written}' is the token '{token}' and a comment, where \
+         `received-protocol RWS received-by` writes two tokens before the comment, and a bare \
+         token spells either of them: so either the received-by after it is missing, or \
+         '{token}' is the received-by and the received-protocol before it is"
+    )
+}
+
+/// Validate one list member, returning the offset just past it and whether the
+/// optional comment was there.
+///
+/// The three parts are consumed in the order the production writes them, so the
+/// octet that stops each one is reported against the part it interrupted rather
+/// than against the member as a whole -- including the caller's report of what
+/// follows the member, which is why it is told whether a comment was taken.
+// cite(RFC 9110 § 7.6.3): "Via = #( received-protocol RWS received-by [ RWS comment ] )"
 fn validate_member(v: &[u8], start: usize, n: usize) -> Result<(usize, bool), Defect> {
     // A `received-protocol` is a `protocol-version` that a `protocol-name` and a
     // slash may precede, so the first token is the version until a slash proves
@@ -584,6 +612,7 @@ fn validate_member(v: &[u8], start: usize, n: usize) -> Result<(usize, bool), De
         }
         _ => {}
     }
+    let protocol_end = i;
     i = skip_ws(v, i);
 
     // `received-by = pseudonym [ ":" port ]`, and the pseudonym is a bare token:
@@ -636,6 +665,16 @@ fn validate_member(v: &[u8], start: usize, n: usize) -> Result<(usize, bool), De
             // The brackets are § B.2's statement rather than the token's: the
             // production used to admit a `uri-host` and does not, so what is
             // wrong is which production the sender wrote, not which octet.
+            // A comment straight after the first token. The comment's own
+            // delimiter says what it is, so this is not a token that came out
+            // empty: the member is one token and a comment, and one of the two
+            // required tokens is absent -- which one, the slash says or nothing
+            // does, as for a member that is one bare token.
+            // cite(RFC 9110 § 7.6.3): "Via = #( received-protocol RWS received-by [ RWS comment ] )"
+            Some(&b'(') => Defect::named(
+                &VIA_RECEIVED_BY_MISSING,
+                token_and_comment_member(v, start, protocol_end, n, protocol_is_certain),
+            ),
             Some(&b'[') => Defect::named(
                 &VIA_RECEIVED_BY_OBSOLETE,
                 format!(
@@ -947,9 +986,33 @@ mod tests {
     #[case("1.1", "via_received_by_missing")]
     #[case("1.1 fred (a) (b)", "via_comment_duplicated")]
     #[case("1.1 exa mple", "via_member_malformed")]
+    // A comment where the received-by belongs is the member's missing part,
+    // not an empty token: the parenthesis says what follows it.
+    #[case("1.1 (squid)", "via_received_by_missing")]
+    #[case("HTTP/1.1 (squid), 1.0 fred", "via_received_by_missing")]
+    #[case("varnish (Varnish/6.0)", "via_received_by_missing")]
     fn a_via_member_borrows_every_production_it_is_made_of(#[case] value: &str, #[case] id: &str) {
         let defect = one_judged(&headers(&[("via", value)]), "Request").expect("a finding");
         assert_eq!(defect.def.id, id, "{value}");
+    }
+
+    /// A token and a comment carry the ambiguity a bare token does, and the
+    /// sentence names the half only where the slash has proved the protocol.
+    #[rstest]
+    #[case(
+        "HTTP/1.1 (squid)",
+        "has a received-protocol and a comment, and no received-by between them"
+    )]
+    #[case(
+        "varnish (Varnish/6.0)",
+        "is the token 'varnish' and a comment, where `received-protocol RWS received-by` writes two"
+    )]
+    fn a_comment_after_one_token_names_the_half_only_when_it_is_known(
+        #[case] value: &str,
+        #[case] said: &str,
+    ) {
+        let defect = one_judged(&headers(&[("via", value)]), "Request").expect("a finding");
+        assert!(defect.message.contains(said), "{value}: {}", defect.message);
     }
 
     /// The four sites that ask whether a member has a recipient after its
