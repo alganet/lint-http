@@ -136,6 +136,13 @@ defects! {
     /// different algorithms, with **no document saying which a recipient
     /// validates**. Where they disagree, nothing resolves it.
     ///
+    /// **Only where the content is the representation.** On a `206` the
+    /// content is the enclosed ranges and on a `HEAD` or `304` answer there is
+    /// none, so `Content-Digest` digests those octets while a range server's
+    /// `Content-MD5` is the whole representation's: two digests of different
+    /// octets, which this entry's title is untrue of, and whose repair is
+    /// `Repr-Digest`, which [`CONTENT_MD5_OBSOLETE`] names there.
+    ///
     /// **Uncited, because no sentence states it.** RFC 9530 never mentions
     /// `Content-MD5` and so cannot rank the two; RFC 7231 removed the field
     /// years before `Content-Digest` existed and says nothing about carrying

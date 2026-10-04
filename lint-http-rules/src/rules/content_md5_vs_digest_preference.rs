@@ -50,7 +50,7 @@ impl RuleMeta for ContentMd5VsDigestPreference {
     }
 
     fn description(&self) -> &'static str {
-        "This rule flags messages (requests or responses) that carry both `Content-Digest` (the RFC 9530 structured field) and the legacy `Content-MD5` header.\n\nCarrying both is a hazard in its own right: they are independent integrity values over the same content, computed by different algorithms, and no specification says which one a recipient validates — so a mismatch between them has no defined resolution.\n\n`Content-MD5` should simply be dropped. It is not merely discouraged but absent from HTTP: RFC 7231 removed it, for being inconsistently implemented with respect to partial responses. (RFC 9530, which defines `Content-Digest`, does not mention `Content-MD5` at all and so is not the document that retired it.)\n\nA message's two field sections are read together. RFC 9530 §2 lets `Content-Digest` be sent in a trailer section, where a digest computed while the content streams arrives, and a pair split across the two sections is the same two integrity values."
+        "This rule flags messages (requests or responses) that carry both `Content-Digest` (the RFC 9530 structured field) and the legacy `Content-MD5` header.\n\nCarrying both is a hazard in its own right: they are independent integrity values over the same content, computed by different algorithms, and no specification says which one a recipient validates — so a mismatch between them has no defined resolution. A response whose content is not the representation — a `206`, or one with no content such as the answer to `HEAD` — is not read: there `Content-Digest` digests the enclosed ranges or nothing, a range server's `Content-MD5` is the whole representation's, and the two are digests of different octets. `digest_header_syntax` still reports the `Content-MD5`, naming `Repr-Digest` for such a value.\n\n`Content-MD5` should simply be dropped. It is not merely discouraged but absent from HTTP: RFC 7231 removed it, for being inconsistently implemented with respect to partial responses. (RFC 9530, which defines `Content-Digest`, does not mention `Content-MD5` at all and so is not the document that retired it.)\n\nA message's two field sections are read together. RFC 9530 §2 lets `Content-Digest` be sent in a trailer section, where a digest computed while the content streams arrives, and a pair split across the two sections is the same two integrity values."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -152,8 +152,26 @@ impl Rule for ContentMd5VsDigestPreference {
                 crate::lint::Party::Client,
             ));
 
-            // Check response
-            if let Some(resp) = &tx.response {
+            // Check response -- where its content is the representation. On a
+            // `206` the content is the enclosed ranges, and with no content
+            // (`HEAD`, `304`) `Content-Digest` digests nothing, while a range
+            // server's `Content-MD5` there is the whole representation's: two
+            // digests of different octets, not two values over one content, and
+            // "send only Content-Digest" would discard the one that was the
+            // representation's. `content_md5_obsolete` still reports the field,
+            // and names `Repr-Digest` for that value.
+            // cite(RFC 9530 § 3): "The Repr-Digest HTTP field can be used in requests and responses to communicate digests that are calculated using a hashing algorithm applied to the entire selected representation data"
+            let content_is_the_representation = |resp: &crate::http_transaction::ResponseInfo| {
+                use crate::helpers::response_content::{response_content, ResponseContent};
+                resp.status != 206
+                    && response_content(&tx.request.method, resp.status, &resp.headers)
+                        != ResponseContent::Absent
+            };
+            if let Some(resp) = tx
+                .response
+                .as_ref()
+                .filter(|r| content_is_the_representation(r))
+            {
                 out.extend(check_map(
                     "response",
                     &resp.headers,
@@ -267,6 +285,45 @@ mod tests {
             &cfg,
         );
         assert!(v.is_some());
+    }
+
+    /// The pair is two values over one content only where the content is the
+    /// representation. A `206` encloses ranges and a `HEAD` or `304` answer
+    /// none, while a range server's `Content-MD5` is the whole
+    /// representation's: not one content, and `Content-Digest` alone would
+    /// drop the value that was the representation's.
+    #[rstest::rstest]
+    #[case::full("GET", 200, &[], true)]
+    #[case::head("HEAD", 200, &[], false)]
+    #[case::not_modified("GET", 304, &[], false)]
+    #[case::range("GET", 206, &[("content-range", "bytes 0-1/9272")], false)]
+    #[case::whole_range("GET", 206, &[("content-range", "bytes 0-9271/9272")], false)]
+    fn the_pair_is_one_content_only_where_the_content_is_the_representation(
+        #[case] method: &str,
+        #[case] status: u16,
+        #[case] beside: &[(&str, &str)],
+        #[case] reported: bool,
+    ) {
+        let mut headers = vec![
+            (
+                "content-digest",
+                "sha-256=:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=:",
+            ),
+            ("content-md5", "FBe5rDE194l9Z4/A477S+A=="),
+        ];
+        headers.extend_from_slice(beside);
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(status, &headers);
+        tx.request.method = method.into();
+        let v = crate::test_helpers::run_rule(
+            &ContentMd5VsDigestPreference,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "content_md5_vs_digest_preference",
+            ]),
+        );
+        // Any finding, not only this rule's one entry.
+        assert_eq!(v.is_some(), reported, "{method} {status}: {v:?}");
     }
 
     /// RFC 9530 § 2 lets `Content-Digest` follow the content, so a pair split
