@@ -12,7 +12,7 @@
 //! well-formed when it was sent" wants the second one, and saying `HTTP-date`
 //! where it means `IMF-fixdate` is how a check ends up unable to fail.
 
-use chrono::{DateTime, Datelike, NaiveDate, TimeDelta, Utc, Weekday};
+use chrono::{DateTime, Datelike, NaiveDate, TimeDelta, Utc};
 
 /// Parse an HTTP-date string into a `chrono::DateTime<Utc>`.
 ///
@@ -59,11 +59,36 @@ fn read_http_date(s: &str) -> Option<(DateTime<Utc>, Production)> {
     if !s.is_ascii() {
         return None;
     }
-    let b = s.trim().as_bytes();
+    match read_layout(s.trim().as_bytes())? {
+        (at, production, Weekday::Agrees) => Some((at, production)),
+        (_, _, Weekday::Conflicts) => None,
+    }
+}
+
+/// Whether the `day-name` written beside a date is the day that date falls on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Weekday {
+    Agrees,
+    Conflicts,
+}
+
+/// The instant `b` names in whichever of the three layouts it is written in,
+/// the production, and whether its weekday is its date's — exactly as handed
+/// over, with nothing trimmed.
+///
+/// **The weekday is answered here and not enforced**, because every one of
+/// § 5.6.7's productions writes `day-name` (or RFC 850's `day-name-l`) and the
+/// date as separate elements, and nothing in the grammar ties them together.
+/// A wrong weekday therefore derives from its production in all three
+/// formats, and the instant it names is the one its date and time name. The
+/// recipient's reader refuses it; the sender's verdict calls it
+/// [`HttpDateDefect::DayNameConflicting`] rather than a value naming nothing.
+fn read_layout(b: &[u8]) -> Option<(DateTime<Utc>, Production, Weekday)> {
+    let tagged = |production| move |(at, weekday)| (at, production, weekday);
     read_imf_fixdate(b)
-        .map(|at| (at, Production::ImfFixdate))
-        .or_else(|| read_rfc850_date(b).map(|at| (at, Production::Rfc850)))
-        .or_else(|| read_asctime_date(b).map(|at| (at, Production::Asctime)))
+        .map(tagged(Production::ImfFixdate))
+        .or_else(|| read_rfc850_date(b).map(tagged(Production::Rfc850)))
+        .or_else(|| read_asctime_date(b).map(tagged(Production::Asctime)))
 }
 
 /// The twelve `month`s, in the one capitalisation the grammar admits.
@@ -89,9 +114,9 @@ fn digits(b: &[u8]) -> Option<u32> {
     })
 }
 
-fn weekday(names: &[&str; 7], name: &[u8]) -> Option<Weekday> {
+fn weekday(names: &[&str; 7], name: &[u8]) -> Option<chrono::Weekday> {
     let at = names.iter().position(|n| n.as_bytes() == name)?;
-    Weekday::try_from(u8::try_from(at).ok()?).ok()
+    chrono::Weekday::try_from(u8::try_from(at).ok()?).ok()
 }
 
 fn month(name: &[u8]) -> Option<u32> {
@@ -111,44 +136,49 @@ fn time_of_day(b: &[u8]) -> Option<(u32, u32, u32)> {
     }
 }
 
-/// The instant a date's parts name, if the calendar has it and every part
-/// agrees with the others.
+/// The instant a date's parts name, if the calendar has it, and whether the
+/// weekday written beside them is the one the date implies.
 ///
 /// RFC 5322 § 3.3 is where § 5.6.7 sends the meaning of these parts, and it
 /// bounds each of them: the year from 1900, the day within its month, the
 /// weekday the date implies, and the time of day up to the leap second. The
 /// only sixtieth second there is is the last one of a day, which names the
-/// same instant as the midnight after it.
+/// same instant as the midnight after it. The weekday is the one bound the
+/// instant does not depend on, so it is answered beside the instant rather
+/// than by refusing it — see [`read_layout`].
 ///
 /// cite(RFC 9110 § 5.6.7): "The semantics of day-name, day, month, year, and time-of-day are the same as those defined for the Internet Message Format constructs with the corresponding name ([RFC5322], Section 3.3)."
 /// cite(RFC 9110 § 5.6.7): "00:00:00 - 23:59:60 (leap second)"
 /// cite(RFC 5322 § 3.3): "The year is any numeric year 1900 or later."
 /// cite(RFC 5322 § 3.3): "the time-of-day MUST be in the range 00:00:00 through 23:59:60"
 fn instant(
-    written: Weekday,
+    written: chrono::Weekday,
     year: u32,
     month: u32,
     day: u32,
     (hour, minute, second): (u32, u32, u32),
-) -> Option<DateTime<Utc>> {
+) -> Option<(DateTime<Utc>, Weekday)> {
     if year < 1900 {
         return None;
     }
     let date = NaiveDate::from_ymd_opt(i32::try_from(year).ok()?, month, day)?;
-    if date.weekday() != written {
-        return None;
-    }
-    if (hour, minute, second) == (23, 59, 60) {
+    let weekday = match date.weekday() == written {
+        true => Weekday::Agrees,
+        false => Weekday::Conflicts,
+    };
+    let at = if (hour, minute, second) == (23, 59, 60) {
         let last = date.and_hms_opt(23, 59, 59)?.and_utc();
-        return last.checked_add_signed(TimeDelta::seconds(1));
-    }
-    Some(date.and_hms_opt(hour, minute, second)?.and_utc())
+        last.checked_add_signed(TimeDelta::seconds(1))?
+    } else {
+        date.and_hms_opt(hour, minute, second)?.and_utc()
+    };
+    Some((at, weekday))
 }
 
 /// `Sun, 06 Nov 1994 08:49:37 GMT`
 ///
 /// cite(RFC 9110 § 5.6.7): "IMF-fixdate  = day-name "," SP date1 SP time-of-day SP GMT"
-fn read_imf_fixdate(b: &[u8]) -> Option<DateTime<Utc>> {
+fn read_imf_fixdate(b: &[u8]) -> Option<(DateTime<Utc>, Weekday)> {
     let [d1, d2, d3, b',', b' ', y1, y2, b' ', m1, m2, m3, b' ', rest @ ..] = b else {
         return None;
     };
@@ -170,7 +200,7 @@ fn read_imf_fixdate(b: &[u8]) -> Option<DateTime<Utc>> {
 /// a fixed pivot. § 5.6.7 asks for a sliding one — a year more than fifty in
 /// the future is the most recent past year with those digits — which needs an
 /// instant to measure from that no caller of this function hands over.
-fn read_rfc850_date(b: &[u8]) -> Option<DateTime<Utc>> {
+fn read_rfc850_date(b: &[u8]) -> Option<(DateTime<Utc>, Weekday)> {
     let comma = b.iter().position(|&c| c == b',')?;
     let (name, rest) = b.split_at(comma);
     let [b',', b' ', d1, d2, b'-', m1, m2, m3, b'-', y1, y2, b' ', rest @ ..] = rest else {
@@ -190,7 +220,7 @@ fn read_rfc850_date(b: &[u8]) -> Option<DateTime<Utc>> {
 }
 
 /// `Sun Nov  6 08:49:37 1994`, whose day is two digits or a space and one.
-fn read_asctime_date(b: &[u8]) -> Option<DateTime<Utc>> {
+fn read_asctime_date(b: &[u8]) -> Option<(DateTime<Utc>, Weekday)> {
     let [d1, d2, d3, b' ', m1, m2, m3, b' ', x1, x2, b' ', rest @ ..] = b else {
         return None;
     };
@@ -299,19 +329,26 @@ pub enum HttpDateDefect {
     /// the value by § 5.5 and the caller excludes it; what reaches here is
     /// padding *inside* the value, as in a `Warning`'s quoted `warn-date`.
     SurroundingWhitespace,
-    /// An IMF-fixdate whose `day-name` is not the day its own `date1` falls
-    /// on: `Fri, 01 Jan 1980 00:00:00 GMT`, where the first of January 1980
-    /// was a Tuesday.
+    /// A timestamp whose `day-name` is not the day its own date falls on:
+    /// `Fri, 01 Jan 1980 00:00:00 GMT`, where the first of January 1980 was a
+    /// Tuesday — or the same fault in either obsolete spelling,
+    /// `Friday, 01-Jan-80 00:00:00 GMT` or `Fri Jan  1 00:00:00 1980`.
     ///
     /// **The odd one out, because the value derives from the production.**
-    /// `day-name` and `date1` are separate elements of the ABNF and nothing in
-    /// it ties them together, so a parser reading only the grammar admits this
+    /// The weekday and the date are separate elements of all three
+    /// productions and nothing in them ties the two together, so a parser
+    /// reading only the grammar admits this
     /// — which is why it arrived here as [`Unparsable`](Self::Unparsable) for
     /// as long as the answer came from whether the parser would read it.
     /// What the value breaks is § 5.6.7's other sentence about `day-name`, the
     /// one that hands its *semantics* to RFC 5322 § 3.3, where a date-time
     /// MUST be semantically valid and the day-of-week MUST be the day the date
     /// implies.
+    ///
+    /// An obsolete spelling with the wrong weekday breaks two sentences, and
+    /// this is the answer for it: the weekday is what makes the value name a
+    /// date that does not exist, and regenerating it as an IMF-fixdate from
+    /// the instant it names repairs both.
     DayNameConflicting,
     /// Nothing was written: the value is empty, or holds nothing but `OWS`.
     ///
@@ -331,20 +368,6 @@ pub enum HttpDateDefect {
 /// The seven `day-name`s, in the one capitalization § 5.6.7 admits.
 const DAY_NAMES: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-/// Whether `s` is an IMF-fixdate whose only fault is the weekday it names.
-///
-/// Asked only where the parser has already refused the value, and answered by
-/// repair: the seven day names are each written in front of the rest of the
-/// string, and the value conflicts when one of the other six produces an exact
-/// IMF-fixdate. Exact is what keeps the answer narrow — the repaired string
-/// is read as that production and nothing else, untrimmed — so an obsolete
-/// spelling, a padded value and a zone that is not `GMT` all stay unparsable,
-/// as they are.
-///
-/// The value is measured as it was handed over. A caller that reads off a
-/// field line has already excluded the `OWS` § 5.5 puts outside the value, and
-/// one that has not is asking about a string whose first three octets are not
-/// a `day-name` to begin with.
 /// Whether `s` holds nothing but the whitespace a field line may pad with.
 ///
 /// cite(RFC 9110 § 5.6.3, label: OWS grammar): "OWS            = *( SP / HTAB )"
@@ -352,28 +375,41 @@ fn is_only_ows(s: &str) -> bool {
     s.bytes().all(|b| b == b' ' || b == b'\t')
 }
 
+/// Whether `s` is a timestamp, in any of the three formats, whose only fault
+/// is the weekday it names.
+///
+/// Asked only where the parser has already refused the value. The answer is
+/// narrow because the layout is read exactly — untrimmed, in one of the three
+/// productions and nothing else — so a padded value and a zone that is not
+/// `GMT` stay unparsable, as they are.
+///
+/// The value is measured as it was handed over. A caller that reads off a
+/// field line has already excluded the `OWS` § 5.5 puts outside the value, and
+/// one that has not is asking about a string whose first octets are not a
+/// `day-name` to begin with.
 fn conflicting_day_name(s: &str) -> bool {
     day_name_repaired(s).is_some()
 }
 
-/// The instant a wrong-weekday IMF-fixdate names, found by writing each of the
-/// other six `day-name`s in front of the rest of the string.
+/// The instant a wrong-weekday timestamp names.
 ///
-/// The verdict and the instant are one search, so they are one function: asking
-/// *whether* the weekday is the only fault means finding the repair that proves
-/// it, and the repair carries the time. [`conflicting_day_name`] is that
+/// The verdict and the instant are one reading, so they are one function:
+/// asking *whether* the weekday is the only fault means reading the layout that
+/// proves it, and the layout carries the time. [`conflicting_day_name`] is that
 /// question with the answer thrown away.
+///
+/// **All three productions, and not the IMF-fixdate alone.** The repair used to
+/// write each of the other six `day-name`s in front of the rest of the string
+/// and re-read it as an IMF-fixdate, so `Sunday, 26-Sep-26 10:00:00 GMT` and
+/// `Sun Sep 26 10:00:00 2026` — the twenty-sixth of September 2026 being a
+/// Saturday — were called values deriving from no `HTTP-date`, in every field
+/// that carries one, and the instant each names was lost to the rules that
+/// compare a sender's own fields.
 fn day_name_repaired(s: &str) -> Option<DateTime<Utc>> {
-    let (claimed, rest) = s.split_once(", ")?;
-    if !DAY_NAMES.contains(&claimed) {
-        return None;
+    match read_layout(s.as_bytes())? {
+        (at, _, Weekday::Conflicts) => Some(at),
+        (_, _, Weekday::Agrees) => None,
     }
-    DAY_NAMES.iter().find_map(|implied| {
-        let repaired = format!("{implied}, {rest}");
-        (*implied != claimed)
-            .then(|| read_imf_fixdate(repaired.as_bytes()))
-            .flatten()
-    })
 }
 
 /// The zone token `Expires` values are written with that no date production
@@ -616,6 +652,50 @@ mod tests {
             check_imf_fixdate(" Sun, 06 Nov 1994 08:49:37 GMT"),
             Err(HttpDateDefect::SurroundingWhitespace),
         );
+    }
+
+    /// The weekday and the date are separate elements of the obsolete
+    /// productions too, so the same fault in either of them derives from its
+    /// production and names its instant. The twenty-sixth of September 2026
+    /// was a Saturday; each value was called one deriving from no format, in
+    /// every field that carries a date, while its IMF-fixdate spelling was
+    /// found as the weekday it is.
+    #[rstest::rstest]
+    #[case("Sunday, 26-Sep-26 10:00:00 GMT")]
+    #[case("Sun Sep 26 10:00:00 2026")]
+    #[case("Sun, 26 Sep 2026 10:00:00 GMT")]
+    fn a_wrong_weekday_is_the_same_fault_in_every_format(#[case] wrong: &str) {
+        assert_eq!(
+            check_imf_fixdate(wrong),
+            Err(HttpDateDefect::DayNameConflicting),
+            "{wrong}"
+        );
+        assert_eq!(
+            intended_timestamp(wrong).map(|at| at.to_rfc3339()),
+            Some("2026-09-26T10:00:00+00:00".to_string()),
+            "{wrong} names its instant"
+        );
+        // A recipient's reader refuses it in every format alike.
+        assert!(!is_valid_http_date(wrong), "{wrong}");
+    }
+
+    /// The other direction: the right weekday in an obsolete spelling is the
+    /// obsolete format and nothing else, and a padded or second-fault value is
+    /// still not read by the repair.
+    #[rstest::rstest]
+    #[case(
+        "Saturday, 26-Sep-26 10:00:00 GMT",
+        Err(HttpDateDefect::ObsoleteFormat)
+    )]
+    #[case("Sat Sep 26 10:00:00 2026", Err(HttpDateDefect::ObsoleteFormat))]
+    #[case(" Sun Sep 26 10:00:00 2026", Err(HttpDateDefect::Unparsable))]
+    #[case("Sunday, 31-Sep-26 10:00:00 GMT", Err(HttpDateDefect::Unparsable))]
+    #[case("Sun, 26-Sep-26 10:00:00 GMT", Err(HttpDateDefect::Unparsable))]
+    fn an_obsolete_spelling_is_judged_by_its_own_faults(
+        #[case] value: &str,
+        #[case] verdict: Result<(), HttpDateDefect>,
+    ) {
+        assert_eq!(check_imf_fixdate(value), verdict, "{value}");
     }
 
     /// Nothing written is its own answer, and `OWS` is what "nothing" means:
