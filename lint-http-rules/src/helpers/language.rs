@@ -11,9 +11,9 @@
 /// subtag variants come from one sentence — a tag is a sequence of subtags
 /// separated by hyphens — read three ways, so a leading hyphen, a doubled one
 /// and a trailing one are each a subtag that is not there.
-/// [`DoesNotBeginWithLetter`](Self::DoesNotBeginWithLetter) is the one thing
+/// [`FirstSubtagNotLetters`](Self::FirstSubtagNotLetters) is the one thing
 /// RFC 4647's `language-range` and RFC 5646's `language` agree on where they
-/// otherwise disagree: neither may open with a digit.
+/// otherwise disagree: the first subtag is letters alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LanguageTagDefect<'a> {
     /// Nothing there. Note that nothing is trimmed first — see the function.
@@ -24,8 +24,9 @@ pub enum LanguageTagDefect<'a> {
     BadCharacter(char),
     /// A leading or trailing `-`, which describes a subtag that is not there.
     HyphenPlacement,
-    /// The first subtag opens with something other than a letter.
-    DoesNotBeginWithLetter,
+    /// The first subtag holds something other than a letter — at its start,
+    /// as in `123-US`, or after letters, as in `e1-US` — carrying the subtag.
+    FirstSubtagNotLetters(&'a str),
     /// Two adjacent hyphens: an empty subtag.
     EmptySubtag,
     /// A subtag over eight characters, carrying the subtag itself.
@@ -43,7 +44,20 @@ impl LanguageTagDefect<'_> {
             }
             Self::BadCharacter(c) => format!("invalid character '{c}' in language tag"),
             Self::HyphenPlacement => "invalid hyphen placement in language tag".to_string(),
-            Self::DoesNotBeginWithLetter => "language tag does not begin with a letter".to_string(),
+            // Two sentences for one defect, because `e1` begins with a letter
+            // and was told it did not: what the first subtag holds that it
+            // should not is the finding, and where it holds it says which.
+            Self::FirstSubtagNotLetters(sub) => {
+                match sub.chars().find(|c| !c.is_ascii_alphabetic()) {
+                    Some(c) if !sub.starts_with(c) => format!(
+                        "language tag's first subtag '{sub}' holds '{c}', and the first subtag is \
+                     letters alone"
+                    ),
+                    _ => format!(
+                        "language tag does not begin with a letter: its first subtag is '{sub}'"
+                    ),
+                }
+            }
             Self::EmptySubtag => "empty subtag in language tag".to_string(),
             Self::SubtagTooLong(sub) => format!("subtag '{sub}' is too long (max 8 chars)"),
         }
@@ -137,12 +151,9 @@ pub fn validate_language_tag(tag: &str) -> Result<(), LanguageTagDefect<'_>> {
     // (The production line is quoted with its trailing comment: without it the
     // snippet falls one character under apycite's 20-character floor.)
     // cite(RFC 5646 § 2.1): "language      = 2*3ALPHA            ; shortest ISO 639 code"
-    if !s
-        .split('-')
-        .next()
-        .is_some_and(|first| first.chars().all(|c| c.is_ascii_alphabetic()))
-    {
-        return Err(LanguageTagDefect::DoesNotBeginWithLetter);
+    let first = s.split('-').next().unwrap_or_default();
+    if !first.chars().all(|c| c.is_ascii_alphabetic()) {
+        return Err(LanguageTagDefect::FirstSubtagNotLetters(first));
     }
 
     for sub in s.split('-') {
@@ -267,7 +278,11 @@ mod tests {
         assert_eq!(validate_language_tag("en--US"), Err(D::EmptySubtag));
         assert_eq!(
             validate_language_tag("123-US"),
-            Err(D::DoesNotBeginWithLetter)
+            Err(D::FirstSubtagNotLetters("123"))
+        );
+        assert_eq!(
+            validate_language_tag("e1-US"),
+            Err(D::FirstSubtagNotLetters("e1"))
         );
         assert_eq!(
             validate_language_tag("en-abcdefghi"),
