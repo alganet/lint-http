@@ -5455,7 +5455,7 @@ sources:
     snippet: '"+suffix" constructs for as-yet unregistered structured syntaxes SHOULD NOT be used, given the possibility of conflicts with future suffix definitions.'
     cited_by:
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
-      line: 286
+      line: 291
     - file: lint-http-rules/src/violations/media_type.rs
       line: 225
   - label: media_type_suffix_valid (2)
@@ -5463,7 +5463,7 @@ sources:
     snippet: By the same token, media types MUST NOT be given names incorporating suffixes for structured syntaxes they do not actually employ.
     cited_by:
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
-      line: 287
+      line: 292
 - label: RFC 7231
   url: https://www.rfc-editor.org/rfc/rfc7231.html
   fragments:
@@ -10471,7 +10471,7 @@ sources:
     - file: lint-http-rules/src/rules/content_type_valid.rs
       line: 283
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
-      line: 308
+      line: 313
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
       line: 178
     - file: lint-http-rules/src/rules/multipart_content_type_and_body_consistent.rs
