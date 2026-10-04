@@ -7333,9 +7333,9 @@ sources:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 311
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
-      line: 406
+      line: 408
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
-      line: 489
+      line: 491
   - label: accept_and_content_type_negotiation (9)
     section: § 12.5.1
     snippet: The "Accept" header field can be used by user agents to specify their preferences regarding response media types.
@@ -7425,7 +7425,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_encoding_parameter_valid.rs
       line: 361
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
-      line: 488
+      line: 490
     - file: lint-http-rules/src/rules/accept_language_weight_valid.rs
       line: 226
     - file: lint-http-rules/src/violations/qvalue.rs
@@ -7439,7 +7439,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_encoding_parameter_valid.rs
       line: 211
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
-      line: 501
+      line: 503
     - file: lint-http-rules/src/rules/accept_language_weight_valid.rs
       line: 166
     - file: lint-http-rules/src/rules/language_tag_syntax.rs
@@ -7597,7 +7597,7 @@ sources:
     snippet: A sender of qvalue MUST NOT generate more than three digits after the decimal point.
     cited_by:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
-      line: 514
+      line: 516
     - file: lint-http-rules/src/rules/te_header_valid.rs
       line: 388
   - label: accept_header_media_type_syntax (2)
@@ -7611,19 +7611,19 @@ sources:
     snippet: 'Note: Use of the "q" parameter name to control content negotiation would interfere with any media type parameter having the same name. Hence, the media type registry disallows parameters named "q".'
     cited_by:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
-      line: 405
+      line: 407
   - label: accept_header_media_type_syntax (4)
     section: § 12.5.1
     snippet: Senders using weights SHOULD send "q" last (after all media-range parameters).
     cited_by:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
-      line: 384
+      line: 386
   - label: accept_header_media_type_syntax (5)
     section: § 12.5.1
     snippet: The accept extension grammar (accept-params, accept-ext) has been removed because it had a complicated definition, was not being used in practice, and is more easily deployed through new header fields.
     cited_by:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
-      line: 383
+      line: 385
   - label: accept_header_media_type_syntax (6)
     section: § 12.5.1
     snippet: When sent by a server in a response, Accept provides information about which content types are preferred in the content of a subsequent request to the same resource.
@@ -9221,7 +9221,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 243
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
-      line: 609
+      line: 611
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 384
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
@@ -9507,7 +9507,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_encoding_present.rs
       line: 150
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
-      line: 633
+      line: 635
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 340
     - file: lint-http-rules/src/rules/content_transfer_encoding_valid.rs
@@ -9751,7 +9751,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_encoding_parameter_valid.rs
       line: 257
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
-      line: 631
+      line: 633
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 383
     - file: lint-http-rules/src/rules/content_encoding_and_type_consistent.rs
@@ -9797,7 +9797,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_encoding_parameter_valid.rs
       line: 258
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
-      line: 632
+      line: 634
     - file: lint-http-rules/src/rules/accept_language_weight_valid.rs
       line: 182
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
@@ -10533,7 +10533,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_encoding_parameter_valid.rs
       line: 237
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
-      line: 608
+      line: 610
     - file: lint-http-rules/src/rules/accept_language_weight_valid.rs
       line: 181
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
@@ -10675,7 +10675,7 @@ sources:
     - file: lint-http-rules/src/helpers/media_type.rs
       line: 358
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
-      line: 532
+      line: 534
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 669
     - file: lint-http-rules/src/violations/parameter.rs
@@ -10703,7 +10703,7 @@ sources:
     - file: lint-http-rules/src/helpers/parameter.rs
       line: 112
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
-      line: 465
+      line: 467
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 591
   - label: parameter-value grammar

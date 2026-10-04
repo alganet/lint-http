@@ -370,7 +370,9 @@ impl Rule for AcceptHeaderMediaTypeSyntax {
                 // second reads text the first has already condemned.
                 let mut weight_seen = false;
                 for p in parts {
-                    let p = p.trim();
+                    // `OWS` and only `OWS`: `str::trim` also took %xA0 and %x85,
+                    // and `;<%xA0>q=1` read as a second weight.
+                    let p = crate::helpers::headers::trim_ows(p);
                     if p.is_empty() {
                         continue;
                     }
@@ -753,6 +755,49 @@ mod tests {
             &cfg,
         );
         assert!(v.is_some(), "text/html carrying %xA0 drew nothing");
+    }
+
+    /// The same octet one walk further in, among the parameters, where the
+    /// member above had already been fixed. Trimmed away, it left a parameter
+    /// named `q`, which then read as a second weight or as a weight out of
+    /// range; the parameter's name is `<%xA0>q`, which is no token.
+    #[rstest]
+    #[case::before_a_name(
+        b"text/html;\xa0q=0.9",
+        "token_character_forbidden",
+        "qvalue_malformed"
+    )]
+    #[case::second_q(
+        b"text/html;q=0.5;\xa0q=1",
+        "media_range_parameter_forbidden",
+        "weight_duplicated"
+    )]
+    #[case::q_out_of_range(b"text/html;\x85q=2", "token_character_forbidden", "qvalue_malformed")]
+    #[case::after_a_weight(b"text/html;q=0.9\xa0", "qvalue_malformed", "weight_duplicated")]
+    #[case::after_a_quoted_string(
+        b"text/html;level=\"1\"\xa0",
+        "quoted_string_delimiter_missing",
+        "weight_duplicated"
+    )]
+    fn an_obs_text_octet_beside_a_parameter_is_part_of_it(
+        #[case] value: &[u8],
+        #[case] drawn: &str,
+        #[case] not_drawn: &str,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_octet_pairs(&[("accept", value)]);
+        let found = crate::test_helpers::run_rule_all(
+            &AcceptHeaderMediaTypeSyntax,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "accept_header_media_type_syntax",
+            ]),
+        );
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert!(ids.contains(&drawn), "{value:?} -> {ids:?}");
+        assert!(!ids.contains(&not_drawn), "{value:?} -> {ids:?}");
     }
 
     /// A media-range is a media type in another field, and a member's parts now
