@@ -615,7 +615,7 @@ impl AuthDefect<'_> {
 /// leaves a value both alternatives derive, and more than one leaves a value
 /// only this one does.
 // cite(RFC 9110 § 11.2): "token68    = 1*( ALPHA / DIGIT / "-" / "." / "_" / "~" / "+" / "/" ) *"=""
-fn token68_padding(value: &str) -> Option<usize> {
+pub fn token68_padding(value: &str) -> Option<usize> {
     let body = value.trim_end_matches('=');
     if body.is_empty() || !body.chars().all(is_token68_char) {
         return None;
