@@ -407,14 +407,16 @@ impl Rule for TransferCodingRegistered {
                         && crate::helpers::list::split_semicolons_respecting_quotes(part)
                             .iter()
                             .skip(1)
-                            .any(|param| param.trim().is_empty())
+                            .any(|param| param.is_empty())
                     {
                         found.push(ctx.by(party).report_with(
                             &TRANSFER_CODING_PARAMETER_MISSING,
                             format!(
                                 "Transfer-Encoding member '{}' holds a ';' with no parameter \
                                  after it",
-                                crate::helpers::shown::shown_in_finding(part.trim())
+                                crate::helpers::shown::shown_in_finding(
+                                    crate::helpers::headers::trim_ows(part)
+                                )
                             ),
                         ));
                     }
@@ -444,7 +446,10 @@ impl Rule for TransferCodingRegistered {
                             .into_iter()
                             .skip(1)
                         {
-                            let param = param.trim();
+                            // The splitter has already taken the `OWS` off, and
+                            // only that: `str::trim` here also took an `obs-text`
+                            // %xA0, so `chunked;<%xA0>` read as an empty segment
+                            // and the parameter nobody may write drew nothing.
                             if param.is_empty() {
                                 continue;
                             }
@@ -458,7 +463,8 @@ impl Rule for TransferCodingRegistered {
                             // reported like any other.
                             // cite(RFC 9110 § 10.1.4): "TE                 = #t-codings t-codings          = "trailers" / ( transfer-coding [ weight ] ) transfer-coding    = token *( OWS ";" OWS transfer-parameter ) transfer-parameter = token BWS "=" BWS ( token / quoted-string )"
                             // cite(RFC 9112 § 7.4): "When multiple transfer codings are acceptable, the client MAY rank the codings by preference using a case-insensitive "q" parameter (similar to the qvalues used in content negotiation fields; see Section 12.4.2 of [HTTP])."
-                            let name = param.split('=').next().unwrap().trim();
+                            let name =
+                                crate::helpers::headers::trim_ows(param.split('=').next().unwrap());
                             if hdr_name.eq_ignore_ascii_case("TE") && name.eq_ignore_ascii_case("q")
                             {
                                 continue;
@@ -692,6 +698,32 @@ mod tests {
     /// rule must report — `str::trim` removed it and looked up `gzip`, which is
     /// registered. It was hidden while the value came through `from_utf8_lossy`,
     /// where the same octet spelled U+FFFD and no trim touched it.
+    #[test]
+    fn an_obs_text_octet_after_a_semicolon_is_something_written_there() {
+        // The splitter trims `OWS` and only `OWS`, so the %xA0 is a segment
+        // with an octet in it, which `str::trim` would have called empty.
+        let rule = TransferCodingRegistered;
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().unwrap().headers = crate::test_helpers::make_headers_from_octet_pairs(
+            &[("transfer-encoding", b"chunked;\xA0".as_slice())],
+        );
+        let found = crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        );
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert!(
+            !ids.contains(&"transfer_coding_parameter_missing"),
+            "{ids:?}"
+        );
+        assert!(
+            ids.contains(&"transfer_coding_parameter_forbidden"),
+            "{ids:?}"
+        );
+    }
+
     #[test]
     fn an_obs_text_octet_is_part_of_the_coding_name() {
         let rule = TransferCodingRegistered;
