@@ -9,6 +9,7 @@ use crate::violations::refresh::{
     HTML_SEMANTICS_4_2_5_3, REFRESH_URL_EMPTY, REFRESH_URL_MALFORMED, REFRESH_VALUE_MALFORMED,
     URL_4_3,
 };
+use crate::violations::uri::{RFC_9110_4_2_4, URI_USERINFO_FORBIDDEN};
 use crate::violations::ViolationDef;
 
 /// Three of the field's own, and one that is not: a second `Refresh` field line
@@ -20,6 +21,7 @@ static DECLARED: &[&ViolationDef] = &[
     &REFRESH_VALUE_MALFORMED,
     &REFRESH_URL_EMPTY,
     &REFRESH_URL_MALFORMED,
+    &URI_USERINFO_FORBIDDEN,
 ];
 
 pub struct RefreshHeaderSyntax;
@@ -220,6 +222,59 @@ fn refresh_value_error(s: &str) -> Option<(&'static ViolationDef, String)> {
         .map(|why| (&REFRESH_URL_MALFORMED, format!("the URL {url:?} {why}")))
 }
 
+/// The URL a recipient navigates to, or `None` when the value names none.
+///
+/// The processing model's reading and not the authoring production's, because
+/// the userinfo's harm is where the user agent goes, and a value the authoring
+/// walk refuses — `0;url=…`, `0 URL = …` — is still navigated. Each step below
+/// is one of the shared declarative refresh steps, in their order.
+// cite(HTML Semantics § 4.2.5.3): "If the code point in input pointed to by position is not U+003B (;), U+002C (,), or ASCII whitespace, then return."
+// cite(HTML Semantics § 4.2.5.3): "If the code point in input pointed to by position is U+0055 (U) or U+0075 (u), then advance position to the next code point. Otherwise, jump to the step labeled skip quotes."
+// cite(HTML Semantics § 4.2.5.3): "If the code point in input pointed to by position is U+003D (=), then advance position to the next code point. Otherwise, jump to the step labeled parse."
+fn refresh_url(input: &str) -> Option<&str> {
+    let rest = input.trim_start_matches(is_ascii_whitespace);
+    if !rest.starts_with(|c: char| c.is_ascii_digit() || c == '.') {
+        return None;
+    }
+    let rest = rest.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.');
+    if !rest.is_empty() && !rest.starts_with([';', ',']) && !rest.starts_with(is_ascii_whitespace) {
+        return None;
+    }
+    let rest = rest.trim_start_matches(is_ascii_whitespace);
+    let rest = rest.strip_prefix([';', ',']).unwrap_or(rest);
+    let url_string = rest.trim_start_matches(is_ascii_whitespace);
+    if url_string.is_empty() {
+        return None;
+    }
+    let Some(after_u) = url_string.strip_prefix(['U', 'u']) else {
+        return Some(without_quotes(url_string));
+    };
+    let keyword = after_u
+        .strip_prefix(['R', 'r'])
+        .and_then(|r| r.strip_prefix(['L', 'l']))
+        .map(|l| l.trim_start_matches(is_ascii_whitespace))
+        .and_then(|l| l.strip_prefix('='));
+    match keyword {
+        Some(after_eq) => Some(without_quotes(
+            after_eq.trim_start_matches(is_ascii_whitespace),
+        )),
+        // Jumped to "parse": the URL string set before the keyword was tried.
+        None => Some(url_string),
+    }
+}
+
+/// The "skip quotes" step: a URL opened by a quote ends at the matching one.
+// cite(HTML Semantics § 4.2.5.3): "If quote is not the empty string, and there is a code point in urlString equal to quote, then truncate urlString at that code point, so that it and all subsequent code points are removed."
+fn without_quotes(rest: &str) -> &str {
+    match rest.chars().next() {
+        Some(quote @ ('\'' | '"')) => {
+            let inner = &rest[1..];
+            &inner[..inner.find(quote).unwrap_or(inner.len())]
+        }
+        _ => rest,
+    }
+}
+
 /// The specification references this rule declares, each named so a finding
 /// site can cite the one it enforces. `specifications()` below is built from
 /// exactly these, so the docs and the citations cannot name different text.
@@ -257,7 +312,7 @@ impl RuleMeta for RefreshHeaderSyntax {
     }
 
     fn description(&self) -> &'static str {
-        "Validate the syntax of the `Refresh` response header. Long treated as non-standard, it is now specified by the HTML Standard (§ 7.8), which says it is the HTTP equivalent of a `meta` element with `http-equiv=\"refresh\"` and *takes the same value*. That value has exactly two conforming forms: a delay in seconds on its own, or a delay followed by `;`, one or more spaces, `URL=` (in any case), and a valid URL string that does not begin with a quote. This rule reports a value matching neither.\n\nWhere the verdicts come from, since § 7.8 states no requirement of its own: the `must` is the authoring conformance requirement written for the `meta` pragma's content attribute, and \"takes the same value\" is the sentence that carries it to the field. The URL is judged against the WHATWG URL Standard's alphabet — its *URL units* — rather than RFC 3986's, so a non-ASCII octet is a URL code point here, and a relative reference such as `1http://x` is a conforming URL rather than a malformed scheme.\n\nOnly the URL's alphabet is checked. Whether its components are in a legal order, and whether its host parses, are the URL parser's questions and are not asked.\n\nMore than one `Refresh` field line is reported on its own terms: HTML records that it has no specification for that case, so the finding is an interoperability report rather than a violation of a stated requirement, and nothing further is measured — the string a recipient parses is the combination of the lines, not any one of them."
+        "Validate the syntax of the `Refresh` response header. Long treated as non-standard, it is now specified by the HTML Standard (§ 7.8), which says it is the HTTP equivalent of a `meta` element with `http-equiv=\"refresh\"` and *takes the same value*. That value has exactly two conforming forms: a delay in seconds on its own, or a delay followed by `;`, one or more spaces, `URL=` (in any case), and a valid URL string that does not begin with a quote. This rule reports a value matching neither.\n\nWhere the verdicts come from, since § 7.8 states no requirement of its own: the `must` is the authoring conformance requirement written for the `meta` pragma's content attribute, and \"takes the same value\" is the sentence that carries it to the field. The URL is judged against the WHATWG URL Standard's alphabet — its *URL units* — rather than RFC 3986's, so a non-ASCII octet is a URL code point here, and a relative reference such as `1http://x` is a conforming URL rather than a malformed scheme.\n\nOnly the URL's alphabet is checked. Whether its components are in a legal order, and whether its host parses, are the URL parser's questions and are not asked.\n\n**An `http` or `https` URL may not carry a userinfo.** RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in such a reference sent as a field value, and tells a recipient to treat one as an error, since it is likely there to obscure where the refresh navigates. The URL is the one HTML's processing model navigates to, so a value the authoring requirement refuses — `0;url=…`, a quoted URL — is still read, and a network-path URL takes the document's scheme. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1).\n\nMore than one `Refresh` field line is reported on its own terms: HTML records that it has no specification for that case, so the finding is an interoperability report rather than a violation of a stated requirement, and nothing further is measured — the string a recipient parses is the combination of the lines, not any one of them. The userinfo is the exception, read on each line: §4.2.4 is about the reference the sender generated, and each line holds one."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -268,6 +323,7 @@ impl RuleMeta for RefreshHeaderSyntax {
             URL_4_3,
             MDN_REFRESH,
             RFC_9110_5_3,
+            RFC_9110_4_2_4,
         ]
     }
 
@@ -360,7 +416,27 @@ impl Rule for RefreshHeaderSyntax {
                 ctx.report_with(def, format!("Refresh header value '{value}': {why}"))
             })
         };
-        Vec::from_iter(finding())
+        let mut out = Vec::from_iter(finding());
+
+        // The URL's userinfo, beside the authoring walk rather than inside it:
+        // it is no defect of the value's form, and a value the walk refuses is
+        // still navigated. Each line is read on its own, the way the
+        // duplicated-line finding above leaves them.
+        // cite(RFC 9110 § 4.2.4): "A sender MUST NOT generate the userinfo subcomponent (and its "@" delimiter) when an "http" or "https" URI reference is generated within a message as a target URI or field value."
+        if let Some(resp) = tx.response.as_ref() {
+            for line in resp.headers.get_all("refresh") {
+                let decoded: String = line.as_bytes().iter().map(|&b| b as char).collect();
+                let value = decoded.trim_matches(|c| c == ' ' || c == '\t');
+                if let Some(userinfo) =
+                    refresh_url(value).and_then(crate::helpers::authority::http_reference_userinfo)
+                {
+                    out.push(
+                        ctx.report_with(&URI_USERINFO_FORBIDDEN, userinfo.message("Refresh URL")),
+                    );
+                }
+            }
+        }
+        out
     }
 }
 
@@ -396,6 +472,56 @@ mod tests {
             trailers: None,
         });
         tx
+    }
+
+    fn userinfo_findings(values: &[&[u8]]) -> Vec<Violation> {
+        let config =
+            crate::test_helpers::make_test_config_with_enabled_rules(&["refresh_header_syntax"]);
+        crate::test_helpers::run_rule_all(
+            &RefreshHeaderSyntax,
+            &make_tx_with_refresh(values),
+            &crate::transaction_history::TransactionHistory::empty(),
+            &config,
+        )
+        .into_iter()
+        .filter(|v| v.violation == "uri_userinfo_forbidden")
+        .collect()
+    }
+
+    /// § 4.2.4 on the URL HTML's processing model navigates to, which reaches
+    /// values the authoring requirement refuses: no whitespace after the `;`,
+    /// whitespace around the `=`, a quoted URL, a bare URL after the delay.
+    #[rstest]
+    #[case::conforming(b"0; url=https://u:pw@example.test/next", 1)]
+    #[case::no_whitespace(b"0;url=https://u@example.test/", 1)]
+    #[case::spaced_equals(b"5 ; URL = https://u@example.test/", 1)]
+    #[case::quoted(b"0; url='https://u@example.test/'x", 1)]
+    #[case::no_keyword(b"0 https://u@example.test/", 1)]
+    #[case::network_path(b"0; url=//u@example.test/", 1)]
+    #[case::delay_only(b"5", 0)]
+    #[case::at_in_query(b"0; url=https://example.test/p?m=a@b", 0)]
+    #[case::other_scheme(b"0; url=ftp://u@example.test/f", 0)]
+    #[case::no_delay(b"url=https://u@example.test/", 0)]
+    fn a_userinfo_in_the_refresh_url_is_reported(#[case] value: &[u8], #[case] expected: usize) {
+        let v = userinfo_findings(&[value]);
+        assert_eq!(
+            v.len(),
+            expected,
+            "{}: {v:?}",
+            String::from_utf8_lossy(value)
+        );
+    }
+
+    /// The password is not printed.
+    #[test]
+    fn the_refresh_url_finding_withholds_the_password() {
+        let v = userinfo_findings(&[b"0; url=https://u:s3cret@example.test/next"]);
+        assert!(!v[0].message.contains("s3cret"), "{}", v[0].message);
+        assert!(
+            v[0].message.starts_with("Refresh URL '"),
+            "{}",
+            v[0].message
+        );
     }
 
     fn judge(tx: &crate::http_transaction::HttpTransaction) -> Option<Violation> {

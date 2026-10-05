@@ -10,6 +10,8 @@ SPDX-License-Identifier: ISC
 
 Validate basic policy syntax in responses, in both fields § 3 delivers a policy in — `Content-Security-Policy` and `Content-Security-Policy-Report-Only`, whose § 3.1 and § 3.2 write the identical `1#serialized-policy`. The report-only field is the one it matters most to read: § 3.2 exists so a developer can watch a policy while *monitoring (but not enforcing)* its effects, so a directive the user agent cannot parse breaks nothing and is never noticed. Each finding names the field it read. This rule checks that the header value is UTF-8, not empty, directives are present and well-formed (directive names follow CSP's `directive-name = 1*( ALPHA / DIGIT / "-" )` grammar — narrower than the HTTP `token`), and common structural issues are flagged (unterminated single-quoted keywords, empty directives due to trailing semicolons, empty nonces/hashes). A nonce or hash written without its single quotes is read for what it is: `nonce-abc123` and `sha256-abc` are a `host-source` (CSP3 § 2.3.1's `host-char` is `ALPHA / DIGIT / "-"`) that a user agent matches against hosts, reported at `warn` as a source spelled like a nonce or hash, since no grammar is broken; one no source expression derives, such as `sha256-abc+def=`, is the grammar's finding.
 
+A `report-uri` value is a URI reference rather than a source expression, and it is where a violation report is sent, so an `http` or `https` one carrying a userinfo is reported: RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in such a reference sent as a field value. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1).
+
 This rule is intentionally conservative: it is not a full CSP grammar validator, but catches common, obvious mistakes and misconfigurations.
 
 ## Violations
@@ -23,6 +25,7 @@ This rule is intentionally conservative: it is not a full CSP grammar validator,
 - [content_security_policy_source_delimiter_missing](../violations/content_security_policy_source_delimiter_missing.md) — A nonce or hash source is written without its single quotes
 - [content_security_policy_source_empty](../violations/content_security_policy_source_empty.md) — A quoted source expression is written with nothing in it
 - [list_member_empty](../violations/list_member_empty.md) — List holds an empty element
+- [uri_userinfo_forbidden](../violations/uri_userinfo_forbidden.md) — An http or https reference carries a userinfo
 
 ## Specifications
 
@@ -32,6 +35,7 @@ This rule is intentionally conservative: it is not a full CSP grammar validator,
 - [CSP3 §2.3.1](https://www.w3.org/TR/CSP3/#framework-directive-source-list): Source Lists: `source-expression`, the `nonce-source` and `hash-source` productions whose single quotes are written *inside* them, and the `base64-value` both of them carry
 - [CSP3 §3.2](https://www.w3.org/TR/CSP3/#cspro-header): The `Content-Security-Policy-Report-Only` field — `1#serialized-policy`, the same production § 3.1 gives the enforced field, delivered for monitoring rather than enforcement
 - [RFC 9110 §5.6.1.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.1.1): The list construct — `1#element => element *( OWS "," OWS element )`, and the sender's MUST NOT against an empty element
+- [RFC 9110 §4.2.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.4): Deprecation of userinfo in http(s) URIs — a sender MUST NOT generate the subcomponent and its "@" in an http or https reference sent as a target URI or a field value, and a recipient SHOULD treat its presence as an error, since it is likely there to obscure the authority
 - [MDN Content-Security-Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy): Mozilla MDN overview and directive examples
 
 ## Configuration

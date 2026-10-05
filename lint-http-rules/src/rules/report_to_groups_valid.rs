@@ -7,6 +7,7 @@ use crate::rules::{Rule, RuleMeta};
 use crate::violations::nel::JFV_4;
 use crate::violations::nel::NEL_4_1_1;
 use crate::violations::report_to::{JFV_2, MDN_REPORT_TO, REPORT_TO_MALFORMED, REPORT_TO_OBSOLETE};
+use crate::violations::uri::{RFC_9110_4_2_4, URI_USERINFO_FORBIDDEN};
 use crate::violations::ViolationDef;
 
 /// The `Report-To` response field declares the named endpoint groups an origin
@@ -17,7 +18,11 @@ pub struct ReportToGroupsValid;
 /// does not parse. Both are about the field rather than about a member of it,
 /// which is the whole depth of this reading — see the subject's module doc for
 /// why there is no third.
-static DECLARED: &[&ViolationDef] = &[&REPORT_TO_OBSOLETE, &REPORT_TO_MALFORMED];
+static DECLARED: &[&ViolationDef] = &[
+    &REPORT_TO_OBSOLETE,
+    &REPORT_TO_MALFORMED,
+    &URI_USERINFO_FORBIDDEN,
+];
 
 /// The specification references this rule declares, each named so a finding
 /// site can cite the one it enforces. `specifications()` below is built from
@@ -44,11 +49,18 @@ impl RuleMeta for ReportToGroupsValid {
     }
 
     fn description(&self) -> &'static str {
-        "This rule reads the `Report-To` response header — the named endpoint groups an origin declares as the destination for its CSP violation reports, network errors and deprecation reports — and reports two things about it.\n\n**No specification defines the field any more.** The W3C Reporting API once did; the document at that URL now defines `Reporting-Endpoints` and no longer contains the string `Report-To` at all. So there is no current specification to read the field against and no superseded one that says what replaced it, and MDN's page — which marks the field Deprecated and Non-standard and says in as many words that `Reporting-Endpoints` replaced it — is the document this rule cites. That is the footing `x_xss_protection_value_valid` already stands on: a field deployments send in quantity and no standards document defines.\n\n**The finding is a move, not a deletion — and the destination depends on what else the response carries.** The group names declared here are exactly the names a `Content-Security-Policy` `report-to` directive and a `NEL` policy's `report_to` member point at, so an origin that simply drops the field loses the reporting it still has. `Reporting-Endpoints` serves the first of those two: it declares *endpoints*, a name against a single URL, where this field declares *endpoint groups*, and a `NEL` policy sends its reports to an endpoint group. Network Error Logging names no field other than this one to declare a group in — the document does not contain the string `Reporting-Endpoints`, and its own worked example writes `Report-To` and `NEL` in the same response. So the message reads the response first: it names `Reporting-Endpoints` as where the `Content-Security-Policy` groups go, and where a `NEL` is beside the field it says the field stays.\n\n**The syntax is `NEL`'s syntax.** MDN writes the value as one or more endpoint-group definitions \"defined as a JSON array that omits the surrounding `[` and `]` markers\", which is HTTP-JFV §4: combine the field lines, add the brackets back, run a JSON parser. A value that does not survive that is `report_to_malformed`, and it costs the origin every group in the field rather than the malformed one — the array is one JSON document, so a parser that refuses it declares nothing.\n\n**Joining the lines is not a nicety.** A response declaring two groups commonly writes them on two field lines — major CDNs do — and a rule reading only the first line would report half a well-formed array as a broken one. The lines are joined before anything parses them, as HTTP-JFV §4's own first step requires and RFC 9110 §5.3 licenses.\n\n**The delimiter is what real origins get wrong, and they get it wrong twice.** JSON writes a string with DQUOTE, so `{'group':'default','max_age':3600}` is refused entire — and an origin whose templating wrote `Report-To` with apostrophes wrote its `NEL` the same way. `nel_malformed` reports that one. Both findings are needed for either to be actionable: repairing the policy alone leaves it naming a group that a still-unparseable `Report-To` never declared.\n\n**Members are not read.** MDN names `group`, `max_age` and `endpoints` and marks none of them required, and the draft that did state requirements is a snapshot the W3C has replaced. An entry claiming a member is REQUIRED would rest on no document in force, so the reading stops at the parse."
+        "This rule reads the `Report-To` response header — the named endpoint groups an origin declares as the destination for its CSP violation reports, network errors and deprecation reports — and reports two things about it.\n\n**No specification defines the field any more.** The W3C Reporting API once did; the document at that URL now defines `Reporting-Endpoints` and no longer contains the string `Report-To` at all. So there is no current specification to read the field against and no superseded one that says what replaced it, and MDN's page — which marks the field Deprecated and Non-standard and says in as many words that `Reporting-Endpoints` replaced it — is the document this rule cites. That is the footing `x_xss_protection_value_valid` already stands on: a field deployments send in quantity and no standards document defines.\n\n**The finding is a move, not a deletion — and the destination depends on what else the response carries.** The group names declared here are exactly the names a `Content-Security-Policy` `report-to` directive and a `NEL` policy's `report_to` member point at, so an origin that simply drops the field loses the reporting it still has. `Reporting-Endpoints` serves the first of those two: it declares *endpoints*, a name against a single URL, where this field declares *endpoint groups*, and a `NEL` policy sends its reports to an endpoint group. Network Error Logging names no field other than this one to declare a group in — the document does not contain the string `Reporting-Endpoints`, and its own worked example writes `Report-To` and `NEL` in the same response. So the message reads the response first: it names `Reporting-Endpoints` as where the `Content-Security-Policy` groups go, and where a `NEL` is beside the field it says the field stays.\n\n**The syntax is `NEL`'s syntax.** MDN writes the value as one or more endpoint-group definitions \"defined as a JSON array that omits the surrounding `[` and `]` markers\", which is HTTP-JFV §4: combine the field lines, add the brackets back, run a JSON parser. A value that does not survive that is `report_to_malformed`, and it costs the origin every group in the field rather than the malformed one — the array is one JSON document, so a parser that refuses it declares nothing.\n\n**Joining the lines is not a nicety.** A response declaring two groups commonly writes them on two field lines — major CDNs do — and a rule reading only the first line would report half a well-formed array as a broken one. The lines are joined before anything parses them, as HTTP-JFV §4's own first step requires and RFC 9110 §5.3 licenses.\n\n**The delimiter is what real origins get wrong, and they get it wrong twice.** JSON writes a string with DQUOTE, so `{'group':'default','max_age':3600}` is refused entire — and an origin whose templating wrote `Report-To` with apostrophes wrote its `NEL` the same way. `nel_malformed` reports that one. Both findings are needed for either to be actionable: repairing the policy alone leaves it naming a group that a still-unparseable `Report-To` never declared.\n\n**Members are not read.** MDN names `group`, `max_age` and `endpoints` and marks none of them required, and the draft that did state requirements is a snapshot the W3C has replaced. An entry claiming a member is REQUIRED would rest on no document in force, so the reading stops at the parse — with one exception that is not about the members' presence: an endpoint's `url` is where reports are sent, and an `http` or `https` one carrying a userinfo is reported, because RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in a reference sent as a field value. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1)."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[MDN_REPORT_TO, NEL_4_1_1, JFV_2, JFV_4, RFC_9110_5_3]
+        &[
+            MDN_REPORT_TO,
+            NEL_4_1_1,
+            JFV_2,
+            JFV_4,
+            RFC_9110_5_3,
+            RFC_9110_4_2_4,
+        ]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -230,6 +242,25 @@ impl Rule for ReportToGroupsValid {
             out.push(malformed(
                 "names something in its array that is not an endpoint-group object",
             ));
+        }
+
+        // Each endpoint's `url`, which is where the reports go: a reference
+        // generated in a field value, and so § 4.2.4's. Read wherever the
+        // shape reaches one and skipped wherever it does not, since no
+        // member's presence is a finding here.
+        // cite(RFC 9110 § 4.2.4): "A sender MUST NOT generate the userinfo subcomponent (and its "@" delimiter) when an "http" or "https" URI reference is generated within a message as a target URI or field value."
+        let urls = list
+            .iter()
+            .filter_map(|group| group.get("endpoints")?.as_array())
+            .flatten()
+            .filter_map(|endpoint| endpoint.get("url")?.as_str());
+        for url in urls {
+            if let Some(userinfo) = crate::helpers::authority::http_reference_userinfo(url) {
+                out.push(ctx.report_with(
+                    &URI_USERINFO_FORBIDDEN,
+                    userinfo.message("Report-To endpoint url"),
+                ));
+            }
         }
 
         out
@@ -419,12 +450,47 @@ mod tests {
     /// second list, so a report site reaching for a def the rule does not name
     /// is a defect only an assertion like this one catches.
     #[test]
-    fn the_declared_list_holds_both_entries() {
+    fn the_declared_list_holds_the_three_entries() {
         let declared: Vec<&str> = ReportToGroupsValid
             .violations()
             .iter()
             .map(|d| d.id)
             .collect();
-        assert_eq!(declared, vec!["report_to_obsolete", "report_to_malformed"]);
+        assert_eq!(
+            declared,
+            vec![
+                "report_to_obsolete",
+                "report_to_malformed",
+                "uri_userinfo_forbidden"
+            ]
+        );
+    }
+
+    /// § 4.2.4 on each endpoint's `url`, wherever the shape reaches one, and
+    /// nothing where it does not: a member's absence is no finding here.
+    #[rstest]
+    #[case::password(
+        r#"{"group":"g","max_age":1,"endpoints":[{"url":"https://u:pw@r.example/r"}]}"#,
+        1
+    )]
+    #[case::second_endpoint(
+        r#"{"max_age":1,"endpoints":[{"url":"https://r.example/a"},{"url":"//u@r.example/b"}]}"#,
+        1
+    )]
+    #[case::two_groups(r#"{"max_age":1,"endpoints":[{"url":"https://u@r.example/a"}]}, {"max_age":1,"endpoints":[{"url":"https://v@r.example/b"}]}"#, 2)]
+    #[case::at_in_path(r#"{"max_age":1,"endpoints":[{"url":"https://r.example/u@x"}]}"#, 0)]
+    #[case::other_scheme(r#"{"max_age":1,"endpoints":[{"url":"ftp://u@r.example/r"}]}"#, 0)]
+    #[case::no_endpoints(r#"{"group":"g","max_age":1}"#, 0)]
+    #[case::url_not_a_string(r#"{"max_age":1,"endpoints":[{"url":7}]}"#, 0)]
+    fn a_userinfo_in_an_endpoint_url_is_reported(#[case] value: &str, #[case] expected: usize) {
+        let found = ids_for(&[value]);
+        assert_eq!(
+            found
+                .iter()
+                .filter(|id| *id == "uri_userinfo_forbidden")
+                .count(),
+            expected,
+            "{found:?}"
+        );
     }
 }

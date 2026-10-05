@@ -337,10 +337,15 @@ defects! {
     /// and its `@`, written as a target URI or in a field value:
     /// `Location: https://user:pw@example.com/`.
     ///
-    /// **One entry for every field § 4.2.4 reaches, and not one per field.**
+    /// **One entry for every place § 4.2.4 reaches, and not one per field.**
     /// The sentence names a class — a target URI or a field value — and the
     /// fix is the same wherever the reference was written, which is this
-    /// subject's argument for `uri_host_empty`. The three userinfo entries
+    /// subject's argument for `uri_host_empty`. Eight rules read it: an
+    /// HTTP/1.x absolute-form target, `Location`, `Content-Location` in either
+    /// message, a `Link` target or anchor, `Refresh`'s URL, a CSP `report-uri`,
+    /// a `Report-To` endpoint's `url` and each `Reporting-Endpoints` member. A
+    /// URL another field carries is reached by the sentence and read by none of
+    /// them. The three userinfo entries
     /// that already exist stay their own because each rests on a sentence of
     /// its own: `host_userinfo_forbidden` on RFC 9112 § 3.2 (a `Host` value is
     /// no URI reference), `referer_userinfo_forbidden` on § 10.1.3's, and

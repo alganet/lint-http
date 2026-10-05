@@ -1,0 +1,47 @@
+<!--
+SPDX-FileCopyrightText: 2026 Alexandre Gomes Gaigalas <alganet@gmail.com>
+
+SPDX-License-Identifier: ISC
+-->
+
+# Reporting-Endpoints URL Valid
+
+## Description
+
+Reads the URL each `Reporting-Endpoints` member declares, which is where a user agent sends the origin's reports.
+
+**An `http` or `https` endpoint may not carry a userinfo.** The Reporting API defines each endpoint as "a String Item, which is interpreted as a URI-reference", so the member's string is a reference generated in a field value, and RFC 9110 §4.2.4 forbids a sender to generate the userinfo subcomponent and its `@` in one. A network-path reference (`//user@host/r`) takes the response's scheme and is read the same way; a reference under another scheme is outside the sentence. The finding names the member's key and withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1).
+
+**What this rule does not decide.** Whether the field parses as a Dictionary is `structured_headers_valid`'s finding, and a field that does not parse declares no endpoint here either. A member whose value is not a String carries no URL to read, and the Reporting API's requirements that it be one and that the URL be potentially trustworthy are not read yet.
+
+## Violations
+
+- [uri_userinfo_forbidden](../violations/uri_userinfo_forbidden.md) — An http or https reference carries a userinfo
+
+## Specifications
+
+- [Reporting API §3.2](https://www.w3.org/TR/reporting-1/#header): `Reporting-Endpoints` — a Dictionary whose every member is an endpoint, defined by a String Item interpreted as a URI-reference
+- [RFC 9110 §4.2.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.4): Deprecation of userinfo in http(s) URIs — a sender MUST NOT generate the subcomponent and its "@" in an http or https reference sent as a target URI or a field value, and a recipient SHOULD treat its presence as an error, since it is likely there to obscure the authority
+
+## Configuration
+
+```toml
+[rules.reporting_endpoints_url_valid]
+enabled = true
+```
+
+## Examples
+
+### ✅ Good
+
+```http
+HTTP/1.1 200 OK
+Reporting-Endpoints: csp="https://reports.example/csp", default="/reports"
+```
+
+### ❌ Bad an `https` endpoint may not carry a userinfo, and every report sent there carries the credential
+
+```http
+HTTP/1.1 200 OK
+Reporting-Endpoints: default="https://collector:s3cret@reports.example/r"
+```
