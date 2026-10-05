@@ -14,7 +14,7 @@ None of the four adds punctuation of its own, so every syntactic finding here is
 
 The three list-valued fields are `#`-lists, so a value with nothing on it is a legal zero-element list and draws nothing; an empty element *within* a list — a leading, trailing or doubled comma — is reported once for the line. `*` needs no special case: Fetch gives it a meaning of its own in these three fields and `tchar` admits it, so it is a `token` before it is a wildcard.
 
-One finding here is not a grammar defect. A method in `Access-Control-Allow-Methods` written as a standardized name in another case — `get` for `GET` — parses perfectly and allows nothing, because Fetch matches it against the request's method byte-for-byte. Reporting it needs the `registered_methods` array, for the reason `request_method_token_valid` needs it: the convention is what makes a lowercase spelling recognisable as a mistake, and no rule may compile in a registry that grows by IETF Review.
+One finding here is not a grammar defect. A method in `Access-Control-Allow-Methods` written as a standardized name in another case parses perfectly, and Fetch matches it against the request's method byte-for-byte. What it allows depends on the name: Fetch §2.2.1 upper-cases `DELETE`, `GET`, `HEAD`, `OPTIONS`, `POST` and `PUT` before a request is sent, so `get` allows nothing a user agent sends, while every other method goes out as the script spelled it, so `patch` allows `patch` and not `PATCH`. A member that is exactly the method the preflight's `Access-Control-Request-Method` asks for is the one that allows the request, and is not reported. Reporting the rest needs the `registered_methods` array, for the reason `request_method_token_valid` needs it: the convention is what makes a lowercase spelling recognisable as a mistake, and no rule may compile in a registry that grows by IETF Review.
 
 What this rule does not decide: whether the fields should be present at all (`options_method_capabilities` reads that), whether `Access-Control-Allow-Origin` and `Access-Control-Allow-Credentials` agree (their own rules read those two of §3.3.4's productions), and whether a named header or method is one the resource actually has.
 
@@ -91,11 +91,35 @@ HTTP/1.1 204 No Content
 Access-Control-Allow-Methods: GET,,POST
 ```
 
-### ❌ Bad the method token is case-sensitive, so this allows nothing
+### ❌ Bad a user agent upper-cases `get` before it sends it, so this allows nothing
 
 ```http
 HTTP/1.1 204 No Content
 Access-Control-Allow-Methods: get, POST
+```
+
+### ✅ Good Fetch sends `patch` as written, so the member allowing the preflight's own method allows the request
+
+```http
+OPTIONS /items/1 HTTP/1.1
+Origin: https://app.example
+Access-Control-Request-Method: patch
+
+HTTP/1.1 204 No Content
+Access-Control-Allow-Origin: https://app.example
+Access-Control-Allow-Methods: patch
+```
+
+### ❌ Bad `patch` allows `patch`, and this preflight asks for `PATCH`
+
+```http
+OPTIONS /items/1 HTTP/1.1
+Origin: https://app.example
+Access-Control-Request-Method: PATCH
+
+HTTP/1.1 204 No Content
+Access-Control-Allow-Origin: https://app.example
+Access-Control-Allow-Methods: patch
 ```
 
 ### ❌ Bad `delta-seconds` is `1*DIGIT` and admits no sign
