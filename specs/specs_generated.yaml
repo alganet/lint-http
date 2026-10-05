@@ -2528,7 +2528,7 @@ sources:
     snippet: '| "302" ; Moved Temporarily'
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 35
+      line: 40
 - label: RFC 2119
   url: https://www.rfc-editor.org/rfc/rfc2119.html
   fragments:
@@ -2604,31 +2604,31 @@ sources:
     snippet: '| "408" ; Section 10.4.9: Request Time-out'
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 36
+      line: 41
   - label: problem_details_structure_valid (2)
     section: § 6.1.1
     snippet: '| "413" ; Section 10.4.14: Request Entity Too Large'
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 37
+      line: 42
   - label: problem_details_structure_valid (3)
     section: § 6.1.1
     snippet: '| "414" ; Section 10.4.15: Request-URI Too Large'
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 38
+      line: 43
   - label: problem_details_structure_valid (4)
     section: § 6.1.1
     snippet: '| "416" ; Section 10.4.17: Requested range not satisfiable'
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 39
+      line: 44
   - label: problem_details_structure_valid (5)
     section: § 6.1.1
     snippet: '| "504" ; Section 10.5.5: Gateway Time-out'
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 40
+      line: 45
   - label: sec_websocket_extensions_syntax
     section: § 2.1
     snippet: Except where noted otherwise, linear white space (LWS) can be included between any two adjacent words (token or quoted-string), and between adjacent words and separators, without changing the interpretation of a field.
@@ -3163,7 +3163,7 @@ sources:
     snippet: Although schemes are case-insensitive, the canonical form is lowercase and documents that specify schemes must do so with lowercase letters.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 57
+      line: 110
   - label: referer_uri_valid
     section: § 3.2.1
     snippet: Use of the format "user:password" in the userinfo field is deprecated.
@@ -3324,7 +3324,7 @@ sources:
     snippet: The 422 (Unprocessable Entity) status code means the server understands the content type of the request entity (hence a 415(Unsupported Media Type) status code is inappropriate), and the syntax of the request entity is correct (thus a 400 (Bad Request) status code is inappropriate) but was unable to process the contained instructions.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 42
+      line: 47
 - label: RFC 5234
   url: https://www.rfc-editor.org/rfc/rfc5234.html
   fragments:
@@ -3374,6 +3374,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
       line: 1253
+  - label: problem_details_structure_valid
+    section: § B.1
+    snippet: ALPHA          =  %x41-5A / %x61-7A   ; A-Z / a-z
+    cited_by:
+    - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
+      line: 63
 - label: RFC 5322
   url: https://www.rfc-editor.org/rfc/rfc5322.html
   fragments:
@@ -5647,7 +5653,7 @@ sources:
     snippet: The 413 (Payload Too Large) status code indicates that the server is refusing to process a request because the request payload is larger than the server is willing or able to process.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 41
+      line: 46
 - label: RFC 7234
   url: https://www.rfc-editor.org/rfc/rfc7234.html
   fragments:
@@ -6861,9 +6867,9 @@ sources:
     snippet: A JSON text is a serialized value.
     cited_by:
     - file: lint-http-rules/src/violations/problem_details.rs
-      line: 130
-    - file: lint-http-rules/src/violations/problem_details.rs
       line: 148
+    - file: lint-http-rules/src/violations/problem_details.rs
+      line: 166
   - label: problem_details_content_type
     section: § 11
     snippet: The media type for JSON text is application/json.
@@ -6875,7 +6881,7 @@ sources:
     snippet: JSON text exchanged between systems that are not part of a closed ecosystem MUST be encoded using UTF-8
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 488
+      line: 596
 - label: RFC 8288
   url: https://www.rfc-editor.org/rfc/rfc8288.html
   fragments:
@@ -7585,7 +7591,7 @@ sources:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
       line: 161
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 385
+      line: 493
   - label: the deprecation
     section: § 12.5.2
     snippet: Accept-Charset is deprecated because UTF-8 has become nearly ubiquitous and sending a detailed list of user-preferred charsets wastes bandwidth, increases latency, and makes passive fingerprinting far too easy
@@ -8687,7 +8693,7 @@ sources:
     - file: lint-http-rules/src/rules/content_length_valid.rs
       line: 112
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 526
+      line: 634
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 196
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
@@ -8827,7 +8833,7 @@ sources:
     - file: lint-http-rules/src/rules/patch_partial_update.rs
       line: 200
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 394
+      line: 502
   - label: content_type_present (4)
     section: § 8.3
     snippet: This "MIME sniffing" risks drawing incorrect conclusions about the data, which might expose the user to additional security risks (e.g., "privilege escalation").
@@ -10945,7 +10951,7 @@ sources:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
       line: 174
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 403
+      line: 511
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 149
   - label: lint-http-rules/src/helpers/media_type.rs (7)
@@ -11907,7 +11913,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 195
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 501
+      line: 609
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
       line: 234
   - label: no_body_for_1xx_204_304 (5)
@@ -12073,19 +12079,19 @@ sources:
     snippet: The representation data is in a format and encoding defined by the representation metadata header fields.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 137
+      line: 190
   - label: problem_details_structure_valid (2)
     section: § 8.3
     snippet: In practice, resource owners do not always properly configure their origin server to provide the correct Content-Type for a given representation.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 139
+      line: 192
   - label: problem_details_structure_valid (3)
     section: § 8.3
     snippet: The indicated media type defines both the data format and how that data is intended to be processed by a recipient, within the scope of the received message semantics, after any content codings indicated by Content-Encoding are decoded.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 138
+      line: 191
   - label: proxy_connection_discouraged
     section: § 7.6.1
     snippet: Note that some versions of HTTP prohibit the use of fields for such information, and therefore do not allow the Connection field.
@@ -14437,7 +14443,7 @@ sources:
     - file: lint-http-rules/src/rules/content_length_vs_transfer_encoding.rs
       line: 133
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 524
+      line: 632
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 140
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
@@ -14785,7 +14791,7 @@ sources:
     snippet: If a valid Content-Length header field is present without Transfer-Encoding, its decimal value defines the expected message body length in octets.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 525
+      line: 633
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 135
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
@@ -15947,19 +15953,37 @@ sources:
     snippet: This specification's aim is to define common error formats for applications that need one so that they aren't required to define their own or, worse, tempted to redefine the semantics of existing HTTP status codes.
     cited_by:
     - file: lint-http-rules/src/violations/problem_details.rs
-      line: 110
+      line: 128
   - label: problem_details (2)
     section: § 3
     snippet: The canonical model for problem details is a JSON [JSON] object.
     cited_by:
     - file: lint-http-rules/src/violations/problem_details.rs
-      line: 169
+      line: 187
   - label: problem_details (3)
+    section: § 3.1.1
+    snippet: As a result, it is RECOMMENDED that absolute URIs be used in "type" when possible and that when relative URIs are used, they include the full path (e.g., "/types/123").
+    cited_by:
+    - file: lint-http-rules/src/violations/problem_details.rs
+      line: 307
+  - label: problem_details (4)
+    section: § 3.1.5
+    snippet: As a result, it is RECOMMENDED that absolute URIs be used in "instance" when possible, and that when relative URIs are used, they include the full path (e.g., "/instances/123").
+    cited_by:
+    - file: lint-http-rules/src/violations/problem_details.rs
+      line: 308
+  - label: problem_details (5)
+    section: § 4
+    snippet: If such additional members are defined, their names SHOULD start with a letter (ALPHA, as per [ABNF], Appendix B.1) and SHOULD comprise characters from ALPHA, DIGIT ([ABNF], Appendix B.1), and "_" (so that it can be serialized in formats other than JSON), and they SHOULD be three characters or longer.
+    cited_by:
+    - file: lint-http-rules/src/violations/problem_details.rs
+      line: 334
+  - label: problem_details (6)
     section: § 5
     snippet: Their relative precedence is not clear, since a disagreement might indicate that (for example) an intermediary has changed the HTTP status code in transit (e.g., by a proxy or cache).
     cited_by:
     - file: lint-http-rules/src/violations/problem_details.rs
-      line: 201
+      line: 219
   - label: problem_details_content_type
     section: § 1
     snippet: If the response is still a representation of a resource, for example, it's often preferable to describe the relevant details in that application's format.
@@ -15979,7 +16003,7 @@ sources:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
       line: 181
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 412
+      line: 520
   - label: problem_details_content_type (4)
     section: § 4
     snippet: Problem details are intended to avoid the necessity of establishing new "fault" or "error" document formats, not to replace existing domain-specific formats.
@@ -15993,93 +16017,99 @@ sources:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
       line: 182
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 413
+      line: 521
   - label: problem_details_structure_valid
     section: § 3.1
     snippet: If a member's value type does not match the specified type, the member MUST be ignored -- i.e., processing will continue as if the member had not been present.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 165
+      line: 218
     - file: lint-http-rules/src/violations/problem_details.rs
-      line: 228
+      line: 246
   - label: problem_details_structure_valid (2)
     section: § 3.1
     snippet: Problem detail objects can have the following members.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 468
+      line: 576
   - label: problem_details_structure_valid (3)
     section: § 3.1.1
     snippet: The "type" member is a JSON string containing a URI reference [URI] that identifies the problem type.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 85
+      line: 138
     - file: lint-http-rules/src/violations/problem_details.rs
-      line: 229
+      line: 247
   - label: problem_details_structure_valid (4)
+    section: § 3.1.1
+    snippet: When "type" contains a relative URI, it is resolved relative to the document's base URI, as per [URI], Section 5.
+    cited_by:
+    - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
+      line: 259
+  - label: problem_details_structure_valid (5)
     section: § 3.1.1
     snippet: When this member is not present, its value is assumed to be "about:blank".
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 469
-  - label: problem_details_structure_valid (5)
+      line: 577
+  - label: problem_details_structure_valid (6)
     section: § 3.1.2
     snippet: Generators MUST use the same status code in the actual HTTP response, to assure that generic HTTP software that does not understand this format still behaves correctly.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 186
+      line: 239
     - file: lint-http-rules/src/violations/problem_details.rs
-      line: 202
-  - label: problem_details_structure_valid (6)
+      line: 220
+  - label: problem_details_structure_valid (7)
     section: § 3.1.2
     snippet: The "status" member is a JSON number indicating the HTTP status code ([HTTP], Section 15) generated by the origin server for this occurrence of the problem.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 86
+      line: 139
     - file: lint-http-rules/src/violations/problem_details.rs
-      line: 230
-  - label: problem_details_structure_valid (7)
+      line: 248
+  - label: problem_details_structure_valid (8)
     section: § 3.1.3
     snippet: The "title" member is a JSON string containing a short, human-readable summary of the problem type.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 87
+      line: 140
     - file: lint-http-rules/src/violations/problem_details.rs
-      line: 231
-  - label: problem_details_structure_valid (8)
+      line: 249
+  - label: problem_details_structure_valid (9)
     section: § 3.1.4
     snippet: The "detail" member is a JSON string containing a human-readable explanation specific to this occurrence of the problem.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 88
+      line: 141
     - file: lint-http-rules/src/violations/problem_details.rs
-      line: 232
-  - label: problem_details_structure_valid (9)
+      line: 250
+  - label: problem_details_structure_valid (10)
     section: § 3.1.5
     snippet: The "instance" member is a JSON string containing a URI reference that identifies the specific occurrence of the problem.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 89
+      line: 142
     - file: lint-http-rules/src/violations/problem_details.rs
-      line: 233
-  - label: problem_details_structure_valid (10)
+      line: 251
+  - label: problem_details_structure_valid (11)
     section: § 4.2.1
     snippet: Consequently, any problem details object not carrying an explicit "type" member implicitly uses this URI.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 215
+      line: 311
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 470
+      line: 578
     - file: lint-http-rules/src/violations/problem_details.rs
-      line: 267
-  - label: problem_details_structure_valid (11)
+      line: 285
+  - label: problem_details_structure_valid (12)
     section: § 4.2.1
     snippet: When "about:blank" is used, the title SHOULD be the same as the recommended HTTP status phrase for that code (e.g., "Not Found" for 404, and so on), although it MAY be localized to suit client preferences (expressed with the Accept-Language request header).
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 222
+      line: 318
     - file: lint-http-rules/src/violations/problem_details.rs
-      line: 266
+      line: 284
 - label: RFC 9530
   url: https://www.rfc-editor.org/rfc/rfc9530.html
   fragments:

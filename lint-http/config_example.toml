@@ -2804,6 +2804,11 @@ severity = "warn"
 # A response labelled as problem details carries no content
 severity = "warn"
 
+[violations.problem_details_extension_name_invalid]
+# A problem details extension member's name is not letters, digits and "_", from a letter, three or more long
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
+
 [violations.problem_details_invalid]
 # Content labelled as problem details is a JSON value other than an object
 severity = "warn"
@@ -2819,6 +2824,11 @@ severity = "warn"
 [violations.problem_details_missing]
 # An error response carries a generic media type and no error format
 severity = "info"
+
+[violations.problem_details_relative_reference_invalid]
+# A problem details type or instance is a relative reference without its full path
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
 
 [violations.problem_details_status_conflicting]
 # A problem details status member names another status than the response's

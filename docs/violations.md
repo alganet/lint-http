@@ -402,10 +402,12 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [priority_urgency_invalid](violations/priority_urgency_invalid.md) — Priority urgency is outside 0 to 7
 - [priority_urgency_malformed](violations/priority_urgency_malformed.md) — Priority urgency is not an Integer
 - [problem_details_empty](violations/problem_details_empty.md) — A response labelled as problem details carries no content
+- [problem_details_extension_name_invalid](violations/problem_details_extension_name_invalid.md) — A problem details extension member's name is not letters, digits and "_", from a letter, three or more long
 - [problem_details_invalid](violations/problem_details_invalid.md) — Content labelled as problem details is a JSON value other than an object
 - [problem_details_malformed](violations/problem_details_malformed.md) — Content labelled as problem details is not a JSON document
 - [problem_details_member_invalid](violations/problem_details_member_invalid.md) — A problem details member is not the JSON type its definition names
 - [problem_details_missing](violations/problem_details_missing.md) — An error response carries a generic media type and no error format
+- [problem_details_relative_reference_invalid](violations/problem_details_relative_reference_invalid.md) — A problem details type or instance is a relative reference without its full path
 - [problem_details_status_conflicting](violations/problem_details_status_conflicting.md) — A problem details status member names another status than the response's
 - [problem_details_title_conflicting](violations/problem_details_title_conflicting.md) — An about:blank problem is titled with something other than its status code's phrase
 - [product_missing](violations/product_missing.md) — A product list opens with something that is not a product

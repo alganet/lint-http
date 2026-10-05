@@ -5,17 +5,20 @@
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::problem_details::{
-    PROBLEM_DETAILS_EMPTY, PROBLEM_DETAILS_INVALID, PROBLEM_DETAILS_MALFORMED,
-    PROBLEM_DETAILS_MEMBER_INVALID, PROBLEM_DETAILS_STATUS_CONFLICTING,
+    PROBLEM_DETAILS_EMPTY, PROBLEM_DETAILS_EXTENSION_NAME_INVALID, PROBLEM_DETAILS_INVALID,
+    PROBLEM_DETAILS_MALFORMED, PROBLEM_DETAILS_MEMBER_INVALID,
+    PROBLEM_DETAILS_RELATIVE_REFERENCE_INVALID, PROBLEM_DETAILS_STATUS_CONFLICTING,
     PROBLEM_DETAILS_TITLE_CONFLICTING, RFC_8259_2, RFC_9457_3, RFC_9457_3_1, RFC_9457_3_1_2,
-    RFC_9457_4_2_1,
+    RFC_9457_3_1_5, RFC_9457_4, RFC_9457_4_2_1,
 };
 use crate::violations::ViolationDef;
 
 /// Three ways content contradicts the format its own `Content-Type` names:
 /// nothing there, not a JSON document, not a JSON object. And two ways an
 /// object's members do: a member that is not its type, a `status` that is not
-/// the response's, and an `about:blank` title that is not the status's phrase.
+/// the response's, an `about:blank` title that is not the status's phrase, a
+/// relative `type` or `instance` without its full path, and an extension
+/// member's name.
 static DECLARED: &[&ViolationDef] = &[
     &PROBLEM_DETAILS_EMPTY,
     &PROBLEM_DETAILS_MALFORMED,
@@ -23,6 +26,8 @@ static DECLARED: &[&ViolationDef] = &[
     &PROBLEM_DETAILS_MEMBER_INVALID,
     &PROBLEM_DETAILS_STATUS_CONFLICTING,
     &PROBLEM_DETAILS_TITLE_CONFLICTING,
+    &PROBLEM_DETAILS_RELATIVE_REFERENCE_INVALID,
+    &PROBLEM_DETAILS_EXTENSION_NAME_INVALID,
 ];
 
 /// Phrases an earlier specification recommended for a code whose registered
@@ -51,6 +56,54 @@ const EARLIER_PHRASES: &[(u16, &str)] = &[
     (422, "Unprocessable Entity"),
     (504, "Gateway Time-out"),
 ];
+
+/// What an extension member's name breaks of § 4's three conditions, each
+/// worded to follow the name in a sentence; empty when it breaks none.
+/// `ALPHA` and `DIGIT` are ABNF's, so a letter outside ASCII is not one.
+// cite(RFC 5234 § B.1): "ALPHA          =  %x41-5A / %x61-7A   ; A-Z / a-z"
+fn extension_name_defects(name: &str) -> Vec<String> {
+    let mut breaks = Vec::new();
+    if !name.starts_with(|c: char| c.is_ascii_alphabetic()) {
+        breaks.push(match name.chars().next() {
+            Some(c) => format!("starts with {}", describe_decoded_char(c)),
+            None => "is empty".to_owned(),
+        });
+    }
+    if let Some(c) = name
+        .chars()
+        .skip(1)
+        .find(|&c| !(c.is_ascii_alphanumeric() || c == '_'))
+    {
+        breaks.push(format!("holds {}", describe_decoded_char(c)));
+    }
+    if (1..3).contains(&name.chars().count()) {
+        breaks.push(format!("is {} long", plural(name.chars().count())));
+    }
+    breaks
+}
+
+/// A character of a decoded JSON name as a finding names it: quoted where it
+/// is visible ASCII, and by code point otherwise.
+///
+/// Not [`crate::helpers::shown::describe_char`], which reads a `char` as the
+/// octet it came from: a JSON string is decoded text, so `é` here is the code
+/// point U+00E9 and not the octet %xE9.
+fn describe_decoded_char(c: char) -> String {
+    if c.is_ascii_graphic() {
+        format!("'{c}'")
+    } else {
+        format!("U+{:04X}", u32::from(c))
+    }
+}
+
+/// "one character" or "two characters", for the length clause.
+fn plural(n: usize) -> &'static str {
+    if n == 1 {
+        "one character"
+    } else {
+        "two characters"
+    }
+}
 
 /// Whether a `type` member names `about:blank`. The scheme is
 /// case-insensitive and the rest is compared as written.
@@ -198,6 +251,49 @@ impl ProblemDetailsStructureValid {
         }
 
         out.extend(Self::title_finding(ctx, resp, object));
+
+        // A relative reference is resolved against the document's base, so
+        // one that does not start from the root names a different type or
+        // instance at every resource that sends it. A scheme, a leading `/`
+        // and a network-path `//` each carry the path whatever the base.
+        // cite(RFC 9457 § 3.1.1): "When "type" contains a relative URI, it is resolved relative to the document's base URI, as per [URI], Section 5."
+        for name in ["type", "instance"] {
+            let Some(serde_json::Value::String(reference)) = object.get(name) else {
+                continue;
+            };
+            if crate::helpers::scheme::scheme_prefix(reference).is_none()
+                && !reference.starts_with('/')
+            {
+                out.push(ctx.report_with(
+                    &PROBLEM_DETAILS_RELATIVE_REFERENCE_INVALID,
+                    format!(
+                        "Problem details member \"{name}\" is the relative reference {}, which resolves against the URI of whichever resource sends it, so one value names a different {name} at each; write it as an absolute URI or as a path from the root",
+                        member_as_written(&serde_json::Value::String(reference.clone()))
+                    ),
+                ));
+            }
+        }
+
+        // Every member that is not one of the five is an extension, and its
+        // name is the problem type definition's.
+        out.extend(
+            object
+                .keys()
+                .filter(|name| MEMBERS.iter().all(|&(member, _)| member != name.as_str()))
+                .filter_map(|name| {
+                    let breaks = extension_name_defects(name);
+                    (!breaks.is_empty()).then(|| {
+                        ctx.report_with(
+                            &PROBLEM_DETAILS_EXTENSION_NAME_INVALID,
+                            format!(
+                                "Problem details extension member {} {}; a name starts with a letter, holds only letters, digits and \"_\", and is three characters or longer, so the object can be written in formats other than JSON",
+                                member_as_written(&serde_json::Value::String(name.clone())),
+                                breaks.join(", ")
+                            ),
+                        )
+                    })
+                }),
+        );
         out
     }
 
@@ -268,7 +364,7 @@ impl RuleMeta for ProblemDetailsStructureValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a response whose `Content-Type` is `application/problem+json` but whose content is not the problem details JSON object that media type identifies — content that is empty, that does not parse as JSON, or that parses as some other JSON value (an array, a string, a number). RFC 9457 defines the format; it obsoletes RFC 7807.\n\n**Any status code.** RFC 9457 says problem details \"can be used with any HTTP status code, but they most naturally fit the semantics of 4xx and 5xx responses\". Whether they *suit* a status is `problem_details_content_type`'s question; this rule's is whether content labelled as problem details is problem details, and that question reads the same on a 200 as on a 500.\n\n**Only where there is a document to read.** A response to `HEAD`, a `1xx`, `204`, `205` or `304`, and a `2xx` to `CONNECT` carry no content, so an empty capture there is what the exchange requires and not an empty document. A single-part `206` encloses one range of the representation, which is a slice of the format rather than a document in it, so it is not parsed either; a `206` whose range is the whole representation is.\n\n**An empty JSON object is conforming and is not reported.** Every member is optional: §3.1 introduces them with \"can have\", §3.1.1 says that when `type` is absent \"its value is assumed to be `about:blank`\", and §4.2.1 confirms that \"any problem details object not carrying an explicit `type` member implicitly uses this URI\" — the registered type meaning the problem has no semantics beyond the status code. So `{}` is a problem details object that says exactly that.\n\n**Then an object's members are read against their definitions.** §3.1 defines five members and the JSON type of each — `type`, `title`, `detail` and `instance` are strings, `status` is a number — and has a recipient ignore a member of another type as if it had not been sent, so one written as another type is reported once per member. A `status` number has to be the response's own status code: generic HTTP software acts on the status line and never reads the object, and §3.1.2 requires the generator to use the same code in both. `404.0` is the number 404. A `status` that is not a number is ignored, so it names no status to compare. Extension members are the sender's own and are not read.\n\n**And a problem with no type of its own is titled with its status's phrase.** An object whose `type` is `about:blank`, or that has no `type` a recipient reads, says nothing beyond the status code, and §4.2.1 has its `title` be the phrase recommended for that code: the HTTP Status Code registry's, or one an earlier specification recommended for the same code (`Unprocessable Entity` for 422), compared without regard to case. A code the registry gives no phrase is not read, and neither is a response whose `Content-Language` names no English language, since the title may be the phrase translated.\n\n**What the finding rests on.** No RFC states a MUST that content match its `Content-Type`. RFC 9110 §8.1 defines representation data as being \"in a format and encoding defined by the representation metadata header fields\", §8.3 says the indicated media type \"defines both the data format and how that data is intended to be processed by a recipient\", and the same section calls a server that does otherwise one that has not been configured \"to provide the correct Content-Type for a given representation\". A finding is a contradiction between two things the message itself states, not a matter of taste — but it is definitional in origin, not a stated requirement.\n\n**Limits.** Only the JSON serialization is checked: RFC 9457 defines an equivalent XML format (`application/problem+xml`) in Appendix B, and measuring an XML document against it needs a parser this crate does not have. A `Content-Encoding`, or a `Transfer-Encoding` naming any coding but `chunked`, means the captured octets are the coded form, since a capture removes the chunked framing and nothing else, so they are not parsed as JSON — the emptiness checks still apply, since a coded representation of nothing is still nothing. Two `Content-Type` field lines are declined: `Content-Type` is a singleton, recipients often act on the last member, and `content_type_valid` reports the duplication. A response carrying no `Content-Type` at all is `content_type_present`'s finding, and an unparseable one is `content_type_valid`'s.\n\nCaptured bodies are available to rules in memory, and `captures_include_body` decides whether they are also written to the captures file — a file written with it reads its bodies back, so this rule reaches the same content on a replay that it reached live, and a file written without it carries none. A body captured as a truncated prefix is not parsed. Nor is a counted zero read as an empty document when the reading stopped before the body's end — the zero is then where the reading stopped, not where the content ran out. Where no bytes are available at all, the emptiness half of the question is still answered from the counted octets, or failing that from a declared `Content-Length` of zero, which is evidence only when no `Transfer-Encoding` overrides it."
+        "Reports a response whose `Content-Type` is `application/problem+json` but whose content is not the problem details JSON object that media type identifies — content that is empty, that does not parse as JSON, or that parses as some other JSON value (an array, a string, a number). RFC 9457 defines the format; it obsoletes RFC 7807.\n\n**Any status code.** RFC 9457 says problem details \"can be used with any HTTP status code, but they most naturally fit the semantics of 4xx and 5xx responses\". Whether they *suit* a status is `problem_details_content_type`'s question; this rule's is whether content labelled as problem details is problem details, and that question reads the same on a 200 as on a 500.\n\n**Only where there is a document to read.** A response to `HEAD`, a `1xx`, `204`, `205` or `304`, and a `2xx` to `CONNECT` carry no content, so an empty capture there is what the exchange requires and not an empty document. A single-part `206` encloses one range of the representation, which is a slice of the format rather than a document in it, so it is not parsed either; a `206` whose range is the whole representation is.\n\n**An empty JSON object is conforming and is not reported.** Every member is optional: §3.1 introduces them with \"can have\", §3.1.1 says that when `type` is absent \"its value is assumed to be `about:blank`\", and §4.2.1 confirms that \"any problem details object not carrying an explicit `type` member implicitly uses this URI\" — the registered type meaning the problem has no semantics beyond the status code. So `{}` is a problem details object that says exactly that.\n\n**Then an object's members are read against their definitions.** §3.1 defines five members and the JSON type of each — `type`, `title`, `detail` and `instance` are strings, `status` is a number — and has a recipient ignore a member of another type as if it had not been sent, so one written as another type is reported once per member. A `status` number has to be the response's own status code: generic HTTP software acts on the status line and never reads the object, and §3.1.2 requires the generator to use the same code in both. `404.0` is the number 404. A `status` that is not a number is ignored, so it names no status to compare. Extension members are the sender's own and are not read.\n\n**And a problem with no type of its own is titled with its status's phrase.** An object whose `type` is `about:blank`, or that has no `type` a recipient reads, says nothing beyond the status code, and §4.2.1 has its `title` be the phrase recommended for that code: the HTTP Status Code registry's, or one an earlier specification recommended for the same code (`Unprocessable Entity` for 422), compared without regard to case. A code the registry gives no phrase is not read, and neither is a response whose `Content-Language` names no English language, since the title may be the phrase translated.\n\n**A relative `type` or `instance` carries its full path**, as §3.1.1 and §3.1.5 recommend: a relative reference resolves against the URI of whichever resource sends it, so `\"out-of-credit\"` names a different problem type at every endpoint. A reference with a scheme, one starting with `/`, and a network-path reference are not reported.\n\n**And an extension member's name is one §4 describes**: it starts with a letter, holds only letters, digits and `_`, and is three characters or longer, so the problem can be serialized in formats other than JSON. Each name that is not is one finding, naming what it breaks.\n\n**What the finding rests on.** No RFC states a MUST that content match its `Content-Type`. RFC 9110 §8.1 defines representation data as being \"in a format and encoding defined by the representation metadata header fields\", §8.3 says the indicated media type \"defines both the data format and how that data is intended to be processed by a recipient\", and the same section calls a server that does otherwise one that has not been configured \"to provide the correct Content-Type for a given representation\". A finding is a contradiction between two things the message itself states, not a matter of taste — but it is definitional in origin, not a stated requirement.\n\n**Limits.** Only the JSON serialization is checked: RFC 9457 defines an equivalent XML format (`application/problem+xml`) in Appendix B, and measuring an XML document against it needs a parser this crate does not have. A `Content-Encoding`, or a `Transfer-Encoding` naming any coding but `chunked`, means the captured octets are the coded form, since a capture removes the chunked framing and nothing else, so they are not parsed as JSON — the emptiness checks still apply, since a coded representation of nothing is still nothing. Two `Content-Type` field lines are declined: `Content-Type` is a singleton, recipients often act on the last member, and `content_type_valid` reports the duplication. A response carrying no `Content-Type` at all is `content_type_present`'s finding, and an unparseable one is `content_type_valid`'s.\n\nCaptured bodies are available to rules in memory, and `captures_include_body` decides whether they are also written to the captures file — a file written with it reads its bodies back, so this rule reaches the same content on a replay that it reached live, and a file written without it carries none. A body captured as a truncated prefix is not parsed. Nor is a counted zero read as an empty document when the reading stopped before the body's end — the zero is then where the reading stopped, not where the content ran out. Where no bytes are available at all, the emptiness half of the question is still answered from the counted octets, or failing that from a declared `Content-Length` of zero, which is evidence only when no `Transfer-Encoding` overrides it."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -276,6 +372,8 @@ impl RuleMeta for ProblemDetailsStructureValid {
             RFC_9457_3,
             RFC_9457_3_1,
             RFC_9457_3_1_2,
+            RFC_9457_3_1_5,
+            RFC_9457_4,
             RFC_9457_4_2_1,
             RFC_9110_8_1,
             RFC_8259_2,
@@ -327,6 +425,16 @@ impl RuleMeta for ProblemDetailsStructureValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("no type of its own, and a title that is not the status's phrase"),
                 snippet: "HTTP/1.1 422 Unprocessable Content\nContent-Type: application/problem+json\nContent-Length: 58\n\n{\"title\":\"Validation failed\",\"detail\":\"email is required\"}",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("a relative type, which names a different problem at every resource"),
+                snippet: "HTTP/1.1 403 Forbidden\nContent-Type: application/problem+json\nContent-Length: 65\n\n{\"type\":\"out-of-credit\",\"title\":\"You do not have enough credit.\"}",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("an extension member named with a hyphen"),
+                snippet: "HTTP/1.1 400 Bad Request\nContent-Type: application/problem+json\nContent-Length: 53\n\n{\"title\":\"Bad Request\",\"trace-id\":\"4bf92f3577b34da6\"}",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -1159,6 +1267,89 @@ mod tests {
             "{}",
             title.message
         );
+    }
+
+    /// § 3.1.1 and § 3.1.5: a relative `type` or `instance` carries its full
+    /// path. One that does not resolves to a different URI at each resource;
+    /// a scheme, a leading `/` or a network path does not depend on the base.
+    #[rstest]
+    #[case::type_segment(b"{\"type\":\"out-of-credit\",\"title\":\"No credit\"}".as_slice(), Some("\"type\" is the relative reference \"out-of-credit\""))]
+    #[case::instance_segment(b"{\"title\":\"Forbidden\",\"instance\":\"msgs/abc\"}".as_slice(), Some("\"instance\" is the relative reference \"msgs/abc\""))]
+    #[case::dot_segment(b"{\"type\":\"../probs/x\",\"title\":\"x\"}".as_slice(), Some("\"../probs/x\""))]
+    #[case::query_only(b"{\"type\":\"?kind=credit\",\"title\":\"x\"}".as_slice(), Some("\"?kind=credit\""))]
+    #[case::full_path(b"{\"type\":\"/types/123\",\"title\":\"x\",\"instance\":\"/instances/123\"}".as_slice(), None)]
+    #[case::network_path(b"{\"type\":\"//example.com/probs/x\",\"title\":\"x\"}".as_slice(), None)]
+    #[case::https(b"{\"type\":\"https://example.com/probs/x\",\"title\":\"x\"}".as_slice(), None)]
+    #[case::tag(b"{\"type\":\"tag:example@example.org,2021-09-17:OutOfLuck\",\"title\":\"x\"}".as_slice(), None)]
+    #[case::urn(b"{\"title\":\"Forbidden\",\"instance\":\"urn:uuid:6e8bc430-9c3a-11d9-9669-0800200c9a66\"}".as_slice(), None)]
+    fn a_relative_reference_carries_its_full_path(
+        #[case] body: &'static [u8],
+        #[case] clause: Option<&str>,
+    ) {
+        let tx = fixture(403, &[PJ], Some(body), Some(body.len() as u64));
+        let found = check_all(&tx);
+        match clause {
+            Some(clause) => {
+                assert_eq!(found.len(), 1, "{found:?}");
+                assert_eq!(
+                    found[0].violation,
+                    "problem_details_relative_reference_invalid"
+                );
+                assert_eq!(found[0].severity, crate::lint::Severity::Warn);
+                assert!(found[0].message.contains(clause), "{}", found[0].message);
+            }
+            None => assert!(found.is_empty(), "{found:?}"),
+        }
+    }
+
+    /// § 4: an extension member's name starts with a letter, holds letters,
+    /// digits and `_`, and is three characters or longer. Each name is its own
+    /// finding and says which of the three it breaks; the five members § 3.1
+    /// defines are not extensions.
+    #[rstest]
+    #[case::hyphen("trace-id", Some("holds '-'"))]
+    #[case::short("id", Some("is two characters long"))]
+    #[case::one_letter("x", Some("is one character long"))]
+    #[case::underscore_first("_links", Some("starts with '_'"))]
+    #[case::digit_first("2fa", Some("starts with '2'"))]
+    #[case::at_sign("@context", Some("starts with '@'"))]
+    #[case::two_breaks("_x", Some("starts with '_', is two characters long"))]
+    #[case::non_ascii_letter("café", Some("holds U+00E9"))]
+    #[case::empty("", Some("is empty"))]
+    #[case::camel("traceId", None)]
+    #[case::snake("error_code", None)]
+    #[case::three("req", None)]
+    #[case::digits_after("v2api", None)]
+    fn an_extension_name_is_letters_digits_and_underscore(
+        #[case] name: &str,
+        #[case] clause: Option<&str>,
+    ) {
+        let body = format!(
+            "{{\"title\":\"Not Found\",{}:1}}",
+            serde_json::Value::from(name)
+        );
+        let mut tx = fixture(404, &[PJ], None, Some(body.len() as u64));
+        tx.response_body = Some(bytes::Bytes::from(body));
+        let found = check_all(&tx);
+        match clause {
+            Some(clause) => {
+                assert_eq!(found.len(), 1, "{found:?}");
+                assert_eq!(found[0].violation, "problem_details_extension_name_invalid");
+                assert!(found[0].message.contains(clause), "{}", found[0].message);
+            }
+            None => assert!(found.is_empty(), "{found:?}"),
+        }
+    }
+
+    #[test]
+    fn each_extension_name_is_its_own_finding() {
+        let body = b"{\"title\":\"Not Found\",\"id\":1,\"trace-id\":\"a\",\"traceId\":\"a\",\"detail\":\"d\"}";
+        let tx = fixture(404, &[PJ], Some(body), Some(body.len() as u64));
+        let found = check_all(&tx);
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert!(found
+            .iter()
+            .all(|v| v.violation == "problem_details_extension_name_invalid"));
     }
 
     /// A `Content-Type` parameter may carry `obs-text` in a quoted-string, and the

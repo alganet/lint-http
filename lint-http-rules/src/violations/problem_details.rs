@@ -31,10 +31,12 @@
 //! three readings of one message with nothing in it. Same sender, same repair,
 //! one id — the evidence path is not the defect.
 //!
-//! **The last three are about the object's members**, once there is an
+//! **The last five are about the object's members**, once there is an
 //! object: § 3.1 gives each of the five a JSON type, § 3.1.2 ties the one that
-//! names a status to the status the response carries, and § 4.2.1 ties the
-//! title of a problem with no type of its own to that status's phrase.
+//! names a status to the status the response carries, § 4.2.1 ties the title
+//! of a problem with no type of its own to that status's phrase, § 3.1.1 and
+//! § 3.1.5 ask a relative `type` or `instance` to carry its full path, and § 4
+//! names what an extension member's name is made of.
 
 use crate::lint::Severity;
 use crate::lint::Strength;
@@ -90,6 +92,22 @@ pub const RFC_9457_4_2_1: SpecRef = SpecRef {
     section: Some("4.2.1"),
     url: "https://www.rfc-editor.org/rfc/rfc9457.html#section-4.2.1",
     note: "`about:blank`, the registered problem type for a problem with no semantics beyond the status code — the sentence saying an object carrying no explicit `type` implicitly uses it, which is why an empty object is conforming, and the SHOULD that its title be the status code's recommended phrase",
+};
+
+/// Defining a problem type, and the names its extension members should have.
+pub const RFC_9457_4: SpecRef = SpecRef {
+    spec: "RFC 9457",
+    section: Some("4"),
+    url: "https://www.rfc-editor.org/rfc/rfc9457.html#section-4",
+    note: "Defining New Problem Types — what a definition documents, and the three SHOULDs on the name of an extension member it adds: a letter first, then letters, digits and \"_\", three characters or more",
+};
+
+/// The `instance` member, and the full path a relative one should carry.
+pub const RFC_9457_3_1_5: SpecRef = SpecRef {
+    spec: "RFC 9457",
+    section: Some("3.1.5"),
+    url: "https://www.rfc-editor.org/rfc/rfc9457.html#section-3.1.5",
+    note: "The \"instance\" member — a URI reference, resolved against the document's base URI when relative, and RECOMMENDED absolute or, when relative, carrying the full path; § 3.1.1 says the same of \"type\"",
 };
 
 defects! {
@@ -273,6 +291,55 @@ defects! {
         spec: &[RFC_9457_4_2_1],
         strength: Strength::Should,
     }
+
+    /// A `type` or `instance` member written as a relative reference that does
+    /// not carry the full path: `"out-of-credit"`, `"msgs/abc"`,
+    /// `"../probs/x"`.
+    ///
+    /// **One string, a different identifier at every resource.** A relative
+    /// reference is resolved against the document's base URI, so the same
+    /// `"example-problem"` sent by `/foo/bar/123` and by `/widget/456` names two
+    /// problem types, and a client keying on the type sees two problems where
+    /// the API meant one. The section's own example is that case. A reference
+    /// with a scheme (`https:`, `tag:`, `urn:`), one starting with `/`, or a
+    /// network-path reference (`//host/...`) carries its path whatever the base.
+    ///
+    // cite(RFC 9457 § 3.1.1): "As a result, it is RECOMMENDED that absolute URIs be used in "type" when possible and that when relative URIs are used, they include the full path (e.g., "/types/123")."
+    // cite(RFC 9457 § 3.1.5): "As a result, it is RECOMMENDED that absolute URIs be used in "instance" when possible, and that when relative URIs are used, they include the full path (e.g., "/instances/123")."
+    PROBLEM_DETAILS_RELATIVE_REFERENCE_INVALID = {
+        id: "problem_details_relative_reference_invalid",
+        title: "A problem details type or instance is a relative reference without its full path",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_9457_3_1_5],
+        strength: Strength::Should,
+    }
+
+    /// An extension member whose name does not start with a letter, holds a
+    /// character other than a letter, a digit or `_`, or is shorter than three
+    /// characters: `"trace-id"`, `"id"`, `"_links"`, `"@context"`.
+    ///
+    /// **Named so it can be written in a format other than JSON.** The
+    /// section gives the reason with the rule: RFC 9457's XML serialization
+    /// writes each member as an element, and the format's other
+    /// serializations are expected to do the same, so a name an element
+    /// cannot carry is one the problem type cannot be sent in either. The
+    /// sentence binds the problem type's definition, and the name on the wire
+    /// is what that definition wrote; the server sending it is the one that can
+    /// rename it.
+    ///
+    /// **One finding per name**, naming each condition it breaks. The five
+    /// members § 3.1 defines are not extensions and are not read here.
+    ///
+    // cite(RFC 9457 § 4): "If such additional members are defined, their names SHOULD start with a letter (ALPHA, as per [ABNF], Appendix B.1) and SHOULD comprise characters from ALPHA, DIGIT ([ABNF], Appendix B.1), and "_" (so that it can be serialized in formats other than JSON), and they SHOULD be three characters or longer."
+    PROBLEM_DETAILS_EXTENSION_NAME_INVALID = {
+        id: "problem_details_extension_name_invalid",
+        title: "A problem details extension member's name is not letters, digits and \"_\", from a letter, three or more long",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_9457_4],
+        strength: Strength::Should,
+    }
 }
 
 #[cfg(test)]
@@ -290,6 +357,8 @@ mod tests {
             &PROBLEM_DETAILS_INVALID,
             &PROBLEM_DETAILS_MEMBER_INVALID,
             &PROBLEM_DETAILS_TITLE_CONFLICTING,
+            &PROBLEM_DETAILS_RELATIVE_REFERENCE_INVALID,
+            &PROBLEM_DETAILS_EXTENSION_NAME_INVALID,
         ] {
             assert!(
                 PROBLEM_DETAILS_MISSING.default_severity < def.default_severity,
@@ -317,6 +386,8 @@ mod tests {
             &PROBLEM_DETAILS_STATUS_CONFLICTING,
             &PROBLEM_DETAILS_MEMBER_INVALID,
             &PROBLEM_DETAILS_TITLE_CONFLICTING,
+            &PROBLEM_DETAILS_RELATIVE_REFERENCE_INVALID,
+            &PROBLEM_DETAILS_EXTENSION_NAME_INVALID,
         ] {
             assert!(def.message.is_empty(), "{}", def.id);
         }
