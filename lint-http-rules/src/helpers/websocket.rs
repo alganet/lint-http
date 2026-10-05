@@ -251,12 +251,19 @@ impl std::fmt::Display for SecWebSocketKeyDefect {
 // cite(RFC 6455 § 4.1, label: Sec-WebSocket-Key nonce): "The value of this header field MUST be a nonce consisting of a randomly selected 16-byte value that has been base64-encoded"
 pub fn sec_websocket_key_defect(value: &str) -> Option<SecWebSocketKeyDefect> {
     let value = trim_ows(value);
-    // Every character the alphabet holds is one octet, and the reader that hands a
-    // captured value here gives one `char` per octet -- so a `char` above %x7F costs
-    // two bytes the moment the string is read as bytes, and the decoder would name
-    // %xC2 or %xC3 where the sender wrote %xA0 or %xE9. One scan, before the decode,
-    // keeps the finding pointed at the octet that is actually in the message.
-    if let Some(c) = value.chars().find(|c| !c.is_ascii()) {
+    // The alphabet is asked of every octet before the decoder is asked anything,
+    // for two reasons. Every character the alphabet holds is one octet, and the
+    // reader that hands a captured value here gives one `char` per octet -- so a
+    // `char` above %x7F costs two bytes the moment the string is read as bytes, and
+    // the decoder would name %xC2 or %xC3 where the sender wrote %xA0 or %xE9. And
+    // the decoder reports the first refusal it meets, so a pad character in the
+    // middle hid every foreign octet after it: `…ZQ==,dGhl` was a `Shape`, whose
+    // sentence says every character is a base64 character, about a value holding
+    // a comma.
+    if let Some(c) = value
+        .chars()
+        .find(|&c| !(c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '=')))
+    {
         return Some(SecWebSocketKeyDefect::Alphabet(c as u8));
     }
     match base64::engine::general_purpose::STANDARD.decode(value) {
@@ -445,6 +452,12 @@ mod tests {
     // %xE9 is `obs-text`, which no field but one carrying opaque data may hold and
     // `base64-character` certainly does not.
     #[case("dGhlIHNhbXBsZSBub25jZQ\u{e9}=", SecWebSocketKeyDefect::Alphabet(0xe9))]
+    // A foreign octet after a misplaced pad character is still the alphabet's: the
+    // decoder meets the pad first, and the verdict is not the decoder's order.
+    #[case("dGhlIHNhbXBsZSBub25jZQ==,dGhl", SecWebSocketKeyDefect::Alphabet(b','))]
+    #[case("AA==AA!A", SecWebSocketKeyDefect::Alphabet(b'!'))]
+    #[case("dGhlIHNhbXBsZSBub25jZQ== x", SecWebSocketKeyDefect::Alphabet(b' '))]
+    #[case("dGhl=IHNhbXBsZSBub25jZQ!=", SecWebSocketKeyDefect::Alphabet(b'!'))]
     // A pad character is in the grammar; a pad character here is not.
     #[case("dGhs=IHNhbXBsZSBub25jZQ==", SecWebSocketKeyDefect::Shape)]
     // Twenty-two symbols and no padding: the count is right and the spelling is not.
