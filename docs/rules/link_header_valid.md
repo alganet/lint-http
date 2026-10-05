@@ -28,6 +28,8 @@ Parses the `Link` field of a request and of a response — every field line of o
 
 **RFC 8297 requires nothing of a `Link` in a 103.** Its five modals are two MUST NOTs and a SHOULD NOT addressed to the client about what it does with fields it received, plus two MAYs handed to the server; none of them is about this field's content. The status-gated check this replaces asked a 103's members for a `rel` and let every other response omit it — a narrower rendering of §3.3's MUST, which is stated once for every link-value there is.
 
+**A target or an `anchor` that is an `http` or `https` reference may not carry a userinfo.** RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in such a reference sent as a field value, and tells a recipient to treat one as an error. A network-path reference (`//user@host/p`) takes the target URI's scheme and is read the same way, and the finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1).
+
 **What this rule does not decide.**
 
 - **What a `media` value holds.** §1.1 imports its production — `media-query-list` — from the dated 2012 CSS3 Media Queries Recommendation: a grammar in CSS's formalism rather than ABNF, from a document this catalogue does not read, whose own error handling folds a query it cannot parse to `not all` rather than refusing it. Measuring a value against the pinned 2012 grammar would adjudicate a drift this catalogue has not audited — the Media Queries syntax senders write today derives range forms the 2012 document does not print — and a floor loose enough to sidestep the drift would measure nothing. §3.4.1's one MUST about the value (quote it if it holds a `;` or `,`) needs no rule, because the serialisation enforces it itself: unquoted, those characters are this field's own delimiters, so the value never arrives as one value to ask about.
@@ -82,6 +84,7 @@ Parses the `Link` field of a request and of a response — every field line of o
 - [uri_scheme_character_forbidden](../violations/uri_scheme_character_forbidden.md) — URI scheme holds a character outside letters, digits, '+', '-' and '.'
 - [uri_scheme_empty](../violations/uri_scheme_empty.md) — URI scheme is empty
 - [uri_scheme_leading_letter_missing](../violations/uri_scheme_leading_letter_missing.md) — URI scheme does not begin with a letter
+- [uri_userinfo_forbidden](../violations/uri_userinfo_forbidden.md) — An http or https reference carries a userinfo
 
 ## Specifications
 
@@ -112,6 +115,7 @@ Parses the `Link` field of a request and of a response — every field line of o
 - [RFC 3986 §3.2.3](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.2.3): Port — `port = *DIGIT`, which has no lower bound, no upper bound, and admits the empty string
 - [RFC 9110 §4.2.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.1): http URI Scheme — a TCP connection and no more, `http-URI = "http" "://" authority path-abempty [ "?" query ]`, the default port, and the MUST NOT against an empty host identifier with the recipient's MUST to reject one
 - [RFC 9110 §4.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.2): https URI Scheme — what "secured" means for a resource named by one and the client's MUST to secure its requests for it, the same shape as the http scheme with TLS and port 443, and the MUST NOT against an empty host identifier
+- [RFC 9110 §4.2.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.4): Deprecation of userinfo in http(s) URIs — a sender MUST NOT generate the subcomponent and its "@" in an http or https reference sent as a target URI or a field value, and a recipient SHOULD treat its presence as an error, since it is likely there to obscure the authority
 - [RFC 5646 §2.1](https://www.rfc-editor.org/rfc/rfc5646.html#section-2.1): Syntax: the `Language-Tag` production, wherever a field or a parameter carries one. Its prose properties are enforced; its subtag ordering and length classes are not
 - [RFC 6838 §4.2](https://www.rfc-editor.org/rfc/rfc6838.html#section-4.2): Naming Requirements: `restricted-name`, the production behind both halves of a `type` value. It opens on a letter or digit and closes at 127 characters, and §3.4.1's ABNF for the value ends at the subtype-name, so there is no parameters group and no wildcard here
 - [HTML Semantics §4.2.4.4](https://html.spec.whatwg.org/multipage/semantics.html#processing-link-headers): *Processing `Link` headers* — the algorithm that reads this field out of a **response** and, for `rel=preload`, returns early when `as` does not exist or names no preload destination. The only published sentences pairing the two, and the reason both findings are worded as a member being discarded rather than as a MUST

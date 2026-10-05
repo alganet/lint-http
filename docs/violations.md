@@ -570,6 +570,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [uri_scheme_character_forbidden](violations/uri_scheme_character_forbidden.md) — URI scheme holds a character outside letters, digits, '+', '-' and '.'
 - [uri_scheme_empty](violations/uri_scheme_empty.md) — URI scheme is empty
 - [uri_scheme_leading_letter_missing](violations/uri_scheme_leading_letter_missing.md) — URI scheme does not begin with a letter
+- [uri_userinfo_forbidden](violations/uri_userinfo_forbidden.md) — An http or https reference carries a userinfo
 - [user_agent_missing](violations/user_agent_missing.md) — A request does not say what sent it
 - [validator_missing](violations/validator_missing.md) — A response gives a later request nothing to validate against
 - [vary_accept_encoding_missing](violations/vary_accept_encoding_missing.md) — A response coded from Accept-Encoding does not name it in Vary

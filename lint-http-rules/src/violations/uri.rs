@@ -79,6 +79,15 @@ pub const RFC_9110_4_2_1: SpecRef = SpecRef {
     note: "http URI Scheme — a TCP connection and no more, `http-URI = \"http\" \"://\" authority path-abempty [ \"?\" query ]`, the default port, and the MUST NOT against an empty host identifier with the recipient's MUST to reject one",
 };
 
+/// The userinfo subcomponent's place in the two schemes: deprecated, forbidden
+/// to a sender in a target URI or a field value, and an error to a recipient.
+pub const RFC_9110_4_2_4: SpecRef = SpecRef {
+    spec: "RFC 9110",
+    section: Some("4.2.4"),
+    url: "https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.4",
+    note: "Deprecation of userinfo in http(s) URIs — a sender MUST NOT generate the subcomponent and its \"@\" in an http or https reference sent as a target URI or a field value, and a recipient SHOULD treat its presence as an error, since it is likely there to obscure the authority",
+};
+
 /// The `https` scheme's, differing from the above in the scheme name, the
 /// default port and the security requirement — and stating the empty-host MUST
 /// NOT in the same words. Its other half is read by `referer_uri_valid`, which
@@ -321,6 +330,40 @@ defects! {
         message: "",
         default_severity: Severity::Error,
         spec: &[RFC_9110_4_2_1, RFC_9110_4_2_2],
+        strength: Strength::Must,
+    }
+
+    /// An `http` or `https` URI reference carrying the userinfo subcomponent
+    /// and its `@`, written as a target URI or in a field value:
+    /// `Location: https://user:pw@example.com/`.
+    ///
+    /// **One entry for every field § 4.2.4 reaches, and not one per field.**
+    /// The sentence names a class — a target URI or a field value — and the
+    /// fix is the same wherever the reference was written, which is this
+    /// subject's argument for `uri_host_empty`. The three userinfo entries
+    /// that already exist stay their own because each rests on a sentence of
+    /// its own: `host_userinfo_forbidden` on RFC 9112 § 3.2 (a `Host` value is
+    /// no URI reference), `referer_userinfo_forbidden` on § 10.1.3's, and
+    /// `authority_userinfo_forbidden` on the pseudo-header's. A reader holding
+    /// one of those does not report this one beside it.
+    ///
+    /// **The scheme is the condition, not the subject**, as it is for
+    /// `uri_host_empty`: an `ftp` reference is outside the sentence, and a
+    /// network-path reference takes the scheme of the target URI it resolves
+    /// against.
+    ///
+    /// `error`, with the three: the recipient's half of the section tells it to
+    /// treat the subcomponent as an error, and the credential, once sent, is in
+    /// every log on the path.
+    ///
+    // cite(RFC 9110 § 4.2.4): "A sender MUST NOT generate the userinfo subcomponent (and its "@" delimiter) when an "http" or "https" URI reference is generated within a message as a target URI or field value."
+    // cite(RFC 9110 § 4.2.4): "Before making use of an "http" or "https" URI reference received from an untrusted source, a recipient SHOULD parse for userinfo and treat its presence as an error; it is likely being used to obscure the authority for the sake of phishing attacks."
+    URI_USERINFO_FORBIDDEN = {
+        id: "uri_userinfo_forbidden",
+        title: "An http or https reference carries a userinfo",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9110_4_2_4],
         strength: Strength::Must,
     }
 

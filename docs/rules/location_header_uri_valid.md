@@ -18,6 +18,8 @@ Every octet is measured rather than skipped, and the finding names the octet. Th
 
 A `%` must open a well-formed `pct-encoded` triplet, and a value that carries a scheme must carry a `scheme` (RFC 3986 §3.1).
 
+**An `http` or `https` reference may not carry a userinfo.** RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in an `http` or `https` reference sent as a target URI or a field value, and tells a recipient to treat one as an error, since it is likely there to obscure the authority a redirect sends the client to. A network-path reference (`//user@host/p`) takes the target URI's scheme and is read the same way; a reference under another scheme is outside the sentence. Each field line is read, and the finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1).
+
 **One finding here is advice rather than a violation, and is labelled as such in its own message: an empty value.** An empty `URI-reference` is legal — `relative-part` admits `path-empty`, making it a same-document reference that resolves to the target URI (RFC 3986 §4.4) — so no sentence forbids `Location:` with nothing after it. It is reported because a sender writing the field means to name a resource and has named the one the client already had.
 
 **Scope: this rule reads the field's syntax and nothing else.** Whether a given status code may carry a `Location` at all is `redirect_status_and_location_valid`'s finding, and whether a redirect status arrived without one is `location_on_redirect_present`'s; both are asked of every status, so no status gate is applied here. §10.2.2's requirement that a 3xx `Location` with no fragment component inherit the fragment of the reference that generated the target URI is addressed to the *user agent* processing the redirect, not to the sender, so no captured message can be measured against it. Only the header section is read: whether any field at all may be sent in a *trailer* section is RFC 9110 §6.5.1's deny-by-default question and `trailer_fields_valid`'s finding.
@@ -39,6 +41,7 @@ A `%` must open a well-formed `pct-encoded` triplet, and a value that carries a 
 - [uri_scheme_character_forbidden](../violations/uri_scheme_character_forbidden.md) — URI scheme holds a character outside letters, digits, '+', '-' and '.'
 - [uri_scheme_empty](../violations/uri_scheme_empty.md) — URI scheme is empty
 - [uri_scheme_leading_letter_missing](../violations/uri_scheme_leading_letter_missing.md) — URI scheme does not begin with a letter
+- [uri_userinfo_forbidden](../violations/uri_userinfo_forbidden.md) — An http or https reference carries a userinfo
 
 ## Specifications
 
@@ -52,6 +55,7 @@ A `%` must open a well-formed `pct-encoded` triplet, and a value that carries a 
 - [RFC 3986 §3.1](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.1): Scheme — `scheme = ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )`, the name before the first colon
 - [RFC 9110 §4.2.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.1): http URI Scheme — a TCP connection and no more, `http-URI = "http" "://" authority path-abempty [ "?" query ]`, the default port, and the MUST NOT against an empty host identifier with the recipient's MUST to reject one
 - [RFC 9110 §4.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.2): https URI Scheme — what "secured" means for a resource named by one and the client's MUST to secure its requests for it, the same shape as the http scheme with TLS and port 443, and the MUST NOT against an empty host identifier
+- [RFC 9110 §4.2.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.4): Deprecation of userinfo in http(s) URIs — a sender MUST NOT generate the subcomponent and its "@" in an http or https reference sent as a target URI or a field value, and a recipient SHOULD treat its presence as an error, since it is likely there to obscure the authority
 - [RFC 3986 §3.2.2](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.2.2): Host — `host = IP-literal / IPv4address / reg-name`, where the square brackets of the IP literal are the only ones the URI syntax admits anywhere
 - [RFC 3986 §3.2.3](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.2.3): Port — `port = *DIGIT`, which has no lower bound, no upper bound, and admits the empty string
 
@@ -112,4 +116,11 @@ Location: /bad%2Gencoding
 ```http
 HTTP/1.1 302 Found
 Location: https://example.com/ bad
+```
+
+### ❌ Bad an `https` reference may not carry a userinfo, and a redirect to one may hide where it leads
+
+```http
+HTTP/1.1 302 Found
+Location: https://www.example.com@attacker.example/login
 ```
