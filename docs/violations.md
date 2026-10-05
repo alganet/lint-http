@@ -410,6 +410,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [problem_details_relative_reference_invalid](violations/problem_details_relative_reference_invalid.md) — A problem details type or instance is a relative reference without its full path
 - [problem_details_status_conflicting](violations/problem_details_status_conflicting.md) — A problem details status member names another status than the response's
 - [problem_details_title_conflicting](violations/problem_details_title_conflicting.md) — An about:blank problem is titled with something other than its status code's phrase
+- [problem_details_type_title_conflicting](violations/problem_details_type_title_conflicting.md) — A problem type is titled differently from one occurrence to the next
 - [product_missing](violations/product_missing.md) — A product list opens with something that is not a product
 - [product_separator_missing](violations/product_separator_missing.md) — A product list writes no whitespace between two elements
 - [proxy_authenticate_redundant](violations/proxy_authenticate_redundant.md) — Proxy-Authenticate arrives on a status that gives it nothing to do

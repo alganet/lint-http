@@ -31,12 +31,13 @@
 //! three readings of one message with nothing in it. Same sender, same repair,
 //! one id — the evidence path is not the defect.
 //!
-//! **The last five are about the object's members**, once there is an
+//! **The last six are about the object's members**, once there is an
 //! object: § 3.1 gives each of the five a JSON type, § 3.1.2 ties the one that
 //! names a status to the status the response carries, § 4.2.1 ties the title
 //! of a problem with no type of its own to that status's phrase, § 3.1.1 and
-//! § 3.1.5 ask a relative `type` or `instance` to carry its full path, and § 4
-//! names what an extension member's name is made of.
+//! § 3.1.5 ask a relative `type` or `instance` to carry its full path, § 4
+//! names what an extension member's name is made of, and § 3.1.3 keeps a
+//! type's title the same from one occurrence to the next.
 
 use crate::lint::Severity;
 use crate::lint::Strength;
@@ -108,6 +109,14 @@ pub const RFC_9457_3_1_5: SpecRef = SpecRef {
     section: Some("3.1.5"),
     url: "https://www.rfc-editor.org/rfc/rfc9457.html#section-3.1.5",
     note: "The \"instance\" member — a URI reference, resolved against the document's base URI when relative, and RECOMMENDED absolute or, when relative, carrying the full path; § 3.1.1 says the same of \"type\"",
+};
+
+/// The `title` member, and the sentence keeping it one per problem type.
+pub const RFC_9457_3_1_3: SpecRef = SpecRef {
+    spec: "RFC 9457",
+    section: Some("3.1.3"),
+    url: "https://www.rfc-editor.org/rfc/rfc9457.html#section-3.1.3",
+    note: "The \"title\" member — a short summary of the problem type, which SHOULD NOT change from occurrence to occurrence of the problem except for localization",
 };
 
 defects! {
@@ -340,6 +349,33 @@ defects! {
         spec: &[RFC_9457_4],
         strength: Strength::Should,
     }
+
+    /// A problem type titled one way in this response and another way in an
+    /// earlier response on the same origin, in the same language.
+    ///
+    /// **The title summarizes the type, and the detail the occurrence.** A
+    /// title carrying the occurrence — `"User 12 not found"`, then `"User 13
+    /// not found"` — is the `detail` member written in the wrong place: the
+    /// title is what a reader who cannot resolve the type sees as its name,
+    /// and a name that changes with every occurrence names nothing.
+    ///
+    /// **Only a type both responses identify the same way is compared**: one
+    /// with a scheme, or a path from the root, which two resources on one
+    /// origin resolve alike. `about:blank` is left out, because its title is
+    /// its status's phrase and changes with the status, which is
+    /// `problem_details_title_conflicting`'s. Two responses whose
+    /// `Content-Language` differs may be one title localized, and are not
+    /// compared.
+    ///
+    // cite(RFC 9457 § 3.1.3): "It SHOULD NOT change from occurrence to occurrence of the problem, except for localization (e.g., using proactive content negotiation; see [HTTP], Section 12.1)."
+    PROBLEM_DETAILS_TYPE_TITLE_CONFLICTING = {
+        id: "problem_details_type_title_conflicting",
+        title: "A problem type is titled differently from one occurrence to the next",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_9457_3_1_3],
+        strength: Strength::Should,
+    }
 }
 
 #[cfg(test)]
@@ -359,6 +395,7 @@ mod tests {
             &PROBLEM_DETAILS_TITLE_CONFLICTING,
             &PROBLEM_DETAILS_RELATIVE_REFERENCE_INVALID,
             &PROBLEM_DETAILS_EXTENSION_NAME_INVALID,
+            &PROBLEM_DETAILS_TYPE_TITLE_CONFLICTING,
         ] {
             assert!(
                 PROBLEM_DETAILS_MISSING.default_severity < def.default_severity,
@@ -388,6 +425,7 @@ mod tests {
             &PROBLEM_DETAILS_TITLE_CONFLICTING,
             &PROBLEM_DETAILS_RELATIVE_REFERENCE_INVALID,
             &PROBLEM_DETAILS_EXTENSION_NAME_INVALID,
+            &PROBLEM_DETAILS_TYPE_TITLE_CONFLICTING,
         ] {
             assert!(def.message.is_empty(), "{}", def.id);
         }
