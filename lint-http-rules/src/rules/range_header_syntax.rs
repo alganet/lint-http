@@ -105,7 +105,7 @@ impl RuleMeta for RangeHeaderSyntax {
     }
 
     fn description(&self) -> &'static str {
-        "Checks that a `Range` request header field is a well-formed `ranges-specifier`: a range-unit token, an `=`, and a non-empty comma-separated list of range specifiers.\n\n**The unit decides how much can be checked.** RFC 9110 §14.1.1 says the specifier grammar is generic on purpose — \"each range unit is expected to specify requirements on when int-range, suffix-range, and other-range are allowed\" — and range unit names are an open IANA registry. So for a unit other than `bytes` this rule checks only what holds whatever the unit: that the list has at least one element, that no element is empty (§5.6.1.1 makes an empty list element a sender's MUST NOT), and that each element is one run of visible non-comma characters, which every alternative of `range-spec` is. `Range: items=0-1` is not reported. What an `items` specifier may hold is defined by whoever defined `items`, and an origin server that does not understand a unit is told by §14.2 to ignore the field, not to treat it as malformed.\n\n**For `bytes` it also checks the two forms that unit defines**: `first-pos \"-\" [ last-pos ]` and `\"-\" suffix-length`, every position `1*DIGIT`, the last position not below the first, and no third form — §14.1.2 says \"Byte ranges do not use the other-range specifier\". Positions are compared as decimal numerals rather than parsed into an integer, because the same section requires recipients to \"anticipate potentially large decimal numerals\" without failing on overflow.\n\n**All of the field's lines are joined before parsing**, in order and separated by comma SP, because that is the value a recipient acts on: `bytes=0-1` on one line and `bytes=2-3` on the next make one range-set whose second element no byte range specifier admits.\n\n**What it does not report.** Whether a range is *satisfiable* — that depends on the length of the selected representation, which no request carries. A `Range` on a method other than GET — the requirement there is on the server, which must ignore such a field; nothing addresses the client that sent it. Overlapping or descending ranges — §14.2 asks for ascending order with a SHOULD that ends \"unless there is a specific need to request a later part earlier\", and a request records the ranges rather than the need.\n\n**What a finding costs.** §14.2 lets a server that supports range requests \"ignore or reject\" a field carrying an invalid ranges-specifier, so the price of one is the range request rather than the request — a client that asked for part of a representation is answered with all of it."
+        "Checks that a `Range` request header field is a well-formed `ranges-specifier`: a range-unit token, an `=`, and a non-empty comma-separated list of range specifiers.\n\n**The unit decides how much can be checked.** RFC 9110 §14.1.1 says the specifier grammar is generic on purpose — \"each range unit is expected to specify requirements on when int-range, suffix-range, and other-range are allowed\" — and range unit names are an open IANA registry. So for a unit other than `bytes` this rule checks only what holds whatever the unit: that the list has at least one element, that no element is empty (§5.6.1.1 makes an empty list element a sender's MUST NOT), and that each element is one run of visible non-comma characters, which every alternative of `range-spec` is. `Range: items=0-1` is not reported. What an `items` specifier may hold is defined by whoever defined `items`, and an origin server that does not understand a unit is told by §14.2 to ignore the field, not to treat it as malformed.\n\n**For `bytes` it also checks the two forms that unit defines**: `first-pos \"-\" [ last-pos ]` and `\"-\" suffix-length`, every position `1*DIGIT`, the last position not below the first, and no third form — §14.1.2 says \"Byte ranges do not use the other-range specifier\". Positions are compared as decimal numerals rather than parsed into an integer, because the same section requires recipients to \"anticipate potentially large decimal numerals\" without failing on overflow.\n\n**Each field line is one ranges-specifier.** `Range = ranges-specifier` prints no `#` at its top — the list is one level down, inside `range-set`, behind a unit and an `=` a second line repeats — so RFC 9110 §5.3 forbids a second line, and `singleton_fields_not_repeated` reports it. Each line is judged as the value it holds: `bytes=0-1` on one line and `bytes=2-3` on the next draw nothing here, and `bytes=5-3` on either is named for itself.\n\n**What it does not report.** Whether a range is *satisfiable* — that depends on the length of the selected representation, which no request carries. A `Range` on a method other than GET — the requirement there is on the server, which must ignore such a field; nothing addresses the client that sent it. Overlapping or descending ranges — §14.2 asks for ascending order with a SHOULD that ends \"unless there is a specific need to request a later part earlier\", and a request records the ranges rather than the need.\n\n**What a finding costs.** §14.2 lets a server that supports range requests \"ignore or reject\" a field carrying an invalid ranges-specifier, so the price of one is the range request rather than the request — a client that asked for part of a representation is answered with all of it."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -207,60 +207,22 @@ impl Rule for RangeHeaderSyntax {
                 }
             }
 
-            // Two field lines with one name are one field value: a recipient appends
-            // them in order, separated by comma SP. Reading them as two values answers
-            // about a value nobody sees -- `bytes=0-1` beside `bytes=2-3` is a single
-            // range-set whose second element is `bytes=2-3`, which is a specifier the
-            // `bytes` unit has no form for, and it is that value the origin acts on.
+            // Each field line is one ranges-specifier, judged as the value it is.
+            // `Range = ranges-specifier` prints no `#` at its top: the list is one
+            // level down, inside `range-set`, behind a unit and an `=` that a second
+            // line repeats. So § 5.3's exception does not reach it, a second line is
+            // the repetition `singleton_fields_not_repeated` reports, and the value
+            // each line holds is what a recipient taking either line acts on.
+            // Joining them judged the comma the join wrote: `bytes=0-1` beside
+            // `bytes=2-3` was one range-set whose second element is `bytes=2-3`,
+            // a specifier no line held.
             //
-            // Whether the sender was permitted to send two lines at all is a separate
-            // and arguable question -- § 5.3's exception turns on whether the field's
-            // definition allows a comma-separated list, and `Range`'s does, one level
-            // down, in `range-set`. Joining decides nothing about it and needs to
-            // decide nothing: the joined value is measured against the same grammar
-            // either way. Every line was read cleanly just above, so the helper's
-            // remaining `None` is the absent case, which the first line here ruled out.
-            //
-            // cite(RFC 9110 § 5.3): "A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma (",") and optional whitespace (OWS, defined in Section 5.6.3).  For consistency, use comma SP."
-            let Some(value) =
-                crate::helpers::headers::get_all_header_values(&tx.request.headers, RANGE.as_str())
-            else {
-                return Vec::new();
-            };
-
-            // The split is the shared one, not a second copy of it: the unit is a
-            // token, so the first `=` is the separator whatever follows it, and the
-            // same function answers this question for `Content-Range`.
-            //
+            // cite(RFC 9110 § 5.3): "a sender MUST NOT generate multiple field lines with the same name in a message (whether in the headers or trailers) or append a field line when a field line of the same name already exists in the message, unless that field's definition allows multiple field line values to be recombined as a comma-separated list"
             // cite(RFC 9110 § 14.2, label: Range grammar): "Range = ranges-specifier"
-            // cite(RFC 9110 § 14.1.1, label: ranges-specifier grammar): "ranges-specifier = range-unit "=" range-set"
-            //
-            // Three ways for it to fail and only one of them is this field's:
-            // the unit is a `token` written unmodified, so an empty one and one
-            // holding a character `tchar` does not admit are that production's
-            // verdicts, and the reader names which it saw.
-            let (unit, range_set) =
-                match crate::helpers::content_range::split_ranges_specifier(&value) {
-                    Ok(split) => split,
-                    Err(defect) => {
-                        return vec![ctx.report_with(
-                            ranges_specifier_defect(defect),
-                            format!("Invalid Range header '{}': {}", value, defect.message()),
-                        )]
-                    }
-                };
-
-            // The one sentence that makes any of the checks below mean something. It
-            // is also what bounds them: invalidity is decided per range-unit, and this
-            // rule knows one range-unit.
-            //
-            // cite(RFC 9110 § 14.1.1): "A ranges-specifier is invalid if it contains any range-spec that is invalid or undefined for the indicated range-unit."
-            let out: Vec<Violation> = validate_range_set(&unit, range_set)
-                .into_iter()
-                .map(|defect| {
-                    let message = format!("Invalid Range header '{}': {}", value, defect.message);
-                    ctx.report_with(defect.def, message)
-                })
+            let out: Vec<Violation> = hdrs
+                .iter()
+                .filter_map(|hv| hv.to_str().ok())
+                .flat_map(|line| specifier_findings(crate::helpers::headers::trim_ows(line), ctx))
                 .collect();
 
             // Three things a well-formed ranges-specifier can still be, none of them
@@ -286,6 +248,43 @@ impl Rule for RangeHeaderSyntax {
         };
         judge()
     }
+}
+
+/// One field line's ranges-specifier: the split into a unit and a range-set,
+/// then every specifier in the set.
+fn specifier_findings(value: &str, ctx: &crate::rules::RuleContext<'_>) -> Vec<Violation> {
+    // The split is the shared one, not a second copy of it: the unit is a
+    // token, so the first `=` is the separator whatever follows it, and the
+    // same function answers this question for `Content-Range`.
+    //
+    // cite(RFC 9110 § 14.1.1, label: ranges-specifier grammar): "ranges-specifier = range-unit "=" range-set"
+    //
+    // Three ways for it to fail and only one of them is this field's:
+    // the unit is a `token` written unmodified, so an empty one and one
+    // holding a character `tchar` does not admit are that production's
+    // verdicts, and the reader names which it saw.
+    let (unit, range_set) = match crate::helpers::content_range::split_ranges_specifier(value) {
+        Ok(split) => split,
+        Err(defect) => {
+            return vec![ctx.report_with(
+                ranges_specifier_defect(defect),
+                format!("Invalid Range header '{}': {}", value, defect.message()),
+            )]
+        }
+    };
+
+    // The one sentence that makes any of the checks below mean something. It
+    // is also what bounds them: invalidity is decided per range-unit, and this
+    // rule knows one range-unit.
+    //
+    // cite(RFC 9110 § 14.1.1): "A ranges-specifier is invalid if it contains any range-spec that is invalid or undefined for the indicated range-unit."
+    validate_range_set(&unit, range_set)
+        .into_iter()
+        .map(|defect| {
+            let message = format!("Invalid Range header '{}': {}", value, defect.message);
+            ctx.report_with(defect.def, message)
+        })
+        .collect()
 }
 
 /// Walk a range-set, checking first what holds for every range unit and then, if
@@ -732,17 +731,24 @@ mod tests {
 
     /// This used to append `bytes=0-1` and `items=0-1` and rest on the second one
     /// being reported for its unit -- so it asserted a defect, not the claim in
-    /// its name. Two lines are one value here, and the name says which.
+    /// its name. Each line is one ranges-specifier here, and the name says so:
+    /// the repetition is `singleton_fields_not_repeated`'s, and what is judged is
+    /// what each line holds, named by that line.
     #[rstest]
-    // Joined: `bytes=0-1, bytes=2-3`, whose second element is a specifier the
-    // `bytes` unit has no form for. Neither line says that on its own.
-    #[case(&["bytes=0-1", "bytes=2-3"], true)]
-    #[case(&["bytes=0-1", "bytes=5-3"], true)]
-    // Joined: `bytes=0-1, 2-3`, which is one well-formed two-element range-set.
-    #[case(&["bytes=0-1", "2-3"], false)]
-    fn field_lines_are_joined_before_they_are_parsed(
+    // Two well-formed specifiers. Joined, `bytes=0-1, bytes=2-3` had a second
+    // element no line held, and drew range_position_malformed for it.
+    #[case(&["bytes=0-1", "bytes=2-3"], &[])]
+    #[case(&["bytes=0-1", "bytes=5-3"], &[("range_positions_conflicting", "'bytes=5-3'")])]
+    // A line with no unit is no ranges-specifier, whatever a join would have made
+    // of it beside the first.
+    #[case(&["bytes=0-1", "2-3"], &[("range_equals_missing", "'2-3'")])]
+    #[case(&["bytes=5-3", "bytes=7-6"], &[
+        ("range_positions_conflicting", "'bytes=5-3'"),
+        ("range_positions_conflicting", "'bytes=7-6'"),
+    ])]
+    fn each_field_line_is_one_ranges_specifier(
         #[case] lines: &[&str],
-        #[case] expect_violation: bool,
+        #[case] expected: &[(&str, &str)],
     ) -> anyhow::Result<()> {
         let mut tx = make_test_transaction();
         for line in lines {
@@ -751,11 +757,14 @@ mod tests {
                 .append("range", line.parse::<HeaderValue>()?);
         }
 
-        assert_eq!(
-            judge(&tx).is_some(),
-            expect_violation,
-            "for the field lines {lines:?}"
-        );
+        let found = judge_all(&tx);
+        let joined = lines.join(", ");
+        assert_eq!(found.len(), expected.len(), "{lines:?}: {found:?}");
+        for (v, (id, named)) in found.iter().zip(expected) {
+            assert_eq!(v.violation, *id, "{}", v.message);
+            assert!(v.message.contains(named), "{}", v.message);
+            assert!(!v.message.contains(&joined), "{}", v.message);
+        }
         Ok(())
     }
 
