@@ -1602,6 +1602,7 @@ mod tests {
         "method_head_content_length_ambiguous",
         "oauth2_state_conflicting",
         "preference_applied_unsolicited",
+        "problem_details_member_invalid",
         "referer_empty",
         "status_301_ambiguous",
         "status_302_ambiguous",
