@@ -2840,6 +2840,11 @@ severity = "error"
 # SHOULD obliges the sender, so this defaults to warn.
 severity = "warn"
 
+[violations.problem_details_type_title_conflicting]
+# A problem type is titled differently from one occurrence to the next
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
+
 [violations.product_missing]
 # A product list opens with something that is not a product
 # GRAMMAR obliges the sender, so this defaults to error.

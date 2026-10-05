@@ -1158,6 +1158,12 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
     // earlier response on the origin.
     (&digest_auth_valid::DigestAuthValid, QueryType::ByOrigin),
     (&cookie_lifecycle::CookieLifecycle, QueryType::ByOrigin),
+    // A problem type's title is compared with the titles earlier responses on
+    // the origin gave the same type, which any resource there may have sent.
+    (
+        &problem_details_structure_valid::ProblemDetailsStructureValid,
+        QueryType::ByOrigin,
+    ),
     (
         &cookie_same_site_enforced::CookieSameSiteEnforced,
         QueryType::ByOrigin,

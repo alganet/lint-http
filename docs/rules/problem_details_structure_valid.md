@@ -22,6 +22,8 @@ Reports a response whose `Content-Type` is `application/problem+json` but whose 
 
 **A relative `type` or `instance` carries its full path**, as §3.1.1 and §3.1.5 recommend: a relative reference resolves against the URI of whichever resource sends it, so `"out-of-credit"` names a different problem type at every endpoint. A reference with a scheme, one starting with `/`, and a network-path reference are not reported.
 
+**A problem type keeps its title from one occurrence to the next**, as §3.1.3 asks: this rule reads the origin's earlier responses, and a problem of the same type — one with a scheme, or a path from the root — titled another way in the same `Content-Language` is reported, naming the request that drew it. What varies between occurrences belongs in `detail`.
+
 **And an extension member's name is one §4 describes**: it starts with a letter, holds only letters, digits and `_`, and is three characters or longer, so the problem can be serialized in formats other than JSON. Each name that is not is one finding, naming what it breaks.
 
 **What the finding rests on.** No RFC states a MUST that content match its `Content-Type`. RFC 9110 §8.1 defines representation data as being "in a format and encoding defined by the representation metadata header fields", §8.3 says the indicated media type "defines both the data format and how that data is intended to be processed by a recipient", and the same section calls a server that does otherwise one that has not been configured "to provide the correct Content-Type for a given representation". A finding is a contradiction between two things the message itself states, not a matter of taste — but it is definitional in origin, not a stated requirement.
@@ -40,12 +42,14 @@ Captured bodies are available to rules in memory, and `captures_include_body` de
 - [problem_details_relative_reference_invalid](../violations/problem_details_relative_reference_invalid.md) — A problem details type or instance is a relative reference without its full path
 - [problem_details_status_conflicting](../violations/problem_details_status_conflicting.md) — A problem details status member names another status than the response's
 - [problem_details_title_conflicting](../violations/problem_details_title_conflicting.md) — An about:blank problem is titled with something other than its status code's phrase
+- [problem_details_type_title_conflicting](../violations/problem_details_type_title_conflicting.md) — A problem type is titled differently from one occurrence to the next
 
 ## Specifications
 
 - [RFC 9457 §3](https://www.rfc-editor.org/rfc/rfc9457.html#section-3): The problem details JSON object and the media type that identifies it; §3.1 and §3.1.1 are where every member is made optional and `type` is given a value for its own absence
 - [RFC 9457 §3.1](https://www.rfc-editor.org/rfc/rfc9457.html#section-3.1): Members of a Problem Details Object — the five members, the JSON type each is defined as, and the sentence that has a recipient ignore a member whose value is not that type
 - [RFC 9457 §3.1.2](https://www.rfc-editor.org/rfc/rfc9457.html#section-3.1.2): The "status" member — a JSON number indicating the status code, which the generator MUST also use in the actual HTTP response
+- [RFC 9457 §3.1.3](https://www.rfc-editor.org/rfc/rfc9457.html#section-3.1.3): The "title" member — a short summary of the problem type, which SHOULD NOT change from occurrence to occurrence of the problem except for localization
 - [RFC 9457 §3.1.5](https://www.rfc-editor.org/rfc/rfc9457.html#section-3.1.5): The "instance" member — a URI reference, resolved against the document's base URI when relative, and RECOMMENDED absolute or, when relative, carrying the full path; § 3.1.1 says the same of "type"
 - [RFC 9457 §4](https://www.rfc-editor.org/rfc/rfc9457.html#section-4): Defining New Problem Types — what a definition documents, and the three SHOULDs on the name of an extension member it adds: a letter first, then letters, digits and "_", three characters or more
 - [RFC 9457 §4.2.1](https://www.rfc-editor.org/rfc/rfc9457.html#section-4.2.1): `about:blank`, the registered problem type for a problem with no semantics beyond the status code — the sentence saying an object carrying no explicit `type` implicitly uses it, which is why an empty object is conforming, and the SHOULD that its title be the status code's recommended phrase
@@ -149,6 +153,28 @@ Content-Type: application/problem+json
 Content-Length: 53
 
 {"title":"Bad Request","trace-id":"4bf92f3577b34da6"}
+```
+
+### ❌ Bad one problem type, titled with each occurrence
+
+```http
+GET /users/12 HTTP/1.1
+Host: example.com
+
+HTTP/1.1 404 Not Found
+Content-Type: application/problem+json
+Content-Length: 77
+
+{"type":"https://example.com/probs/no-such-user","title":"User 12 not found"}
+
+GET /users/13 HTTP/1.1
+Host: example.com
+
+HTTP/1.1 404 Not Found
+Content-Type: application/problem+json
+Content-Length: 77
+
+{"type":"https://example.com/probs/no-such-user","title":"User 13 not found"}
 ```
 
 ### ❌ Bad well-formed JSON, but not the object the media type names
