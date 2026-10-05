@@ -257,9 +257,9 @@ impl Rule for SecWebsocketVersionAdvertised {
             // The request's version is read as one value: `Sec-WebSocket-Version-Client
             // = version` is a single `version`, not a list, so a request carrying
             // two field lines has written something this grammar does not derive —
-            // and `sec_websocket_headers_consistent` is the rule that says
-            // so. Here the joined value simply matches no member, which leaves the
-            // contradiction finding unstated rather than falsely stated.
+            // and `singleton_fields_not_repeated` is the rule that says so, under
+            // § 11.3.5. Here the joined value simply matches no member, which leaves
+            // the contradiction finding unstated rather than falsely stated.
             let requested =
                 combined_field_value_as_written(&tx.request.headers, "sec-websocket-version")
                     .map(|raw| trim_ows(&raw).to_string());
