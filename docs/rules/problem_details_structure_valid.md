@@ -16,6 +16,8 @@ Reports a response whose `Content-Type` is `application/problem+json` but whose 
 
 **An empty JSON object is conforming and is not reported.** Every member is optional: §3.1 introduces them with "can have", §3.1.1 says that when `type` is absent "its value is assumed to be `about:blank`", and §4.2.1 confirms that "any problem details object not carrying an explicit `type` member implicitly uses this URI" — the registered type meaning the problem has no semantics beyond the status code. So `{}` is a problem details object that says exactly that.
 
+**Then an object's members are read against their definitions.** §3.1 defines five members and the JSON type of each — `type`, `title`, `detail` and `instance` are strings, `status` is a number — and has a recipient ignore a member of another type as if it had not been sent, so one written as another type is reported once per member. A `status` number has to be the response's own status code: generic HTTP software acts on the status line and never reads the object, and §3.1.2 requires the generator to use the same code in both. `404.0` is the number 404. A `status` that is not a number is ignored, so it names no status to compare. Extension members are the sender's own and are not read.
+
 **What the finding rests on.** No RFC states a MUST that content match its `Content-Type`. RFC 9110 §8.1 defines representation data as being "in a format and encoding defined by the representation metadata header fields", §8.3 says the indicated media type "defines both the data format and how that data is intended to be processed by a recipient", and the same section calls a server that does otherwise one that has not been configured "to provide the correct Content-Type for a given representation". A finding is a contradiction between two things the message itself states, not a matter of taste — but it is definitional in origin, not a stated requirement.
 
 **Limits.** Only the JSON serialization is checked: RFC 9457 defines an equivalent XML format (`application/problem+xml`) in Appendix B, and measuring an XML document against it needs a parser this crate does not have. A `Content-Encoding`, or a `Transfer-Encoding` naming any coding but `chunked`, means the captured octets are the coded form, since a capture removes the chunked framing and nothing else, so they are not parsed as JSON — the emptiness checks still apply, since a coded representation of nothing is still nothing. Two `Content-Type` field lines are declined: `Content-Type` is a singleton, recipients often act on the last member, and `content_type_valid` reports the duplication. A response carrying no `Content-Type` at all is `content_type_present`'s finding, and an unparseable one is `content_type_valid`'s.
@@ -27,10 +29,14 @@ Captured bodies are available to rules in memory, and `captures_include_body` de
 - [problem_details_empty](../violations/problem_details_empty.md) — A response labelled as problem details carries no content
 - [problem_details_invalid](../violations/problem_details_invalid.md) — Content labelled as problem details is a JSON value other than an object
 - [problem_details_malformed](../violations/problem_details_malformed.md) — Content labelled as problem details is not a JSON document
+- [problem_details_member_invalid](../violations/problem_details_member_invalid.md) — A problem details member is not the JSON type its definition names
+- [problem_details_status_conflicting](../violations/problem_details_status_conflicting.md) — A problem details status member names another status than the response's
 
 ## Specifications
 
 - [RFC 9457 §3](https://www.rfc-editor.org/rfc/rfc9457.html#section-3): The problem details JSON object and the media type that identifies it; §3.1 and §3.1.1 are where every member is made optional and `type` is given a value for its own absence
+- [RFC 9457 §3.1](https://www.rfc-editor.org/rfc/rfc9457.html#section-3.1): Members of a Problem Details Object — the five members, the JSON type each is defined as, and the sentence that has a recipient ignore a member whose value is not that type
+- [RFC 9457 §3.1.2](https://www.rfc-editor.org/rfc/rfc9457.html#section-3.1.2): The "status" member — a JSON number indicating the status code, which the generator MUST also use in the actual HTTP response
 - [RFC 9457 §4.2.1](https://www.rfc-editor.org/rfc/rfc9457.html#section-4.2.1): `about:blank`, the registered problem type for a problem with no semantics beyond the status code — and the sentence saying an object carrying no explicit `type` implicitly uses it, which is why an empty object is conforming
 - [RFC 9110 §8.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.1): Representation data is in the format its metadata names — the sentence that makes a mismatch between the content and the `Content-Type` a contradiction rather than a preference; §8.3 adds what the recipient does with the indicated media type, and §8.4 that a content coding has to be undone first
 - [RFC 8259 §2](https://www.rfc-editor.org/rfc/rfc8259.html#section-2): What a JSON text is — the measure for content that is empty or does not parse; §8.1 adds the UTF-8 requirement the parser also enforces
@@ -82,6 +88,26 @@ Content-Type: application/problem+json
 Content-Length: 21
 
 Internal Server Error
+```
+
+### ❌ Bad the object names a status the response was not sent with
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/problem+json
+Content-Length: 46
+
+{"title":"Internal Server Error","status":500}
+```
+
+### ❌ Bad a status member written as a string, which a recipient ignores
+
+```http
+HTTP/1.1 404 Not Found
+Content-Type: application/problem+json
+Content-Length: 36
+
+{"title":"Not Found","status":"404"}
 ```
 
 ### ❌ Bad well-formed JSON, but not the object the media type names

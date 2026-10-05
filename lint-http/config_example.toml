@@ -2812,9 +2812,18 @@ severity = "warn"
 # Content labelled as problem details is not a JSON document
 severity = "warn"
 
+[violations.problem_details_member_invalid]
+# A problem details member is not the JSON type its definition names
+severity = "warn"
+
 [violations.problem_details_missing]
 # An error response carries a generic media type and no error format
 severity = "info"
+
+[violations.problem_details_status_conflicting]
+# A problem details status member names another status than the response's
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.product_missing]
 # A product list opens with something that is not a product

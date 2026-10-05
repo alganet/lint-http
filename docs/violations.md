@@ -404,7 +404,9 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [problem_details_empty](violations/problem_details_empty.md) — A response labelled as problem details carries no content
 - [problem_details_invalid](violations/problem_details_invalid.md) — Content labelled as problem details is a JSON value other than an object
 - [problem_details_malformed](violations/problem_details_malformed.md) — Content labelled as problem details is not a JSON document
+- [problem_details_member_invalid](violations/problem_details_member_invalid.md) — A problem details member is not the JSON type its definition names
 - [problem_details_missing](violations/problem_details_missing.md) — An error response carries a generic media type and no error format
+- [problem_details_status_conflicting](violations/problem_details_status_conflicting.md) — A problem details status member names another status than the response's
 - [product_missing](violations/product_missing.md) — A product list opens with something that is not a product
 - [product_separator_missing](violations/product_separator_missing.md) — A product list writes no whitespace between two elements
 - [proxy_authenticate_redundant](violations/proxy_authenticate_redundant.md) — Proxy-Authenticate arrives on a status that gives it nothing to do
