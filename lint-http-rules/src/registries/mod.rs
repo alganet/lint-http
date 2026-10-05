@@ -27,11 +27,17 @@
 //! use: RFC 9110 § 16.3.1 gives it one of four statuses, and the two that
 //! retire a field are kept, so a rule can say that a name it was handed
 //! belongs to a field the registry no longer recommends.
+//!
+//! **And the status code registry, for its phrases.** Each code is registered
+//! with a short description, which is the reason phrase recommended for it;
+//! RFC 9457 § 4.2.1 asks a problem with no type of its own to carry that
+//! phrase as its title.
 
 mod auth_schemes;
 mod charsets;
 mod field_statuses;
 mod media_types;
+mod status_phrases;
 mod structured_types;
 
 /// Whether a sorted, lowercased snapshot holds `name` under any casing.
@@ -139,6 +145,21 @@ pub fn field_status(name: &str) -> Option<FieldStatus> {
     .find_map(|(names, status)| holds(names, name).then_some(status))
 }
 
+/// The phrase the HTTP Status Code registry recommends for `code`, where it
+/// recommends one.
+///
+/// `None` for a code the registry leaves unassigned and for one it marks
+/// "(Unused)": neither has a phrase. The phrase is what the registry
+/// describes the code as, without the note a description may close with
+/// ("(OBSOLETED)").
+// cite(RFC 9110 § 15.1): "The reason phrases listed here are only recommendations -- they can be replaced by local equivalents or left out altogether without affecting the protocol."
+pub fn status_phrase(code: u16) -> Option<&'static str> {
+    status_phrases::PHRASES
+        .binary_search_by_key(&code, |&(c, _)| c)
+        .ok()
+        .map(|i| status_phrases::PHRASES[i].1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -240,6 +261,32 @@ mod tests {
         #[case] expected: Option<StructuredType>,
     ) {
         assert_eq!(structured_type(name), expected);
+    }
+
+    /// The lookup is a binary search by code, so the snapshot has to be in
+    /// order with one row per code.
+    #[test]
+    fn the_status_phrases_are_sorted_by_code() {
+        for pair in status_phrases::PHRASES.windows(2) {
+            assert!(
+                pair[0].0 < pair[1].0,
+                "{:?} is not before {:?}",
+                pair[0],
+                pair[1]
+            );
+        }
+    }
+
+    #[rstest]
+    #[case(404, Some("Not Found"))]
+    #[case(413, Some("Content Too Large"))]
+    #[case(422, Some("Unprocessable Content"))]
+    #[case(510, Some("Not Extended"))] // "(OBSOLETED)" is a note, not the phrase
+    #[case(306, None)] // "(Unused)"
+    #[case(418, None)] // "(Unused)"
+    #[case(499, None)] // unassigned
+    fn status_phrases_are_the_registrys(#[case] code: u16, #[case] expected: Option<&str>) {
+        assert_eq!(status_phrase(code), expected);
     }
 
     /// A field has one status, so the two lists are disjoint.

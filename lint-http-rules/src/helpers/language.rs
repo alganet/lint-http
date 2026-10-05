@@ -169,9 +169,29 @@ pub fn validate_language_tag(tag: &str) -> Result<(), LanguageTagDefect<'_>> {
     Ok(())
 }
 
+/// Whether a language tag names English: its primary language subtag is
+/// `en`, whatever region, script or variant follows. Tags are compared without
+/// regard to case.
+// cite(RFC 5646 § 2.1.1): "At all times, language tags and their subtags, including private use and extensions, are to be treated as case insensitive: there exist conventions for the capitalization of some of the subtags, but these MUST NOT be taken to carry meaning."
+pub fn names_english(tag: &str) -> bool {
+    tag.split('-')
+        .next()
+        .is_some_and(|primary| primary.eq_ignore_ascii_case("en"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_english_reads_the_primary_subtag() {
+        for tag in ["en", "EN", "en-US", "en-Latn-GB"] {
+            assert!(names_english(tag), "{tag}");
+        }
+        for tag in ["de", "eng", "fr-EN", "", "x-en"] {
+            assert!(!names_english(tag), "{tag}");
+        }
+    }
 
     #[test]
     fn valid_tags() {

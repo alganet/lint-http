@@ -31,9 +31,10 @@
 //! three readings of one message with nothing in it. Same sender, same repair,
 //! one id — the evidence path is not the defect.
 //!
-//! **The last two are about the object's members**, once there is an object:
-//! § 3.1 gives each of the five a JSON type, and § 3.1.2 ties the one that
-//! names a status to the status the response carries.
+//! **The last three are about the object's members**, once there is an
+//! object: § 3.1 gives each of the five a JSON type, § 3.1.2 ties the one that
+//! names a status to the status the response carries, and § 4.2.1 ties the
+//! title of a problem with no type of its own to that status's phrase.
 
 use crate::lint::Severity;
 use crate::lint::Strength;
@@ -80,6 +81,15 @@ pub const RFC_9457_3_1_2: SpecRef = SpecRef {
     section: Some("3.1.2"),
     url: "https://www.rfc-editor.org/rfc/rfc9457.html#section-3.1.2",
     note: "The \"status\" member — a JSON number indicating the status code, which the generator MUST also use in the actual HTTP response",
+};
+
+/// `about:blank`, the registered problem type for a problem with nothing to say
+/// beyond its status code, and what its title should be.
+pub const RFC_9457_4_2_1: SpecRef = SpecRef {
+    spec: "RFC 9457",
+    section: Some("4.2.1"),
+    url: "https://www.rfc-editor.org/rfc/rfc9457.html#section-4.2.1",
+    note: "`about:blank`, the registered problem type for a problem with no semantics beyond the status code — the sentence saying an object carrying no explicit `type` implicitly uses it, which is why an empty object is conforming, and the SHOULD that its title be the status code's recommended phrase",
 };
 
 defects! {
@@ -228,6 +238,41 @@ defects! {
         default_severity: Severity::Warn,
         spec: &[RFC_9457_3_1],
     }
+
+    /// A problem of type `about:blank` — written, implied by a missing `type`,
+    /// or implied by one § 3.1 has the recipient ignore — whose `title` is not
+    /// the phrase recommended for the response's status code.
+    ///
+    /// **The type says there is nothing to say beyond the status, and the
+    /// title says something.** `about:blank` means the problem "has no
+    /// additional semantics beyond that of the HTTP status code", and an object
+    /// with no `type` is that type. A title of its own — `"Validation
+    /// failed"` on a `422` — names a kind of problem the object never
+    /// identifies, so a client keying on the type cannot tell it from any
+    /// other `422`. The repair is either: title it with the phrase, or name the
+    /// problem type the title describes.
+    ///
+    /// **The phrase is the status code registry's, or one an earlier
+    /// specification recommended for the same code** — `Unprocessable Entity`
+    /// for `422`, `Payload Too Large` for `413` — compared without regard to
+    /// case. A code the registry gives no phrase (unassigned, or `(Unused)`) is
+    /// not read.
+    ///
+    /// **A localized title is allowed, and a translation cannot be told from
+    /// a title of the sender's own**, so a response whose `Content-Language`
+    /// names no English language is not read. One that names English, or none
+    /// at all, is.
+    ///
+    // cite(RFC 9457 § 4.2.1): "When "about:blank" is used, the title SHOULD be the same as the recommended HTTP status phrase for that code (e.g., "Not Found" for 404, and so on), although it MAY be localized to suit client preferences (expressed with the Accept-Language request header)."
+    // cite(RFC 9457 § 4.2.1): "Consequently, any problem details object not carrying an explicit "type" member implicitly uses this URI."
+    PROBLEM_DETAILS_TITLE_CONFLICTING = {
+        id: "problem_details_title_conflicting",
+        title: "An about:blank problem is titled with something other than its status code's phrase",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_9457_4_2_1],
+        strength: Strength::Should,
+    }
 }
 
 #[cfg(test)]
@@ -244,6 +289,7 @@ mod tests {
             &PROBLEM_DETAILS_MALFORMED,
             &PROBLEM_DETAILS_INVALID,
             &PROBLEM_DETAILS_MEMBER_INVALID,
+            &PROBLEM_DETAILS_TITLE_CONFLICTING,
         ] {
             assert!(
                 PROBLEM_DETAILS_MISSING.default_severity < def.default_severity,
@@ -270,6 +316,7 @@ mod tests {
             &PROBLEM_DETAILS_INVALID,
             &PROBLEM_DETAILS_STATUS_CONFLICTING,
             &PROBLEM_DETAILS_MEMBER_INVALID,
+            &PROBLEM_DETAILS_TITLE_CONFLICTING,
         ] {
             assert!(def.message.is_empty(), "{}", def.id);
         }
