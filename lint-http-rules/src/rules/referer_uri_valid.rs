@@ -74,20 +74,8 @@ static DECLARED: &[&ViolationDef] = &[
 /// not.
 // cite(RFC 3986 § 3.2.1): "Applications should not render as clear text any data after the first colon (":") character found within a userinfo subcomponent unless the data after the colon is the empty string (indicating no password)."
 fn shown_referer(value: &str) -> String {
-    let redacted = redacted_userinfo(value);
+    let redacted = crate::helpers::authority::reference_password_withheld(value);
     shown_in_finding(redacted.as_deref().unwrap_or(value))
-}
-
-/// `Some(value with the password elided)`, or `None` when there is nothing to
-/// elide. Separate from [`shown_referer`] so the userinfo finding can say which
-/// of the two it is showing. The elision itself is
-/// [`crate::helpers::authority::userinfo_password_withheld`]'s, shared with the two
-/// pseudo-header rules that print an authority; what stays here is putting the
-/// redacted authority back into the whole reference this rule shows.
-fn redacted_userinfo(value: &str) -> Option<String> {
-    let authority = authority_component(value)?;
-    let redacted = crate::helpers::authority::userinfo_password_withheld(authority)?;
-    Some(value.replacen(authority, &redacted, 1))
 }
 
 /// The specification references this rule declares, each named so a finding
@@ -448,7 +436,7 @@ impl Rule for RefererUriValid {
                 //
                 // cite(RFC 3986 § 3.2.1): "Use of the format "user:password" in the userinfo field is deprecated."
                 if userinfo.is_some() {
-                    let redacted = redacted_userinfo(value);
+                    let redacted = crate::helpers::authority::reference_password_withheld(value);
                     return Some(ctx.report_with(&REFERER_USERINFO_FORBIDDEN, format!(
                         "Referer value '{}' carries a userinfo subcomponent and its '@' delimiter before the host '{}': a user agent MUST NOT include one when generating the field (RFC 9110 §10.1.3), and the `user:password` form of it is deprecated outright (RFC 3986 §3.2.1){}",
                         shown_referer(value),

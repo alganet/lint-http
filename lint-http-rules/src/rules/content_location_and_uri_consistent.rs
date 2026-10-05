@@ -12,11 +12,11 @@ use crate::violations::field::{FIELD_LINE_DUPLICATED, RFC_9110_5_3};
 use crate::violations::uri::{
     host_and_port as host_and_port_defect, scheme_name, PERCENT_ENCODING_DIGITS_MISSING,
     PERCENT_ENCODING_MALFORMED, RFC_3986_2, RFC_3986_2_1, RFC_3986_3_1, RFC_3986_3_2_2,
-    RFC_3986_3_2_3, RFC_9110_4_2_1, RFC_9110_4_2_2, URI_CHARACTER_FORBIDDEN,
+    RFC_3986_3_2_3, RFC_9110_4_2_1, RFC_9110_4_2_2, RFC_9110_4_2_4, URI_CHARACTER_FORBIDDEN,
     URI_HOST_BRACKET_FORBIDDEN, URI_HOST_CHARACTER_FORBIDDEN, URI_HOST_CLOSING_BRACKET_MISSING,
     URI_HOST_EMPTY, URI_HOST_IP_LITERAL_DELIMITER_MISSING, URI_HOST_IP_LITERAL_MALFORMED,
     URI_PORT_CHARACTER_FORBIDDEN, URI_SCHEME_CHARACTER_FORBIDDEN, URI_SCHEME_EMPTY,
-    URI_SCHEME_LEADING_LETTER_MISSING,
+    URI_SCHEME_LEADING_LETTER_MISSING, URI_USERINFO_FORBIDDEN,
 };
 use crate::violations::ViolationDef;
 
@@ -67,6 +67,7 @@ static DECLARED: &[&ViolationDef] = &[
     &URI_HOST_BRACKET_FORBIDDEN,
     &URI_HOST_CHARACTER_FORBIDDEN,
     &URI_PORT_CHARACTER_FORBIDDEN,
+    &URI_USERINFO_FORBIDDEN,
 ];
 
 /// The specification references this rule declares, each named so a finding
@@ -132,7 +133,7 @@ impl RuleMeta for ContentLocationAndUriConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Validate `Content-Location` header values. The value must derive from `Content-Location = absolute-URI / partial-URI`: written only with characters a URI is composed from (RFC 3986 §2, which excludes whitespace and the nine visible characters that are not URI characters either — less-than, greater-than, double quote, the two braces, pipe, backslash, caret and backtick — along with every octet at or above %x80), sound percent-encoding and a valid scheme where one is present, and — since neither alternative of the grammar is a comma-separated list — a message carries at most one `Content-Location` field line (RFC 9110 §5.3).\n\n**Both messages are read.** RFC 9110 §8.7 defines the field in a request as well, where a user agent states where it originally obtained the content it encloses, and the grammar is the same production in either direction; each finding names the peer that wrote the value. What an origin server does with a request's value is its own business and is not checked.\n\n**The value is not a `URI-reference`, and the fragment is the whole difference.** `URI` and `relative-ref` each end in an optional `[ \"#\" fragment ]` group; `absolute-URI` and `partial-URI` are those two rules with the group dropped, which RFC 9110 §4.1 states in as many words. So `Content-Location: /foo#frag` derives from no reading of the grammar and is reported. Unlike `Referer` — the other field carrying this production — no MUST NOT names the component here: the finding rests on the grammar and §2.2's sender requirement alone, and the message cites those. A percent-encoded `%23` is data, not a fragment.\n\nFor 2xx responses the rule additionally compares the value against the request target, resolving a `partial-URI` against it first as RFC 9110 §8.7 requires (\"after conversion to absolute form\"), so a relative reference that names the target resource is not reported. Both sides are compared in the normal form RFC 9110 §4.2.3 and RFC 3986 §6.2.2 give them — the scheme and host without regard to case, a percent-encoded `unreserved` octet decoded, dot segments removed, and a port that is empty or the scheme's default omitted — because \"Two HTTP URIs that are equivalent after normalization (using any method) can be assumed to identify the same resource\": `https://example.com:443/foo` names the target `https://example.com/foo`. Where neither the target nor the value states a scheme (an origin-form target and a network-path reference), the difference is reported only if it holds under both `http` and `https`.\n\n**A difference is not a protocol error.** RFC 9110 §8.7 attaches no requirement to a differing `Content-Location`: it means \"the origin server claims that the URI is an identifier for a different resource\", which is exactly what a negotiated variant, a 201 pointing at the created resource, or a POST report is supposed to say. The rule reports the difference as an advisory — `config_example.toml` ships it at `info` — because the claim \"can only be trusted if both identifiers share the same resource owner, which cannot be programmatically determined via HTTP\", so it is worth a human glance and nothing stronger. Raise the severity only if your deployment intends `Content-Location` to always echo the target."
+        "Validate `Content-Location` header values. The value must derive from `Content-Location = absolute-URI / partial-URI`: written only with characters a URI is composed from (RFC 3986 §2, which excludes whitespace and the nine visible characters that are not URI characters either — less-than, greater-than, double quote, the two braces, pipe, backslash, caret and backtick — along with every octet at or above %x80), sound percent-encoding and a valid scheme where one is present, and — since neither alternative of the grammar is a comma-separated list — a message carries at most one `Content-Location` field line (RFC 9110 §5.3).\n\n**Both messages are read.** RFC 9110 §8.7 defines the field in a request as well, where a user agent states where it originally obtained the content it encloses, and the grammar is the same production in either direction; each finding names the peer that wrote the value. What an origin server does with a request's value is its own business and is not checked.\n\n**The value is not a `URI-reference`, and the fragment is the whole difference.** `URI` and `relative-ref` each end in an optional `[ \"#\" fragment ]` group; `absolute-URI` and `partial-URI` are those two rules with the group dropped, which RFC 9110 §4.1 states in as many words. So `Content-Location: /foo#frag` derives from no reading of the grammar and is reported. Unlike `Referer` — the other field carrying this production — no MUST NOT names the component here: the finding rests on the grammar and §2.2's sender requirement alone, and the message cites those. A percent-encoded `%23` is data, not a fragment.\n\n**An `http` or `https` reference may not carry a userinfo**, in either message. RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in an `http` or `https` reference sent as a field value, and tells a recipient to treat one as an error. A network-path reference (`//user@host/p`) takes the target URI's scheme and is read the same way; a reference under another scheme is outside the sentence. Each field line is read, and the finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1).\n\nFor 2xx responses the rule additionally compares the value against the request target, resolving a `partial-URI` against it first as RFC 9110 §8.7 requires (\"after conversion to absolute form\"), so a relative reference that names the target resource is not reported. Both sides are compared in the normal form RFC 9110 §4.2.3 and RFC 3986 §6.2.2 give them — the scheme and host without regard to case, a percent-encoded `unreserved` octet decoded, dot segments removed, and a port that is empty or the scheme's default omitted — because \"Two HTTP URIs that are equivalent after normalization (using any method) can be assumed to identify the same resource\": `https://example.com:443/foo` names the target `https://example.com/foo`. Where neither the target nor the value states a scheme (an origin-form target and a network-path reference), the difference is reported only if it holds under both `http` and `https`.\n\n**A difference is not a protocol error.** RFC 9110 §8.7 attaches no requirement to a differing `Content-Location`: it means \"the origin server claims that the URI is an identifier for a different resource\", which is exactly what a negotiated variant, a 201 pointing at the created resource, or a POST report is supposed to say. The rule reports the difference as an advisory — `config_example.toml` ships it at `info` — because the claim \"can only be trusted if both identifiers share the same resource owner, which cannot be programmatically determined via HTTP\", so it is worth a human glance and nothing stronger. Raise the severity only if your deployment intends `Content-Location` to always echo the target."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -153,6 +154,7 @@ impl RuleMeta for ContentLocationAndUriConsistent {
             RFC_3986_3_1,
             RFC_9110_4_2_1,
             RFC_9110_4_2_2,
+            RFC_9110_4_2_4,
             RFC_3986_3_2_2,
             RFC_3986_3_2_3,
         ]
@@ -238,6 +240,11 @@ impl Rule for ContentLocationAndUriConsistent {
             &tx.request.headers,
             crate::lint::Party::Client,
         ));
+        out.extend(userinfo_findings(
+            *ctx,
+            &tx.request.headers,
+            crate::lint::Party::Client,
+        ));
         let Some(resp) = &tx.response else {
             return out;
         };
@@ -245,8 +252,43 @@ impl Rule for ContentLocationAndUriConsistent {
             Some(v) => out.push(v),
             None => out.extend(comparison(*ctx, tx, resp)),
         }
+        out.extend(userinfo_findings(
+            *ctx,
+            &resp.headers,
+            crate::lint::Party::Server,
+        ));
         out
     }
+}
+
+/// One message's `Content-Location` lines that are an `http` or `https`
+/// reference carrying a userinfo, each reported about `party`.
+///
+/// Beside [`syntax_finding`] rather than one more `return` in it: the
+/// userinfo is no defect of the grammar, a malformed host or a stray octet
+/// beside it would hide it, and the credential is out either way. Each line is
+/// read on its own, since a second line is a reference the sender generated
+/// too.
+// cite(RFC 9110 § 4.2.4): "A sender MUST NOT generate the userinfo subcomponent (and its "@" delimiter) when an "http" or "https" URI reference is generated within a message as a target URI or field value."
+fn userinfo_findings(
+    ctx: crate::rules::RuleContext<'_>,
+    headers: &hyper::HeaderMap,
+    party: crate::lint::Party,
+) -> Vec<Violation> {
+    crate::helpers::headers::field_lines_as_written(headers, "content-location")
+        .iter()
+        .filter_map(|line| {
+            crate::helpers::authority::http_reference_userinfo(crate::helpers::headers::trim_ows(
+                line,
+            ))
+            .map(|userinfo| {
+                ctx.by(party).report_with(
+                    &URI_USERINFO_FORBIDDEN,
+                    userinfo.message("Content-Location value"),
+                )
+            })
+        })
+        .collect()
 }
 
 /// What one message's `Content-Location` field lines are written as, judged
@@ -395,10 +437,9 @@ fn syntax_finding(
         // § 2.2 forbids a sender to generate a protocol element that
         // does not match its ABNF — the same footing the fragment
         // finding below rests on, for the same reason. `Referer` and
-        // `Location` reach the same reader from the same production;
-        // the userinfo `Referer` also reports is § 10.1.3's MUST NOT
-        // and no sentence states one for this field, so the component
-        // is dropped rather than named.
+        // `Location` reach the same reader from the same production.
+        // The userinfo is stepped over here because it is § 4.2.4's
+        // finding, which `userinfo_findings` makes beside this one.
         if let Some(defect) = crate::helpers::authority::reference_host_defect(s) {
             return Some(ctx.by(party).report_with(
                 host_and_port_defect(defect),
@@ -1279,6 +1320,7 @@ mod tests {
     #[case::fragment(&["/a#frag"], Some("content_location_fragment_forbidden"))]
     #[case::two_lines(&["/a", "/b"], Some("field_line_duplicated"))]
     #[case::elsewhere(&["https://elsewhere.example/a"], None)]
+    #[case::userinfo(&["https://editor:pw@example.test/draft"], Some("uri_userinfo_forbidden"))]
     fn a_request_value_is_read_as_the_clients(#[case] lines: &[&str], #[case] id: Option<&str>) {
         let rule = ContentLocationAndUriConsistent;
         assert!(!rule.needs_response());
@@ -1306,6 +1348,39 @@ mod tests {
                 .all(|v| v.party == Some(crate::lint::Party::Client)),
             "{found:?}"
         );
+    }
+
+    /// § 4.2.4's userinfo, on the server's half: read beside the grammar and
+    /// the comparison, so neither hides it, and outside the two schemes and
+    /// the authority it is nothing.
+    #[rstest]
+    #[case::password("http://u:s3cret@example.com/foo", true)]
+    #[case::network_path("//u@example.com/foo", true)]
+    #[case::beside_a_host_defect("http://u@[::1/foo", true)]
+    #[case::other_scheme("ftp://u@example.com/foo", false)]
+    #[case::at_in_path("/foo/u@x", false)]
+    fn a_userinfo_in_the_servers_value_is_reported(#[case] value: &str, #[case] reported: bool) {
+        let tx = make_tx_with_req_uri(
+            "http://example.com/foo",
+            200,
+            &[("content-location", value)],
+        );
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &ContentLocationAndUriConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "content_location_and_uri_consistent",
+            ]),
+        )
+        .into_iter()
+        .filter(|v| v.violation == "uri_userinfo_forbidden")
+        .collect();
+        assert_eq!(found.len(), usize::from(reported), "{value}: {found:?}");
+        if let Some(v) = found.first() {
+            assert_eq!(v.party, Some(crate::lint::Party::Server));
+            assert!(!v.message.contains("s3cret"), "{}", v.message);
+        }
     }
 
     /// One reading per message: a client's defect does not stand in for the

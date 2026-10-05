@@ -4010,10 +4010,18 @@ enabled = "true"
     /// `transfer_coding_registered` reads `Transfer-Encoding` and now declares
     /// it, asking it of that field alone; the two cannot reach one value
     /// between them, which is the seam `Alt-Used` made at 120.
+    ///
+    /// **124, and it is one sentence naming a class of values.** RFC 9110
+    /// § 4.2.4 forbids a userinfo in an `http` or `https` reference "generated
+    /// within a message as a target URI or field value", so
+    /// `uri_userinfo_forbidden` is declared by the four rules that read such a
+    /// reference: `Location`, `Content-Location`, a `Link` target or anchor,
+    /// and an HTTP/1.x absolute-form target. No two of them can reach one value
+    /// between them, which is `uri_host_empty`'s seam on the same fields.
     #[test]
     fn no_violation_is_emitted_by_two_rules() {
         /// Read from what the assertion prints, never incremented.
-        const CEILING: usize = 123;
+        const CEILING: usize = 124;
 
         let mut declarers: std::collections::BTreeMap<&str, Vec<&str>> =
             std::collections::BTreeMap::new();

@@ -3577,6 +3577,11 @@ severity = "error"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.uri_userinfo_forbidden]
+# An http or https reference carries a userinfo
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.user_agent_missing]
 # A request does not say what sent it
 severity = "info"

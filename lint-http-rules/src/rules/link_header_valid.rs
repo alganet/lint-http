@@ -39,11 +39,11 @@ use crate::violations::token::{
 use crate::violations::uri::{
     host_and_port as host_and_port_defect, scheme_name, PERCENT_ENCODING_DIGITS_MISSING,
     PERCENT_ENCODING_MALFORMED, RFC_3986_2, RFC_3986_2_1, RFC_3986_3_1, RFC_3986_3_2_2,
-    RFC_3986_3_2_3, RFC_9110_4_2_1, RFC_9110_4_2_2, URI_CHARACTER_FORBIDDEN,
+    RFC_3986_3_2_3, RFC_9110_4_2_1, RFC_9110_4_2_2, RFC_9110_4_2_4, URI_CHARACTER_FORBIDDEN,
     URI_HOST_BRACKET_FORBIDDEN, URI_HOST_CHARACTER_FORBIDDEN, URI_HOST_CLOSING_BRACKET_MISSING,
     URI_HOST_EMPTY, URI_HOST_IP_LITERAL_DELIMITER_MISSING, URI_HOST_IP_LITERAL_MALFORMED,
     URI_PORT_CHARACTER_FORBIDDEN, URI_SCHEME_CHARACTER_FORBIDDEN, URI_SCHEME_EMPTY,
-    URI_SCHEME_LEADING_LETTER_MISSING,
+    URI_SCHEME_LEADING_LETTER_MISSING, URI_USERINFO_FORBIDDEN,
 };
 use crate::violations::ViolationDef;
 
@@ -136,6 +136,7 @@ static DECLARED: &[&ViolationDef] = &[
     &URI_HOST_BRACKET_FORBIDDEN,
     &URI_HOST_CHARACTER_FORBIDDEN,
     &URI_PORT_CHARACTER_FORBIDDEN,
+    &URI_USERINFO_FORBIDDEN,
     &LANGUAGE_TAG_EMPTY,
     &LANGUAGE_TAG_WHITESPACE_OR_CONTROL_FORBIDDEN,
     &LANGUAGE_TAG_CHARACTER_FORBIDDEN,
@@ -418,6 +419,13 @@ impl RuleMeta for LinkHeaderValid {
          response omit it — a narrower rendering of §3.3's MUST, which is stated once for every \
          link-value there is.\
          \n\n\
+         **A target or an `anchor` that is an `http` or `https` reference may not carry a \
+         userinfo.** RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` \
+         in such a reference sent as a field value, and tells a recipient to treat one as an \
+         error. A network-path reference (`//user@host/p`) takes the target URI's scheme and is \
+         read the same way, and the finding withholds whatever follows the userinfo's first \
+         colon (RFC 3986 §3.2.1).\
+         \n\n\
          **What this rule does not decide.**\
          \n\n\
          - **What a `media` value holds.** §1.1 imports its production — `media-query-list` — \
@@ -472,6 +480,7 @@ impl RuleMeta for LinkHeaderValid {
             RFC_3986_3_2_3,
             RFC_9110_4_2_1,
             RFC_9110_4_2_2,
+            RFC_9110_4_2_4,
             RFC_5646_2_1,
             RFC_6838_4_2,
             HTML_SEMANTICS_4_2_4_4,
@@ -1007,6 +1016,21 @@ fn link_uri_reference_defect(what: &str, target: &str) -> Option<Defect> {
     None
 }
 
+/// A target or an anchor that is an `http` or `https` reference carrying a
+/// userinfo.
+///
+/// The reference is written in a field value, which is what § 4.2.4 forbids
+/// it in, and a relative one resolves against a target URI whose scheme is
+/// `http` or `https` — so a network-path reference is read too.
+// cite(RFC 9110 § 4.2.4): "A sender MUST NOT generate the userinfo subcomponent (and its "@" delimiter) when an "http" or "https" URI reference is generated within a message as a target URI or field value."
+fn link_userinfo_defect(what: &str, reference: &str) -> Option<Defect> {
+    let userinfo = crate::helpers::authority::http_reference_userinfo(reference)?;
+    Some(Defect::named(
+        &URI_USERINFO_FORBIDDEN,
+        userinfo.message(what),
+    ))
+}
+
 /// The two readings RFC 8187 § 3.2.1 makes of a `name*` value beyond its
 /// grammar, and the grammar itself.
 fn ext_value_defects(param: &str, value: &str) -> Vec<Defect> {
@@ -1094,6 +1118,22 @@ fn ext_value_defects(param: &str, value: &str) -> Vec<Defect> {
 /// last two need the first, so they are chained to it and to nothing else.
 // cite(RFC 8288 § 3): "link-value = "<" URI-Reference ">" *( OWS ";" OWS link-param )"
 fn validate_link_value(member: &str, is_response: bool) -> Vec<Defect> {
+    let mut out = link_value_defects(member, is_response);
+    // The target's userinfo is read beside the walk and not inside it: it is
+    // no defect of the grammar, so none of the walk's early returns — a target
+    // the alphabet refuses, a member with nothing after its `>` — may hide it,
+    // and the credential is out either way.
+    if let Some(target) = member
+        .strip_prefix('<')
+        .and_then(|rest| rest.find('>').map(|close| &rest[..close]))
+    {
+        out.extend(link_userinfo_defect("target", target));
+    }
+    out
+}
+
+/// [`validate_link_value`]'s walk, every defect of the member's grammar.
+fn link_value_defects(member: &str, is_response: bool) -> Vec<Defect> {
     let Some(rest) = member.strip_prefix('<') else {
         return vec![Defect::named(
             &LINK_TARGET_DELIMITER_MISSING,
@@ -1338,12 +1378,11 @@ fn validate_link_value(member: &str, is_response: bool) -> Vec<Defect> {
             // Every occurrence is judged rather than the first, for the reason
             // the `rel` arm below states at length: § 2.2 asks the sender for a
             // value matching the ABNF whether or not a parser will read it.
-            "anchor" => out.extend(
-                parsed
-                    .value
-                    .as_deref()
-                    .and_then(|value| link_uri_reference_defect("anchor", value)),
-            ),
+            "anchor" => {
+                let value = parsed.value.as_deref();
+                out.extend(value.and_then(|value| link_uri_reference_defect("anchor", value)));
+                out.extend(value.and_then(|value| link_userinfo_defect("anchor", value)));
+            }
             "rel" => {
                 let value = parsed.value.unwrap_or_default();
                 let (types, defects) = validate_rel_value(&value);
@@ -2259,6 +2298,31 @@ mod tests {
             "value: {}",
             String::from_utf8_lossy(value)
         );
+    }
+
+    /// § 4.2.4 reaches a target and an `anchor` alike, both being references
+    /// written in a field value. The userinfo is read beside the member's walk,
+    /// so a member the walk stops at still reports it, and an `@` outside the
+    /// authority or under another scheme is nothing.
+    #[rstest]
+    #[case::target(
+        b"<https://u:pw@cdn.example.test/b.css>; rel=preload; as=style",
+        &["uri_userinfo_forbidden"]
+    )]
+    #[case::network_path_target(b"<//u@cdn.example.test/b.css>; rel=preload; as=style", &["uri_userinfo_forbidden"])]
+    #[case::anchor(b"</p>; rel=next; anchor=\"https://u@example.test/\"", &["uri_userinfo_forbidden"])]
+    #[case::beside_a_missing_rel(b"<https://u@example.test/>", &["link_rel_missing", "uri_userinfo_forbidden"])]
+    #[case::beside_a_host_defect(b"<https://u@[::1/p>; rel=next", &["uri_host_closing_bracket_missing", "uri_userinfo_forbidden"])]
+    #[case::other_scheme(b"<ftp://u@example.test/f>; rel=alternate", &[])]
+    #[case::at_in_path(b"</~u@x>; rel=next", &[])]
+    fn a_userinfo_in_a_target_or_anchor_is_reported(#[case] value: &[u8], #[case] ids: &[&str]) {
+        let headers = crate::test_helpers::make_headers_from_octet_pairs(&[("Link", value)]);
+        let mut found: Vec<&str> = judge(&headers, "Response", true)
+            .iter()
+            .map(|d| d.def.id)
+            .collect();
+        found.sort_unstable();
+        assert_eq!(found, ids, "value: {}", String::from_utf8_lossy(value));
     }
 
     /// The finding this field's own document does not state, and the only one

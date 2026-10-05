@@ -11,11 +11,11 @@ use crate::violations::location::LOCATION_EMPTY;
 use crate::violations::uri::{
     host_and_port as host_and_port_defect, scheme_name, PERCENT_ENCODING_DIGITS_MISSING,
     PERCENT_ENCODING_MALFORMED, RFC_3986_2, RFC_3986_2_1, RFC_3986_3_1, RFC_3986_3_2_2,
-    RFC_3986_3_2_3, RFC_9110_4_2_1, RFC_9110_4_2_2, URI_CHARACTER_FORBIDDEN,
+    RFC_3986_3_2_3, RFC_9110_4_2_1, RFC_9110_4_2_2, RFC_9110_4_2_4, URI_CHARACTER_FORBIDDEN,
     URI_HOST_BRACKET_FORBIDDEN, URI_HOST_CHARACTER_FORBIDDEN, URI_HOST_CLOSING_BRACKET_MISSING,
     URI_HOST_EMPTY, URI_HOST_IP_LITERAL_DELIMITER_MISSING, URI_HOST_IP_LITERAL_MALFORMED,
     URI_PORT_CHARACTER_FORBIDDEN, URI_SCHEME_CHARACTER_FORBIDDEN, URI_SCHEME_EMPTY,
-    URI_SCHEME_LEADING_LETTER_MISSING,
+    URI_SCHEME_LEADING_LETTER_MISSING, URI_USERINFO_FORBIDDEN,
 };
 use crate::violations::ViolationDef;
 
@@ -35,6 +35,10 @@ pub struct LocationHeaderUriValid;
 /// identifier empty — where the generic syntax happily generates one. A
 /// `Location` naming no host is a redirect to nowhere, which is the same defect
 /// an absolute-form request target and a `Referer` have, under the same id.
+///
+/// **The userinfo is RFC 9110's as well**, § 4.2.4's MUST NOT on an `http`
+/// or `https` reference sent as a field value, under the id every field it
+/// reaches shares.
 ///
 /// **The last two are not about the reference at all.** A second field line is
 /// § 5.3's, about the message; and a value that is *empty* is a perfectly good
@@ -66,6 +70,7 @@ static DECLARED: &[&ViolationDef] = &[
     &URI_HOST_BRACKET_FORBIDDEN,
     &URI_HOST_CHARACTER_FORBIDDEN,
     &URI_PORT_CHARACTER_FORBIDDEN,
+    &URI_USERINFO_FORBIDDEN,
     &FIELD_LINE_DUPLICATED,
     &LOCATION_EMPTY,
 ];
@@ -113,7 +118,7 @@ impl RuleMeta for LocationHeaderUriValid {
     }
 
     fn description(&self) -> &'static str {
-        "Validates the `Location` response header field's value against its own production, `Location = URI-reference` (RFC 9110 §10.2.2), which is RFC 3986 §4.1's `URI-reference` — a URI or a relative reference, and nothing else.\n\nEvery finding here except one is a violation rather than advice, and the sentence that makes it so is RFC 9110 §2.2's — *\"A sender MUST NOT generate protocol elements that do not match the grammar defined by the corresponding ABNF rules\"* — not anything in §10.2.2, which defines the field and forbids nothing about it. That is why *where* a `Location` may appear is advisory (`redirect_status_and_location_valid`) while *what it may say* is not.\n\nThe field is a **singleton**: its grammar has no comma-separated-list form, so a message carries at most one `Location` field line (RFC 9110 §5.3), and two lines are reported as that. The detection is a count of the lines rather than the join used for every other singleton, and the reason is in §10.2.2's own Note: the comma a recipient recombines field lines with is a valid data character inside a URI-reference, so joining two `Location` lines yields a *well-formed* reference — to neither of the resources the sender named. Recovering the intended value from that is, in the RFC's words, difficult and not interoperable.\n\nEvery octet is measured rather than skipped, and the finding names the octet. This is not a UTF-8 question: a URI is composed from `unreserved`, `gen-delims` and `sub-delims` characters plus `pct-encoded` triplets (RFC 3986 §2), so `obs-text` is reported for not being a URI character, which is what is wrong with it. So are `SP`, `\"`, `<`, `>`, `\\`, `^`, `` ` ``, `{`, `|`, `}` and every control character — each has to be percent-encoded before the URI is formed. Leading and trailing whitespace is excluded before the value is evaluated (RFC 9110 §5.5), and only `SP`/`HTAB` count as that.\n\nA `%` must open a well-formed `pct-encoded` triplet, and a value that carries a scheme must carry a `scheme` (RFC 3986 §3.1).\n\n**One finding here is advice rather than a violation, and is labelled as such in its own message: an empty value.** An empty `URI-reference` is legal — `relative-part` admits `path-empty`, making it a same-document reference that resolves to the target URI (RFC 3986 §4.4) — so no sentence forbids `Location:` with nothing after it. It is reported because a sender writing the field means to name a resource and has named the one the client already had.\n\n**Scope: this rule reads the field's syntax and nothing else.** Whether a given status code may carry a `Location` at all is `redirect_status_and_location_valid`'s finding, and whether a redirect status arrived without one is `location_on_redirect_present`'s; both are asked of every status, so no status gate is applied here. §10.2.2's requirement that a 3xx `Location` with no fragment component inherit the fragment of the reference that generated the target URI is addressed to the *user agent* processing the redirect, not to the sender, so no captured message can be measured against it. Only the header section is read: whether any field at all may be sent in a *trailer* section is RFC 9110 §6.5.1's deny-by-default question and `trailer_fields_valid`'s finding."
+        "Validates the `Location` response header field's value against its own production, `Location = URI-reference` (RFC 9110 §10.2.2), which is RFC 3986 §4.1's `URI-reference` — a URI or a relative reference, and nothing else.\n\nEvery finding here except one is a violation rather than advice, and the sentence that makes it so is RFC 9110 §2.2's — *\"A sender MUST NOT generate protocol elements that do not match the grammar defined by the corresponding ABNF rules\"* — not anything in §10.2.2, which defines the field and forbids nothing about it. That is why *where* a `Location` may appear is advisory (`redirect_status_and_location_valid`) while *what it may say* is not.\n\nThe field is a **singleton**: its grammar has no comma-separated-list form, so a message carries at most one `Location` field line (RFC 9110 §5.3), and two lines are reported as that. The detection is a count of the lines rather than the join used for every other singleton, and the reason is in §10.2.2's own Note: the comma a recipient recombines field lines with is a valid data character inside a URI-reference, so joining two `Location` lines yields a *well-formed* reference — to neither of the resources the sender named. Recovering the intended value from that is, in the RFC's words, difficult and not interoperable.\n\nEvery octet is measured rather than skipped, and the finding names the octet. This is not a UTF-8 question: a URI is composed from `unreserved`, `gen-delims` and `sub-delims` characters plus `pct-encoded` triplets (RFC 3986 §2), so `obs-text` is reported for not being a URI character, which is what is wrong with it. So are `SP`, `\"`, `<`, `>`, `\\`, `^`, `` ` ``, `{`, `|`, `}` and every control character — each has to be percent-encoded before the URI is formed. Leading and trailing whitespace is excluded before the value is evaluated (RFC 9110 §5.5), and only `SP`/`HTAB` count as that.\n\nA `%` must open a well-formed `pct-encoded` triplet, and a value that carries a scheme must carry a `scheme` (RFC 3986 §3.1).\n\n**An `http` or `https` reference may not carry a userinfo.** RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in an `http` or `https` reference sent as a target URI or a field value, and tells a recipient to treat one as an error, since it is likely there to obscure the authority a redirect sends the client to. A network-path reference (`//user@host/p`) takes the target URI's scheme and is read the same way; a reference under another scheme is outside the sentence. Each field line is read, and the finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1).\n\n**One finding here is advice rather than a violation, and is labelled as such in its own message: an empty value.** An empty `URI-reference` is legal — `relative-part` admits `path-empty`, making it a same-document reference that resolves to the target URI (RFC 3986 §4.4) — so no sentence forbids `Location:` with nothing after it. It is reported because a sender writing the field means to name a resource and has named the one the client already had.\n\n**Scope: this rule reads the field's syntax and nothing else.** Whether a given status code may carry a `Location` at all is `redirect_status_and_location_valid`'s finding, and whether a redirect status arrived without one is `location_on_redirect_present`'s; both are asked of every status, so no status gate is applied here. §10.2.2's requirement that a 3xx `Location` with no fragment component inherit the fragment of the reference that generated the target URI is addressed to the *user agent* processing the redirect, not to the sender, so no captured message can be measured against it. Only the header section is read: whether any field at all may be sent in a *trailer* section is RFC 9110 §6.5.1's deny-by-default question and `trailer_fields_valid`'s finding."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -128,6 +133,7 @@ impl RuleMeta for LocationHeaderUriValid {
             RFC_3986_3_1,
             RFC_9110_4_2_1,
             RFC_9110_4_2_2,
+            RFC_9110_4_2_4,
             RFC_3986_3_2_2,
             RFC_3986_3_2_3,
         ]
@@ -178,6 +184,11 @@ impl RuleMeta for LocationHeaderUriValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(SP is not a URI character; it has to be written `%20`)"),
                 snippet: "HTTP/1.1 302 Found\nLocation: https://example.com/ bad",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("an `https` reference may not carry a userinfo, and a redirect to one may hide where it leads"),
+                snippet: "HTTP/1.1 302 Found\nLocation: https://www.example.com@attacker.example/login",
             },
         ]
     }
@@ -365,10 +376,9 @@ impl Rule for LocationHeaderUriValid {
             // refuses these — and asked at all because § 10.2.2 borrows the
             // whole of `URI-reference` and § 2.2 forbids a sender to generate a
             // protocol element that does not match its ABNF. `Referer` reaches
-            // the same reader from the same production; the userinfo it also
-            // reports is its own section's MUST NOT and no sentence states one
-            // for this field, so the component is dropped here rather than
-            // named.
+            // the same reader from the same production. The userinfo is stepped
+            // over here because it is § 4.2.4's finding, read beside this
+            // closure below.
             if let Some(defect) = crate::helpers::authority::reference_host_defect(value) {
                 return Some(ctx.report_with(
                     host_and_port_defect(defect),
@@ -382,7 +392,29 @@ impl Rule for LocationHeaderUriValid {
 
             None
         };
-        Vec::from_iter(finding())
+        let mut out = Vec::from_iter(finding());
+
+        // A userinfo is no defect of the grammar, so it is not one more
+        // `return` in the walk above: a malformed host or a stray octet
+        // beside it would hide it, and the credential is out either way. Each
+        // line is read on its own, since a second line is a reference the
+        // sender generated too, and the join above reads neither.
+        // cite(RFC 9110 § 4.2.4): "A sender MUST NOT generate the userinfo subcomponent (and its "@" delimiter) when an "http" or "https" URI reference is generated within a message as a target URI or field value."
+        if let Some(resp) = &tx.response {
+            for line in crate::helpers::headers::field_lines_as_written(&resp.headers, "location") {
+                if let Some(userinfo) =
+                    crate::helpers::authority::http_reference_userinfo(trim_ows(&line))
+                {
+                    out.push(
+                        ctx.report_with(
+                            &URI_USERINFO_FORBIDDEN,
+                            userinfo.message("Location value"),
+                        ),
+                    );
+                }
+            }
+        }
+        out
     }
 }
 
@@ -609,7 +641,9 @@ mod tests {
     /// An IPv6 literal and a port are exactly what the reader is written to
     /// take apart, so a value carrying both is where an over-eager guard shows;
     /// and a reference with no authority at all must reach the reader and come
-    /// back with nothing to say rather than being skipped by the caller.
+    /// back with nothing to say rather than being skipped by the caller. A
+    /// userinfo is stepped over by the host reader: it is § 4.2.4's finding,
+    /// and the only one such a value draws.
     #[rstest]
     #[case(b"https://[2001:db8::1]:8443/p")]
     #[case(b"https://example.test:8443/p")]
@@ -617,8 +651,11 @@ mod tests {
     #[case(b"/no-authority-at-all")]
     #[case(b"https://[v7.abc]/p")]
     fn a_well_formed_authority_is_not_reported(#[case] loc: &[u8]) {
-        let v = judge(&make_tx_with_locs(&[loc]));
-        assert!(v.is_none(), "{:?}: {v:?}", loc);
+        let v: Vec<_> = judge_all(&make_tx_with_locs(&[loc]))
+            .into_iter()
+            .filter(|v| v.violation != "uri_userinfo_forbidden")
+            .collect();
+        assert!(v.is_empty(), "{:?}: {v:?}", loc);
     }
 
     /// The scheme's three defects are RFC 3986 § 3.1's, so the id is the
@@ -648,6 +685,92 @@ mod tests {
     #[test]
     fn no_location_field_is_not_a_finding() {
         assert!(judge(&make_tx_with_locs(&[])).is_none());
+    }
+
+    fn judge_all(tx: &crate::http_transaction::HttpTransaction) -> Vec<Violation> {
+        let config = crate::test_helpers::make_test_config_with_enabled_rules(&[
+            "location_header_uri_valid",
+        ]);
+        crate::test_helpers::run_rule_all(
+            &LocationHeaderUriValid,
+            tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &config,
+        )
+    }
+
+    fn userinfo_findings(locs: &[&[u8]]) -> Vec<Violation> {
+        judge_all(&make_tx_with_locs(locs))
+            .into_iter()
+            .filter(|v| v.violation == "uri_userinfo_forbidden")
+            .collect()
+    }
+
+    /// § 4.2.4 forbids the subcomponent in an `http` or `https` reference, and
+    /// the `@` it reads is the authority's: one in a path, a query or a fragment
+    /// is data, and one under another scheme is outside the sentence. A
+    /// network-path reference takes the target URI's scheme.
+    #[rstest]
+    #[case::password(b"https://user:s3cret@example.com/next", 1)]
+    #[case::user_only(b"http://admin@example.com/p", 1)]
+    #[case::empty_userinfo(b"https://@example.com/p", 1)]
+    #[case::scheme_in_capitals(b"HTTPS://user@example.com/", 1)]
+    #[case::network_path(b"//user@example.com/p", 1)]
+    #[case::host_that_looks_like_another(b"https://www.example.com@attacker.example/", 1)]
+    #[case::other_scheme(b"ftp://user@files.example.com/f", 0)]
+    #[case::at_in_path(b"https://example.com/~u@x/p", 0)]
+    #[case::at_in_query(b"/p?mail=a@example.com", 0)]
+    #[case::at_in_fragment(b"https://example.com/p#a@b", 0)]
+    #[case::no_authority(b"http:/p@x", 0)]
+    fn a_userinfo_in_an_http_reference_is_reported(#[case] value: &[u8], #[case] expected: usize) {
+        let v = userinfo_findings(&[value]);
+        assert_eq!(
+            v.len(),
+            expected,
+            "{}: {v:?}",
+            String::from_utf8_lossy(value)
+        );
+    }
+
+    /// The credential is out once sent, and a report printing it would be one
+    /// more place it is written down in clear.
+    #[test]
+    fn the_password_is_withheld_from_the_finding() {
+        let v = userinfo_findings(&[b"https://user:s3cret@example.com/next"]);
+        assert!(
+            v[0].message.contains("'https://user:...@example.com/next'"),
+            "{}",
+            v[0].message
+        );
+        assert!(!v[0].message.contains("s3cret"), "{}", v[0].message);
+        assert!(v[0].message.contains("RFC 3986 §3.2.1"), "{}", v[0].message);
+
+        let user_only = userinfo_findings(&[b"http://admin@example.com/p"]);
+        assert!(
+            !user_only[0].message.contains("withheld"),
+            "{}",
+            user_only[0].message
+        );
+    }
+
+    /// The userinfo is read beside the grammar walk, so a defect the walk
+    /// returns on does not hide it, and each line is read on its own.
+    #[rstest]
+    #[case::host_defect(&[b"https://user@[::1/p".as_slice()], "uri_host_closing_bracket_missing")]
+    #[case::second_line(&[b"/a".as_slice(), b"https://user@example.com/b"], "field_line_duplicated")]
+    fn a_userinfo_is_reported_beside_the_walks_finding(
+        #[case] locs: &[&[u8]],
+        #[case] beside: &str,
+    ) {
+        let ids: Vec<String> = judge_all(&make_tx_with_locs(locs))
+            .into_iter()
+            .map(|v| v.violation)
+            .collect();
+        assert!(ids.iter().any(|id| id == beside), "{ids:?}");
+        assert!(
+            ids.iter().any(|id| id == "uri_userinfo_forbidden"),
+            "{ids:?}"
+        );
     }
 
     #[test]

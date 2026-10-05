@@ -62,8 +62,8 @@ pub fn split_userinfo(authority: &str) -> (Option<&str>, &str) {
 /// Shared on its second caller: `referer_uri_valid` wrote this for the
 /// field whose MUST NOT names the component, and the two pseudo-header rules
 /// print an authority rather than a whole reference — the elision is the same
-/// decision in both shapes, so the authority form lives here and the
-/// whole-value caller substitutes the result back into its value.
+/// decision in both shapes, so the authority form lives here and
+/// [`reference_password_withheld`] substitutes it back into a whole value.
 // cite(RFC 3986 § 3.2.1): "Applications should not render as clear text any data after the first colon (":") character found within a userinfo subcomponent unless the data after the colon is the empty string (indicating no password)."
 pub fn userinfo_password_withheld(authority: &str) -> Option<String> {
     let (Some(userinfo), host_and_port) = split_userinfo(authority) else {
@@ -74,6 +74,87 @@ pub fn userinfo_password_withheld(authority: &str) -> Option<String> {
         return None;
     }
     Some(format!("{user}:...@{host_and_port}"))
+}
+
+/// A whole reference with the password half of its userinfo withheld, or
+/// `None` when there is nothing to withhold.
+///
+/// [`userinfo_password_withheld`] is the decision, made on an authority; this
+/// puts the redacted authority back into the reference a finding shows. The
+/// first occurrence of the authority is the component itself: a value with a
+/// password to withhold has an `@` and a `:` in its authority, and neither
+/// can appear in the scheme in front of it.
+pub fn reference_password_withheld(reference: &str) -> Option<String> {
+    let authority = authority_component(reference)?;
+    let redacted = userinfo_password_withheld(authority)?;
+    Some(reference.replacen(authority, &redacted, 1))
+}
+
+/// An `http` or `https` URI reference that carries the userinfo subcomponent,
+/// read by [`http_reference_userinfo`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReferenceUserinfo<'a> {
+    reference: &'a str,
+    /// The scheme as written, or `None` for a network-path reference.
+    scheme: Option<&'a str>,
+}
+
+impl ReferenceUserinfo<'_> {
+    /// The sentence a finding states, with `subject` naming where the
+    /// reference was written ("Location value", "Request target").
+    ///
+    /// The reference is shown with its password withheld, and the sentence
+    /// says so when it is: a report printing it would be one more place the
+    /// credential is written down in clear.
+    pub fn message(&self, subject: &str) -> String {
+        let withheld = reference_password_withheld(self.reference);
+        let shown =
+            crate::helpers::shown::shown_in_finding(withheld.as_deref().unwrap_or(self.reference));
+        let reference = match self.scheme {
+            Some(scheme) => format!("an \"{}\" URI reference", scheme.to_ascii_lowercase()),
+            None => "a network-path reference, which takes the target URI's \"http\" or \
+                     \"https\" scheme,"
+                .to_owned(),
+        };
+        let mut message = format!(
+            "{subject} '{shown}' carries a userinfo subcomponent and its '@' delimiter: a sender \
+             MUST NOT generate one in {reference} sent as a target URI or a field value, and a \
+             recipient is told to treat it as an error, since it is likely there to obscure the \
+             authority (RFC 9110 §4.2.4)"
+        );
+        if withheld.is_some() {
+            message.push_str(
+                ". What follows the userinfo's first colon is withheld here (RFC 3986 §3.2.1)",
+            );
+        }
+        message
+    }
+}
+
+/// The userinfo an `http` or `https` URI reference carries, or `None`.
+///
+/// **The scheme is the condition.** § 4.2.4 is written for the two schemes
+/// HTTP mints identifiers in, so `ftp://user@host/f` is outside it. A
+/// reference with no scheme and an authority — the network-path reference
+/// `//user@host/p` — takes its scheme from the base it resolves against, and
+/// in an HTTP message that base is a target URI, whose scheme is one of the
+/// two; so it is inside.
+///
+/// **The `@` read is the authority's.** [`authority_component`] ends the
+/// component at the first `/`, `?` or `#`, so an at-sign in a path or a query
+/// is data. An empty userinfo, `https://@host/`, is still the delimiter the
+/// sentence names.
+// cite(RFC 9110 § 4.2.4): "A sender MUST NOT generate the userinfo subcomponent (and its "@" delimiter) when an "http" or "https" URI reference is generated within a message as a target URI or field value."
+// cite(RFC 3986 § 4.2): "A relative reference that begins with two slash characters is termed a network-path reference"
+pub fn http_reference_userinfo(reference: &str) -> Option<ReferenceUserinfo<'_>> {
+    let scheme = scheme_prefix(reference);
+    if let Some(scheme) = scheme {
+        if !scheme.eq_ignore_ascii_case("http") && !scheme.eq_ignore_ascii_case("https") {
+            return None;
+        }
+    }
+    let (userinfo, _) = split_userinfo(authority_component(reference)?);
+    userinfo.map(|_| ReferenceUserinfo { reference, scheme })
 }
 
 /// The `authority` a URI reference carries, or `None` when it carries none.
@@ -131,8 +212,8 @@ pub fn authority_component(value: &str) -> Option<&str> {
 /// the one that governs its value needs to know which scheme it read.
 ///
 /// A userinfo is stepped over rather than reported — `https://user@/p` names no
-/// host either, and the credential is a separate finding the callers make
-/// first.
+/// host either, and the credential is [`http_reference_userinfo`]'s separate
+/// finding, which every caller makes beside this one.
 // cite(RFC 9110 § 4.2.1): "A sender MUST NOT generate an "http" URI with an empty host identifier."
 // cite(RFC 9110 § 4.2.2): "A sender MUST NOT generate an "https" URI with an empty host identifier."
 // cite(RFC 9110 § 4.2.3): "The scheme and host are case-insensitive and normally provided in lowercase; all other components are compared in a case-sensitive manner."
