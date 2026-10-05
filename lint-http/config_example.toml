@@ -2825,6 +2825,11 @@ severity = "info"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.problem_details_title_conflicting]
+# An about:blank problem is titled with something other than its status code's phrase
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
+
 [violations.product_missing]
 # A product list opens with something that is not a product
 # GRAMMAR obliges the sender, so this defaults to error.
