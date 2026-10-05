@@ -66,17 +66,24 @@ pub struct SingletonFieldsNotRepeated;
 // cite(RFC 9111 § 5.1): "Although it is defined as a singleton header field, a cache encountering a message with a list-based Age field value SHOULD use the first member of the field value, discarding subsequent ones."
 // cite(RFC 9111 § 5.3): "The "Expires" response header field gives the date/time after which the response is considered stale."
 //
-// The three handshake fields of RFC 6455 are read here because no rule reading
-// their values counts their lines: each reads the joined value, so two key lines
-// were judged as one malformed key, and a key beside an empty line as one key.
-// RFC 6455 states each repetition in a sentence of its own, and the server's
-// version is the one of the three whose definition is a list.
+// The handshake fields of RFC 6455 are counted here because no rule reading
+// their values counts their lines. Those rules judge each line as the value it
+// is, and leave the count to this table: when they read the joined value
+// instead, two key lines were one malformed key, and a key beside an empty line
+// one key. RFC 6455 states each repetition in a sentence of its own, and the
+// server's version is the one of the three whose definition is a list.
 // cite(RFC 6455 § 4.3, label: Sec-WebSocket-Key grammar): "Sec-WebSocket-Key = base64-value-non-empty"
 // cite(RFC 6455 § 4.3, label: Sec-WebSocket-Version): "Sec-WebSocket-Version-Client = version"
 // cite(RFC 6455 § 4.3, label: Sec-WebSocket-Version-Server): "Sec-WebSocket-Version-Server = 1#version"
 // cite(RFC 6455 § 11.3.1): "The |Sec-WebSocket-Key| header field MUST NOT appear more than once in an HTTP request."
 // cite(RFC 6455 § 11.3.3): "The |Sec-WebSocket-Accept| header MUST NOT appear more than once in an HTTP response."
 // cite(RFC 6455 § 11.3.5): "However, the |Sec-WebSocket-Version| header field MUST NOT appear more than once in an HTTP request."
+//
+// `Sec-WebSocket-Protocol` is the version's mirror: the client's field is a list
+// and the server's one name, and § 11.3.4 forbids the server's repetition in
+// those words. Its reader judged two `chat` lines as a token holding a comma.
+// cite(RFC 6455 § 4.3, label: Sec-WebSocket-Protocol-Server): "Sec-WebSocket-Protocol-Server = token"
+// cite(RFC 6455 § 11.3.4): "However, the |Sec-WebSocket-Protocol| header field MUST NOT appear more than once in an HTTP response."
 const SINGLETON_FIELDS: &[(&str, &str, Split)] = &[
     (
         "server",
@@ -154,16 +161,22 @@ const SINGLETON_FIELDS: &[(&str, &str, Split)] = &[
         "`Sec-WebSocket-Version-Client = version` (RFC 6455 §4.3)",
         Split::PermittedInAResponse,
     ),
+    (
+        "sec-websocket-protocol",
+        "`Sec-WebSocket-Protocol-Server = token` (RFC 6455 §4.3)",
+        Split::PermittedInARequest,
+    ),
 ];
 
 /// Whether a version's own document restores the split this rule reports.
 ///
-/// **Every row but two can only be [`Forbidden`](Self::Forbidden)**, and that
+/// **Every row but three can only be [`Forbidden`](Self::Forbidden)**, and that
 /// is not an accident of which fields have been read: § 5.3's exception turns
 /// on the field's *definition*, and no version rewrites a definition. A
 /// protocol document that wanted the split back would have to say so about the
 /// field by name, and for one field two of them do. The other exception is a
-/// definition that differs by direction, which `Sec-WebSocket-Version`'s does.
+/// definition that differs by direction, which `Sec-WebSocket-Version`'s and
+/// `Sec-WebSocket-Protocol`'s do, in opposite directions.
 ///
 /// **`Cookie` is that field, and the licence is not a curiosity.** Its pairs
 /// are delimited by a semicolon, so § 5.2's comma cannot recombine them — which
@@ -190,6 +203,9 @@ enum Split {
     /// request: RFC 6455 writes `Sec-WebSocket-Version` twice, once per
     /// direction, and only the server's is `1#version`.
     PermittedInAResponse,
+    /// The mirror: `Sec-WebSocket-Protocol` is `1#token` from the client and
+    /// one `token` from the server.
+    PermittedInARequest,
 }
 
 impl Split {
@@ -210,6 +226,7 @@ impl Split {
                 matches!(crate::http_version::major(version), Some(2 | 3))
             }
             Self::PermittedInAResponse => side == "Response",
+            Self::PermittedInARequest => side == "Request",
         }
     }
 
@@ -225,7 +242,7 @@ impl Split {
     // cite(RFC 6265 § 5.4): "When the user agent generates an HTTP request, the user agent MUST NOT attach more than one Cookie header field."
     fn caveat(self) -> &'static str {
         match self {
-            Self::Forbidden | Self::PermittedInAResponse => "",
+            Self::Forbidden | Self::PermittedInAResponse | Self::PermittedInARequest => "",
             Self::PermittedOverHttp2And3 => {
                 ". RFC 6265 §5.4 says it of this field in its own words — a user agent must not \
                  attach more than one Cookie header field — and the split RFC 9113 §8.2.3 and \
@@ -327,11 +344,13 @@ enabled = true
          never assumed to be a singleton. They are: `Server`, `User-Agent`, `Date`, \
          `Last-Modified`, `Content-Range`, `Range`, `If-Range`, `Authorization`, \
          `Proxy-Authorization`, `Age`, `Expires`, `Cookie`, and the WebSocket handshake's \
-         `Sec-WebSocket-Key`, `Sec-WebSocket-Accept` and, in a request, `Sec-WebSocket-Version` \
+         `Sec-WebSocket-Key`, `Sec-WebSocket-Accept`, in a request `Sec-WebSocket-Version` and in a \
+         response `Sec-WebSocket-Protocol` \
          — for `Age`, RFC 9111 §5.1 says the word *singleton* outright; for `Cookie` RFC 6265 \
          §5.4 states the prohibition in as many words, and RFC 6455 §11.3 does for each \
          handshake field. The server's `Sec-WebSocket-Version` is `1#version`, so a response \
-         may repeat it.\
+         may repeat it, and the client's `Sec-WebSocket-Protocol` is `1#token`, so a request \
+         may repeat that.\
          \n\n\
          **`Cookie` is the one row a protocol version can excuse, and it is excused on two of \
          them.** RFC 6265 §4.2.1 delimits `cookie-pair`s with a semicolon, so §5.2's comma \
@@ -1015,6 +1034,25 @@ mod tests {
             ("sec-websocket-accept", "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="),
         ]);
         assert!(run(&accepts).is_some_and(|m| m.contains("'sec-websocket-accept'")));
+    }
+
+    /// The mirror of the version: the server's subprotocol is one `token` and
+    /// § 11.3.4 forbids a second line of it, while the client's is a list.
+    #[test]
+    fn a_response_may_not_repeat_the_subprotocol_and_a_request_may() {
+        let answered = response_with_lines(&[
+            ("sec-websocket-protocol", "chat"),
+            ("sec-websocket-protocol", "chat"),
+        ]);
+        assert!(run(&answered).is_some_and(|m| m.contains("'sec-websocket-protocol'")));
+        let mut offered = crate::test_helpers::make_test_transaction();
+        for value in ["chat", "superchat"] {
+            offered.request.headers.append(
+                HeaderName::from_static("sec-websocket-protocol"),
+                HeaderValue::from_static(value),
+            );
+        }
+        assert_eq!(run(&offered), None);
     }
 
     #[test]

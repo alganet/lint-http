@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-use crate::helpers::headers::{combined_field_value_as_written, trim_ows};
+use crate::helpers::headers::{combined_field_value_as_written, field_lines_as_written, trim_ows};
 use crate::helpers::list::list_members;
 use crate::helpers::shown::{describe_octet, shown_in_finding};
 use crate::helpers::websocket::{
@@ -153,16 +153,40 @@ impl WebsocketHandshakeValid {
     // cite(RFC 6455 § 4.2.1): "A |Sec-WebSocket-Key| header field with a base64-encoded (see Section 4 of [RFC4648]) value that, when decoded, is 16 bytes in length."
     // cite(RFC 6455 § 4.2.1): "A |Sec-WebSocket-Version| header field, with a value of 13."
     // cite(RFC 6455 § 4.2.2): "If this version does not match a version understood by the server, the server MUST abort the WebSocket handshake described in this section and instead send an appropriate HTTP error code (such as 426 Upgrade Required) and a |Sec-WebSocket-Version| header field indicating the version(s) the server is capable of understanding."
+    // cite(RFC 6455 § 11.3.1): "The |Sec-WebSocket-Key| header field MUST NOT appear more than once in an HTTP request."
     fn refusable_handshake(req_headers: &hyper::HeaderMap) -> Option<Defect> {
-        let Some(raw) = combined_field_value_as_written(req_headers, "sec-websocket-key") else {
-            return Some(Defect::named(
-                &STATUS_101_FORBIDDEN,
-                "the request it answers carries no Sec-WebSocket-Key header field, and a \
-                 handshake missing one is a handshake the server was required to refuse"
-                    .into(),
-            ));
+        let keys = field_lines_as_written(req_headers, "sec-websocket-key");
+        let raw = match keys.as_slice() {
+            [] => {
+                return Some(Defect::named(
+                    &STATUS_101_FORBIDDEN,
+                    "the request it answers carries no Sec-WebSocket-Key header field, and a \
+                     handshake missing one is a handshake the server was required to refuse"
+                        .into(),
+                ))
+            }
+            [one] => one,
+            // Two keys are not *"a |Sec-WebSocket-Key| header field"*, and the
+            // refusal is owed for the repetition itself, which is what the
+            // finding says. Joining the lines and reading the result as one key
+            // reached the same verdict for a reason the message did not have:
+            // two nonces were "not the nonce", and the defect named was the
+            // encoding's when every line was one. The client's half of the same
+            // repetition is `singleton_fields_not_repeated`'s.
+            many => {
+                return Some(Defect::named(
+                    &STATUS_101_FORBIDDEN,
+                    format!(
+                        "the request it answers writes Sec-WebSocket-Key on {} field lines, \
+                         which RFC 6455 § 11.3.1 says must not appear more than once, so it \
+                         is not the handshake § 4.2.1 describes — a handshake the server was \
+                         required to refuse rather than complete",
+                        many.len()
+                    ),
+                ))
+            }
         };
-        let defect = sec_websocket_key_defect(&raw)?;
+        let defect = sec_websocket_key_defect(raw)?;
         // The one verdict that is not this sentence's business, and it is the
         // document's own NOTE that makes the point: § 4.1 prints
         // `AQIDBAUGBwgJCgsMDQ4PEC==` as the field value for the octets 0x01 through
@@ -186,7 +210,7 @@ impl WebsocketHandshakeValid {
                 "the request it answers offers the Sec-WebSocket-Key `{}`, which is not the \
                  nonce that field is defined as ({defect}) — a handshake the server was required \
                  to refuse rather than complete",
-                shown_in_finding(trim_ows(&raw))
+                shown_in_finding(trim_ows(raw))
             ),
         ))
     }
@@ -247,35 +271,47 @@ impl WebsocketHandshakeValid {
     /// comparison rejects too — and with a message naming what the server should
     /// have written instead, which the grammar could not supply.
     ///
-    /// The field is not list-based, so a second field line is not a second member:
-    /// the combined value carries the comma the join writes and matches nothing.
-    /// That is the finding, and it is worded from what the message says rather than
-    /// from what one of its lines says.
+    /// Each line is compared on its own. The field is not list-based, so a second
+    /// line is § 11.3.3's repetition and `singleton_fields_not_repeated`'s
+    /// finding; joining the lines first compared the comma the join wrote, and
+    /// told a server that had derived the value right twice that it derived it
+    /// wrong. A line holding some other value is still that line's finding.
     ///
-    /// Returns `None` when the key is one [`Self::refusable_handshake`] objects to.
-    /// There is no accept value to expect from a server handed a key that is not a
-    /// nonce, and the finding about that exchange has already been made.
+    /// Returns `None` when the key is one [`Self::refusable_handshake`] objects to,
+    /// or when there is not exactly one. There is no accept value to expect from a
+    /// server handed a key that is not a nonce, or two of them, and the finding
+    /// about that exchange has already been made.
     // cite(RFC 6455 § 4.1): "If the response lacks a |Sec-WebSocket-Accept| header field or the |Sec-WebSocket-Accept| contains a value other than the base64-encoded SHA-1 of the concatenation of the |Sec-WebSocket-Key| (as a string, not base64-decoded) with the string "258EAFA5-E914-47DA-95CA-C5AB0DC85B11" but ignoring any leading and trailing whitespace, the client MUST _Fail the WebSocket Connection_."
     // cite(RFC 6455 § 4.2.2): "A |Sec-WebSocket-Accept| header field.  The value of this header field is constructed by concatenating /key/, defined above in step 4 in Section 4.2.2, with the string "258EAFA5-E914-47DA-95CA-C5AB0DC85B11", taking the SHA-1 hash of this concatenated value to obtain a 20-byte value and base64-encoding (see Section 4 of [RFC4648]) this 20-byte hash."
     fn accept_defect(
         req_headers: &hyper::HeaderMap,
         resp_headers: &hyper::HeaderMap,
     ) -> Option<Defect> {
-        let key = combined_field_value_as_written(req_headers, "sec-websocket-key")?;
-        let expected = compute_accept(&key)?;
-        let Some(raw) = combined_field_value_as_written(resp_headers, "sec-websocket-accept")
-        else {
+        let keys = field_lines_as_written(req_headers, "sec-websocket-key");
+        let [key] = keys.as_slice() else {
+            return None;
+        };
+        let expected = compute_accept(key)?;
+        let lines = field_lines_as_written(resp_headers, "sec-websocket-accept");
+        if lines.is_empty() {
             return Some(Defect::named(
                 &SEC_WEBSOCKET_ACCEPT_MISSING,
                 "it carries no Sec-WebSocket-Accept header field".into(),
             ));
-        };
-        // The clause of the sentence above that reads "but ignoring any leading and
-        // trailing whitespace" — and `OWS` is what whitespace means on a value read
-        // one `char` per octet. An %xA0 padding the value is `obs-text` a sender
+        }
+        lines
+            .iter()
+            .find_map(|raw| Self::accept_line_defect(raw, &expected))
+    }
+
+    /// One `Sec-WebSocket-Accept` line against the value the key derives.
+    fn accept_line_defect(raw: &str, expected: &str) -> Option<Defect> {
+        // The clause of § 4.1's sentence, quoted on `accept_defect`, that reads "but
+        // ignoring any leading and trailing whitespace" — and `OWS` is what
+        // whitespace means on a value read one `char` per octet. An %xA0 padding the value is `obs-text` a sender
         // wrote and not a space, so trimming it would compare a value nobody sent;
         // `trim_ows`'s own doc comment carries the two sentences that decide it.
-        let value = trim_ows(&raw);
+        let value = trim_ows(raw);
         if value == expected {
             return None;
         }
@@ -373,8 +409,25 @@ impl WebsocketHandshakeValid {
         req_headers: &hyper::HeaderMap,
         resp_headers: &hyper::HeaderMap,
     ) -> Option<Defect> {
-        let raw = combined_field_value_as_written(resp_headers, "sec-websocket-protocol")?;
-        let value = trim_ows(&raw);
+        // Each line on its own. The server's field is one `token` and § 11.3.4
+        // forbids a second line of it, which `singleton_fields_not_repeated`
+        // reports; joined, two `chat` lines were one value holding a comma, and
+        // drew the entry below for a list the server never wrote.
+        // cite(RFC 6455 § 11.3.4): "However, the |Sec-WebSocket-Protocol| header field MUST NOT appear more than once in an HTTP response."
+        let lines = field_lines_as_written(resp_headers, "sec-websocket-protocol");
+        if lines.is_empty() {
+            return None;
+        }
+        let offered = combined_field_value_as_written(req_headers, "sec-websocket-protocol")
+            .unwrap_or_default();
+        lines
+            .iter()
+            .find_map(|raw| Self::subprotocol_line_defect(trim_ows(raw), &offered))
+    }
+
+    /// One response `Sec-WebSocket-Protocol` line, against its production and
+    /// the request's offer.
+    fn subprotocol_line_defect(value: &str, offered: &str) -> Option<Defect> {
         if value.is_empty() {
             return Some(Defect::named(
                 &SEC_WEBSOCKET_PROTOCOL_EMPTY,
@@ -386,8 +439,8 @@ impl WebsocketHandshakeValid {
         }
         // A comma is not a `tchar`, so the entry is the same one the scan below
         // reports and the message is not: what the server got wrong is not a
-        // character it chose, it is that it answered with a list where the grammar
-        // for its direction writes one name. The delimiter is what says so, which
+        // character it chose, it is that it answered with a list, on one line,
+        // where the grammar for its direction writes one name. The delimiter is what says so, which
         // is why the reading survives the id being shared.
         if value.contains(',') {
             return Some(Defect::named(
@@ -410,12 +463,10 @@ impl WebsocketHandshakeValid {
                 ),
             ));
         }
-        let offered = combined_field_value_as_written(req_headers, "sec-websocket-protocol")
-            .unwrap_or_default();
         // Membership is over the request's members as written, and that is total:
         // a member the client should not have sent is still a member it sent, so
         // no reading of the request leaves this comparison unable to answer.
-        if list_members(&offered).any(|m| m == value) {
+        if list_members(offered).any(|m| m == value) {
             return None;
         }
         Some(Defect::named(
@@ -1156,5 +1207,70 @@ mod tests {
         crate::test_helpers::enable_rule(&mut cfg, "websocket_handshake_valid");
         crate::rules::validate_rules(&cfg)?;
         Ok(())
+    }
+
+    /// A handshake field written on two lines is judged one line at a time.
+    /// The repetition is `singleton_fields_not_repeated`'s; what is measured
+    /// here is each value, so two right lines draw nothing this rule owns and a
+    /// wrong line is named for itself. Joined, each of these was a comma the
+    /// join wrote: two right accepts were a wrong one, two `chat` lines a token
+    /// holding a comma.
+    #[rstest]
+    #[case::the_same_accept_twice(vec![], vec![("sec-websocket-accept", ACCEPT)], None)]
+    #[case::a_wrong_second_accept(
+        vec![],
+        vec![("sec-websocket-accept", "AAAAAAAAAAAAAAAAAAAAAAAAAAA=")],
+        Some(("sec_websocket_accept_conflicting", "`AAAAAAAAAAAAAAAAAAAAAAAAAAA=`"))
+    )]
+    #[case::the_same_subprotocol_twice(
+        vec![("sec-websocket-protocol", "chat, superchat")],
+        vec![("sec-websocket-protocol", "chat"), ("sec-websocket-protocol", "chat")],
+        None
+    )]
+    #[case::an_unoffered_second_subprotocol(
+        vec![("sec-websocket-protocol", "chat")],
+        vec![("sec-websocket-protocol", "chat"), ("sec-websocket-protocol", "superchat")],
+        Some(("sec_websocket_protocol_unsolicited", "`superchat`"))
+    )]
+    #[case::a_list_on_one_line(
+        vec![("sec-websocket-protocol", "chat, superchat")],
+        vec![("sec-websocket-protocol", "chat, superchat")],
+        Some(("token_character_forbidden", "one subprotocol name"))
+    )]
+    fn each_line_of_a_handshake_field_is_judged_as_the_value_it_is(
+        #[case] request_extra: Vec<(&str, &str)>,
+        #[case] response_extra: Vec<(&str, &str)>,
+        #[case] expected: Option<(&str, &str)>,
+    ) {
+        let mut req = handshake_request();
+        req.extend(request_extra);
+        let mut resp = handshake_response();
+        resp.extend(response_extra);
+        let found = run(&make_ws_tx(req, 101, resp));
+        match expected {
+            None => assert!(found.is_none(), "{found:?}"),
+            Some((id, text)) => {
+                let v = found.expect("the line's own finding");
+                assert_eq!(v.violation, id, "{}", v.message);
+                assert!(v.message.contains(text), "{}", v.message);
+                assert!(!v.message.contains(",s3p"), "{}", v.message);
+            }
+        }
+    }
+
+    /// Two keys are not "a |Sec-WebSocket-Key| header field", so a 101 answering
+    /// them completed a handshake § 4.2.1 has the server refuse -- and the reason
+    /// is the repetition, not an encoding defect two nonces do not have.
+    #[rstest]
+    #[case::the_same_nonce_twice(KEY)]
+    #[case::two_different_nonces("AAAAAAAAAAAAAAAAAAAAAA==")]
+    fn a_101_answering_two_keys_is_reported_for_the_repetition(#[case] second: &str) {
+        let mut req = handshake_request();
+        req.push(("sec-websocket-key", second));
+        let v = run(&make_ws_tx(req, 101, handshake_response()))
+            .expect("a handshake the server was required to refuse");
+        assert_eq!(v.violation, "status_101_forbidden");
+        assert!(v.message.contains("on 2 field lines"), "{}", v.message);
+        assert!(!v.message.contains("not the nonce"), "{}", v.message);
     }
 }

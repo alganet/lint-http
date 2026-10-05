@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: ISC
 
 use crate::helpers::field_placement::is_nominated_by_connection;
-use crate::helpers::headers::{combined_field_value_as_written, trim_ows};
+use crate::helpers::headers::{combined_field_value_as_written, field_lines_as_written, trim_ows};
 use crate::helpers::list::sender_list_members;
 use crate::helpers::shown::{describe_octet, shown_in_finding};
 use crate::helpers::websocket::{sec_websocket_key_defect, version_production_defect};
@@ -156,20 +156,29 @@ impl SecWebsocketHeadersConsistent {
     /// it names is the one this document defines.
     // cite(RFC 6455 § 4.1): "The request MUST include a header field with the name |Sec-WebSocket-Version|.  The value of this header field MUST be 13."
     fn version_defect(headers: &hyper::HeaderMap) -> Option<Defect> {
-        // The lines are joined before the value is read, and joining them is what
-        // makes a second one visible: the client's field is one `version` and the
-        // list form belongs to the server, which is how a server answers with the
-        // versions it will speak. Two `Sec-WebSocket-Version` lines in a request
-        // therefore derive from nothing, and reading only the first would call the
-        // message clean.
+        // Each field line is judged as the value it is. The client's field is one
+        // `version`, so a second line is a second value its sender generated, and
+        // § 11.3.5 forbids that in a sentence `singleton_fields_not_repeated`
+        // reports. Joining the lines first judged the comma the join wrote: `13`
+        // on two lines drew "derives from no `version`" about a value nobody sent.
+        // The list form is the server's, which is how a server answers with the
+        // versions it will speak.
         // cite(RFC 6455 § 4.3, label: Sec-WebSocket-Version-Server): "Sec-WebSocket-Version-Server = 1#version"
-        let Some(raw) = combined_field_value_as_written(headers, "sec-websocket-version") else {
+        let lines = field_lines_as_written(headers, "sec-websocket-version");
+        if lines.is_empty() {
             return Some(Defect::named(
                 &SEC_WEBSOCKET_VERSION_MISSING,
                 "the request carries no Sec-WebSocket-Version header field".into(),
             ));
-        };
-        let value = trim_ows(&raw);
+        }
+        lines
+            .iter()
+            .find_map(|line| Self::version_line_defect(trim_ows(line)))
+    }
+
+    /// One `Sec-WebSocket-Version` line, measured against `version` and then
+    /// against the one version this document defines.
+    fn version_line_defect(value: &str) -> Option<Defect> {
         if let Some(defect) = version_production_defect(value) {
             // The production's two entries, whichever of the reader's five
             // verdicts arrived: the message keeps the verdict and the id keeps
@@ -218,19 +227,25 @@ impl SecWebsocketHeadersConsistent {
     /// item, and the two landed together as that entry predicted.
     // cite(RFC 6455 § 4.1): "The request MUST include a header field with the name |Sec-WebSocket-Key|."
     fn key_defect(headers: &hyper::HeaderMap) -> Option<Defect> {
-        let Some(raw) = combined_field_value_as_written(headers, "sec-websocket-key") else {
+        // Each line on its own, for the reason the version above gives: two keys
+        // are § 11.3.1's repetition and `singleton_fields_not_repeated`'s finding,
+        // and joined they were one key holding a comma.
+        let lines = field_lines_as_written(headers, "sec-websocket-key");
+        if lines.is_empty() {
             return Some(Defect::named(
                 &SEC_WEBSOCKET_KEY_MISSING,
                 "the request carries no Sec-WebSocket-Key header field".into(),
             ));
-        };
-        let defect = sec_websocket_key_defect(&raw)?;
-        let message = format!(
-            "its Sec-WebSocket-Key is `{}`, which is not the nonce the field is defined as: {}",
-            shown_in_finding(trim_ows(&raw)),
-            defect
-        );
-        Some(Defect::named(key_violation(&defect), message))
+        }
+        lines.iter().find_map(|raw| {
+            let defect = sec_websocket_key_defect(raw)?;
+            let message = format!(
+                "its Sec-WebSocket-Key is `{}`, which is not the nonce the field is defined as: {}",
+                shown_in_finding(trim_ows(raw)),
+                defect
+            );
+            Some(Defect::named(key_violation(&defect), message))
+        })
     }
 
     /// The optional `Sec-WebSocket-Protocol`, which is two MUSTs about its members
@@ -723,16 +738,56 @@ mod tests {
         assert!(v.message.contains(expected), "{}", v.message);
     }
 
-    /// The client's field is one `version`; two lines of it join into a value no
-    /// production generates, and reading only the first line would call it clean.
-    #[test]
-    fn two_version_lines_are_one_value_and_derive_from_nothing() {
+    /// The client's field is one `version`, and each of its lines is one. The
+    /// repetition is `singleton_fields_not_repeated`'s; what is judged here is
+    /// each value as written, so two right lines draw nothing and a wrong line
+    /// is named for itself, never for the comma a join would write.
+    #[rstest]
+    #[case::the_same_version_twice("13", None)]
+    #[case::an_advertisement_on_the_second_line("8", Some("`8`, so it is not a handshake"))]
+    #[case::a_malformed_second_line("1x", Some("`1x`, which derives from no `version`"))]
+    fn each_version_line_is_judged_as_the_value_it_is(
+        #[case] second: &'static str,
+        #[case] expected: Option<&str>,
+    ) {
         let mut tx = make_ws_request(conforming());
-        let mut hm = tx.request.headers.clone();
-        hm.append("sec-websocket-version", HeaderValue::from_static("8"));
-        tx.request.headers = hm;
-        let v = run(&tx).expect("a second field line is a second version");
-        assert!(v.message.contains("derives from no `version`"), "{v:?}");
+        tx.request
+            .headers
+            .append("sec-websocket-version", HeaderValue::from_static(second));
+        let found = run(&tx);
+        match expected {
+            None => assert!(found.is_none(), "{found:?}"),
+            Some(text) => {
+                let v = found.expect("the second line's own defect");
+                assert!(v.message.contains(text), "{}", v.message);
+                assert!(!v.message.contains("13,"), "{}", v.message);
+            }
+        }
+    }
+
+    /// Two keys are judged one at a time: two nonces draw nothing here, and a
+    /// line that is no nonce is named for itself.
+    #[rstest]
+    #[case::the_same_nonce_twice("dGhlIHNhbXBsZSBub25jZQ==", None)]
+    #[case::two_different_nonces("AAAAAAAAAAAAAAAAAAAAAA==", None)]
+    #[case::a_short_second_key("YQ==", Some("sec_websocket_key_length_invalid"))]
+    fn each_key_line_is_judged_as_the_value_it_is(
+        #[case] second: &'static str,
+        #[case] expected: Option<&str>,
+    ) {
+        let mut tx = make_ws_request(conforming());
+        tx.request
+            .headers
+            .append("sec-websocket-key", HeaderValue::from_static(second));
+        let found = run(&tx);
+        assert_eq!(
+            found.as_ref().map(|v| v.violation.as_str()),
+            expected,
+            "{found:?}"
+        );
+        if let Some(v) = found {
+            assert!(v.message.contains(&format!("`{second}`")), "{}", v.message);
+        }
     }
 
     /// § 4.4's own worked example, which is a conforming client asking for a version
