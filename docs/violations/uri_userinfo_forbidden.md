@@ -32,6 +32,10 @@ severity = "error"
 ## Reported By
 
 - [content_location_and_uri_consistent](../rules/content_location_and_uri_consistent.md)
+- [content_security_policy_valid](../rules/content_security_policy_valid.md)
 - [link_header_valid](../rules/link_header_valid.md)
 - [location_header_uri_valid](../rules/location_header_uri_valid.md)
+- [refresh_header_syntax](../rules/refresh_header_syntax.md)
+- [report_to_groups_valid](../rules/report_to_groups_valid.md)
+- [reporting_endpoints_url_valid](../rules/reporting_endpoints_url_valid.md)
 - [request_target_form_valid](../rules/request_target_form_valid.md)

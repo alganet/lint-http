@@ -717,6 +717,9 @@ enabled = true
 [rules.report_to_groups_valid]
 enabled = true
 
+[rules.reporting_endpoints_url_valid]
+enabled = true
+
 [rules.request_body_length_accuracy]
 enabled = true
 

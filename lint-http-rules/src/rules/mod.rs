@@ -4014,10 +4014,12 @@ enabled = "true"
     /// **124, and it is one sentence naming a class of values.** RFC 9110
     /// § 4.2.4 forbids a userinfo in an `http` or `https` reference "generated
     /// within a message as a target URI or field value", so
-    /// `uri_userinfo_forbidden` is declared by the four rules that read such a
-    /// reference: `Location`, `Content-Location`, a `Link` target or anchor,
-    /// and an HTTP/1.x absolute-form target. No two of them can reach one value
-    /// between them, which is `uri_host_empty`'s seam on the same fields.
+    /// `uri_userinfo_forbidden` is declared by every rule that reads such a
+    /// reference: `Location`, `Content-Location`, a `Link` target or anchor, an
+    /// HTTP/1.x absolute-form target, `Refresh`, a CSP `report-uri`, a
+    /// `Report-To` endpoint and `Reporting-Endpoints`. No two of them can reach
+    /// one value between them, which is `uri_host_empty`'s seam on the first
+    /// four, and further declarers of one shared id cost this count nothing.
     #[test]
     fn no_violation_is_emitted_by_two_rules() {
         /// Read from what the assertion prints, never incremented.
