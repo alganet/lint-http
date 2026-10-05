@@ -20,6 +20,10 @@ Reports a response whose `Content-Type` is `application/problem+json` but whose 
 
 **And a problem with no type of its own is titled with its status's phrase.** An object whose `type` is `about:blank`, or that has no `type` a recipient reads, says nothing beyond the status code, and §4.2.1 has its `title` be the phrase recommended for that code: the HTTP Status Code registry's, or one an earlier specification recommended for the same code (`Unprocessable Entity` for 422), compared without regard to case. A code the registry gives no phrase is not read, and neither is a response whose `Content-Language` names no English language, since the title may be the phrase translated.
 
+**A relative `type` or `instance` carries its full path**, as §3.1.1 and §3.1.5 recommend: a relative reference resolves against the URI of whichever resource sends it, so `"out-of-credit"` names a different problem type at every endpoint. A reference with a scheme, one starting with `/`, and a network-path reference are not reported.
+
+**And an extension member's name is one §4 describes**: it starts with a letter, holds only letters, digits and `_`, and is three characters or longer, so the problem can be serialized in formats other than JSON. Each name that is not is one finding, naming what it breaks.
+
 **What the finding rests on.** No RFC states a MUST that content match its `Content-Type`. RFC 9110 §8.1 defines representation data as being "in a format and encoding defined by the representation metadata header fields", §8.3 says the indicated media type "defines both the data format and how that data is intended to be processed by a recipient", and the same section calls a server that does otherwise one that has not been configured "to provide the correct Content-Type for a given representation". A finding is a contradiction between two things the message itself states, not a matter of taste — but it is definitional in origin, not a stated requirement.
 
 **Limits.** Only the JSON serialization is checked: RFC 9457 defines an equivalent XML format (`application/problem+xml`) in Appendix B, and measuring an XML document against it needs a parser this crate does not have. A `Content-Encoding`, or a `Transfer-Encoding` naming any coding but `chunked`, means the captured octets are the coded form, since a capture removes the chunked framing and nothing else, so they are not parsed as JSON — the emptiness checks still apply, since a coded representation of nothing is still nothing. Two `Content-Type` field lines are declined: `Content-Type` is a singleton, recipients often act on the last member, and `content_type_valid` reports the duplication. A response carrying no `Content-Type` at all is `content_type_present`'s finding, and an unparseable one is `content_type_valid`'s.
@@ -29,9 +33,11 @@ Captured bodies are available to rules in memory, and `captures_include_body` de
 ## Violations
 
 - [problem_details_empty](../violations/problem_details_empty.md) — A response labelled as problem details carries no content
+- [problem_details_extension_name_invalid](../violations/problem_details_extension_name_invalid.md) — A problem details extension member's name is not letters, digits and "_", from a letter, three or more long
 - [problem_details_invalid](../violations/problem_details_invalid.md) — Content labelled as problem details is a JSON value other than an object
 - [problem_details_malformed](../violations/problem_details_malformed.md) — Content labelled as problem details is not a JSON document
 - [problem_details_member_invalid](../violations/problem_details_member_invalid.md) — A problem details member is not the JSON type its definition names
+- [problem_details_relative_reference_invalid](../violations/problem_details_relative_reference_invalid.md) — A problem details type or instance is a relative reference without its full path
 - [problem_details_status_conflicting](../violations/problem_details_status_conflicting.md) — A problem details status member names another status than the response's
 - [problem_details_title_conflicting](../violations/problem_details_title_conflicting.md) — An about:blank problem is titled with something other than its status code's phrase
 
@@ -40,6 +46,8 @@ Captured bodies are available to rules in memory, and `captures_include_body` de
 - [RFC 9457 §3](https://www.rfc-editor.org/rfc/rfc9457.html#section-3): The problem details JSON object and the media type that identifies it; §3.1 and §3.1.1 are where every member is made optional and `type` is given a value for its own absence
 - [RFC 9457 §3.1](https://www.rfc-editor.org/rfc/rfc9457.html#section-3.1): Members of a Problem Details Object — the five members, the JSON type each is defined as, and the sentence that has a recipient ignore a member whose value is not that type
 - [RFC 9457 §3.1.2](https://www.rfc-editor.org/rfc/rfc9457.html#section-3.1.2): The "status" member — a JSON number indicating the status code, which the generator MUST also use in the actual HTTP response
+- [RFC 9457 §3.1.5](https://www.rfc-editor.org/rfc/rfc9457.html#section-3.1.5): The "instance" member — a URI reference, resolved against the document's base URI when relative, and RECOMMENDED absolute or, when relative, carrying the full path; § 3.1.1 says the same of "type"
+- [RFC 9457 §4](https://www.rfc-editor.org/rfc/rfc9457.html#section-4): Defining New Problem Types — what a definition documents, and the three SHOULDs on the name of an extension member it adds: a letter first, then letters, digits and "_", three characters or more
 - [RFC 9457 §4.2.1](https://www.rfc-editor.org/rfc/rfc9457.html#section-4.2.1): `about:blank`, the registered problem type for a problem with no semantics beyond the status code — the sentence saying an object carrying no explicit `type` implicitly uses it, which is why an empty object is conforming, and the SHOULD that its title be the status code's recommended phrase
 - [RFC 9110 §8.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.1): Representation data is in the format its metadata names — the sentence that makes a mismatch between the content and the `Content-Type` a contradiction rather than a preference; §8.3 adds what the recipient does with the indicated media type, and §8.4 that a content coding has to be undone first
 - [RFC 8259 §2](https://www.rfc-editor.org/rfc/rfc8259.html#section-2): What a JSON text is — the measure for content that is empty or does not parse; §8.1 adds the UTF-8 requirement the parser also enforces
@@ -121,6 +129,26 @@ Content-Type: application/problem+json
 Content-Length: 58
 
 {"title":"Validation failed","detail":"email is required"}
+```
+
+### ❌ Bad a relative type, which names a different problem at every resource
+
+```http
+HTTP/1.1 403 Forbidden
+Content-Type: application/problem+json
+Content-Length: 65
+
+{"type":"out-of-credit","title":"You do not have enough credit."}
+```
+
+### ❌ Bad an extension member named with a hyphen
+
+```http
+HTTP/1.1 400 Bad Request
+Content-Type: application/problem+json
+Content-Length: 53
+
+{"title":"Bad Request","trace-id":"4bf92f3577b34da6"}
 ```
 
 ### ❌ Bad well-formed JSON, but not the object the media type names
