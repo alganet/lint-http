@@ -94,7 +94,7 @@ registered_methods = ["GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTION
     }
 
     fn description(&self) -> &'static str {
-        "Reads the four CORS response header values Fetch §3.3.4 gives a grammar and no rule read: `Access-Control-Expose-Headers = #field-name`, `Access-Control-Allow-Headers = #field-name`, `Access-Control-Allow-Methods = #method` and `Access-Control-Max-Age = delta-seconds`.\n\nNone of the four adds punctuation of its own, so every syntactic finding here is a statement about a production some other document owns, reported under that production's id: a member holding an octet `tchar` does not admit is the same defect a `Vary` field name or an `Allow` method has, and a `max-age` that is not `1*DIGIT` is the same defect an `Age` has. What stays the field's is what the tokens *mean*.\n\nThe three list-valued fields are `#`-lists, so a value with nothing on it is a legal zero-element list and draws nothing; an empty element *within* a list — a leading, trailing or doubled comma — is reported once for the line. `*` needs no special case: Fetch gives it a meaning of its own in these three fields and `tchar` admits it, so it is a `token` before it is a wildcard.\n\nOne finding here is not a grammar defect. A method in `Access-Control-Allow-Methods` written as a standardized name in another case — `get` for `GET` — parses perfectly and allows nothing, because Fetch matches it against the request's method byte-for-byte. Reporting it needs the `registered_methods` array, for the reason `request_method_token_valid` needs it: the convention is what makes a lowercase spelling recognisable as a mistake, and no rule may compile in a registry that grows by IETF Review.\n\nWhat this rule does not decide: whether the fields should be present at all (`options_method_capabilities` reads that), whether `Access-Control-Allow-Origin` and `Access-Control-Allow-Credentials` agree (their own rules read those two of §3.3.4's productions), and whether a named header or method is one the resource actually has."
+        "Reads the four CORS response header values Fetch §3.3.4 gives a grammar and no rule read: `Access-Control-Expose-Headers = #field-name`, `Access-Control-Allow-Headers = #field-name`, `Access-Control-Allow-Methods = #method` and `Access-Control-Max-Age = delta-seconds`.\n\nNone of the four adds punctuation of its own, so every syntactic finding here is a statement about a production some other document owns, reported under that production's id: a member holding an octet `tchar` does not admit is the same defect a `Vary` field name or an `Allow` method has, and a `max-age` that is not `1*DIGIT` is the same defect an `Age` has. What stays the field's is what the tokens *mean*.\n\nThe three list-valued fields are `#`-lists, so a value with nothing on it is a legal zero-element list and draws nothing; an empty element *within* a list — a leading, trailing or doubled comma — is reported once for the line. `*` needs no special case: Fetch gives it a meaning of its own in these three fields and `tchar` admits it, so it is a `token` before it is a wildcard.\n\nOne finding here is not a grammar defect. A method in `Access-Control-Allow-Methods` written as a standardized name in another case parses perfectly, and Fetch matches it against the request's method byte-for-byte. What it allows depends on the name: Fetch §2.2.1 upper-cases `DELETE`, `GET`, `HEAD`, `OPTIONS`, `POST` and `PUT` before a request is sent, so `get` allows nothing a user agent sends, while every other method goes out as the script spelled it, so `patch` allows `patch` and not `PATCH`. A member that is exactly the method the preflight's `Access-Control-Request-Method` asks for is the one that allows the request, and is not reported. Reporting the rest needs the `registered_methods` array, for the reason `request_method_token_valid` needs it: the convention is what makes a lowercase spelling recognisable as a mistake, and no rule may compile in a registry that grows by IETF Review.\n\nWhat this rule does not decide: whether the fields should be present at all (`options_method_capabilities` reads that), whether `Access-Control-Allow-Origin` and `Access-Control-Allow-Credentials` agree (their own rules read those two of §3.3.4's productions), and whether a named header or method is one the resource actually has."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -157,8 +157,18 @@ registered_methods = ["GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTION
             },
             Example {
                 compliance: Compliance::NonCompliant,
-                label: Some("the method token is case-sensitive, so this allows nothing"),
+                label: Some("a user agent upper-cases `get` before it sends it, so this allows nothing"),
                 snippet: "HTTP/1.1 204 No Content\nAccess-Control-Allow-Methods: get, POST",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("Fetch sends `patch` as written, so the member allowing the preflight's own method allows the request"),
+                snippet: "OPTIONS /items/1 HTTP/1.1\nOrigin: https://app.example\nAccess-Control-Request-Method: patch\n\nHTTP/1.1 204 No Content\nAccess-Control-Allow-Origin: https://app.example\nAccess-Control-Allow-Methods: patch",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("`patch` allows `patch`, and this preflight asks for `PATCH`"),
+                snippet: "OPTIONS /items/1 HTTP/1.1\nOrigin: https://app.example\nAccess-Control-Request-Method: PATCH\n\nHTTP/1.1 204 No Content\nAccess-Control-Allow-Origin: https://app.example\nAccess-Control-Allow-Methods: patch",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -194,6 +204,7 @@ impl Rule for CorsResponseHeaderSyntax {
             return Vec::new();
         };
         let config: &crate::helpers::rule_config::RegisteredMethods = ctx.state();
+        let requested = requested_method(&tx.request.headers);
 
         let mut out = Vec::new();
 
@@ -210,7 +221,12 @@ impl Rule for CorsResponseHeaderSyntax {
                 // The case reading is `#method`'s alone: a `field-name` is
                 // matched case-insensitively (§ 5.1) and a method is not.
                 if *field == "access-control-allow-methods" {
-                    out.extend(method_case_findings(ctx, &line, &config.registered_methods));
+                    out.extend(method_case_findings(
+                        ctx,
+                        &line,
+                        &config.registered_methods,
+                        requested.as_deref(),
+                    ));
                 }
             }
         }
@@ -259,6 +275,26 @@ fn report(
     }
 }
 
+/// The six methods Fetch upper-cases before it sends them, so the only six
+/// whose lowercase spelling no user agent's request carries.
+// cite(Fetch § 2.2.1): "To normalize a method, if it is a byte-case-insensitive match for `DELETE`, `GET`, `HEAD`, `OPTIONS`, `POST`, or `PUT`, byte-uppercase it."
+const FETCH_NORMALIZED_METHODS: &[&str] = &["DELETE", "GET", "HEAD", "OPTIONS", "POST", "PUT"];
+
+/// The method a preflight asks about, as written: the one
+/// `Access-Control-Request-Method` line, without its optional whitespace.
+///
+/// Two lines name no method — the field is no list, and Fetch's extraction of
+/// a single value fails on a repetition — so they answer `None`, as an absent
+/// field does.
+fn requested_method(headers: &hyper::HeaderMap) -> Option<String> {
+    let lines =
+        crate::helpers::headers::field_lines_as_written(headers, "access-control-request-method");
+    match lines.as_slice() {
+        [line] => Some(crate::helpers::headers::trim_ows(line).to_owned()),
+        _ => None,
+    }
+}
+
 /// `Access-Control-Allow-Methods`' members that are a standardized method's
 /// name written in another case.
 ///
@@ -266,10 +302,22 @@ fn report(
 /// walk above already refused derives from no `method` at all, and folding it
 /// to compare against a registry would be asking whether a value that is not a
 /// method is the wrong sort of method.
+///
+/// **A member the preflight asked for is not asked.** Fetch upper-cases six
+/// methods and sends every other one as the script spelled it, so a preflight
+/// for `fetch(url, {method: "patch"})` asks for `patch`, and the member
+/// `patch` is the one that allows it. The client's lowercase spelling is the
+/// request's own finding.
+///
+/// **What the member allows is the sentence.** One of the six, lowercased,
+/// allows nothing a user agent sends; any other allows its own spelling and
+/// not the standardized one, which is what a server that wrote `patch` for
+/// `PATCH` needs to hear.
 fn method_case_findings(
     ctx: &crate::rules::RuleContext<'_>,
     line: &str,
     registered: &[String],
+    requested: Option<&str>,
 ) -> Vec<Violation> {
     let mut out = Vec::new();
     for member in crate::helpers::list::list_members(line) {
@@ -283,17 +331,30 @@ fn method_case_findings(
         if !registered.iter().any(|r| r == &folded) {
             continue;
         }
+        // cite(Fetch § 4.8): "If request’s method is not in methods, request’s method is not a CORS-safelisted method, and request’s credentials mode is "include" or methods does not contain `*`, then return a network error."
+        if requested == Some(member) {
+            continue;
+        }
+        let shown = crate::helpers::shown::shown_in_finding(member);
         // Fetch's preflight compares this field's members against the request's
-        // method byte-for-byte, and § 9.1 says why the comparison is that way —
-        // so a lowercase spelling here is a value that allows nothing, and the
-        // response says it allows something.
+        // method byte-for-byte, and § 9.1 says why the comparison is that way.
         // cite(RFC 9110 § 9.1): "The method token is case-sensitive because it might be used as a gateway to object-based systems with case-sensitive method names."
+        let allows = if FETCH_NORMALIZED_METHODS.contains(&folded.as_str()) {
+            format!(
+                "A user agent upper-cases this method before it sends it, so no request it \
+                 makes carries '{shown}' and this member allows no method"
+            )
+        } else {
+            format!(
+                "A user agent sends this method as the script spells it, so this member allows \
+                 a request for '{shown}' and not one for '{folded}'"
+            )
+        };
         out.push(ctx.report_with(
             &METHOD_CASE_INVALID,
             format!(
-                "Access-Control-Allow-Methods member '{}' is '{folded}' written in another case. \
-                 The method token is case-sensitive, so this member allows no method",
-                crate::helpers::shown::shown_in_finding(member)
+                "Access-Control-Allow-Methods member '{shown}' is '{folded}' written in another \
+                 case. The method token is case-sensitive. {allows}"
             ),
         ));
     }
@@ -583,6 +644,80 @@ mod tests {
         assert_eq!(
             ids(&[("access-control-allow-methods", "PURGE")]),
             Vec::<String>::new()
+        );
+    }
+
+    fn run_preflight(requested: &[&str], allowed: &str) -> Vec<Violation> {
+        use hyper::header::HeaderValue;
+
+        let rule = CorsResponseHeaderSyntax;
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            204,
+            &[("access-control-allow-methods", allowed)],
+        );
+        for method in requested {
+            tx.request.headers.append(
+                "access-control-request-method",
+                HeaderValue::from_str(method).unwrap(),
+            );
+        }
+        crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg(),
+        )
+    }
+
+    /// Fetch upper-cases six methods and sends every other one as written, so
+    /// a preflight for `patch` is allowed by the member `patch` and by nothing
+    /// else. The comparison is the preflight's, byte for byte: `PATCH` asked
+    /// and `patch` allowed is still the finding, and so is a member the
+    /// preflight did not ask about.
+    #[rstest]
+    #[case::patch_asked_and_allowed(&["patch"], "patch", 0)]
+    #[case::patch_asked_beside_others(&["patch"], "GET, patch, PUT", 0)]
+    #[case::get_asked_and_allowed(&["get"], "get", 0)]
+    #[case::other_spelling_asked(&["PATCH"], "patch", 1)]
+    #[case::other_member_beside_the_asked_one(&["patch"], "patch, put", 1)]
+    #[case::nothing_asked(&[], "patch", 1)]
+    #[case::asked_twice_names_no_method(&["patch", "patch"], "patch", 1)]
+    #[case::asked_with_whitespace(&[" patch "], "patch", 0)]
+    fn a_member_the_preflight_asked_for_allows_it(
+        #[case] requested: &[&str],
+        #[case] allowed: &str,
+        #[case] expected: usize,
+    ) {
+        let v = run_preflight(requested, allowed);
+        assert_eq!(v.len(), expected, "{v:?}");
+        assert!(
+            v.iter().all(|f| f.violation == "method_case_invalid"),
+            "{v:?}"
+        );
+    }
+
+    /// The sentence says what the member allows, and that differs: `get` is
+    /// upper-cased before any request is sent, and `patch` is not.
+    #[test]
+    fn the_sentence_says_what_the_member_allows() {
+        let get = run(&[("access-control-allow-methods", "get")]);
+        assert!(
+            get[0].message.contains("allows no method"),
+            "{}",
+            get[0].message
+        );
+        let patch = run(&[("access-control-allow-methods", "patch")]);
+        assert!(
+            patch[0]
+                .message
+                .contains("allows a request for 'patch' and not one for 'PATCH'"),
+            "{}",
+            patch[0].message
+        );
+        assert!(
+            !patch[0].message.contains("allows no method"),
+            "{}",
+            patch[0].message
         );
     }
 

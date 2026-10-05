@@ -52,17 +52,29 @@ sources:
     - file: lint-http-rules/src/violations/access_control_allow_origin.rs
       line: 82
   - label: cors_response_header_syntax
+    section: § 2.2.1
+    snippet: To normalize a method, if it is a byte-case-insensitive match for `DELETE`, `GET`, `HEAD`, `OPTIONS`, `POST`, or `PUT`, byte-uppercase it.
+    cited_by:
+    - file: lint-http-rules/src/rules/cors_response_header_syntax.rs
+      line: 280
+  - label: cors_response_header_syntax (2)
     section: § 2.2.2
     snippet: If the ABNF for name allows a single header and list contains more than one, then return failure.
     cited_by:
     - file: lint-http-rules/src/rules/cors_response_header_syntax.rs
-      line: 323
-  - label: cors_response_header_syntax (2)
+      line: 384
+  - label: cors_response_header_syntax (3)
     section: § 4.8
     snippet: If max-age is failure or null, then set max-age to 5.
     cited_by:
     - file: lint-http-rules/src/rules/cors_response_header_syntax.rs
-      line: 324
+      line: 385
+  - label: cors_response_header_syntax (4)
+    section: § 4.8
+    snippet: If request’s method is not in methods, request’s method is not a CORS-safelisted method, and request’s credentials mode is "include" or methods does not contain `*`, then return a network error.
+    cited_by:
+    - file: lint-http-rules/src/rules/cors_response_header_syntax.rs
+      line: 334
   - label: cross_origin_resource_policy_valid
     section: § 3.7
     snippet: Cross-Origin-Resource-Policy = %s"same-origin" / %s"same-site" / %s"cross-origin" ; case-sensitive
@@ -11193,7 +11205,7 @@ sources:
     - file: lint-http-rules/src/rules/cors_request_header_syntax.rs
       line: 276
     - file: lint-http-rules/src/rules/cors_response_header_syntax.rs
-      line: 290
+      line: 341
     - file: lint-http-rules/src/rules/early_data_header_safe_method.rs
       line: 92
     - file: lint-http-rules/src/rules/early_data_header_safe_method.rs
