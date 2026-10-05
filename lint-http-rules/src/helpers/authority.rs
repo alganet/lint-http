@@ -485,12 +485,13 @@ pub fn validate_host_and_optional_port(value: &str) -> Result<(), HostAndPortDef
 /// with the sentence its own field says.
 ///
 /// **The `userinfo` is dropped rather than reported**, because whether the
-/// component is allowed is each field's own question and not the host's:
-/// RFC 9110 § 10.1.3 forbids it in a `Referer` by name, and no sentence forbids
-/// it in the other three. A caller that has such a sentence asks
-/// [`split_userinfo`] for itself, before this; what it must not do is let the
-/// component make the host look like a port to a reader splitting on the colon,
-/// which is why it comes off here either way.
+/// component is allowed is a question about the reference and not about its
+/// host: RFC 9110 § 4.2.4 forbids it in an `http` or `https` reference in any
+/// of the four, which [`http_reference_userinfo`] reads beside this, and
+/// § 10.1.3 forbids it in a `Referer` by name, which that field's rule reports
+/// under its own sentence. What a caller must not do is let the component make
+/// the host look like a port to a reader splitting on the colon, which is why
+/// it comes off here either way.
 ///
 /// **An empty host is not a defect of this production** and does not come back
 /// from here: `reg-name` is `*( ... )`, so `http://` derives, and the MUST NOT
