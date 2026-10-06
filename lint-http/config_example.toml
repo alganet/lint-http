@@ -1464,10 +1464,6 @@ severity = "info"
 # A date conditional is sent where the recipient must discard it
 severity = "warn"
 
-[violations.conditional_date_redundant]
-# A date conditional is sent beside the entity-tag conditional that supersedes it
-severity = "info"
-
 [violations.conditional_empty]
 # A precondition is written with no validator in it
 severity = "warn"

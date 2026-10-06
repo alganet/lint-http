@@ -239,12 +239,13 @@ is the mapping and the only copy of it:
 
 **The keyword alone does not decide it.** A keyword binds somebody, and the only
 reading that says anything about a defect is the one binding the **sender of the
-message the defect is in**. RFC 9110 §13.1.3 says "a recipient MUST ignore
-`If-Modified-Since` if the request contains an `If-None-Match` header field" —
-an obligation on the server, leaving the client that sent both having broken
-nothing. `conditional_date_redundant` cites that sentence, states `Unstated`, and
-is `info`. Sixteen entries are of that shape, and a rule reading the keyword
-alone would call every one of them an error.
+message the defect is in**. RFC 9110 §13.1.3 says "a recipient MUST ignore the
+`If-Modified-Since` header field if [...] the request method is neither GET nor
+HEAD" — an obligation on the server, leaving the client that sent one on a
+`POST` having broken nothing. `conditional_date_ignored` cites that sentence,
+states `Unstated`, and is `warn`, argued on its page from what the client
+loses. Entries of that shape are listed in `READ_AND_UNSTATED`, and a rule
+reading the keyword alone would call every one of them an error.
 
 **A recipient-directed keyword can still oblige the sender, and the test is
 what it says about the message.** "A recipient MUST ignore `If-Modified-Since`
@@ -323,8 +324,8 @@ Two gates hold this, and the split between them is the point:
   an entry claiming a keyword quotes one. **It is one-directional on purpose.**
   It can say "you claimed a keyword that is not there" and can never say "you
   missed one" — because an entry quoting a `MUST` and stating `Unstated` is the
-  recipient case, and a converse gate would fail on all sixteen and push a
-  maintainer to relabel them rather than keep them right.
+  recipient case, and a converse gate would fail on every one of them and push
+  a maintainer to relabel them rather than keep them right.
 
 The keyword scan is upper-case only, which is RFC 8174's rule and not a
 shortcut: 35 entries cite a sentence using "must" or "ought to" descriptively,

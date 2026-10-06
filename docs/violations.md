@@ -109,7 +109,6 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [comment_delimiter_missing](violations/comment_delimiter_missing.md) — Comment is never closed
 - [conditional_date_conflicting](violations/conditional_date_conflicting.md) — A date precondition names a time after the request's own Date
 - [conditional_date_ignored](violations/conditional_date_ignored.md) — A date conditional is sent where the recipient must discard it
-- [conditional_date_redundant](violations/conditional_date_redundant.md) — A date conditional is sent beside the entity-tag conditional that supersedes it
 - [conditional_empty](violations/conditional_empty.md) — A precondition is written with no validator in it
 - [conditional_entity_tag_missing](violations/conditional_entity_tag_missing.md) — A revalidating request omits the entity tags it holds
 - [conditional_missing](violations/conditional_missing.md) — A repeat request declines a validator the server provided

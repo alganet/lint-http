@@ -11,13 +11,21 @@
 //! What each entry reports is a precondition that will not be evaluated, and
 //! the sender has no way to tell from the response that it was not.
 //!
-//! **Two entries out of one predicate, split on what survives.** In both cases
-//! a date conditional is discarded; the difference is whether the request still
-//! carries a condition afterwards. Beside its entity-tag counterpart it does —
-//! the stronger validator was going to decide the outcome either way, and the
-//! date field did nothing. Because the method is not `GET` or `HEAD` it does
-//! not, and a request the sender believed was conditional is answered
-//! unconditionally.
+//! **One discard is reported, and the other is what the sentence is for.** A
+//! date conditional is discarded in two cases, and they differ in whether the
+//! request still carries a condition afterwards. Because the method is not
+//! `GET` or `HEAD` it does not, and a request the sender believed was
+//! conditional is answered unconditionally. Beside its entity-tag counterpart
+//! it does, and that pairing is no defect at all: § 13.1.3 and § 13.1.4 say
+//! the two "are only combined for the sake of interoperating with older
+//! intermediaries" that implement only the date, and RFC 9111 § 4.3.1 has a
+//! cache validating a stored response send both. An entry reported it as
+//! redundant and asked for entity-tag conditionals alone, which is every
+//! browser's revalidation; it was removed rather than reworded, because no
+//! value it fired on was a defect.
+//!
+// cite(RFC 9110 § 13.1.3): "the condition in If-None-Match is considered to be a more accurate replacement for the condition in If-Modified-Since, and the two are only combined for the sake of interoperating with older intermediaries that might not implement If-None-Match."
+// cite(RFC 9111 § 4.3.1): "SHOULD send the Last-Modified value (using If-Modified-Since) if the request is not for a subrange, a single stored response is being validated, and that response contains a Last-Modified value."
 //!
 //! **What is not here is the syntax of any of these fields.** An
 //! `If-Modified-Since` that is not an `HTTP-date`, an `If-Match` whose member
@@ -60,54 +68,16 @@ pub const RFC_9110_13_1_4: SpecRef = SpecRef {
 };
 
 defects! {
-    /// A date conditional sent beside the entity-tag conditional that
-    /// supersedes it: `If-Modified-Since` with `If-None-Match`, or
-    /// `If-Unmodified-Since` with `If-Match`.
-    ///
-    /// **`_redundant`, which is the ending that condemns nothing.** The request
-    /// stated one condition twice, in two strengths, and the recipient is
-    /// required to evaluate the stronger — so the outcome is the outcome the
-    /// entity-tag conditional was always going to produce, and the date field
-    /// changed nothing about it. `_conflicting` would claim the two disagree
-    /// when they need not; `_invalid` would claim the value is unacceptable
-    /// when it is a perfectly good `HTTP-date`.
-    ///
-    /// **One entry for the mirror pair.** § 13.1.3 and § 13.1.4 write the same
-    /// sentence once per field, and a sender that paired
-    /// `If-Modified-Since`/`If-None-Match` and one that paired
-    /// `If-Unmodified-Since`/`If-Match` made the same mistake and take the same
-    /// repair. Neither section governs a finding of the other, so the entry
-    /// names both and carries a citation onto neither; the message says which
-    /// pair was in front of it.
-    ///
-    /// `info`, which is where `_redundant` starts and where nothing here argues
-    /// for more: the message is conforming, the condition is evaluated, and
-    /// what is left is a field nobody read.
-    ///
-    /// Both sentences are quoted here, where neither is claimed as the one:
-    ///
-    // cite(RFC 9110 § 13.1.3): "A recipient MUST ignore If-Modified-Since if the request contains an If-None-Match header field"
-    // cite(RFC 9110 § 13.1.4): "A recipient MUST ignore If-Unmodified-Since if the request contains an If-Match header field"
-    CONDITIONAL_DATE_REDUNDANT = {
-        id: "conditional_date_redundant",
-        title: "A date conditional is sent beside the entity-tag conditional that supersedes it",
-        message: "",
-        default_severity: Severity::Info,
-        spec: &[RFC_9110_13_1_3, RFC_9110_13_1_4],
-        strength: Strength::Unstated,
-    }
-
     /// An `If-Modified-Since` on a method that is neither `GET` nor `HEAD`.
     ///
-    /// The same discard as [`CONDITIONAL_DATE_REDUNDANT`] and a different
-    /// outcome, which is the whole reason the two are two: there is no stronger
-    /// validator standing behind this one. The recipient drops the field, the
-    /// precondition is never evaluated, and a request the sender believed was
-    /// conditional is answered as though it had carried no condition at all.
+    /// There is no stronger validator standing behind this one: the recipient
+    /// drops the field, the precondition is never evaluated, and a request the
+    /// sender believed was conditional is answered as though it had carried no
+    /// condition at all. That holds beside an `If-None-Match` too, which no
+    /// recipient evaluates on a `POST` either.
     ///
-    /// `warn` rather than `info` for exactly that: what is lost is not a
-    /// redundant field but the condition itself, and nothing in the response
-    /// says so.
+    /// `warn` for exactly that: what is lost is the condition itself, and
+    /// nothing in the response says so.
     ///
     // cite(RFC 9110 § 13.1.3): "A recipient MUST ignore the If-Modified-Since header field if the received field value is not a valid HTTP-date, the field value has more than one member, or if the request method is neither GET nor HEAD."
     CONDITIONAL_DATE_IGNORED = {
@@ -356,22 +326,11 @@ defects! {
 mod tests {
     use super::*;
 
-    /// The split is the subject's argument and the ranking is what carries it:
-    /// one discard leaves a condition standing and the other does not. If these
-    /// ever level, the reason for two entries has gone with it.
+    /// The discard that loses the condition is the one reported, and it names
+    /// the one sentence that discards for the method.
     #[test]
-    fn losing_a_redundant_field_ranks_below_losing_the_condition() {
-        assert!(
-            CONDITIONAL_DATE_REDUNDANT.default_severity < CONDITIONAL_DATE_IGNORED.default_severity
-        );
-        assert_eq!(CONDITIONAL_DATE_REDUNDANT.default_severity, Severity::Info);
-    }
-
-    /// One entry names two sections and one names a single sentence, which is
-    /// the difference between a mirror pair and a clause of one sentence.
-    #[test]
-    fn the_mirror_pair_names_both_sections_and_the_method_clause_names_one() {
-        assert_eq!(CONDITIONAL_DATE_REDUNDANT.spec.len(), 2);
+    fn the_method_discard_is_a_warning_under_its_one_sentence() {
+        assert_eq!(CONDITIONAL_DATE_IGNORED.default_severity, Severity::Warn);
         assert_eq!(CONDITIONAL_DATE_IGNORED.spec, [RFC_9110_13_1_3]);
     }
 }
