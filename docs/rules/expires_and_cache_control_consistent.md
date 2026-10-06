@@ -9,42 +9,47 @@ SPDX-License-Identifier: ISC
 ## Description
 
 If a response includes both an `Expires` header and a `Cache-Control` freshness directive
-(such as `max-age`/`s-maxage`) they SHOULD not contradict each other. When both are
-present, `Cache-Control` directives take precedence; clearly contradictory values
-(e.g., `Cache-Control: no-cache` while `Expires` is in the future) likely indicate
-misconfiguration and should be corrected. A `no-store` written beside `must-understand` is not
-read as one: RFC 9111 §5.2.2.3 has a cache that implements `must-understand` ignore it
-when it understands the status code, and keep the response for the lifetime `Expires`
-states.
+(such as `max-age`/`s-maxage`), `Cache-Control` takes precedence for every cache that
+implements it, and `Expires` is read only by caches that do not (RFC 9111 §5.3). This rule
+flags an `Expires` that tells those caches the response is fresh for longer than the
+directives tell every other one: a future `Expires` beside `no-cache`, `no-store` or a
+`max-age` already spent, or an `Expires` later than `Date` plus `max-age`. Those caches
+then keep reusing a response the sender has told everyone else to stop reusing.
+
+The other direction is not flagged. An `Expires` already past, naming no instant (the
+common `Expires: 0` or `-1`), or earlier than `Date` plus `max-age` gives the older
+caches a shorter lifetime than the newer ones, and that is what the precedence was
+written for: RFC 2616 §14.9.3 introduced it so that an origin server could give an
+HTTP/1.1 cache a longer lifetime than an HTTP/1.0 cache, many of which read an `Expires`
+at or before `Date` as `no-cache`. Beside `Vary`, which those caches cannot read either,
+it is what keeps them from serving one variant to every request. That an `Expires` names
+no instant is reported separately.
+
+A `no-store` written beside `must-understand` is not read as one: RFC 9111 §5.2.2.3 has a
+cache that implements `must-understand` ignore it when it understands the status code, and
+keep the response for the lifetime `Expires` states.
 
 The comparison is made against the instant the sender wrote, not the one a recipient
 can read: a value refused only for its spelling — a zone token of `UTC`, a weekday that
 is not the day its own date falls on — still names its instant, and naming the same
-instant `Date` plus `max-age` names is agreement however it is spelled. That such a
-value is unreadable is reported separately.
-
-An `Expires` that names no instant at all counts as contradictory rather than as no
-information: a cache is required to read it as already expired, so the common
-`Expires: 0` paired with an unspent `max-age` is flagged.
+instant `Date` plus `max-age` names is agreement however it is spelled.
 
 The lifetime a directive advertises is compared after the age the response arrived
 with is taken off it. A response served out of a cache has spent part of its
 `max-age` already, and an origin behind such a cache commonly writes `Expires` as
 the instant the lifetime actually runs out — `Date` plus `max-age` minus `Age` —
 which is agreement, not contradiction. A `max-age` the `Age` has consumed entirely
-is a response stale on arrival, exactly as `max-age=0` is, and is read that way in
-both directions.
+is a response stale on arrival, exactly as `max-age=0` is.
 
-Beside `private`, an `Expires` at or before `Date` (or one naming no instant) is not
-flagged. The caches `Expires` is written for cannot read `private` either, and an
-already-expired date is what keeps a shared one among them from storing a response
-meant for one user; making it agree with `max-age` would hand that cache the lifetime
-meant for the user's own. A future `Expires` beside `private` is still flagged, and
-the message asks for one at or before `Date` rather than for agreement.
+Beside `private`, the line falls at `Date`. The caches `Expires` is written for cannot
+read `private` either, so to them the response is shareable: an already-expired date is
+what keeps a shared one among them from storing a response meant for one user, and any
+future `Expires` that is not the directive's own instant is flagged, with a message
+asking for one at or before `Date` rather than for agreement.
 
 ## Violations
 
-- [expires_conflicting](../violations/expires_conflicting.md) — Expires and the Cache-Control freshness directives disagree
+- [expires_conflicting](../violations/expires_conflicting.md) — Expires gives the caches that read only it a longer lifetime than Cache-Control gives the rest
 
 ## Specifications
 
@@ -111,6 +116,29 @@ Date: Wed, 21 Oct 2015 07:28:00 GMT
 Age: 900
 Cache-Control: max-age=600
 Expires: Wed, 21 Oct 2015 08:28:00 GMT
+
+<...>
+```
+
+### ✅ Good Already expired for the caches that read only Expires, many of which take that as no-cache and none of which can read Vary, and fresh for fifteen minutes in every other
+
+```http
+HTTP/1.1 200 OK
+Date: Wed, 21 Oct 2015 07:28:00 GMT
+Cache-Control: public, max-age=900
+Expires: Sun, 19 Nov 1978 05:00:00 GMT
+Vary: Cookie
+
+<...>
+```
+
+### ❌ Bad Ten minutes for a cache reading the directive, four hours for one reading only Expires
+
+```http
+HTTP/1.1 200 OK
+Date: Wed, 21 Oct 2015 07:28:00 GMT
+Cache-Control: public, max-age=600
+Expires: Wed, 21 Oct 2015 11:28:00 GMT
 
 <...>
 ```

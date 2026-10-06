@@ -243,7 +243,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [expect_ct_obsolete](violations/expect_ct_obsolete.md) — A response asks for Certificate Transparency in a field no browser reads
 - [expect_member_malformed](violations/expect_member_malformed.md) — Expect member holds octets the expectation production does not admit
 - [expect_value_empty](violations/expect_value_empty.md) — Expect writes an expectation '=' with no value after it
-- [expires_conflicting](violations/expires_conflicting.md) — Expires and the Cache-Control freshness directives disagree
+- [expires_conflicting](violations/expires_conflicting.md) — Expires gives the caches that read only it a longer lifetime than Cache-Control gives the rest
 - [expires_malformed](violations/expires_malformed.md) — Expires derives from no HTTP-date, so a cache reads it as already expired
 - [ext_value_charset_forbidden](violations/ext_value_charset_forbidden.md) — An extended parameter value names a character encoding reserved for future use
 - [ext_value_malformed](violations/ext_value_malformed.md) — An extended parameter value is no ext-value

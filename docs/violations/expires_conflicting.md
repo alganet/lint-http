@@ -6,7 +6,7 @@ SPDX-License-Identifier: ISC
 
 # expires_conflicting
 
-Expires and the Cache-Control freshness directives disagree
+Expires gives the caches that read only it a longer lifetime than Cache-Control gives the rest
 
 ## Message
 
@@ -24,7 +24,7 @@ _Written where it is reported: this defect's message names the value that caused
 
 ```toml
 [violations.expires_conflicting]
-# Expires and the Cache-Control freshness directives disagree
+# Expires gives the caches that read only it a longer lifetime than Cache-Control gives the rest
 severity = "warn"
 ```
 

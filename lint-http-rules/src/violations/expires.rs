@@ -13,10 +13,13 @@
 //!
 //! **So the two values are read by two different populations of cache**, and a
 //! response whose `Expires` and whose freshness directives disagree is a
-//! response with two answers, sorted by how old the cache is. That is the whole
-//! content of [`EXPIRES_CONFLICTING`], and it is why it is not a conformance
-//! finding: the specification resolves the disagreement by precedence and calls
-//! nothing an error.
+//! response with two answers, sorted by how old the cache is. One direction of
+//! that is what the precedence was written for: RFC 2616 § 14.9.3 made
+//! `max-age` override `Expires` so an origin could give the older caches the
+//! shorter lifetime. The other — the older caches told the longer one — is the
+//! content of [`EXPIRES_CONFLICTING`], and it is not a conformance finding: the
+//! specification resolves the disagreement by precedence and calls nothing an
+//! error.
 //!
 //! **The second entry is here rather than in
 //! [`http_date`](crate::violations::http_date) for the reason the field is
@@ -46,25 +49,20 @@ pub const RFC_9111_5_3: SpecRef = SpecRef {
 };
 
 defects! {
-    /// An `Expires` that says something the response's `Cache-Control`
-    /// freshness directives do not: an unreadable date (which a cache must
-    /// treat as already expired) beside a lifetime still unspent, a future
-    /// `Expires` beside `no-cache`, `no-store` or a lifetime already spent, an
-    /// already-past `Expires` beside a lifetime still unspent (the first and
-    /// this one unless the response is `private`), or a date more
-    /// than a second away from every instant `Date` and an unspent `max-age`
-    /// can name.
+    /// An `Expires` that tells the caches reading only it that the response is
+    /// fresh for longer than the response's `Cache-Control` freshness
+    /// directives tell every other cache: a future `Expires` beside `no-cache`,
+    /// `no-store` or a lifetime already spent, or a date later than every
+    /// instant `Date` and an unspent `max-age` can name. Beside `private`, any
+    /// future `Expires` that is not the directive's own instant.
     ///
     /// **"Unspent" is `max-age` minus the `Age` the response arrived with, and
     /// it is what makes `max-age=0` the ordinary case rather than the special
     /// one.** § 4.2.3 floors `current_age` at the stated `Age`, so a lifetime
     /// at or below that number is one no recipient has any of left: the
     /// response is stale on arrival for the cache that reads the directive
-    /// exactly as `max-age=0` is. Beside an `Expires` already past, that is one
-    /// answer written twice, and the distance between two instants behind
-    /// `Date` is not a second answer. Beside a *future* `Expires` it is the
-    /// second shape above — which is how a spent lifetime is reported, and it
-    /// was reported as a distance until the age was read.
+    /// exactly as `max-age=0` is, and a *future* `Expires` beside it is the
+    /// first shape above.
     ///
     /// **`Date` has two readings and the last shape allows for both.** Where it
     /// is the instant the origin generated the response, the directive
@@ -73,39 +71,46 @@ defects! {
     /// `Age` beside a `Date` at the observed instant means — the lifetime left
     /// is what has not been spent, and both populations meet at `Date` plus
     /// `max-age` minus `Age`. A sender who writes either has written one
-    /// lifetime twice; only a value landing on neither has written two.
+    /// lifetime twice, and only a value later than both has certainly told the
+    /// older caches more.
     ///
-    /// **Four shapes, one entry, and the population is why.** Every one of them
-    /// is the same message read two ways: a cache that implements
+    /// **One direction, and RFC 2616 § 14.9.3 is why it is only one.** Every
+    /// shape is the same message read two ways: a cache that implements
     /// `Cache-Control` uses the directive and ignores this field, and a cache
-    /// that does not uses this field. The repair is the same in all four —
-    /// make them agree, or drop the field — and so is the loss, which is that
-    /// the response has two expiry answers sorted by the age of the cache
-    /// reading it. The message says which shape was in front of it.
+    /// that does not uses this field. Where the field says *less* — a date
+    /// already past, one naming no instant, one short of the directive's
+    /// lifetime — the sender has done what the precedence was introduced for,
+    /// giving the HTTP/1.1 cache "a longer expiration time" than the HTTP/1.0
+    /// one, and many of the latter read an `Expires` at or before `Date` as
+    /// `no-cache`. Beside a `Vary` those caches cannot read either, that is
+    /// what keeps one variant from every request; Drupal sends a 1978 date
+    /// beside its `max-age` for exactly that reason. This entry reported that
+    /// direction until it was read against the corpus, and asked for agreement,
+    /// which is the repair that hands the response to those caches. Where the
+    /// field says *more*, those caches keep reusing a response every other
+    /// cache has been told to stop reusing, and no sentence offers that as a
+    /// purpose.
     ///
-    /// **Except beside `private`, where the loss runs the other way.** A cache
-    /// that reads only this field cannot read `private`, so for it the response
-    /// is shareable, and an `Expires` it reads as already past is what keeps a
-    /// shared one from storing a single user's response. That pairing is one
-    /// instruction per population and is not reported. A *future* `Expires`
-    /// beside `private` still is, and its repair is a date at or before `Date`:
-    /// agreement, or no field at all, leaves that cache a lifetime to share.
+    /// **Beside `private` the line is `Date`, not the directive's lifetime.**
+    /// A cache that reads only this field cannot read `private`, so for it the
+    /// response is shareable, and any future `Expires` is a lifetime it may
+    /// share one user's response for. The message asks for a date at or before
+    /// `Date`: agreement, or no field at all, leaves that cache a lifetime to
+    /// share.
     ///
-    /// **Not a conformance finding, and § 5.3 is why it is worth making
-    /// anyway.** The specification resolves the disagreement by precedence and
-    /// calls nothing an error, so no message reported here is malformed. What
-    /// the entry says is that a deployment maintaining both wrote them to
-    /// disagree, which is almost never what it meant and is invisible from
-    /// either field alone.
+    /// **Not a conformance finding.** The specification resolves the
+    /// disagreement by precedence and calls nothing an error, so no message
+    /// reported here is malformed.
     ///
-    /// `warn`. The divergence is real for every recipient that has not
+    /// `warn`. The longer lifetime is real for every recipient that has not
     /// implemented the directive, and those recipients are exactly the ones the
     /// field exists for.
     ///
+    // cite(RFC 2616 § 14.9.3): "This rule allows an origin server to provide, for a given response, a longer expiration time to an HTTP/1.1 (or later) cache than to an HTTP/1.0 cache."
     // cite(RFC 9111 § 5.3): "If a response includes a Cache-Control header field with the max-age directive (Section 5.2.2.1), a recipient MUST ignore the Expires header field."
     EXPIRES_CONFLICTING = {
         id: "expires_conflicting",
-        title: "Expires and the Cache-Control freshness directives disagree",
+        title: "Expires gives the caches that read only it a longer lifetime than Cache-Control gives the rest",
         message: "",
         default_severity: Severity::Warn,
         spec: &[RFC_9111_5_3],
