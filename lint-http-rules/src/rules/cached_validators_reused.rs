@@ -352,6 +352,27 @@ mod tests {
         vec![],
         true
     )]
+    // Either directive alone asks a cache to validate before it reuses, and a
+    // request on this wire is that forwarding: the directive was honoured, and
+    // what is left is this entry's offer declined, at this entry's level.
+    #[case(
+        Some(vec![("etag", "\"abc123\""), ("cache-control", "max-age=0, must-revalidate")]),
+        vec![],
+        true
+    )]
+    #[case(
+        Some(vec![("etag", "\"abc123\""), ("cache-control", "no-cache")]),
+        vec![],
+        true
+    )]
+    // The tag's other place: a GET conditioned on `If-Match` asks for the body
+    // only if it is still the one the client was given, and sent its validator.
+    // cite(RFC 9110 § 13.1.1): "In general, it can be used with any method that involves the selection or modification of a representation to abort the request if the selected representation's current entity tag is not a member within the If-Match field value."
+    #[case(
+        Some(vec![("etag", "\"abc123\""), ("cache-control", "max-age=0, must-revalidate")]),
+        vec![("if-match", "\"abc123\"")],
+        false
+    )]
     fn check_request_cases(
         #[case] prev_resp_headers: Option<Vec<(&str, &str)>>,
         #[case] req_headers_pairs: Vec<(&str, &str)>,

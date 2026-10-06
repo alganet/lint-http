@@ -8,11 +8,10 @@
 //! Every stateful rule about cache reuse asks this before it asks anything
 //! else, because reuse of an entry that was never a candidate is not reuse at
 //! all: the origin answered, and the finding is about a message that was never
-//! served. Six rules ask it, and this list is the module's own instrument:
-//! `must_revalidate_enforced`, `no_cache_revalidation` and
-//! `cached_validators_reused` report a client for declining a validator;
+//! served. Four rules ask it, and this list is the module's own instrument:
+//! `cached_validators_reused` reports a client for declining a validator;
 //! `max_age_directive_valid`, `immutable_cache_never_stale` and
-//! `s_max_age_enforced` report one for revalidating too early. **The second
+//! `s_max_age_enforced` report one for revalidating too early. **The last
 //! three are here because the list was read as a census and was a record of
 //! who had transcribed the answer.** Each had found its earlier response by
 //! what the response *said* — a `max-age`, an `immutable`, an `s-maxage` — and
@@ -35,17 +34,17 @@
 //! all, and a rule that skips it reports a reuse of an entry that never
 //! existed. [`storage_allowed`] is that question; [`method_allows`] is § 4's.
 //!
-//! **§ 4.4 is a question for the second three and not for the first, and the
+//! **§ 4.4 is a question for the last three and not for the first, and the
 //! reason is in the definition rather than in the requirement.** A non-error
 //! response to an unsafe method makes a cache invalidate the target URI, and
 //! § 4.4 defines "invalidate" as *either* removing the stored responses *or*
 //! marking them as needing mandatory validation before they can be sent. The
-//! first three report a client for declining a validator after a `POST`, and a
+//! first reports a client for declining a validator after a `POST`, and a
 //! client holding a marked entry is holding the validator, and § 4.3.1 still
 //! asks it to send that validator when it revalidates. So a conforming client
 //! can act on the finding, which is the whole test these filters are applied
 //! under: `no-store` is filtered because *no* conforming client held anything,
-//! and an invalidated entry does not meet that bar. The second three report a
+//! and an invalidated entry does not meet that bar. The last three report a
 //! client for revalidating a fresh entry, and there both halves of the
 //! definition give the same answer: a removed entry is not there to be fresh,
 //! and a marked one is owed the very validation the finding calls early. No
@@ -72,7 +71,7 @@
 //!
 //! **Their question is about the resource, so their walk is not the client's.**
 //! A client's own cache holds only what that client was sent, and another
-//! client's write reaches none of it, so the six readers above stop only at
+//! client's write reaches none of it, so the four readers above stop only at
 //! their own client's writes. A representation is replaced for everyone, and
 //! the five report the server, so theirs stops at any client's write and still
 //! compares only what this client was given:
@@ -161,8 +160,8 @@ pub fn defines_caching_semantics(method: &str) -> bool {
 /// reporting its own guess.
 ///
 /// **The term earns a function because three rules were reasoning past it.**
-/// Each finds the earlier response by what it says about *reuse* —
-/// `must-revalidate`, `no-cache`, a validator on offer — and then reports the
+/// Each found the earlier response by what it said about *reuse* —
+/// `must-revalidate`, `no-cache`, a validator on offer — and then reported the
 /// client for asking again without a precondition. Where the response carried
 /// `no-store` the client held nothing, so the validator it is named for
 /// declining was never in its hands. The catalogue already says so from the
@@ -691,7 +690,7 @@ mod tests {
     }
     use rstest::rstest;
 
-    /// The six rules named in this module's doc all report a peer on the near
+    /// The four rules named in this module's doc all report a peer on the near
     /// side of a seam that cannot show a cache hit: a request reaching the
     /// linter is one the cache did *not* answer, so no reuse was observed and
     /// none may be claimed. Each rule's finding message was corrected to say
@@ -710,8 +709,6 @@ mod tests {
     #[test]
     fn no_finding_these_rules_publish_claims_a_reuse_was_seen() {
         for id in [
-            "must_revalidate_enforced",
-            "no_cache_revalidation",
             "cached_validators_reused",
             "max_age_directive_valid",
             "immutable_cache_never_stale",
