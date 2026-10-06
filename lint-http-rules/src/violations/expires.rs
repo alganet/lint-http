@@ -38,6 +38,7 @@ use crate::lint::Severity;
 use crate::lint::Strength;
 use crate::rules::SpecRef;
 use crate::violations::defects;
+use crate::violations::http_date::RFC_9110_5_6_7;
 
 /// The field, the precedence that retires it, and the sentence about which
 /// recipients it is still for.
@@ -151,24 +152,34 @@ defects! {
     /// no lifetime of its own. A server writing the `UTC` spelling beside
     /// `max-age=600` gives current caches their ten minutes and older ones none.
     ///
-    /// `warn`, and `Unstated` is why that is argued here rather than derived.
-    /// § 5.3's keyword binds the **recipient** — a cache MUST read an invalid
-    /// date as already expired — so it obliges nothing of the sender being
-    /// reported and states no level. What is left to weigh is a specification
-    /// that standardised this spelling's handling rather than refusing it,
-    /// against a freshness lifetime that is lost outright whenever the sender
-    /// did mean one. `error` overstates the first; `info` understates the
-    /// second.
+    /// `error`, and the keyword is RFC 9110 § 5.6.7's, not § 5.3's. § 5.3
+    /// defines the value as an `HTTP-date` "as defined in Section 5.6.7", and
+    /// § 5.6.7 binds the sender in as many words: a field whose value is an
+    /// `HTTP-date` is generated in IMF-fixdate. `-1`, `0` and the `UTC` spelling
+    /// all break that sentence, and it is the one
+    /// [`HTTP_DATE_OBSOLETE`](crate::violations::http_date::HTTP_DATE_OBSOLETE)
+    /// is ranked by on this same field. § 5.3's `MUST` binds the cache. It says
+    /// what the value costs, and is why the finding is this entry and not
+    /// `http_date_malformed`; it does not rank it.
+    ///
+    /// **It used to be `warn`/`Unstated`**, on the argument that § 5.3
+    /// standardised this spelling's handling rather than refusing it. That read
+    /// only the recipient's half, and it ranked a value that loses its lifetime
+    /// below an obsolete spelling that keeps it: `Sunday, 30-Aug-26 00:27:20
+    /// GMT` was an `error` on this rule and `Sun, 30 Aug 2026 00:27:20 UTC` a
+    /// `warn`. What a recipient is obliged to do with the value is what the
+    /// message tells a reader, and not what ranks the finding.
     ///
     // cite(RFC 9111 § 5.3, label: expires): "The Expires field value is an HTTP-date timestamp, as defined in Section 5.6.7 of [HTTP]."
+    // cite(RFC 9110 § 5.6.7): "When a sender generates a field that contains one or more timestamps defined as HTTP-date, the sender MUST generate those timestamps in the IMF-fixdate format."
     // cite(RFC 9111 § 5.3): "A cache recipient MUST interpret invalid date formats, especially the value "0", as representing a time in the past (i.e., "already expired")."
     EXPIRES_MALFORMED = {
         id: "expires_malformed",
         title: "Expires derives from no HTTP-date, so a cache reads it as already expired",
         message: "",
-        default_severity: Severity::Warn,
-        spec: &[RFC_9111_5_3],
-        strength: Strength::Unstated,
+        default_severity: Severity::Error,
+        spec: &[RFC_9110_5_6_7],
+        strength: Strength::Must,
     }
 }
 

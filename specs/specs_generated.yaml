@@ -2650,7 +2650,7 @@ sources:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
       line: 274
     - file: lint-http-rules/src/violations/expires.rs
-      line: 109
+      line: 110
   - label: lint-http-rules/src/helpers/quoted_string.rs
     section: § 2.2
     snippet: TEXT           = <any OCTET except CTLs, but including LWS>
@@ -3464,7 +3464,7 @@ sources:
     snippet: A date-time specification MUST be semantically valid.  That is, the day-of-week (if included) MUST be the day implied by the date
     cited_by:
     - file: lint-http-rules/src/violations/http_date.rs
-      line: 197
+      line: 202
   - label: lint-http-core/src/http_date.rs
     section: § 3.3
     snippet: The year is any numeric year 1900 or later.
@@ -9539,7 +9539,7 @@ sources:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 806
     - file: lint-http-rules/src/violations/http_date.rs
-      line: 157
+      line: 162
   - label: lint-http-core/src/http_date.rs (4)
     section: § 5.6.7
     snippet: HTTP-date = IMF-fixdate / obs-date
@@ -9549,9 +9549,9 @@ sources:
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
       line: 246
     - file: lint-http-rules/src/violations/http_date.rs
-      line: 64
+      line: 69
     - file: lint-http-rules/src/violations/http_date.rs
-      line: 104
+      line: 109
   - label: lint-http-core/src/http_date.rs (5)
     section: § 5.6.7
     snippet: IMF-fixdate  = day-name "," SP date1 SP time-of-day SP GMT
@@ -9573,7 +9573,7 @@ sources:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 824
     - file: lint-http-rules/src/violations/http_date.rs
-      line: 196
+      line: 201
   - label: lint-http-core/src/http_date.rs (7)
     section: § 5.6.7
     snippet: When a sender generates a field that contains one or more timestamps defined as HTTP-date, the sender MUST generate those timestamps in the IMF-fixdate format.
@@ -9592,8 +9592,10 @@ sources:
       line: 198
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 864
+    - file: lint-http-rules/src/violations/expires.rs
+      line: 174
     - file: lint-http-rules/src/violations/http_date.rs
-      line: 128
+      line: 133
   - label: lint-http-core/src/http_date.rs (8)
     section: § 5.6.7
     snippet: obs-date = rfc850-date / asctime-date
@@ -13826,7 +13828,7 @@ sources:
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
       line: 178
     - file: lint-http-rules/src/violations/expires.rs
-      line: 110
+      line: 111
   - label: expires_and_cache_control_consistent (4)
     section: § 5.3
     snippet: In both these cases, the value in Expires is only intended for recipients that have not yet implemented the Cache-Control header field.
@@ -13842,7 +13844,7 @@ sources:
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
       line: 134
     - file: lint-http-rules/src/violations/expires.rs
-      line: 163
+      line: 173
   - label: expires_date_syntax
     section: § 5.3
     snippet: Likewise, if a response includes the s-maxage directive (Section 5.2.2.10), a shared cache recipient MUST ignore the Expires header field.
@@ -14288,7 +14290,7 @@ sources:
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
       line: 143
     - file: lint-http-rules/src/violations/expires.rs
-      line: 164
+      line: 175
   - label: lint-http-rules/src/helpers/stored_response.rs (26)
     section: § 5.4
     snippet: The "Pragma" request header field was defined for HTTP/1.0 caches, so that clients could specify a "no-cache" request
