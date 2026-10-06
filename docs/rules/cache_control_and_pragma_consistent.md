@@ -86,7 +86,7 @@ Cache-Control: only-if-cached
 HTTP/1.1 200 OK
 Pragma: no-cache
 
-# 'Pragma' in responses has unspecified semantics; use 'Cache-Control' instead
+# 'Pragma' in responses has unspecified semantics; state the policy in 'Cache-Control'
 ```
 
 ```http

@@ -75,7 +75,7 @@ impl RuleMeta for CacheControlAndPragmaConsistent {
             Example {
                 compliance: Compliance::NonCompliant,
                 label: None,
-                snippet: "HTTP/1.1 200 OK\nPragma: no-cache\n\n# 'Pragma' in responses has unspecified semantics; use 'Cache-Control' instead",
+                snippet: "HTTP/1.1 200 OK\nPragma: no-cache\n\n# 'Pragma' in responses has unspecified semantics; state the policy in 'Cache-Control'",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -171,9 +171,38 @@ impl Rule for CacheControlAndPragmaConsistent {
         // `Cache-Control` instead" asked that server to break a MUST it was
         // keeping. RFC 9700, which does update RFC 6749, prints the same response.
         // cite(RFC 6749 § 5.1): "The authorization server MUST include the HTTP "Cache-Control" response header field [RFC2616] with a value of "no-store" in any response containing tokens, credentials, or other sensitive information, as well as the "Pragma" response header field [RFC2616] with a value of "no-cache"."
+        //
+        // The repair depends on what stands beside it. Nearly every response
+        // writing `Pragma: no-cache` already writes a `Cache-Control`, and
+        // "use `Cache-Control` instead" told it to do what it does: there the
+        // line can simply go, since every cache that implements the directives
+        // reads them and none is required to read this. Without one, the
+        // policy the field was reaching for belongs in `Cache-Control`. Both
+        // values are shown as written, trimmed of OWS only, so an obs-text
+        // octet at either end is in the sentence the operator reads.
         if let Some(resp) = &tx.response {
             if resp.headers.contains_key("pragma") && !pragma_owed_to_a_token(tx, resp) {
-                out.push(ctx.by_server().report_with(&PRAGMA_OBSOLETE, "Response contains 'Pragma' header; its meaning in responses was never specified and Pragma is deprecated — use 'Cache-Control' instead".into()));
+                let pragma = crate::helpers::headers::combined_field_value_as_written(
+                    &resp.headers,
+                    "pragma",
+                )
+                .unwrap_or_default();
+                let pragma = crate::helpers::shown::shown_in_finding(
+                    crate::helpers::headers::trim_ows(&pragma),
+                );
+                let message = match crate::helpers::headers::combined_field_value_as_written(
+                    &resp.headers,
+                    "cache-control",
+                ) {
+                    Some(cc) => format!(
+                        "Response carries 'Pragma: {pragma}' beside 'Cache-Control: {}'; Pragma was defined for requests, its meaning in a response was never specified, and RFC 9111 § 5.4 deprecates it, while every cache that implements Cache-Control reads the directives beside it — the Pragma line can be removed",
+                        crate::helpers::shown::shown_in_finding(crate::helpers::headers::trim_ows(&cc))
+                    ),
+                    None => format!(
+                        "Response carries 'Pragma: {pragma}' and no Cache-Control; Pragma was defined for requests, its meaning in a response was never specified, and RFC 9111 § 5.4 deprecates it, so no cache is required to read it — state the caching policy in Cache-Control (for no-cache, 'Cache-Control: no-cache')"
+                    ),
+                };
+                out.push(ctx.by_server().report_with(&PRAGMA_OBSOLETE, message));
             }
         }
 
@@ -535,6 +564,66 @@ mod tests {
         );
         let ids: Vec<&str> = found.iter().map(|v| v.violation.as_str()).collect();
         assert_eq!(ids, vec!["pragma_obsolete"]);
+    }
+
+    /// The repair the sentence names depends on what stands beside the field:
+    /// a response already writing `Cache-Control` was told to use it, which it
+    /// does, and is now told the line can go; one without is told where the
+    /// policy belongs. Each names the value it read.
+    #[rstest]
+    #[case(&[("pragma", "no-cache"), ("cache-control", "no-cache")], "beside 'Cache-Control: no-cache'", "can be removed")]
+    #[case(&[("pragma", "no-cache")], "and no Cache-Control", "state the caching policy in Cache-Control")]
+    fn a_response_pragma_is_told_the_repair_its_cache_control_leaves(
+        #[case] headers: &[(&str, &str)],
+        #[case] beside: &str,
+        #[case] repair: &str,
+    ) {
+        let tx = crate::test_helpers::make_test_transaction_with_response(200, headers);
+        let v = crate::test_helpers::run_rule(
+            &CacheControlAndPragmaConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "cache_control_and_pragma_consistent",
+            ]),
+        )
+        .expect("a finding");
+        assert!(v.message.contains("'Pragma: no-cache'"), "{}", v.message);
+        assert!(v.message.contains(beside), "{}", v.message);
+        assert!(v.message.contains(repair), "{}", v.message);
+        assert!(
+            !v.message.contains("use 'Cache-Control' instead"),
+            "{}",
+            v.message
+        );
+    }
+
+    /// An obs-text octet at the end of the value is in the sentence: %xA0 is
+    /// no whitespace HTTP knows, and a `str::trim` would have removed it from
+    /// the value the operator is shown.
+    #[test]
+    fn a_trailing_obs_text_octet_is_shown_as_written() {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        let mut hm = crate::test_helpers::make_headers_from_pairs(&[]);
+        hm.append(
+            "pragma",
+            hyper::header::HeaderValue::from_bytes(b"no-cache\xa0").unwrap(),
+        );
+        tx.response.as_mut().unwrap().headers = hm;
+        let v = crate::test_helpers::run_rule(
+            &CacheControlAndPragmaConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "cache_control_and_pragma_consistent",
+            ]),
+        )
+        .expect("a finding");
+        assert!(
+            v.message.contains("'Pragma: no-cache\\u{a0}'"),
+            "{}",
+            v.message
+        );
     }
 
     #[test]
