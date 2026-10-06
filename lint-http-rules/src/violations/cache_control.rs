@@ -725,14 +725,17 @@ defects! {
     /// A conditional request for an `immutable` response that is still fresh.
     ///
     /// The extension exists to stop exactly this, and the client did it anyway.
-    /// `_ignored` with the three directive entries above, and **`info` where
-    /// those are `warn`**, because the ranking follows what the miss costs: a
-    /// cache reusing a `no-store` response keeps something it was told to keep
-    /// no part of, and this spends one conditional request.
+    /// `_ignored` with the three directive entries above, and `warn` as they
+    /// are, by another route: they state no strength and argue their level from
+    /// what the miss costs, while this one is the client breaking a `SHOULD
+    /// NOT` addressed to it, and the keyword sets the level. By cost alone it
+    /// would rank below them — a cache reusing a `no-store` response keeps
+    /// something it was told to keep no part of, and this spends one
+    /// conditional request.
     ///
-    /// A user's explicit reload is the case the sentence exempts, and nothing
-    /// on the wire distinguishes it — which is a second reason not to rank this
-    /// higher.
+    /// A user's explicit override is the case the sentence exempts, and the
+    /// wire does show it: a force reload sends the request `no-cache`, which
+    /// the rule reads and declines on.
     ///
     // cite(RFC 8246 § 2): "Clients SHOULD NOT issue a conditional request during the response's freshness lifetime (e.g., upon a reload) unless explicitly overridden by the user (e.g., a force reload)."
     CACHE_CONTROL_IMMUTABLE_IGNORED = {
