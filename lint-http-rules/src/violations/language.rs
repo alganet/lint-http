@@ -101,25 +101,36 @@ defects! {
     /// A leading or trailing `-`. The hyphen separates subtags, so one at
     /// either end describes a subtag that is not there.
     ///
+    /// `error`, from the production, with the subject's other grammar
+    /// entries: `langtag` opens on `language` and writes every hyphen in front
+    /// of the subtag it introduces.
+    ///
     // cite(RFC 5646 § 2.1): "are a sequence of alphanumeric characters (letters and digits), distinguished and separated from other subtags in a tag by a hyphen"
+    // cite(RFC 5646 § 2.1): "langtag = language ["-" script] ["-" region] *("-" variant) *("-" extension) ["-" privateuse]"
     LANGUAGE_TAG_EDGE_HYPHEN_FORBIDDEN = {
         id: "language_tag_edge_hyphen_forbidden",
         title: "Language tag starts or ends with a hyphen",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[RFC_5646_2_1],
+        strength: Strength::Grammar,
     }
 
     /// Two adjacent hyphens, which is the same missing subtag as the edge case
     /// with neighbours on both sides.
     ///
+    /// `error`, from the production: every subtag `langtag` writes after a
+    /// hyphen is one character or more.
+    ///
     // cite(RFC 5646 § 2.1): "are a sequence of alphanumeric characters (letters and digits), distinguished and separated from other subtags in a tag by a hyphen"
+    // cite(RFC 5646 § 2.1): "langtag = language ["-" script] ["-" region] *("-" variant) *("-" extension) ["-" privateuse]"
     LANGUAGE_TAG_SUBTAG_EMPTY = {
         id: "language_tag_subtag_empty",
         title: "Language tag has an empty subtag",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[RFC_5646_2_1],
+        strength: Strength::Grammar,
     }
 
     /// A first subtag holding a digit, whether it opens on one (`123-US`) or

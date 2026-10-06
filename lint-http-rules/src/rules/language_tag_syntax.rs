@@ -517,11 +517,11 @@ mod tests {
         "language_tag_whitespace_or_control_forbidden",
         crate::lint::Severity::Error
     )]
-    #[case("en--US", "language_tag_subtag_empty", crate::lint::Severity::Warn)]
+    #[case("en--US", "language_tag_subtag_empty", crate::lint::Severity::Error)]
     #[case(
         "-en",
         "language_tag_edge_hyphen_forbidden",
-        crate::lint::Severity::Warn
+        crate::lint::Severity::Error
     )]
     #[case(
         "1en",
