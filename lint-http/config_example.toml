@@ -1081,11 +1081,13 @@ severity = "warn"
 
 [violations.access_control_allow_origin_empty]
 # Access-Control-Allow-Origin is written with no value on it
-severity = "warn"
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.access_control_allow_origin_malformed]
 # Access-Control-Allow-Origin states a value that is none of `*`, `null` and a serialized origin
-severity = "warn"
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.alpn_protocol_name_length_invalid]
 # ALPN protocol name is longer than the vector that carries it

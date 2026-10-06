@@ -6,6 +6,7 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::access_control_allow_origin::{
     ACCESS_CONTROL_ALLOW_ORIGIN_EMPTY, ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED, FETCH_3_3_3,
+    FETCH_3_3_4,
 };
 use crate::violations::field::{FIELD_LINE_DUPLICATED, RFC_9110_5_3};
 use crate::violations::ViolationDef;
@@ -64,6 +65,7 @@ impl RuleMeta for AccessControlAllowOriginValid {
         &[
             MDN_ACCESS_CONTROL_ALLOW_ORIGIN,
             FETCH_3_3_3,
+            FETCH_3_3_4,
             FETCH_3_2,
             RFC_6454_7_1,
             RFC_9110_5_3,

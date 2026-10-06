@@ -26,8 +26,20 @@
 //! none of the three alternatives, exactly as `example.com` is. One sentence
 //! refuses both, the repair is to write one of the three either way, and the
 //! message carries which shape arrived.
+//!
+//! **Both are `error`, from the production.** Fetch § 3.3.4 writes the field's
+//! ABNF, `origin-or-null / wildcard`, and RFC 9110 § 2.2 forbids a sender to
+//! generate a protocol element that does not match its grammar — the reading
+//! the catalogue already takes on the same block's
+//! `Access-Control-Allow-Credentials`, on § 3.6's `X-Content-Type-Options`,
+//! and on `Timing-Allow-Origin`, whose members are the same two alternatives.
+//! These two entries used to cite § 3.3.3's prose alone and sit at `warn`, so
+//! one `(null)` was `error` in `Timing-Allow-Origin` and `warn` here.
+//! [`ACCESS_CONTROL_ALLOW_ORIGIN_CONFLICTING`] is not the production's: its
+//! value is well formed.
 
 use crate::lint::Severity;
+use crate::lint::Strength;
 use crate::rules::SpecRef;
 use crate::violations::defects;
 
@@ -38,6 +50,14 @@ pub const FETCH_4_10: SpecRef = SpecRef {
     section: Some("4.10"),
     url: "https://fetch.spec.whatwg.org/#concept-cors-check",
     note: "Fetch CORS check — `*` succeeds only where the request's credentials mode is not `include`, and every other value is compared against the byte-serialized request origin",
+};
+
+/// The field's production, which the two value entries grade from.
+pub const FETCH_3_3_4: SpecRef = SpecRef {
+    spec: "Fetch",
+    section: Some("3.3.4"),
+    url: "https://fetch.spec.whatwg.org/#http-new-header-syntax",
+    note: "`Access-Control-Allow-Origin = origin-or-null / wildcard` — one value, no list form, and `null` case-sensitive through `origin-or-null`",
 };
 
 /// The response header, and the three alternatives its value may be.
@@ -57,13 +77,16 @@ defects! {
     /// stated an origin and mis-stated it; an empty value is a server that
     /// meant to state one and emitted nothing.
     ///
-    // cite(Fetch § 3.3.3): "Indicates whether the response can be shared, via returning the literal value of the `Origin` request header (which can be `null`) or `*` in a response."
+    /// `error`, from the production: none of its alternatives is empty.
+    ///
+    // cite(Fetch § 3.3.4): "Access-Control-Allow-Origin = origin-or-null / wildcard"
     ACCESS_CONTROL_ALLOW_ORIGIN_EMPTY = {
         id: "access_control_allow_origin_empty",
         title: "Access-Control-Allow-Origin is written with no value on it",
         message: "Access-Control-Allow-Origin is written with no value",
-        default_severity: Severity::Warn,
-        spec: &[FETCH_3_3_3],
+        default_severity: Severity::Error,
+        spec: &[FETCH_3_3_4],
+        strength: Strength::Grammar,
     }
 
     /// A value on the line, and it derives from none of the three alternatives:
@@ -79,13 +102,16 @@ defects! {
     /// origin at all — which is precisely what `example.com` produces. Same
     /// sentence, same repair, one id, and the message names the shape.
     ///
-    // cite(Fetch § 3.3.3): "Indicates whether the response can be shared, via returning the literal value of the `Origin` request header (which can be `null`) or `*` in a response."
+    /// `error`, from the production the value derives nothing from.
+    ///
+    // cite(Fetch § 3.3.4): "Access-Control-Allow-Origin = origin-or-null / wildcard"
     ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED = {
         id: "access_control_allow_origin_malformed",
         title: "Access-Control-Allow-Origin states a value that is none of `*`, `null` and a serialized origin",
         message: "",
-        default_severity: Severity::Warn,
-        spec: &[FETCH_3_3_3],
+        default_severity: Severity::Error,
+        spec: &[FETCH_3_3_4],
+        strength: Strength::Grammar,
     }
 
     /// A well-formed value that is not the origin that asked:
@@ -121,8 +147,10 @@ defects! {
     /// request. What disagrees is the pair — the origin that asked and the
     /// origin that was answered — which is what the ending is for.
     ///
-    /// `warn`, with the rest of the subject: the response is well formed and
-    /// the sharing simply does not happen.
+    /// `warn`, below the two entries above: the value is well formed, no
+    /// sentence obliges a server to share with the origin that asked, and what
+    /// the finding reports is that the sharing the line appears to offer does
+    /// not happen.
     ///
     // cite(Fetch § 4.10): "If the result of byte-serializing a request origin with request is not origin, then return failure."
     ACCESS_CONTROL_ALLOW_ORIGIN_CONFLICTING = {

@@ -6,7 +6,7 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::access_control_allow_origin::{
     ACCESS_CONTROL_ALLOW_ORIGIN_CONFLICTING, ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED, FETCH_3_3_3,
-    FETCH_4_10,
+    FETCH_3_3_4, FETCH_4_10,
 };
 use crate::violations::field::{FIELD_LINE_DUPLICATED, RFC_9110_5_3};
 use crate::violations::origin::{
@@ -98,6 +98,7 @@ impl RuleMeta for OriginMatchingForCors {
             RFC_6454_7_1,
             RFC_6454_6_2,
             FETCH_3_3_3,
+            FETCH_3_3_4,
             FETCH_4_10,
             MDN_ACCESS_CONTROL_ALLOW_ORIGIN,
             RFC_3986_2,
@@ -305,7 +306,7 @@ impl Rule for OriginMatchingForCors {
             // the field's own grammar rule says that under the entry that names
             // it. This is the same decline the `Origin` guard above makes from
             // the other side.
-            // cite(Fetch § 3.3.4): "Access-Control-Allow-Origin      = origin-or-null / wildcard"
+            // cite(Fetch § 3.3.4): "Access-Control-Allow-Origin = origin-or-null / wildcard"
             if acao_val != "null" && !crate::helpers::origin::is_valid_serialized_origin(&acao_val)
             {
                 return None;
