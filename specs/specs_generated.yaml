@@ -5332,7 +5332,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_and_pragma_consistent.rs
       line: 173
     - file: lint-http-rules/src/rules/oauth2_token_no_store.rs
-      line: 100
+      line: 101
     - file: lint-http-rules/src/violations/oauth2.rs
       line: 210
   - label: lint-http-rules/src/helpers/access_token.rs
@@ -5428,7 +5428,7 @@ sources:
     snippet: 'The authorization server issues an access token and optional refresh token, and constructs the response by adding the following parameters to the entity-body of the HTTP response with a 200 (OK) status code:'
     cited_by:
     - file: lint-http-rules/src/rules/oauth2_token_no_store.rs
-      line: 52
+      line: 53
 - label: RFC 6750
   url: https://www.rfc-editor.org/rfc/rfc6750.html
   fragments:
@@ -14091,6 +14091,8 @@ sources:
       line: 131
     - file: lint-http-rules/src/rules/no_store_enforced.rs
       line: 159
+    - file: lint-http-rules/src/rules/oauth2_token_no_store.rs
+      line: 39
   - label: lint-http-rules/src/helpers/cache_control.rs (18)
     section: § 5.2.2.4
     snippet: The no-cache response directive, in its unqualified form (without an argument), indicates that the response MUST NOT be used to satisfy any other request without forwarding it for validation and receiving a successful response
@@ -14128,7 +14130,7 @@ sources:
     - file: lint-http-rules/src/rules/no_store_enforced.rs
       line: 285
     - file: lint-http-rules/src/rules/oauth2_token_no_store.rs
-      line: 108
+      line: 109
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 570
     - file: lint-http-rules/src/violations/cache_control.rs
