@@ -22,6 +22,8 @@ also raises a violation.
 
 **The comparison is asymmetric, because Fetch §4.10 names two different things on its two sides.** The check compares *the result of byte-serializing the request's origin* against the response field's value as it arrived. The left-hand side is an algorithm run over an origin triple — RFC 6454 §6.2, whose port step is conditional on the port differing from the scheme's default, over a triple §4 has already lower-cased — and the right-hand side is not normalised at all. So the request's `Origin` is serialized before it is compared and the response's value is not, and the two directions are genuinely different findings: `Origin: https://a.example:443` answered with `Access-Control-Allow-Origin: https://a.example` is *correct* and draws nothing, because 443 is the `https` default port and no user agent would have serialized it; the same pair the other way round — a canonical `Origin` answered by a value that writes the port out — fails the check in every user agent and is reported.
 
+**Only a value that is one of the alternatives is compared.** A value deriving from none of Fetch §3.3.4's `origin-or-null / wildcard` — `(null)`, a host with no scheme, an upper-case `NULL` — matches no request's origin, and `access_control_allow_origin_valid` reports it as `access_control_allow_origin_malformed`; reporting a conflict as well would restate that finding as a disagreement with the request.
+
 This check applies to server responses.
 
 ## Violations

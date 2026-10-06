@@ -132,6 +132,12 @@ sources:
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 79
   - label: origin_matching_for_cors
+    section: § 3.3.4
+    snippet: Access-Control-Allow-Origin      = origin-or-null / wildcard
+    cited_by:
+    - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
+      line: 308
+  - label: origin_matching_for_cors (2)
     section: § 4.10
     snippet: If request’s credentials mode is not "include" and origin is `*`, then return success.
     cited_by:
@@ -139,12 +145,12 @@ sources:
       line: 293
     - file: lint-http-rules/src/violations/access_control_allow_credentials.rs
       line: 161
-  - label: origin_matching_for_cors (2)
+  - label: origin_matching_for_cors (3)
     section: § 4.10
     snippet: If the result of byte-serializing a request origin with request is not origin, then return failure.
     cited_by:
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
-      line: 329
+      line: 345
     - file: lint-http-rules/src/violations/access_control_allow_origin.rs
       line: 127
   - label: request_origin_header_present_for_cors
@@ -4585,7 +4591,7 @@ sources:
     - file: lint-http-rules/src/helpers/origin.rs
       line: 214
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
-      line: 330
+      line: 346
   - label: lint-http-rules/src/helpers/origin.rs (5)
     section: § 6.2
     snippet: Otherwise, let result be the scheme part of the origin triple.
