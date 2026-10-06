@@ -89,7 +89,7 @@ impl RuleMeta for OriginMatchingForCors {
     }
 
     fn description(&self) -> &'static str {
-        "When a server responds to a cross-origin request the `Access-Control-Allow-Origin`\nheader must either repeat the origin that asked or use the wildcard `*`.\nThe wildcard matches every origin, so this rule has nothing to compare it against;\nbeside `Access-Control-Allow-Credentials: true` it leaves that `true` turning nothing\non, which `access_control_allow_credentials_when_origin` reports.\n\nThis rule looks at transactions where the client supplied an `Origin` header\nand the server returned an `Access-Control-Allow-Origin` header.  It\nvalidates that the header set is semantically consistent with the request\norigin.  If the request's `Origin` value is syntactically invalid the rule\nalso raises a violation.\n\n**The comparison is asymmetric, because Fetch §4.10 names two different things on its two sides.** The check compares *the result of byte-serializing the request's origin* against the response field's value as it arrived. The left-hand side is an algorithm run over an origin triple — RFC 6454 §6.2, whose port step is conditional on the port differing from the scheme's default, over a triple §4 has already lower-cased — and the right-hand side is not normalised at all. So the request's `Origin` is serialized before it is compared and the response's value is not, and the two directions are genuinely different findings: `Origin: https://a.example:443` answered with `Access-Control-Allow-Origin: https://a.example` is *correct* and draws nothing, because 443 is the `https` default port and no user agent would have serialized it; the same pair the other way round — a canonical `Origin` answered by a value that writes the port out — fails the check in every user agent and is reported.\n\nThis check applies to server responses."
+        "When a server responds to a cross-origin request the `Access-Control-Allow-Origin`\nheader must either repeat the origin that asked or use the wildcard `*`.\nThe wildcard matches every origin, so this rule has nothing to compare it against;\nbeside `Access-Control-Allow-Credentials: true` it leaves that `true` turning nothing\non, which `access_control_allow_credentials_when_origin` reports.\n\nThis rule looks at transactions where the client supplied an `Origin` header\nand the server returned an `Access-Control-Allow-Origin` header.  It\nvalidates that the header set is semantically consistent with the request\norigin.  If the request's `Origin` value is syntactically invalid the rule\nalso raises a violation.\n\n**The comparison is asymmetric, because Fetch §4.10 names two different things on its two sides.** The check compares *the result of byte-serializing the request's origin* against the response field's value as it arrived. The left-hand side is an algorithm run over an origin triple — RFC 6454 §6.2, whose port step is conditional on the port differing from the scheme's default, over a triple §4 has already lower-cased — and the right-hand side is not normalised at all. So the request's `Origin` is serialized before it is compared and the response's value is not, and the two directions are genuinely different findings: `Origin: https://a.example:443` answered with `Access-Control-Allow-Origin: https://a.example` is *correct* and draws nothing, because 443 is the `https` default port and no user agent would have serialized it; the same pair the other way round — a canonical `Origin` answered by a value that writes the port out — fails the check in every user agent and is reported.\n\n**Only a value that is one of the alternatives is compared.** A value deriving from none of Fetch §3.3.4's `origin-or-null / wildcard` — `(null)`, a host with no scheme, an upper-case `NULL` — matches no request's origin, and `access_control_allow_origin_valid` reports it as `access_control_allow_origin_malformed`; reporting a conflict as well would restate that finding as a disagreement with the request.\n\nThis check applies to server responses."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -295,6 +295,22 @@ impl Rule for OriginMatchingForCors {
                 return None;
             }
 
+            // A value deriving from none of the three alternatives -- `(null)`,
+            // a host with no scheme, an upper-case `NULL` -- is not compared.
+            // `access_control_allow_origin_conflicting` is the entry for a
+            // well-formed value answering the wrong origin, one that would be
+            // correct in the response to a different request; no request's
+            // origin serializes to a value outside the production, so the
+            // comparison could only restate that the value is malformed, and
+            // the field's own grammar rule says that under the entry that names
+            // it. This is the same decline the `Origin` guard above makes from
+            // the other side.
+            // cite(Fetch § 3.3.4): "Access-Control-Allow-Origin      = origin-or-null / wildcard"
+            if acao_val != "null" && !crate::helpers::origin::is_valid_serialized_origin(&acao_val)
+            {
+                return None;
+            }
+
             // For any other value, the comparison is byte-for-byte and it is
             // **asymmetric**, because the sentence below names two different
             // things on its two sides: on the left, the *result of
@@ -494,8 +510,13 @@ mod tests {
         );
     }
 
+    /// An octet above visible US-ASCII is inside none of the three
+    /// alternatives, so the value is the field's grammar rule's
+    /// `access_control_allow_origin_malformed`, and nothing here compares it.
+    /// The line is still read as written: refusing it at the reader would be
+    /// a silence with no rule behind it.
     #[test]
-    fn an_obs_text_octet_in_the_allowed_origin_does_not_match() {
+    fn an_obs_text_octet_in_the_allowed_origin_is_not_compared() {
         use hyper::header::HeaderValue;
 
         let rule = OriginMatchingForCors;
@@ -521,10 +542,7 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
-        assert_eq!(
-            v.expect("a finding").message,
-            "Access-Control-Allow-Origin 'https://exa\u{ff}mple.com' does not match request Origin 'https://example.com'"
-        );
+        assert!(v.is_none(), "{v:?}");
     }
 
     #[rstest]
@@ -732,8 +750,11 @@ mod tests {
         );
         assert!(v.is_some());
     }
+    /// `null` is case-sensitive, so `NULL` is no alternative of the
+    /// production and is not compared, even against an opaque origin whose
+    /// serialization is `null`: it is `access_control_allow_origin_malformed`.
     #[rstest]
-    fn uppercase_null_acao_does_not_match_null_origin() {
+    fn uppercase_null_acao_is_not_compared_with_a_null_origin() {
         let rule = OriginMatchingForCors;
         let mut tx =
             make_test_transaction_with_response(200, &[("access-control-allow-origin", "NULL")]);
@@ -744,8 +765,7 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
-        assert!(v.is_some());
-        assert!(v.unwrap().message.contains("does not match"));
+        assert!(v.is_none(), "{v:?}");
     }
     #[rstest]
     fn lowercase_null_matches_null_origin() {
@@ -841,6 +861,29 @@ mod tests {
             found.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(),
             vec!["access_control_allow_origin_conflicting"],
             "{origin:?} and {acao:?}"
+        );
+    }
+
+    /// **A value outside the production is not compared.** `_conflicting` is a
+    /// well-formed value answering the wrong origin; `(null)`, a bare host and
+    /// an upper-case `NULL` derive from none of `origin-or-null / wildcard`,
+    /// and `access_control_allow_origin_valid` reports them under the entry
+    /// that says so. The lower-case `null` is the alternative, and answering a
+    /// tuple origin with it is still a conflict.
+    #[rstest]
+    #[case::a_null_pointer_printed("(null)", &[])]
+    #[case::a_host_with_no_scheme("a.example", &[])]
+    #[case::null_in_upper_case("NULL", &[])]
+    #[case::the_null_alternative("null", &["access_control_allow_origin_conflicting"])]
+    fn a_value_outside_the_production_is_not_compared(
+        #[case] acao: &str,
+        #[case] expected: &[&str],
+    ) {
+        let found = ids_and_messages("https://a.example", acao);
+        assert_eq!(
+            found.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(),
+            expected,
+            "{acao:?}"
         );
     }
 
