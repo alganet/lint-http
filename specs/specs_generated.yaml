@@ -3747,15 +3747,23 @@ sources:
     - file: lint-http-rules/src/violations/language.rs
       line: 73
     - file: lint-http-rules/src/violations/language.rs
-      line: 104
+      line: 108
     - file: lint-http-rules/src/violations/language.rs
-      line: 116
+      line: 125
   - label: language (4)
+    section: § 2.1
+    snippet: langtag = language ["-" script] ["-" region] *("-" variant) *("-" extension) ["-" privateuse]
+    cited_by:
+    - file: lint-http-rules/src/violations/language.rs
+      line: 109
+    - file: lint-http-rules/src/violations/language.rs
+      line: 126
+  - label: language (5)
     section: § 2.1
     snippet: privateuse    = "x" 1*("-" (1*8alphanum))
     cited_by:
     - file: lint-http-rules/src/violations/language.rs
-      line: 150
+      line: 161
   - label: lint-http-rules/src/helpers/language.rs
     section: § 2.1
     snippet: A language tag is composed from a sequence of one or more "subtags", each of which refines or narrows the range of language identified by the overall tag.
@@ -3787,7 +3795,7 @@ sources:
     - file: lint-http-rules/src/helpers/language.rs
       line: 153
     - file: lint-http-rules/src/violations/language.rs
-      line: 136
+      line: 147
   - label: lint-http-rules/src/helpers/language.rs (6)
     section: § 2.1.1
     snippet: 'At all times, language tags and their subtags, including private use and extensions, are to be treated as case insensitive: there exist conventions for the capitalization of some of the subtags, but these MUST NOT be taken to carry meaning.'
@@ -8887,7 +8895,7 @@ sources:
     snippet: A Content-Length header field present in a 206 response indicates the number of octets in the content of this message, which is usually not the complete length of the selected representation.
     cited_by:
     - file: lint-http-rules/src/violations/content_range.rs
-      line: 316
+      line: 321
   - label: content_type_present
     section: § 8.3
     snippet: A sender that generates a message containing content SHOULD generate a Content-Type header field in that message unless the intended media type of the enclosed representation is unknown to the sender.
@@ -9743,7 +9751,7 @@ sources:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
       line: 332
     - file: lint-http-rules/src/violations/content_range.rs
-      line: 99
+      line: 102
   - label: lint-http-rules/src/helpers/accept_ranges.rs (2)
     section: § 14.1
     snippet: Range units are intended to be extensible, as described in Section 16.5.
@@ -10469,7 +10477,7 @@ sources:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
       line: 519
     - file: lint-http-rules/src/violations/content_range.rs
-      line: 194
+      line: 199
   - label: lint-http-rules/src/helpers/content_range.rs (4)
     section: § 14.4
     snippet: A Content-Range field value is invalid if it contains a range-resp that has a last-pos value less than its first-pos value, or a complete-length value less than or equal to its last-pos value.
@@ -10479,9 +10487,9 @@ sources:
     - file: lint-http-rules/src/helpers/content_range.rs
       line: 345
     - file: lint-http-rules/src/violations/content_range.rs
-      line: 210
+      line: 215
     - file: lint-http-rules/src/violations/content_range.rs
-      line: 225
+      line: 230
   - label: Content-Range grammar
     section: § 14.4
     snippet: Content-Range = range-unit SP ( range-resp / unsatisfied-range )
@@ -10493,9 +10501,11 @@ sources:
     - file: lint-http-rules/src/violations/content_range.rs
       line: 85
     - file: lint-http-rules/src/violations/content_range.rs
-      line: 111
+      line: 103
     - file: lint-http-rules/src/violations/content_range.rs
-      line: 124
+      line: 116
+    - file: lint-http-rules/src/violations/content_range.rs
+      line: 129
   - label: lint-http-rules/src/helpers/content_range.rs (5)
     section: § 14.4
     snippet: complete-length = 1*DIGIT
@@ -10505,7 +10515,7 @@ sources:
     - file: lint-http-rules/src/helpers/content_range.rs
       line: 383
     - file: lint-http-rules/src/violations/content_range.rs
-      line: 177
+      line: 182
   - label: lint-http-rules/src/helpers/content_range.rs (6)
     section: § 14.4
     snippet: incl-range = first-pos "-" last-pos
@@ -10515,7 +10525,7 @@ sources:
     - file: lint-http-rules/src/helpers/response_content.rs
       line: 100
     - file: lint-http-rules/src/violations/content_range.rs
-      line: 164
+      line: 169
   - label: lint-http-rules/src/helpers/content_range.rs (7)
     section: § 14.4
     snippet: range-resp = incl-range "/" ( complete-length / "*" )
@@ -10525,7 +10535,7 @@ sources:
     - file: lint-http-rules/src/helpers/response_content.rs
       line: 99
     - file: lint-http-rules/src/violations/content_range.rs
-      line: 136
+      line: 141
   - label: lint-http-rules/src/helpers/content_range.rs (8)
     section: § 14.4
     snippet: unsatisfied-range = "*/" complete-length
@@ -10533,7 +10543,7 @@ sources:
     - file: lint-http-rules/src/helpers/content_range.rs
       line: 297
     - file: lint-http-rules/src/violations/content_range.rs
-      line: 150
+      line: 155
   - label: lint-http-rules/src/helpers/content_range.rs (9)
     section: § 5.5
     snippet: A field value does not include leading or trailing whitespace.
@@ -11275,7 +11285,7 @@ sources:
     - file: lint-http-rules/src/helpers/response_content.rs
       line: 82
     - file: lint-http-rules/src/violations/content_range.rs
-      line: 252
+      line: 257
   - label: lint-http-rules/src/helpers/response_content.rs (3)
     section: § 15.3.7.2
     snippet: If multiple parts are being transferred, the server generating the 206 response MUST generate "multipart/byteranges" content, as defined in Section 14.6, and a Content-Type header field containing the "multipart/byteranges" media type and its required boundary parameter.
@@ -12419,7 +12429,7 @@ sources:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
       line: 194
     - file: lint-http-rules/src/violations/content_range.rs
-      line: 290
+      line: 295
   - label: range_request_and_caching (5)
     section: § 14.6
     snippet: Despite the name, the "multipart/byteranges" media type is not limited to byte ranges.
@@ -12433,7 +12443,7 @@ sources:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
       line: 195
     - file: lint-http-rules/src/violations/content_range.rs
-      line: 268
+      line: 273
   - label: range_request_and_caching (7)
     section: § 15.3.7.3
     snippet: A client that has received multiple partial responses to GET requests on a target resource MAY combine those responses into a larger continuous range if they share the same strong validator.

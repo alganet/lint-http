@@ -1631,7 +1631,8 @@ severity = "error"
 
 [violations.content_range_unit_malformed]
 # Content-Range unit is not a token
-severity = "warn"
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.content_range_unsatisfied_range_malformed]
 # Content-Range writes something other than '*' before its '/'
@@ -2259,7 +2260,8 @@ severity = "error"
 
 [violations.language_tag_edge_hyphen_forbidden]
 # Language tag starts or ends with a hyphen
-severity = "warn"
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.language_tag_empty]
 # Language tag is empty
@@ -2273,7 +2275,8 @@ severity = "error"
 
 [violations.language_tag_subtag_empty]
 # Language tag has an empty subtag
-severity = "warn"
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.language_tag_subtag_length_invalid]
 # Language subtag is longer than eight characters

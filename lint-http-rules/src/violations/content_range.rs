@@ -96,13 +96,18 @@ defects! {
     /// model — an unmodelled one parses fine and is answered elsewhere — but a
     /// name no registry could hold.
     ///
+    /// `error`, from the production, with the field's other grammar entries:
+    /// `Content-Range` opens on a `range-unit`, and a range unit is a `token`.
+    ///
     // cite(RFC 9110 § 14.1): "All range unit names are case-insensitive and ought to be registered within the "HTTP Range Unit Registry", as defined in Section 16.5.1."
+    // cite(RFC 9110 § 14.4): "Content-Range = range-unit SP ( range-resp / unsatisfied-range )"
     CONTENT_RANGE_UNIT_MALFORMED = {
         id: "content_range_unit_malformed",
         title: "Content-Range unit is not a token",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[RFC_9110_14_1],
+        strength: Strength::Grammar,
     }
 
     /// A value that is a `range-unit` and then stops. The production is the
