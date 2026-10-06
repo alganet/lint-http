@@ -592,16 +592,10 @@ enabled = true
 [rules.multipart_content_type_and_body_consistent]
 enabled = true
 
-[rules.must_revalidate_enforced]
-enabled = true
-
 [rules.nel_policy_valid]
 enabled = true
 
 [rules.no_body_for_1xx_204_304]
-enabled = true
-
-[rules.no_cache_revalidation]
 enabled = true
 
 [rules.no_connection_specific_fields]
@@ -1374,17 +1368,9 @@ severity = "info"
 # A heuristically cacheable response leaves its freshness lifetime to be guessed
 severity = "info"
 
-[violations.cache_control_must_revalidate_ignored]
-# A stale must-revalidate response is re-requested without its validator
-severity = "warn"
-
 [violations.cache_control_no_cache_argument_empty]
 # Cache-Control no-cache is qualified by no field name
 severity = "info"
-
-[violations.cache_control_no_cache_ignored]
-# A no-cache response is re-requested without its validator
-severity = "warn"
 
 [violations.cache_control_no_store_ignored]
 # A validator from a no-store response comes back on a later request

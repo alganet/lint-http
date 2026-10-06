@@ -1579,8 +1579,6 @@ mod tests {
         "cache_control_directive_argument_forbidden",
         "cache_control_directive_unregistered",
         "cache_control_missing",
-        "cache_control_must_revalidate_ignored",
-        "cache_control_no_cache_ignored",
         "cache_control_no_store_ignored",
         "cache_control_private_ignored",
         "cache_control_storage_conflicting",

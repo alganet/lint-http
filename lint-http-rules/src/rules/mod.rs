@@ -1274,14 +1274,6 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
         &max_age_directive_valid::MaxAgeDirectiveValid,
         QueryType::ByResource,
     ),
-    (
-        &must_revalidate_enforced::MustRevalidateEnforced,
-        QueryType::ByResource,
-    ),
-    (
-        &no_cache_revalidation::NoCacheRevalidation,
-        QueryType::ByResource,
-    ),
     (&no_store_enforced::NoStoreEnforced, QueryType::ByResource),
     (
         &range_request_and_caching::RangeRequestAndCaching,

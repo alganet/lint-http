@@ -103,14 +103,6 @@ pub const RFC_9111_4_1: SpecRef = SpecRef {
     note: "Calculating Cache Keys with the Vary Header Field — a `Vary: *` never matches, so a stored response of that resource is never reused without validation and a freshness lifetime on it has nothing to act on",
 };
 
-/// The `must-revalidate` response directive.
-pub const RFC_9111_5_2_2_2: SpecRef = SpecRef {
-    spec: "RFC 9111",
-    section: Some("5.2.2.2"),
-    url: "https://www.rfc-editor.org/rfc/rfc9111.html#section-5.2.2.2",
-    note: "`must-revalidate` — once the response is stale, a cache MUST NOT reuse it until it has been successfully validated by the origin",
-};
-
 /// The `s-maxage` response directive, and the cache it is addressed to.
 pub const RFC_9111_5_2_2_10: SpecRef = SpecRef {
     spec: "RFC 9111",
@@ -663,141 +655,6 @@ defects! {
         strength: Strength::Unstated,
     }
 
-    /// A stale response carrying `must-revalidate`, re-requested without the
-    /// validator it holds.
-    ///
-    /// The directive's whole content is what happens *after* the response goes
-    /// stale, so freshness is the antecedent and the finding needs both: an age
-    /// past the freshness lifetime, and a later request that carried no
-    /// conditional header.
-    ///
-    /// **§ 5.2.2.2 forbids something this observer cannot see.** The sentence
-    /// binds a *cache*: once the response is stale, it must not be reused to
-    /// satisfy another request until the origin has validated it. This
-    /// implementation watches the wire between a client and an origin, and a
-    /// reuse is exactly the event that never crosses it — had the client's cache
-    /// answered from the stored entry, no request would have arrived here at
-    /// all. Every request this entry fires on is therefore one the cache did
-    /// *not* satisfy, which is the directive being honoured rather than
-    /// ignored.
-    ///
-    /// So the entry says only what the wire carries: a stale `must-revalidate`
-    /// entry that held a validator, and a later request for it that went out
-    /// unconditionally. Forwarding that request is what § 5.2.2.2 asks for; what
-    /// it passed up is § 4.3.1's conditional mechanism, which would have let the
-    /// origin answer `304` instead of sending the body again.
-    ///
-    /// `warn`, and `Unstated` rather than `Must`: the `MUST NOT` quoted below
-    /// binds the recipient cache, so no keyword here binds the sender being
-    /// reported and none derives this level. It ranks with
-    /// `cache_control_no_store_ignored` and `cache_control_private_ignored`,
-    /// the catalogue's other entries that reconstruct a store nobody on this
-    /// seam can see.
-    ///
-    /// **And an entry no cache was allowed to hold is not one either.**
-    /// Storability is a conjunction and § 3 asks about `no-store` before
-    /// anything here asks about staleness, so a response carrying it left
-    /// nothing stored and the validator this entry names was never in the
-    /// client's hands. `no-cache, no-store, must-revalidate` is one of the
-    /// commonest `Cache-Control` lines there is, and while it drew this
-    /// finding the catalogue contradicted itself: send the validator instead
-    /// and `cache_control_no_store_ignored` reports the client for holding
-    /// what may not be stored, so no request the client could make drew
-    /// nothing.
-    ///
-    /// **And the saving has to be one the exchange could have made.** What is
-    /// left of the entry is the cost of a body that came back where a `304`
-    /// would have done, so where no body came back there is nothing to report.
-    /// A `304` stands in for a `200` and for nothing else, so a request the
-    /// origin refused — a `412` on a precondition, a `400`, anything that never
-    /// reached the representation — resent nothing; and a `HEAD` answer carries
-    /// no content at any status, so the validator would have spared no body
-    /// there either. On those shapes the sentence would name a body that never
-    /// crossed the wire.
-    ///
-    // cite(RFC 9110 § 15.4.5): "The 304 (Not Modified) status code indicates that a conditional GET or HEAD request has been received and would have resulted in a 200 (OK) response if it were not for the fact that the condition evaluated to false."
-    // cite(RFC 9110 § 9.3.2): "The HEAD method is identical to GET except that the server MUST NOT send content in the response."
-    ///
-    /// **And `If-Range` is a third place to send the validator.** The claim
-    /// left is that the client *held* a tag and sent none, and § 13.1.5's field
-    /// carries an `entity-tag` — a client that has one is required to put that
-    /// there rather than a date. A client resuming a download therefore sends
-    /// the very tag this entry says it withheld, and a reading that knows only
-    /// the two names § 4.3.1 gives a cache reports it for doing so.
-    ///
-    // cite(RFC 9110 § 13.1.5): "If-Range = entity-tag / HTTP-date"
-    // cite(RFC 9110 § 13.1.5): "A client MUST NOT generate an If-Range header field containing an HTTP-date unless the client has no entity tag for the corresponding representation and the date is a strong validator in the sense defined by Section 8.8.2.2."
-    // cite(RFC 9111 § 5.2.2.2): "The must-revalidate response directive indicates that once the response has become stale, a cache MUST NOT reuse that response to satisfy another request until it has been successfully validated by the origin, as defined by Section 4.3."
-    CACHE_CONTROL_MUST_REVALIDATE_IGNORED = {
-        id: "cache_control_must_revalidate_ignored",
-        title: "A stale must-revalidate response is re-requested without its validator",
-        message: "",
-        default_severity: Severity::Warn,
-        spec: &[RFC_9111_5_2_2_2],
-        strength: Strength::Unstated,
-    }
-
-    /// A response marked `no-cache` re-requested without the validator it
-    /// holds.
-    ///
-    /// **The unqualified form is the one this entry is about.** § 5.2.2.4's
-    /// qualified form — an argument listing field names — permits a cache to
-    /// use the response, so a finding against it would report a permission.
-    ///
-    /// **And the reuse it forbids is one this observer cannot witness.**
-    /// § 5.2.2.4 bars using the response *without forwarding it for
-    /// validation* — an unconditional request arriving here is that forwarding,
-    /// not a breach of it, because a cache that had answered from the stored
-    /// entry would have sent nothing for this seam to read. § 4.3 lets a cache
-    /// use the conditional mechanism; it does not require it, so the request
-    /// that omits a validator has still forwarded.
-    ///
-    /// What is left is worth reporting on its own: the client held a validator
-    /// for a response it may not reuse unvalidated and spent a full round trip
-    /// re-fetching the body it could have had revalidated. That is § 4.3.1's
-    /// efficiency reading, which is why this is `warn` and `Unstated` — the
-    /// `MUST NOT` below binds the cache, not the sender named in the finding.
-    ///
-    /// **`no-store` beside it is a different sentence, and it comes first.**
-    /// The two arrive together on more than half the responses that carry
-    /// either: `no-cache` forbids reuse without validation, and `no-store`
-    /// forbids the storing that would have given the client something to
-    /// validate. Where both are present nothing was stored, so the request
-    /// this entry reports is not a client declining a validator — it is a
-    /// client that never had one.
-    ///
-    /// **And the saving has to be one the exchange could have made.** What is
-    /// left of the entry is the cost of a body that came back where a `304`
-    /// would have done, so where no body came back there is nothing to report.
-    /// A `304` stands in for a `200` and for nothing else, so a request the
-    /// origin refused — a `412` on a precondition, a `400`, anything that never
-    /// reached the representation — resent nothing; and a `HEAD` answer carries
-    /// no content at any status, so the validator would have spared no body
-    /// there either. On those shapes the sentence would name a body that never
-    /// crossed the wire.
-    ///
-    // cite(RFC 9110 § 15.4.5): "The 304 (Not Modified) status code indicates that a conditional GET or HEAD request has been received and would have resulted in a 200 (OK) response if it were not for the fact that the condition evaluated to false."
-    // cite(RFC 9110 § 9.3.2): "The HEAD method is identical to GET except that the server MUST NOT send content in the response."
-    ///
-    /// **And `If-Range` is a third place to send the validator.** The claim
-    /// left is that the client *held* a tag and sent none, and § 13.1.5's field
-    /// carries an `entity-tag` — a client that has one is required to put that
-    /// there rather than a date. A client resuming a download therefore sends
-    /// the very tag this entry says it withheld, and a reading that knows only
-    /// the two names § 4.3.1 gives a cache reports it for doing so.
-    ///
-    // cite(RFC 9110 § 13.1.5): "If-Range = entity-tag / HTTP-date"
-    // cite(RFC 9110 § 13.1.5): "A client MUST NOT generate an If-Range header field containing an HTTP-date unless the client has no entity tag for the corresponding representation and the date is a strong validator in the sense defined by Section 8.8.2.2."
-    // cite(RFC 9111 § 5.2.2.4): "The no-cache response directive, in its unqualified form (without an argument), indicates that the response MUST NOT be used to satisfy any other request without forwarding it for validation and receiving a successful response"
-    CACHE_CONTROL_NO_CACHE_IGNORED = {
-        id: "cache_control_no_cache_ignored",
-        title: "A no-cache response is re-requested without its validator",
-        message: "",
-        default_severity: Severity::Warn,
-        spec: &[RFC_9111_5_2_2_4],
-        strength: Strength::Unstated,
-    }
-
     /// A validator from an unqualified-`private` response arriving from a
     /// different client.
     ///
@@ -868,7 +725,7 @@ defects! {
     /// A conditional request for an `immutable` response that is still fresh.
     ///
     /// The extension exists to stop exactly this, and the client did it anyway.
-    /// `_ignored` with the four directive entries above, and **`info` where
+    /// `_ignored` with the three directive entries above, and **`info` where
     /// those are `warn`**, because the ranking follows what the miss costs: a
     /// cache reusing a `no-store` response keeps something it was told to keep
     /// no part of, and this spends one conditional request.
