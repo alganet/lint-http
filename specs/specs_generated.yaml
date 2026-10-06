@@ -6930,7 +6930,7 @@ sources:
     - file: lint-http-rules/src/rules/immutable_requires_freshness.rs
       line: 179
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 740
+      line: 751
   - label: immutable_cache_never_stale (2)
     section: § 2
     snippet: The immutable extension only applies during the freshness lifetime of the stored response.
@@ -6940,7 +6940,7 @@ sources:
     - file: lint-http-rules/src/rules/immutable_requires_freshness.rs
       line: 178
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 716
+      line: 727
 - label: RFC 8259
   url: https://www.rfc-editor.org/rfc/rfc8259.html
   fragments:
@@ -11429,7 +11429,7 @@ sources:
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
       line: 295
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 835
+      line: 846
   - label: lint-http-rules/src/helpers/status.rs (3)
     section: § 15.2
     snippet: Since HTTP/1.0 did not define any 1xx status codes, a server MUST NOT send a 1xx response to an HTTP/1.0 client.
@@ -13544,67 +13544,67 @@ sources:
     snippet: 'This directive uses the token form of the argument syntax: e.g., ''max-age=5'' not ''max-age="5"''. A sender MUST NOT generate the quoted-string form.'
     cited_by:
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 378
+      line: 389
   - label: cache_control (2)
     section: § 5.2.1.2
     snippet: 'This directive uses the token form of the argument syntax: e.g., ''max-stale=10'' not ''max-stale="10"''. A sender MUST NOT generate the quoted-string form.'
     cited_by:
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 379
+      line: 390
   - label: cache_control (3)
     section: § 5.2.1.3
     snippet: 'This directive uses the token form of the argument syntax: e.g., ''min-fresh=20'' not ''min-fresh="20"''. A sender MUST NOT generate the quoted-string form.'
     cited_by:
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 380
+      line: 391
   - label: cache_control (4)
     section: § 5.2.1.3
     snippet: the client wants a response that will still be fresh for at least the specified number of seconds
     cited_by:
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 461
+      line: 472
   - label: cache_control (5)
     section: § 5.2.2.10
     snippet: 'This directive uses the token form of the argument syntax: e.g., ''s-maxage=10'' not ''s-maxage="10"''. A sender MUST NOT generate the quoted-string form.'
     cited_by:
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 381
+      line: 392
   - label: cache_control (6)
     section: § 5.2.2.10
     snippet: the maximum age specified by this directive overrides the maximum age specified by either the max-age directive or the Expires header field
     cited_by:
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 462
+      line: 473
   - label: cache_control (7)
     section: § 5.2.2.4
     snippet: The qualified form of the no-cache response directive, with an argument that lists one or more field names
     cited_by:
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 278
+      line: 289
   - label: cache_control (8)
     section: § 5.2.2.7
     snippet: If a qualified private response directive is present, with an argument that lists one or more field names
     cited_by:
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 295
+      line: 306
   - label: cache_control (9)
     section: § 5.2.3
     snippet: A cache MUST ignore unrecognized cache directives.
     cited_by:
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 517
+      line: 528
   - label: cache_control (10)
     section: § 5.2.3
     snippet: The Cache-Control header field can be extended through the use of one or more extension cache directives.  A cache MUST ignore unrecognized cache directives.
     cited_by:
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 252
+      line: 263
   - label: cache_control (11)
     section: § 5.2.4
     snippet: The "Hypertext Transfer Protocol (HTTP) Cache Directive Registry" defines the namespace for the cache directives.
     cited_by:
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 253
+      line: 264
   - label: cache_control_and_pragma_consistent
     section: § 5.4
     snippet: However, support for Cache-Control is now widespread.  As a result, this specification deprecates Pragma.
@@ -13642,7 +13642,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
       line: 420
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 515
+      line: 526
   - label: cache_control_directive_valid (2)
     section: § 5.2.2.1
     snippet: 'This directive uses the token form of the argument syntax: e.g., ''max-age=5'' not ''max-age="5"''. A sender MUST NOT generate the quoted-string form.'
@@ -13650,7 +13650,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
       line: 544
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 377
+      line: 388
   - label: cache_control_directive_valid (3)
     section: § 5.2.2.4
     snippet: This directive uses the quoted-string form of the argument syntax. A sender SHOULD NOT generate the token form (even if quoting appears not to be needed for single-entry lists).
@@ -13658,7 +13658,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
       line: 696
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 418
+      line: 429
   - label: private argument syntax
     section: § 5.2.2.7
     snippet: This directive uses the quoted-string form of the argument syntax.
@@ -13672,7 +13672,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
       line: 697
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 419
+      line: 430
   - label: cache_control_directive_valid (5)
     section: § 5.2.3
     snippet: When the directive does not take an argument, what it means when an argument is present
@@ -13680,7 +13680,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
       line: 422
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 516
+      line: 527
   - label: cache_control_directive_valid (6)
     section: § 5.2.3
     snippet: When the directive requires an argument, what it means when it is missing
@@ -13688,7 +13688,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
       line: 421
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 458
+      line: 469
   - label: cache_control_present
     section: § 4.2.1
     snippet: If the Expires response header field (Section 5.3) is present, use its value minus the value of the Date response header field (using the time the message was received if it is not present, as per Section 6.6.1 of [HTTP]), or
@@ -13714,7 +13714,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_present.rs
       line: 141
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 778
+      line: 789
   - label: cache_validation_chain
     section: § 4
     snippet: request header fields nominated by the stored response (if any) match those presented (see Section 4.1)
@@ -13780,7 +13780,7 @@ sources:
     - file: lint-http-rules/src/rules/caching_directive_interaction.rs
       line: 222
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 588
+      line: 599
   - label: caching_directive_interaction (2)
     section: § 5.2.2.7
     snippet: The unqualified private response directive indicates that a shared cache MUST NOT store the response (i.e., the response is intended for a single user).
@@ -13796,7 +13796,7 @@ sources:
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
       line: 89
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 667
+      line: 678
   - label: caching_directive_interaction (3)
     section: § 5.2.2.9
     snippet: The public response directive indicates that a cache MAY store the response even if it would otherwise be prohibited, subject to the constraints defined in Section 3.
@@ -13804,7 +13804,7 @@ sources:
     - file: lint-http-rules/src/rules/caching_directive_interaction.rs
       line: 176
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 561
+      line: 572
   - label: expires_and_cache_control_consistent
     section: § 4.2.1
     snippet: If the max-age response directive (Section 5.2.2.1) is present, use its value, or If the Expires response header field (Section 5.3) is present, use its value minus the value of the Date response header field
@@ -14014,7 +14014,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_token_valid.rs
       line: 192
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 337
+      line: 348
   - label: lint-http-rules/src/helpers/cache_control.rs (15)
     section: § 5.2.2.10
     snippet: The s-maxage response directive indicates that, for a shared cache, the maximum age specified by this directive overrides the maximum age specified by either the max-age directive or the Expires header field.
@@ -14028,7 +14028,7 @@ sources:
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
       line: 191
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 690
+      line: 701
   - label: lint-http-rules/src/helpers/cache_control.rs (16)
     section: § 5.2.2.3
     snippet: A response that contains the must-understand directive SHOULD also contain the no-store directive.
@@ -14082,9 +14082,9 @@ sources:
     - file: lint-http-rules/src/rules/oauth2_token_no_store.rs
       line: 109
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 562
+      line: 573
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 648
+      line: 659
   - label: lint-http-rules/src/helpers/stored_response.rs
     section: § 3
     snippet: a max-age response directive
@@ -14194,7 +14194,7 @@ sources:
     - file: lint-http-rules/src/rules/vary_consistent.rs
       line: 76
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 624
+      line: 635
   - label: lint-http-rules/src/helpers/stored_response.rs (13)
     section: § 4.1
     snippet: If (after any normalization that might take place) a header field is absent from a request, it can only match another request if it is also absent there.
@@ -14252,7 +14252,7 @@ sources:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 427
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 460
+      line: 471
   - label: lint-http-rules/src/helpers/stored_response.rs (22)
     section: § 5.2.1.3
     snippet: The min-fresh request directive indicates that the client prefers a response whose freshness lifetime is no less than its current age plus the specified time in seconds.
@@ -14266,7 +14266,7 @@ sources:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 401
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 518
+      line: 529
   - label: lint-http-rules/src/helpers/stored_response.rs (24)
     section: § 5.2.1.5
     snippet: The no-store request directive indicates that a cache MUST NOT store any part of either this request or any response to it.
@@ -14324,7 +14324,7 @@ sources:
     - file: lint-http-rules/src/rules/max_age_directive_valid.rs
       line: 203
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 459
+      line: 470
   - label: pragma_token_valid
     section: § 5.4
     snippet: As a result, this specification deprecates Pragma.

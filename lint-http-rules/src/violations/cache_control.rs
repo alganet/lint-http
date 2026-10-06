@@ -207,8 +207,8 @@ pub const RFC_9110_15_1: SpecRef = SpecRef {
 };
 
 defects! {
-    /// A directive name that is in no cache's vocabulary, so the thing the
-    /// sender asked for does not happen.
+    /// A directive name that is in no cache's vocabulary, so every cache reads
+    /// the field as though it had not been written.
     ///
     /// **This is not the grammar's finding and not the arity table's.**
     /// `cache-directive = token [ "=" ( token / quoted-string ) ]` derives
@@ -226,6 +226,17 @@ defects! {
     /// nothing. `Cache-Control: public, max-age=300, s-max-age=150` asks shared
     /// caches for 150 seconds and gets 300, because `s-maxage` is the name and
     /// `s-max-age` is not.
+    ///
+    /// **Whether what it meant is lost depends on its neighbours, so the
+    /// sentence stops at the ignoring.** The commonest unregistered pair on the
+    /// wire, `post-check=0, pre-check=0`, is a retired browser's private
+    /// extension, and it is written beside `no-cache`, which has every cache
+    /// validate before any reuse: whatever the pair asked for, the line still
+    /// gets a cache that asks the origin every time. `s-max-age` beside
+    /// `max-age` is the other case, where the lifetime it meant is not the one
+    /// a shared cache uses. A sentence saying the request goes unanswered would
+    /// be untrue of the first and true of the second, and only the line shows
+    /// which a finding is.
     ///
     /// **`_unregistered` and not `_invalid`**: the value breaks no production,
     /// and a sender fixing it is not correcting syntax. It is either a name

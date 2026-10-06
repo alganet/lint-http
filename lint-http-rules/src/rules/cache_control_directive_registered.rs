@@ -293,7 +293,7 @@ impl CacheControlDirectiveRegistered {
             out.push(ctx.by(party).report_with(
                 &CACHE_CONTROL_DIRECTIVE_UNREGISTERED,
                 format!(
-                    "Cache-Control directive '{}' in {} is in no cache's vocabulary: it names nothing in the HTTP Cache Directive Registry and nothing this deployment lists as implemented, so every cache on the path ignores it and whatever it was meant to ask for does not happen",
+                    "Cache-Control directive '{}' in {} is in no cache's vocabulary: it names nothing in the HTTP Cache Directive Registry and nothing this deployment lists as implemented, so every cache on the path reads the field as though it had not been written",
                     crate::helpers::shown::shown_in_finding(directive.name),
                     side
                 ),
