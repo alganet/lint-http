@@ -1265,6 +1265,97 @@ mod tests {
         rest.is_some_and(|r| r.starts_with(char::is_whitespace) && !r.trim().is_empty())
     }
 
+    /// Whether `text` is an ABNF right-hand side printed without its rule
+    /// name: `relation-type *( 1*SP relation-type )`.
+    ///
+    /// Some documents print a value's production that way, under a sentence
+    /// naming the parameter it belongs to, and [`is_abnf_production`] reads
+    /// only the named form — so an entry quoting one was never asked for a
+    /// reading, and two `rel` entries sat at `Unstated` beside a `Grammar`
+    /// sibling quoting the same section's named rule.
+    ///
+    /// Every token has to be one RFC 5234 § 4 lists — a rule name, a quoted
+    /// literal, a numeric value, a repetition prefix, a group or option
+    /// bracket, the alternation slash standing on its own between spaces — and
+    /// at least one has to be an operator English has no use for: a
+    /// repetition, a numeric value, an option, or that slash after an element. Prose is words, so a quoted word
+    /// or a parenthesis alone does not make a sentence a production.
+    // cite(RFC 5234 § 3.6): "The operator "*" preceding an element indicates repetition."
+    fn is_abnf_expression(text: &str) -> bool {
+        let (mut operator, mut elements) = (false, 0);
+        for word in text.split_whitespace() {
+            if word == "/" {
+                operator |= elements > 0;
+                continue;
+            }
+            let mut rest = word;
+            while !rest.is_empty() {
+                let Some((len, element, op)) = abnf_token(rest) else {
+                    return false;
+                };
+                elements += usize::from(element);
+                operator |= op;
+                rest = &rest[len..];
+            }
+        }
+        operator && elements > 0
+    }
+
+    /// One RFC 5234 token at the start of `s`: its length, whether it is an
+    /// element (a rule name, a literal, a numeric value) and whether it is an
+    /// operator prose never writes (a repetition, an option bracket, a numeric
+    /// value). `None` for anything else, including a slash inside a word.
+    fn abnf_token(s: &str) -> Option<(usize, bool, bool)> {
+        let digits = |t: &str| t.chars().take_while(char::is_ascii_digit).count();
+        let name = |t: &str| {
+            t.chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '-')
+                .count()
+        };
+        let lead = digits(s);
+        if let Some(after) = s[lead..].strip_prefix('*') {
+            return Some((lead + 1 + digits(after), false, true));
+        }
+        if lead > 0 {
+            return Some((lead, false, false));
+        }
+        if let Some(body) = s.strip_prefix('"') {
+            return body.find('"').map(|end| (end + 2, true, false));
+        }
+        if let Some(value) = s.strip_prefix('%') {
+            let len = value
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '-')
+                .count();
+            return (len > 0).then_some((len + 1, true, true));
+        }
+        match s.chars().next()? {
+            '(' | ')' => Some((1, false, false)),
+            '[' | ']' => Some((1, false, true)),
+            c if c.is_ascii_alphabetic() => Some((name(s), true, false)),
+            _ => None,
+        }
+    }
+
+    /// Whether `text` is the sentence that hands the reader to a production
+    /// printed after it: "The ABNF for the type parameter's value is:".
+    ///
+    /// A cite is one sentence, and where a document prints the rule on lines
+    /// of its own under a sentence like this one, the sentence is what can be
+    /// quoted. It claims the production as plainly as quoting the rule would.
+    fn announces_a_production(text: &str) -> bool {
+        text.trim_end().ends_with(':')
+            && text
+                .split(|c: char| !c.is_ascii_alphanumeric())
+                .any(|word| word == "ABNF")
+    }
+
+    /// Whether a quoted sentence is a grammar the sender's value is held to:
+    /// a named rule, a bare right-hand side, or the sentence printing one.
+    fn quotes_a_production(text: &str) -> bool {
+        is_abnf_production(text) || is_abnf_expression(text) || announces_a_production(text)
+    }
+
     /// **The parse above is only safe while every cite is one line.**
     ///
     /// A cite whose quoted sentence wrapped onto a second line would be read
@@ -1462,7 +1553,7 @@ mod tests {
             let satisfied = match def.strength {
                 Strength::Grammar => quoted
                     .iter()
-                    .any(|t| is_abnf_production(t) || is_conformance_sentence(t)),
+                    .any(|t| quotes_a_production(t) || is_conformance_sentence(t)),
                 Strength::Unstated => true,
                 _ => quoted
                     .iter()
@@ -1494,6 +1585,33 @@ mod tests {
     /// rather than against the catalogue — so the convention holds whatever the
     /// catalogue happens to contain, which is the same reason
     /// `the_id_shape_takes_a_defect_and_refuses_a_claim` exists.
+    /// The two forms a production takes when a document prints it without a
+    /// rule name, pinned against prose that shares their characters.
+    #[test]
+    fn a_production_printed_without_its_name_is_read_as_one() {
+        // A right-hand side printed without its name is a production too.
+        assert!(is_abnf_expression("relation-type *( 1*SP relation-type )"));
+        assert!(is_abnf_expression("token / quoted-string"));
+        assert!(is_abnf_expression("%x3-7 / %xB-F"));
+        assert!(is_abnf_expression("[ \"=\" value ]"));
+        // Prose is not, though a word in it is quoted or a phrase bracketed.
+        assert!(!is_abnf_expression(
+            "HTTP uses \"charset\" names to indicate or negotiate the character encoding scheme"
+        ));
+        assert!(!is_abnf_expression(
+            "enables UAs to identify web hosts that expect the presence of Signed Certificate Timestamps (SCTs)"
+        ));
+        assert!(!is_abnf_expression("relation-type"));
+        assert!(!is_abnf_expression("and/or"));
+        // The sentence handing the reader to a rule printed below it.
+        assert!(announces_a_production(
+            "The ABNF for the type parameter's value is:"
+        ));
+        assert!(!announces_a_production(
+            "their names SHOULD start with a letter (ALPHA, as per [ABNF], Appendix B.1)."
+        ));
+    }
+
     #[test]
     fn the_keyword_scan_reads_case_and_word_boundaries() {
         // RFC 8174: the keyword is the upper-case spelling. Everything else is
@@ -1586,6 +1704,7 @@ mod tests {
         "conditional_date_ignored",
         "content_range_missing",
         "content_range_numeral_invalid",
+        "content_security_policy_frame_ancestors_conflicting",
         "content_security_policy_host_source_ambiguous",
         "cookie_pair_equals_missing",
         "cookie_path_percent_encoding_invalid",
@@ -1650,7 +1769,7 @@ mod tests {
                 .collect();
             let readable = quoted
                 .iter()
-                .any(|t| is_abnf_production(t) || KEYWORDS.iter().any(|w| states_keyword(t, w)));
+                .any(|t| quotes_a_production(t) || KEYWORDS.iter().any(|w| states_keyword(t, w)));
             if !readable {
                 continue;
             }

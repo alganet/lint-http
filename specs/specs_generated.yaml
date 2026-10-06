@@ -359,7 +359,7 @@ sources:
     snippet: 'For web developers and conformance checkers, its value ABNF is:'
     cited_by:
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 345
+      line: 351
   - label: content_security_policy_and_frame_options_consistent
     section: § 7.7
     snippet: The `X-Frame-Options` HTTP response header is a way of controlling whether and how a Document may be loaded inside of a child navigable.
@@ -511,7 +511,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1544
     - file: lint-http-rules/src/violations/link.rs
-      line: 186
+      line: 189
   - label: link_header_valid (3)
     section: § 4.2.4.4
     snippet: If attribs["crossorigin"] exists and is an ASCII case-insensitive match for one of the CORS settings attribute keywords
@@ -525,7 +525,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1569
     - file: lint-http-rules/src/violations/link.rs
-      line: 214
+      line: 217
   - label: link_header_valid (4)
     section: § 4.2.4.4
     snippet: Let destination be the result of translating attribs["as"].
@@ -769,43 +769,43 @@ sources:
     snippet: serialized-policy = serialized-directive *( optional-ascii-whitespace ";" [ optional-ascii-whitespace serialized-directive ] )
     cited_by:
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 153
+      line: 154
   - label: hash-source grammar
     section: § 2.3.1
     snippet: hash-source    = "'" hash-algorithm "-" base64-value "'"
     cited_by:
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 208
+      line: 209
   - label: content_security_policy (2)
     section: § 2.3.1
     snippet: host-char   = ALPHA / DIGIT / "-"
     cited_by:
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 237
+      line: 238
   - label: nonce-source grammar
     section: § 2.3.1
     snippet: nonce-source  = "'nonce-" base64-value "'"
     cited_by:
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 207
+      line: 208
   - label: source-expression alternatives
     section: § 2.3.1
     snippet: source-expression      = scheme-source / host-source / keyword-source / nonce-source / hash-source
     cited_by:
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 256
+      line: 257
   - label: frame-ancestors overrides X-Frame-Options
     section: § 6.4.2.2
     snippet: In order to allow backwards-compatible deployment, the frame-ancestors directive overrides the
     cited_by:
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 347
+      line: 353
   - label: content_security_policy (3)
     section: § 6.5.2
     snippet: The report-to directive defines a reporting endpoint to which violation reports ought to be sent
     cited_by:
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 395
+      line: 401
   - label: content_security_policy_and_frame_options_consistent
     section: § 6.4.2.1
     snippet: If § 6.7.2.7 Does url match source list in origin with redirect count? returns Does Not Match when executed upon origin, this directive’s value, self-origin, and 0, return "Blocked".
@@ -955,7 +955,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_report_to_named.rs
       line: 180
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 396
+      line: 402
   - label: report-to grammar
     section: § 6.5.2
     snippet: directive-value = token
@@ -963,7 +963,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_report_to_named.rs
       line: 188
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 394
+      line: 400
   - label: content_security_policy_valid
     section: § 2.2.2
     snippet: For each token returned by extracting header list values given Content-Security-Policy and response’s header list
@@ -983,7 +983,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
       line: 146
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 179
+      line: 180
   - label: content_security_policy_valid (4)
     section: § 2.3
     snippet: hash-algorithm = "sha256" / "sha384" / "sha512"
@@ -997,9 +997,9 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
       line: 319
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 281
+      line: 282
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 301
+      line: 302
   - label: content_security_policy_valid (5)
     section: § 2.3.1
     snippet: host-part   = "*" / [ "*." ] 1*host-char *( "." 1*host-char ) [ "." ]
@@ -1007,7 +1007,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
       line: 344
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 236
+      line: 237
   - label: content_security_policy_valid (6)
     section: § 2.3.1
     snippet: host-source = [ scheme-part "://" ] host-part [ ":" port-part ] [ path-part ]
@@ -1071,7 +1071,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
       line: 475
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 346
+      line: 352
 - label: WebVTT
   url: https://www.w3.org/TR/webvtt1/
   type: text/html
@@ -3450,6 +3450,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
       line: 1253
+  - label: mod (3)
+    section: § 3.6
+    snippet: The operator "*" preceding an element indicates repetition.
+    cited_by:
+    - file: lint-http-rules/src/violations/mod.rs
+      line: 1283
   - label: problem_details_structure_valid
     section: § B.1
     snippet: ALPHA          =  %x41-5A / %x61-7A   ; A-Z / a-z
@@ -7036,7 +7042,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1233
     - file: lint-http-rules/src/violations/link.rs
-      line: 403
+      line: 414
   - label: link-value assembly
     section: § 3
     snippet: link-value = "<" URI-Reference ">" *( OWS ";" OWS link-param )
@@ -7048,11 +7054,11 @@ sources:
     - file: lint-http-rules/src/violations/link.rs
       line: 44
     - file: lint-http-rules/src/violations/link.rs
-      line: 332
+      line: 343
     - file: lint-http-rules/src/violations/link.rs
-      line: 354
+      line: 365
     - file: lint-http-rules/src/violations/link.rs
-      line: 378
+      line: 389
   - label: link_header_valid (10)
     section: § 3.1
     snippet: Each link-value conveys one target IRI as a URI-Reference (after conversion to one, if necessary; see [RFC3987], Section 3.1) inside angle brackets ("<>").
@@ -7060,7 +7066,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 927
     - file: lint-http-rules/src/violations/link.rs
-      line: 331
+      line: 342
   - label: link_header_valid (11)
     section: § 3.2
     snippet: 'The ABNF for the "anchor" parameter''s value is:'
@@ -7084,7 +7090,7 @@ sources:
     - file: lint-http-rules/src/violations/link.rs
       line: 119
     - file: lint-http-rules/src/violations/link.rs
-      line: 234
+      line: 237
   - label: link_header_valid (13)
     section: § 3.3
     snippet: The rel parameter can, however, contain multiple link relation types.
@@ -7118,7 +7124,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1683
     - file: lint-http-rules/src/violations/link.rs
-      line: 307
+      line: 318
   - label: rel value production
     section: § 3.3
     snippet: relation-type *( 1*SP relation-type )
@@ -7126,9 +7132,9 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1627
     - file: lint-http-rules/src/violations/link.rs
-      line: 258
+      line: 265
     - file: lint-http-rules/src/violations/link.rs
-      line: 278
+      line: 288
   - label: link_header_valid (17)
     section: § 3.4.1
     snippet: Its value MUST be quoted if it contains a semicolon (";") or comma (",").
@@ -7160,7 +7166,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1442
     - file: lint-http-rules/src/violations/link.rs
-      line: 162
+      line: 164
   - label: link_header_valid (21)
     section: § 3.4.1
     snippet: The title attribute MUST NOT appear more than once in a given link; occurrences after the first MUST be ignored by parsers.

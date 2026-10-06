@@ -109,15 +109,15 @@ defects! {
     /// brackets, and a `directive-name` is one character or more — so a policy
     /// with nothing in it derives from the production not at all.
     ///
-    /// **`error`, level with the two entries below it.** A blank
-    /// `Content-Security-Policy` is a security control that is present in the
-    /// response, visible to anyone auditing the headers, and enforcing nothing
-    /// whatsoever.
+    /// **`error`, from the production, level with the two entries below it.**
+    /// A blank `Content-Security-Policy` is also a security control that is
+    /// present in the response, visible to anyone auditing the headers, and
+    /// enforcing nothing whatsoever.
     ///
     /// It used to rank *above* them on exactly that — the other two leave a
-    /// policy that still restricts something. What they have since taken from
-    /// their own production is the level this one keeps for its own reason, so
-    /// the three agree by two different routes.
+    /// policy that still restricts something — and then kept `error` on that
+    /// reason alone while they took theirs from their productions. The value
+    /// fails the same grammar theirs do, so the three agree by one route.
     ///
     // cite(CSP3 § 2.2): "A serialized CSP is an ASCII string consisting of a semicolon-delimited series of serialized directives, adhering to the following ABNF grammar [RFC5234]:"
     CONTENT_SECURITY_POLICY_EMPTY = {
@@ -126,6 +126,7 @@ defects! {
         message: "",
         default_severity: Severity::Error,
         spec: &[CSP3_2_2],
+        strength: Strength::Grammar,
     }
 
     /// A policy that opens with a semicolon, so its first position names no
@@ -341,6 +342,11 @@ defects! {
     /// forbids, which is the backwards-compatible deployment § 6.4.2.2 names
     /// as the reason the override exists. `SAMEORIGIN` beside such a policy is
     /// not reported either, for the same reason.
+    ///
+    /// **`Unstated`, though a production is quoted.** The `X-Frame-Options`
+    /// ABNF is cited for the decline above, not for the finding: both fields
+    /// are well formed, and no sentence obliges a server to make two
+    /// well-formed framing policies agree.
     ///
     // cite(HTML Speculative Loading § 7.7, label: two conforming X-Frame-Options values): "For web developers and conformance checkers, its value ABNF is:"
     // cite(CSP3 § 6.4.2): "The frame-ancestors directive restricts the URLs which can embed the resource using frame, iframe, object, or embed."

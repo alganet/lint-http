@@ -159,13 +159,16 @@ defects! {
     /// it as a media type's defect would name a production this attribute does
     /// not use.
     ///
+    /// `error`, from the production, with the subject's other grammar entries.
+    ///
     // cite(RFC 8288 § 3.4.1, label: type value ABNF): "The ABNF for the type parameter's value is:"
     LINK_TYPE_MALFORMED = {
         id: "link_type_malformed",
         title: "Link type attribute does not derive from type-name \"/\" subtype-name",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[RFC_8288_3_4_1],
+        strength: Strength::Grammar,
     }
 
     /// A response's `rel=preload` with no `as` parameter.
@@ -255,13 +258,18 @@ defects! {
     /// wrote `rel=""` both named a link with no relation, and a recipient
     /// cannot tell the two apart once the value is unquoted.
     ///
+    /// `error`, from the production, level with
+    /// [`LINK_RELATION_TYPE_MALFORMED`], which grades from the same section's
+    /// rule for one of the types.
+    ///
     // cite(RFC 8288 § 3.3, label: rel value production): "relation-type *( 1*SP relation-type )"
     LINK_REL_EMPTY = {
         id: "link_rel_empty",
         title: "Link member writes a rel with no relation type in it",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[RFC_8288_3_3],
+        strength: Strength::Grammar,
     }
 
     /// A `rel` value that opens or closes on a space: `rel=" next"`.
@@ -275,13 +283,16 @@ defects! {
     /// types are arranged, where
     /// [`LINK_RELATION_TYPE_MALFORMED`] is one of them failing on its own.
     ///
+    /// `error`, from the production, level with that entry.
+    ///
     // cite(RFC 8288 § 3.3, label: rel value separator): "relation-type *( 1*SP relation-type )"
     LINK_REL_MALFORMED = {
         id: "link_rel_malformed",
         title: "Link rel value opens or closes on a space",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[RFC_8288_3_3],
+        strength: Strength::Grammar,
     }
 
     /// A relation type deriving from neither alternative: `Next`, `foo bar` —

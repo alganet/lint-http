@@ -1660,6 +1660,7 @@ severity = "error"
 
 [violations.content_security_policy_empty]
 # Content-Security-Policy is written with no policy in it
+# GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
 [violations.content_security_policy_frame_ancestors_conflicting]
@@ -2324,11 +2325,13 @@ severity = "error"
 
 [violations.link_rel_empty]
 # Link member writes a rel with no relation type in it
-severity = "warn"
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.link_rel_malformed]
 # Link rel value opens or closes on a space
-severity = "warn"
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.link_rel_missing]
 # Link member carries no rel parameter
@@ -2347,7 +2350,8 @@ severity = "error"
 
 [violations.link_type_malformed]
 # Link type attribute does not derive from type-name "/" subtype-name
-severity = "warn"
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.list_member_empty]
 # List holds an empty element
