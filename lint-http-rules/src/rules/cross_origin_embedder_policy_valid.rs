@@ -166,7 +166,7 @@ impl Rule for CrossOriginEmbedderPolicyValid {
             // to — and the algorithm reads it, so `require-corp;
             // report-to="coep"` is the header as deployed. An Item that does not
             // parse fails open: the document gets `unsafe-none`.
-            // cite(HTML § 7.1.4.1): "The token may also have attached parameters; of these, the "report-to" parameter can have the name of an appropriate endpoint."
+            // cite(HTML § 7.1.4.1): "The token may also have attached parameters; of these, the "report-to" parameter can have a string value that is the name of an appropriate endpoint."
             // cite(HTML § 7.1.4.1): "The processing model fails open (by defaulting to "unsafe-none") in the presence of a header that cannot be parsed as a token."
             if let Some(defect) = crate::helpers::structured_fields::parse_item(val) {
                 return Some(ctx.report_with(
