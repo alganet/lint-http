@@ -4,9 +4,7 @@
 
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
-use crate::violations::conditional::{
-    CONDITIONAL_DATE_IGNORED, CONDITIONAL_DATE_REDUNDANT, RFC_9110_13_1_3, RFC_9110_13_1_4,
-};
+use crate::violations::conditional::{CONDITIONAL_DATE_IGNORED, RFC_9110_13_1_3, RFC_9110_13_1_4};
 use crate::violations::etag::{
     entity_tag_defect, ETAG_CHARACTER_FORBIDDEN, ETAG_DELIMITER_MISSING,
     ETAG_WEAK_INDICATOR_INVALID, RFC_9110_8_8_3,
@@ -36,11 +34,12 @@ use crate::violations::ViolationDef;
 ///
 /// The rule keeps everything the *pairing* of these fields costs: an
 /// `If-Range` with no `Range`, a weak validator where only a strong one may
-/// stand, a date conditional beside an entity-tag one, and a second field line
-/// where the grammar admits one.
+/// stand, and a second field line where the grammar admits one. A date
+/// conditional beside an entity-tag one costs nothing: § 13.1.3 and § 13.1.4
+/// say the two are combined for older intermediaries, and RFC 9111 § 4.3.1 has
+/// a cache send both.
 static DECLARED: &[&ViolationDef] = &[
     &FIELD_LINE_DUPLICATED,
-    &CONDITIONAL_DATE_REDUNDANT,
     &CONDITIONAL_DATE_IGNORED,
     &IF_RANGE_FORBIDDEN,
     &IF_RANGE_VALIDATOR_WEAK_FORBIDDEN,
@@ -56,8 +55,6 @@ static DECLARED: &[&ViolationDef] = &[
 /// Validate mutual exclusivity and sanity of conditional request headers.
 ///
 /// Checks include:
-/// - `If-Modified-Since` must be ignored when `If-None-Match` is present (flagged here)
-/// - `If-Unmodified-Since` must be ignored when `If-Match` is present (flagged here)
 /// - `If-Range` MUST not appear without a corresponding `Range` header
 /// - `If-Range` MUST NOT contain a weak entity-tag (W/"...")
 /// - `If-Range`'s value is measured against the alternative it chose — an
@@ -99,7 +96,7 @@ impl RuleMeta for ConditionalHeadersConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Validate consistency and mutual exclusivity of conditional request headers. When an ETag-based conditional is present, this rule flags a redundant date-based conditional that the recipient is required to ignore (RFC 9110 §13.1.3, §13.1.4); it also ensures `If-Range` is only used with `Range` requests, disallows a weak entity-tag in `If-Range`, measures an `If-Range` value against the alternative it chose — `If-Range = entity-tag / HTTP-date`, and §13.1.5's own test is to examine the first three characters for a DQUOTE — flags `If-Modified-Since` on methods other than GET/HEAD, and flags a repeated `If-Modified-Since`/`If-Unmodified-Since` field, whose combined value is a list of dates the recipient must ignore.\n\n**An `If-Range` naming a tag the server handed this client is not measured against the alternation.** An entity tag is opaque and compared character by character (§8.8.3.2), so a client resuming a download with the `ETag` it was given sends those octets, and a malformed tag — one without its quotes reads as a date — is the server's defect, reported by `etag_syntax` on the response that carried it. The weak-tag prohibition still applies: that is a MUST NOT on the client choosing to send a weak tag here, whoever wrote it."
+        "Validate consistency and mutual exclusivity of conditional request headers. It ensures `If-Range` is only used with `Range` requests, disallows a weak entity-tag in `If-Range`, measures an `If-Range` value against the alternative it chose — `If-Range = entity-tag / HTTP-date`, and §13.1.5's own test is to examine the first three characters for a DQUOTE — flags `If-Modified-Since` on methods other than GET/HEAD, and flags a repeated `If-Modified-Since`/`If-Unmodified-Since` field, whose combined value is a list of dates the recipient must ignore.\n\n**A date conditional beside its entity-tag counterpart is not flagged.** A recipient ignores `If-Modified-Since` beside `If-None-Match`, and `If-Unmodified-Since` beside `If-Match`, but RFC 9110 §13.1.3 and §13.1.4 say the two \"are only combined for the sake of interoperating with older intermediaries\" that implement only the date, and RFC 9111 §4.3.1 has a cache validating a stored response send its `Last-Modified` beside its entity tags. Every browser revalidation carries both.\n\n**An `If-Range` naming a tag the server handed this client is not measured against the alternation.** An entity tag is opaque and compared character by character (§8.8.3.2), so a client resuming a download with the `ETag` it was given sends those octets, and a malformed tag — one without its quotes reads as a date — is the server's defect, reported by `etag_syntax` on the response that carried it. The weak-tag prohibition still applies: that is a MUST NOT on the client choosing to send a weak tag here, whoever wrote it."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -144,9 +141,11 @@ impl RuleMeta for ConditionalHeadersConsistent {
                 snippet: "POST /resource HTTP/1.1\nHost: example.com\nIf-Modified-Since: Wed, 21 Oct 2015 07:28:00 GMT   # If-Modified-Since is not meaningful for POST",
             },
             Example {
-                compliance: Compliance::NonCompliant,
-                label: None,
-                snippet: "GET /resource HTTP/1.1\nHost: example.com\nIf-None-Match: \"abc\"\nIf-Modified-Since: Wed, 21 Oct 2015 07:28:00 GMT   # If-Modified-Since MUST be ignored when If-None-Match present",
+                compliance: Compliance::Compliant,
+                label: Some(
+                    "A revalidation carrying both validators: the date is ignored beside If-None-Match, and is there for older intermediaries that implement only it",
+                ),
+                snippet: "GET /resource HTTP/1.1\nHost: example.com\nIf-None-Match: \"abc\"\nIf-Modified-Since: Wed, 21 Oct 2015 07:28:00 GMT",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -206,21 +205,20 @@ fn duplicated_date_line(
 
 /// What becomes of an `If-Modified-Since` a recipient is required to discard.
 ///
-/// **At most one, and that is the one place in this rule where a first answer
-/// is the whole answer.** §13.1.3 gives two reasons the same value is thrown
-/// away — an `If-None-Match` beside it, or a method that is neither GET nor
-/// HEAD — and both name one field line with one repair. Saying it twice under
-/// two ids is one defect a reader meets twice, which is what the entries
-/// beside each other are for.
+/// §13.1.3 gives two reasons the value is thrown away — an `If-None-Match`
+/// beside it, or a method that is neither GET nor HEAD — and only the second
+/// is a finding. The first is the interoperation the same section describes:
+/// the date is there for the older intermediaries that do not implement
+/// `If-None-Match`, and it was reported, ahead of the method, until it was
+/// read. A `POST` carrying both still loses its condition everywhere, since no
+/// recipient evaluates either field's date on it, so the method is asked
+/// whatever stands beside it.
 fn if_modified_since_fate(
     req: &crate::http_transaction::RequestInfo,
     ctx: &crate::rules::RuleContext<'_>,
 ) -> Option<Violation> {
     req.headers.get("if-modified-since")?;
-    // cite(RFC 9110 § 13.1.3): "A recipient MUST ignore If-Modified-Since if the request contains an If-None-Match header field"
-    if req.headers.get("if-none-match").is_some() {
-        return Some(ctx.report_with(&CONDITIONAL_DATE_REDUNDANT, "If-Modified-Since MUST be ignored when If-None-Match is present (RFC 9110 \u{a7}13.1.3); prefer entity-tag conditionals".into()));
-    }
+    // cite(RFC 9110 § 13.1.3): "the condition in If-None-Match is considered to be a more accurate replacement for the condition in If-Modified-Since, and the two are only combined for the sake of interoperating with older intermediaries that might not implement If-None-Match."
     // cite(RFC 9110 § 13.1.3): "A recipient MUST ignore the If-Modified-Since header field if the received field value is not a valid HTTP-date, the field value has more than one member, or if the request method is neither GET nor HEAD."
     // (The cited sentence bundles three ignore-conditions; this rule enforces the
     // method one and, above, the multiplicity one. The not-a-valid-HTTP-date clause
@@ -379,11 +377,9 @@ impl Rule for ConditionalHeadersConsistent {
             "if-unmodified-since",
             "If-Unmodified-Since",
         ));
-        // cite(RFC 9110 § 13.1.4): "A recipient MUST ignore If-Unmodified-Since if the request contains an If-Match header field"
-        if req.headers.get("if-unmodified-since").is_some() && req.headers.get("if-match").is_some()
-        {
-            out.push(ctx.report_with(&CONDITIONAL_DATE_REDUNDANT, "If-Unmodified-Since MUST be ignored when If-Match is present (RFC 9110 \u{a7}13.1.4); prefer entity-tag conditionals".into()));
-        }
+        // An `If-Unmodified-Since` beside `If-Match` is the same
+        // interoperation as the pair above, and is not reported.
+        // cite(RFC 9110 § 13.1.4): "the condition in If-Match is considered to be a more accurate replacement for the condition in If-Unmodified-Since, and the two are only combined for the sake of interoperating with older intermediaries that might not implement If-Match."
 
         if let Some(line) =
             crate::helpers::headers::field_lines_as_written(&req.headers, "if-range")
@@ -458,11 +454,12 @@ mod tests {
 
     /// **A defect in one conditional field does not silence a defect in
     /// another.** Each case carries two of this rule's readings at once, and
-    /// the second is the one a single-answer body never reached — three of
-    /// them `error` entries hidden behind an `info` or behind a sibling. The
-    /// first case is the shape a browser resuming a download sends: an
-    /// entity-tag conditional, the date conditional beside it, a `Range`, and
-    /// an `If-Range` whose validator may not be weak.
+    /// the second is the one a single-answer body never reached — `error`
+    /// entries once hidden behind an `info` or behind a sibling. The first
+    /// case is the shape a browser resuming a download sends: an entity-tag
+    /// conditional, the date conditional beside it (no finding: § 13.1.3's
+    /// interoperation), a `Range`, and an `If-Range` whose validator may not
+    /// be weak.
     #[rstest]
     #[case::weak_if_range_behind_the_date_pair(
         "GET",
@@ -472,20 +469,20 @@ mod tests {
             ("range", "bytes=0-9"),
             ("if-range", "W/\"a\""),
         ][..],
-        &["conditional_date_redundant", "if_range_validator_weak_forbidden"][..]
+        &["if_range_validator_weak_forbidden"][..]
     )]
     #[case::a_weak_validator_survives_adding_the_range(
         "GET",
         &[("if-range", "W/\"a\"")][..],
         &["if_range_forbidden", "if_range_validator_weak_forbidden"][..]
     )]
-    #[case::two_lines_and_the_pairing_are_two_repairs(
+    #[case::two_lines_beside_the_pairing_are_the_lines_alone(
         "GET",
         &[
             ("if-none-match", "\"a\""),
             ("if-modified-since", "Wed, 21 Oct 2015 07:28:00 GMT"),
         ][..],
-        &["field_line_duplicated", "conditional_date_redundant"][..]
+        &["field_line_duplicated"][..]
     )]
     #[case::each_date_field_answers_for_its_own_lines(
         "PUT",
@@ -535,11 +532,13 @@ mod tests {
         );
     }
 
-    /// The one place a first answer is still the whole answer: § 13.1.3 gives
-    /// two reasons the same `If-Modified-Since` is discarded, and a `POST`
-    /// carrying an `If-None-Match` beside it owes one repair, not two.
+    /// § 13.1.3 gives two reasons the same `If-Modified-Since` is discarded,
+    /// and only the method is a finding. A `POST` carrying an `If-None-Match`
+    /// beside it was answered by the pairing, which is the interoperation the
+    /// section describes; no recipient evaluates either date on a `POST`, so
+    /// the method answers.
     #[test]
-    fn two_reasons_to_discard_one_date_conditional_are_one_finding() {
+    fn a_post_beside_if_none_match_still_loses_its_condition() {
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.request.method = "POST".into();
         tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[
@@ -554,7 +553,7 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
         let ids: Vec<&str> = found.iter().map(|v| v.violation.as_str()).collect();
-        assert_eq!(ids, ["conditional_date_redundant"]);
+        assert_eq!(ids, ["conditional_date_ignored"]);
     }
 
     /// Two field lines, each on its own a perfectly valid HTTP-date — so the
@@ -591,45 +590,46 @@ mod tests {
         assert!(v.message.contains("list of dates"));
     }
 
-    /// One MUST-ignore predicate, two entries, split on what the request still
-    /// carries afterwards. Beside its entity-tag counterpart the date field did
-    /// nothing and the stronger validator decides — `_redundant`, `info`. On a
-    /// method the field is not defined over there is no validator behind it,
-    /// and a request the sender believed was conditional is answered as an
-    /// unconditional one.
+    /// One MUST-ignore predicate, and only one of its two discards is a
+    /// finding. Beside its entity-tag counterpart the date field is there for
+    /// the older intermediaries that implement only the date — § 13.1.3 and
+    /// § 13.1.4 say so, and RFC 9111 § 4.3.1 has a cache send both — so the
+    /// pair draws nothing. On a method the field is not defined over there is
+    /// no validator behind it, and a request the sender believed was
+    /// conditional is answered as an unconditional one.
     #[rstest]
     #[case::beside_if_none_match(
         "GET",
         &[("if-none-match", "\"a\""), ("if-modified-since", "Wed, 21 Oct 2015 07:28:00 GMT")][..],
-        "conditional_date_redundant"
+        &[][..]
     )]
     #[case::beside_if_match(
         "PUT",
         &[("if-match", "\"a\""), ("if-unmodified-since", "Wed, 21 Oct 2015 07:28:00 GMT")][..],
-        "conditional_date_redundant"
+        &[][..]
     )]
     #[case::wrong_method(
         "PUT",
         &[("if-modified-since", "Wed, 21 Oct 2015 07:28:00 GMT")][..],
-        "conditional_date_ignored"
+        &["conditional_date_ignored"][..]
     )]
-    fn a_discarded_date_conditional_is_two_entries(
+    fn only_the_discard_that_loses_the_condition_is_a_finding(
         #[case] method: &str,
         #[case] headers: &[(&str, &str)],
-        #[case] expected: &str,
+        #[case] expected: &[&str],
     ) {
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.request.method = method.into();
         tx.request.headers = crate::test_helpers::make_headers_from_pairs(headers);
         let rule = ConditionalHeadersConsistent;
-        let found = crate::test_helpers::run_rule(
+        let found = crate::test_helpers::run_rule_all(
             &rule,
             &tx,
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        )
-        .expect("a finding");
-        assert_eq!(found.violation, expected, "{method} {headers:?}");
+        );
+        let ids: Vec<&str> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, expected, "{method} {headers:?}");
     }
 
     /// The three findings this field makes on its own, each pinned to the id
@@ -701,50 +701,6 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
         assert!(v.is_none(), "unexpected violation: {:?}", v);
-    }
-
-    #[rstest]
-    fn if_modified_since_ignored_when_if_none_match() {
-        let mut tx = crate::test_helpers::make_test_transaction();
-        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[
-            ("if-none-match", "\"a\""),
-            ("if-modified-since", "Wed, 21 Oct 2015 07:28:00 GMT"),
-        ]);
-
-        let rule = ConditionalHeadersConsistent;
-        let v = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        assert!(v.is_some());
-        assert!(v
-            .unwrap()
-            .message
-            .contains("If-Modified-Since MUST be ignored"));
-    }
-
-    #[rstest]
-    fn if_unmodified_since_ignored_when_if_match() {
-        let mut tx = crate::test_helpers::make_test_transaction();
-        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[
-            ("if-match", "\"a\""),
-            ("if-unmodified-since", "Wed, 21 Oct 2015 07:28:00 GMT"),
-        ]);
-
-        let rule = ConditionalHeadersConsistent;
-        let v = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        assert!(v.is_some());
-        assert!(v
-            .unwrap()
-            .message
-            .contains("If-Unmodified-Since MUST be ignored"));
     }
 
     /// The field is read two ways and both say what they read. The date branch

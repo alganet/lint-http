@@ -1431,12 +1431,13 @@ mod tests {
     /// # It is deliberately one-directional
     ///
     /// Nothing here objects to an entry that quotes a `MUST` and states
-    /// [`Strength::Unstated`]. That is not an oversight, it is the point: 16
+    /// [`Strength::Unstated`]. That is not an oversight, it is the point:
     /// entries quote a `MUST` addressed to the *recipient* —
-    /// `conditional_date_redundant` quotes "a recipient MUST ignore
-    /// If-Modified-Since if the request contains an If-None-Match header
-    /// field", and the client that sent both broke nothing — and they are
-    /// `info` correctly. A converse gate would fail on every one of them, and
+    /// `conditional_date_ignored` quotes "A recipient MUST ignore the
+    /// If-Modified-Since header field if [...] the request method is neither
+    /// GET nor HEAD", and the client that sent one on a `POST` broke nothing —
+    /// and their level is argued on the entry rather than read off the
+    /// keyword. A converse gate would fail on every one of them, and
     /// the pressure would be to relabel them rather than to keep them right.
     ///
     /// So this test can say "you claimed a keyword that is not there" and can
@@ -1585,7 +1586,6 @@ mod tests {
         "cache_control_storage_conflicting",
         "cache_response_conflicting",
         "conditional_date_ignored",
-        "conditional_date_redundant",
         "content_range_missing",
         "content_range_numeral_invalid",
         "content_security_policy_host_source_ambiguous",
