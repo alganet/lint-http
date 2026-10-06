@@ -256,15 +256,19 @@ mod tests {
         assert_eq!(finding.violation, expected, "{value:?}");
     }
 
-    /// The level is the entry's argument and this is where it is held: an
-    /// unreadable `Expires` is not the `error` an unreadable `Date` is, because
-    /// § 5.3 gives a cache an answer for it.
-    #[test]
-    fn an_expires_a_cache_can_still_act_on_is_not_an_error() {
-        let finding = expires("-1").expect("a finding");
-        assert_eq!(finding.severity, crate::lint::Severity::Warn);
-        let obsolete = expires("Sunday, 06-Nov-94 08:49:37 GMT").expect("a finding");
-        assert_eq!(obsolete.severity, crate::lint::Severity::Error);
+    /// One sentence ranks every way of failing the production: § 5.6.7's MUST
+    /// that a sender generate IMF-fixdate. § 5.3 giving a cache an answer for
+    /// the unreadable value is what the message says, not what ranks it, so a
+    /// value that loses its lifetime is not ranked below an obsolete spelling
+    /// that keeps it.
+    #[rstest]
+    #[case("-1")]
+    #[case("0")]
+    #[case("Sun, 30 Aug 2026 00:27:20 UTC")]
+    #[case("Sunday, 30-Aug-26 00:27:20 GMT")]
+    fn every_value_a_sender_may_not_generate_is_an_error(#[case] value: &str) {
+        let finding = expires(value).expect("a finding");
+        assert_eq!(finding.severity, crate::lint::Severity::Error, "{value:?}");
     }
 
     /// The value is in the message, and it has to be: one entry covers a server

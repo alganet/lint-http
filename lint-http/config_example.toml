@@ -2052,7 +2052,8 @@ severity = "warn"
 
 [violations.expires_malformed]
 # Expires derives from no HTTP-date, so a cache reads it as already expired
-severity = "warn"
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.ext_value_charset_forbidden]
 # An extended parameter value names a character encoding reserved for future use

@@ -19,17 +19,22 @@
 //! fn, never widen the reader, and where the reader is a `bool` there is
 //! nothing to sort.
 //!
-//! **The obsolete format defaults below the other two, and the ranking is about
-//! the recipient rather than about the requirement.** All three sentences are
-//! MUSTs and the sender broke one of them either way; what differs is what a
-//! conformant recipient does. `Sunday, 06-Nov-94 08:49:37 GMT` names an instant
-//! every recipient is *required* to read, so the field works and the spelling
-//! is retired. `not-a-date` names no instant at all, and a padded IMF-fixdate
-//! derives from a production that prints no whitespace — both are values a
-//! strict recipient refuses. So: **a value the specification obliges the other
-//! party to accept sits below one it does not** — the ranking rule of thumb
-//! this catalogue uses, read through the recipient rather than through the
-//! sentence.
+//! **Every entry here defaults to `error`, and the sender's sentence is why.**
+//! All three sentences are MUSTs, and the sender broke one of them either way.
+//! What differs is what a conformant recipient does. `Sunday, 06-Nov-94
+//! 08:49:37 GMT` names an instant every recipient is *required* to read, so
+//! the field works and the spelling is retired. `not-a-date` names no instant
+//! at all, and a padded IMF-fixdate derives from a production that prints no
+//! whitespace. A strict recipient refuses both. That difference is what each
+//! message tells a reader, and not what ranks it.
+//!
+//! **This paragraph used to rank the obsolete format below the other two**, on
+//! the rule that *a value the specification obliges the other party to accept
+//! sits below one it does not*. That argument survives where nothing binds the
+//! sender. It does not reach § 5.6.7, which binds one, and
+//! [`HTTP_DATE_OBSOLETE`] says so on its own entry. `Expires` held the same
+//! argument longest, because RFC 9111 § 5.3 obliges a cache to read its
+//! unreadable values as already expired, and the same sentence ranks it.
 
 use crate::http_date::HttpDateDefect;
 use crate::lint::Severity;
