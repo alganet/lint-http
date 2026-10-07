@@ -1784,7 +1784,7 @@ sources:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
       line: 178
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 742
+      line: 743
   - label: cookie_same_site_enforced
     section: § 4.1.2.7
     snippet: If the "SameSite" attribute's value is "Strict", the cookie will only be sent along with "same-site" requests.
@@ -1792,7 +1792,7 @@ sources:
     - file: lint-http-rules/src/rules/cookie_same_site_enforced.rs
       line: 212
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1041
+      line: 1042
   - label: cookie_same_site_enforced (2)
     section: § 4.1.2.7
     snippet: If the "SameSite" attribute's value is something other than these three known keywords, the attribute's value will be subject to a default enforcement mode that is equivalent to "Lax".
@@ -3443,19 +3443,19 @@ sources:
     snippet: The equal sign separates the name from the definition of the rule.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1354
+      line: 1370
   - label: mod (2)
     section: § 3.3
     snippet: 'ABNF permits this incremental definition through the construct:'
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1355
+      line: 1371
   - label: mod (3)
     section: § 3.6
     snippet: The operator "*" preceding an element indicates repetition.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1385
+      line: 1401
   - label: problem_details_structure_valid
     section: § B.1
     snippet: ALPHA          =  %x41-5A / %x61-7A   ; A-Z / a-z
@@ -3969,7 +3969,7 @@ sources:
     - file: lint-http-rules/src/violations/cookie.rs
       line: 512
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 788
+      line: 789
   - label: cookie (4)
     section: § 4.1.2.3
     snippet: Note that a leading %x2E ("."), if present, is ignored even though that character is not permitted
@@ -3981,7 +3981,7 @@ sources:
     snippet: The user agent MUST use an algorithm equivalent to
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 851
+      line: 852
   - label: cookie (6)
     section: § 5.1.3
     snippet: The string is a host name (i.e., not an IP address).
@@ -4007,13 +4007,13 @@ sources:
     snippet: 'A user agent MUST use an algorithm equivalent to the following algorithm to parse a "set-cookie-string":'
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 790
+      line: 791
   - label: cookie (10)
     section: § 5.2
     snippet: Discard the first character of the unparsed-attributes (which will be a %x3B (";") character).
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 791
+      line: 792
   - label: cookie (11)
     section: § 5.2
     snippet: If the name string is empty, ignore the set-cookie-string entirely.
@@ -4025,7 +4025,7 @@ sources:
     snippet: Remove any leading or trailing WSP characters from the attribute-name string and the attribute-value string.
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 792
+      line: 793
   - label: cookie (13)
     section: § 5.2
     snippet: The (possibly empty) name string consists of the characters up to, but not including, the first %x3D ("=") character
@@ -4043,9 +4043,9 @@ sources:
     snippet: If the attribute-value failed to parse as a cookie date, ignore the cookie-av.
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 891
+      line: 892
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 913
+      line: 914
   - label: cookie (16)
     section: § 5.2.3
     snippet: Let cookie-domain be the attribute-value without the leading %x2E (".") character.
@@ -4059,7 +4059,7 @@ sources:
     snippet: The request-uri's path path-matches the cookie's path.
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 982
+      line: 983
   - label: cookie_attribute_consistent
     section: § 1
     snippet: Change the status of [RFC2109] to Historic (it has already been obsoleted by [RFC2965]).
@@ -4091,13 +4091,13 @@ sources:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
       line: 493
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 756
+      line: 757
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 849
+      line: 850
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 889
+      line: 890
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 911
+      line: 912
   - label: cookie_attribute_consistent (4)
     section: § 4.1.1
     snippet: extension-av      = <any CHAR except CTLs or ";">
@@ -4189,7 +4189,7 @@ sources:
     - file: lint-http-rules/src/rules/cookie_lifecycle.rs
       line: 346
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 981
+      line: 982
   - label: cookie_lifecycle (4)
     section: § 5.4
     snippet: Cookies with longer paths are listed before cookies with shorter paths.
@@ -4241,15 +4241,15 @@ sources:
     - file: lint-http-rules/src/violations/cookie.rs
       line: 656
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 757
+      line: 758
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 789
+      line: 790
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 850
+      line: 851
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 890
+      line: 891
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 912
+      line: 913
   - label: lint-http-rules/src/helpers/cookie.rs (2)
     section: § 4.1.1
     snippet: cookie-av         = expires-av / max-age-av / domain-av / path-av / secure-av / httponly-av / extension-av
@@ -4295,7 +4295,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 967
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 852
+      line: 853
   - label: lint-http-rules/src/helpers/cookie.rs (6)
     section: § 5.1.1
     snippet: If the year-value is greater than or equal to 70 and less than or
@@ -4469,7 +4469,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 268
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 944
+      line: 945
   - label: lint-http-rules/src/helpers/cookie.rs (27)
     section: § 5.4
     snippet: Output the cookie's name, the %x3D ("=") character, and the cookie's value.
@@ -6864,19 +6864,19 @@ sources:
     snippet: The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all capitals, as shown here.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1322
+      line: 1338
   - label: mod (2)
     section: § 2
     snippet: The words have the meanings specified herein only when they are in all capitals.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1299
+      line: 1315
   - label: mod (3)
     section: § 2
     snippet: When these words are not capitalized, they have their normal English meanings and are not affected by this document.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1300
+      line: 1316
 - label: RFC 8187
   url: https://www.rfc-editor.org/rfc/rfc8187.html
   fragments:
@@ -9747,7 +9747,7 @@ sources:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 474
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1342
+      line: 1358
     - file: lint-http-rules/src/violations/request_target.rs
       line: 319
     - file: lint-http-rules/src/violations/request_target.rs
@@ -13287,7 +13287,7 @@ sources:
     snippet: Intermediaries MUST parse a received Connection header field before a message is forwarded and, for each connection-option in this field, remove any header or trailer field(s) from the message with the same name as the connection-option, and then remove the Connection header field itself
     cited_by:
     - file: lint-http-rules/src/violations/trailer.rs
-      line: 121
+      line: 124
   - label: trailer_fields_valid
     section: § 6.5.1
     snippet: A trailer section is only possible when supported by the version of HTTP in use and enabled by an explicit framing mechanism.
@@ -13303,9 +13303,9 @@ sources:
     - file: lint-http-rules/src/rules/trailer_header_valid.rs
       line: 123
     - file: lint-http-rules/src/violations/trailer.rs
-      line: 153
+      line: 156
     - file: lint-http-rules/src/violations/trailer.rs
-      line: 190
+      line: 193
   - label: trailer_fields_valid (3)
     section: § 7.6.1
     snippet: When a field aside from Connection is used to supply control information for or about the current connection, the sender MUST list the corresponding field name within the Connection header field.

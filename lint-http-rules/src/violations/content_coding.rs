@@ -95,7 +95,7 @@ defects! {
     /// reportable: a coding is listed a second time only *for some bizarre
     /// reason*.
     ///
-    /// `info`, with the catalogue's other `_redundant` entry, and for the same
+    /// `info`, the `_redundant` ending's starting point, and for its usual
     /// reason: the message is decodable and the work was avoidable. In practice
     /// it is two layers of a deployment each adding the field rather than a
     /// sender meaning it.

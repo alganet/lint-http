@@ -737,7 +737,8 @@ defects! {
     /// `SameSite=None` is the condition that makes its absence fatal. An id
     /// spelled for the pairing would have to be read backwards to act on.
     ///
-    /// `error`, with the entry above: the cookie is discarded, not weakened.
+    /// `error`, with [`COOKIE_PAIR_MISSING`]: the cookie is discarded, not
+    /// weakened.
     ///
     // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the cookie's "same-site-flag" is "None", abort this algorithm and ignore the cookie entirely unless the cookie's secure-only-flag is true."
     COOKIE_SECURE_MISSING = {
