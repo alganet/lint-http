@@ -8,26 +8,24 @@ use crate::helpers::token::find_invalid_token_char;
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::cookie::{
-    COOKIE_PAIR_EQUALS_MISSING, COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_4_1_1, RFC_6265_4_2_1,
+    COOKIE_NAME_CHARACTER_FORBIDDEN, COOKIE_NAME_EMPTY, COOKIE_PAIR_EQUALS_MISSING,
+    COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_4_1_1, RFC_6265_4_2_1,
 };
-use crate::violations::token::{
-    token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN, TOKEN_EMPTY,
-    TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
-};
+use crate::violations::token::RFC_9110_5_6_2;
 use crate::violations::ViolationDef;
 
 pub struct CookiePairValid;
 
-/// `cookie-name` is not this rule's own defect: `cookie-name = token` imports
-/// the production `Set-Cookie`'s own reader already reports under, and a name
-/// that fails it is the same defect under the same id whichever field carried
-/// it. What is left is `cookie-pair` and `cookie-value`, which the request
-/// side had no reader for at all.
+/// Every id here is `Set-Cookie`'s reader's too: `cookie-pair` is one
+/// production both fields import from § 4.1.1, and a pair that fails it is the
+/// same defect under the same id whichever field carried it. The name is a
+/// `token` by import and still reports under the cookie subject's own ids,
+/// because the entry is shared with `Set-Cookie`, whose document writes its
+/// grammar as a SHOULD NOT; `token`'s ids state RFC 9110 § 2.2's MUST NOT.
 static DECLARED: &[&ViolationDef] = &[
     &COOKIE_PAIR_EQUALS_MISSING,
-    &TOKEN_EMPTY,
-    &TOKEN_CHARACTER_FORBIDDEN,
-    &TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
+    &COOKIE_NAME_EMPTY,
+    &COOKIE_NAME_CHARACTER_FORBIDDEN,
     &COOKIE_VALUE_CHARACTER_FORBIDDEN,
 ];
 
@@ -110,6 +108,11 @@ impl RuleMeta for CookiePairValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(cookie-name is not a token)"),
                 snippet: "GET / HTTP/1.1\nCookie: S ID=31d4d96e407aad42",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(an empty cookie-name)"),
+                snippet: "GET / HTTP/1.1\nCookie: =31d4d96e407aad42",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -208,14 +211,17 @@ impl CookiePairValid {
         // production's other reader already uses.
         if name.is_empty() {
             return Some(ctx.report_with(
-                &TOKEN_EMPTY,
+                &COOKIE_NAME_EMPTY,
                 format!("Cookie pair '{segment}' has an empty cookie-name"),
             ));
         }
         if let Some(c) = find_invalid_token_char(name) {
             return Some(ctx.report_with(
-                token_character(c),
-                format!("Cookie cookie-name '{name}' contains invalid character: '{c}'"),
+                &COOKIE_NAME_CHARACTER_FORBIDDEN,
+                format!(
+                    "Cookie cookie-name '{name}' holds {}, which is not a `tchar`, so it derives from no `token`",
+                    crate::helpers::shown::describe_char(c)
+                ),
             ));
         }
 
@@ -449,8 +455,9 @@ mod tests {
     #[rstest]
     #[case("SID", "cookie_pair_equals_missing")]
     #[case("a=1;SID;b=2", "cookie_pair_equals_missing")]
-    #[case("=novalue", "token_empty")]
-    #[case("S ID=31d4d96e407aad42", "token_whitespace_or_control_forbidden")]
+    #[case("=novalue", "cookie_name_empty")]
+    #[case("S ID=31d4d96e407aad42", "cookie_name_character_forbidden")]
+    #[case("S@ID=31d4d96e407aad42", "cookie_name_character_forbidden")]
     #[case("SID=31d4,d96e", "cookie_value_character_forbidden")]
     #[case("SID=31d4;d96e", "cookie_pair_equals_missing")]
     #[case("SID=31d4\\d96e", "cookie_value_character_forbidden")]

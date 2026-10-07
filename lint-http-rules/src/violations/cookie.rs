@@ -551,6 +551,65 @@ defects! {
         strength: Strength::Unstated,
     }
 
+    /// A `cookie-pair` whose name has no characters before its `=`: `=v` in
+    /// either field, or `Set-Cookie: =v; Path=/`.
+    ///
+    /// `cookie-name = token` is § 4.1.1's import, so the value is the one
+    /// `token_empty` describes, and this entry exists because the document
+    /// weakened the import: § 4.1.1 writes its grammar as a SHOULD NOT, and
+    /// an entry reported for a `Set-Cookie` that states § 2.2's MUST NOT is the
+    /// claim `no_cookie_entry_claims_the_grammar_rfc_6265_weakened` refuses.
+    ///
+    /// **`error`, by `cookie_pair_equals_missing`'s two sentences.** In
+    /// `Set-Cookie`, § 5.2 has a user agent ignore a line whose name string is
+    /// empty, so what is lost is the cookie, which is the level
+    /// `cookie_pair_missing` departs to. In `Cookie`, § 4.2.1 states no keyword
+    /// and RFC 9110 § 2.2's MUST NOT is the argument. Both land at `error`, and
+    /// no one strength governs both sites, so the entry states none.
+    ///
+    // cite(RFC 6265 § 4.1.1): "cookie-pair       = cookie-name "=" cookie-value cookie-name       = token"
+    // cite(RFC 6265 § 4.1.1): "Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:"
+    // cite(RFC 6265 § 5.2): "If the name string is empty, ignore the set-cookie-string entirely."
+    COOKIE_NAME_EMPTY = {
+        id: "cookie_name_empty",
+        title: "A cookie-pair is written with an empty cookie-name",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_6265_4_1_1],
+        strength: Strength::Unstated,
+    }
+
+    /// A `cookie-name` octet outside `tchar`: a delimiter like `@` or `:`,
+    /// whitespace, a control character, or anything above %x7E. A `;` ends
+    /// the pair and an `=` ends the name before either reader reaches this
+    /// check, so neither is reported here.
+    ///
+    /// **One entry, where `token` has two.** The shared pair splits an octet
+    /// nobody typed from one a sender chose and ranks both from § 2.2's
+    /// MUST NOT. Here § 4.1.1's SHOULD NOT is the sentence over a
+    /// `Set-Cookie`, and it says the same thing about both octets, so the
+    /// name is read the way `cookie_value_character_forbidden` reads the
+    /// value: one entry for every octet the production refuses.
+    ///
+    /// **`warn`, the weaker of the two sentences over its two sites,** as for
+    /// the value. § 5.2 takes the name string whatever its octets, so a user
+    /// agent stores the cookie the server wrote and what is at stake is the
+    /// compatibility the keyword names. In a `Cookie` the client built
+    /// itself, RFC 9110 § 2.2's MUST NOT is the argument. One id answers for
+    /// both, so the weaker level stands.
+    ///
+    // cite(RFC 6265 § 4.1.1): "cookie-pair       = cookie-name "=" cookie-value cookie-name       = token"
+    // cite(RFC 6265 § 4.1.1): "Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:"
+    // cite(RFC 6265 § 5.2): "The (possibly empty) name string consists of the characters up to, but not including, the first %x3D ("=") character"
+    COOKIE_NAME_CHARACTER_FORBIDDEN = {
+        id: "cookie_name_character_forbidden",
+        title: "Cookie name holds a character outside tchar",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_6265_4_1_1],
+        strength: Strength::Unstated,
+    }
+
     /// A `cookie-value` octet outside `cookie-octet`: a comma, a backslash, a
     /// bare double-quote, whitespace, a control character, or anything above
     /// %x7E. A semicolon is `cookie-pair`'s own delimiter and is read as one

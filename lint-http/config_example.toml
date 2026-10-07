@@ -1766,10 +1766,18 @@ severity = "warn"
 # SHOULD obliges the sender, so this defaults to warn.
 severity = "warn"
 
+[violations.cookie_name_character_forbidden]
+# Cookie name holds a character outside tchar
+severity = "warn"
+
 [violations.cookie_name_duplicated]
 # One response sets the same cookie-name on more than one Set-Cookie line
 # SHOULD obliges the sender, so this defaults to warn.
 severity = "warn"
+
+[violations.cookie_name_empty]
+# A cookie-pair is written with an empty cookie-name
+severity = "error"
 
 [violations.cookie_pair_equals_missing]
 # A cookie-pair is written without its '='

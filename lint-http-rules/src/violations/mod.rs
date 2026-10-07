@@ -1706,6 +1706,8 @@ mod tests {
         "content_range_numeral_invalid",
         "content_security_policy_frame_ancestors_conflicting",
         "content_security_policy_host_source_ambiguous",
+        "cookie_name_character_forbidden",
+        "cookie_name_empty",
         "cookie_pair_equals_missing",
         "cookie_path_percent_encoding_invalid",
         "cookie_scope_ignored",

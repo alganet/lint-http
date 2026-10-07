@@ -10,42 +10,40 @@ use crate::violations::cookie::{
     COOKIE_ATTRIBUTE_DUPLICATED, COOKIE_ATTRIBUTE_OBSOLETE,
     COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING, COOKIE_DOMAIN_MISSING, COOKIE_DOMAIN_MISSING_WORDING,
     COOKIE_EXPIRES_MALFORMED, COOKIE_EXPIRES_MISSING, COOKIE_FLAG_VALUE_FORBIDDEN,
-    COOKIE_MAX_AGE_MALFORMED, COOKIE_MAX_AGE_MISSING, COOKIE_NAME_DUPLICATED,
-    COOKIE_PAIR_EQUALS_MISSING, COOKIE_PAIR_MISSING, COOKIE_PATH_EMPTY,
-    COOKIE_PATH_LEADING_SLASH_MISSING, COOKIE_PATH_MISSING, COOKIE_PATH_MISSING_WORDING,
-    COOKIE_SAME_SITE_INVALID, COOKIE_SAME_SITE_MISSING, COOKIE_SECURE_MISSING,
-    COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1, RFC_6265_4_1_1, RFC_6265_5_1_1, RFC_6265_5_2,
-    RFC_6265_5_2_2, RFC_6265_5_2_3, RFC_6265_5_2_4,
+    COOKIE_MAX_AGE_MALFORMED, COOKIE_MAX_AGE_MISSING, COOKIE_NAME_CHARACTER_FORBIDDEN,
+    COOKIE_NAME_DUPLICATED, COOKIE_NAME_EMPTY, COOKIE_PAIR_EQUALS_MISSING, COOKIE_PAIR_MISSING,
+    COOKIE_PATH_EMPTY, COOKIE_PATH_LEADING_SLASH_MISSING, COOKIE_PATH_MISSING,
+    COOKIE_PATH_MISSING_WORDING, COOKIE_SAME_SITE_INVALID, COOKIE_SAME_SITE_MISSING,
+    COOKIE_SECURE_MISSING, COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1, RFC_6265_4_1_1,
+    RFC_6265_5_1_1, RFC_6265_5_2, RFC_6265_5_2_2, RFC_6265_5_2_3, RFC_6265_5_2_4,
 };
 use crate::violations::domain::{DOMAIN_NAME_WHITESPACE_OR_CONTROL_FORBIDDEN, RFC_1035_2_3_1};
 use crate::violations::http_date::{
     HTTP_DATE_DAY_NAME_CONFLICTING, HTTP_DATE_EMPTY, HTTP_DATE_MALFORMED, RFC_5322_3_3,
     RFC_9110_5_6_7,
 };
-use crate::violations::token::{
-    token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN, TOKEN_EMPTY,
-    TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
-};
+use crate::violations::token::RFC_9110_5_6_2;
 use crate::violations::ViolationDef;
 
 pub struct CookieAttributeConsistent;
 
 /// What this rule reports that another reading already named.
 ///
-/// Five imports, each for a different reason. `sane-cookie-date` is RFC
+/// Four imports, each for a different reason. `sane-cookie-date` is RFC
 /// 6265's name for the timestamp RFC 9110 § 5.6.7 writes, so the four ways an
 /// `Expires` fails to be one a sender may generate are the four a `Date`, a
 /// `Last-Modified` or a `Sunset` fails them in, drawn from the same subject.
 /// What stays this field's own is the fifth answer — the value § 4.1.1 refuses
 /// and § 5.1.1 reads anyway, which no other dated field has a recipient
-/// algorithm for. `cookie-name = token` imports the HTTP production by name,
-/// so a name that is empty or holds a delimiter answers to `token` — the
-/// alphabets are not merely similar, they are the same set. `cookie-pair`'s
-/// own two failures — no `=` at all, and a `cookie-value` octet outside
+/// algorithm for. `cookie-pair`'s own failures — no `=` at all, an empty
+/// `cookie-name`, a name outside `tchar`, and a `cookie-value` octet outside
 /// `cookie-octet` — are `cookie_pair_valid`'s ids too, reused rather than
-/// redeclared for the same reason `cookie-name`'s are: the production is one
-/// grammar shared by both directions the cookie travels, and an operator
-/// tunes either shape once. And `Path` and `Domain` were read out by
+/// redeclared: the production is one grammar shared by both directions the
+/// cookie travels, and an operator tunes either shape once. The name is a
+/// `token` by import, but it does not report `token`'s ids: those state the
+/// MUST NOT RFC 9110 § 2.2 gives a production whose document says nothing
+/// else, and § 4.1.1 says something else — a SHOULD NOT over its whole
+/// grammar. And `Path` and `Domain` were read out by
 /// `cookie_path_valid` and `cookie_domain_valid` first: this rule asks a
 /// coarser question of the same two attributes, so it reports what they
 /// report rather than a second name for it.
@@ -75,9 +73,8 @@ static DECLARED: &[&ViolationDef] = &[
     &COOKIE_MAX_AGE_MALFORMED,
     &COOKIE_EXPIRES_MISSING,
     &COOKIE_EXPIRES_MALFORMED,
-    &TOKEN_EMPTY,
-    &TOKEN_CHARACTER_FORBIDDEN,
-    &TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
+    &COOKIE_NAME_EMPTY,
+    &COOKIE_NAME_CHARACTER_FORBIDDEN,
     &COOKIE_PATH_MISSING,
     &COOKIE_PATH_EMPTY,
     &COOKIE_PATH_LEADING_SLASH_MISSING,
@@ -333,17 +330,21 @@ impl CookieAttributeConsistent {
 
         // The name is a `token` by import rather than by resemblance -- § 4.1.1
         // writes `cookie-name = token` and takes the production from the HTTP
-        // document -- so both of its defects are that production's.
+        // document -- but the import is held to § 4.1.1's own keyword, so its
+        // two defects are this subject's entries and not `token`'s.
         let name = crate::helpers::headers::trim_ows(name);
         if name.is_empty() {
-            return Some(ctx.report_with(&TOKEN_EMPTY, about("Set-Cookie cookie name is empty")));
+            return Some(ctx.report_with(
+                &COOKIE_NAME_EMPTY,
+                about("Set-Cookie cookie-name is empty, and a user agent ignores the whole line"),
+            ));
         }
         if let Some(c) = crate::helpers::token::find_invalid_token_char(name) {
             return Some(ctx.report_with(
-                token_character(c),
+                &COOKIE_NAME_CHARACTER_FORBIDDEN,
                 about(&format!(
-                    "Set-Cookie cookie-name contains invalid character: '{}'",
-                    c
+                    "Set-Cookie cookie-name holds {}, which is not a `tchar`, so it derives from no `token`",
+                    crate::helpers::shown::describe_char(c)
                 )),
             ));
         }
@@ -1122,7 +1123,10 @@ mod tests {
                 .iter()
                 .map(|v| v.violation.as_str())
                 .collect::<Vec<_>>(),
-            vec!["token_character_forbidden", "cookie_max_age_malformed"],
+            vec![
+                "cookie_name_character_forbidden",
+                "cookie_max_age_malformed"
+            ],
             "{found:?}"
         );
     }
@@ -1142,8 +1146,8 @@ mod tests {
     #[rstest]
     #[case("", "cookie_pair_missing")]
     #[case("justaname", "cookie_pair_equals_missing")]
-    #[case("=v", "token_empty")]
-    #[case("a b=v", "token_whitespace_or_control_forbidden")]
+    #[case("=v", "cookie_name_empty")]
+    #[case("a b=v", "cookie_name_character_forbidden")]
     #[case(r#"a={"k":"1","j":"2"}"#, "cookie_value_character_forbidden")]
     fn a_pair_that_does_not_derive_leaves_its_attributes_readable(
         #[case] pair: &str,
@@ -1451,18 +1455,20 @@ mod tests {
         let v = v.expect("a finding");
         assert_eq!(
             v.message,
-            "Set-Cookie cookie-name contains invalid character: '\u{ff}' (cookie '\u{ff}')"
+            "Set-Cookie cookie-name holds 0xFF, which is not a `tchar`, so it derives from no `token` (cookie '\u{ff}')"
         );
         Ok(())
     }
 
+    /// § 4.1.1 writes `cookie-name = token` and its grammar as a SHOULD NOT,
+    /// so the name reports under the cookie subject's entry, at its level, and
+    /// not under `token`'s, which states RFC 9110 § 2.2's MUST NOT.
     #[test]
     fn invalid_cookie_name_token_reports_char() {
-        // Name containing invalid token character '@' should be reported
-        let v = check_set_cookie("N@ME=1; Secure");
-        assert!(v.is_some());
-        let msg = v.unwrap().message;
-        assert!(msg.contains("invalid character") && msg.contains("@"));
+        let v = check_set_cookie("N@ME=1; Secure").expect("a finding");
+        assert_eq!(v.violation, "cookie_name_character_forbidden");
+        assert_eq!(v.severity, crate::lint::Severity::Warn);
+        assert!(v.message.contains("holds '@'"), "{}", v.message);
     }
 
     /// `cookie_pair_valid` declares this id on the request side; this is the
@@ -1792,7 +1798,7 @@ mod tests {
     #[rstest]
     #[case::value_tail(b"a=1\xa0", "cookie_value_character_forbidden")]
     #[case::value_tail_x85(b"a=1\x85", "cookie_value_character_forbidden")]
-    #[case::name_lead(b"\xa0a=1", "token_character_forbidden")]
+    #[case::name_lead(b"\xa0a=1", "cookie_name_character_forbidden")]
     fn an_obs_text_octet_at_a_segment_edge_is_read(
         #[case] line: &[u8],
         #[case] expected: &str,

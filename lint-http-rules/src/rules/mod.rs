@@ -4012,10 +4012,19 @@ enabled = "true"
     /// `Report-To` endpoint and `Reporting-Endpoints`. No two of them can reach
     /// one value between them, which is `uri_host_empty`'s seam on the first
     /// four, and further declarers of one shared id cost this count nothing.
+    ///
+    /// **126, and it is the `cookie-pair` seam 116 opened, read of the name.**
+    /// `cookie_name_empty` and `cookie_name_character_forbidden` are declared
+    /// by the same two rules that share `cookie_pair_equals_missing` and
+    /// `cookie_value_character_forbidden`, for the same production. The name
+    /// had shared `token_empty` and the two `token_*_forbidden` ids instead,
+    /// and those state RFC 9110 § 2.2's MUST NOT, which RFC 6265 § 4.1.1
+    /// weakens for `Set-Cookie`; the two rules leaving those ids changes no
+    /// count, since thirty-odd others share each of them.
     #[test]
     fn no_violation_is_emitted_by_two_rules() {
         /// Read from what the assertion prints, never incremented.
-        const CEILING: usize = 124;
+        const CEILING: usize = 126;
 
         let mut declarers: std::collections::BTreeMap<&str, Vec<&str>> =
             std::collections::BTreeMap::new();

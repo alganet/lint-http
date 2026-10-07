@@ -46,8 +46,6 @@ severity = "error"
 - [content_encoding_and_type_consistent](../rules/content_encoding_and_type_consistent.md)
 - [content_encoding_registered](../rules/content_encoding_registered.md)
 - [content_type_valid](../rules/content_type_valid.md)
-- [cookie_attribute_consistent](../rules/cookie_attribute_consistent.md)
-- [cookie_pair_valid](../rules/cookie_pair_valid.md)
 - [cors_request_header_syntax](../rules/cors_request_header_syntax.md)
 - [cors_response_header_syntax](../rules/cors_response_header_syntax.md)
 - [digest_header_syntax](../rules/digest_header_syntax.md)
