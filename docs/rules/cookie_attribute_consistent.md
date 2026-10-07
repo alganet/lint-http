@@ -33,7 +33,9 @@ It also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 def
 - [cookie_flag_value_forbidden](../violations/cookie_flag_value_forbidden.md) — Set-Cookie writes a value on a flag attribute
 - [cookie_max_age_malformed](../violations/cookie_max_age_malformed.md) — Set-Cookie Max-Age is not a number a user agent will read
 - [cookie_max_age_missing](../violations/cookie_max_age_missing.md) — Set-Cookie Max-Age attribute carries no value
+- [cookie_name_character_forbidden](../violations/cookie_name_character_forbidden.md) — Cookie name holds a character outside tchar
 - [cookie_name_duplicated](../violations/cookie_name_duplicated.md) — One response sets the same cookie-name on more than one Set-Cookie line
+- [cookie_name_empty](../violations/cookie_name_empty.md) — A cookie-pair is written with an empty cookie-name
 - [cookie_pair_equals_missing](../violations/cookie_pair_equals_missing.md) — A cookie-pair is written without its '='
 - [cookie_pair_missing](../violations/cookie_pair_missing.md) — Set-Cookie carries no cookie-pair
 - [cookie_path_empty](../violations/cookie_path_empty.md) — Set-Cookie Path attribute is empty
@@ -47,9 +49,6 @@ It also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 def
 - [http_date_day_name_conflicting](../violations/http_date_day_name_conflicting.md) — Timestamp names a weekday its own date does not fall on
 - [http_date_empty](../violations/http_date_empty.md) — A date field is written with no timestamp on it
 - [http_date_malformed](../violations/http_date_malformed.md) — Timestamp derives from no HTTP-date format
-- [token_character_forbidden](../violations/token_character_forbidden.md) — Token holds a character outside tchar
-- [token_empty](../violations/token_empty.md) — Token is written with no characters in it
-- [token_whitespace_or_control_forbidden](../violations/token_whitespace_or_control_forbidden.md) — Token holds whitespace or a control character
 
 ## Specifications
 

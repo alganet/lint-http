@@ -176,7 +176,9 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [cookie_flag_value_forbidden](violations/cookie_flag_value_forbidden.md) — Set-Cookie writes a value on a flag attribute
 - [cookie_max_age_malformed](violations/cookie_max_age_malformed.md) — Set-Cookie Max-Age is not a number a user agent will read
 - [cookie_max_age_missing](violations/cookie_max_age_missing.md) — Set-Cookie Max-Age attribute carries no value
+- [cookie_name_character_forbidden](violations/cookie_name_character_forbidden.md) — Cookie name holds a character outside tchar
 - [cookie_name_duplicated](violations/cookie_name_duplicated.md) — One response sets the same cookie-name on more than one Set-Cookie line
+- [cookie_name_empty](violations/cookie_name_empty.md) — A cookie-pair is written with an empty cookie-name
 - [cookie_pair_equals_missing](violations/cookie_pair_equals_missing.md) — A cookie-pair is written without its '='
 - [cookie_pair_missing](violations/cookie_pair_missing.md) — Set-Cookie carries no cookie-pair
 - [cookie_path_control_character_forbidden](violations/cookie_path_control_character_forbidden.md) — Set-Cookie Path attribute holds a control character

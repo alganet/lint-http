@@ -12,11 +12,10 @@ This rule measures the `Cookie` request header against RFC 6265 §4.2.1's gramma
 
 ## Violations
 
+- [cookie_name_character_forbidden](../violations/cookie_name_character_forbidden.md) — Cookie name holds a character outside tchar
+- [cookie_name_empty](../violations/cookie_name_empty.md) — A cookie-pair is written with an empty cookie-name
 - [cookie_pair_equals_missing](../violations/cookie_pair_equals_missing.md) — A cookie-pair is written without its '='
 - [cookie_value_character_forbidden](../violations/cookie_value_character_forbidden.md) — Cookie value holds a character outside cookie-octet
-- [token_character_forbidden](../violations/token_character_forbidden.md) — Token holds a character outside tchar
-- [token_empty](../violations/token_empty.md) — Token is written with no characters in it
-- [token_whitespace_or_control_forbidden](../violations/token_whitespace_or_control_forbidden.md) — Token holds whitespace or a control character
 
 ## Specifications
 
@@ -101,6 +100,13 @@ Cookie: SID
 ```http
 GET / HTTP/1.1
 Cookie: S ID=31d4d96e407aad42
+```
+
+### ❌ Bad (an empty cookie-name)
+
+```http
+GET / HTTP/1.1
+Cookie: =31d4d96e407aad42
 ```
 
 ### ❌ Bad (a comma is not a cookie-octet)
