@@ -2135,7 +2135,7 @@ sources:
     - file: lint-http/src/client_env.rs
       line: 153
 - label: Node.js CLI
-  url: https://nodejs.org/api/cli.html
+  url: https://nodejs.org/docs/latest-v24.x/api/cli.html
   type: text/html
   fragments:
   - label: lint-http/src/client_env.rs

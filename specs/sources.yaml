@@ -420,9 +420,12 @@ sources:
     # platform store, which on Linux is most things.
 
   - label: Node.js CLI
-    url: https://nodejs.org/api/cli.html
+    url: https://nodejs.org/docs/latest-v24.x/api/cli.html
     type: text/html
     # The environment-variable half of the Node CLI page, for NODE_EXTRA_CA_CERTS.
+    # The release line's page, not /api/cli.html: on 2026-10-07 nodejs.org
+    # answered 404 for every unversioned /api/*.html, while this one serves and
+    # holds both quoted sentences.
 
   - label: Requests Advanced Usage
     url: https://requests.readthedocs.io/en/latest/user/advanced/
