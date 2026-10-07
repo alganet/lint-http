@@ -171,8 +171,10 @@ defects! {
     /// **The keys are compared byte for byte**, which § 4.2.2 says outright and
     /// which the `key` production makes moot anyway — there is no case to fold.
     ///
-    /// `warn`, with `link_rel_duplicated`: what is lost is one member of the
-    /// field rather than the field.
+    /// `warn`, from the loss and not from a keyword: what is lost is one member
+    /// of the field rather than the field. `link_rel_duplicated` loses the
+    /// same, and ranks above this on the MUST NOT RFC 8288 writes and RFC 9651
+    /// does not.
     ///
     // cite(RFC 9651 § 4.2.2): "Note that when duplicate Dictionary keys are encountered, all but the last instance are ignored."
     STRUCTURED_FIELD_KEY_DUPLICATED = {

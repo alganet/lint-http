@@ -447,11 +447,11 @@ defects! {
     /// message with one repair. What is left here is the two arms the reasoning
     /// was always right about.
     ///
-    /// `warn`, with the rest of the subject. A `101` is an interim response, and
-    /// a recipient of a 1xx it does not expect is entitled to read past it and
-    /// wait for the final one — so an exchange carrying this defect is confused
-    /// rather than stuck, which is the line the `upgrade_*` entries sit on the
-    /// other side of.
+    /// `warn`, with the subject's other `_unsolicited` and `_ignored` entries. A
+    /// `101` is an interim response, and a recipient of a 1xx it does not
+    /// expect is entitled to read past it and wait for the final one — so an
+    /// exchange carrying this defect is confused rather than stuck, which is
+    /// the line the `upgrade_*` entries sit on the other side of.
     ///
     // cite(RFC 9113 § 8.6): "HTTP/2 does not support the 101 (Switching Protocols) informational status code (Section 15.2.2 of [HTTP])."
     // cite(RFC 9114 § 4.5): "HTTP/3 does not support the HTTP Upgrade mechanism (Section 7.8 of [HTTP]) or the 101 (Switching Protocols) informational status code (Section 15.2.2 of [HTTP])."

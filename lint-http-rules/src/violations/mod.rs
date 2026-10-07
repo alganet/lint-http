@@ -1028,7 +1028,7 @@ mod tests {
     /// text says directly.
     fn cites_by_violation() -> Vec<(String, String, String)> {
         let mut out = Vec::new();
-        for (id, block) in violation_comment_blocks() {
+        for (_, id, block) in violation_comment_blocks() {
             for line in &block {
                 if let Some((source, text)) = parse_cite(line) {
                     out.push((id.clone(), source.to_string(), text.to_string()));
@@ -1041,12 +1041,14 @@ mod tests {
     /// Every entry in `src/violations/`, with the comment block written above
     /// it, in the order it is written.
     ///
-    /// Returns `(id, the comment lines, trimmed)`, doc comments and plain ones
-    /// alike: the two readers below want different halves of the same block —
-    /// [`cites_by_violation`] the `cite` lines, [`level_paragraphs`] the prose —
-    /// and a second walk of the same text is a second place for the walk to be
-    /// wrong.
-    fn violation_comment_blocks() -> Vec<(String, Vec<String>)> {
+    /// Returns `(subject, id, the comment lines, trimmed)`, doc comments and
+    /// plain ones alike: the readers below want different halves of the same
+    /// block — [`cites_by_violation`] the `cite` lines, [`level_paragraphs`]
+    /// the prose, [`subject_of`] the file an entry is written in — and a second
+    /// walk of the same text is a second place for the walk to be wrong. The
+    /// subject is the file's stem, which is the module the entry is declared
+    /// in.
+    fn violation_comment_blocks() -> Vec<(String, String, Vec<String>)> {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/violations");
         let mut out = Vec::new();
         let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(&dir)
@@ -1058,6 +1060,11 @@ mod tests {
         files.sort();
         for path in files {
             let src = std::fs::read_to_string(&path).expect("a subject file");
+            let subject = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .expect("a subject file named in UTF-8")
+                .to_string();
             let lines: Vec<&str> = src.lines().collect();
             for (i, line) in lines.iter().enumerate() {
                 // An entry opens at exactly one indent inside the `defects!`
@@ -1100,7 +1107,7 @@ mod tests {
                     block.push(trimmed.to_string());
                 }
                 block.reverse();
-                out.push((id.to_string(), block));
+                out.push((subject.clone(), id.to_string(), block));
             }
         }
         out
@@ -1120,7 +1127,7 @@ mod tests {
     /// one. The opening is what makes it a claim about this one.
     fn level_paragraphs() -> Vec<(String, String, &'static str)> {
         let mut out = Vec::new();
-        for (id, block) in violation_comment_blocks() {
+        for (_, id, block) in violation_comment_blocks() {
             let prose: Vec<&str> = block
                 .iter()
                 .map(|l| l.strip_prefix("///").map(str::trim).unwrap_or(""))
@@ -1151,6 +1158,72 @@ mod tests {
             text.strip_prefix(&format!("`{level}`"))
                 .is_some_and(|rest| rest.starts_with([',', ':', '.']))
         })
+    }
+
+    /// The subject every entry is written in, by id: the stem of its file
+    /// under `src/violations/`.
+    fn subject_of() -> std::collections::HashMap<String, String> {
+        violation_comment_blocks()
+            .into_iter()
+            .map(|(subject, id, _)| (id, subject))
+            .collect()
+    }
+
+    /// The company a level paragraph's opening clause ranks its entry in:
+    /// `(the names written after "with", "level with" or "as", whether it ranks
+    /// with the rest of its subject)`.
+    ///
+    /// The clause is what follows the level and its comma, up to the first
+    /// colon, full stop, dash or semicolon — where the house shape turns from
+    /// the claim to its reason. A level followed by a colon or a full stop
+    /// opens no clause: *`warn`: the SHOULD is the sender's* gives the reason
+    /// at once, and an entry named inside a reason is an illustration rather
+    /// than a rank.
+    ///
+    /// A name is backticked, optionally inside a link, optionally after *its
+    /// sibling*, *its twin* or *its pair*. Whether it names an entry is the
+    /// caller's question: *`Via`'s* is written the same way and names a field.
+    fn clause_company<'a>(paragraph: &'a str, level: &str) -> (Vec<&'a str>, bool) {
+        let text = paragraph.trim_start_matches('*').trim_start();
+        let Some(rest) = text
+            .strip_prefix(&format!("`{level}`"))
+            .and_then(|r| r.strip_prefix(','))
+        else {
+            return (Vec::new(), false);
+        };
+        let end = [": ", ". ", " — ", "; "]
+            .iter()
+            .filter_map(|sep| rest.find(sep))
+            .min()
+            .unwrap_or(rest.len());
+        let clause = &rest[..end];
+        let mut names = Vec::new();
+        for (at, _) in clause.match_indices(' ') {
+            let word = &clause[at + 1..];
+            let Some(after) = word
+                .strip_prefix("with ")
+                .or_else(|| word.strip_prefix("as "))
+            else {
+                continue;
+            };
+            let after = ["its sibling ", "its twin ", "its pair "]
+                .iter()
+                .find_map(|kin| after.strip_prefix(kin))
+                .unwrap_or(after);
+            let after = after.strip_prefix('[').unwrap_or(after);
+            if let Some(name) = after
+                .strip_prefix('`')
+                .and_then(|n| n.split_once('`'))
+                .map(|(name, _)| name)
+                .filter(|n| !n.is_empty())
+                .filter(|n| n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+            {
+                names.push(name);
+            }
+        }
+        let rest_of_subject = clause.contains("with the rest of the subject")
+            || clause.contains("with the rest of this subject");
+        (names, rest_of_subject)
     }
 
     /// The token a citation comment opens with, assembled rather than spelled.
@@ -1508,6 +1581,124 @@ mod tests {
         assert_eq!(
             opens_with_a_level("`warn` and `error` both reach an operator"),
             None
+        );
+    }
+
+    /// **Gate A on the prose, once more: the company a level paragraph ranks
+    /// its entry in ships that level.**
+    ///
+    /// [`a_level_paragraph_names_the_level_the_entry_ships`] reads the level a
+    /// paragraph opens with against its own entry. The clause after it often
+    /// argues by company — *`warn`, with `link_rel_duplicated`*, *`error`, with
+    /// the rest of the subject* — and that is a claim about *other* entries'
+    /// levels, which nothing read. When they moved, the paragraph went on
+    /// ranking its entry beside a level the company no longer had:
+    /// `structured_field_key_duplicated` argued `warn` from a sibling that had
+    /// been `error` since every entry was read against its keyword, and
+    /// `keep_alive_timeout_invalid` from a subject whose four other entries all
+    /// are.
+    ///
+    /// - **A named entry** ships the paragraph's level. A name that resolves to
+    ///   no entry — a field, a document — is not read.
+    /// - **The rest of the subject** ships it in more than half of the
+    ///   subject's other entries. Not in all of them: a subject routinely holds
+    ///   an entry that argues its own exception on its own page, and the claim
+    ///   survives one; it does not survive being the minority.
+    ///
+    /// A company written in prose (*with `Via`'s obsolete spelling*) names no
+    /// entry and is beyond this, and so is a contrast (*rather than the `warn`
+    /// that ending usually takes*), which claims the levels differ.
+    #[test]
+    fn a_level_paragraph_ranks_its_entry_with_company_at_that_level() {
+        let subjects = subject_of();
+        let mut wrong = Vec::new();
+        for (id, paragraph, level) in level_paragraphs() {
+            let (names, rest_of_subject) = clause_company(&paragraph, level);
+            for name in names {
+                let named = by_id(name).or_else(|| {
+                    name.chars()
+                        .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+                        .then(|| by_id(&name.to_ascii_lowercase()))
+                        .flatten()
+                });
+                if let Some(def) = named.filter(|def| def.default_severity.name() != level) {
+                    wrong.push(format!(
+                        "{id}: argues {level} with {}, which reports at {}",
+                        def.id,
+                        def.default_severity.name(),
+                    ));
+                }
+            }
+            if rest_of_subject {
+                let subject = &subjects[&id];
+                let others: Vec<&str> = subjects
+                    .iter()
+                    .filter(|(other, s)| *s == subject && *other != &id)
+                    .map(|(other, _)| other.as_str())
+                    .collect();
+                let level_with = others
+                    .iter()
+                    .filter(|other| {
+                        by_id(other).is_some_and(|def| def.default_severity.name() == level)
+                    })
+                    .count();
+                if 2 * level_with <= others.len() {
+                    wrong.push(format!(
+                        "{id}: argues {level} with the rest of `{subject}`, where {level_with} of \
+                         the other {} report at it",
+                        others.len(),
+                    ));
+                }
+            }
+        }
+        assert!(
+            wrong.is_empty(),
+            "{} defects rank themselves with company at another level:\n{}",
+            wrong.len(),
+            wrong.join("\n"),
+        );
+    }
+
+    /// The clause reader, pinned against text written here.
+    #[test]
+    fn a_level_clause_names_its_company_and_stops_at_its_reason() {
+        assert_eq!(
+            clause_company("`warn`, with `link_rel_duplicated`: what is lost", "warn"),
+            (vec!["link_rel_duplicated"], false),
+        );
+        assert_eq!(
+            clause_company(
+                "`error`, from the production, level with [`LINK_RELATION_TYPE_MALFORMED`], which grades",
+                "error",
+            ),
+            (vec!["LINK_RELATION_TYPE_MALFORMED"], false),
+        );
+        assert_eq!(
+            clause_company(
+                "`error`, from the MUST, as its sibling [`te_connection_option_missing`](crate::violations::te) is.",
+                "error",
+            ),
+            (vec!["te_connection_option_missing"], false),
+        );
+        assert_eq!(
+            clause_company("**`info`, with the rest of the subject.** Nothing", "info"),
+            (vec![], true),
+        );
+        // A colon right after the level opens the reason, not a clause.
+        assert_eq!(
+            clause_company("`warn`: the SHOULD, as `user_agent_missing` shows", "warn"),
+            (vec![], false),
+        );
+        // A company named after the clause has turned to its reason is not read.
+        assert_eq!(
+            clause_company("`warn`, from the SHOULD. It ranks with `x_y`", "warn"),
+            (vec![], false),
+        );
+        // A possessive is a name followed by more than a backtick's close; the
+        // caller learns whether it names an entry.
+        assert_eq!(
+            clause_company("`warn`, with `Via`'s obsolete spelling", "warn"),
+            (vec!["Via"], false),
         );
     }
 
