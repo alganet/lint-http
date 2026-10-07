@@ -1741,6 +1741,16 @@ severity = "info"
 # Set-Cookie Domain attribute carries no value
 severity = "warn"
 
+[violations.cookie_expires_date_malformed]
+# Set-Cookie Expires is not a date a user agent will read
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
+
+[violations.cookie_expires_empty]
+# Set-Cookie Expires is written with no date after its '='
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
+
 [violations.cookie_expires_malformed]
 # Set-Cookie Expires is readable but is not an rfc1123-date
 # SHOULD obliges the sender, so this defaults to warn.

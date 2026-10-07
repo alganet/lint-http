@@ -9,19 +9,17 @@ use crate::violations::cookie::DRAFT_IETF_HTTPBIS_RFC6265BIS;
 use crate::violations::cookie::{
     COOKIE_ATTRIBUTE_DUPLICATED, COOKIE_ATTRIBUTE_OBSOLETE,
     COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING, COOKIE_DOMAIN_MISSING, COOKIE_DOMAIN_MISSING_WORDING,
-    COOKIE_EXPIRES_MALFORMED, COOKIE_EXPIRES_MISSING, COOKIE_FLAG_VALUE_FORBIDDEN,
-    COOKIE_MAX_AGE_MALFORMED, COOKIE_MAX_AGE_MISSING, COOKIE_NAME_CHARACTER_FORBIDDEN,
-    COOKIE_NAME_DUPLICATED, COOKIE_NAME_EMPTY, COOKIE_PAIR_EQUALS_MISSING, COOKIE_PAIR_MISSING,
-    COOKIE_PATH_EMPTY, COOKIE_PATH_LEADING_SLASH_MISSING, COOKIE_PATH_MISSING,
-    COOKIE_PATH_MISSING_WORDING, COOKIE_SAME_SITE_INVALID, COOKIE_SAME_SITE_MISSING,
-    COOKIE_SECURE_MISSING, COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1, RFC_6265_4_1_1,
-    RFC_6265_5_1_1, RFC_6265_5_2, RFC_6265_5_2_2, RFC_6265_5_2_3, RFC_6265_5_2_4,
+    COOKIE_EXPIRES_DATE_MALFORMED, COOKIE_EXPIRES_EMPTY, COOKIE_EXPIRES_MALFORMED,
+    COOKIE_EXPIRES_MISSING, COOKIE_FLAG_VALUE_FORBIDDEN, COOKIE_MAX_AGE_MALFORMED,
+    COOKIE_MAX_AGE_MISSING, COOKIE_NAME_CHARACTER_FORBIDDEN, COOKIE_NAME_DUPLICATED,
+    COOKIE_NAME_EMPTY, COOKIE_PAIR_EQUALS_MISSING, COOKIE_PAIR_MISSING, COOKIE_PATH_EMPTY,
+    COOKIE_PATH_LEADING_SLASH_MISSING, COOKIE_PATH_MISSING, COOKIE_PATH_MISSING_WORDING,
+    COOKIE_SAME_SITE_INVALID, COOKIE_SAME_SITE_MISSING, COOKIE_SECURE_MISSING,
+    COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1, RFC_6265_4_1_1, RFC_6265_5_1_1, RFC_6265_5_2,
+    RFC_6265_5_2_2, RFC_6265_5_2_3, RFC_6265_5_2_4,
 };
 use crate::violations::domain::{DOMAIN_NAME_WHITESPACE_OR_CONTROL_FORBIDDEN, RFC_1035_2_3_1};
-use crate::violations::http_date::{
-    HTTP_DATE_DAY_NAME_CONFLICTING, HTTP_DATE_EMPTY, HTTP_DATE_MALFORMED, RFC_5322_3_3,
-    RFC_9110_5_6_7,
-};
+use crate::violations::http_date::{HTTP_DATE_DAY_NAME_CONFLICTING, RFC_5322_3_3, RFC_9110_5_6_7};
 use crate::violations::token::RFC_9110_5_6_2;
 use crate::violations::ViolationDef;
 
@@ -30,12 +28,13 @@ pub struct CookieAttributeConsistent;
 /// What this rule reports that another reading already named.
 ///
 /// Four imports, each for a different reason. `sane-cookie-date` is RFC
-/// 6265's name for the timestamp RFC 9110 § 5.6.7 writes, so the four ways an
-/// `Expires` fails to be one a sender may generate are the four a `Date`, a
-/// `Last-Modified` or a `Sunset` fails them in, drawn from the same subject.
-/// What stays this field's own is the fifth answer — the value § 4.1.1 refuses
-/// and § 5.1.1 reads anyway, which no other dated field has a recipient
-/// algorithm for. `cookie-pair`'s own failures — no `=` at all, an empty
+/// 6265's name for the timestamp RFC 9110 § 5.6.7 writes, so a weekday its own
+/// date does not fall on is the one a `Date` or a `Last-Modified` names, drawn
+/// from the same subject: RFC 5322 § 3.3's MUST is about what the date means,
+/// not a grammar § 4.1.1 weakened. The rest of what an `Expires` can be is
+/// this field's own, because § 4.1.1 writes `sane-cookie-date` under its
+/// SHOULD NOT and § 5.1.1 reads past the grammar: a value it reads anyway, a
+/// value it cannot read, and an `=` with nothing after it. `cookie-pair`'s own failures — no `=` at all, an empty
 /// `cookie-name`, a name outside `tchar`, and a `cookie-value` octet outside
 /// `cookie-octet` — are `cookie_pair_valid`'s ids too, reused rather than
 /// redeclared: the production is one grammar shared by both directions the
@@ -55,8 +54,6 @@ pub struct CookieAttributeConsistent;
 /// response sets on two lines — and the two attributes RFC 2109 defined and
 /// RFC 6265 left out.
 static DECLARED: &[&ViolationDef] = &[
-    &HTTP_DATE_MALFORMED,
-    &HTTP_DATE_EMPTY,
     &HTTP_DATE_DAY_NAME_CONFLICTING,
     &COOKIE_PAIR_MISSING,
     &COOKIE_PAIR_EQUALS_MISSING,
@@ -73,6 +70,8 @@ static DECLARED: &[&ViolationDef] = &[
     &COOKIE_MAX_AGE_MALFORMED,
     &COOKIE_EXPIRES_MISSING,
     &COOKIE_EXPIRES_MALFORMED,
+    &COOKIE_EXPIRES_DATE_MALFORMED,
+    &COOKIE_EXPIRES_EMPTY,
     &COOKIE_NAME_EMPTY,
     &COOKIE_NAME_CHARACTER_FORBIDDEN,
     &COOKIE_PATH_MISSING,
@@ -506,7 +505,7 @@ impl CookieAttributeConsistent {
                     return None;
                 }
                 return Some(ctx.report_with(
-                    &HTTP_DATE_MALFORMED,
+                    &COOKIE_EXPIRES_DATE_MALFORMED,
                     about(&format!(
                         "Set-Cookie attribute 'Expires' is an HTTP-date with a leap second, \
                          which § 5.1.1 refuses, so a user agent ignores the attribute and \
@@ -520,7 +519,7 @@ impl CookieAttributeConsistent {
                 // the `=` between the name and the date, so writing neither and
                 // writing only the first are different things a sender did.
                 crate::http_date::HttpDateDefect::Empty => ctx.report_with(
-                    &HTTP_DATE_EMPTY,
+                    &COOKIE_EXPIRES_EMPTY,
                     about("Set-Cookie attribute 'Expires' is written with no timestamp on it"),
                 ),
                 // RFC 850 or asctime. § 5.1.1 reads both, so this is the
@@ -539,7 +538,7 @@ impl CookieAttributeConsistent {
                         )
                     } else {
                         ctx.report_with(
-                            &HTTP_DATE_MALFORMED,
+                            &COOKIE_EXPIRES_DATE_MALFORMED,
                             about(&format!(
                                 "Set-Cookie attribute 'Expires' is an obsolete HTTP-date that \
                                  § 5.1.1 refuses, so a user agent ignores the attribute and \
@@ -579,7 +578,7 @@ impl CookieAttributeConsistent {
                         )
                     } else {
                         ctx.report_with(
-                            &HTTP_DATE_MALFORMED,
+                            &COOKIE_EXPIRES_DATE_MALFORMED,
                             about(&format!(
                                 "Set-Cookie attribute 'Expires' is not a valid HTTP-date: '{value}'"
                             )),
@@ -790,6 +789,11 @@ impl RuleMeta for CookieAttributeConsistent {
                 compliance: Compliance::NonCompliant,
                 label: Some("— Expires names no instant at all"),
                 snippet: "Set-Cookie: SID=1; Expires=NotADate",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— Expires is written with its '=' and no date, so a user agent ignores it"),
+                snippet: "Set-Cookie: SID=1; Expires=",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -1039,7 +1043,7 @@ mod tests {
     fn two_defective_attributes_of_one_cookie_are_two_findings() {
         let found = all_set_cookie("a=b; Expires=notadate; Max-Age=xyz");
         assert_eq!(found.len(), 2, "{found:?}");
-        assert_eq!(found[0].violation, "http_date_malformed");
+        assert_eq!(found[0].violation, "cookie_expires_date_malformed");
         assert!(
             found[0].message.contains("'Expires'"),
             "{:?}",
@@ -1274,7 +1278,7 @@ mod tests {
     // An `obs-date` with the leap second § 5.6.7 admits and § 5.1.1 refuses.
     #[case(
         "SID=1; Expires=Saturday, 31-Dec-16 23:59:60 GMT",
-        Some("http_date_malformed")
+        Some("cookie_expires_date_malformed")
     )]
     // The one value here that *is* an rfc1123-date: § 4.1.1 got the form it asked
     // for, and the sixth of November 1994 was a Sunday. `cookie_expires_malformed`
@@ -1285,7 +1289,7 @@ mod tests {
     )]
     // An `=` with nothing after it. The bare attribute is `cookie_expires_missing`
     // below; this one wrote the delimiter and then no timestamp.
-    #[case("SID=1; Expires=", Some("http_date_empty"))]
+    #[case("SID=1; Expires=", Some("cookie_expires_empty"))]
     // `-` is a § 5.1.1 delimiter, so this is `30 Aug 2026` to every user agent.
     #[case(
         "SID=1; Expires=Sun, 30-Aug-2026 02:23:34 GMT",
@@ -1302,35 +1306,35 @@ mod tests {
         Some("cookie_expires_malformed")
     )]
     // No time, no month, no year: § 5.1.1 fails too, so it names no instant.
-    #[case("SID=1; Expires=NotADate", Some("http_date_malformed"))]
+    #[case("SID=1; Expires=NotADate", Some("cookie_expires_date_malformed"))]
     // § 5.1.1 tokenizes this fine and then step 5 rejects the day-of-month.
     #[case(
         "SID=1; Expires=Sun, 32 Aug 2026 00:31:33 GMT",
-        Some("http_date_malformed")
+        Some("cookie_expires_date_malformed")
     )]
     // And the year floor, which is § 5.1.1's own and not the grammar's.
     #[case(
         "SID=1; Expires=Sun, 30-Aug-1500 02:23:34 GMT",
-        Some("http_date_malformed")
+        Some("cookie_expires_date_malformed")
     )]
     // Step 6's abort, which no bound in step 5 can state: every field is in
     // range and the six of them name no day. A user agent fails to parse these
     // and ignores the attribute, so the cookie it was given an expiry for
-    // becomes a session cookie — which is `http_date_malformed`'s subject and
-    // not this entry's.
+    // becomes a session cookie — which is `cookie_expires_date_malformed`'s
+    // subject and not `cookie_expires_malformed`'s.
     #[case(
         "SID=1; Expires=Sat, 31-Feb-2026 00:00:00 GMT",
-        Some("http_date_malformed")
+        Some("cookie_expires_date_malformed")
     )]
     #[case(
         "SID=1; Expires=Fri, 31-Apr-2026 00:00:00 GMT",
-        Some("http_date_malformed")
+        Some("cookie_expires_date_malformed")
     )]
     // A common year has no 29 February; the leap year below does, and the same
     // reading has to keep it readable.
     #[case(
         "SID=1; Expires=Sun, 29-Feb-2027 00:00:00 GMT",
-        Some("http_date_malformed")
+        Some("cookie_expires_date_malformed")
     )]
     #[case(
         "SID=1; Expires=Thu, 29-Feb-2024 00:00:00 GMT",
@@ -1344,7 +1348,7 @@ mod tests {
     // refuses it, so the cookie lasts for the session.
     #[case(
         "SID=1; Expires=Sat, 31 Dec 2016 23:59:60 GMT",
-        Some("http_date_malformed")
+        Some("cookie_expires_date_malformed")
     )]
     fn expires_reports_what_a_user_agent_can_read(
         #[case] value: &str,
