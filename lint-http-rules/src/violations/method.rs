@@ -174,8 +174,8 @@ defects! {
     /// on one, because participants are often unaware of intermediaries along
     /// the request chain.
     ///
-    /// `warn`, with the subject: the request is well formed and will be
-    /// answered; what is lost is whatever the client meant by the body.
+    /// `warn`: the request is well formed and will be answered; what is lost is
+    /// whatever the client meant by the body.
     ///
     METHOD_CONTENT_FORBIDDEN = {
         id: "method_content_forbidden",
@@ -200,7 +200,7 @@ defects! {
     /// was established it is the tunnel's own traffic. A reader counting those
     /// bytes as content would report every successful CONNECT there is.
     ///
-    /// `warn`, with the subject.
+    /// `warn`, with [`METHOD_CONTENT_FORBIDDEN`] and for its reason.
     ///
     // cite(RFC 9110 § 9.3.6): "A CONNECT request message does not have content."
     METHOD_CONNECT_CONTENT_FORBIDDEN = {

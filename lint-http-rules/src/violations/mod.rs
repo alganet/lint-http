@@ -1233,8 +1233,24 @@ mod tests {
                 names.push(name);
             }
         }
-        let rest_of_subject = clause.contains("with the rest of the subject")
-            || clause.contains("with the rest of this subject");
+        // The subject as company, in each spelling the house uses for it. The
+        // short ones count only where the clause stops after them or carries
+        // on with a comma: "with the rest of the field's grammar" is a
+        // narrower company, and not this one.
+        let rest_of_subject = [
+            "with the rest of the subject",
+            "with the rest of this subject",
+        ]
+        .iter()
+        .any(|phrase| clause.contains(phrase))
+            || ["with the subject", "with the rest", "with the others"]
+                .iter()
+                .any(|phrase| {
+                    clause.match_indices(phrase).any(|(at, _)| {
+                        let after = &clause[at + phrase.len()..];
+                        after.is_empty() || after.starts_with(',') || after.starts_with('.')
+                    })
+                });
         (names, rest_of_subject)
     }
 
@@ -1653,8 +1669,9 @@ mod tests {
     ///
     /// - **A named entry** ships the paragraph's level. A name that resolves to
     ///   no entry — a field, a document — is not read.
-    /// - **The rest of the subject** ships it in more than half of the
-    ///   subject's other entries. Not in all of them: a subject routinely holds
+    /// - **The rest of the subject** — *with the subject*, *with the rest*,
+    ///   *with the others* — ships it in more than half of the subject's other
+    ///   entries. Not in all of them: a subject routinely holds
     ///   an entry that argues its own exception on its own page, and the claim
     ///   survives one; it does not survive being the minority.
     /// - **A paragraph that opens with its company** — *Level with
@@ -1763,6 +1780,22 @@ mod tests {
         assert_eq!(
             clause_company("**`info`, with the rest of the subject.** Nothing", "info"),
             (vec![], true),
+        );
+        assert_eq!(
+            clause_company("`warn`, with the subject.", "warn"),
+            (vec![], true)
+        );
+        assert_eq!(
+            clause_company("`error`, with the rest: the member", "error"),
+            (vec![], true)
+        );
+        // A narrower company is not the subject.
+        assert_eq!(
+            clause_company(
+                "`error`, level with the rest of the field's grammar",
+                "error"
+            ),
+            (vec![], false),
         );
         // A colon right after the level opens the reason, not a clause.
         assert_eq!(

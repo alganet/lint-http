@@ -116,7 +116,10 @@ defects! {
     /// mechanism. That entry answers for a version that has no `Connection`
     /// field; this one answers for a version that has one and used it.
     ///
-    /// `warn`, with its sibling: the value is lost and the message is not.
+    /// `warn`, and `Unstated`: § 7.6.1's MUST binds the intermediary that
+    /// strips the field, not the sender that listed it. The value is lost and
+    /// the message is not. [`TRAILER_FIELD_FORBIDDEN`] ranked with this until
+    /// its own sentence, a MUST NOT on the sender, set it at `error`.
     ///
     // cite(RFC 9110 § 7.6.1): "Intermediaries MUST parse a received Connection header field before a message is forwarded and, for each connection-option in this field, remove any header or trailer field(s) from the message with the same name as the connection-option, and then remove the Connection header field itself"
     TRAILER_CONNECTION_OPTION_FORBIDDEN = {
