@@ -228,7 +228,10 @@ impl CookiePairValid {
         if let Some(c) = find_invalid_cookie_octet(value) {
             return Some(ctx.report_with(
                 &COOKIE_VALUE_CHARACTER_FORBIDDEN,
-                format!("Cookie value '{value}' contains a character outside cookie-octet: '{c}'"),
+                format!(
+                    "Cookie value '{value}' holds {}, which is outside cookie-octet",
+                    crate::helpers::shown::describe_char(c)
+                ),
             ));
         }
 

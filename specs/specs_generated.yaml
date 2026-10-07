@@ -4065,7 +4065,7 @@ sources:
     snippet: Change the status of [RFC2109] to Historic (it has already been obsoleted by [RFC2965]).
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 669
+      line: 670
     - file: lint-http-rules/src/violations/cookie.rs
       line: 393
   - label: cookie_attribute_consistent (2)
@@ -4089,7 +4089,7 @@ sources:
     snippet: expires-av        = "Expires=" sane-cookie-date
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 492
+      line: 493
     - file: lint-http-rules/src/violations/cookie.rs
       line: 756
     - file: lint-http-rules/src/violations/cookie.rs
@@ -4103,37 +4103,37 @@ sources:
     snippet: extension-av      = <any CHAR except CTLs or ";">
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 374
+      line: 375
   - label: cookie_attribute_consistent (5)
     section: § 4.1.1
     snippet: httponly-av       = "HttpOnly"
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 385
+      line: 386
   - label: cookie_attribute_consistent (6)
     section: § 4.1.1
     snippet: sane-cookie-date  = <rfc1123-date, defined in [RFC2616], Section 3.3.1>
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 502
+      line: 503
   - label: cookie_attribute_consistent (7)
     section: § 4.1.1
     snippet: secure-av         = "Secure"
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 384
+      line: 385
   - label: cookie_attribute_consistent (8)
     section: § 5.1.1
     snippet: the second-value is greater than 59.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 503
+      line: 504
   - label: cookie_attribute_consistent (9)
     section: § 5.2
     snippet: (Notice that attributes with unrecognized attribute-names are ignored.)
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 670
+      line: 671
     - file: lint-http-rules/src/violations/cookie.rs
       line: 394
   - label: cookie_attribute_consistent (10)
@@ -4141,7 +4141,7 @@ sources:
     snippet: If the attribute-value is empty, the behavior is undefined.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 645
+      line: 646
     - file: lint-http-rules/src/violations/cookie.rs
       line: 308
   - label: cookie_domain_matching
@@ -4215,7 +4215,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 149
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 493
+      line: 494
     - file: lint-http-rules/src/violations/cookie.rs
       line: 234
     - file: lint-http-rules/src/violations/cookie.rs
@@ -4413,7 +4413,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 608
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 433
+      line: 434
   - label: lint-http-rules/src/helpers/cookie.rs (23)
     section: § 5.2.2
     snippet: If the remainder of attribute-value contains a non-DIGIT character, ignore the cookie-av.
@@ -4441,7 +4441,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 510
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 610
+      line: 611
     - file: lint-http-rules/src/violations/cookie.rs
       line: 198
     - file: lint-http-rules/src/violations/cookie.rs
