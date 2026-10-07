@@ -17,7 +17,9 @@
 //! and *which* thing failed is the whole of the difference between a sender who
 //! typed the wrong character and a value that something did to. A space or a
 //! control octet in a name is the second — most often a value that was split,
-//! joined or padded on the way — and it defaults a level above.
+//! joined or padded on the way. The two used to default a level apart, and
+//! rank together now: neither value derives from `token = 1*tchar`, and that
+//! production is what the level is read from.
 //!
 //! Not here: `token68`, which is a different alphabet under a similar name and
 //! lives in [`crate::violations::token68`]. The two share no character class —
@@ -91,13 +93,26 @@ defects! {
     /// something other than US-ASCII. The sender chose the character; what is
     /// wrong is that the production does not admit it.
     ///
+    /// **`error`, from the production, level with its pair.** This entry stood
+    /// at `warn` stating no strength, on the reading that it quoted § 5.6.2's
+    /// list of delimiters — prose describing the alphabet — and not the
+    /// production the value failed. That was a choice of sentence, not a
+    /// property of the value: `a@b` derives from `token = 1*tchar` no more
+    /// than `a b` does, RFC 9110 § 2.2 says the same thing about both, and the
+    /// whitespace half and `token_empty` already take their level from the
+    /// production quoted below. A field whose own document weakens its import
+    /// of `token` reports its own entry instead, as a cookie-name does under
+    /// RFC 6265 § 4.1.1's SHOULD NOT.
+    ///
+    // cite(RFC 9110 § 5.6.2): "token = 1*tchar tchar = "!" / "#" / "$" / "%" / "&" / "'" / "*" / "+" / "-" / "." / "^" / "_" / "`" / "|" / "~" / DIGIT / ALPHA"
     // cite(RFC 9110 § 5.6.2): "Delimiters are chosen from the set of US-ASCII visual characters not allowed in a token (DQUOTE and "(),/:;<=>?@[\]{}")."
     TOKEN_CHARACTER_FORBIDDEN = {
         id: "token_character_forbidden",
         title: "Token holds a character outside tchar",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[RFC_9110_5_6_2],
+        strength: Strength::Grammar,
     }
 }
 
@@ -311,14 +326,20 @@ mod tests {
         }
     }
 
-    /// The pair defaults a level apart, which is the convention
-    /// `docs/development.md` states and the only reason to have two entries.
+    /// The pair used to default a level apart, the invisible octet above the
+    /// chosen one. Neither value derives from `token = 1*tchar`, so both take
+    /// their level from it; what still separates them is the sentence each
+    /// finding makes about where the octet came from, which is why there are
+    /// two entries and not one.
     #[test]
-    fn the_invisible_octet_outranks_the_chosen_one() {
-        assert!(
-            TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN.default_severity
-                > TOKEN_CHARACTER_FORBIDDEN.default_severity
-        );
+    fn the_pair_ranks_from_the_production_both_fail() {
+        for def in [
+            &TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
+            &TOKEN_CHARACTER_FORBIDDEN,
+        ] {
+            assert_eq!(def.strength, Strength::Grammar, "{}", def.id);
+            assert_eq!(def.default_severity, Severity::Error, "{}", def.id);
+        }
     }
 
     /// The octets where Rust's classes and HTTP's disagree, which are the only

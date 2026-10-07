@@ -8275,7 +8275,7 @@ sources:
     snippet: New and existing authentication schemes are specified independently and ought to be registered
     cited_by:
     - file: lint-http-rules/src/violations/auth_scheme.rs
-      line: 78
+      line: 88
   - label: authentication_failure_loop
     section: § 11.6.2
     snippet: The "Authorization" header field allows a user agent to authenticate itself with an origin server -- usually, but not necessarily, after receiving a 401 (Unauthorized) response.
@@ -9881,7 +9881,7 @@ sources:
     - file: lint-http-rules/src/rules/digest_challenge_valid.rs
       line: 135
     - file: lint-http-rules/src/violations/auth_scheme.rs
-      line: 51
+      line: 59
   - label: lint-http-rules/src/helpers/auth.rs (2)
     section: § 11.2
     snippet: Authentication parameters are name/value pairs, where the name token is matched case-insensitively and each parameter name MUST only occur once per challenge.
@@ -10907,9 +10907,9 @@ sources:
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
       line: 56
     - file: lint-http-rules/src/violations/token.rs
-      line: 94
+      line: 108
     - file: lint-http-rules/src/violations/token.rs
-      line: 123
+      line: 138
   - label: lint-http-rules/src/helpers/list.rs (3)
     section: § 5.6.4
     snippet: quoted-pair    = "\" ( HTAB / SP / VCHAR / obs-text )
@@ -11600,10 +11600,14 @@ sources:
       line: 359
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 302
+    - file: lint-http-rules/src/violations/auth_scheme.rs
+      line: 60
     - file: lint-http-rules/src/violations/token.rs
-      line: 59
+      line: 61
     - file: lint-http-rules/src/violations/token.rs
-      line: 79
+      line: 81
+    - file: lint-http-rules/src/violations/token.rs
+      line: 107
   - label: If-None-Match weak comparison
     section: § 13.1.2
     snippet: A recipient MUST use the weak comparison function when comparing entity tags for If-None-Match

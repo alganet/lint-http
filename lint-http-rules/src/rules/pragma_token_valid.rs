@@ -366,7 +366,7 @@ mod tests {
             (
                 "foo=bad@value",
                 "token_character_forbidden",
-                crate::lint::Severity::Warn,
+                crate::lint::Severity::Error,
             ),
             (
                 "foo=\"unterminated",

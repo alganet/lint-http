@@ -202,15 +202,17 @@ sender being wrong on purpose. Three subjects reached this split independently
 before it was written down here; a fourth should not invent a fourth spelling
 for it.
 
-**The first used to default a level above the second, and no longer does where
-both halves quote a production.** Blame for the octet is not what sets a level:
-if the production admits neither, then neither value derives, and RFC 9110 §2.2
-says the same thing about both. `token` still ranks them apart, and for a
-reason that is about the sentences rather than about the octets — its
-`_character_forbidden` half quotes §5.6.2's list of delimiters, which is prose
-describing the alphabet rather than the production the value failed, so that
-entry states no strength and keeps the level its page argues for. `language_tag`
-and `token68` quote a production on both halves and rank together.
+**The first used to default a level above the second, and no longer does.**
+Blame for the octet is not what sets a level: if the production admits neither,
+then neither value derives, and RFC 9110 §2.2 says the same thing about both.
+`token` held out longest, on the reading that its `_character_forbidden` half
+quoted §5.6.2's list of delimiters — prose describing the alphabet — rather than
+the production the value failed. Which sentence an entry quotes is a choice its
+author makes, not a property of the value, so the half quotes the production
+now and ranks with its pair, as `language_tag` and `token68` do. Where a
+field's own document weakens its import of a shared production, the field
+reports an entry of its own at that document's level rather than the shared
+one at §2.2's: a cookie-name is a `token`, and reports `cookie_name_*`.
 
 An id must be a valid Rust identifier, because the def is a `static` named by
 the id in `SCREAMING_SNAKE_CASE` — `IF_MATCH_MEMBER_MALFORMED` — the same

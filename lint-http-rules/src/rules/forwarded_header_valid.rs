@@ -852,7 +852,7 @@ mod tests {
         for value in ["@=1", "foo=bad@value"] {
             let (violation, severity) = judge_defect(value).unwrap_or_else(|| panic!("{value}"));
             assert_eq!(violation, "token_character_forbidden", "{value}");
-            assert_eq!(severity, crate::lint::Severity::Warn, "{value}");
+            assert_eq!(severity, crate::lint::Severity::Error, "{value}");
         }
     }
 
