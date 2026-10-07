@@ -34,12 +34,12 @@
 //! request line rather than a header field. **A version that withholds the
 //! mechanism a client would ask with is a client that could not have asked.**
 //!
-//! **The fifth is the first entry here that ranks above the rule reporting it**,
-//! and the line it draws is worth having: a `101` that switches to a protocol
-//! the client never named is not a status code describing an exchange wrongly —
-//! it is a connection that has *left HTTP* for something the client cannot
-//! speak. There is no later message to repair it in, which is the argument
-//! `upgrade_101_missing` and `upgrade_101_empty` already make for `error`.
+//! **The fifth is the first entry here after which the exchange has nowhere to
+//! go**, and the line it draws is worth having: a `101` that switches to a
+//! protocol the client never named is not a status code describing an exchange
+//! wrongly — it is a connection that has *left HTTP* for something the client
+//! cannot speak. There is no later message to repair it in, which is the loss
+//! `upgrade_101_missing` and `upgrade_101_empty` describe too.
 //!
 //! **The sixth is read out of a third message**, and it is the widest this
 //! subject goes: a `101` announces that the connection has stopped speaking
@@ -481,14 +481,15 @@ defects! {
     /// [`STATUS_101_UNSOLICITED`] sits on the other side of: there, three
     /// documents withhold a definition and none prohibits the message.
     ///
-    /// **`error`, one level above the rule that reports it**, and the reason is
-    /// not the strength of the sentence. A `101` hands the connection over:
-    /// everything after the response's empty line is spoken in the new protocol,
-    /// so a client that never named it has nothing to say and nothing to wait
-    /// for. That is the same argument
-    /// [`upgrade_101_missing`](crate::violations::upgrade::UPGRADE_101_MISSING) makes,
-    /// and it is what separates this entry from the four `warn`s beside it,
-    /// where the exchange survives the defect.
+    /// **`error`, off § 7.8's MUST NOT**, which binds the server that sent the
+    /// `101`. What it costs is why the sentence was written: a `101` hands the
+    /// connection over — everything after the response's empty line is spoken
+    /// in the new protocol, so a client that never named it has nothing to say
+    /// and nothing to wait for, the loss
+    /// [`upgrade_101_missing`](crate::violations::upgrade::UPGRADE_101_MISSING)
+    /// describes too. The `_unsolicited` and `_ignored` entries beside it state
+    /// no keyword and rank on whether the exchange survives, which here it does
+    /// not.
     ///
     // cite(RFC 9110 § 7.8): "A server MUST NOT switch to a protocol that was not indicated by the client in the corresponding request's Upgrade header field."
     STATUS_101_PROTOCOL_FORBIDDEN = {
