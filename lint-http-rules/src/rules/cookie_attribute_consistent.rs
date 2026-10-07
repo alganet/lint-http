@@ -359,7 +359,8 @@ impl CookieAttributeConsistent {
             ctx.report_with(
                 &COOKIE_VALUE_CHARACTER_FORBIDDEN,
                 about(&format!(
-                    "Set-Cookie value '{value}' contains a character outside cookie-octet: '{c}'"
+                    "Set-Cookie value '{value}' holds {}, which is outside cookie-octet",
+                    crate::helpers::shown::describe_char(c)
                 )),
             )
         })
@@ -1826,6 +1827,32 @@ mod tests {
         .map(|v| v.violation)
         .collect();
         assert!(ids.iter().any(|i| i == expected), "{line:?}: {ids:?}");
+        Ok(())
+    }
+
+    /// The octet a value fails on is named, not printed: %xA0 printed as
+    /// itself reads as the space it is not, and an operator looking for a
+    /// space in the value finds none.
+    #[test]
+    fn a_value_octet_is_named_rather_than_printed() -> anyhow::Result<()> {
+        use crate::test_helpers::make_test_transaction_with_response;
+        use hyper::header::HeaderValue;
+        let mut tx = make_test_transaction_with_response(200, &[]);
+        tx.response
+            .as_mut()
+            .unwrap()
+            .headers
+            .append("set-cookie", HeaderValue::from_bytes(b"a=1\xa0")?);
+        let rule = CookieAttributeConsistent;
+        let v = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        )
+        .expect("a finding");
+        assert_eq!(v.violation, "cookie_value_character_forbidden");
+        assert!(v.message.contains("holds 0xA0"), "{}", v.message);
         Ok(())
     }
 
