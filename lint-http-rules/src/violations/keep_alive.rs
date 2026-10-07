@@ -182,10 +182,12 @@ defects! {
     /// configured number instead of advising a smaller one, because which number
     /// is right is exactly what no document answers.
     ///
-    /// `warn`, with the rest of the subject. A recipient reads the field, keeps
-    /// the connection open for as long as it is willing to, and the timeout is
-    /// advisory in both directions — what an operator is being told is that a
-    /// peer is asking for far more than this deployment expects.
+    /// `warn`, from the limit and not from a sentence, which is what sets it
+    /// apart from the rest of the subject: the other four are three
+    /// productions and a field-specific MUST, at `error`. A recipient reads the
+    /// field, keeps the connection open for as long as it is willing to, and
+    /// the timeout is advisory in both directions — what an operator is being
+    /// told is that a peer is asking for far more than this deployment expects.
     KEEP_ALIVE_TIMEOUT_INVALID = {
         id: "keep_alive_timeout_invalid",
         title: "Keep-Alive asks for a timeout above the configured maximum",
