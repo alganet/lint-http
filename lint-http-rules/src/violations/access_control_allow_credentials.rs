@@ -137,7 +137,8 @@ defects! {
         spec: &[FETCH_3_3_4, FETCH_4_10],
     }
 
-    /// `true` on this field beside an `Access-Control-Allow-Origin` of `*`.
+    /// `true` on this field beside an `Access-Control-Allow-Origin` of `*`, in
+    /// answer to a request that carries `Origin`.
     ///
     /// The two are mutually exclusive by construction rather than by
     /// prohibition: the CORS check returns success on `*` only for a request
@@ -145,6 +146,16 @@ defects! {
     /// must instead match the byte-serialized origin — which `*` never is. So a
     /// server sending both is advertising a sharing it will never get, and
     /// every request that could have used it is refused.
+    ///
+    /// **Only a CORS request is asked.** Fetch appends `Origin` to every
+    /// request whose response tainting is "cors", and those are the only
+    /// requests the CORS check is run for, so a response to a request without
+    /// `Origin` is read by no check and its pair refuses nobody. A server that
+    /// echoes the requesting origin with `true` commonly answers `*` when no
+    /// origin asked, and reporting that response named the repair the server
+    /// already makes. What the two answers cost a cache that is not told they
+    /// differ is [`vary_origin_missing`](crate::violations::vary::VARY_ORIGIN_MISSING),
+    /// which reads it from two responses.
     ///
     /// **`_conflicting` and not `_forbidden`**: no document forbids the pair.
     /// Each field is well-formed, each is honoured on its own, and what is
@@ -157,6 +168,19 @@ defects! {
     /// makes, and named the one line that is not refusing anybody. The
     /// sentence now says what the pair does and gives both repairs, since
     /// which one is right depends on whether the sender wanted credentials.
+    ///
+    /// `warn`, and `Unstated`: no sentence obliges either value, so the level
+    /// is argued from what the pair does. It is above `info` because the
+    /// deployment is wrong about itself: the `true` says the server shares
+    /// with credentialed requests, every one of them is refused, and a feature
+    /// the server configured does not work — where
+    /// [`_redundant`](ACCESS_CONTROL_ALLOW_CREDENTIALS_REDUNDANT), whose sender
+    /// got the no-sharing it asked for, is this subject's `info`. It is below
+    /// `error` because neither value falls outside its production and the
+    /// uncredentialed sharing the `*` gives works as configured; this
+    /// subject's `error` is
+    /// [`_invalid`](ACCESS_CONTROL_ALLOW_CREDENTIALS_INVALID), a value the
+    /// grammar does not generate.
     ///
     // cite(Fetch § 4.10): "If request’s credentials mode is not "include" and origin is `*`, then return success."
     // cite(Fetch § 4.10): "If request’s credentials mode is not "include", then return success."

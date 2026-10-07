@@ -54,7 +54,7 @@ impl RuleMeta for AccessControlAllowCredentialsWhenOrigin {
     }
 
     fn description(&self) -> &'static str {
-        "This rule reads the Cross-Origin Resource Sharing (CORS) response headers that decide whether a response may be shared with credentials, and asks two things.\n\n**The value.** `Access-Control-Allow-Credentials` carries one value and the CORS check compares it as bytes: `true` returns success and every other value falls through to the algorithm's failure. So `TRUE`, `false`, `1` or anything else is a header that is present and shares nothing, and is reported as that. The comparison here used to be case-insensitive, which told an operator that `TRUE` had enabled credentialed sharing.\n\n**The pairing.** A value of `true` beside an `Access-Control-Allow-Origin` of `*` turns nothing on. No sentence forbids the pair, and the wildcard still shares with a request that carries no credentials, for which the CORS check never reads this field. A credentialed request must match the byte-serialized origin instead, which `*` never is. A server sending both is advertising a sharing it will never get, and the repair depends on what it wanted: the requesting origin in place of `*` to share with credentials, or no credentials line to share without them.\n\nThe origin header is only scanned for a `*` here; what its value may be is `access_control_allow_origin_valid`'s finding."
+        "This rule reads the Cross-Origin Resource Sharing (CORS) response headers that decide whether a response may be shared with credentials, and asks two things.\n\n**The value.** `Access-Control-Allow-Credentials` carries one value and the CORS check compares it as bytes: `true` returns success and every other value falls through to the algorithm's failure. So `TRUE`, `false`, `1` or anything else is a header that is present and shares nothing, and is reported as that. The comparison here used to be case-insensitive, which told an operator that `TRUE` had enabled credentialed sharing.\n\n**The pairing.** A value of `true` beside an `Access-Control-Allow-Origin` of `*` turns nothing on. No sentence forbids the pair, and the wildcard still shares with a request that carries no credentials, for which the CORS check never reads this field. A credentialed request must match the byte-serialized origin instead, which `*` never is. A server sending both is advertising a sharing it will never get, and the repair depends on what it wanted: the requesting origin in place of `*` to share with credentials, or no credentials line to share without them. The pairing is asked only of a response to a request carrying `Origin`: every request the CORS check reads carries one, and a server that echoes the requesting origin when one is sent commonly answers `*` when none is.\n\nThe origin header is only scanned for a `*` here; what its value may be is `access_control_allow_origin_valid`'s finding."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -90,7 +90,12 @@ impl RuleMeta for AccessControlAllowCredentialsWhenOrigin {
             Example {
                 compliance: Compliance::NonCompliant,
                 label: Some("(wildcard with credentials)"),
-                snippet: "HTTP/1.1 200 OK\nAccess-Control-Allow-Origin: *\nAccess-Control-Allow-Credentials: true",
+                snippet: "GET /data HTTP/1.1\nHost: api.example.com\nOrigin: https://app.example.com\n\nHTTP/1.1 200 OK\nAccess-Control-Allow-Origin: *\nAccess-Control-Allow-Credentials: true",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("(no `Origin`: no CORS check reads the response)"),
+                snippet: "GET /data HTTP/1.1\nHost: api.example.com\n\nHTTP/1.1 200 OK\nAccess-Control-Allow-Origin: *\nAccess-Control-Allow-Credentials: true",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -215,7 +220,19 @@ impl Rule for AccessControlAllowCredentialsWhenOrigin {
             // credentialed request must instead match the byte-serialized origin
             // — which `*` is not. A server sending both is advertising a sharing
             // it will never get.
-            if acao_has_star {
+            //
+            // **Only to a request that carries `Origin`.** The CORS check runs
+            // on a request whose response tainting is "cors", and every such
+            // request carries `Origin`, so a response to one without it is read
+            // by no check: there is no credentialed request for the `*` to
+            // refuse and no requesting origin to answer with. A server that
+            // echoes the origin with `true` when one is sent commonly answers
+            // `*` without one, and reporting that response told it to make the
+            // repair it already makes. What the two answers cost a cache is
+            // `vary_origin_missing`'s, read from two responses.
+            // cite(Fetch § 3.2): "If request’s response tainting is "cors" or request’s mode is either "websocket" or "webtransport", then append (`Origin`, serializedOrigin) to request’s header list."
+            // cite(Fetch § 4.4): "If request’s response tainting is "cors" and a CORS check for request and response returns failure, then return a network error."
+            if acao_has_star && tx.request.headers.contains_key("origin") {
                 return Some(ctx.report(&ACCESS_CONTROL_ALLOW_CREDENTIALS_CONFLICTING));
             }
 
@@ -237,14 +254,33 @@ mod tests {
     use crate::test_helpers::make_test_transaction;
 
     #[rstest]
-    #[case(Some("*"), Some("true"), true)]
+    #[case(Some("https://b.example"), Some("*"), Some("true"), true)]
+    #[case(Some("null"), Some("*"), Some("true"), true)]
+    // No `Origin`, so no CORS check reads the response: the pair refuses
+    // nobody, and the server may well echo the origin when one is sent.
+    #[case(None, Some("*"), Some("true"), false)]
+    #[case(None, Some("https://a.example, *"), Some("true"), false)]
     // `false` is not the byte sequence `true`, so the header shares nothing —
-    // a finding about the value rather than about the pairing.
-    #[case(Some("*"), Some("false"), true)]
-    #[case(Some("https://a.example"), Some("true"), false)]
-    #[case(Some("https://a.example"), None, false)]
-    #[case(Some("https://a.example, *"), Some("true"), true)]
+    // a finding about the value rather than about the pairing, and the value
+    // is the same whoever asked.
+    #[case(Some("https://b.example"), Some("*"), Some("false"), true)]
+    #[case(None, Some("*"), Some("false"), true)]
+    #[case(None, Some("*"), Some("TRUE"), true)]
+    #[case(
+        Some("https://b.example"),
+        Some("https://a.example"),
+        Some("true"),
+        false
+    )]
+    #[case(Some("https://b.example"), Some("https://a.example"), None, false)]
+    #[case(
+        Some("https://b.example"),
+        Some("https://a.example, *"),
+        Some("true"),
+        true
+    )]
     fn check_acl_credentials_cases(
+        #[case] origin: Option<&str>,
         #[case] acao: Option<&str>,
         #[case] acc: Option<&str>,
         #[case] expect_violation: bool,
@@ -261,6 +297,10 @@ mod tests {
         if !pairs.is_empty() {
             tx = crate::test_helpers::make_test_transaction_with_response(200, &pairs);
         }
+        tx.request.headers = match origin {
+            Some(o) => crate::test_helpers::make_headers_from_pairs(&[("origin", o)]),
+            None => hyper::HeaderMap::new(),
+        };
 
         let v = crate::test_helpers::run_rule(
             &rule,
@@ -375,13 +415,15 @@ mod tests {
     #[case::wildcard("true", "access_control_allow_credentials_conflicting")]
     fn each_finding_names_its_entry(#[case] value: &str, #[case] id: &str) {
         let rule = AccessControlAllowCredentialsWhenOrigin;
-        let tx = crate::test_helpers::make_test_transaction_with_response(
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
             200,
             &[
                 ("access-control-allow-origin", "*"),
                 ("access-control-allow-credentials", value),
             ],
         );
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("origin", "https://b.example")]);
         let found = crate::test_helpers::run_rule(
             &rule,
             &tx,
@@ -512,13 +554,15 @@ mod tests {
     #[test]
     fn star_with_whitespace_true_is_violation() {
         let rule = AccessControlAllowCredentialsWhenOrigin;
-        let tx = crate::test_helpers::make_test_transaction_with_response(
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
             200,
             &[
                 ("access-control-allow-origin", "*"),
                 ("access-control-allow-credentials", "  true  "),
             ],
         );
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("origin", "https://b.example")]);
         let v = crate::test_helpers::run_rule(
             &rule,
             &tx,
@@ -535,6 +579,7 @@ mod tests {
 
         let rule = AccessControlAllowCredentialsWhenOrigin;
         let mut tx = make_test_transaction();
+        tx.request.headers = make_headers_from_pairs(&[("origin", "https://b.example")]);
         let mut hdrs = make_headers_from_pairs(&[("access-control-allow-origin", "https://a")]);
         // append separate header value containing '*'
         hdrs.append("access-control-allow-origin", HeaderValue::from_static("*"));
