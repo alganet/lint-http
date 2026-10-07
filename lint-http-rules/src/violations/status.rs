@@ -737,10 +737,9 @@ defects! {
     /// § 13.1.3 says the same about `If-Modified-Since` with `SHOULD NOT` and
     /// `SHOULD`. Two sentences, two strengths — and one sender, one repair, and
     /// one loss: the client already holds the representation and receives it
-    /// again. This catalogue ranks by what a finding costs, so a difference in
-    /// modal with no difference in consequence is a difference in *wording*,
-    /// and an entry whose split rests on wording is the split this campaign
-    /// undoes wherever it finds one.
+    /// again. An operator silencing "a false precondition was answered with
+    /// the representation" means both, so the two are one id, and the id takes
+    /// the weaker sentence's level.
     ///
     /// The cost is that neither section governs a finding, so none carries a
     /// citation and each message names the one it was read from. That is the
@@ -754,8 +753,12 @@ defects! {
     /// other quotes nothing — evidence differing in kind. Here both are stated
     /// sentences about the same act, which is the case where merging is safe.
     ///
-    /// `warn`: the exchange is complete and correct, and what was spent is the
-    /// bandwidth the conditional request existed to save.
+    /// `warn`, as [`content_range_missing`](crate::violations::content_range::CONTENT_RANGE_MISSING)
+    /// is, and for its reason: an entry over a MUST and a SHOULD defaults to
+    /// the weaker, because raising it would raise the `If-Modified-Since` half
+    /// with the `If-None-Match` one. What either half costs is the bandwidth
+    /// the conditional request existed to save; the exchange is complete and
+    /// correct.
     STATUS_304_MISSING = {
         id: "status_304_missing",
         title: "A false precondition is answered with a 2xx rather than 304",
