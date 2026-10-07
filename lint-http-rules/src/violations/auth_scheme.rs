@@ -19,6 +19,7 @@
 //! configuration is being written against it.
 
 use crate::lint::Severity;
+use crate::lint::Strength;
 use crate::rules::SpecRef;
 use crate::violations::defects;
 
@@ -48,13 +49,22 @@ defects! {
     /// a name nothing can be looked up under — whichever direction the field
     /// was travelling.
     ///
+    /// **`error`, from the production.** § 11.1 writes `auth-scheme = token`,
+    /// so a scheme holding a non-`tchar` octet derives from § 5.6.2's
+    /// production no more than an `auth-param` name does, and
+    /// `auth_param_name_character_forbidden` takes `Grammar` from it one
+    /// section on. This entry quoted only the prose naming the token, which is
+    /// why it stated no strength; the production is quoted beside it now.
+    ///
     // cite(RFC 9110 § 11.1): "It uses a case-insensitive token to identify the authentication scheme"
+    // cite(RFC 9110 § 5.6.2): "token = 1*tchar tchar = "!" / "#" / "$" / "%" / "&" / "'" / "*" / "+" / "-" / "." / "^" / "_" / "`" / "|" / "~" / DIGIT / ALPHA"
     AUTH_SCHEME_CHARACTER_FORBIDDEN = {
         id: "auth_scheme_character_forbidden",
         title: "Authentication scheme holds a character outside token",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[RFC_9110_11_2],
+        strength: Strength::Grammar,
     }
 
     /// A scheme name that is a perfectly good `token` and that the IANA HTTP

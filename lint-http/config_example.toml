@@ -1191,7 +1191,8 @@ severity = "error"
 
 [violations.auth_scheme_character_forbidden]
 # Authentication scheme holds a character outside token
-severity = "warn"
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.auth_scheme_unregistered]
 # An authentication scheme is not in the IANA registry
@@ -3447,7 +3448,8 @@ severity = "error"
 
 [violations.token_character_forbidden]
 # Token holds a character outside tchar
-severity = "warn"
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.token_empty]
 # Token is written with no characters in it
