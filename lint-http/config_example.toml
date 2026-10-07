@@ -2382,7 +2382,8 @@ severity = "error"
 
 [violations.list_member_missing]
 # List with a one-element floor holds no element
-severity = "warn"
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.location_empty]
 # Location is written with nothing in it

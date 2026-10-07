@@ -1126,6 +1126,19 @@ mod tests {
     /// and that is prose about another entry rather than a claim about this
     /// one. The opening is what makes it a claim about this one.
     fn level_paragraphs() -> Vec<(String, String, &'static str)> {
+        doc_paragraphs()
+            .into_iter()
+            .filter_map(|(id, paragraph)| {
+                opens_with_a_level(&paragraph).map(|level| (id, paragraph, level))
+            })
+            .collect()
+    }
+
+    /// Every paragraph of every entry's doc comment, as `(id, the paragraph
+    /// joined onto one line)`: the walk [`level_paragraphs`] filters, and the
+    /// one [`a_level_paragraph_ranks_its_entry_with_company_at_that_level`]
+    /// reads for a paragraph that opens with its company instead.
+    fn doc_paragraphs() -> Vec<(String, String)> {
         let mut out = Vec::new();
         for (_, id, block) in violation_comment_blocks() {
             let prose: Vec<&str> = block
@@ -1135,10 +1148,9 @@ mod tests {
             let mut paragraph = String::new();
             for line in prose.iter().chain(std::iter::once(&"")) {
                 if line.is_empty() {
-                    if let Some(level) = opens_with_a_level(&paragraph) {
-                        out.push((id.clone(), std::mem::take(&mut paragraph), level));
+                    if !paragraph.is_empty() {
+                        out.push((id.clone(), std::mem::take(&mut paragraph)));
                     }
-                    paragraph.clear();
                     continue;
                 }
                 if !paragraph.is_empty() {
@@ -1224,6 +1236,23 @@ mod tests {
         let rest_of_subject = clause.contains("with the rest of the subject")
             || clause.contains("with the rest of this subject");
         (names, rest_of_subject)
+    }
+
+    /// The entry a paragraph opens by ranking its own with, or `None`:
+    /// *Level with [`LIST_MEMBER_EMPTY`] on purpose*, *Ranked with
+    /// [`QVALUE_MALFORMED`] rather than above it*. The house's other way to
+    /// state a level, which names the company and leaves the level to it.
+    fn opens_with_company(paragraph: &str) -> Option<&str> {
+        let text = paragraph.trim_start_matches('*').trim_start();
+        let rest = ["Level with ", "Ranked with ", "Ranks with "]
+            .iter()
+            .find_map(|opener| text.strip_prefix(opener))?;
+        let rest = rest.strip_prefix('[').unwrap_or(rest);
+        rest.strip_prefix('`')
+            .and_then(|n| n.split_once('`'))
+            .map(|(name, _)| name)
+            .filter(|n| !n.is_empty())
+            .filter(|n| n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
     }
 
     /// The token a citation comment opens with, assembled rather than spelled.
@@ -1389,6 +1418,16 @@ mod tests {
         if let Some(after) = s[lead..].strip_prefix('*') {
             return Some((lead + 1 + digits(after), false, true));
         }
+        // `#` is RFC 9110 § 5.6.1's list operator, an ABNF extension that
+        // repeats the way `*` does: `1#element`, `#( token / quoted-string )`.
+        // It always repeats something, so one followed by nothing it could
+        // repeat is the `#` of prose ("see #3").
+        if let Some(after) = s[lead..].strip_prefix('#') {
+            let max = digits(after);
+            return after[max..]
+                .starts_with(|c: char| c.is_ascii_alphabetic() || c == '(')
+                .then_some((lead + 1 + max, false, true));
+        }
         if lead > 0 {
             return Some((lead, false, false));
         }
@@ -1423,10 +1462,24 @@ mod tests {
                 .any(|word| word == "ABNF")
     }
 
+    /// Whether `text` is one of RFC 9110 § 5.6.1.1's list expansions,
+    /// `1#element => element *( OWS "," OWS element )`: the syntax a `#` stands
+    /// for, written for a sender to generate. `=>` is that section's own
+    /// notation for what the construct is written as, so both sides are read
+    /// the way the right-hand side of a rule is.
+    fn is_list_expansion(text: &str) -> bool {
+        text.split_once(" => ")
+            .is_some_and(|(lhs, rhs)| is_abnf_expression(lhs) && is_abnf_expression(rhs))
+    }
+
     /// Whether a quoted sentence is a grammar the sender's value is held to:
-    /// a named rule, a bare right-hand side, or the sentence printing one.
+    /// a named rule, a bare right-hand side, a list expansion, or the sentence
+    /// printing one.
     fn quotes_a_production(text: &str) -> bool {
-        is_abnf_production(text) || is_abnf_expression(text) || announces_a_production(text)
+        is_abnf_production(text)
+            || is_abnf_expression(text)
+            || is_list_expansion(text)
+            || announces_a_production(text)
     }
 
     /// **The parse above is only safe while every cite is one line.**
@@ -1604,24 +1657,51 @@ mod tests {
     ///   subject's other entries. Not in all of them: a subject routinely holds
     ///   an entry that argues its own exception on its own page, and the claim
     ///   survives one; it does not survive being the minority.
+    /// - **A paragraph that opens with its company** — *Level with
+    ///   [`LIST_MEMBER_EMPTY`] on purpose* — names no level and leaves it to
+    ///   the company, so the entry ships the company's. That one argued its
+    ///   entry level with a sibling that had been `error` for three weeks
+    ///   while it stood at `warn`, and the value both reach drew either level
+    ///   by which rule asked first.
     ///
     /// A company written in prose (*with `Via`'s obsolete spelling*) names no
     /// entry and is beyond this, and so is a contrast (*rather than the `warn`
     /// that ending usually takes*), which claims the levels differ.
     #[test]
     fn a_level_paragraph_ranks_its_entry_with_company_at_that_level() {
+        // An entry is named by its id or by its static's, which is the id
+        // uppercased for every def in this catalogue; a static spelled
+        // otherwise would go unread here, never misread.
+        let entry_named = |name: &str| {
+            by_id(name).or_else(|| {
+                name.chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+                    .then(|| by_id(&name.to_ascii_lowercase()))
+                    .flatten()
+            })
+        };
         let subjects = subject_of();
         let mut wrong = Vec::new();
+        for (id, paragraph) in doc_paragraphs() {
+            let Some(company) = opens_with_company(&paragraph).and_then(entry_named) else {
+                continue;
+            };
+            let own = by_id(&id).unwrap_or_else(|| panic!("{id} is in no catalogue"));
+            if company.default_severity != own.default_severity {
+                wrong.push(format!(
+                    "{id}: reports at {} and opens a paragraph level with {}, which reports at {}",
+                    own.default_severity.name(),
+                    company.id,
+                    company.default_severity.name(),
+                ));
+            }
+        }
         for (id, paragraph, level) in level_paragraphs() {
             let (names, rest_of_subject) = clause_company(&paragraph, level);
             for name in names {
-                let named = by_id(name).or_else(|| {
-                    name.chars()
-                        .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
-                        .then(|| by_id(&name.to_ascii_lowercase()))
-                        .flatten()
-                });
-                if let Some(def) = named.filter(|def| def.default_severity.name() != level) {
+                if let Some(def) =
+                    entry_named(name).filter(|def| def.default_severity.name() != level)
+                {
                     wrong.push(format!(
                         "{id}: argues {level} with {}, which reports at {}",
                         def.id,
@@ -1699,6 +1779,19 @@ mod tests {
         assert_eq!(
             clause_company("`warn`, with `Via`'s obsolete spelling", "warn"),
             (vec!["Via"], false),
+        );
+        // The other way to state a level: open with the company.
+        assert_eq!(
+            opens_with_company("Level with [`LIST_MEMBER_EMPTY`] on purpose."),
+            Some("LIST_MEMBER_EMPTY"),
+        );
+        assert_eq!(
+            opens_with_company("**Ranked with the sibling it is the analogue of.**"),
+            None,
+        );
+        assert_eq!(
+            opens_with_company("Ranked with [`QVALUE_MALFORMED`] rather than above it"),
+            Some("QVALUE_MALFORMED"),
         );
     }
 
@@ -1794,6 +1887,15 @@ mod tests {
         ));
         assert!(!is_abnf_expression("relation-type"));
         assert!(!is_abnf_expression("and/or"));
+        // The list operator repeats as `*` does.
+        assert!(is_abnf_expression("#( token / quoted-string )"));
+        assert!(!is_abnf_expression("see #3"));
+        // § 5.6.1.1's expansions, which print what a list is written as.
+        assert!(is_list_expansion(
+            "1#element => element *( OWS \",\" OWS element )"
+        ));
+        assert!(is_list_expansion("#element => [ 1#element ]"));
+        assert!(!is_list_expansion("a sender => a recipient"));
         // The sentence handing the reader to a rule printed below it.
         assert!(announces_a_production(
             "The ABNF for the type parameter's value is:"
