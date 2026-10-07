@@ -862,9 +862,9 @@ mod tests {
     /// takes from HTTP rather than defines — so an operator who silenced the
     /// stray comma in a `Vary` has silenced it here too.
     ///
-    /// Seven of the eight are values no production generates and report at
-    /// `error`; the eighth is the lone comma, which lists no member and which
-    /// no sentence prohibits.
+    /// All eight are values no production generates and report at `error`,
+    /// the lone comma among them: it lists no member, and the `1#` syntax
+    /// RFC 9110 § 5.6.1.1 gives a sender generates no value without one.
     #[test]
     fn the_fields_own_grammar_reports_the_subjects_it_is_written_from() {
         for (value, id) in [
@@ -881,17 +881,12 @@ mod tests {
                 "forwarded_parameter_duplicated",
             ),
             ("for=192.0.2.1,,for=192.0.2.2", "list_member_empty"),
+            (",", "list_member_missing"),
         ] {
             let (violation, severity) = judge_defect(value).unwrap_or_else(|| panic!("{value}"));
             assert_eq!(violation, id, "{value}");
             assert_eq!(severity, crate::lint::Severity::Error, "{value}");
         }
-        // The one id here whose entry claims no sentence: a field value that is
-        // a lone comma lists no member, and § 5.6.1 prohibits nobody from
-        // writing one.
-        let (violation, severity) = judge_defect(",").expect("a finding for a lone comma");
-        assert_eq!(violation, "list_member_missing");
-        assert_eq!(severity, crate::lint::Severity::Warn);
     }
 
     /// `""` is a `quoted-string`, so `value` derives it, and its emptiness is

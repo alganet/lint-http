@@ -91,11 +91,19 @@ defects! {
     /// read which of the two its field uses.
     ///
     /// Level with [`LIST_MEMBER_EMPTY`] on purpose. Both are the sender failing
-    /// the same construct, no sentence ranks them, and manufacturing a split
-    /// between them would be the catalogue inventing a preference the
-    /// specification does not state. It also keeps the value that breaks both —
-    /// a field of nothing but commas — reporting at one level whichever branch
-    /// a rule happens to ask first.
+    /// the same construct: § 5.6.1.1 follows its MUST NOT on an empty element
+    /// with *in other words*, and the syntax it then gives a sender for `1#`
+    /// generates no empty value. That production is what ranks this entry, by
+    /// RFC 9110 § 2.2's MUST NOT on an element matching no ABNF rule, and the
+    /// level is the one the empty member's MUST NOT gives it. It also keeps
+    /// the value that breaks both — a field of nothing but commas — reporting
+    /// at one level whichever branch a rule happens to ask first.
+    ///
+    /// **It stood at `warn` while this paragraph said the two were level.** The
+    /// empty member moved to `error` when every entry was read against the
+    /// keyword binding its sender, this one stated no strength and stayed, and
+    /// `Warning: ,` was an `error` from a rule asking the members first and a
+    /// `warn` from one asking the floor.
     ///
     /// **One entry in both notations, citing one of them.** A field written in
     /// RFC 2616's augmented BNF — `Accept-Patch`, a WebSocket handshake's
@@ -108,12 +116,14 @@ defects! {
     /// where they decide it.
     ///
     // cite(RFC 9110 § 5.6.1.2): "In contrast, the following values would be invalid, since at least one non-empty element is required by the example-list production:"
+    // cite(RFC 9110 § 5.6.1.1, label: the sender's 1# syntax): "1#element => element *( OWS "," OWS element )"
     LIST_MEMBER_MISSING = {
         id: "list_member_missing",
         title: "List with a one-element floor holds no element",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[RFC_9110_5_6_1_2],
+        strength: Strength::Grammar,
     }
 }
 
