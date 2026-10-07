@@ -10,6 +10,14 @@
 //! reach [`crate::http_date`], and each of them used to word the same two
 //! verdicts about its own field. One production, one pair of ids.
 //!
+//! **A cookie's `Expires` reaches the reader and not, mostly, these ids.**
+//! RFC 6265 § 4.1.1 writes `sane-cookie-date` under a SHOULD NOT over its
+//! whole grammar, and every entry here states the MUST a sender of an
+//! `HTTP-date` breaks; so an unreadable or empty `Expires` reports the cookie
+//! subject's `cookie_expires_date_malformed` and `cookie_expires_empty`, at
+//! that sentence's level. The weekday entry is the one it shares, since
+//! RFC 5322 § 3.3's MUST is about what the date means and not a grammar.
+//!
 //! **The two entries are what a `bool` could not separate.** § 5.6.7 states two
 //! obligations that run in opposite directions — a recipient MUST accept all
 //! three formats, a sender MUST generate only IMF-fixdate — so a value can fail

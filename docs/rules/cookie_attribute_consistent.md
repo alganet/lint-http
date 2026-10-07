@@ -28,6 +28,8 @@ It also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 def
 - [cookie_attribute_obsolete](../violations/cookie_attribute_obsolete.md) — Set-Cookie carries an attribute only RFC 2109 defined
 - [cookie_attribute_separator_space_missing](../violations/cookie_attribute_separator_space_missing.md) — Set-Cookie separates an attribute with ';' and no space
 - [cookie_domain_missing](../violations/cookie_domain_missing.md) — Set-Cookie Domain attribute carries no value
+- [cookie_expires_date_malformed](../violations/cookie_expires_date_malformed.md) — Set-Cookie Expires is not a date a user agent will read
+- [cookie_expires_empty](../violations/cookie_expires_empty.md) — Set-Cookie Expires is written with no date after its '='
 - [cookie_expires_malformed](../violations/cookie_expires_malformed.md) — Set-Cookie Expires is readable but is not an rfc1123-date
 - [cookie_expires_missing](../violations/cookie_expires_missing.md) — Set-Cookie Expires attribute carries no value
 - [cookie_flag_value_forbidden](../violations/cookie_flag_value_forbidden.md) — Set-Cookie writes a value on a flag attribute
@@ -47,8 +49,6 @@ It also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 def
 - [cookie_value_character_forbidden](../violations/cookie_value_character_forbidden.md) — Cookie value holds a character outside cookie-octet
 - [domain_name_whitespace_or_control_forbidden](../violations/domain_name_whitespace_or_control_forbidden.md) — Domain name holds whitespace or a control character
 - [http_date_day_name_conflicting](../violations/http_date_day_name_conflicting.md) — Timestamp names a weekday its own date does not fall on
-- [http_date_empty](../violations/http_date_empty.md) — A date field is written with no timestamp on it
-- [http_date_malformed](../violations/http_date_malformed.md) — Timestamp derives from no HTTP-date format
 
 ## Specifications
 
@@ -138,6 +138,12 @@ Set-Cookie: SID=1; Version=1; Comment="session"; Path=/
 
 ```http
 Set-Cookie: SID=1; Expires=NotADate
+```
+
+### ❌ Bad — Expires is written with its '=' and no date, so a user agent ignores it
+
+```http
+Set-Cookie: SID=1; Expires=
 ```
 
 ### ❌ Bad — the hyphenated form every user agent reads, which is still not the rfc1123-date § 4.1.1 asks a sender for

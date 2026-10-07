@@ -859,7 +859,7 @@ mod tests {
     }
 
     #[test]
-    fn a_timestamp_no_recipient_can_read_is_one_defect_in_three_fields() {
+    fn a_timestamp_no_recipient_can_read_is_one_defect_in_two_fields() {
         let response = |pairs: &[(&str, &str)]| {
             let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
             tx.response.as_mut().expect("a response").headers =
@@ -909,11 +909,17 @@ mod tests {
             ]),
         )
         .expect("a finding");
-        assert_eq!(expires.violation, "http_date_malformed");
 
-        // And a rule that reads another field still names it: one id, three
-        // fields, three sentences.
-        assert_ne!(sunset_here.message, expires.message);
+        // A cookie's `Expires` reaches the same reader and reports the cookie
+        // subject's entry: RFC 6265 § 4.1.1 writes `sane-cookie-date` under a
+        // SHOULD NOT, and `http_date_malformed` states the MUST a sender of an
+        // `HTTP-date` breaks.
+        assert_eq!(expires.violation, "cookie_expires_date_malformed");
+        assert_eq!(expires.severity, crate::lint::Severity::Warn);
+
+        // And a rule that reads another field still names it: one id, two
+        // fields, two sentences.
+        assert_ne!(sunset_here.message, here(&[("date", "not-a-date")]).message);
     }
 
     #[rstest]

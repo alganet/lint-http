@@ -808,9 +808,9 @@ defects! {
     /// An `Expires` a user agent reads without difficulty and § 4.1.1's
     /// grammar does not admit.
     ///
-    /// **Distinct from [`HTTP_DATE_MALFORMED`](crate::violations::http_date)
-    /// beside it, and what the recipient can do is why.** That entry says the
-    /// field names no instant, so a cache has nothing to compute with. This one
+    /// **Distinct from [`COOKIE_EXPIRES_DATE_MALFORMED`] below it, and what the
+    /// recipient can do is why.** That entry says no user agent reads the
+    /// value, so the attribute is ignored. This one
     /// cannot say that: RFC 6265 § 5.2.1 sends the user agent to § 5.1.1 for
     /// this attribute and nowhere else, and § 5.1.1's algorithm — a MUST — is
     /// far wider than `rfc1123-date`. It tokenizes on delimiters, and `-` is
@@ -826,9 +826,9 @@ defects! {
     /// failing to parse when no such date exists. A `31-Feb` clears every bound
     /// in step 5 and denotes nothing, so a user agent ignores the attribute and
     /// the cookie becomes a session cookie: that is
-    /// [`HTTP_DATE_MALFORMED`](crate::violations::http_date)'s subject, and an
-    /// entry whose argument for `info` is that the recipient reads the value
-    /// must not be the one that claims it.
+    /// [`COOKIE_EXPIRES_DATE_MALFORMED`]'s subject, and an entry whose argument
+    /// for `info` is that the recipient reads the value must not be the one
+    /// that claims it.
     ///
     /// **RFC 850's and asctime's spellings are here too**, though both derive
     /// from `HTTP-date`. RFC 9110 § 5.6.7 refuses them to a sender of
@@ -865,6 +865,59 @@ defects! {
             interoperability failure here to warn anybody about, and `warn` on traffic \
             from most of the web's largest origins is how an operator learns to turn a \
             whole id off.",
+    }
+
+    /// An `Expires` value no user agent reads: one that derives from no date
+    /// format, names a day that does not exist (`31-Feb`), or carries the leap
+    /// second `rfc1123-date` stops short of. § 5.1.1 fails to parse each, and
+    /// § 5.2.1 then ignores the attribute, so the cookie lasts for the session
+    /// where the server wrote a lifetime.
+    ///
+    /// **`_date_malformed`, beside a `_malformed` that names the other half.**
+    /// [`COOKIE_EXPIRES_MALFORMED`] is a value outside `sane-cookie-date` that
+    /// § 5.1.1 still reads; this one is outside it and read by nothing. Both
+    /// derive from no `rfc1123-date`, which is what the ending says, and the
+    /// part says which question failed here: whether the value is a date.
+    ///
+    /// **`warn`, from § 4.1.1's SHOULD NOT, level with `cookie_max_age_malformed`.**
+    /// `sane-cookie-date` is a production of the grammar that sentence weakens,
+    /// so RFC 9110 § 2.2's MUST NOT is not the argument, though
+    /// `http_date_malformed` states it for the same octets in `Date` or
+    /// `Last-Modified`. What is lost is the attribute and not the cookie, which
+    /// is exactly what `Max-Age=soon` loses under § 5.2.2.
+    ///
+    // cite(RFC 6265 § 4.1.1, label: expires-av): "expires-av        = "Expires=" sane-cookie-date"
+    // cite(RFC 6265 § 4.1.1): "Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:"
+    // cite(RFC 6265 § 5.2.1): "If the attribute-value failed to parse as a cookie date, ignore the cookie-av."
+    COOKIE_EXPIRES_DATE_MALFORMED = {
+        id: "cookie_expires_date_malformed",
+        title: "Set-Cookie Expires is not a date a user agent will read",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_6265_4_1_1, RFC_6265_5_1_1],
+        strength: Strength::Should,
+    }
+
+    /// `Expires=` with nothing after the `=`. The bare attribute is
+    /// [`COOKIE_EXPIRES_MISSING`]: § 4.1.1 prints the `=` between the name and
+    /// the date, so writing neither and writing only the first are different
+    /// things a sender did.
+    ///
+    /// `warn`, from § 4.1.1's SHOULD NOT, as for the unreadable date above:
+    /// an empty value is no cookie-date, § 5.2.1 ignores the attribute, and
+    /// the cookie lasts for the session. `cookie_path_empty` and
+    /// `cookie_domain_empty` are the same shape for their attributes.
+    ///
+    // cite(RFC 6265 § 4.1.1, label: expires-av): "expires-av        = "Expires=" sane-cookie-date"
+    // cite(RFC 6265 § 4.1.1): "Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:"
+    // cite(RFC 6265 § 5.2.1): "If the attribute-value failed to parse as a cookie date, ignore the cookie-av."
+    COOKIE_EXPIRES_EMPTY = {
+        id: "cookie_expires_empty",
+        title: "Set-Cookie Expires is written with no date after its '='",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_6265_4_1_1],
+        strength: Strength::Should,
     }
 
     /// A cookie carrying the `Secure` attribute, sent on a request whose scheme
@@ -1156,14 +1209,31 @@ mod tests {
     /// reported them later without reading the level again: a comma in a
     /// cookie value was an `error` there, beside siblings at `warn` for the
     /// same sentence.
+    ///
+    /// **An entry is a cookie entry by who reports it, not by its name.** The
+    /// test once asked only ids starting `cookie_`, and the cookie-name and an
+    /// unreadable `Expires` reported shared ids — `token_*` and
+    /// `http_date_*` — that state `Grammar` for every other field reaching
+    /// their production. They passed here because their names did not match,
+    /// and drew `error` under the sentence this test exists for. So the
+    /// second half asks every entry a cookie rule declares.
     #[test]
     fn no_cookie_entry_claims_the_grammar_rfc_6265_weakened() {
-        let claiming: Vec<&str> = crate::violations::VIOLATIONS
+        let named = crate::violations::VIOLATIONS
             .iter()
             .filter(|def| def.id.starts_with("cookie_"))
+            .copied();
+        let declared = crate::rules::REGISTERED_RULES
+            .iter()
+            .filter(|rule| rule.id().starts_with("cookie_"))
+            .flat_map(|rule| rule.violations().iter().copied());
+        let mut claiming: Vec<&str> = named
+            .chain(declared)
             .filter(|def| def.strength == Strength::Grammar)
             .map(|def| def.id)
             .collect();
+        claiming.sort_unstable();
+        claiming.dedup();
         assert!(
             claiming.is_empty(),
             "cookie entries stating § 2.2's MUST where § 4.1.1 states a SHOULD NOT: {claiming:?}"
