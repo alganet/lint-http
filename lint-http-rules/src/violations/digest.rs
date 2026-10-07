@@ -91,10 +91,12 @@ defects! {
     /// `_obsolete`, and one entry for the two fields because one sentence
     /// retired both and the fix is the same pair of replacements.
     ///
-    /// `warn`, with `Via`'s obsolete spelling rather than with
-    /// [`http_date`](crate::violations::http_date)'s: an RFC 850 timestamp is a
-    /// form every recipient is *obliged* to read, and nothing obliges anyone to
-    /// implement a field that was removed.
+    /// `warn`, level with [`DIGEST_VALUE_MALFORMED`] and for its reason: a
+    /// recipient implementing RFC 9530 alone computes no integrity check from
+    /// this field, which is what a member it cannot read costs it too. That is
+    /// the line the deprecation family's `info` sits on the other side of: a
+    /// `Pragma` or a `Warning` nothing reads leaves the exchange as it was, and
+    /// here a check the sender meant to provide is made by nobody.
     ///
     // cite(RFC 9530): "This document obsoletes RFC 3230 and the Digest and Want-Digest HTTP fields."
     DIGEST_FIELD_OBSOLETE = {
@@ -114,7 +116,7 @@ defects! {
     /// folded into [`DIGEST_FIELD_OBSOLETE`] would send an operator to the
     /// wrong document for the reason.
     ///
-    /// `warn`, with its sibling.
+    /// `warn`, with [`DIGEST_FIELD_OBSOLETE`] and for its reason.
     ///
     // cite(RFC 7231): "The Content-MD5 header field has been removed because it was inconsistently implemented with respect to partial responses."
     CONTENT_MD5_OBSOLETE = {

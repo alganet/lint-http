@@ -117,12 +117,12 @@ defects! {
     /// documents — and a sender fixing it is not adding the name to a list, it
     /// is catching up with an RFC.
     ///
-    /// **It ranks with its siblings, where the catalogue's other `_obsolete`
-    /// entries rank below theirs.** `pragma_obsolete` and `http_date_obsolete`
-    /// name spellings a recipient still honours; nothing negotiates a draft
-    /// token any more, so the alternative advertised under one is advertised to
-    /// nobody — the same reading `x_frame_options_allow_from_obsolete` was
-    /// argued on.
+    /// **It ranks with its siblings, which not every `_obsolete` entry does:
+    /// `pragma_obsolete` sits below `pragma_conflicting`.** Nothing negotiates
+    /// a draft token any more, so the alternative advertised under one is
+    /// advertised to nobody — the same reading
+    /// `x_frame_options_allow_from_obsolete` was argued on, level with its own
+    /// sibling.
     ///
     /// **The family this can name is HTTP/3's alone**, because it is the one
     /// whose final token this crate holds. Silence about some other protocol's

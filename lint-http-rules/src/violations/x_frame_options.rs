@@ -86,12 +86,12 @@ defects! {
     /// sender writing it is not guessing — it is reading a document that was
     /// once the definition.
     ///
-    /// **Level with [`X_FRAME_OPTIONS_INVALID`], and this catalogue's other
-    /// `_obsolete` entries are why the level has to be argued for.**
-    /// `pragma_obsolete` and `http_date_obsolete` rank below their siblings
-    /// because a recipient still *honours* what they report. Nothing honours
-    /// this one: every browser treats it as an unrecognised value, so the
-    /// resource is as embeddable as it would be after a typo.
+    /// **Level with [`X_FRAME_OPTIONS_INVALID`], where `pragma_obsolete` sits
+    /// below its sibling, and the difference is what the retired value leaves
+    /// behind.** A `Pragma` nothing acts on misleads no recipient and leaves
+    /// the exchange as it was. Nothing honours this one either, and what that
+    /// leaves is a resource as embeddable as it would be after a typo: every
+    /// browser treats the value as unrecognised.
     ///
     /// It earns its own id anyway, because the repair is not the sibling's. A
     /// misspelling is fixed in this field; an `ALLOW-FROM` cannot be — the
