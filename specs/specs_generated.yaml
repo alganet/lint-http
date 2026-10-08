@@ -2941,7 +2941,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 43
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 501
+      line: 510
     - file: lint-http-rules/src/helpers/origin.rs
       line: 344
   - label: lint-http-rules/src/helpers/authority.rs (3)
@@ -2979,7 +2979,7 @@ sources:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 634
     - file: lint-http-rules/src/violations/uri.rs
-      line: 258
+      line: 264
   - label: lint-http-rules/src/helpers/authority.rs (7)
     section: § 3.2.2
     snippet: IP-literal = "[" ( IPv6address / IPvFuture  ) "]"
@@ -2989,7 +2989,7 @@ sources:
     - file: lint-http-rules/src/violations/uri.rs
       line: 218
     - file: lint-http-rules/src/violations/uri.rs
-      line: 233
+      line: 239
   - label: lint-http-rules/src/helpers/authority.rs (8)
     section: § 3.2.2
     snippet: IPvFuture  = "v" 1*HEXDIG "." 1*( unreserved / sub-delims / ":" )
@@ -3007,7 +3007,7 @@ sources:
     - file: lint-http-rules/src/helpers/ipv6.rs
       line: 50
     - file: lint-http-rules/src/violations/uri.rs
-      line: 272
+      line: 278
   - label: host grammar
     section: § 3.2.2
     snippet: host        = IP-literal / IPv4address / reg-name
@@ -3024,6 +3024,8 @@ sources:
       line: 186
     - file: lint-http-rules/src/helpers/authority.rs
       line: 242
+    - file: lint-http-rules/src/helpers/ipv6.rs
+      line: 90
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 324
     - file: lint-http-rules/src/rules/alt_used_valid.rs
@@ -3035,7 +3037,7 @@ sources:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 749
     - file: lint-http-rules/src/violations/uri.rs
-      line: 287
+      line: 293
   - label: lint-http-rules/src/helpers/authority.rs (10)
     section: § 3.2.3
     snippet: The port subcomponent of authority is designated by an optional port number in decimal following the host and delimited from it by a single colon (":") character.
@@ -3047,15 +3049,15 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 435
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 680
+      line: 689
     - file: lint-http-rules/src/helpers/origin.rs
       line: 219
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 347
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 701
+      line: 706
     - file: lint-http-rules/src/violations/uri.rs
-      line: 380
+      line: 386
   - label: lint-http-rules/src/helpers/authority.rs (11)
     section: § 3.2.3
     snippet: URI producers and normalizers should omit the port component and its ":" delimiter if port is empty or if its value would be the same as that of the scheme's default.
@@ -3089,7 +3091,7 @@ sources:
     snippet: For all URIs, the hexadecimal digits within a percent-encoding triplet (e.g., "%3a" versus "%3A") are case-insensitive and therefore should be normalized to use uppercase letters for the digits A-F.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 720
+      line: 729
     - file: lint-http-rules/src/helpers/percent_encoding.rs
       line: 154
   - label: lint-http-rules/src/helpers/authority.rs (14)
@@ -3097,7 +3099,7 @@ sources:
     snippet: Normalization should not remove delimiters when their associated component is empty unless licensed to do so by the scheme specification.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 683
+      line: 692
   - label: IPv4address grammar
     section: § 3.2.2
     snippet: IPv4address = dec-octet "." dec-octet "." dec-octet "." dec-octet
@@ -3114,8 +3116,8 @@ sources:
     section: § 3.2.2
     snippet: h16         = 1*4HEXDIG                   ; 16 bits of address represented in hexadecimal
     cited_by:
-    - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 409
+    - file: lint-http-rules/src/helpers/ipv6.rs
+      line: 89
   - label: lint-http-rules/src/helpers/origin.rs
     section: § 2
     snippet: A URI is composed from a limited set of characters consisting of digits, letters, and a few graphic symbols.
@@ -4835,7 +4837,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 411
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 423
+      line: 435
   - label: lint-http-rules/src/helpers/authority.rs (2)
     section: § 6
     snippet: TCP, UDP, UDP-Lite, SCTP, and DCCP use 16-bit namespaces for their port number registries.
@@ -4843,7 +4845,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 410
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 422
+      line: 434
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 443
 - label: RFC 6350
@@ -6235,7 +6237,7 @@ sources:
     snippet: node-port     = port / obfport port          = 1*5DIGIT obfport       = "_" 1*(ALPHA / DIGIT / "." / "_" / "-")
     cited_by:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 428
+      line: 418
     - file: lint-http-rules/src/violations/node.rs
       line: 157
   - label: nodename grammar
@@ -6897,7 +6899,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_h3_advertisement_valid.rs
       line: 169
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 926
+      line: 938
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 335
   - label: alt_svc_h3_advertisement_valid (2)
@@ -6917,7 +6919,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 160
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 758
+      line: 770
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 382
   - label: alt_svc_header_syntax
@@ -6925,19 +6927,19 @@ sources:
     snippet: This document uses the Augmented BNF defined in [RFC5234] and updated by [RFC7405] along with the "#rule" extension defined in Section 7 of [RFC7230].
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 1058
+      line: 1070
   - label: alt_svc_header_syntax (2)
     section: § 2
     snippet: Note that for the purpose of this specification, an ALPN protocol name implicitly includes TLS in the suite of protocols it identifies, unless specified otherwise in its definition.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 421
+      line: 433
   - label: alt_svc_header_syntax (3)
     section: § 3
     snippet: Alt-Svc MAY occur in any HTTP response message, regardless of the status code.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 945
+      line: 957
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 359
   - label: alt_svc_header_syntax (4)
@@ -6951,7 +6953,7 @@ sources:
     snippet: Each "alt-value" is followed by an OPTIONAL semicolon-separated list of additional parameters, each such "parameter" comprising a name and a value.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 467
+      line: 479
     - file: lint-http-rules/src/violations/alt_svc.rs
       line: 240
   - label: alt_svc_header_syntax (6)
@@ -7001,7 +7003,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 174
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 468
+      line: 480
   - label: alt_svc_header_syntax (12)
     section: § 3
     snippet: When using percent-encoding, uppercase hex digits MUST be used.
@@ -7031,7 +7033,7 @@ sources:
     snippet: alternative   = protocol-id "=" alt-authority
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 749
+      line: 761
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 415
     - file: lint-http-rules/src/violations/alt_svc.rs
@@ -7043,7 +7045,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 173
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 466
+      line: 478
     - file: lint-http-rules/src/violations/alt_svc.rs
       line: 206
     - file: lint-http-rules/src/violations/alt_svc.rs
@@ -7053,7 +7055,7 @@ sources:
     snippet: protocol-id   = token ; percent-encoded ALPN protocol name
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 750
+      line: 762
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 141
   - label: alt_svc_header_syntax (18)
@@ -7061,13 +7063,13 @@ sources:
     snippet: Alternative services that are intended to be longer lived (such as those that are not specific to the client access network) can carry the "persist" parameter with a value "1" as a hint that the service is potentially useful beyond a network configuration change.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 579
+      line: 591
   - label: alt_svc_header_syntax (19)
     section: § 3.1
     snippet: The delta-seconds value indicates the number of seconds since the response was generated for which the alternative service is considered fresh.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 603
+      line: 615
     - file: lint-http-rules/src/violations/alt_svc.rs
       line: 62
   - label: alt_svc_protocol_registered
@@ -8505,7 +8507,7 @@ sources:
     snippet: All HTTP requirements applicable to an origin server also apply to the outbound communication of a gateway.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 927
+      line: 939
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 336
     - file: lint-http-rules/src/rules/cache_coherence.rs
@@ -10339,7 +10341,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 309
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 660
+      line: 665
     - file: lint-http-rules/src/violations/list.rs
       line: 119
   - label: lint-http-rules/src/helpers/auth.rs (16)
@@ -10375,9 +10377,9 @@ sources:
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
       line: 106
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 1015
+      line: 1027
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 1059
+      line: 1071
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
       line: 260
     - file: lint-http-rules/src/rules/connection_header_tokens_valid.rs
@@ -10453,13 +10455,13 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 217
     - file: lint-http-rules/src/violations/uri.rs
-      line: 325
+      line: 331
   - label: lint-http-rules/src/helpers/authority.rs (2)
     section: § 4.2.1
     snippet: If the port subcomponent is empty or not given, TCP port 80 (the reserved port for WWW services) is the default.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 681
+      line: 690
     - file: lint-http-rules/src/helpers/origin.rs
       line: 217
   - label: lint-http-rules/src/helpers/authority.rs (3)
@@ -10469,13 +10471,13 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 218
     - file: lint-http-rules/src/violations/uri.rs
-      line: 326
+      line: 332
   - label: lint-http-rules/src/helpers/authority.rs (4)
     section: § 4.2.2
     snippet: If the port subcomponent is empty or not given, TCP port 443 (the reserved port for HTTP over TLS) is the default.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 682
+      line: 691
     - file: lint-http-rules/src/helpers/origin.rs
       line: 218
   - label: lint-http-rules/src/helpers/authority.rs (5)
@@ -10483,13 +10485,13 @@ sources:
     snippet: 'Characters other than those in the "reserved" set are equivalent to their percent-encoded octets: the normal form is to not encode them (see Sections 2.1 and 2.2 of [URI]).'
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 679
+      line: 688
   - label: lint-http-rules/src/helpers/authority.rs (6)
     section: § 4.2.3
     snippet: If the port is equal to the default port for a scheme, the normal form is to omit the port subcomponent.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 677
+      line: 686
   - label: lint-http-rules/src/helpers/authority.rs (7)
     section: § 4.2.3
     snippet: The scheme and host are case-insensitive and normally provided in lowercase; all other components are compared in a case-sensitive manner.
@@ -10497,13 +10499,13 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 219
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 678
+      line: 687
   - label: lint-http-rules/src/helpers/authority.rs (8)
     section: § 4.2.3
     snippet: Two HTTP URIs that are equivalent after normalization (using any method) can be assumed to identify the same resource, and any HTTP component MAY perform normalization.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 676
+      line: 685
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 578
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
@@ -10531,7 +10533,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 561
     - file: lint-http-rules/src/violations/uri.rs
-      line: 364
+      line: 370
   - label: Host grammar
     section: § 7.2
     snippet: Host = uri-host [ ":" port ]
@@ -11163,7 +11165,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_language_weight_valid.rs
       line: 181
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 992
+      line: 1004
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 734
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
@@ -11837,7 +11839,7 @@ sources:
     - file: lint-http-rules/src/helpers/word.rs
       line: 89
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 751
+      line: 763
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 422
     - file: lint-http-rules/src/rules/pragma_token_valid.rs
@@ -11933,7 +11935,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_h3_advertisement_valid.rs
       line: 170
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 963
+      line: 975
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 371
     - file: lint-http-rules/src/rules/cache_control_directive_registered.rs
@@ -13639,7 +13641,7 @@ sources:
     snippet: Before making use of an "http" or "https" URI reference received from an untrusted source, a recipient SHOULD parse for userinfo and treat its presence as an error; it is likely being used to obscure the authority for the sake of phishing attacks.
     cited_by:
     - file: lint-http-rules/src/violations/uri.rs
-      line: 365
+      line: 371
   - label: user_agent_present
     section: § 10.1.5
     snippet: A user agent SHOULD send a User-Agent header field in each request unless specifically configured not to do so.
@@ -13699,7 +13701,7 @@ sources:
     snippet: port = <port, see [URI], Section 3.2.3>
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 700
+      line: 705
   - label: via_header_syntax (2)
     section: § 5.6.3
     snippet: OWS = *( SP / HTAB )
@@ -13711,7 +13713,7 @@ sources:
     snippet: A sender MAY generate comments to identify the software of each recipient, analogous to the User-Agent and Server header fields.
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 731
+      line: 736
   - label: via_header_syntax (4)
     section: § 7.6.3
     snippet: For brevity, the protocol-name is omitted when the received protocol is HTTP.
@@ -13723,7 +13725,7 @@ sources:
     snippet: However, comments in Via are optional, and a recipient MAY remove them prior to forwarding the message.
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 732
+      line: 737
   - label: via_header_syntax (6)
     section: § 7.6.3
     snippet: However, if the real host is considered to be sensitive information, a sender MAY replace it with a pseudonym.
@@ -13751,7 +13753,7 @@ sources:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 551
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 673
+      line: 678
     - file: lint-http-rules/src/violations/via.rs
       line: 111
     - file: lint-http-rules/src/violations/via.rs
@@ -13826,7 +13828,7 @@ sources:
     snippet: The delta-seconds rule specifies a non-negative integer, representing time in seconds.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 626
+      line: 638
     - file: lint-http-rules/src/rules/caching_directive_interaction.rs
       line: 243
   - label: cache_coherence
@@ -14192,7 +14194,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 121
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 627
+      line: 639
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
       line: 400
     - file: lint-http-rules/src/violations/delta_seconds.rs
@@ -14204,7 +14206,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 91
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 634
+      line: 646
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
       line: 570
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs

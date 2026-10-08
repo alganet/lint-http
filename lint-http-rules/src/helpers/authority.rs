@@ -458,6 +458,15 @@ pub fn validate_host_and_optional_port(value: &str) -> Result<(), HostAndPortDef
     {
         return Err(HostAndPortDefect::IpLiteralDelimiterMissing(value));
     }
+    // **And a value written as an address that is not one** is no host and
+    // port either, for the same reason: the split would report `2001:db8::zz`
+    // as the host `2001` with a port holding a 'd'. The address is what is
+    // wrong, so the finding is the IP literal's, carrying the whole value.
+    if crate::helpers::ipv6::looks_like_unbracketed_ipv6(value) {
+        return Err(HostAndPortDefect::Host(UriHostDefect::NotAnIpLiteral(
+            value,
+        )));
+    }
 
     let (host, port) = split_host_and_port(value);
 
@@ -786,11 +795,37 @@ mod tests {
         assert_eq!(validate_host_and_optional_port(value), Ok(()));
     }
 
+    /// Written as an address and not one: no host and port either, and the
+    /// finding is the address's, naming the whole value. Split at the first
+    /// colon, each was a host (`2001`, `fe80`, `1`) with a port holding a hex
+    /// digit, a `%` or a colon. Nine groups are not this: the first eight are
+    /// an address and the ninth a port nothing delimits, which is the
+    /// missing-bracket case above.
+    #[rstest::rstest]
+    #[case("2001:db8::zz")]
+    #[case("fe80::1%eth0")]
+    #[case("1:2:3:4:5:6:7:8:9:10")]
+    #[case("2001:db8::zz:443")]
+    fn an_address_that_is_not_one_is_never_a_bad_port(#[case] value: &str) {
+        let defect = validate_host_and_optional_port(value).expect_err(value);
+        assert_eq!(
+            crate::violations::uri::host_and_port(defect).id,
+            "uri_host_ip_literal_malformed",
+            "{value}"
+        );
+        assert_eq!(
+            defect.message(),
+            format!("'{value}' is not an IPv6 address")
+        );
+    }
+
     /// A value that merely holds colons is not an address, and the port defect
     /// is still the right answer for it. This is the arm the disjunction must
     /// not over-reach into: `looks_like_unbracketed_ipv6_with_port` requires
-    /// the part before the last colon to parse as an IPv6 address, and
-    /// `Ipv6Addr::from_str` requires the whole value to.
+    /// the part before the last colon to parse as an IPv6 address,
+    /// `Ipv6Addr::from_str` requires the whole value to, and
+    /// `looks_like_unbracketed_ipv6` requires hexadecimal before the first
+    /// colon.
     #[rstest::rstest]
     #[case("example.com:80:90")]
     #[case("example.com:ab")]

@@ -307,7 +307,7 @@ pub fn validate_node(value: &str, form: NodeForm) -> Result<(), NodeDefect<'_>> 
     // to be.
     //
     // cite(RFC 7239 § 6, label: nodename grammar): "nodename = IPv4address / "[" IPv6address "]" / "unknown" / obfnode"
-    if !value.starts_with('[') && is_ipv6_attempt(value) {
+    if crate::helpers::ipv6::looks_like_unbracketed_ipv6(value) {
         return Err(NodeDefect::NotIpv6(value));
     }
 
@@ -402,16 +402,6 @@ pub fn validate_node(value: &str, form: NodeForm) -> Result<(), NodeDefect<'_>> 
         return Err(NodeDefect::NotIpv4(nodename));
     }
     Err(NodeDefect::NotANode { nodename, form })
-}
-
-/// Two or more colons, the first after one to four hexadecimal digits or none:
-/// the shape of an IPv6 address, whether or not the parser accepted it.
-// cite(RFC 3986 § 3.2.2, label: h16 grammar): "h16         = 1*4HEXDIG                   ; 16 bits of address represented in hexadecimal"
-fn is_ipv6_attempt(value: &str) -> bool {
-    let Some((first, rest)) = value.split_once(':') else {
-        return false;
-    };
-    rest.contains(':') && first.len() <= 4 && first.chars().all(|c| c.is_ascii_hexdigit())
 }
 
 /// The optional `":" node-port` of a node identifier.
