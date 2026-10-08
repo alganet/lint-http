@@ -41,7 +41,7 @@ static DECLARED: &[&ViolationDef] = &[
 /// replace previous values, and secure cookies should not be leaked over HTTP.
 ///
 /// This rule reconstructs a simple cookie store from the history of
-/// `Set-Cookie` responses for the same origin, then compares that state with
+/// `Set-Cookie` responses this client received from any origin, then compares that state with
 /// the `Cookie` header on outgoing requests.
 pub struct CookieLifecycle;
 
@@ -190,7 +190,7 @@ impl RuleMeta for CookieLifecycle {
     }
 
     fn description(&self) -> &'static str {
-        "Cookies sent by servers via the `Set-Cookie` header establish state that a client is expected to retain and present on subsequent requests. This rule reconstructs a simplistic cookie store for a given origin and verifies that outgoing requests are consistent with that store.  It flags three broad classes of client misbehaviour:\n\n* Sending cookies after they have clearly expired or been removed.\n* Continuing to send an old value after a newer cookie with the same name/domain/path has been observed. Two cookies of one name at two paths, or at a host and its parent domain, are both sent (RFC 6265 §5.4), so a value either of them holds is not an old one.\n* Transmitting a cookie marked `Secure` over an insecure (HTTP) transport.  The rule only flags this if the actual name/value pair sent corresponds to a known secure cookie, which avoids false positives when a non‑secure cookie with the same name is used.  A request to the user agent's own machine — `localhost`, a name under it, or a loopback address — is not one: RFC 6265 §5.4 leaves a secure protocol \"as defined by the user agent\", and RFC 6265bis §5.8.3 says user agents count a connection secure \"if the host is trusted\", naming \"localhost\".\n\nThe check relies solely on the captured traffic for a given client+origin; if a cookie appears in a request but the linter has never seen it set in the past, the rule assumes it pre‑dates the capture and does not complain."
+        "Cookies sent by servers via the `Set-Cookie` header establish state that a client is expected to retain and present on subsequent requests. This rule reconstructs a simplistic cookie store from every response the client received and verifies that outgoing requests are consistent with that store.  It flags three broad classes of client misbehaviour:\n\n* Sending cookies after they have clearly expired or been removed.\n* Continuing to send an old value after a newer cookie with the same name/domain/path has been observed. Two cookies of one name at two paths, or at a host and its parent domain, are both sent (RFC 6265 §5.4), so a value either of them holds is not an old one.\n* Transmitting a cookie marked `Secure` over an insecure (HTTP) transport.  The rule only flags this if the actual name/value pair sent corresponds to a known secure cookie, which avoids false positives when a non‑secure cookie with the same name is used.  A request to the user agent's own machine — `localhost`, a name under it, or a loopback address — is not one: RFC 6265 §5.4 leaves a secure protocol \"as defined by the user agent\", and RFC 6265bis §5.8.3 says user agents count a connection secure \"if the host is trusted\", naming \"localhost\".\n\nThe store is the client's, not one origin's: a cookie is scoped by host and path and crosses schemes and ports (RFC 6265 §8.5), so a `Secure` cookie set over https and sent over http is seen whole, and the store's own domain, path and channel tests decide which cookies a request may carry. The check relies solely on the captured traffic for a given client; if a cookie appears in a request but the linter has never seen it set in the past, the rule assumes it pre‑dates the capture and does not complain."
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -215,10 +215,16 @@ impl RuleMeta for CookieLifecycle {
                 label: None,
                 snippet: "> GET /foo HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: session=abc; Max-Age=3600; Path=/\n\n> GET /bar HTTP/1.1\n> Host: example.com\n> Cookie: session=abc",
             },
+            // **The secure cookie covers `/login` and the plain one `/`**, the
+            // arrangement RFC 6265bis § 5.7's note allows: a cookie without
+            // `Secure`, set over http, whose path path-matches a secure
+            // cookie's of its name is ignored, so a plain `id` at `/foo` under a
+            // secure one at `/` is never stored. And the secure one is set over
+            // https, since one set over http is ignored outright.
             Example {
                 compliance: Compliance::Compliant,
                 label: Some("— different non-secure cookie over HTTP"),
-                snippet: "> GET http://example.com/ HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: id=secure; Secure; Path=/\n\n> GET http://example.com/foo HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: id=plain; Path=/foo\n\n> GET http://example.com/foo HTTP/1.1\n> Host: example.com\n> Cookie: id=plain           # only the non-secure value is sent over HTTP",
+                snippet: "> GET https://example.com/login HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: id=secure; Secure; Path=/login\n\n> GET http://example.com/ HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: id=plain; Path=/\n\n> GET http://example.com/login HTTP/1.1\n> Host: example.com\n> Cookie: id=plain           # only the non-secure value is sent over HTTP",
             },
             Example {
                 compliance: Compliance::Compliant,
@@ -238,17 +244,23 @@ impl RuleMeta for CookieLifecycle {
             Example {
                 compliance: Compliance::NonCompliant,
                 label: Some("— two cookies, two separate mistakes"),
-                snippet: "> GET /login HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: sid=abc; Secure; Path=/\n< Set-Cookie: theme=dark; Path=/\n\n> GET /dashboard HTTP/1.1\n> Host: example.com\n> Cookie: sid=abc; theme=light   # a leaked Secure cookie and a stale value, reported separately",
+                snippet: "> GET https://example.com/login HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: sid=abc; Secure; Path=/\n< Set-Cookie: theme=dark; Path=/\n\n> GET http://example.com/dashboard HTTP/1.1\n> Host: example.com\n> Cookie: sid=abc; theme=light   # a leaked Secure cookie and a stale value, reported separately",
             },
             // **The request-target is in absolute-form because the label says
             // "over HTTP" and only that form says so.** An origin-form target
             // carries a path and nothing else; the scheme of the target URI is
             // then the connection's, and a snippet has no connection. Written
             // in origin-form this example claimed a transport it did not show.
+            //
+            // **Set over https, sent over http**, because that is the leak: a
+            // user agent ignores a `Secure` cookie a connection that is not
+            // secure tries to set (RFC 6265bis § 5.7), so one set over http
+            // cannot be in its store to leak. The two requests are two origins
+            // and one host, which is why the store is the client's.
             Example {
                 compliance: Compliance::NonCompliant,
                 label: Some("— secure cookie over HTTP"),
-                snippet: "> GET http://example.com/login HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: sid=123; Secure\n\n> GET http://example.com/dashboard HTTP/1.1\n> Host: example.com\n> Cookie: sid=123            # insecure transport",
+                snippet: "> GET https://example.com/login HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: sid=123; Secure\n\n> GET http://example.com/dashboard HTTP/1.1\n> Host: example.com\n> Cookie: sid=123            # insecure transport",
             },
             Example {
                 compliance: Compliance::Compliant,
@@ -735,6 +747,21 @@ mod tests {
         );
         assert!(v.is_some());
         assert!(v.unwrap().message.contains("Secure cookie"));
+    }
+
+    /// **The scope this rule is wired to, asserted rather than assumed.** The
+    /// test above hands the rule a history holding an `https` response and an
+    /// `http` request, and the engine built no such history: scoped to the
+    /// request's origin, the response that set the cookie was in another one,
+    /// and the leak the entry names could not be reported.
+    #[test]
+    fn a_cookie_crosses_schemes_so_the_history_is_the_clients() {
+        assert_eq!(
+            crate::rules::query_type_for("cookie_lifecycle"),
+            Some(crate::queries::QueryType::ByClient),
+            "RFC 6265 § 8.5: a cookie does not isolate by scheme or port, so the \
+             response that set it and the request carrying it may be two origins"
+        );
     }
 
     #[test]

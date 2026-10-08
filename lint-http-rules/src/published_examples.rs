@@ -784,14 +784,42 @@ fn judge_story(
 fn in_scope(q: crate::queries::QueryType, last: &HttpTransaction, prev: &HttpTransaction) -> bool {
     use crate::queries::QueryType::*;
     let same_client = prev.client == last.client;
-    let same_authority = agree(authority_of(prev), authority_of(last));
-    let same_resource = same_authority && agree(path_of(prev), path_of(last));
+    let same_origin = same_origin(prev, last);
+    let same_resource = same_origin && agree(path_of(prev), path_of(last));
     match q {
         ByResource => same_client && same_resource,
         ByResourceAll => same_resource,
-        ByOrigin => same_client && same_authority,
+        ByOrigin => same_client && same_origin,
         ByConnection => prev.connection_id == last.connection_id,
         ByClient => same_client,
+    }
+}
+
+/// Whether two messages reached one origin, as far as both say: the engine's
+/// own [`TargetOrigin::same_as`], which compares the schemes where both
+/// targets state one and the authorities always.
+///
+/// **This compared the authority alone**, on the reading that the boundary a
+/// story can cross is the host. A scheme is one too: a `Secure` cookie set by
+/// an `https` response and sent on an `http` request is two origins on one
+/// host, and `cookie_lifecycle`'s example of exactly that passed here while the
+/// engine, scoping the rule by origin, never handed it the response.
+///
+/// [`TargetOrigin::same_as`]: crate::helpers::request_target::TargetOrigin::same_as
+fn same_origin(prev: &HttpTransaction, last: &HttpTransaction) -> bool {
+    let origin = |tx: &HttpTransaction| {
+        (tx.request.uri != UNSTATED_TARGET)
+            .then(|| {
+                crate::helpers::request_target::TargetOrigin::of(
+                    &tx.request.uri,
+                    &tx.request.headers,
+                )
+            })
+            .flatten()
+    };
+    match (origin(prev), origin(last)) {
+        (Some(a), Some(b)) => a.same_as(&b),
+        _ => true,
     }
 }
 
@@ -801,27 +829,6 @@ fn agree<T: PartialEq>(a: Option<T>, b: Option<T>) -> bool {
         (Some(x), Some(y)) => x == y,
         _ => true,
     }
-}
-
-/// The authority a message names, however it names it, or `None` where it
-/// names none.
-///
-/// Scheme is left out. RFC 6454's origin has one, and the boundary a story can
-/// actually cross is the host: an authorization request at an identity
-/// provider and a callback at the client's own domain. Reading the scheme off
-/// a story would also mean guessing it, since an origin-form target under a
-/// `Host` states none.
-fn authority_of(tx: &HttpTransaction) -> Option<String> {
-    if tx.request.uri == UNSTATED_TARGET {
-        return None;
-    }
-    crate::helpers::request_target::extract_authority_from_request_target(&tx.request.uri)
-        .or_else(|| {
-            crate::helpers::headers::get_header_str(&tx.request.headers, "host")
-                .map(|h| h.trim().to_string())
-        })
-        .map(|a| a.to_ascii_lowercase())
-        .filter(|a| !a.is_empty())
 }
 
 /// The part of the target below the authority — what `ByResource` keys on once

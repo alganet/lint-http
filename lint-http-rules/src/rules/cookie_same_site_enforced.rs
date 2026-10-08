@@ -740,6 +740,19 @@ mod tests {
         assert_eq!(v.as_ref().map(|v| v.violation.as_str()), expected);
     }
 
+    /// **The scope this rule is wired to, asserted rather than assumed.** The
+    /// cookie a cross-site request carries was set by whichever host its
+    /// `Domain` covers, over either scheme (RFC 6265 § 8.5), so the response
+    /// that set it is in the client's history and not necessarily in the
+    /// request's origin's.
+    #[test]
+    fn a_cookie_crosses_origins_so_the_history_is_the_clients() {
+        assert_eq!(
+            crate::rules::query_type_for("cookie_same_site_enforced"),
+            Some(crate::queries::QueryType::ByClient),
+        );
+    }
+
     #[test]
     fn validate_rules_with_valid_config() {
         let mut cfg = crate::config::Config::default();
