@@ -2662,7 +2662,7 @@ severity = "error"
 severity = "error"
 
 [violations.node_ipv6_address_malformed]
-# Node identifier brackets something that is not an IPv6 address
+# Node identifier is written as an IPv6 address and is not one
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 

@@ -96,8 +96,9 @@ pub enum NodeDefect<'a> {
     /// literal closes and then goes on is [`NotANode`](Self::NotANode): the
     /// bracket is not what is wrong with it.
     UnclosedBrackets(&'a str),
-    /// Brackets around something that is not an `IPv6address`, carrying what
-    /// was inside them.
+    /// Something the IPv6 alternative was chosen for that is not an
+    /// `IPv6address`: what brackets enclosed, or an unbracketed value with a
+    /// second colon, which no other alternative can hold.
     NotIpv6(&'a str),
     /// Digits and dots that are not an `IPv4address` — `010.1.2.3`, `1.2.3`,
     /// `256.0.0.1`. Named apart from the catch-all because the value said what
@@ -107,7 +108,8 @@ pub enum NodeDefect<'a> {
     /// because which IPv6 spelling the message offers depends on which field
     /// was being read.
     NotANode {
-        /// The nodename as written.
+        /// The nodename as written, or the whole value when the nodename is
+        /// empty, so the finding names something the operator can find.
         nodename: &'a str,
         /// The field family it was read under.
         form: NodeForm,
@@ -288,7 +290,34 @@ pub fn validate_node(value: &str, form: NodeForm) -> Result<(), NodeDefect<'_>> 
         };
     }
 
+    // **A second colon outside brackets makes the value an address, whatever
+    // else is wrong with it.** No `nodename` alternative holds a colon except
+    // inside the IPv6 literal's brackets, and no `node-port` holds one, so a
+    // value with two has no reading as a nodename and a port. Split at the
+    // first, `2001:db8::zz` was judged as the IPv4 address `2001` and
+    // `fe80::1%eth0` as the identifier `fe80`, neither of which the operator
+    // wrote. The group before the first colon is asked as well, because after
+    // an IPv4 address or an obfuscated identifier the second colon is inside a
+    // port that is not one, which is what those values say they were trying
+    // to be.
+    //
+    // cite(RFC 7239 § 6, label: nodename grammar): "nodename = IPv4address / "[" IPv6address "]" / "unknown" / obfnode"
+    if !value.starts_with('[') && is_ipv6_attempt(value) {
+        return Err(NodeDefect::NotIpv6(value));
+    }
+
     let (nodename, port) = split_node(value);
+
+    // Nothing before the colon. Every alternative below would judge the empty
+    // string, and the digits-and-dots test is true of it, so `:80` was called
+    // the malformed IPv4 address `''`. No alternative generates an empty
+    // nodename, and the finding names the value, the one thing it can point at.
+    if nodename.is_empty() {
+        return Err(NodeDefect::NotANode {
+            nodename: value,
+            form,
+        });
+    }
 
     // The four alternatives, in the production's order. Which one a value is
     // trying to be is decided by its first character in every case: a bracket
@@ -368,6 +397,16 @@ pub fn validate_node(value: &str, form: NodeForm) -> Result<(), NodeDefect<'_>> 
         return Err(NodeDefect::NotIpv4(nodename));
     }
     Err(NodeDefect::NotANode { nodename, form })
+}
+
+/// Two or more colons, the first after one to four hexadecimal digits or none:
+/// the shape of an IPv6 address, whether or not the parser accepted it.
+// cite(RFC 3986 § 3.2.2, label: h16 grammar): "h16         = 1*4HEXDIG                   ; 16 bits of address represented in hexadecimal"
+fn is_ipv6_attempt(value: &str) -> bool {
+    let Some((first, rest)) = value.split_once(':') else {
+        return false;
+    };
+    rest.contains(':') && first.len() <= 4 && first.chars().all(|c| c.is_ascii_hexdigit())
 }
 
 /// The optional `":" node-port` of a node identifier.
@@ -541,6 +580,44 @@ mod tests {
         assert_eq!(split_node("[::1]:8080"), ("[::1]", Some("8080")));
         assert_eq!(split_node("[::1]"), ("[::1]", None));
         assert_eq!(split_node("2001:db8::1"), ("2001", Some("db8::1")));
+    }
+
+    /// A value no address parse accepted is judged by what it is trying to be
+    /// and named whole. Split at the first colon, each of the first four was
+    /// judged by the group before it: `''` and `2001` as IPv4 addresses, `1`
+    /// likewise, `fe80` as an identifier.
+    #[test]
+    fn a_value_is_judged_by_what_it_is_trying_to_be() {
+        for form in [NodeForm::Forwarded, NodeForm::XForwarded] {
+            assert_eq!(
+                validate_node(":80", form),
+                Err(NodeDefect::NotANode {
+                    nodename: ":80",
+                    form
+                })
+            );
+            for address in ["2001:db8::zz", "1:2:3:4:5:6:7:8:9", "fe80::1%eth0", "::1x"] {
+                assert_eq!(
+                    validate_node(address, form),
+                    Err(NodeDefect::NotIpv6(address)),
+                    "{address}"
+                );
+            }
+            // After an IPv4 address, `unknown` or an obfuscated identifier, the
+            // second colon is inside a port that is not one.
+            assert_eq!(
+                validate_node("192.0.2.1:80:90", form),
+                Err(NodeDefect::NodePort("80:90"))
+            );
+            assert_eq!(
+                validate_node("unknown:1:2", form),
+                Err(NodeDefect::NodePort("1:2"))
+            );
+            assert_eq!(
+                validate_node("_hidden:_p:x", form),
+                Err(NodeDefect::NodePort("_p:x"))
+            );
+        }
     }
 
     #[test]

@@ -26,7 +26,7 @@ What this rule does not check: an extension parameter's name against the IANA "H
 - [list_member_empty](../violations/list_member_empty.md) — List holds an empty element
 - [list_member_missing](../violations/list_member_missing.md) — List with a one-element floor holds no element
 - [node_ipv4_address_malformed](../violations/node_ipv4_address_malformed.md) — Node identifier is digits and dots that are not an IPv4 address
-- [node_ipv6_address_malformed](../violations/node_ipv6_address_malformed.md) — Node identifier brackets something that is not an IPv6 address
+- [node_ipv6_address_malformed](../violations/node_ipv6_address_malformed.md) — Node identifier is written as an IPv6 address and is not one
 - [node_ipv6_brackets_missing](../violations/node_ipv6_brackets_missing.md) — Node identifier holds an IPv6 address without its square brackets
 - [node_ipv6_closing_bracket_missing](../violations/node_ipv6_closing_bracket_missing.md) — Node identifier opens an IPv6 literal and never closes it
 - [node_ipv6_representation_invalid](../violations/node_ipv6_representation_invalid.md) — Node identifier writes an IPv6 address outside the recommended representation

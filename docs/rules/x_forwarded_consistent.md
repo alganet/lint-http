@@ -25,7 +25,7 @@ Despite its name, this rule checks each field on its own and cross-checks nothin
 ## Violations
 
 - [node_ipv4_address_malformed](../violations/node_ipv4_address_malformed.md) — Node identifier is digits and dots that are not an IPv4 address
-- [node_ipv6_address_malformed](../violations/node_ipv6_address_malformed.md) — Node identifier brackets something that is not an IPv6 address
+- [node_ipv6_address_malformed](../violations/node_ipv6_address_malformed.md) — Node identifier is written as an IPv6 address and is not one
 - [node_ipv6_brackets_missing](../violations/node_ipv6_brackets_missing.md) — Node identifier holds an IPv6 address without its square brackets
 - [node_ipv6_closing_bracket_missing](../violations/node_ipv6_closing_bracket_missing.md) — Node identifier opens an IPv6 literal and never closes it
 - [node_ipv6_representation_invalid](../violations/node_ipv6_representation_invalid.md) — Node identifier writes an IPv6 address outside the recommended representation
@@ -100,6 +100,14 @@ X-Forwarded-Host: example.com:99999
 GET / HTTP/1.1
 Host: internal.example
 X-Forwarded-For: not-an-ip
+```
+
+### ❌ Bad Written as an IPv6 address and not one: RFC 3986's address carries no zone identifier
+
+```http
+GET / HTTP/1.1
+Host: internal.example
+X-Forwarded-For: fe80::1%eth0
 ```
 
 ### ❌ Bad `@` is the userinfo delimiter and appears in no `uri-host`
