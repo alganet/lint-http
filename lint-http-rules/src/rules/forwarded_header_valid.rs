@@ -541,12 +541,12 @@ impl RuleMeta for ForwardedHeaderValid {
             Example {
                 compliance: Compliance::Compliant,
                 label: None,
-                snippet: "Forwarded: for=192.0.2.43;proto=https;by=203.0.113.5\nForwarded: for=\"[2001:db8::1]\";host=example.com\nForwarded: for=\"192.0.2.43:47011\", for=_gazonk\nForwarded: for=unknown;by=_SEVKISEK",
+                snippet: "Forwarded: for=192.0.2.43;proto=https;by=203.0.113.5\nForwarded: for=\"[2001:db8::1]\";host=example.com\nForwarded: for=\"192.0.2.43:47011\", for=_gazonk\nForwarded: for=unknown;by=_SEVKISEK\nForwarded: for=\"[64:ff9b::192.0.2.33]\"",
             },
             Example {
                 compliance: Compliance::NonCompliant,
                 label: None,
-                snippet: "Forwarded: for=999.999.999.999\n# not an IPv4 address, and not a node identifier of any other kind\nForwarded: for=x-foo\n# an obfuscated identifier must begin with an underscore\nForwarded: for=192.0.2.43:4711\n# a node identifier with a port must be quoted: ':' is not a token character\nForwarded: for=\"192.0.2.43:123456\"\n# a numeric node-port is one to five digits\nForwarded: for=192.0.2.43;for=198.51.100.17\n# a parameter may be named only once per element\nForwarded: proto=ht_tp\n# a URI scheme name holds no underscore",
+                snippet: "Forwarded: for=999.999.999.999\n# not an IPv4 address, and not a node identifier of any other kind\nForwarded: for=x-foo\n# an obfuscated identifier must begin with an underscore\nForwarded: for=192.0.2.43:4711\n# a node identifier with a port must be quoted: ':' is not a token character\nForwarded: for=\"192.0.2.43:123456\"\n# a numeric node-port is one to five digits\nForwarded: for=192.0.2.43;for=198.51.100.17\n# a parameter may be named only once per element\nForwarded: proto=ht_tp\n# a URI scheme name holds no underscore\nForwarded: for=\"[::ffff:0:c000:201]\"\n# an address the translated prefix marks as embedding IPv4 is written ::ffff:0:192.0.2.1",
             },
         ]
     }
@@ -1134,13 +1134,15 @@ mod tests {
                 "{value}: {message}"
             );
         }
-        // Rust's own rendering is the recommended one, which is what makes the
-        // comparison honest: lowercase, the longest run of zeroes compressed,
-        // and the mixed form for an IPv4-mapped address.
+        // Lowercase, the longest run of zeroes compressed, and dotted decimal
+        // at the end where a well-known prefix recommends it (mapped,
+        // translated) or the sender chose it (RFC 6052's NAT64 prefix).
         for value in [
             "for=\"[2001:db8::1]\"",
             "for=\"[::1]\"",
             "for=\"[::ffff:192.0.2.1]\"",
+            "for=\"[::ffff:0:192.0.2.1]\"",
+            "for=\"[64:ff9b::192.0.2.33]\"",
         ] {
             assert_eq!(judge_one(value), None, "{value}");
         }

@@ -1116,7 +1116,6 @@ const WITHOUT_EXAMPLE: &[&str] = &[
     "node_ipv6_address_malformed",
     "node_ipv6_brackets_missing",
     "node_ipv6_closing_bracket_missing",
-    "node_ipv6_representation_invalid",
     "origin_agent_cluster_empty",
     "preference_applied_conflicting",
     "preference_applied_value_empty",
