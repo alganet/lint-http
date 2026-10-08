@@ -158,8 +158,11 @@ defects! {
     /// **`_conflicting` rather than `_invalid`**: the value derives from the
     /// production, and what disagrees is the pair — the origin that asked and
     /// the spelling it was answered in — which is what the ending is for. It is
-    /// asked only of a request carrying `Origin`, the requests the check runs
-    /// for.
+    /// asked only of a request the check may run for: one carrying `Origin`,
+    /// cross-origin, in a mode other than "navigate", "no-cors", "same-origin"
+    /// or "websocket" (see
+    /// [`response_tainting`](crate::helpers::response_tainting)). A same-origin
+    /// `POST` carries `Origin` too, and is shared whatever this field says.
     ///
     /// `warn`, below the two entries above: the value is well formed and no
     /// sentence obliges a server to share with the origin that asked. It is

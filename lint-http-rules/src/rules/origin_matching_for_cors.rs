@@ -90,7 +90,7 @@ impl RuleMeta for OriginMatchingForCors {
     }
 
     fn description(&self) -> &'static str {
-        "When a server shares a response with the origin that asked, its `Access-Control-Allow-Origin`\nrepeats that origin or uses the wildcard `*`; a response it does not share is answered with\nanything else, and the CORS check refuses it, as configured. Fetch names a static origin as one\nof the configurations it describes, and tells a server using one to send it on every response,\nCORS requests from other origins included, so a well-formed value naming another origin draws\nnothing here. What is reported is a value naming the origin that asked in a spelling the check\ndoes not match — the default port written out, a scheme or host in upper case — because there the\nserver meant to share and the response is refused.\n\nThe wildcard matches every origin, so this rule has nothing to compare it against;\nbeside `Access-Control-Allow-Credentials: true` it leaves that `true` turning nothing\non, which `access_control_allow_credentials_when_origin` reports.\n\nThis rule looks at transactions where the client supplied an `Origin` header\nand the server returned an `Access-Control-Allow-Origin` header.  It\nvalidates that the header set is semantically consistent with the request\norigin.  If the request's `Origin` value is syntactically invalid the rule\nalso raises a violation.\n\n**The comparison is asymmetric, because Fetch §4.10 names two different things on its two sides.** The check compares *the result of byte-serializing the request's origin* against the response field's value as it arrived. The left-hand side is an algorithm run over an origin triple — RFC 6454 §6.2, whose port step is conditional on the port differing from the scheme's default, over a triple §4 has already lower-cased — and the right-hand side is not normalised at all. So the request's `Origin` is serialized before it is compared and the response's value is not, and the two directions are genuinely different findings: `Origin: https://a.example:443` answered with `Access-Control-Allow-Origin: https://a.example` is *correct* and draws nothing, because 443 is the `https` default port and no user agent would have serialized it; the same pair the other way round — a canonical `Origin` answered by a value that writes the port out — fails the check in every user agent and is reported.\n\n**Only a value that is one of the alternatives is compared.** A value deriving from none of Fetch §3.3.4's `origin-or-null / wildcard` — `(null)`, a host with no scheme, an upper-case `NULL` — matches no request's origin, and `access_control_allow_origin_valid` reports it as `access_control_allow_origin_malformed`; reporting a conflict as well would restate that finding as a disagreement with the request.\n\nThis check applies to server responses."
+        "When a server shares a response with the origin that asked, its `Access-Control-Allow-Origin`\nrepeats that origin or uses the wildcard `*`; a response it does not share is answered with\nanything else, and the CORS check refuses it, as configured. Fetch names a static origin as one\nof the configurations it describes, and tells a server using one to send it on every response,\nCORS requests from other origins included, so a well-formed value naming another origin draws\nnothing here. What is reported is a value naming the origin that asked in a spelling the check\ndoes not match — the default port written out, a scheme or host in upper case — because there the\nserver meant to share and the response is refused.\n\nThe wildcard matches every origin, so this rule has nothing to compare it against;\nbeside `Access-Control-Allow-Credentials: true` it leaves that `true` turning nothing\non, which `access_control_allow_credentials_when_origin` reports.\n\nThis rule looks at transactions where the client supplied an `Origin` header\nand the server returned an `Access-Control-Allow-Origin` header.  It\nvalidates that the header set is semantically consistent with the request\norigin.  If the request's `Origin` value is syntactically invalid the rule\nalso raises a violation.\n\n**The comparison is asymmetric, because Fetch §4.10 names two different things on its two sides.** The check compares *the result of byte-serializing the request's origin* against the response field's value as it arrived. The left-hand side is an algorithm run over an origin triple — RFC 6454 §6.2, whose port step is conditional on the port differing from the scheme's default, over a triple §4 has already lower-cased — and the right-hand side is not normalised at all. So the request's `Origin` is serialized before it is compared and the response's value is not, and the two directions are genuinely different findings: `Origin: https://a.example:443` answered with `Access-Control-Allow-Origin: https://a.example` is *correct* and draws nothing, because 443 is the `https` default port and no user agent would have serialized it; the same pair the other way round — a canonical `Origin` answered by a value that writes the port out — fails the check in every user agent and is reported.\n\n**Only a value that is one of the alternatives is compared.** A value deriving from none of Fetch §3.3.4's `origin-or-null / wildcard` — `(null)`, a host with no scheme, an upper-case `NULL` — matches no request's origin, and `access_control_allow_origin_valid` reports it as `access_control_allow_origin_malformed`; reporting a conflict as well would restate that finding as a disagreement with the request.\n\n**Only a response the CORS check reads is compared.** Fetch appends `Origin` to every request whose method is neither `GET` nor `HEAD`, not only to the ones the check runs for, so a same-origin `POST`, a form posted from another origin (`Sec-Fetch-Mode: navigate`) and a beacon (`no-cors`) carry it and are answered without the check: the response is shared, or kept opaque, whatever this field says. A request whose `Origin` names the target's own origin, or whose `Sec-Fetch-Mode` names a mode other than `cors`, is not compared.\n\nThis check applies to server responses."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -139,6 +139,11 @@ impl RuleMeta for OriginMatchingForCors {
                 compliance: Compliance::Compliant,
                 label: Some("(a static origin answering another: the response is not shared, as configured)"),
                 snippet: "GET /foo HTTP/1.1\nHost: example.com\nOrigin: https://foo.example\n\nHTTP/1.1 200 OK\nAccess-Control-Allow-Origin: https://bar.example",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("(a same-origin `POST` carries `Origin` too, and no CORS check reads its response)"),
+                snippet: "POST /foo HTTP/1.1\nHost: example.org\nOrigin: https://example.org\n\nHTTP/1.1 200 OK\nAccess-Control-Allow-Origin: https://EXAMPLE.org",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -386,6 +391,16 @@ impl Rule for OriginMatchingForCors {
             if crate::helpers::origin::ascii_serialized_origin(&acao_val).as_deref()
                 != Some(serialized.as_str())
             {
+                return None;
+            }
+
+            // **And the check has to read this response for its refusal to be
+            // this response's.** `Origin` rides on every request whose method
+            // is neither `GET` nor `HEAD`, so a same-origin `POST` or a form
+            // posted from another origin carries one and is answered "basic",
+            // shared whatever this field says. `response_tainting` reads
+            // which requests the check may run for.
+            if !crate::helpers::response_tainting::cors_check_may_read(req) {
                 return None;
             }
 
@@ -650,6 +665,44 @@ mod tests {
             "{origin:?} and {acao:?}: {:?}",
             ids_and_messages(origin, acao)
         );
+    }
+
+    /// **A same-origin `POST` carries `Origin` too**, and so does a form
+    /// posted from another origin; main fetch answers both "basic", so the
+    /// response is shared whatever its grant says, and a respelled one refuses
+    /// nobody. The control is the same pair in `cors` mode.
+    #[rstest]
+    #[case::same_origin_post("https://example.org/p", &[("origin", "https://example.org")], false)]
+    #[case::cross_origin_navigation("http://example/", &[("origin", "https://example.org"), ("sec-fetch-mode", "navigate")], false)]
+    #[case::cross_origin_cors_mode("http://example/", &[("origin", "https://example.org"), ("sec-fetch-mode", "cors")], true)]
+    fn a_respelled_grant_is_compared_only_where_the_cors_check_may_read(
+        #[case] uri: &str,
+        #[case] request: &[(&str, &str)],
+        #[case] reported: bool,
+    ) {
+        let rule = OriginMatchingForCors;
+        let mut tx = make_test_transaction_with_response(
+            200,
+            &[("access-control-allow-origin", "https://EXAMPLE.org")],
+        );
+        tx.request.method = "POST".into();
+        tx.request.uri = uri.into();
+        tx.request.headers = make_headers_from_pairs(request);
+        let ids: Vec<String> = crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        let expected: Vec<String> = if reported {
+            vec!["access_control_allow_origin_conflicting".into()]
+        } else {
+            vec![]
+        };
+        assert_eq!(ids, expected, "{request:?}");
     }
 
     #[rstest]

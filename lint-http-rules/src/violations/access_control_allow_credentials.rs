@@ -138,7 +138,7 @@ defects! {
     }
 
     /// `true` on this field beside an `Access-Control-Allow-Origin` of `*`, in
-    /// answer to a request that carries `Origin`.
+    /// answer to a request the CORS check may read.
     ///
     /// The two are mutually exclusive by construction rather than by
     /// prohibition: the CORS check returns success on `*` only for a request
@@ -147,10 +147,16 @@ defects! {
     /// server sending both is advertising a sharing it will never get, and
     /// every request that could have used it is refused.
     ///
-    /// **Only a CORS request is asked.** Fetch appends `Origin` to every
-    /// request whose response tainting is "cors", and those are the only
-    /// requests the CORS check is run for, so a response to a request without
-    /// `Origin` is read by no check and its pair refuses nobody. A server that
+    /// **Only a CORS request is asked.** The CORS check runs for a request
+    /// whose response tainting is "cors", and Fetch appends `Origin` to every
+    /// one, so a response to a request without `Origin` is read by no check
+    /// and its pair refuses nobody. **Nor is every request carrying `Origin`
+    /// one**: Fetch appends it to every request whose method is neither `GET`
+    /// nor `HEAD`, so a same-origin `POST` (tainted "basic"), a form posted
+    /// from another origin (`Sec-Fetch-Mode: navigate`, "basic") and a beacon
+    /// (`no-cors`, "opaque") carry it and are read by no check either;
+    /// [`response_tainting`](crate::helpers::response_tainting) tells them
+    /// apart. A server that
     /// echoes the requesting origin with `true` commonly answers `*` when no
     /// origin asked, and reporting that response named the repair the server
     /// already makes. What the two answers cost a cache that is not told they
