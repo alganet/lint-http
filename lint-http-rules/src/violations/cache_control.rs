@@ -596,6 +596,16 @@ defects! {
     /// choose between them; here one construct is written twice and the two
     /// writings disagree, which is the plainer of the two claims.
     ///
+    /// `warn`, and `Unstated`: § 4.2.1's sentence addresses the cache reading
+    /// the response and states no keyword to its sender, so the level is
+    /// argued from what the two values do. It is above `info` because the
+    /// lifetime the sender meant is not the one every cache applies — one
+    /// keeps the response for the first value, another revalidates at once,
+    /// and an operator tuning either number cannot tell which took effect. It
+    /// is below `error` because neither outcome § 4.2.1 allows serves the
+    /// response longer than a lifetime the sender itself wrote, and the list
+    /// that carries the two derives.
+    ///
     // cite(RFC 9111 § 4.2.1): "When there is more than one value present for a given directive (e.g., two Expires header field lines or multiple Cache-Control: max-age directives), either the first occurrence should be used or the response should be considered stale."
     CACHE_CONTROL_FRESHNESS_CONFLICTING = {
         id: "cache_control_freshness_conflicting",
@@ -655,6 +665,16 @@ defects! {
     /// by a client that kept the response it came from. That makes it a
     /// heuristic about a third party rather than a claim about either endpoint,
     /// which is why the message names the value it recognised.
+    ///
+    /// `warn`, and `Unstated`: § 5.2.2.5's `MUST NOT` binds a cache, and the
+    /// party reported is the client whose request carried the validator back,
+    /// so the keyword says nothing about it. It is above `info` because, where
+    /// the inference holds, a cache kept what the sender marked as never to be
+    /// kept, and the directive is how a response carrying one user's data is
+    /// kept off a disk. It is below the `error` a broken `MUST NOT` would
+    /// carry because the evidence is one step removed: a validator coming back
+    /// shows that something kept it, not that a cache did, and code that
+    /// remembered only the entity-tag is no cache the directive binds.
     ///
     // cite(RFC 9111 § 5.2.2.5): "The no-store response directive indicates that a cache MUST NOT store any part of either the immediate request or the response and MUST NOT use the response to satisfy any other request."
     CACHE_CONTROL_NO_STORE_IGNORED = {
