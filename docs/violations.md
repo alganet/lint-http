@@ -166,6 +166,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [cookie_attribute_duplicated](violations/cookie_attribute_duplicated.md) — Set-Cookie writes one attribute name more than once
 - [cookie_attribute_obsolete](violations/cookie_attribute_obsolete.md) — Set-Cookie carries an attribute only RFC 2109 defined
 - [cookie_attribute_separator_space_missing](violations/cookie_attribute_separator_space_missing.md) — Set-Cookie separates an attribute with ';' and no space
+- [cookie_domain_conflicting](violations/cookie_domain_conflicting.md) — A cookie's Domain does not include the host that set it
 - [cookie_domain_empty](violations/cookie_domain_empty.md) — Set-Cookie Domain attribute is empty
 - [cookie_domain_ipv4_address_forbidden](violations/cookie_domain_ipv4_address_forbidden.md) — Set-Cookie Domain attribute is an IPv4 address
 - [cookie_domain_ipv6_literal_forbidden](violations/cookie_domain_ipv6_literal_forbidden.md) — Set-Cookie Domain attribute is an IPv6 literal

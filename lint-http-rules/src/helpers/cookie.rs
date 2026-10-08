@@ -502,10 +502,11 @@ struct Written {
 /// sending the value it already had, was reported for sending a stale one --
 /// the client blamed for the server's line, and the server's line reported by
 /// nothing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StorageRefusal {
-    /// A `Domain` the request host does not domain-match.
-    DomainNotMatched,
+    /// A `Domain` the request host does not domain-match: the domain-attribute
+    /// as § 5.7 reads it, and the host, both lowercased.
+    DomainNotMatched { domain: String, host: String },
     /// `Secure`, set from a connection the target says was not secure.
     SecureOverInsecure,
     /// `SameSite=None` with no `Secure`.
@@ -625,8 +626,12 @@ impl Written {
         let host_only = self.domain.as_deref().is_none_or(str::is_empty);
         // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If request-host-canonical does not domain-match (see Section 5.1.3) the domain-attribute:"
         if let (Some(domain), Some(host)) = (self.domain.as_deref(), request_host) {
-            if !domain.is_empty() && !domain_match(&host.to_ascii_lowercase(), domain) {
-                out.push(StorageRefusal::DomainNotMatched);
+            let host = host.to_ascii_lowercase();
+            if !domain.is_empty() && !domain_match(&host, domain) {
+                out.push(StorageRefusal::DomainNotMatched {
+                    domain: domain.to_string(),
+                    host,
+                });
             }
         }
         // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the request-uri does not denote a "secure" connection (as defined by the user agent), and the cookie's secure-only-flag is true, then abort these steps and ignore the cookie entirely."

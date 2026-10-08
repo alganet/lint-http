@@ -809,6 +809,31 @@ defects! {
         spec: &[DRAFT_IETF_HTTPBIS_RFC6265BIS],
     }
 
+    /// A `Domain` the request host does not domain-match: a server naming a
+    /// scope that does not include itself, whether another site or a name
+    /// below its own host. A user agent ignores the cookie entirely, so the
+    /// line sets nothing; the scope it names would have let one host set
+    /// cookies for another.
+    ///
+    /// **`_conflicting`**: the attribute and the host the response answered
+    /// disagree. Read only where the request names its host, and only as
+    /// § 5.1.3's comparison: the public-suffix refusal beside it in § 5.7 asks
+    /// a list this tool does not carry.
+    ///
+    /// `error`, the level of a cookie a user agent discards rather than one it
+    /// stores with a weaker policy. The sentence binds the user agent, so the
+    /// strength is unstated.
+    ///
+    // cite(draft-ietf-httpbis-rfc6265bis § 4.1.2.3): "The user agent will reject cookies unless the Domain attribute specifies a scope for the cookie that would include the origin server."
+    // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If request-host-canonical does not domain-match (see Section 5.1.3) the domain-attribute:"
+    COOKIE_DOMAIN_CONFLICTING = {
+        id: "cookie_domain_conflicting",
+        title: "A cookie's Domain does not include the host that set it",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[DRAFT_IETF_HTTPBIS_RFC6265BIS],
+    }
+
     /// `Expires` written as a bare attribute. The timestamp itself is
     /// [`http_date`](crate::violations::http_date)'s — `sane-cookie-date` is
     /// RFC 6265's name for the same production — so what is left here is the
