@@ -254,7 +254,9 @@ pub fn parse_mailbox(value: &str) -> Result<Mailbox, MailboxDefect> {
     // cite(RFC 5322 § 3.4): "name-addr = [display-name] angle-addr"
     // cite(RFC 5322 § 3.4): "angle-addr = [CFWS] "<" addr-spec ">" [CFWS] / obs-angle-addr"
     // cite(RFC 5322 § 3.2.3): "specials = "(" / ")" / ; Special characters that do "<" / ">" / ; not appear in atext "[" / "]" / ":" / ";" / "@" / "\" / "," / "." / DQUOTE"
-    let is_name_addr = Reader { c: &chars, i: 0 }.has_top_level_angle();
+    let is_name_addr = Reader { c: &chars, i: 0 }
+        .has_top_level_angle()
+        .map_err(MailboxDefect::Syntax)?;
 
     let mut r = Reader { c: &chars, i: 0 };
     let parsed = if is_name_addr {
@@ -373,27 +375,36 @@ impl<'a> Reader<'a> {
     /// `addr-spec` that a scan without it reads as a display-name followed by an
     /// angle-addr.
     ///
-    /// Every error is discarded: an unterminated construct answers "no
-    /// angle-addr", which sends the value down the `addr-spec` path where the
-    /// same defect is reported against the production it belongs to. Choosing an
-    /// alternative is not the place to report anything.
-    fn has_top_level_angle(&mut self) -> bool {
+    /// **The scan ends at a top-level comma.** What follows one is the next
+    /// member of a `mailbox-list`, and its `<` is not this mailbox's: no
+    /// display-name holds a comma outside a quoted-string or a comment, so the
+    /// first member of `a@example.com, Bob <b@example.com>` is an `addr-spec`,
+    /// and the comma after it is the list separator. Read past it, the second
+    /// member's `<` sent the first down the `name-addr` path, where its `@` was
+    /// a character the display-name could not hold.
+    ///
+    /// **A construct the scan cannot step over is the answer.** It used to be
+    /// discarded as "no angle-addr", on the argument that the `addr-spec` path
+    /// would report the same defect against the production it belongs to. That
+    /// holds only where the construct opens the value: in `Alice "Bob
+    /// <a@example.com>` the path reads `Alice` as a local-part and reports the
+    /// DQUOTE as a character it cannot hold, when the defect is a quoted-string
+    /// that never closes.
+    ///
+    /// cite(RFC 5322 § 3.4): "mailbox-list = (mailbox *("," mailbox)) / obs-mbox-list"
+    /// cite(RFC 5322 § 3.2.5): "phrase = 1*word / obs-phrase"
+    fn has_top_level_angle(&mut self) -> Result<bool, MailboxSyntaxDefect> {
         while let Some(c) = self.peek() {
-            let stepped = match c {
-                '<' => return true,
-                '"' => self.quoted_string().is_ok(),
-                '(' => self.comment().is_ok(),
-                '[' => self.domain_literal().is_ok(),
-                _ => {
-                    self.i += 1;
-                    true
-                }
-            };
-            if !stepped {
-                return false;
+            match c {
+                '<' => return Ok(true),
+                ',' => return Ok(false),
+                '"' => self.quoted_string()?,
+                '(' => self.comment()?,
+                '[' => self.domain_literal()?,
+                _ => self.i += 1,
             }
         }
-        false
+        Ok(false)
     }
 
     /// Consume `[CFWS]`.
@@ -807,6 +818,42 @@ mod tests {
             err("Alice <alice@example.com>, bob@example.org"),
             "list separator"
         );
+    }
+
+    /// The second member's `<` is not the first member's. Read past the comma,
+    /// it sent `alice@example.com` down the `name-addr` path, where its `@` was
+    /// a character no display-name holds.
+    #[rstest]
+    #[case("alice@example.com, Bob <bob@example.org>")]
+    #[case("alice@example.com, <bob@example.org>")]
+    #[case("alice@example.com (Alice), \"Bob, Jr.\" <bob@example.org>")]
+    fn a_list_whose_second_member_has_an_angle_addr_is_still_a_list(#[case] value: &str) {
+        assert_eq!(err(value), "list separator");
+    }
+
+    /// A construct the dispatch cannot step over is the defect, wherever in
+    /// the display-name it opens: read as an `addr-spec` instead, the value's
+    /// first word became a local-part and the construct's opening character
+    /// the finding.
+    #[rstest]
+    #[case(
+        "Alice \"Bob <alice@example.com>",
+        "a quoted-string is opened and never closed"
+    )]
+    #[case(
+        "Alice (Bob <alice@example.com>",
+        "a comment is opened and never closed"
+    )]
+    #[case(
+        "\"Alice <alice@example.com>",
+        "a quoted-string is opened and never closed"
+    )]
+    fn an_unclosed_construct_in_a_display_name_is_named(
+        #[case] value: &str,
+        #[case] expected: &str,
+    ) {
+        let message = err(value);
+        assert!(message.contains(expected), "{value:?}: {message}");
     }
 
     /// A comma inside a `quoted-string` is data, and inside a `comment` too.
