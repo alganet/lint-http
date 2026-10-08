@@ -14,9 +14,9 @@ use crate::violations::cookie::{
     COOKIE_MAX_AGE_MISSING, COOKIE_NAME_CHARACTER_FORBIDDEN, COOKIE_NAME_DUPLICATED,
     COOKIE_NAME_EMPTY, COOKIE_PAIR_EQUALS_MISSING, COOKIE_PAIR_MISSING, COOKIE_PATH_EMPTY,
     COOKIE_PATH_LEADING_SLASH_MISSING, COOKIE_PATH_MISSING, COOKIE_PATH_MISSING_WORDING,
-    COOKIE_SAME_SITE_INVALID, COOKIE_SAME_SITE_MISSING, COOKIE_SECURE_MISSING,
-    COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1, RFC_6265_4_1_1, RFC_6265_5_1_1, RFC_6265_5_2,
-    RFC_6265_5_2_2, RFC_6265_5_2_3, RFC_6265_5_2_4,
+    COOKIE_PREFIX_CONFLICTING, COOKIE_SAME_SITE_INVALID, COOKIE_SAME_SITE_MISSING,
+    COOKIE_SECURE_CONFLICTING, COOKIE_SECURE_MISSING, COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1,
+    RFC_6265_4_1_1, RFC_6265_5_1_1, RFC_6265_5_2, RFC_6265_5_2_2, RFC_6265_5_2_3, RFC_6265_5_2_4,
 };
 use crate::violations::domain::{DOMAIN_NAME_WHITESPACE_OR_CONTROL_FORBIDDEN, RFC_1035_2_3_1};
 use crate::violations::http_date::{HTTP_DATE_DAY_NAME_CONFLICTING, RFC_5322_3_3, RFC_9110_5_6_7};
@@ -49,7 +49,9 @@ pub struct CookieAttributeConsistent;
 ///
 /// What is left in the rule's own words is the shape of the field line and the
 /// attributes nothing else reads — `SameSite`, `Max-Age`, the two flags, and
-/// the pairing that makes a `SameSite=None` cookie disappear — § 4.1.1's two
+/// the three things that make a cookie disappear: a `SameSite=None` with no
+/// `Secure`, a name prefix its attributes do not meet, and a `Secure` cookie
+/// set over a connection that is not secure — § 4.1.1's two
 /// repetitions: an attribute name a line writes twice, and a cookie-name a
 /// response sets on two lines — and the two attributes RFC 2109 defined and
 /// RFC 6265 left out.
@@ -64,6 +66,8 @@ static DECLARED: &[&ViolationDef] = &[
     &COOKIE_ATTRIBUTE_OBSOLETE,
     &COOKIE_NAME_DUPLICATED,
     &COOKIE_SECURE_MISSING,
+    &COOKIE_PREFIX_CONFLICTING,
+    &COOKIE_SECURE_CONFLICTING,
     &COOKIE_SAME_SITE_MISSING,
     &COOKIE_SAME_SITE_INVALID,
     &COOKIE_MAX_AGE_MISSING,
@@ -699,7 +703,7 @@ impl RuleMeta for CookieAttributeConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Validate `Set-Cookie` attributes for syntactic correctness and common security consistency rules. This rule parses `Set-Cookie` header values and flags:\n\n- Invalid cookie-name tokens.\n- Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).\n- `Path` values that don't start with `/`.\n- `Domain` values that are empty or contain spaces.\n- `SameSite` values other than `Strict`, `Lax`, or `None`.\n- `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).\n- `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).\n- One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).\n- One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.\n\nIt also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both."
+        "Validate `Set-Cookie` attributes for syntactic correctness and common security consistency rules. This rule parses `Set-Cookie` header values and flags:\n\n- Invalid cookie-name tokens.\n- Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).\n- `Path` values that don't start with `/`.\n- `Domain` values that are empty or contain spaces.\n- `SameSite` values other than `Strict`, `Lax`, or `None`.\n- `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).\n- A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.\n- A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.\n- `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).\n- One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).\n- One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.\n\nIt also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -753,6 +757,31 @@ impl RuleMeta for CookieAttributeConsistent {
                 compliance: Compliance::NonCompliant,
                 label: Some("— SameSite=None must be Secure"),
                 snippet: "Set-Cookie: id=1; SameSite=None",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— a __Host- cookie names no Domain, so a user agent ignores this one"),
+                snippet: "Set-Cookie: __Host-SID=12345; Secure; Domain=example.com; Path=/",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— a __Secure- cookie without Secure is ignored"),
+                snippet: "Set-Cookie: __Secure-SID=12345; Domain=example.com",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("— what the __Host- prefix asks for: Secure, no Domain, Path=/"),
+                snippet: "Set-Cookie: __Host-SID=12345; Secure; Path=/",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— a Secure cookie set over http is not stored"),
+                snippet: "> GET http://example.com/login HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: sid=1; Secure; Path=/",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("— over http to the user agent's own machine, which it counts secure"),
+                snippet: "> GET http://localhost:3000/login HTTP/1.1\n> Host: localhost:3000\n\n< HTTP/1.1 200 OK\n< Set-Cookie: sid=1; Secure; Path=/",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -877,7 +906,81 @@ impl Rule for CookieAttributeConsistent {
             .flat_map(|line| self.set_cookie_defects(line, ctx))
             .collect();
         out.extend(Self::cookie_names_repeated(&lines, ctx));
+        out.extend(
+            lines
+                .iter()
+                .flat_map(|line| Self::refused_by_storage(line, tx, ctx)),
+        );
         out
+    }
+}
+
+impl CookieAttributeConsistent {
+    /// The cookies a user agent ignores entirely, for the two reasons only
+    /// this rule names: a name prefix the attributes do not meet, and a
+    /// `Secure` cookie set over a connection the target says was not secure.
+    ///
+    /// Asked of [`storage_refusals`], the reading the cookie store uses, so a
+    /// line reported here is exactly a line the store leaves out. Of its other
+    /// refusals, a `SameSite=None` with no `Secure` is reported by the walk
+    /// above, and a `Domain` the request host does not domain-match has no
+    /// entry.
+    ///
+    /// [`storage_refusals`]: crate::helpers::cookie::storage_refusals
+    fn refused_by_storage(
+        line: &str,
+        tx: &crate::http_transaction::HttpTransaction,
+        ctx: &crate::rules::RuleContext<'_>,
+    ) -> Vec<Violation> {
+        use crate::helpers::cookie::StorageRefusal;
+        let cookie = crate::helpers::cookie::set_cookie_name(line);
+        let about = |sentence: &str| crate::helpers::cookie::about_cookie(cookie, sentence);
+        // The prefix as the line wrote it, which is what the operator searches
+        // for: § 5.4 matches it in any case.
+        let prefix = |len: usize| cookie.get(..len).unwrap_or(cookie);
+        crate::helpers::cookie::storage_refusals(line, &tx.request.uri, &tx.request.headers)
+            .into_iter()
+            .filter_map(|refusal| match refusal {
+                StorageRefusal::SecureOverInsecure => Some(ctx.report_with(
+                    &COOKIE_SECURE_CONFLICTING,
+                    about(
+                        "Set-Cookie marks the cookie Secure in answer to an http:// request; \
+                         a user agent ignores a Secure cookie set over a connection that is \
+                         not secure, so it is not stored",
+                    ),
+                )),
+                StorageRefusal::SecurePrefixUnmet => Some(ctx.report_with(
+                    &COOKIE_PREFIX_CONFLICTING,
+                    about(&format!(
+                        "Set-Cookie names a '{}' cookie without Secure; a user agent ignores it entirely",
+                        prefix("__Secure-".len())
+                    )),
+                )),
+                StorageRefusal::HostPrefixUnmet {
+                    secure,
+                    host_only,
+                    path_slash,
+                } => {
+                    let unmet: Vec<&str> = [
+                        (!secure).then_some("without Secure"),
+                        (!host_only).then_some("with a Domain attribute"),
+                        (!path_slash).then_some("without Path=/"),
+                    ]
+                    .into_iter()
+                    .flatten()
+                    .collect();
+                    Some(ctx.report_with(
+                        &COOKIE_PREFIX_CONFLICTING,
+                        about(&format!(
+                            "Set-Cookie names a '{}' cookie {}; a user agent ignores it entirely",
+                            prefix("__Host-".len()),
+                            unmet.join(", ")
+                        )),
+                    ))
+                }
+                StorageRefusal::SameSiteNoneNotSecure | StorageRefusal::DomainNotMatched => None,
+            })
+            .collect()
     }
 }
 
@@ -890,6 +993,85 @@ mod tests {
     use super::*;
     use rstest::rstest;
 
+    /// The draft's own rejected and accepted prefix examples (§ 4.1.3.1,
+    /// § 4.1.3.2, § 5.4), each judged for the one entry, and the unmet
+    /// requirements the message names.
+    #[rstest]
+    #[case("__Host-SID=12345", Some("without Secure, without Path=/"))]
+    #[case("__Host-SID=12345; Secure", Some("without Path=/"))]
+    #[case(
+        "__Host-SID=12345; Domain=site.example",
+        Some("without Secure, with a Domain attribute, without Path=/")
+    )]
+    #[case(
+        "__HOST-SID=12345; Domain=site.example; Path=/",
+        Some("without Secure, with a Domain attribute")
+    )]
+    #[case(
+        "__Host-SID=12345; Secure; Domain=site.example; Path=/",
+        Some("with a Domain attribute")
+    )]
+    #[case("__host-SID=12345; Secure; Path=/a", Some("without Path=/"))]
+    #[case(
+        "__Secure-SID=12345; Domain=site.example",
+        Some("'__Secure-' cookie without Secure")
+    )]
+    #[case("__SECURE-SID=12345", Some("'__SECURE-' cookie without Secure"))]
+    #[case("__Secure-SID=12345; Domain=site.example; Secure", None)]
+    #[case("__Host-SID=12345; Secure; Path=/", None)]
+    #[case("__HOST-SID=12345; Secure; Path=/", None)]
+    #[case("__Hostess=1", None)]
+    fn a_name_prefix_is_met_by_its_attributes(#[case] line: &str, #[case] unmet: Option<&str>) {
+        let found: Vec<_> = all_set_cookie(line)
+            .into_iter()
+            .filter(|v| v.violation == "cookie_prefix_conflicting")
+            .collect();
+        match unmet {
+            None => assert!(found.is_empty(), "{line}: {found:?}"),
+            Some(words) => {
+                assert_eq!(found.len(), 1, "{line}: {found:?}");
+                assert!(
+                    found[0].message.contains(words),
+                    "{line}: {}",
+                    found[0].message
+                );
+            }
+        }
+    }
+
+    /// A `Secure` cookie set in answer to a request the target says was
+    /// `http`, to a host the user agent does not trust, is ignored; one over
+    /// `https`, to its own machine, or on a target stating no scheme is not
+    /// this entry.
+    #[rstest]
+    #[case("http://example.com/login", true)]
+    #[case("HTTP://example.com/login", true)]
+    #[case("https://example.com/login", false)]
+    #[case("http://localhost:3000/login", false)]
+    #[case("http://127.0.0.1:8080/login", false)]
+    #[case("/login", false)]
+    fn a_secure_cookie_set_over_http_is_not_stored(#[case] target: &str, #[case] reported: bool) {
+        use crate::test_helpers::make_test_transaction_with_response;
+        let mut tx = make_test_transaction_with_response(200, &[("set-cookie", "sid=1; Secure")]);
+        tx.request.uri = target.into();
+        let found = crate::test_helpers::run_rule_all(
+            &CookieAttributeConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "cookie_attribute_consistent",
+            ]),
+        );
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(
+            ids.contains(&"cookie_secure_conflicting"),
+            reported,
+            "{target}: {ids:?}"
+        );
+        // The prefix is met, so the transport is the one finding.
+        assert!(!ids.contains(&"cookie_prefix_conflicting"), "{ids:?}");
+    }
+
     fn check_set_cookie(value: &str) -> Option<Violation> {
         all_set_cookie(value).into_iter().next()
     }
@@ -898,9 +1080,14 @@ mod tests {
     /// makes them. `run_rule` takes the first of however many, so a case
     /// asking a yes/no question cannot see a second finding arrive — which is
     /// the whole subject of this rule's walk.
+    ///
+    /// Answering an `https` request: the shared fixture's target is
+    /// `http://example/`, and a `Secure` cookie set over `http` is a finding
+    /// of its own, about the exchange rather than the line.
     fn all_set_cookie(value: &str) -> Vec<Violation> {
         use crate::test_helpers::make_test_transaction_with_response;
-        let tx = make_test_transaction_with_response(200, &[("set-cookie", value)]);
+        let mut tx = make_test_transaction_with_response(200, &[("set-cookie", value)]);
+        tx.request.uri = "https://example/".into();
         let rule = CookieAttributeConsistent;
         crate::test_helpers::run_rule_all(
             &rule,

@@ -659,6 +659,23 @@ impl Written {
     }
 }
 
+/// Every § 5.7 step that would have a user agent ignore this `Set-Cookie`
+/// line, sent in answer to a request to `request_uri`. Empty when it is
+/// stored, and when the line is not a cookie at all.
+pub fn storage_refusals(
+    header_value: &str,
+    request_uri: &str,
+    request_headers: &hyper::HeaderMap,
+) -> Vec<StorageRefusal> {
+    match read_set_cookie(header_value, request_uri) {
+        Some(written) => written.refusals(
+            request_uri,
+            target_uri_host(request_uri, request_headers).as_deref(),
+        ),
+        None => Vec::new(),
+    }
+}
+
 /// Parse a `Set-Cookie` header value into the `Cookie` a user agent stores,
 /// using the request and timestamp to derive default domain/path and compute
 /// expiration.

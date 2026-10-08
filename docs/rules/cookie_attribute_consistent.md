@@ -16,6 +16,8 @@ Validate `Set-Cookie` attributes for syntactic correctness and common security c
 - `Domain` values that are empty or contain spaces.
 - `SameSite` values other than `Strict`, `Lax`, or `None`.
 - `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).
+- A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.
+- A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.
 - `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).
 - One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).
 - One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.
@@ -43,8 +45,10 @@ It also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 def
 - [cookie_path_empty](../violations/cookie_path_empty.md) — Set-Cookie Path attribute is empty
 - [cookie_path_leading_slash_missing](../violations/cookie_path_leading_slash_missing.md) — Set-Cookie Path attribute is not rooted at `/`
 - [cookie_path_missing](../violations/cookie_path_missing.md) — Set-Cookie Path attribute carries no value
+- [cookie_prefix_conflicting](../violations/cookie_prefix_conflicting.md) — A cookie name prefix asks for attributes the cookie does not carry
 - [cookie_same_site_invalid](../violations/cookie_same_site_invalid.md) — Set-Cookie SameSite names no policy the grammar defines
 - [cookie_same_site_missing](../violations/cookie_same_site_missing.md) — Set-Cookie SameSite attribute carries no value
+- [cookie_secure_conflicting](../violations/cookie_secure_conflicting.md) — A Secure cookie is set over a connection that is not secure
 - [cookie_secure_missing](../violations/cookie_secure_missing.md) — A SameSite=None cookie is not Secure
 - [cookie_value_character_forbidden](../violations/cookie_value_character_forbidden.md) — Cookie value holds a character outside cookie-octet
 - [domain_name_whitespace_or_control_forbidden](../violations/domain_name_whitespace_or_control_forbidden.md) — Domain name holds whitespace or a control character
@@ -59,7 +63,7 @@ It also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 def
 - [RFC 6265 §5.2.2](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.2.2): The Max-Age attribute — ignored unless it is a `-`-or-DIGIT first character with an all-DIGIT remainder
 - [RFC 6265 §5.2.3](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.2.3): `Domain` attribute processing — an empty value is undefined (the user agent ignores it) and a leading dot is stripped; the value's *format* is § 4.1.1 and RFC 1035
 - [RFC 6265 §5.2.4](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.2.4): Path attribute — the user agent replaces an empty or non-`/` Path with the default-path (why those forms are flagged)
-- [draft-ietf-httpbis-rfc6265bis](https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-rfc6265bis): `SameSite` value grammar and the `SameSite=None` requires `Secure` rule. No section: a draft renumbers between revisions
+- [draft-ietf-httpbis-rfc6265bis](https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-rfc6265bis): `SameSite` value grammar, the `SameSite=None` requires `Secure` rule, the `__Secure-` and `__Host-` name prefixes, and the storage model's other refusals. No section: a draft renumbers between revisions
 - [MDN Set-Cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie): SameSite cookies (SameSite=None should be Secure) — browser compatibility guidance on `SameSite` usage
 - [RFC 9110 §5.6.7](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.7): Date/Time Formats — `HTTP-date = IMF-fixdate / obs-date`, the recipient's MUST to accept all three, and the sender's MUST to generate only the first
 - [RFC 5322 §3.3](https://www.rfc-editor.org/rfc/rfc5322.html#section-3.3): Date and Time Specification — the semantics § 5.6.7 borrows, including the requirement that a date-time be semantically valid
@@ -95,6 +99,44 @@ Set-Cookie: SID=1;Path=/;Secure
 
 ```http
 Set-Cookie: id=1; SameSite=None
+```
+
+### ❌ Bad — a __Host- cookie names no Domain, so a user agent ignores this one
+
+```http
+Set-Cookie: __Host-SID=12345; Secure; Domain=example.com; Path=/
+```
+
+### ❌ Bad — a __Secure- cookie without Secure is ignored
+
+```http
+Set-Cookie: __Secure-SID=12345; Domain=example.com
+```
+
+### ✅ Good — what the __Host- prefix asks for: Secure, no Domain, Path=/
+
+```http
+Set-Cookie: __Host-SID=12345; Secure; Path=/
+```
+
+### ❌ Bad — a Secure cookie set over http is not stored
+
+```http
+> GET http://example.com/login HTTP/1.1
+> Host: example.com
+
+< HTTP/1.1 200 OK
+< Set-Cookie: sid=1; Secure; Path=/
+```
+
+### ✅ Good — over http to the user agent's own machine, which it counts secure
+
+```http
+> GET http://localhost:3000/login HTTP/1.1
+> Host: localhost:3000
+
+< HTTP/1.1 200 OK
+< Set-Cookie: sid=1; Secure; Path=/
 ```
 
 ### ❌ Bad — Max-Age must be numeric
