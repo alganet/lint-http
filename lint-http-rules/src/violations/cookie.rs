@@ -749,6 +749,66 @@ defects! {
         spec: &[DRAFT_IETF_HTTPBIS_RFC6265BIS],
     }
 
+    /// A cookie whose name begins `__Secure-` or `__Host-` and whose
+    /// attributes do not carry what the prefix promises: `Secure` for both, and
+    /// for `__Host-` no `Domain` and a `Path` of `/` besides. A user agent holds
+    /// the server to the promise by ignoring the cookie entirely, so the line
+    /// sets nothing, and a cookie the server meant to replace stays as it was.
+    ///
+    /// **`_conflicting`, because the line says two things that cannot both
+    /// stand**: the name claims a scope the attributes do not give it. Which
+    /// half the server meant is not something the line says, so the message
+    /// names every requirement that is unmet and either repair is in view.
+    ///
+    /// The prefix is matched case-insensitively, as § 5.4 has a user agent
+    /// match it, so `__HOST-` meets the same refusal. A cookie the storage model
+    /// refuses for its transport first is [`COOKIE_SECURE_CONFLICTING`]'s, and
+    /// one whose `SameSite=None` lacks `Secure` is [`COOKIE_SECURE_MISSING`]'s
+    /// as well as this one's where its name carries a prefix: one missing
+    /// attribute, two requirements that each name it.
+    ///
+    /// `warn`, from § 4.1.3's SHOULD, which is addressed to the server. The
+    /// refusal is what makes the defect more than a spelling, and it is the
+    /// user agent's.
+    ///
+    // cite(draft-ietf-httpbis-rfc6265bis § 4.1.3): "To maximize compatibility with user agents servers SHOULD use prefixes as described below."
+    // cite(draft-ietf-httpbis-rfc6265bis § 4.1.3.1): "If a cookie's name begins with a case-sensitive match for the string __Secure-, then the cookie will have been set with a Secure attribute."
+    // cite(draft-ietf-httpbis-rfc6265bis § 4.1.3.2): "If a cookie's name begins with a case-sensitive match for the string __Host-, then the cookie will have been set with a Secure attribute, a Path attribute with a value of /, and no Domain attribute."
+    COOKIE_PREFIX_CONFLICTING = {
+        id: "cookie_prefix_conflicting",
+        title: "A cookie name prefix asks for attributes the cookie does not carry",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[DRAFT_IETF_HTTPBIS_RFC6265BIS],
+        strength: Strength::Should,
+    }
+
+    /// `Secure` on a cookie set in answer to a request the target says
+    /// travelled over a connection that is not secure. A user agent ignores
+    /// such a cookie entirely, so a server setting it on an `http` response
+    /// sets nothing there: the attribute meant to keep the value off clear
+    /// text keeps the cookie out of the store instead.
+    ///
+    /// **Read only where the target says so**, as [`COOKIE_SECURE_IGNORED`]
+    /// is: an origin-form request states no scheme, and a request to the user
+    /// agent's own machine is one it counts secure (§ 5.8.3).
+    ///
+    /// **`_conflicting`**: the attribute and the transport the response
+    /// answered disagree, and neither is wrong on its own.
+    ///
+    /// `error`, the level of a cookie a user agent discards rather than one it
+    /// stores with a weaker policy. The sentence binds the user agent, so the
+    /// strength is unstated.
+    ///
+    // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the request-uri does not denote a "secure" connection (as defined by the user agent), and the cookie's secure-only-flag is true, then abort these steps and ignore the cookie entirely."
+    COOKIE_SECURE_CONFLICTING = {
+        id: "cookie_secure_conflicting",
+        title: "A Secure cookie is set over a connection that is not secure",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[DRAFT_IETF_HTTPBIS_RFC6265BIS],
+    }
+
     /// `Expires` written as a bare attribute. The timestamp itself is
     /// [`http_date`](crate::violations::http_date)'s — `sane-cookie-date` is
     /// RFC 6265's name for the same production — so what is left here is the
@@ -1065,7 +1125,7 @@ pub const DRAFT_IETF_HTTPBIS_RFC6265BIS: SpecRef = SpecRef {
     spec: "draft-ietf-httpbis-rfc6265bis",
     section: None,
     url: "https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-rfc6265bis",
-    note: "`SameSite` value grammar and the `SameSite=None` requires `Secure` rule. No section: a draft renumbers between revisions",
+    note: "`SameSite` value grammar, the `SameSite=None` requires `Secure` rule, the `__Secure-` and `__Host-` name prefixes, and the storage model's other refusals. No section: a draft renumbers between revisions",
 };
 
 /// The defect a parsed [`CookiePathDefect`] reports as.

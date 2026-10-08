@@ -190,10 +190,12 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [cookie_path_non_ascii_character_forbidden](violations/cookie_path_non_ascii_character_forbidden.md) — Set-Cookie Path attribute holds a raw non-ASCII character
 - [cookie_path_percent_encoding_invalid](violations/cookie_path_percent_encoding_invalid.md) — Set-Cookie Path attribute holds a '%' that begins no percent-encoding
 - [cookie_path_whitespace_invalid](violations/cookie_path_whitespace_invalid.md) — Set-Cookie Path attribute holds unencoded whitespace
+- [cookie_prefix_conflicting](violations/cookie_prefix_conflicting.md) — A cookie name prefix asks for attributes the cookie does not carry
 - [cookie_same_site_ignored](violations/cookie_same_site_ignored.md) — A cookie is sent in a context its SameSite excludes
 - [cookie_same_site_invalid](violations/cookie_same_site_invalid.md) — Set-Cookie SameSite names no policy the grammar defines
 - [cookie_same_site_missing](violations/cookie_same_site_missing.md) — Set-Cookie SameSite attribute carries no value
 - [cookie_scope_ignored](violations/cookie_scope_ignored.md) — A cookie is sent where the store's own rules exclude it
+- [cookie_secure_conflicting](violations/cookie_secure_conflicting.md) — A Secure cookie is set over a connection that is not secure
 - [cookie_secure_ignored](violations/cookie_secure_ignored.md) — A Secure cookie is sent over a scheme that is not secure
 - [cookie_secure_missing](violations/cookie_secure_missing.md) — A SameSite=None cookie is not Secure
 - [cookie_value_character_forbidden](violations/cookie_value_character_forbidden.md) — Cookie value holds a character outside cookie-octet

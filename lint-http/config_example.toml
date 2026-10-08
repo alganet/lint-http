@@ -1832,6 +1832,11 @@ severity = "info"
 # Set-Cookie Path attribute holds unencoded whitespace
 severity = "info"
 
+[violations.cookie_prefix_conflicting]
+# A cookie name prefix asks for attributes the cookie does not carry
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
+
 [violations.cookie_same_site_ignored]
 # A cookie is sent in a context its SameSite excludes
 severity = "info"
@@ -1849,6 +1854,10 @@ severity = "warn"
 [violations.cookie_scope_ignored]
 # A cookie is sent where the store's own rules exclude it
 severity = "info"
+
+[violations.cookie_secure_conflicting]
+# A Secure cookie is set over a connection that is not secure
+severity = "error"
 
 [violations.cookie_secure_ignored]
 # A Secure cookie is sent over a scheme that is not secure
