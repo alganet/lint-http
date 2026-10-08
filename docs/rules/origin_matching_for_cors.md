@@ -8,8 +8,15 @@ SPDX-License-Identifier: ISC
 
 ## Description
 
-When a server responds to a cross-origin request the `Access-Control-Allow-Origin`
-header must either repeat the origin that asked or use the wildcard `*`.
+When a server shares a response with the origin that asked, its `Access-Control-Allow-Origin`
+repeats that origin or uses the wildcard `*`; a response it does not share is answered with
+anything else, and the CORS check refuses it, as configured. Fetch names a static origin as one
+of the configurations it describes, and tells a server using one to send it on every response,
+CORS requests from other origins included, so a well-formed value naming another origin draws
+nothing here. What is reported is a value naming the origin that asked in a spelling the check
+does not match — the default port written out, a scheme or host in upper case — because there the
+server meant to share and the response is refused.
+
 The wildcard matches every origin, so this rule has nothing to compare it against;
 beside `Access-Control-Allow-Credentials: true` it leaves that `true` turning nothing
 on, which `access_control_allow_credentials_when_origin` reports.
@@ -28,7 +35,7 @@ This check applies to server responses.
 
 ## Violations
 
-- [access_control_allow_origin_conflicting](../violations/access_control_allow_origin_conflicting.md) — Access-Control-Allow-Origin echoes an origin that did not ask
+- [access_control_allow_origin_conflicting](../violations/access_control_allow_origin_conflicting.md) — Access-Control-Allow-Origin names the origin that asked in a spelling the CORS check does not match
 - [access_control_allow_origin_malformed](../violations/access_control_allow_origin_malformed.md) — Access-Control-Allow-Origin states a value that is none of `*`, `null` and a serialized origin
 - [field_line_duplicated](../violations/field_line_duplicated.md) — A field is written on more lines than its definition allows
 - [origin_malformed](../violations/origin_malformed.md) — An Origin derives from neither null nor a serialized origin
@@ -50,6 +57,7 @@ This check applies to server responses.
 - [RFC 3986 §2](https://www.rfc-editor.org/rfc/rfc3986.html#section-2): Characters — the limited set a URI is composed from, every other octet being percent-encoded before the reference is formed
 - [RFC 3986 §3.1](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.1): Scheme — `scheme = ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )`, the name before the first colon
 - [RFC 9110 §5.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.3): Field Order — a sender MUST NOT write multiple field lines of one name, in the headers or the trailers, unless at least one alternative of the field's definition allows the lines to be recombined as a comma-separated list
+- [Fetch](https://fetch.spec.whatwg.org/#cors-protocol-and-http-caches): CORS protocol and HTTP caches (informative) — where Access-Control-Allow-Origin depends on the request's Origin, Vary is to be used, or a cached non-CORS response is handed to a later CORS request
 
 ## Configuration
 
@@ -82,7 +90,7 @@ HTTP/1.1 200 OK
 Access-Control-Allow-Origin: *
 ```
 
-### ❌ Bad (mismatched origin)
+### ✅ Good (a static origin answering another: the response is not shared, as configured)
 
 ```http
 GET /foo HTTP/1.1
@@ -91,6 +99,17 @@ Origin: https://foo.example
 
 HTTP/1.1 200 OK
 Access-Control-Allow-Origin: https://bar.example
+```
+
+### ❌ Bad (the origin that asked, with its host in upper case)
+
+```http
+GET /foo HTTP/1.1
+Host: example.com
+Origin: https://example.org
+
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: https://EXAMPLE.org
 ```
 
 ### ✅ Good (the scheme's default port is not in the serialization the check compares)

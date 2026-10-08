@@ -114,9 +114,22 @@ defects! {
         strength: Strength::Grammar,
     }
 
-    /// A well-formed value that is not the origin that asked:
-    /// `Access-Control-Allow-Origin: https://a.example` answering a request
-    /// from `https://b.example`.
+    /// A well-formed value naming the origin that asked, in a spelling the
+    /// CORS check does not match: `Access-Control-Allow-Origin:
+    /// https://a.example:443` or `https://A.EXAMPLE` answering a request from
+    /// `https://a.example`.
+    ///
+    /// **A value naming another origin is not this entry.** A response the
+    /// server does not share with the origin that asked carries anything but
+    /// that origin, and the check refusing it is the configuration working.
+    /// Fetch names "a static origin" beside `*` as the configurations needing
+    /// no `Vary`, and tells a server with one to send it on every response,
+    /// CORS requests included, so `https://a.example` answering a request from
+    /// `https://b.example` is what Fetch asks of that server. The entry used to
+    /// report it, and told a server whose configuration worked that its
+    /// sharing had failed. `null` answering a tuple origin names another origin
+    /// too. What is reported is the value the serializer turns back into the
+    /// request's own serialization: the server meant this origin.
     ///
     /// **The third of the three alternatives, and the only one a response can
     /// get wrong while writing a real origin.** § 3.3.3 permits the *literal
@@ -142,20 +155,24 @@ defects! {
     /// `Origin` answered by a line that writes the default port out is still
     /// this finding, and a browser still fails it.
     ///
-    /// **`_conflicting` rather than `_invalid`**: nothing is wrong with the
-    /// value on its own, and it would be correct in the response to a different
-    /// request. What disagrees is the pair — the origin that asked and the
-    /// origin that was answered — which is what the ending is for.
+    /// **`_conflicting` rather than `_invalid`**: the value derives from the
+    /// production, and what disagrees is the pair — the origin that asked and
+    /// the spelling it was answered in — which is what the ending is for. It is
+    /// asked only of a request carrying `Origin`, the requests the check runs
+    /// for.
     ///
-    /// `warn`, below the two entries above: the value is well formed, no
-    /// sentence obliges a server to share with the origin that asked, and what
-    /// the finding reports is that the sharing the line appears to offer does
-    /// not happen.
+    /// `warn`, below the two entries above: the value is well formed and no
+    /// sentence obliges a server to share with the origin that asked. It is
+    /// above `info` because the deployment is wrong about itself: the value
+    /// names the origin that asked, so the server meant to share with it, and
+    /// the check refuses the sharing it meant — the reading
+    /// [`access_control_allow_credentials_conflicting`](crate::violations::access_control_allow_credentials::ACCESS_CONTROL_ALLOW_CREDENTIALS_CONFLICTING)
+    /// ranks at `warn` for a `true` the wildcard leaves inert.
     ///
     // cite(Fetch § 4.10): "If the result of byte-serializing a request origin with request is not origin, then return failure."
     ACCESS_CONTROL_ALLOW_ORIGIN_CONFLICTING = {
         id: "access_control_allow_origin_conflicting",
-        title: "Access-Control-Allow-Origin echoes an origin that did not ask",
+        title: "Access-Control-Allow-Origin names the origin that asked in a spelling the CORS check does not match",
         message: "",
         default_severity: Severity::Warn,
         spec: &[FETCH_4_10],

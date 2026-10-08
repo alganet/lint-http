@@ -58,7 +58,7 @@ sources:
     - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
       line: 153
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
-      line: 244
+      line: 251
   - label: cors_response_header_syntax
     section: § 2.2.1
     snippet: To normalize a method, if it is a byte-case-insensitive match for `DELETE`, `GET`, `HEAD`, `OPTIONS`, `POST`, or `PUT`, byte-uppercase it.
@@ -140,31 +140,36 @@ sources:
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 79
   - label: origin_matching_for_cors
+    snippet: However, if `Access-Control-Allow-Origin` is set to * or a static origin for a particular resource, then configure the server to always send `Access-Control-Allow-Origin` in responses for the resource — for non-CORS requests as well as CORS requests — and do not use `Vary`.
+    cited_by:
+    - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
+      line: 385
+  - label: origin_matching_for_cors (2)
     section: § 3.3.4
     snippet: Access-Control-Allow-Origin = origin-or-null / wildcard
     cited_by:
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
-      line: 309
+      line: 316
     - file: lint-http-rules/src/violations/access_control_allow_origin.rs
       line: 82
     - file: lint-http-rules/src/violations/access_control_allow_origin.rs
       line: 107
-  - label: origin_matching_for_cors (2)
+  - label: origin_matching_for_cors (3)
     section: § 4.10
     snippet: If request’s credentials mode is not "include" and origin is `*`, then return success.
     cited_by:
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
-      line: 294
+      line: 301
     - file: lint-http-rules/src/violations/access_control_allow_credentials.rs
       line: 185
-  - label: origin_matching_for_cors (3)
+  - label: origin_matching_for_cors (4)
     section: § 4.10
     snippet: If the result of byte-serializing a request origin with request is not origin, then return failure.
     cited_by:
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
-      line: 346
+      line: 353
     - file: lint-http-rules/src/violations/access_control_allow_origin.rs
-      line: 155
+      line: 172
   - label: request_origin_header_present_for_cors
     section: § 3.2
     snippet: It is used for all HTTP fetches whose request’s response tainting is "cors", as well as those where request’s method is neither `GET` nor `HEAD`.
@@ -4685,7 +4690,7 @@ sources:
     - file: lint-http-rules/src/helpers/origin.rs
       line: 214
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
-      line: 347
+      line: 354
   - label: lint-http-rules/src/helpers/origin.rs (5)
     section: § 6.2
     snippet: Otherwise, let result be the scheme part of the origin triple.

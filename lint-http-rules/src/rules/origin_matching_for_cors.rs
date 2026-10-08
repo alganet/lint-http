@@ -16,6 +16,7 @@ use crate::violations::uri::{
     RFC_3986_2, RFC_3986_3_1, URI_CHARACTER_FORBIDDEN, URI_SCHEME_CHARACTER_FORBIDDEN,
     URI_SCHEME_EMPTY, URI_SCHEME_LEADING_LETTER_MISSING,
 };
+use crate::violations::vary::FETCH_CORS_HTTP_CACHES;
 use crate::violations::ViolationDef;
 
 /// Nine, across four subjects, and the spread is the rule's subject matter: it
@@ -89,7 +90,7 @@ impl RuleMeta for OriginMatchingForCors {
     }
 
     fn description(&self) -> &'static str {
-        "When a server responds to a cross-origin request the `Access-Control-Allow-Origin`\nheader must either repeat the origin that asked or use the wildcard `*`.\nThe wildcard matches every origin, so this rule has nothing to compare it against;\nbeside `Access-Control-Allow-Credentials: true` it leaves that `true` turning nothing\non, which `access_control_allow_credentials_when_origin` reports.\n\nThis rule looks at transactions where the client supplied an `Origin` header\nand the server returned an `Access-Control-Allow-Origin` header.  It\nvalidates that the header set is semantically consistent with the request\norigin.  If the request's `Origin` value is syntactically invalid the rule\nalso raises a violation.\n\n**The comparison is asymmetric, because Fetch §4.10 names two different things on its two sides.** The check compares *the result of byte-serializing the request's origin* against the response field's value as it arrived. The left-hand side is an algorithm run over an origin triple — RFC 6454 §6.2, whose port step is conditional on the port differing from the scheme's default, over a triple §4 has already lower-cased — and the right-hand side is not normalised at all. So the request's `Origin` is serialized before it is compared and the response's value is not, and the two directions are genuinely different findings: `Origin: https://a.example:443` answered with `Access-Control-Allow-Origin: https://a.example` is *correct* and draws nothing, because 443 is the `https` default port and no user agent would have serialized it; the same pair the other way round — a canonical `Origin` answered by a value that writes the port out — fails the check in every user agent and is reported.\n\n**Only a value that is one of the alternatives is compared.** A value deriving from none of Fetch §3.3.4's `origin-or-null / wildcard` — `(null)`, a host with no scheme, an upper-case `NULL` — matches no request's origin, and `access_control_allow_origin_valid` reports it as `access_control_allow_origin_malformed`; reporting a conflict as well would restate that finding as a disagreement with the request.\n\nThis check applies to server responses."
+        "When a server shares a response with the origin that asked, its `Access-Control-Allow-Origin`\nrepeats that origin or uses the wildcard `*`; a response it does not share is answered with\nanything else, and the CORS check refuses it, as configured. Fetch names a static origin as one\nof the configurations it describes, and tells a server using one to send it on every response,\nCORS requests from other origins included, so a well-formed value naming another origin draws\nnothing here. What is reported is a value naming the origin that asked in a spelling the check\ndoes not match — the default port written out, a scheme or host in upper case — because there the\nserver meant to share and the response is refused.\n\nThe wildcard matches every origin, so this rule has nothing to compare it against;\nbeside `Access-Control-Allow-Credentials: true` it leaves that `true` turning nothing\non, which `access_control_allow_credentials_when_origin` reports.\n\nThis rule looks at transactions where the client supplied an `Origin` header\nand the server returned an `Access-Control-Allow-Origin` header.  It\nvalidates that the header set is semantically consistent with the request\norigin.  If the request's `Origin` value is syntactically invalid the rule\nalso raises a violation.\n\n**The comparison is asymmetric, because Fetch §4.10 names two different things on its two sides.** The check compares *the result of byte-serializing the request's origin* against the response field's value as it arrived. The left-hand side is an algorithm run over an origin triple — RFC 6454 §6.2, whose port step is conditional on the port differing from the scheme's default, over a triple §4 has already lower-cased — and the right-hand side is not normalised at all. So the request's `Origin` is serialized before it is compared and the response's value is not, and the two directions are genuinely different findings: `Origin: https://a.example:443` answered with `Access-Control-Allow-Origin: https://a.example` is *correct* and draws nothing, because 443 is the `https` default port and no user agent would have serialized it; the same pair the other way round — a canonical `Origin` answered by a value that writes the port out — fails the check in every user agent and is reported.\n\n**Only a value that is one of the alternatives is compared.** A value deriving from none of Fetch §3.3.4's `origin-or-null / wildcard` — `(null)`, a host with no scheme, an upper-case `NULL` — matches no request's origin, and `access_control_allow_origin_valid` reports it as `access_control_allow_origin_malformed`; reporting a conflict as well would restate that finding as a disagreement with the request.\n\nThis check applies to server responses."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -104,6 +105,7 @@ impl RuleMeta for OriginMatchingForCors {
             RFC_3986_2,
             RFC_3986_3_1,
             RFC_9110_5_3,
+            FETCH_CORS_HTTP_CACHES,
         ]
     }
 
@@ -134,9 +136,14 @@ impl RuleMeta for OriginMatchingForCors {
                 snippet: "GET /foo HTTP/1.1\nHost: example.com\nOrigin: https://example.org\n\nHTTP/1.1 200 OK\nAccess-Control-Allow-Origin: *",
             },
             Example {
-                compliance: Compliance::NonCompliant,
-                label: Some("(mismatched origin)"),
+                compliance: Compliance::Compliant,
+                label: Some("(a static origin answering another: the response is not shared, as configured)"),
                 snippet: "GET /foo HTTP/1.1\nHost: example.com\nOrigin: https://foo.example\n\nHTTP/1.1 200 OK\nAccess-Control-Allow-Origin: https://bar.example",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(the origin that asked, with its host in upper case)"),
+                snippet: "GET /foo HTTP/1.1\nHost: example.com\nOrigin: https://example.org\n\nHTTP/1.1 200 OK\nAccess-Control-Allow-Origin: https://EXAMPLE.org",
             },
             Example {
                 compliance: Compliance::Compliant,
@@ -299,8 +306,8 @@ impl Rule for OriginMatchingForCors {
             // A value deriving from none of the three alternatives -- `(null)`,
             // a host with no scheme, an upper-case `NULL` -- is not compared.
             // `access_control_allow_origin_conflicting` is the entry for a
-            // well-formed value answering the wrong origin, one that would be
-            // correct in the response to a different request; no request's
+            // well-formed value naming the origin that asked in a spelling the
+            // check does not match; no request's
             // origin serializes to a value outside the production, so the
             // comparison could only restate that the value is malformed, and
             // the field's own grammar rule says that under the entry that names
@@ -354,34 +361,63 @@ impl Rule for OriginMatchingForCors {
             // linter.
             let serialized = crate::helpers::origin::ascii_serialized_origin(origin)
                 .unwrap_or_else(|| origin.to_string());
-            if acao_val != serialized {
-                return Some(ctx.by_server().report_with(
-                    &ACCESS_CONTROL_ALLOW_ORIGIN_CONFLICTING,
-                    // The sentence names the serialization when it is not the
-                    // text the client wrote, because that is the value the
-                    // comparison was made against and an operator reading the
-                    // request line would otherwise see two strings that look
-                    // equal and a finding saying they are not.
-                    if serialized == origin {
-                        format!(
-                            "Access-Control-Allow-Origin '{}' does not match request Origin '{}'",
-                            crate::helpers::shown::shown_in_finding(&acao_val),
-                            crate::helpers::shown::shown_in_finding(origin)
-                        )
-                    } else {
-                        format!(
-                            "Access-Control-Allow-Origin '{}' does not match request Origin '{}', \
-                             whose origin serializes to '{}' — which is what the CORS check \
-                             compares the field against",
-                            crate::helpers::shown::shown_in_finding(&acao_val),
-                            crate::helpers::shown::shown_in_finding(origin),
-                            crate::helpers::shown::shown_in_finding(&serialized)
-                        )
-                    },
-                ));
+            if acao_val == serialized {
+                return None;
             }
 
-            None
+            // **A value naming another origin is the server declining, not a
+            // conflict.** A response the server does not share with the origin
+            // that asked carries anything but that origin, and the check
+            // refusing it is the configuration working: Fetch names "a static
+            // origin" beside `*` as the configurations needing no `Vary`, and
+            // tells a server with one to send it on every response, CORS
+            // requests included -- from every other origin too. Reporting that
+            // told a server doing what Fetch asks that its sharing had failed,
+            // when it had offered the origin that asked nothing. `null`
+            // answering a tuple origin, a scheme or a non-default port that
+            // differs, all name another origin and are this decline.
+            //
+            // What is left is the response naming the origin that asked, in a
+            // spelling the byte comparison does not match: the serializer run
+            // over the response's value gives the request's serialization
+            // back, so the server meant this origin, and the check refuses the
+            // sharing it meant.
+            // cite(Fetch): "However, if `Access-Control-Allow-Origin` is set to * or a static origin for a particular resource, then configure the server to always send `Access-Control-Allow-Origin` in responses for the resource — for non-CORS requests as well as CORS requests — and do not use `Vary`."
+            if crate::helpers::origin::ascii_serialized_origin(&acao_val).as_deref()
+                != Some(serialized.as_str())
+            {
+                return None;
+            }
+
+            Some(ctx.by_server().report_with(
+                &ACCESS_CONTROL_ALLOW_ORIGIN_CONFLICTING,
+                // The sentence names the serialization when it is not the
+                // text the client wrote, because that is the value the
+                // comparison was made against and an operator reading the
+                // request line would otherwise see two strings that look
+                // equal and a finding saying they are not.
+                if serialized == origin {
+                    format!(
+                        "Access-Control-Allow-Origin '{}' names the origin that asked, '{}', \
+                         in another spelling, and the CORS check compares the two byte for \
+                         byte, so the response is not shared with it; write '{}'",
+                        crate::helpers::shown::shown_in_finding(&acao_val),
+                        crate::helpers::shown::shown_in_finding(origin),
+                        crate::helpers::shown::shown_in_finding(&serialized)
+                    )
+                } else {
+                    format!(
+                        "Access-Control-Allow-Origin '{}' names the origin that asked in \
+                         Origin '{}', which serializes to '{}' — the value the CORS check \
+                         compares the field against byte for byte, so the response is not \
+                         shared with it; write '{}'",
+                        crate::helpers::shown::shown_in_finding(&acao_val),
+                        crate::helpers::shown::shown_in_finding(origin),
+                        crate::helpers::shown::shown_in_finding(&serialized),
+                        crate::helpers::shown::shown_in_finding(&serialized)
+                    )
+                },
+            ))
         };
         Vec::from_iter(finding())
     }
@@ -593,22 +629,27 @@ mod tests {
         assert!(v.is_none());
     }
 
+    /// **A value naming another origin is a response the server does not share
+    /// with the one that asked**, and the check refusing it is the
+    /// configuration working. Fetch tells a server with a static origin to send
+    /// it on every response, CORS requests included; each row here was a `warn`
+    /// telling such a server its sharing had failed.
+    ///
+    /// The scheme, a port that is not the default and the `null` alternative
+    /// are each part of what names an origin, so each row names another one.
     #[rstest]
-    fn acao_mismatch_violation() {
-        let rule = OriginMatchingForCors;
-        let mut tx = make_test_transaction_with_response(
-            200,
-            &[("access-control-allow-origin", "https://other.com")],
+    #[case::a_static_origin("https://example.com", "https://other.com")]
+    #[case::the_other_scheme("https://example.com", "http://example.com")]
+    #[case::a_port_that_is_not_the_default("https://example.com:8443", "https://example.com")]
+    #[case::null_answering_a_tuple_origin("https://example.com", "null")]
+    #[case::a_tuple_origin_answering_null("null", "https://example.com")]
+    #[case::another_origin_in_upper_case("https://example.com", "https://OTHER.com")]
+    fn a_value_naming_another_origin_is_not_a_conflict(#[case] origin: &str, #[case] acao: &str) {
+        assert!(
+            ids_and_messages(origin, acao).is_empty(),
+            "{origin:?} and {acao:?}: {:?}",
+            ids_and_messages(origin, acao)
         );
-        tx.request.headers = make_headers_from_pairs(&[("origin", "https://example.com")]);
-        let v = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        )
-        .unwrap();
-        assert!(v.message.contains("does not match request Origin"));
     }
 
     #[rstest]
@@ -866,16 +907,14 @@ mod tests {
     }
 
     /// **A value outside the production is not compared.** `_conflicting` is a
-    /// well-formed value answering the wrong origin; `(null)`, a bare host and
-    /// an upper-case `NULL` derive from none of `origin-or-null / wildcard`,
-    /// and `access_control_allow_origin_valid` reports them under the entry
-    /// that says so. The lower-case `null` is the alternative, and answering a
-    /// tuple origin with it is still a conflict.
+    /// well-formed value naming the origin that asked in another spelling;
+    /// `(null)`, a bare host and an upper-case `NULL` derive from none of
+    /// `origin-or-null / wildcard`, and `access_control_allow_origin_valid`
+    /// reports them under the entry that says so.
     #[rstest]
     #[case::a_null_pointer_printed("(null)", &[])]
     #[case::a_host_with_no_scheme("a.example", &[])]
     #[case::null_in_upper_case("NULL", &[])]
-    #[case::the_null_alternative("null", &["access_control_allow_origin_conflicting"])]
     fn a_value_outside_the_production_is_not_compared(
         #[case] acao: &str,
         #[case] expected: &[&str],
@@ -888,15 +927,18 @@ mod tests {
         );
     }
 
-    /// A port that is not a default is part of the origin, so a response that
-    /// omits it answers a different origin. The serialization is the text here,
-    /// and the sentence does not print the same string twice.
+    /// A port that is not a default is part of the origin, so it stays in the
+    /// serialization: an upper-case host beside it still names the origin that
+    /// asked, and the repair the sentence offers keeps the port.
     #[test]
     fn a_port_that_is_not_a_default_stays_in_the_serialization() {
-        let found = ids_and_messages("https://a.example:8443", "https://a.example");
+        let found = ids_and_messages("https://a.example:8443", "https://A.EXAMPLE:8443");
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0].0, "access_control_allow_origin_conflicting");
-        assert!(found[0].1.contains("'https://a.example:8443'"), "{found:?}");
+        assert!(
+            found[0].1.contains("write 'https://a.example:8443'"),
+            "{found:?}"
+        );
         assert!(!found[0].1.contains("serializes to"), "{found:?}");
     }
 
@@ -906,7 +948,7 @@ mod tests {
     /// hand to see why the two strings printed are the ones that were compared.
     #[test]
     fn the_sentence_names_the_serialization_where_it_differs_from_the_line() {
-        let found = ids_and_messages("HTTPS://A.EXAMPLE:8443", "https://b.example");
+        let found = ids_and_messages("HTTPS://A.EXAMPLE:8443", "https://A.example:8443");
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(
             found[0]
@@ -920,19 +962,34 @@ mod tests {
     /// does not print it twice.
     #[test]
     fn a_canonical_origin_needs_no_second_spelling_in_the_sentence() {
-        let found = ids_and_messages("https://a.example", "https://b.example");
+        let found = ids_and_messages("https://a.example", "https://a.example:443");
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(!found[0].1.contains("serializes to"), "{found:?}");
     }
 
     /// The fold belongs to the two schemes RFC 9110 gives a default port to.
     /// Under any other scheme there is nothing for a document here to elide the
-    /// port against, so it stays part of the origin.
-    #[test]
-    fn a_scheme_with_no_default_port_here_keeps_its_port() {
-        let found = ids_and_messages("ftp://a.example:443", "ftp://a.example");
-        assert_eq!(found.len(), 1, "{found:?}");
-        assert_eq!(found[0].0, "access_control_allow_origin_conflicting");
+    /// port against, so it stays part of the origin, and a response writing it
+    /// names another origin rather than misspelling this one. Under `https` the
+    /// same pair is the misspelling.
+    #[rstest]
+    #[case::no_default_to_elide("ftp://a.example", "ftp://a.example:443", &[])]
+    #[case::the_https_default(
+        "https://a.example",
+        "https://a.example:443",
+        &["access_control_allow_origin_conflicting"]
+    )]
+    fn a_scheme_with_no_default_port_here_keeps_its_port(
+        #[case] origin: &str,
+        #[case] acao: &str,
+        #[case] expected: &[&str],
+    ) {
+        let found = ids_and_messages(origin, acao);
+        assert_eq!(
+            found.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(),
+            expected,
+            "{origin:?} and {acao:?}"
+        );
     }
 
     /// **The two declines this body makes rest on three other declarations, and
