@@ -503,20 +503,24 @@ mod tests {
     /// A user agent counts its own machine a trusted host (RFC 6265bis
     /// § 5.8.3), so a `Secure` cookie sent back to it over `http` is the
     /// cookie-string § 5.4 builds there. A host that only contains the word is
-    /// not that machine.
+    /// not that machine, and the cookie it leaks was set over `https`: one set
+    /// over `http` to a host that is not trusted is a cookie § 5.7 has the user
+    /// agent ignore, so it was never in the store to leak.
     #[rstest::rstest]
-    #[case("http://localhost:3000/", false)]
-    #[case("http://127.0.0.1:8080/", false)]
-    #[case("http://[::1]:8080/", false)]
-    #[case("http://mylocalhost/", true)]
-    #[case("http://example.com/", true)]
+    #[case("http://localhost:3000/", "http://localhost:3000/", false)]
+    #[case("http://127.0.0.1:8080/", "http://127.0.0.1:8080/", false)]
+    #[case("http://[::1]:8080/", "http://[::1]:8080/", false)]
+    #[case("https://mylocalhost/", "http://mylocalhost/", true)]
+    #[case("https://example.com/", "http://example.com/", true)]
+    #[case("http://example.com/", "http://example.com/", false)]
     fn a_secure_cookie_sent_to_the_user_agents_own_machine_stayed_secure(
+        #[case] set_on: &str,
         #[case] origin: &str,
         #[case] reported: bool,
     ) {
         let rule = CookieLifecycle;
         let ts = chrono::Utc::now();
-        let prev = make_resp_tx(origin, Some("a=1; Secure"), Some(ts));
+        let prev = make_resp_tx(set_on, Some("a=1; Secure"), Some(ts));
         let mut tx = make_tx_with_req(origin, Some("a=1"));
         tx.timestamp = ts + chrono::Duration::seconds(10);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
@@ -798,6 +802,56 @@ mod tests {
         assert!(
             v.is_none(),
             "should not flag secure cookie if sent value is different"
+        );
+    }
+
+    /// A `Set-Cookie` RFC 6265bis § 5.7 has the user agent ignore leaves the
+    /// cookie it would have replaced in the store, so a client that goes on
+    /// sending the old value is sending what it holds. These read as a stale
+    /// value while the store kept every line it was handed.
+    #[rstest::rstest]
+    #[case::host_prefix_with_domain(
+        "https://example.com/",
+        "__Host-s=old; Secure; Path=/",
+        "__Host-s=new; Secure; Path=/; Domain=example.com",
+        "__Host-s=old"
+    )]
+    #[case::secure_prefix_without_secure(
+        "https://example.com/",
+        "__Secure-s=old; Secure",
+        "__Secure-s=new",
+        "__Secure-s=old"
+    )]
+    #[case::same_site_none_without_secure(
+        "https://example.com/",
+        "s=old; Secure; SameSite=None",
+        "s=new; SameSite=None",
+        "s=old"
+    )]
+    #[case::secure_over_http("http://example.com/", "s=old", "s=new; Secure", "s=old")]
+    fn an_ignored_cookie_leaves_the_old_one_in_the_store(
+        #[case] uri: &str,
+        #[case] first: &str,
+        #[case] ignored: &str,
+        #[case] sent: &str,
+    ) {
+        let ts = Utc::now();
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
+            make_resp_tx(uri, Some(ignored), Some(ts - chrono::Duration::seconds(1))),
+            make_resp_tx(uri, Some(first), Some(ts - chrono::Duration::seconds(2))),
+        ]);
+        let mut tx = make_tx_with_req(uri, Some(sent));
+        tx.timestamp = ts;
+        let found = crate::test_helpers::run_rule_all(
+            &CookieLifecycle,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_lifecycle"]),
+        );
+        assert!(
+            found.is_empty(),
+            "{:?}",
+            found.iter().map(|v| &v.message).collect::<Vec<_>>()
         );
     }
 
