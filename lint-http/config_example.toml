@@ -1883,7 +1883,7 @@ severity = "warn"
 
 [violations.cross_origin_embedder_policy_invalid]
 # Cross-Origin-Embedder-Policy names no embedder policy
-severity = "warn"
+severity = "error"
 
 [violations.cross_origin_embedder_policy_isolation_missing]
 # A Cross-Origin-Embedder-Policy is set to the value that does not isolate
@@ -1891,7 +1891,7 @@ severity = "info"
 
 [violations.cross_origin_opener_policy_invalid]
 # Cross-Origin-Opener-Policy names no opener policy
-severity = "warn"
+severity = "error"
 
 [violations.cross_origin_resource_policy_invalid]
 # Cross-Origin-Resource-Policy names no resource policy

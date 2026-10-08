@@ -25,7 +25,7 @@ _Written where it is reported: this defect's message names the value that caused
 ```toml
 [violations.cross_origin_embedder_policy_invalid]
 # Cross-Origin-Embedder-Policy names no embedder policy
-severity = "warn"
+severity = "error"
 ```
 
 ## Reported By

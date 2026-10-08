@@ -88,12 +88,27 @@ defects! {
     /// `_invalid`: the Item derives, or fails to, and the closed set of tokens
     /// written past it is what refuses the value.
     ///
+    /// `error`, level with
+    /// [`cross_origin_resource_policy_invalid`](CROSS_ORIGIN_RESOURCE_POLICY_INVALID).
+    /// HTML binds the sender: the value must be a token, and the valid tokens
+    /// are the four opener policy values, so a fifth is a value the document
+    /// does not let a server send — the footing Fetch's case-sensitive literals
+    /// give the resource policy. All three fail open the same way, with the
+    /// header ignored and the protection the deployment believes it has off.
+    /// **`Unstated` only because this catalogue reads RFC 8174's capitals**:
+    /// HTML writes its keywords in lower case, under the Infra Standard's
+    /// conformance rule, and the reading that would state a `Must` from them
+    /// is not built.
+    ///
+    // cite(HTML § 7.1.3.1): "These headers are structured headers whose value must be a token."
+    // cite(HTML § 7.1.3.1): "The valid token values are the opener policy values."
+    // cite(Infra § 2.1): "These keywords have equivalent meaning when written in lowercase and cannot appear in non-normative content."
     // cite(HTML § 7.1.3.1): "Let parsedItem be the result of getting a structured field value given `Cross-Origin-Opener-Policy` and "item" from response's header list."
     CROSS_ORIGIN_OPENER_POLICY_INVALID = {
         id: "cross_origin_opener_policy_invalid",
         title: "Cross-Origin-Opener-Policy names no opener policy",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[HTML_7_1_3_1],
     }
 
@@ -113,12 +128,21 @@ defects! {
     /// this one is about a value the document does not define at all. A
     /// deployment silencing the preference has not agreed to silence the typo.
     ///
+    /// `error`, level with
+    /// [`cross_origin_opener_policy_invalid`](CROSS_ORIGIN_OPENER_POLICY_INVALID)
+    /// and for its reason: HTML binds the sender to a token and names the
+    /// three that are valid, and the processing model fails open to
+    /// `unsafe-none` on anything else. `Unstated` for the same reason too.
+    ///
+    // cite(HTML § 7.1.4.1): "These headers are structured headers whose values must be a token."
+    // cite(HTML § 7.1.4.1): "The valid token values are the embedder policy values."
+    // cite(HTML § 7.1.4.1): "The processing model fails open (by defaulting to "unsafe-none") in the presence of a header that cannot be parsed as a token."
     // cite(HTML § 7.1.4): "An embedder policy value is one of three strings that controls the fetching of cross-origin resources without explicit permission from resource owners."
     CROSS_ORIGIN_EMBEDDER_POLICY_INVALID = {
         id: "cross_origin_embedder_policy_invalid",
         title: "Cross-Origin-Embedder-Policy names no embedder policy",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[HTML_7_1_4],
     }
 
@@ -164,5 +188,32 @@ defects! {
         default_severity: Severity::Error,
         spec: &[FETCH_3_7],
         strength: Strength::Grammar,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The three fields carry one token from a closed set their documents
+    /// name, and a token outside it leaves the protection off the same way in
+    /// each, so the three `_invalid` entries share a level. The preference
+    /// beside them stands on no document and cannot reach it.
+    #[test]
+    fn a_policy_outside_its_set_ranks_alike_across_the_three_fields() {
+        for def in [
+            &CROSS_ORIGIN_OPENER_POLICY_INVALID,
+            &CROSS_ORIGIN_EMBEDDER_POLICY_INVALID,
+        ] {
+            assert_eq!(
+                def.default_severity, CROSS_ORIGIN_RESOURCE_POLICY_INVALID.default_severity,
+                "{}",
+                def.id
+            );
+        }
+        assert!(
+            CROSS_ORIGIN_EMBEDDER_POLICY_ISOLATION_MISSING.default_severity
+                < CROSS_ORIGIN_EMBEDDER_POLICY_INVALID.default_severity
+        );
     }
 }
