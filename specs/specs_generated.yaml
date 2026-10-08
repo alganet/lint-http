@@ -3486,7 +3486,7 @@ sources:
     snippet: WSP            =  SP / HTAB ; white space
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 342
+      line: 344
   - label: mod
     section: § 2.2
     snippet: The equal sign separates the name from the definition of the rule.
@@ -3543,7 +3543,7 @@ sources:
     snippet: quoted-pair = ("\" (VCHAR / WSP)) / obs-qp
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 326
+      line: 328
     - file: lint-http-rules/src/violations/mailbox.rs
       line: 206
   - label: lint-http-rules/src/helpers/mailbox.rs (2)
@@ -3551,7 +3551,7 @@ sources:
     snippet: CFWS = (1*([FWS] comment) [FWS]) / FWS
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 401
+      line: 412
   - label: lint-http-rules/src/helpers/mailbox.rs (3)
     section: § 3.2.2
     snippet: FWS = ([*WSP CRLF] 1*WSP) / obs-FWS
@@ -3563,13 +3563,13 @@ sources:
     snippet: ccontent = ctext / quoted-pair / comment
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 415
+      line: 426
   - label: lint-http-rules/src/helpers/mailbox.rs (5)
     section: § 3.2.2
     snippet: comment = "(" *([FWS] ccontent) [FWS] ")"
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 414
+      line: 425
     - file: lint-http-rules/src/violations/mailbox.rs
       line: 166
   - label: lint-http-rules/src/helpers/mailbox.rs (6)
@@ -3577,7 +3577,7 @@ sources:
     snippet: ctext = %d33-39 / ; Printable US-ASCII %d42-91 / ; characters not including %d93-126 / ; "(", ")", or "\" obs-ctext
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 312
+      line: 314
     - file: lint-http-rules/src/violations/mailbox.rs
       line: 152
   - label: lint-http-rules/src/helpers/mailbox.rs (7)
@@ -3585,7 +3585,7 @@ sources:
     snippet: atext = ALPHA / DIGIT / ; Printable US-ASCII "!" / "#" / ; characters not including "$" / "%" / ; specials. Used for atoms. "&" / "'" / "*" / "+" / "-" / "/" / "=" / "?" / "^" / "_" / "`" / "{" / "|" / "}" / "~"
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 280
+      line: 282
     - file: lint-http-rules/src/violations/mailbox.rs
       line: 227
   - label: lint-http-rules/src/helpers/mailbox.rs (8)
@@ -3593,19 +3593,19 @@ sources:
     snippet: atom = [CFWS] 1*atext [CFWS]
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 732
+      line: 743
   - label: lint-http-rules/src/helpers/mailbox.rs (9)
     section: § 3.2.3
     snippet: dot-atom = [CFWS] dot-atom-text [CFWS]
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 470
+      line: 481
   - label: lint-http-rules/src/helpers/mailbox.rs (10)
     section: § 3.2.3
     snippet: dot-atom-text = 1*atext *("." 1*atext)
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 471
+      line: 482
     - file: lint-http-rules/src/violations/mailbox.rs
       line: 241
   - label: lint-http-rules/src/helpers/mailbox.rs (11)
@@ -3619,13 +3619,13 @@ sources:
     snippet: qcontent = qtext / quoted-pair
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 454
+      line: 465
   - label: lint-http-rules/src/helpers/mailbox.rs (13)
     section: § 3.2.4
     snippet: qtext = %d33 / ; Printable US-ASCII %d35-91 / ; characters not including %d93-126 / ; "\" or the quote character obs-qtext
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 306
+      line: 308
     - file: lint-http-rules/src/violations/mailbox.rs
       line: 179
   - label: lint-http-rules/src/helpers/mailbox.rs (14)
@@ -3633,7 +3633,7 @@ sources:
     snippet: quoted-string = [CFWS] DQUOTE *([FWS] qcontent) [FWS] DQUOTE [CFWS]
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 453
+      line: 464
     - file: lint-http-rules/src/violations/mailbox.rs
       line: 192
   - label: lint-http-rules/src/helpers/mailbox.rs (15)
@@ -3641,9 +3641,11 @@ sources:
     snippet: phrase = 1*word / obs-phrase
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 642
+      line: 395
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 730
+      line: 653
+    - file: lint-http-rules/src/helpers/mailbox.rs
+      line: 741
     - file: lint-http-rules/src/violations/mailbox.rs
       line: 379
   - label: lint-http-rules/src/helpers/mailbox.rs (16)
@@ -3651,7 +3653,7 @@ sources:
     snippet: word = atom / quoted-string
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 731
+      line: 742
   - label: lint-http-rules/src/helpers/mailbox.rs (17)
     section: § 3.4
     snippet: angle-addr = [CFWS] "<" addr-spec ">" [CFWS] / obs-angle-addr
@@ -3659,7 +3661,7 @@ sources:
     - file: lint-http-rules/src/helpers/mailbox.rs
       line: 255
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 675
+      line: 686
     - file: lint-http-rules/src/violations/mailbox.rs
       line: 364
   - label: lint-http-rules/src/helpers/mailbox.rs (18)
@@ -3667,7 +3669,7 @@ sources:
     snippet: display-name = phrase
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 729
+      line: 740
   - label: lint-http-rules/src/helpers/mailbox.rs (19)
     section: § 3.4
     snippet: mailbox = name-addr / addr-spec
@@ -3675,7 +3677,7 @@ sources:
     - file: lint-http-rules/src/helpers/mailbox.rs
       line: 34
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 588
+      line: 599
     - file: lint-http-rules/src/violations/mailbox.rs
       line: 400
   - label: lint-http-rules/src/helpers/mailbox.rs (20)
@@ -3684,6 +3686,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
       line: 35
+    - file: lint-http-rules/src/helpers/mailbox.rs
+      line: 394
     - file: lint-http-rules/src/violations/mailbox.rs
       line: 140
   - label: lint-http-rules/src/helpers/mailbox.rs (21)
@@ -3699,7 +3703,7 @@ sources:
     snippet: An addr-spec is a specific Internet identifier that contains a locally interpreted string followed by the at-sign character ("@", ASCII value 64) followed by an Internet domain.
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 541
+      line: 552
   - label: lint-http-rules/src/helpers/mailbox.rs (23)
     section: § 3.4.1
     snippet: In the dot-atom form, this is interpreted as an Internet domain name (either a host name or a mail exchanger name) as described in [RFC1034], [RFC1035], and [RFC1123].
@@ -3713,17 +3717,17 @@ sources:
     snippet: The locally interpreted string is either a quoted-string or a dot-atom.
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 531
+      line: 542
   - label: lint-http-rules/src/helpers/mailbox.rs (25)
     section: § 3.4.1
     snippet: addr-spec = local-part "@" domain
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 516
+      line: 527
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 587
+      line: 598
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 676
+      line: 687
     - file: lint-http-rules/src/violations/mailbox.rs
       line: 124
   - label: lint-http-rules/src/helpers/mailbox.rs (26)
@@ -3731,7 +3735,7 @@ sources:
     snippet: domain = dot-atom / domain-literal / obs-domain
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 518
+      line: 529
     - file: lint-http-rules/src/violations/mailbox.rs
       line: 296
   - label: lint-http-rules/src/helpers/mailbox.rs (27)
@@ -3739,7 +3743,7 @@ sources:
     snippet: domain-literal = [CFWS] "[" *([FWS] dtext) [FWS] "]" [CFWS]
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 503
+      line: 514
     - file: lint-http-rules/src/violations/mailbox.rs
       line: 324
   - label: lint-http-rules/src/helpers/mailbox.rs (28)
@@ -3747,7 +3751,7 @@ sources:
     snippet: dtext = %d33-90 / ; Printable US-ASCII %d94-126 / ; characters not including obs-dtext ; "[", "]", or "\"
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 318
+      line: 320
     - file: lint-http-rules/src/violations/mailbox.rs
       line: 311
   - label: lint-http-rules/src/helpers/mailbox.rs (29)
@@ -3755,7 +3759,7 @@ sources:
     snippet: local-part = dot-atom / quoted-string / obs-local-part
     cited_by:
     - file: lint-http-rules/src/helpers/mailbox.rs
-      line: 517
+      line: 528
     - file: lint-http-rules/src/violations/mailbox.rs
       line: 258
   - label: lint-http-rules/src/helpers/mailbox.rs (30)
