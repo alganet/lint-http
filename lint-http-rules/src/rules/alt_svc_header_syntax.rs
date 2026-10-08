@@ -362,6 +362,18 @@ fn check_alt_authority(shown: &str, authority: &str) -> Option<Defect> {
             ),
         ));
     }
+    // And one written as an address that is not one, which the split would
+    // read as the host `2001` with a port holding a 'd'.
+    if crate::helpers::ipv6::looks_like_unbracketed_ipv6(&inner) {
+        let defect = crate::helpers::authority::UriHostDefect::NotAnIpLiteral(&inner);
+        return Some(Defect::named(
+            uri_host(defect),
+            format!(
+                "Alt-Svc alternative '{shown}' has an alt-authority written as an IPv6 address with no brackets, and it is not one: {}. An address goes inside '[' and ']', and the port after them",
+                defect.message()
+            ),
+        ));
+    }
     let (host, port) = crate::helpers::authority::split_host_and_port(&inner);
     // **The host is judged before the port is called missing**, because a host
     // that never closed its bracket is what swallows the colon. The split looks
@@ -1364,6 +1376,11 @@ mod tests {
         "h2=\"2001:db8::1\"",
         "IPv6 address with no brackets",
         "uri_host_ip_literal_delimiter_missing"
+    )]
+    #[case(
+        "h2=\"2001:db8::zz:443\"",
+        "'2001:db8::zz:443' is not an IPv6 address",
+        "uri_host_ip_literal_malformed"
     )]
     fn each_branch_reports_what_it_is_about(
         #[case] header: &str,

@@ -6,7 +6,7 @@ SPDX-License-Identifier: ISC
 
 # uri_host_ip_literal_malformed
 
-Host brackets something that is not an IP literal
+Host is written as an IP literal and is not one
 
 ## Message
 
@@ -24,7 +24,7 @@ _Written where it is reported: this defect's message names the value that caused
 
 ```toml
 [violations.uri_host_ip_literal_malformed]
-# Host brackets something that is not an IP literal
+# Host is written as an IP literal and is not one
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 ```

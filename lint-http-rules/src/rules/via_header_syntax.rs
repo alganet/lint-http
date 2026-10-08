@@ -637,13 +637,18 @@ fn validate_member(v: &[u8], start: usize, n: usize) -> Result<(usize, bool), De
         .position(|&b| ends_a_member(b))
         .map_or(v.len(), |p| i + p);
     let run = String::from_utf8_lossy(&v[i..run_end]);
+    //
+    // One written as an address and not parsing as one is the same finding:
+    // what is wrong for the pseudonym is the colon, and the split would read
+    // `2001:db8::zz` as the pseudonym `2001` and a port holding a 'd'.
     if run.parse::<std::net::Ipv6Addr>().is_ok()
         || crate::helpers::ipv6::looks_like_unbracketed_ipv6_with_port(&run)
+        || crate::helpers::ipv6::looks_like_unbracketed_ipv6(&run)
     {
         return Err(Defect::named(
             &TOKEN_CHARACTER_FORBIDDEN,
             format!(
-                "member {n} has a received-by '{}' that is an IPv6 address; a pseudonym is a \
+                "member {n} has a received-by '{}' written as an IPv6 address; a pseudonym is a \
                  token and ':' is in no token, and the bracketed form is the uri-host RFC 9110 \
                  removed from this production, so the address is written here as a name",
                 crate::helpers::shown::shown_in_finding(&run)
@@ -895,11 +900,17 @@ mod tests {
     #[case("1.1 ex@mple", "member 1 has a received-by containing '@'")]
     #[case(
         "1.1 2001:db8::1",
-        "member 1 has a received-by '2001:db8::1' that is an IPv6 address"
+        "member 1 has a received-by '2001:db8::1' written as an IPv6 address"
     )]
     #[case(
         "1.1 2001:db8::1:8080 (squid)",
-        "member 1 has a received-by '2001:db8::1:8080' that is an IPv6 address"
+        "member 1 has a received-by '2001:db8::1:8080' written as an IPv6 address"
+    )]
+    // Written as an address and not one: it was a pseudonym `2001` with a
+    // port holding a 'd'.
+    #[case(
+        "1.1 2001:db8::zz:80",
+        "member 1 has a received-by '2001:db8::zz:80' written as an IPv6 address"
     )]
     #[case(
         "1.1 exa mple",

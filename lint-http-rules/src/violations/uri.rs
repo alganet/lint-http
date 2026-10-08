@@ -230,10 +230,16 @@ defects! {
     /// production generates it, and a finding against what a grammar admits is
     /// wrong however rare the value.
     ///
+    /// **Or no brackets, and a value written as an IPv6 address that is not
+    /// one** -- `2001:db8::zz`, `fe80::1%eth0`. A `reg-name` holds no colon and
+    /// a `port` holds none, so a second colon makes the value an address
+    /// whatever else is wrong with it. Split at its first colon instead, it was
+    /// a host `2001` with a port holding a 'd'.
+    ///
     // cite(RFC 3986 § 3.2.2): "IP-literal = "[" ( IPv6address / IPvFuture  ) "]""
     URI_HOST_IP_LITERAL_MALFORMED = {
         id: "uri_host_ip_literal_malformed",
-        title: "Host brackets something that is not an IP literal",
+        title: "Host is written as an IP literal and is not one",
         message: "",
         default_severity: Severity::Error,
         spec: &[RFC_3986_3_2_2],

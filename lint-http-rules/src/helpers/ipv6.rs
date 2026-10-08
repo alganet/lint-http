@@ -69,6 +69,32 @@ pub fn looks_like_unbracketed_ipv6_with_port(s: &str) -> bool {
     false
 }
 
+/// Whether a value with no brackets is *written as* an IPv6 address, whatever
+/// the parser makes of it: two or more colons, the first after one to four
+/// hexadecimal digits or none.
+///
+/// **The question the two tests above do not ask.** They ask whether the value
+/// is an address, so `2001:db8::zz`, `fe80::1%eth0` and `1:2:3:4:5:6:7:8:9`
+/// fall past both, and the next thing a reader does with them is split at the
+/// first colon -- reporting the group before it as a host or a nodename and the
+/// rest as a port holding hex digits. Nothing the sender wrote is either. A
+/// second colon has no other reading: a `reg-name` and a `port` hold none,
+/// and neither does any form a node identifier, an alt-authority or a
+/// received-by takes without brackets. So the value is an address that is not
+/// one, and that is the finding.
+///
+/// The group before the first colon is asked too, so a name or a dotted IPv4
+/// address followed by two colons stays a host whose port is not one, which is
+/// what that value says it was trying to be.
+// cite(RFC 3986 § 3.2.2, label: h16 grammar): "h16         = 1*4HEXDIG                   ; 16 bits of address represented in hexadecimal"
+// cite(RFC 3986 § 3.2.2): "reg-name    = *( unreserved / pct-encoded / sub-delims )"
+pub fn looks_like_unbracketed_ipv6(s: &str) -> bool {
+    let Some((first, rest)) = s.split_once(':') else {
+        return false;
+    };
+    rest.contains(':') && first.len() <= 4 && first.chars().all(|c| c.is_ascii_hexdigit())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -78,5 +104,28 @@ mod tests {
         assert!(looks_like_unbracketed_ipv6_with_port("fe80::1:80"));
         assert!(!looks_like_unbracketed_ipv6_with_port("example.com:80"));
         assert!(!looks_like_unbracketed_ipv6_with_port("::1"));
+    }
+
+    #[test]
+    fn an_address_is_recognised_by_its_shape_and_not_by_its_parse() {
+        for written in [
+            "2001:db8::zz",
+            "fe80::1%eth0",
+            "1:2:3:4:5:6:7:8:9",
+            "::1x",
+            "2001:db8::1",
+        ] {
+            assert!(looks_like_unbracketed_ipv6(written), "{written}");
+        }
+        for written in [
+            "example.com:80",
+            "example.com:80:90",
+            "192.0.2.1:80:90",
+            "abcde:1:2",
+            "[::1]:80",
+            ":80",
+        ] {
+            assert!(!looks_like_unbracketed_ipv6(written), "{written}");
+        }
     }
 }
