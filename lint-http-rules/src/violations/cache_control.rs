@@ -601,7 +601,7 @@ defects! {
     /// argued from what the two values do. It is above `info` because the
     /// lifetime the sender meant is not the one every cache applies — one
     /// keeps the response for the first value, another revalidates at once,
-    /// and an operator tuning either number cannot tell which took effect. It
+    /// and § 4.2.1 leaves that choice to each cache, not to the response. It
     /// is below `error` because neither outcome § 4.2.1 allows serves the
     /// response longer than a lifetime the sender itself wrote, and the list
     /// that carries the two derives.
