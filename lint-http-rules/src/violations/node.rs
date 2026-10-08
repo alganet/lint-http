@@ -126,7 +126,11 @@ defects! {
     }
 
     /// A well-formed `IPv6address` written against §6.1's recommendation —
-    /// uppercase hexadecimal, or zeroes left uncompressed. `warn`, from the
+    /// uppercase hexadecimal, zeroes left uncompressed, or an address whose
+    /// well-known prefix says it embeds an IPv4 address written without the
+    /// dotted decimal RFC 5952 § 5 recommends for it. Dotted decimal is never
+    /// the finding: § 5 permits it for any prefix the deployment knows embeds
+    /// one, and only the sender knows that. `warn`, from the
     /// SHOULD, and the only entry in this subject below `error`: the address is
     /// the address the sender meant, the octets are not in dispute, and a
     /// SHOULD about how they are spelled does not outrank a value that has no
@@ -207,7 +211,10 @@ mod tests {
             (
                 NodeDefect::TextualRepresentation {
                     written: "2001:DB8::1",
-                    recommended: "2001:db8::1".parse().expect("an IPv6 address"),
+                    recommended: crate::helpers::forwarded_node::Representation::recommended(
+                        "2001:db8::1".parse().expect("an IPv6 address"),
+                        "2001:DB8::1",
+                    ),
                 },
                 "node_ipv6_representation_invalid",
             ),

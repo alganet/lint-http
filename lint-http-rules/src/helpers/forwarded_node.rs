@@ -113,15 +113,13 @@ pub enum NodeDefect<'a> {
         form: NodeForm,
     },
     /// A well-formed `IPv6address` written against § 6.1's recommendation.
-    /// Carries the address as written and the parser's own rendering of it,
-    /// which is the recommended form — the two deviations § 6.1 names in
-    /// passing, case and uncompressed zeroes, are exactly the two that survive
-    /// the round trip.
+    /// Carries the address as written and the same address in the form RFC
+    /// 5952 recommends for it, which [`Representation`] renders.
     TextualRepresentation {
         /// The address as the sender wrote it.
         written: &'a str,
         /// The same address, in the recommended representation.
-        recommended: Ipv6Addr,
+        recommended: Representation,
     },
     /// Something after the `:` that is neither `1*5DIGIT` nor an `obfport`.
     NodePort(&'a str),
@@ -162,6 +160,105 @@ impl NodeDefect<'_> {
                 port
             ),
         }
+    }
+}
+
+/// An IPv6 address in the textual representation RFC 5952 recommends for it.
+///
+/// **Two forms, and § 5 decides between them, not § 4.** § 4 is the hexadecimal
+/// form: lowercase, leading zeroes dropped, the longest run of two or more zero
+/// fields compressed (the first, on a tie). § 5 lets the last 32 bits of an
+/// address that embeds an IPv4 address be written in dotted decimal, makes
+/// that RECOMMENDED when a well-known prefix says the address embeds one, and
+/// leaves it permitted where only the deployment knows. The prefixes of its
+/// day are the two below, `::ffff:0:0/96` and `::ffff:0:0:0/96`. A linter is not
+/// the deployment, so a sender who wrote the dotted form is taken to know its
+/// prefix: RFC 6052 § 2.4 writes the NAT64 prefix that way, and a /96
+/// network-specific one, in its own tables. Either way the hexadecimal part
+/// before the IPv4 address follows § 4.
+///
+/// The standard library's rendering was the recommended form here, and it
+/// writes dotted decimal for the mapped prefix alone: `::ffff:0:192.0.2.1`
+/// drew a recommendation of `::ffff:0:c000:201`, the opposite of § 5's.
+///
+// cite(RFC 5952 § 5): "For these addresses, mixed notation is RECOMMENDED if the following condition is met: the address can be distinguished as having IPv4 addresses embedded in the lower 32 bits solely from the address field through the use of a well-known prefix."
+// cite(RFC 5952 § 5): "Such prefixes are defined in [RFC4291] and [RFC2765] at the time of this writing."
+// cite(RFC 5952 § 5): "If it is known by some external method that a given prefix is used to embed IPv4, it MAY be represented as mixed notation."
+// cite(RFC 5952 § 5): "The text representation method noted in Section 4 should be applied for the leading hexadecimal part (i.e., ::ffff:192.0.2.1 instead of 0:0:0:0:0:ffff:192.0.2.1)."
+// cite(RFC 6052 § 2.4): "IPv4-embedded IPv6 addresses constructed using the Well-Known Prefix or a /96 Network-Specific Prefix may be represented using the alternative form presented in Section 2.2 of [RFC4291], with the embedded IPv4 address represented in dotted decimal notation."
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Representation {
+    address: Ipv6Addr,
+    mixed: bool,
+}
+
+impl Representation {
+    /// The form recommended for `address`, which the sender wrote as
+    /// `written`: dotted decimal at the end when a well-known prefix asks for it
+    /// or the sender chose it, hexadecimal otherwise.
+    pub fn recommended(address: Ipv6Addr, written: &str) -> Self {
+        Self {
+            address,
+            mixed: embeds_ipv4_by_well_known_prefix(address) || written.contains('.'),
+        }
+    }
+}
+
+impl std::fmt::Display for Representation {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let segments = self.address.segments();
+        if !self.mixed {
+            return f.write_str(&compressed(&segments));
+        }
+        let head = compressed(&segments[..6]);
+        let o = self.address.octets();
+        let ipv4 = Ipv4Addr::new(o[12], o[13], o[14], o[15]);
+        let separator = if head.ends_with("::") { "" } else { ":" };
+        write!(f, "{head}{separator}{ipv4}")
+    }
+}
+
+/// Whether one of § 5's two well-known prefixes marks `address` as embedding
+/// an IPv4 address in its last 32 bits: RFC 2765's mapped form
+/// (`0::ffff:a.b.c.d`) or its translated one (`0::ffff:0:a.b.c.d`).
+// cite(RFC 2765 § 2.1): "An address of the form 0::ffff:a.b.c.d which refers to a node that is not IPv6-capable."
+// cite(RFC 2765 § 2.1): "An address of the form 0::ffff:0:a.b.c.d which refers to an IPv6-enabled node."
+fn embeds_ipv4_by_well_known_prefix(address: Ipv6Addr) -> bool {
+    matches!(
+        address.segments(),
+        [0, 0, 0, 0, 0, 0xffff, _, _] | [0, 0, 0, 0, 0xffff, 0, _, _]
+    )
+}
+
+/// 16-bit fields in RFC 5952 § 4's hexadecimal form.
+// cite(RFC 5952 § 4.2.1): "The use of the symbol "::" MUST be used to its maximum capability."
+// cite(RFC 5952 § 4.2.2): "The symbol "::" MUST NOT be used to shorten just one 16-bit 0 field."
+// cite(RFC 5952 § 4.2.3): "When the length of the consecutive 16-bit 0 fields are equal (i.e., 2001:db8:0:0:1:0:0:1), the first sequence of zero bits MUST be shortened."
+fn compressed(fields: &[u16]) -> String {
+    // The longest run of zero fields, the first on a tie: `(start, length)`.
+    let mut longest = (0, 0);
+    let mut i = 0;
+    while i < fields.len() {
+        let run = fields[i..].iter().take_while(|&&f| f == 0).count();
+        if run > longest.1 {
+            longest = (i, run);
+        }
+        i += run.max(1);
+    }
+    let hex = |fields: &[u16]| {
+        fields
+            .iter()
+            .map(|f| format!("{f:x}"))
+            .collect::<Vec<_>>()
+            .join(":")
+    };
+    match longest {
+        (start, length) if length >= 2 => format!(
+            "{}::{}",
+            hex(&fields[..start]),
+            hex(&fields[start + length..])
+        ),
+        _ => hex(fields),
     }
 }
 
@@ -219,20 +316,20 @@ pub fn validate_node(value: &str, form: NodeForm) -> Result<(), NodeDefect<'_>> 
             return Err(NodeDefect::NotIpv6(inner));
         };
         // A SHOULD about how the address is written, not about which address it
-        // is, so it is asked only once the octets are known to parse. The two
-        // deviations §6.1 names in passing — case and uncompressed zeroes — are
-        // exactly the two that survive a round trip through the parser, which is
-        // why the recommended form can be shown rather than described.
+        // is, so it is asked only once the octets are known to parse. Once they
+        // are, the recommended form is a rendering of them, so it can be shown
+        // rather than described.
         //
         // The sentence is written about a `Forwarded` node, so it is not asked of
         // the legacy spelling: §7.4 records what those fields do differently and
         // says nothing that would carry a recommendation over to them.
         //
         // cite(RFC 7239 § 6.1): "The "IPv6address" SHOULD comply with textual representation recommendations [RFC5952] (for example, lowercase, compression of zeros)."
-        if form == NodeForm::Forwarded && inner != address.to_string() {
+        let recommended = Representation::recommended(address, inner);
+        if form == NodeForm::Forwarded && inner != recommended.to_string() {
             return Err(NodeDefect::TextualRepresentation {
                 written: inner,
-                recommended: address,
+                recommended,
             });
         }
         return validate_node_port(port);
@@ -340,10 +437,51 @@ mod tests {
             validate_node("[2001:DB8::1]", NodeForm::Forwarded),
             Err(NodeDefect::TextualRepresentation {
                 written: "2001:DB8::1",
-                recommended: "2001:db8::1".parse().unwrap(),
+                recommended: Representation::recommended(
+                    "2001:db8::1".parse().unwrap(),
+                    "2001:DB8::1"
+                ),
             })
         );
         assert!(validate_node("[2001:DB8::1]", NodeForm::XForwarded).is_ok());
+    }
+
+    /// RFC 5952 § 5's mixed notation: recommended where a well-known prefix
+    /// says the address embeds an IPv4 address, taken as the sender's choice
+    /// wherever it is written, and the hexadecimal part before it still held to
+    /// § 4. The NAT64 and /96 rows are RFC 6052 § 2.4's own examples.
+    #[rstest::rstest]
+    #[case::mapped_mixed("::ffff:192.0.2.1", None)]
+    #[case::mapped_hex("::ffff:c000:201", Some("::ffff:192.0.2.1"))]
+    #[case::translated_mixed("::ffff:0:192.0.2.1", None)]
+    #[case::translated_hex("::ffff:0:c000:201", Some("::ffff:0:192.0.2.1"))]
+    #[case::nat64_mixed("64:ff9b::192.0.2.33", None)]
+    #[case::nat64_hex("64:ff9b::c000:221", None)]
+    #[case::network_specific_mixed("2001:db8:122:344::192.0.2.33", None)]
+    #[case::head_uncompressed("0:0:0:0:0:ffff:192.0.2.1", Some("::ffff:192.0.2.1"))]
+    #[case::head_uppercase("64:FF9B::192.0.2.33", Some("64:ff9b::192.0.2.33"))]
+    #[case::head_without_a_run("1:2:3:4:5:6:192.0.2.1", None)]
+    #[case::hex("2001:db8::1", None)]
+    #[case::first_run_on_a_tie("2001:db8:0:0:1:0:0:1", Some("2001:db8::1:0:0:1"))]
+    #[case::one_zero_field("2001:db8::1:1:1:1:1", Some("2001:db8:0:1:1:1:1:1"))]
+    fn mixed_notation_is_recommended_by_a_prefix_or_chosen_by_the_sender(
+        #[case] written: &str,
+        #[case] recommended: Option<&str>,
+    ) {
+        let value = format!("[{written}]");
+        let found = validate_node(&value, NodeForm::Forwarded);
+        match recommended {
+            None => assert_eq!(found, Ok(()), "{written}"),
+            Some(form) => match found {
+                Err(NodeDefect::TextualRepresentation {
+                    written: w,
+                    recommended: r,
+                }) => {
+                    assert_eq!((w, r.to_string().as_str()), (written, form));
+                }
+                other => panic!("{written}: {other:?}"),
+            },
+        }
     }
 
     /// One variant, two messages: the catch-all carries the form because the

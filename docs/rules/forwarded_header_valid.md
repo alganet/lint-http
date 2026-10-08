@@ -84,6 +84,7 @@ Forwarded: for=192.0.2.43;proto=https;by=203.0.113.5
 Forwarded: for="[2001:db8::1]";host=example.com
 Forwarded: for="192.0.2.43:47011", for=_gazonk
 Forwarded: for=unknown;by=_SEVKISEK
+Forwarded: for="[64:ff9b::192.0.2.33]"
 ```
 
 ### ❌ Bad
@@ -101,4 +102,6 @@ Forwarded: for=192.0.2.43;for=198.51.100.17
 # a parameter may be named only once per element
 Forwarded: proto=ht_tp
 # a URI scheme name holds no underscore
+Forwarded: for="[::ffff:0:c000:201]"
+# an address the translated prefix marks as embedding IPv4 is written ::ffff:0:192.0.2.1
 ```
