@@ -6,7 +6,7 @@ SPDX-License-Identifier: ISC
 
 # access_control_allow_origin_conflicting
 
-Access-Control-Allow-Origin echoes an origin that did not ask
+Access-Control-Allow-Origin names the origin that asked in a spelling the CORS check does not match
 
 ## Message
 
@@ -24,7 +24,7 @@ _Written where it is reported: this defect's message names the value that caused
 
 ```toml
 [violations.access_control_allow_origin_conflicting]
-# Access-Control-Allow-Origin echoes an origin that did not ask
+# Access-Control-Allow-Origin names the origin that asked in a spelling the CORS check does not match
 severity = "warn"
 ```
 
