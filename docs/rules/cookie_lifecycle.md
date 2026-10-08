@@ -8,13 +8,13 @@ SPDX-License-Identifier: ISC
 
 ## Description
 
-Cookies sent by servers via the `Set-Cookie` header establish state that a client is expected to retain and present on subsequent requests. This rule reconstructs a simplistic cookie store for a given origin and verifies that outgoing requests are consistent with that store.  It flags three broad classes of client misbehaviour:
+Cookies sent by servers via the `Set-Cookie` header establish state that a client is expected to retain and present on subsequent requests. This rule reconstructs a simplistic cookie store from every response the client received and verifies that outgoing requests are consistent with that store.  It flags three broad classes of client misbehaviour:
 
 * Sending cookies after they have clearly expired or been removed.
 * Continuing to send an old value after a newer cookie with the same name/domain/path has been observed. Two cookies of one name at two paths, or at a host and its parent domain, are both sent (RFC 6265 §5.4), so a value either of them holds is not an old one.
 * Transmitting a cookie marked `Secure` over an insecure (HTTP) transport.  The rule only flags this if the actual name/value pair sent corresponds to a known secure cookie, which avoids false positives when a non‑secure cookie with the same name is used.  A request to the user agent's own machine — `localhost`, a name under it, or a loopback address — is not one: RFC 6265 §5.4 leaves a secure protocol "as defined by the user agent", and RFC 6265bis §5.8.3 says user agents count a connection secure "if the host is trusted", naming "localhost".
 
-The check relies solely on the captured traffic for a given client+origin; if a cookie appears in a request but the linter has never seen it set in the past, the rule assumes it pre‑dates the capture and does not complain.
+The store is the client's, not one origin's: a cookie is scoped by host and path and crosses schemes and ports (RFC 6265 §8.5), so a `Secure` cookie set over https and sent over http is seen whole, and the store's own domain, path and channel tests decide which cookies a request may carry. The check relies solely on the captured traffic for a given client; if a cookie appears in a request but the linter has never seen it set in the past, the rule assumes it pre‑dates the capture and does not complain.
 
 ## Violations
 
@@ -55,19 +55,19 @@ enabled = true
 ### ✅ Good — different non-secure cookie over HTTP
 
 ```http
+> GET https://example.com/login HTTP/1.1
+> Host: example.com
+
+< HTTP/1.1 200 OK
+< Set-Cookie: id=secure; Secure; Path=/login
+
 > GET http://example.com/ HTTP/1.1
 > Host: example.com
 
 < HTTP/1.1 200 OK
-< Set-Cookie: id=secure; Secure; Path=/
+< Set-Cookie: id=plain; Path=/
 
-> GET http://example.com/foo HTTP/1.1
-> Host: example.com
-
-< HTTP/1.1 200 OK
-< Set-Cookie: id=plain; Path=/foo
-
-> GET http://example.com/foo HTTP/1.1
+> GET http://example.com/login HTTP/1.1
 > Host: example.com
 > Cookie: id=plain           # only the non-secure value is sent over HTTP
 ```
@@ -130,14 +130,14 @@ enabled = true
 ### ❌ Bad — two cookies, two separate mistakes
 
 ```http
-> GET /login HTTP/1.1
+> GET https://example.com/login HTTP/1.1
 > Host: example.com
 
 < HTTP/1.1 200 OK
 < Set-Cookie: sid=abc; Secure; Path=/
 < Set-Cookie: theme=dark; Path=/
 
-> GET /dashboard HTTP/1.1
+> GET http://example.com/dashboard HTTP/1.1
 > Host: example.com
 > Cookie: sid=abc; theme=light   # a leaked Secure cookie and a stale value, reported separately
 ```
@@ -145,7 +145,7 @@ enabled = true
 ### ❌ Bad — secure cookie over HTTP
 
 ```http
-> GET http://example.com/login HTTP/1.1
+> GET https://example.com/login HTTP/1.1
 > Host: example.com
 
 < HTTP/1.1 200 OK

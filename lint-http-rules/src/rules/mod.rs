@@ -1157,15 +1157,10 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
     // the challenge it answers supplied a value, and that challenge is in an
     // earlier response on the origin.
     (&digest_auth_valid::DigestAuthValid, QueryType::ByOrigin),
-    (&cookie_lifecycle::CookieLifecycle, QueryType::ByOrigin),
     // A problem type's title is compared with the titles earlier responses on
     // the origin gave the same type, which any resource there may have sent.
     (
         &problem_details_structure_valid::ProblemDetailsStructureValid,
-        QueryType::ByOrigin,
-    ),
-    (
-        &cookie_same_site_enforced::CookieSameSiteEnforced,
         QueryType::ByOrigin,
     ),
     // ── ByClient: history spans every origin one client reached ──
@@ -1194,6 +1189,19 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
     // one that set it -- so the response that handed it out is in no
     // resource's history but the client's.
     (&cookie_pair_valid::CookiePairValid, QueryType::ByClient),
+    // A cookie store is a host's, not an origin's. RFC 6265 § 8.5: cookies do
+    // not isolate by scheme or port, so the `Set-Cookie` that put a cookie in
+    // the store may have answered `https` and the `Cookie` carrying it gone
+    // out over `http` -- which is the leak `cookie_secure_ignored` exists to
+    // report, and which an origin's history held only one half of. Scoped to
+    // the origin, a value replaced over the other scheme or on another port
+    // read as the client sending a stale one. The store's own domain, path and
+    // channel tests are what decide which cookies apply to a request.
+    (&cookie_lifecycle::CookieLifecycle, QueryType::ByClient),
+    (
+        &cookie_same_site_enforced::CookieSameSiteEnforced,
+        QueryType::ByClient,
+    ),
     // ── ByResourceAll: history for a resource across all clients ──
     (
         &private_cache_visibility::PrivateCacheVisibility,

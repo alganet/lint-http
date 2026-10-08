@@ -6,8 +6,10 @@
 //!
 //! An **origin** is `scheme + host + port` (RFC 6454). This query collects all
 //! transactions for a client that reached the same one, regardless of path.
-//! Useful for authentication flows, cookie lifecycle, and cache coherence
-//! across paths.
+//! Useful for authentication flows and for comparisons between resources of
+//! one origin. Not for cookies: a cookie is scoped by host and path and
+//! crosses schemes and ports (RFC 6265 § 8.5), so the cookie rules read the
+//! client's whole history and let the store's own matching decide.
 //!
 //! **The origin is reconstructed from each message, not sliced off its
 //! request-target.** This was a `starts_with` over the request URI, which only

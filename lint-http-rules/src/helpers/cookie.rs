@@ -218,6 +218,17 @@ pub struct Cookie {
     pub same_site: SameSite,
 }
 
+/// § 5.1.3's domain-match, of a string against a domain string, both already
+/// lowercased: identical, or the domain a dot-separated suffix of the string.
+/// What [`Cookie::domain_matches`] asks after the host-only rule, and what
+/// § 5.7 asks of a `Domain` attribute and of two stored cookies.
+fn domain_match(string: &str, domain: &str) -> bool {
+    string == domain
+        || string
+            .strip_suffix(domain)
+            .is_some_and(|head| head.ends_with('.'))
+}
+
 impl Cookie {
     /// Returns `true` if the cookie is considered expired at `when`.
     pub fn is_expired_at(&self, when: chrono::DateTime<chrono::Utc>) -> bool {
@@ -246,7 +257,7 @@ impl Cookie {
         if self.host_only {
             return false;
         }
-        req.ends_with(&format!(".{}", dom))
+        domain_match(&req, dom)
     }
 
     /// § 5.4's third requirement on the cookie-list: a `Secure` cookie belongs
@@ -810,6 +821,9 @@ pub fn build_cookie_store(
                 if let Some(cookie) =
                     parse_set_cookie(&s, &prev.request.uri, &prev.request.headers, prev.timestamp)
                 {
+                    if overlays_a_secure_cookie(&cookie, &live_cookies, prev) {
+                        continue;
+                    }
                     live_cookies.retain(|c| {
                         !(c.name == cookie.name
                             && c.domain == cookie.domain
@@ -827,6 +841,38 @@ pub fn build_cookie_store(
     // filter out cookies expired by the evaluation timestamp
     live_cookies.retain(|c| !c.is_expired_at(at));
     live_cookies
+}
+
+/// Whether § 5.7 ignores `cookie` for overlaying a `Secure` one the store
+/// already holds: a cookie without `Secure`, set from a connection the target
+/// says was not secure, whose name a stored `Secure` cookie shares, whose
+/// domain domain-matches that one's or the reverse, and whose path
+/// path-matches that one's path.
+///
+/// The store is read as it stands when `cookie` arrives, which is what the
+/// caller's oldest-first walk hands over. Before this step, a plain cookie set
+/// over `http` replaced the secure one of its name, and the client that went on
+/// sending the secure value over `https` was reported for a stale one.
+// cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the cookie's secure-only-flag is false, and the request-uri does not denote a "secure" connection, then abort this algorithm and ignore the cookie entirely if the cookie store contains one or more cookies that meet all of the following criteria:"
+fn overlays_a_secure_cookie(
+    cookie: &Cookie,
+    store: &[Cookie],
+    set_by: &crate::http_transaction::HttpTransaction,
+) -> bool {
+    if cookie.secure {
+        return false;
+    }
+    let host = target_uri_host(&set_by.request.uri, &set_by.request.headers).unwrap_or_default();
+    if !retrieval_channel(&set_by.request.uri, &host).is_known_insecure() {
+        return false;
+    }
+    store.iter().any(|existing| {
+        existing.secure
+            && existing.name == cookie.name
+            && (domain_match(&existing.domain, &cookie.domain)
+                || domain_match(&cookie.domain, &existing.domain))
+            && existing.path_matches(&cookie.path)
+    })
 }
 
 /// The instant RFC 6265 § 5.1.1's algorithm reads out of this value, if any.
@@ -1483,6 +1529,74 @@ mod tests {
         let store = build_cookie_store(&history, ts);
         // second cookie expired immediately, so no live cookies remain
         assert!(store.is_empty());
+    }
+
+    fn set_cookie_tx(
+        uri: &str,
+        line: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> crate::http_transaction::HttpTransaction {
+        let mut tx =
+            crate::test_helpers::make_test_transaction_with_response(200, &[("set-cookie", line)]);
+        tx.request.uri = uri.into();
+        tx.timestamp = at;
+        tx
+    }
+
+    /// § 5.7: a cookie without `Secure`, set over a connection that is not
+    /// secure, does not overlay a `Secure` cookie of its name whose path its
+    /// own path-matches. One at a path the secure cookie does not cover is
+    /// stored beside it.
+    #[rstest]
+    #[case::same_path("/", "/", false)]
+    #[case::below_it("/login", "/login/en", false)]
+    #[case::above_it("/login", "/", true)]
+    #[case::beside_it("/login", "/foo", true)]
+    fn a_plain_cookie_does_not_overlay_a_secure_one(
+        #[case] secure_path: &str,
+        #[case] plain_path: &str,
+        #[case] plain_stored: bool,
+    ) {
+        let ts = chrono::Utc::now();
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
+            set_cookie_tx(
+                "http://example.com/",
+                &format!("a=plain; Path={plain_path}"),
+                ts - chrono::Duration::seconds(1),
+            ),
+            set_cookie_tx(
+                "https://example.com/",
+                &format!("a=sec; Secure; Path={secure_path}"),
+                ts - chrono::Duration::seconds(2),
+            ),
+        ]);
+        let store = build_cookie_store(&history, ts);
+        assert!(store.iter().any(|c| c.value == "sec"));
+        assert_eq!(store.iter().any(|c| c.value == "plain"), plain_stored);
+    }
+
+    /// The same plain cookie over `https` replaces the secure one: the step is
+    /// about a connection that is not secure.
+    #[test]
+    fn a_plain_cookie_over_https_replaces_a_secure_one() {
+        let ts = chrono::Utc::now();
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
+            set_cookie_tx(
+                "https://example.com/",
+                "a=plain; Path=/",
+                ts - chrono::Duration::seconds(1),
+            ),
+            set_cookie_tx(
+                "https://example.com/",
+                "a=sec; Secure; Path=/",
+                ts - chrono::Duration::seconds(2),
+            ),
+        ]);
+        let store = build_cookie_store(&history, ts);
+        assert_eq!(
+            store.iter().map(|c| c.value.as_str()).collect::<Vec<_>>(),
+            ["plain"]
+        );
     }
 
     #[test]
