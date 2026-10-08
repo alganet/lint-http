@@ -83,14 +83,18 @@ defects! {
         strength: Strength::Grammar,
     }
 
-    /// Brackets around something that is not an `IPv6address`. The brackets are
-    /// what choose this alternative of the production, so what they hold is
-    /// measured against that address grammar and nothing else.
+    /// Something in the IPv6 alternative that is not an `IPv6address`. The
+    /// brackets choose that alternative of the production, so what they hold is
+    /// measured against that address grammar and nothing else. So does a second
+    /// colon outside them: no other alternative and no `node-port` holds one,
+    /// so `2001:db8::zz` or `fe80::1%eth0` is an address that is not one, named
+    /// whole. Split at its first colon instead, it was judged by the group
+    /// before it, as the IPv4 address `2001` or the identifier `fe80`.
     ///
     // cite(RFC 7239 § 6, label: nodename grammar): "nodename = IPv4address / "[" IPv6address "]" / "unknown" / obfnode"
     NODE_IPV6_ADDRESS_MALFORMED = {
         id: "node_ipv6_address_malformed",
-        title: "Node identifier brackets something that is not an IPv6 address",
+        title: "Node identifier is written as an IPv6 address and is not one",
         message: "",
         default_severity: Severity::Error,
         spec: &[RFC_7239_6],

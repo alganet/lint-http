@@ -368,7 +368,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [nel_member_invalid](violations/nel_member_invalid.md) — A NEL member carries a value its definition refuses
 - [nel_report_to_missing](violations/nel_report_to_missing.md) — NEL registers a policy and names no endpoint group
 - [node_ipv4_address_malformed](violations/node_ipv4_address_malformed.md) — Node identifier is digits and dots that are not an IPv4 address
-- [node_ipv6_address_malformed](violations/node_ipv6_address_malformed.md) — Node identifier brackets something that is not an IPv6 address
+- [node_ipv6_address_malformed](violations/node_ipv6_address_malformed.md) — Node identifier is written as an IPv6 address and is not one
 - [node_ipv6_brackets_missing](violations/node_ipv6_brackets_missing.md) — Node identifier holds an IPv6 address without its square brackets
 - [node_ipv6_closing_bracket_missing](violations/node_ipv6_closing_bracket_missing.md) — Node identifier opens an IPv6 literal and never closes it
 - [node_ipv6_representation_invalid](violations/node_ipv6_representation_invalid.md) — Node identifier writes an IPv6 address outside the recommended representation

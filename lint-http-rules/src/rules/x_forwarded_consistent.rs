@@ -302,6 +302,13 @@ impl RuleMeta for XForwardedConsistent {
             },
             Example {
                 compliance: Compliance::NonCompliant,
+                label: Some(
+                    "Written as an IPv6 address and not one: RFC 3986's address carries no zone identifier",
+                ),
+                snippet: "GET / HTTP/1.1\nHost: internal.example\nX-Forwarded-For: fe80::1%eth0",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
                 label: Some("`@` is the userinfo delimiter and appears in no `uri-host`"),
                 snippet: "GET / HTTP/1.1\nHost: internal.example\nX-Forwarded-Host: user@host",
             },

@@ -6,7 +6,7 @@ SPDX-License-Identifier: ISC
 
 # node_ipv6_address_malformed
 
-Node identifier brackets something that is not an IPv6 address
+Node identifier is written as an IPv6 address and is not one
 
 ## Message
 
@@ -24,7 +24,7 @@ _Written where it is reported: this defect's message names the value that caused
 
 ```toml
 [violations.node_ipv6_address_malformed]
-# Node identifier brackets something that is not an IPv6 address
+# Node identifier is written as an IPv6 address and is not one
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 ```

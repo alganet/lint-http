@@ -2861,13 +2861,13 @@ sources:
     snippet: An address of the form 0::ffff:0:a.b.c.d which refers to an IPv6-enabled node.
     cited_by:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 225
+      line: 227
   - label: lint-http-rules/src/helpers/forwarded_node.rs (2)
     section: § 2.1
     snippet: An address of the form 0::ffff:a.b.c.d which refers to a node that is not IPv6-capable.
     cited_by:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 224
+      line: 226
 - label: RFC 3230
   url: https://www.rfc-editor.org/rfc/rfc3230.html
   fragments:
@@ -3103,13 +3103,19 @@ sources:
     snippet: IPv4address = dec-octet "." dec-octet "." dec-octet "." dec-octet
     cited_by:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 358
+      line: 387
   - label: dec-octet grammar
     section: § 3.2.2
     snippet: dec-octet   = DIGIT                 ; 0-9 / %x31-39 DIGIT         ; 10-99
     cited_by:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 359
+      line: 388
+  - label: h16 grammar
+    section: § 3.2.2
+    snippet: h16         = 1*4HEXDIG                   ; 16 bits of address represented in hexadecimal
+    cited_by:
+    - file: lint-http-rules/src/helpers/forwarded_node.rs
+      line: 404
   - label: lint-http-rules/src/helpers/origin.rs
     section: § 2
     snippet: A URI is composed from a limited set of characters consisting of digits, letters, and a few graphic symbols.
@@ -3569,7 +3575,7 @@ sources:
     snippet: ABNF strings are case insensitive and the character set for these strings is US-ASCII.
     cited_by:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 343
+      line: 372
     - file: lint-http-rules/src/helpers/percent_encoding.rs
       line: 91
     - file: lint-http-rules/src/helpers/validator.rs
@@ -4089,43 +4095,43 @@ sources:
     snippet: The use of the symbol "::" MUST be used to its maximum capability.
     cited_by:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 234
+      line: 236
   - label: lint-http-rules/src/helpers/forwarded_node.rs (2)
     section: § 4.2.2
     snippet: The symbol "::" MUST NOT be used to shorten just one 16-bit 0 field.
     cited_by:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 235
+      line: 237
   - label: lint-http-rules/src/helpers/forwarded_node.rs (3)
     section: § 4.2.3
     snippet: When the length of the consecutive 16-bit 0 fields are equal (i.e., 2001:db8:0:0:1:0:0:1), the first sequence of zero bits MUST be shortened.
     cited_by:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 236
+      line: 238
   - label: lint-http-rules/src/helpers/forwarded_node.rs (4)
     section: § 5
     snippet: 'For these addresses, mixed notation is RECOMMENDED if the following condition is met: the address can be distinguished as having IPv4 addresses embedded in the lower 32 bits solely from the address field through the use of a well-known prefix.'
     cited_by:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 184
+      line: 186
   - label: lint-http-rules/src/helpers/forwarded_node.rs (5)
     section: § 5
     snippet: If it is known by some external method that a given prefix is used to embed IPv4, it MAY be represented as mixed notation.
     cited_by:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 186
+      line: 188
   - label: lint-http-rules/src/helpers/forwarded_node.rs (6)
     section: § 5
     snippet: Such prefixes are defined in [RFC4291] and [RFC2765] at the time of this writing.
     cited_by:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 185
+      line: 187
   - label: lint-http-rules/src/helpers/forwarded_node.rs (7)
     section: § 5
     snippet: The text representation method noted in Section 4 should be applied for the leading hexadecimal part (i.e., ::ffff:192.0.2.1 instead of 0:0:0:0:0:ffff:192.0.2.1).
     cited_by:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 187
+      line: 189
 - label: RFC 6052
   url: https://www.rfc-editor.org/rfc/rfc6052.html
   fragments:
@@ -4134,7 +4140,7 @@ sources:
     snippet: IPv4-embedded IPv6 addresses constructed using the Well-Known Prefix or a /96 Network-Specific Prefix may be represented using the alternative form presented in Section 2.2 of [RFC4291], with the embedded IPv4 address represented in dotted decimal notation.
     cited_by:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 188
+      line: 190
 - label: RFC 6265
   url: https://www.rfc-editor.org/rfc/rfc6265.html
   fragments:
@@ -6199,31 +6205,33 @@ sources:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
       line: 62
     - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 270
+      line: 272
   - label: node-port grammar
     section: § 6
     snippet: node-port     = port / obfport port          = 1*5DIGIT obfport       = "_" 1*(ALPHA / DIGIT / "." / "_" / "-")
     cited_by:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 384
+      line: 423
     - file: lint-http-rules/src/violations/node.rs
-      line: 153
+      line: 157
   - label: nodename grammar
     section: § 6
     snippet: nodename = IPv4address / "[" IPv6address "]" / "unknown" / obfnode
     cited_by:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 298
+      line: 304
+    - file: lint-http-rules/src/helpers/forwarded_node.rs
+      line: 327
     - file: lint-http-rules/src/violations/node.rs
       line: 55
     - file: lint-http-rules/src/violations/node.rs
       line: 76
     - file: lint-http-rules/src/violations/node.rs
-      line: 90
+      line: 94
     - file: lint-http-rules/src/violations/node.rs
-      line: 104
+      line: 108
     - file: lint-http-rules/src/violations/node.rs
-      line: 118
+      line: 122
   - label: obfnode grammar
     section: § 6
     snippet: obfnode = "_" 1*( ALPHA / DIGIT / "." / "_" / "-")
@@ -6235,7 +6243,7 @@ sources:
     snippet: Also, note that an IPv6 address is always enclosed in square brackets.
     cited_by:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 283
+      line: 285
     - file: lint-http-rules/src/violations/node.rs
       line: 54
   - label: lint-http-rules/src/helpers/forwarded_node.rs (3)
@@ -6243,15 +6251,15 @@ sources:
     snippet: The "IPv6address" SHOULD comply with textual representation recommendations [RFC5952] (for example, lowercase, compression of zeros).
     cited_by:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 327
+      line: 356
     - file: lint-http-rules/src/violations/node.rs
-      line: 139
+      line: 143
   - label: lint-http-rules/src/helpers/forwarded_node.rs (4)
     section: § 6.2
     snippet: The "unknown" identifier is used when the identity of the preceding entity is not known, but the proxy server still wants to signal that a forwarding of the request was made.
     cited_by:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
-      line: 344
+      line: 373
   - label: lint-http-rules/src/helpers/forwarded_node.rs (5)
     section: § 6.3
     snippet: To distinguish the obfuscated identifier from other identifiers, it MUST have a leading underscore "_". Furthermore, it MUST also consist of only "ALPHA", "DIGIT", and the characters ".", "_", and "-".
