@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: ISC
 
 use crate::helpers::field_placement::is_nominated_by_connection;
-use crate::helpers::headers::{combined_field_value_as_written, trim_ows};
+use crate::helpers::headers::{combined_field_value_as_written, list_values_as_written, trim_ows};
 use crate::helpers::list::list_members_as_written;
 use crate::helpers::quoted_string::judged_with_backslash_as_qdtext;
 use crate::helpers::shown::{describe_char, shown_in_finding};
@@ -491,15 +491,20 @@ fn judge(
     side: &str,
     max_timeout_seconds: u64,
 ) -> Vec<Defect> {
-    let Some(value) = combined_field_value_as_written(headers, "keep-alive") else {
+    let values = list_values_as_written(headers, "keep-alive");
+    if values.is_empty() {
         return Vec::new();
-    };
+    }
 
     // The grammar first and the connection option after it, and both are
     // reported: they are two things to fix, and the second was reachable only
     // once the first found nothing.
-    let mut out =
-        judged_with_backslash_as_qdtext(&value, |v| validate_keep_alive(v, max_timeout_seconds));
+    let mut out: Vec<Defect> = values
+        .iter()
+        .flat_map(|value| {
+            judged_with_backslash_as_qdtext(value, |v| validate_keep_alive(v, max_timeout_seconds))
+        })
+        .collect();
     out.extend(missing_connection_option(headers, version));
     out.into_iter()
         .map(|defect| defect.in_context(|message| format!("{side} Keep-Alive header: {message}")))
@@ -1091,11 +1096,12 @@ mod tests {
         assert!(found.message.starts_with("Request "), "{}", found.message);
     }
 
-    /// The lines of one section are one list. Two field lines each holding half
-    /// of a quoted-string are one well-formed member; read one at a time they
-    /// are two unterminated ones.
+    /// The lines of one section are one list, and not one member. Joined, a
+    /// quoted-string the first line opens and the second closes holds `a, b` or
+    /// `a,b` by the recipient's choice of `OWS`, so the sender wrote no value:
+    /// each line is read as the list it is, and each says what it says alone.
     #[test]
-    fn the_field_lines_of_a_section_are_one_list() {
+    fn a_quoted_string_is_not_carried_from_one_field_line_to_the_next() {
         use hyper::header::HeaderValue;
         let mut tx = response_with(None);
         let headers = &mut tx.response.as_mut().unwrap().headers;
@@ -1104,7 +1110,24 @@ mod tests {
             HeaderValue::from_static("timeout=30, note=\"a"),
         );
         headers.append("keep-alive", HeaderValue::from_static(" b\""));
-        assert!(check(&tx, 3600).is_none(), "{:?}", check(&tx, 3600));
+        let found = check_all(&tx, 3600);
+        let named: Vec<(&str, &str)> = found
+            .iter()
+            .map(|v| (v.violation.as_str(), v.message.as_str()))
+            .collect();
+        assert!(
+            named
+                .iter()
+                .any(|(id, m)| *id == "quoted_string_delimiter_missing" && m.contains("'\"a'")),
+            "{named:?}"
+        );
+        assert!(
+            named
+                .iter()
+                .any(|(id, m)| *id == "keep_alive_parameter_equals_missing" && m.contains("`b\"`")),
+            "{named:?}"
+        );
+        assert!(!named.iter().any(|(_, m)| m.contains("a, b")), "{named:?}");
     }
 
     /// The draft's `keep-alive-extension` derives `timeout="60"` and its prose

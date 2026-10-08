@@ -171,13 +171,26 @@ impl ConditionalEtagSyntax {
         // measure and `to_str` would fold it into "no such field here".
         //
         // cite(RFC 9110 § 5.2): "When a field name is repeated within a section, its combined field value consists of the list of corresponding field line values within that section, concatenated in order, with each field line value separated by a comma."
-        let Some(value) = crate::helpers::headers::combined_field_value_as_written(
-            &tx.request.headers,
-            lowercase,
-        ) else {
-            return Vec::new();
-        };
-        let value = crate::helpers::headers::trim_ows(&value);
+        //
+        // Where a line leaves a DQUOTE open, the join runs it into the next
+        // line and the member it makes is on neither: `"a` above `"b"` read as
+        // one tag holding a quote. Each line is then the list it is on its own,
+        // and the open tag is the first line's.
+        crate::helpers::headers::list_values_as_written(&tx.request.headers, lowercase)
+            .iter()
+            .flat_map(|value| self.value_finding(value, ctx, shown, handed))
+            .collect()
+    }
+
+    /// The reading of one value of the field: the combined value, or one line.
+    fn value_finding(
+        &self,
+        value: &str,
+        ctx: &crate::rules::RuleContext<'_>,
+        shown: &str,
+        handed: &[String],
+    ) -> Vec<Violation> {
+        let value = crate::helpers::headers::trim_ows(value);
 
         // The field is `*` **or** a comma-separated list of entity-tags, and the
         // two are alternatives: `*` is the whole field value and is not a member

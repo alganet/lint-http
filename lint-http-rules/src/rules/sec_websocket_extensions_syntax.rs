@@ -2,10 +2,8 @@
 //
 // SPDX-License-Identifier: ISC
 
-use crate::helpers::headers::{combined_field_value_as_written, trim_ows};
-use crate::helpers::list::{
-    quoting_is_balanced, split_commas_respecting_quotes, split_semicolons_respecting_quotes,
-};
+use crate::helpers::headers::{combined_field_value_as_written, first_line_left_open, trim_ows};
+use crate::helpers::list::{split_commas_respecting_quotes, split_semicolons_respecting_quotes};
 use crate::helpers::quoted_string::{quoted_string_interior, unescape_quoted_string};
 use crate::helpers::shown::shown_in_finding;
 use crate::helpers::token::find_invalid_token_char;
@@ -354,13 +352,15 @@ impl SecWebsocketExtensionsSyntax {
         // separator after it data: the member list this walk would judge is not
         // the list the sender wrote, and a finding about a member it invented
         // would name the wrong octet.
-        if !quoting_is_balanced(&value) {
+        // Asked of each line: the join closes one line's open quote on the next
+        // line's, and quotes a value neither line carries.
+        if let Some(open) = first_line_left_open(headers, "sec-websocket-extensions") {
             return vec![Defect::named(
                 &QUOTED_STRING_DELIMITER_MISSING,
                 format!(
                     "{direction} Sec-WebSocket-Extensions has a quotation mark that never closes: \
                      '{}'",
-                    shown_in_finding(&value)
+                    shown_in_finding(&open)
                 ),
             )];
         }

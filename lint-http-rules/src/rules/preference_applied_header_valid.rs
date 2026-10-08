@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-use crate::helpers::headers::combined_field_value_as_written;
+use crate::helpers::headers::list_values_as_written;
 use crate::helpers::list::{
     list_members_as_written, quoting_is_balanced, split_semicolons_respecting_quotes,
 };
@@ -85,33 +85,34 @@ struct PreferSection {
 /// Read the request's `Prefer` field into the set of preferences it named.
 ///
 /// The field is joined before it is split. A client may write its preferences
-/// across several field lines and the document says what that means, so a member
-/// straddling a line boundary is a member and not two halves.
+/// across several field lines and the document says what that means: the lines
+/// are one list. A member does not straddle a boundary -- a quoted-string one
+/// line opens and the next closes holds a value the recipient's join chooses --
+/// so a line that leaves a quote open makes the set unreadable, as an open quote
+/// on one line always did.
 ///
 /// cite(RFC 7240 § 2): "If multiple Prefer header fields are used, it is equivalent to a single Prefer header field with the comma-separated concatenation of all of the tokens."
 fn read_prefer(headers: &hyper::HeaderMap) -> PreferSection {
     let mut prefs = RequestPreferences::new();
-    let Some(value) = combined_field_value_as_written(headers, "prefer") else {
-        // No `Prefer` at all is perfectly readable: the client named no
-        // preferences, and every applied one is therefore unaccounted for.
-        return PreferSection {
-            prefs,
-            readable: true,
-        };
-    };
+    // No `Prefer` at all is perfectly readable: the client named no
+    // preferences, and every applied one is therefore unaccounted for.
+    let values = list_values_as_written(headers, "prefer");
 
     // A member list cut out of a value whose quoting never closes is not a
     // member list: everything past the stray DQUOTE collapses into one segment.
     // A finding of the form "the request never asked for this" is a claim about
     // the whole set, so it needs the set to be trustworthy.
-    if !quoting_is_balanced(&value) {
+    if !values.iter().all(|value| quoting_is_balanced(value)) {
         return PreferSection {
             prefs,
             readable: false,
         };
     }
 
-    for member in list_members_as_written(&value) {
+    for member in values
+        .iter()
+        .flat_map(|value| list_members_as_written(value))
+    {
         if member.is_empty() {
             // `prefer_header_valid` owns what the client wrote; here an
             // unusable member only has to not become a preference.
@@ -270,16 +271,20 @@ impl Rule for PreferenceAppliedHeaderValid {
             // that used to guard this loop reported `Preference-Applied: foo="café"`
             // as invalid while calling it "non-UTF8", which is wrong about the value
             // twice over. The same call answers the field's other structural
-            // question: several lines are one value, so a member written across a
-            // line boundary is a member.
-            let Some(applied) =
-                combined_field_value_as_written(&resp.headers, "preference-applied")
-            else {
+            // question: several lines are one list. A member is not written
+            // across a line boundary: a quoted-string one line opens and the next
+            // closes holds `a,b` or `a, b` by the recipient's choice at the join,
+            // so where a line leaves a quote open each line is read on its own.
+            let values = list_values_as_written(&resp.headers, "preference-applied");
+            if values.is_empty() {
                 return Vec::new();
-            };
+            }
 
             // cite(RFC 7240 § 3): "Preference-Applied = "Preference-Applied" ":" 1#applied-pref"
-            let members = list_members_as_written(&applied);
+            let members: Vec<&str> = values
+                .iter()
+                .flat_map(|value| list_members_as_written(value))
+                .collect();
 
             // `1#` sets a floor, and the floor counts *non-empty* elements. The
             // sender expansion is where the floor is: one element, then any number
@@ -305,12 +310,15 @@ impl Rule for PreferenceAppliedHeaderValid {
             // the sender.
             //
             // cite(RFC 9110 § 5.6.1.1): "In any production that uses the list construct, a sender MUST NOT generate empty list elements."
-            if members.iter().any(|m| m.is_empty()) {
+            if let Some(applied) = values
+                .iter()
+                .find(|value| list_members_as_written(value).iter().any(|m| m.is_empty()))
+            {
                 out.push(ctx.report_with(
                     &LIST_MEMBER_EMPTY,
                     format!(
                         "Preference-Applied header contains an empty list element: '{}'",
-                        shown_in_finding(&applied)
+                        shown_in_finding(applied)
                     ),
                 ));
             }
@@ -661,12 +669,29 @@ mod tests {
         assert!(v.message.contains("0xE9"), "{}", v.message);
     }
 
-    /// § 5.2 makes several lines one value, so a member written across the
-    /// boundary is one member — and the comma the join inserts is the one the
-    /// list grammar prints.
+    /// § 5.2 makes several lines one list, and not one member: joined, a
+    /// quoted-string the first line opens and the second closes holds `a,b` or
+    /// `a, b` by the recipient's choice of `OWS`, so the server wrote no value.
+    /// Each line says what it says alone, and the first leaves its quote open.
     #[test]
-    fn a_member_split_across_field_lines_is_one_member() {
-        assert!(check(&tx_with(&[b"foo=\"a,b\""], &[b"foo=\"a", b"b\""])).is_none());
+    fn a_member_split_across_field_lines_is_the_first_lines_open_quote() {
+        let found = check_all(&tx_with(&[b"foo=\"a,b\""], &[b"foo=\"a", b"b\""]));
+        let named: Vec<(&str, &str)> = found
+            .iter()
+            .map(|v| (v.violation.as_str(), v.message.as_str()))
+            .collect();
+        assert!(
+            named
+                .iter()
+                .any(|(id, m)| *id == "quoted_string_delimiter_missing" && m.contains("'foo=\"a'")),
+            "{named:?}"
+        );
+        assert!(
+            !named
+                .iter()
+                .any(|(_, m)| m.contains("a,b") || m.contains("a, b")),
+            "{named:?}"
+        );
     }
 
     /// An empty field line is a list of no preferences, not an empty element of

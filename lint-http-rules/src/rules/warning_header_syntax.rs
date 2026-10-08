@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: ISC
 
 use crate::helpers::authority::validate_host_and_optional_port;
-use crate::helpers::headers::{combined_field_value_as_written, trim_ows};
+use crate::helpers::headers::{list_values_as_written, trim_ows};
 use crate::helpers::list::list_members_as_written;
 use crate::helpers::quoted_string::{
     check_quoted_string, quoted_string_end, unescape_quoted_string,
@@ -437,12 +437,14 @@ fn obsolete_message(side: &str) -> String {
 /// be visible US-ASCII, and `to_str` used to fold every such message into
 /// "`Warning` header contains non-UTF8 value" — a claim about an encoding, made
 /// of a value that was legal where it stood.
+///
+/// Except where a line leaves a DQUOTE open: joined, the open `warn-text` closes
+/// on the next line's quote, and what is read after it is on neither line. Each
+/// line is then the list it is on its own.
 fn judge(headers: &hyper::HeaderMap, side: &str) -> Vec<Defect> {
-    let Some(value) = combined_field_value_as_written(headers, "warning") else {
-        return Vec::new();
-    };
-    validate_warning(&value)
-        .into_iter()
+    list_values_as_written(headers, "warning")
+        .iter()
+        .flat_map(|value| validate_warning(value))
         .map(|defect| defect.in_context(|e| format!("{side} Warning header: {e}")))
         .collect()
 }
@@ -620,7 +622,10 @@ fn validate_warning_value(member: &str) -> Result<(), Defect> {
     let Some(text_end) = quoted_string_end(after) else {
         return Err(Defect::named(
             &QUOTED_STRING_DELIMITER_MISSING,
-            "has a warn-text whose quoted-string is never closed".into(),
+            format!(
+                "has a warn-text whose quoted-string is never closed: '{}'",
+                shown_in_finding(after)
+            ),
         ));
     };
     // The octets `qdtext` and `quoted-pair` between them refuse -- the controls
@@ -671,7 +676,10 @@ fn validate_warning_value(member: &str) -> Result<(), Defect> {
     let Some(date_end) = quoted_string_end(date) else {
         return Err(Defect::named(
             &QUOTED_STRING_DELIMITER_MISSING,
-            "has a warn-date whose quoted-string is never closed".into(),
+            format!(
+                "has a warn-date whose quoted-string is never closed: '{}'",
+                shown_in_finding(date)
+            ),
         ));
     };
     let remainder = &date[date_end + 1..];
@@ -1024,7 +1032,10 @@ mod tests {
     #[case("2140 host \"x\"", "where the SP after its warn-code goes")]
     #[case("214 host", "has a warn-code and a warn-agent and no warn-text")]
     #[case("214 host text", "has a warn-text beginning 't'")]
-    #[case("214 host \"unclosed", "warn-text whose quoted-string is never closed")]
+    #[case(
+        "214 host \"unclosed",
+        "warn-text whose quoted-string is never closed: '\"unclosed'"
+    )]
     #[case("214 host \"x\" extra", "has a warn-date beginning 'e'")]
     #[case(
         "214 host \"x\"extra",
@@ -1032,7 +1043,7 @@ mod tests {
     )]
     #[case(
         "214 host \"x\" \"Wed, 21 Oct 2015",
-        "warn-date whose quoted-string is never closed"
+        "warn-date whose quoted-string is never closed: '\"Wed, 21 Oct 2015'"
     )]
     #[case(
         "214 host \"x\" \"Wed, 21 Oct 2015 07:28:00 GMT\"garbage",

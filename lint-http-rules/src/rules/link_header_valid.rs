@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-use crate::helpers::headers::{combined_field_value_as_written, trim_ows};
+use crate::helpers::headers::{list_values_as_written, trim_ows};
 use crate::helpers::list::split_semicolons_respecting_quotes;
 use crate::helpers::scheme::validate_scheme_name;
 use crate::helpers::shown::{describe_char, shown_in_finding};
@@ -693,12 +693,9 @@ static REGISTRATION: &dyn crate::rules::Rule = &LinkHeaderValid;
 /// which `title="caf\u{e9}"` is. Neither of those is *"the header contains a
 /// non-UTF8 value"*, and one of them is not a finding at all.
 fn judge(headers: &hyper::HeaderMap, side: &str, is_response: bool) -> Vec<Defect> {
-    let Some(value) = combined_field_value_as_written(headers, "link") else {
-        return Vec::new();
-    };
-
-    validate_link(&value, is_response)
-        .into_iter()
+    list_values_as_written(headers, "link")
+        .iter()
+        .flat_map(|value| validate_link(value, is_response))
         .map(|defect| defect.in_context(|message| format!("{side} Link header: {message}")))
         .collect()
 }

@@ -140,24 +140,21 @@ impl CacheControlDirectiveValid {
         party: crate::lint::Party,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
-        let Some(value) =
-            crate::helpers::headers::combined_field_value_as_written(headers, "cache-control")
-        else {
-            return Vec::new();
-        };
         let mut out = Vec::new();
         let mut saw_an_empty_member = false;
-        for member in crate::helpers::cache_control::members_of(&value) {
-            if member.is_empty() {
-                saw_an_empty_member = true;
-                continue;
-            }
-            for defect in member_defect(member, side) {
-                let message = format!(
-                    "Invalid Cache-Control header in {}: {}",
-                    side, defect.message
-                );
-                out.push(ctx.by(party).report_with(defect.def, message));
+        for value in crate::helpers::headers::list_values_as_written(headers, "cache-control") {
+            for member in crate::helpers::cache_control::members_of(&value) {
+                if member.is_empty() {
+                    saw_an_empty_member = true;
+                    continue;
+                }
+                for defect in member_defect(member, side) {
+                    let message = format!(
+                        "Invalid Cache-Control header in {}: {}",
+                        side, defect.message
+                    );
+                    out.push(ctx.by(party).report_with(defect.def, message));
+                }
             }
         }
         if saw_an_empty_member {

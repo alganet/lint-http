@@ -138,10 +138,8 @@ impl Rule for PragmaTokenValid {
             // are one list, and an octet outside visible US-ASCII in a
             // directive name is the `token`'s defect rather than a verdict
             // about the field's encoding.
-            if let Some(v) = crate::helpers::headers::combined_field_value_as_written(
-                &tx.request.headers,
-                "pragma",
-            ) {
+            for v in crate::helpers::headers::list_values_as_written(&tx.request.headers, "pragma")
+            {
                 // An entirely empty Pragma value is a legal zero-element list, distinct from
                 // an empty element *within* a list (flagged in check_pragma_value). Skip it.
                 // `OWS` is all the trim may take: `str::trim` also took %xA0 and
@@ -160,10 +158,7 @@ impl Rule for PragmaTokenValid {
             // a field that should not appear here at all.
             // cite(RFC 9111 § 5.4): "As a result, this specification deprecates Pragma."
             if let Some(resp) = &tx.response {
-                if let Some(v) = crate::helpers::headers::combined_field_value_as_written(
-                    &resp.headers,
-                    "pragma",
-                ) {
+                for v in crate::helpers::headers::list_values_as_written(&resp.headers, "pragma") {
                     let v = crate::helpers::headers::trim_ows(&v);
                     if !v.is_empty() {
                         out.extend(check_pragma_value(v).into_iter().map(|(def, msg)| {

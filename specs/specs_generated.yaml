@@ -386,13 +386,13 @@ sources:
     snippet: A preload destination is "fetch", "font", "image", "script", "style", or "track".
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1600
+      line: 1597
   - label: link_header_valid (2)
     section: § 4.6.8.20
     snippet: If destination is not a preload destination, then return null.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1601
+      line: 1598
 - label: HTML Speculative Loading
   url: https://html.spec.whatwg.org/multipage/speculative-loading.html
   type: text/html
@@ -540,19 +540,19 @@ sources:
     snippet: The as attribute specifies either a preload destination or a module preload destination for a preload request for the resource given by the href attribute. It is an enumerated attribute.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1571
+      line: 1568
   - label: link_header_valid (2)
     section: § 4.2.4.4
     snippet: Apply link options from parsed header attributes to options given attribs
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1543
+      line: 1540
   - label: preload as existence
     section: § 4.2.4.4
     snippet: If attribs["as"] does not exist, then return false.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1544
+      line: 1541
     - file: lint-http-rules/src/violations/link.rs
       line: 189
   - label: link_header_valid (3)
@@ -560,13 +560,13 @@ sources:
     snippet: If attribs["crossorigin"] exists and is an ASCII case-insensitive match for one of the CORS settings attribute keywords
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1570
+      line: 1567
   - label: preload as translation
     section: § 4.2.4.4
     snippet: If destination is null, then return false.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1569
+      line: 1566
     - file: lint-http-rules/src/violations/link.rs
       line: 217
   - label: link_header_valid (4)
@@ -574,13 +574,13 @@ sources:
     snippet: Let destination be the result of translating attribs["as"].
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1568
+      line: 1565
   - label: link_header_valid (5)
     section: § 4.2.4.4
     snippet: To process link headers given a Document doc, a response response, and a "pre-media" or "media" phase
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1542
+      line: 1539
   - label: refresh_header_syntax
     section: § 4.2.5.3
     snippet: 'For meta elements with an http-equiv attribute in the Refresh state, the content attribute must have a value consisting either of:'
@@ -650,25 +650,25 @@ sources:
     snippet: 'A string is a valid floating-point number if it consists of:'
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 82
+      line: 84
   - label: server_timing_header_syntax (2)
     section: § 2.3.4.3
     snippet: Advance position to the next character. (The "+" is ignored, but it is not conforming.)
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 93
+      line: 95
   - label: server_timing_header_syntax (3)
     section: § 2.3.4.3
     snippet: The Infinity and Not-a-Number (NaN) values are not valid floating-point numbers.
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 83
+      line: 85
   - label: server_timing_header_syntax (4)
     section: § 2.3.4.3
     snippet: The valid floating-point number concept is typically only used to restrict what is allowed for authors, while the user agent requirements use the rules for parsing floating-point number values below
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 84
+      line: 86
 - label: HTML Document Lifecycle
   url: https://html.spec.whatwg.org/multipage/document-lifecycle.html
   type: text/html
@@ -1303,55 +1303,55 @@ sources:
     snippet: '*( OWS ";" OWS server-timing-param ) metric-name = token'
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 533
+      line: 540
   - label: server_timing_header_syntax
     section: § 2
     snippet: A user agent that does not recognize particular server-timing-param-name in the Server-Timing header field of a response MUST ignore those tokens and continue processing instead of signaling an error.
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 51
+      line: 53
   - label: server_timing_header_syntax (2)
     section: § 2
     snippet: All subsequent occurrences MUST be ignored without signaling an error or otherwise altering the processing of the server-timing-metric.
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 707
+      line: 714
   - label: server_timing_header_syntax (3)
     section: § 2
     snippet: If any server-timing-param-name is specified more than once, only the first instance is to be considered, even if the server-timing-param is incomplete or invalid.
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 706
+      line: 713
   - label: server_timing_header_syntax (4)
     section: § 2
     snippet: 'See [RFC7230] for definitions of #, *, OWS, token, and quoted-string.'
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 498
+      line: 505
   - label: Server-Timing grammar
     section: § 2
     snippet: 'Server-Timing = #server-timing-metric'
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 497
+      line: 504
   - label: server_timing_header_syntax (5)
     section: § 2
     snippet: The Server-Timing header field is used to communicate one or more metrics and descriptions for the given request-response cycle.
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 379
+      line: 381
   - label: server_timing_header_syntax (6)
     section: § 2
     snippet: This specification establishes the server-timing-params for server-timing-param-names "dur" for duration and "desc" for description, both optional.
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 50
+      line: 52
   - label: server_timing_header_syntax (7)
     section: § 2
     snippet: To avoid any possible ambiguity, individual server-timing-param-names SHOULD NOT appear multiple times within a server-timing-metric.
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 705
+      line: 712
     - file: lint-http-rules/src/violations/server_timing.rs
       line: 216
   - label: server_timing_header_syntax (8)
@@ -1359,13 +1359,13 @@ sources:
     snippet: User agents MUST ignore extraneous characters found after a server-timing-param-value but before the next server-timing-param and before the end of the current server-timing-metric.
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 740
+      line: 747
   - label: server-timing-metric grammar
     section: § 2
     snippet: server-timing-metric = metric-name *( OWS ";" OWS server-timing-param )
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 532
+      line: 539
     - file: lint-http-rules/src/violations/server_timing.rs
       line: 61
     - file: lint-http-rules/src/violations/server_timing.rs
@@ -1375,7 +1375,7 @@ sources:
     snippet: server-timing-param = server-timing-param-name OWS "=" OWS server-timing-param-value
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 641
+      line: 648
     - file: lint-http-rules/src/violations/server_timing.rs
       line: 121
   - label: server-timing-param-name grammar
@@ -1383,13 +1383,13 @@ sources:
     snippet: server-timing-param-name = token
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 642
+      line: 649
   - label: server-timing-param-value grammar
     section: § 2
     snippet: server-timing-param-value = token / quoted-string
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 779
+      line: 786
     - file: lint-http-rules/src/violations/server_timing.rs
       line: 147
     - file: lint-http-rules/src/violations/server_timing.rs
@@ -1399,19 +1399,19 @@ sources:
     snippet: If dur is an error, return 0; Otherwise return dur.
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 852
+      line: 859
   - label: server_timing_header_syntax (10)
     section: § 3.2
     snippet: Let dur be the result of parsing this’s params["dur"] using the rules for parsing floating-point number values.
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 851
+      line: 858
   - label: server_timing_header_syntax (11)
     section: § 3.3
     snippet: The description getter steps are to return this’s params["desc"] if it exists, otherwise the empty string.
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 49
+      line: 51
 - label: Permissions Policy
   url: https://w3c.github.io/webappsec-permissions-policy/
   type: text/html
@@ -1918,19 +1918,19 @@ sources:
     snippet: keep-alive-extension = token [ "=" ( token / quoted-string ) ]
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 603
+      line: 608
   - label: keep_alive_header_valid (2)
     section: § 2
     snippet: keep-alive-info      =   "timeout" "=" delta-seconds
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 654
+      line: 659
   - label: keep_alive_header_valid (3)
     section: § 2.1
     snippet: The value of the "timeout" parameter is a single integer in seconds.
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 739
+      line: 744
 - label: draft-reschke-http-jfv-07
   url: https://datatracker.ietf.org/doc/html/draft-reschke-http-jfv-07
   fragments:
@@ -2547,19 +2547,19 @@ sources:
     snippet: HTTP/1.1 does not define any parameters.
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 655
+      line: 660
   - label: keep_alive_header_valid (2)
     section: § 19.7.1.1
     snippet: Keep-Alive-header = "Keep-Alive" ":" 0# keepalive-param
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 547
+      line: 552
   - label: keep_alive_header_valid (3)
     section: § 19.7.1.1
     snippet: The Keep-Alive header itself is optional, and is used only if a parameter is being sent.
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 566
+      line: 571
   - label: keep_alive_header_valid (4)
     section: § 19.7.1.1
     snippet: When the Keep-Alive connection-token has been transmitted with a request or a response, a Keep-Alive header field MAY also be included.
@@ -2571,7 +2571,7 @@ sources:
     snippet: keepalive-param = param-name "=" value
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 602
+      line: 607
     - file: lint-http-rules/src/violations/keep_alive.rs
       line: 116
     - file: lint-http-rules/src/violations/keep_alive.rs
@@ -2581,43 +2581,43 @@ sources:
     snippet: At least one delimiter (tspecials) must exist between any two tokens, since they would otherwise be interpreted as a single token.
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 612
+      line: 617
   - label: keep_alive_header_valid (6)
     section: § 2.1
     snippet: Wherever this construct is used, null elements are allowed, but do not contribute
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 565
+      line: 570
   - label: keep_alive_header_valid (7)
     section: § 2.1
     snippet: linear whitespace (LWS) can be included between any two adjacent words (token or quoted-string), and between adjacent tokens and delimiters (tspecials), without changing the interpretation of a field.
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 629
+      line: 634
   - label: LWS grammar
     section: § 2.2
     snippet: LWS            = [CRLF] 1*( SP | HT )
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 630
+      line: 635
   - label: keep_alive_header_valid (8)
     section: § 2.2
     snippet: The backslash character ("\") may be used as a single-character quoting mechanism only within quoted-string and comment constructs.
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 697
+      line: 702
   - label: keep_alive_header_valid (9)
     section: § 2.2
     snippet: token          = 1*<any CHAR except CTLs or tspecials>
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 695
+      line: 700
   - label: keepalive value
     section: § 3.7
     snippet: value          = token | quoted-string
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 694
+      line: 699
     - file: lint-http-rules/src/violations/keep_alive.rs
       line: 159
   - label: lint-http-rules/src/helpers/quoted_string.rs
@@ -2627,7 +2627,7 @@ sources:
     - file: lint-http-rules/src/helpers/quoted_string.rs
       line: 379
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 696
+      line: 701
   - label: problem_details_structure_valid
     section: § 6.1.1
     snippet: '| "302" ; Moved Temporarily'
@@ -2671,7 +2671,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
       line: 212
     - file: lint-http-rules/src/rules/sec_websocket_extensions_syntax.rs
-      line: 346
+      line: 344
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
       line: 285
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
@@ -2687,7 +2687,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
       line: 136
     - file: lint-http-rules/src/rules/sec_websocket_extensions_syntax.rs
-      line: 345
+      line: 343
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
       line: 298
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
@@ -2753,7 +2753,7 @@ sources:
     snippet: Except where noted otherwise, linear white space (LWS) can be included between any two adjacent words (token or quoted-string), and between adjacent words and separators, without changing the interpretation of a field.
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_extensions_syntax.rs
-      line: 113
+      line: 111
 - label: RFC 2617
   url: https://www.rfc-editor.org/rfc/rfc2617.html
   fragments:
@@ -2870,7 +2870,7 @@ sources:
     - file: lint-http-rules/src/helpers/ipv6.rs
       line: 49
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 356
+      line: 354
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 634
     - file: lint-http-rules/src/violations/uri.rs
@@ -2920,7 +2920,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 242
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 326
+      line: 324
     - file: lint-http-rules/src/rules/alt_used_valid.rs
       line: 179
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
@@ -2928,7 +2928,7 @@ sources:
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
       line: 218
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 741
+      line: 749
     - file: lint-http-rules/src/violations/uri.rs
       line: 287
   - label: lint-http-rules/src/helpers/authority.rs (10)
@@ -2946,7 +2946,7 @@ sources:
     - file: lint-http-rules/src/helpers/origin.rs
       line: 219
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 349
+      line: 347
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 701
     - file: lint-http-rules/src/violations/uri.rs
@@ -3046,7 +3046,7 @@ sources:
     - file: lint-http-rules/src/helpers/uri.rs
       line: 96
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 222
+      line: 220
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 144
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
@@ -3186,7 +3186,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
       line: 348
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1697
+      line: 1694
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
       line: 402
     - file: lint-http-rules/src/violations/uri.rs
@@ -3252,7 +3252,7 @@ sources:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 313
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 821
+      line: 818
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
       line: 280
   - label: location_header_uri_valid
@@ -3480,7 +3480,7 @@ sources:
     snippet: CTL            =  %x00-1F / %x7F
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 405
+      line: 456
   - label: lint-http-rules/src/helpers/mailbox.rs
     section: § B.1
     snippet: WSP            =  SP / HTAB ; white space
@@ -3871,7 +3871,7 @@ sources:
     snippet: Can be specified using a 415 (Unsupported Media Type) response when the client sends a patch document format that the server does not support for the resource identified by the Request-URI.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 425
+      line: 430
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 286
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
@@ -3889,7 +3889,7 @@ sources:
     snippet: The PATCH method MAY appear in the "Allow" header even if the Accept-Patch header is absent, in which case the list of allowed patch documents is not advertised.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 465
+      line: 470
   - label: Accept-Patch grammar
     section: § 3.1
     snippet: Accept-Patch = "Accept-Patch" ":" 1#media-type
@@ -3905,7 +3905,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
       line: 102
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 403
+      line: 404
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 99
   - label: accept_patch_header_valid (6)
@@ -4642,7 +4642,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 411
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 425
+      line: 423
   - label: lint-http-rules/src/helpers/authority.rs (2)
     section: § 6
     snippet: TCP, UDP, UDP-Lite, SCTP, and DCCP use 16-bit namespaces for their port number registries.
@@ -4650,7 +4650,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 410
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 424
+      line: 422
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 443
 - label: RFC 6350
@@ -4861,7 +4861,7 @@ sources:
     snippet: ;When using the quoted-string syntax variant, the value ;after quoted-string unescaping MUST conform to the ;'token' ABNF.
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_extensions_syntax.rs
-      line: 222
+      line: 220
   - label: sec_websocket_extensions_syntax
     section: § 9.1
     snippet: A client requests extensions by including a |Sec-WebSocket-Extensions| header field, which follows the normal rules for HTTP header fields (see [RFC2616], Section 4.2) and the value of the header field is defined by the following ABNF [RFC2616].
@@ -4873,7 +4873,7 @@ sources:
     snippet: Any extension-token used MUST be a registered token (see Section 11.4).
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_extensions_syntax.rs
-      line: 123
+      line: 121
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
       line: 356
   - label: sec_websocket_extensions_syntax (3)
@@ -4889,13 +4889,13 @@ sources:
     snippet: Note that this section is using ABNF syntax/rules from [RFC2616], including the "implied *LWS rule".
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_extensions_syntax.rs
-      line: 344
+      line: 342
   - label: Sec-WebSocket-Extensions grammar
     section: § 9.1
     snippet: Sec-WebSocket-Extensions = extension-list extension-list = 1#extension extension = extension-token *( ";" extension-param ) extension-token = registered-token registered-token = token extension-param = token [ "=" (token | quoted-string) ]
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_extensions_syntax.rs
-      line: 112
+      line: 110
   - label: sec_websocket_headers_consistent
     section: § 4.1
     snippet: The ABNF for the value of this header field is 1#token, where the definitions of constructs and rules are as given in [RFC2616].
@@ -5768,7 +5768,7 @@ sources:
     snippet: 'Type and subtype names MUST conform to the following ABNF:'
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1795
+      line: 1792
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
       line: 227
   - label: link_header_valid (2)
@@ -5776,7 +5776,7 @@ sources:
     snippet: restricted-name = restricted-name-first *126restricted-name-chars restricted-name-first  = ALPHA / DIGIT
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1796
+      line: 1793
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
       line: 241
     - file: lint-http-rules/src/violations/media_type.rs
@@ -5786,13 +5786,13 @@ sources:
     snippet: restricted-name-chars = ALPHA / DIGIT / "!" / "#" / "$" / "&" / "-" / "^" / "_"
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1797
+      line: 1794
   - label: link_header_valid (4)
     section: § 4.2
     snippet: restricted-name-chars =/ "+" ; Characters after last plus always ; specify a structured syntax suffix
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1799
+      line: 1796
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
       line: 235
     - file: lint-http-rules/src/violations/media_type.rs
@@ -5802,13 +5802,13 @@ sources:
     snippet: restricted-name-chars =/ "." ; Characters before first dot always ; specify a facet name
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1798
+      line: 1795
   - label: link_header_valid (6)
     section: § 4.2
     snippet: type-name = restricted-name subtype-name = restricted-name
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1772
+      line: 1769
   - label: media_type_suffix_valid
     section: § 4.2.8
     snippet: '"+suffix" constructs for as-yet unregistered structured syntaxes SHOULD NOT be used, given the possibility of conflicts with future suffix definitions.'
@@ -5849,7 +5849,7 @@ sources:
     snippet: Warning = 1#warning-value
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 487
+      line: 489
   - label: warning_header_syntax (2)
     section: § 5.5
     snippet: Warning header fields can in general be applied to any message, however some warn-codes are specific to caches and can only be applied to response messages.
@@ -5861,19 +5861,19 @@ sources:
     snippet: Warnings are assigned three digit warn-codes.
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 549
+      line: 551
   - label: warning_header_syntax (4)
     section: § 5.5
     snippet: warn-agent = ( uri-host [ ":" port ] ) / pseudonym
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 709
+      line: 717
   - label: warn-code grammar
     section: § 5.5
     snippet: warn-code = 3DIGIT warn-agent = ( uri-host [ ":" port ] ) / pseudonym
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 548
+      line: 550
     - file: lint-http-rules/src/violations/warning.rs
       line: 105
   - label: warning_header_syntax (5)
@@ -5881,15 +5881,15 @@ sources:
     snippet: warn-date = DQUOTE HTTP-date DQUOTE
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 648
+      line: 653
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 782
+      line: 790
   - label: warn-text position
     section: § 5.5
     snippet: warn-text = quoted-string
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 606
+      line: 608
     - file: lint-http-rules/src/violations/warning.rs
       line: 144
   - label: warning-value assembly
@@ -5897,7 +5897,7 @@ sources:
     snippet: warning-value = warn-code SP warn-agent SP warn-text [ SP warn-date ]
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 542
+      line: 544
     - file: lint-http-rules/src/violations/warning.rs
       line: 50
     - file: lint-http-rules/src/violations/warning.rs
@@ -6147,9 +6147,9 @@ sources:
     - file: lint-http-rules/src/rules/prefer_header_and_preference_applied.rs
       line: 36
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 422
+      line: 433
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
-      line: 385
+      line: 393
     - file: lint-http-rules/src/violations/prefer.rs
       line: 206
   - label: prefer_header_and_preference_applied (3)
@@ -6167,7 +6167,7 @@ sources:
     - file: lint-http-rules/src/rules/prefer_header_and_preference_applied.rs
       line: 311
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
-      line: 281
+      line: 283
   - label: prefer_header_and_preference_applied (4)
     section: § 3
     snippet: The Preference-Applied response header MAY be included within a response message as an indication as to which Prefer tokens were honored by the server and applied to the processing of a request.
@@ -6175,9 +6175,9 @@ sources:
     - file: lint-http-rules/src/rules/prefer_header_and_preference_applied.rs
       line: 247
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
-      line: 249
+      line: 250
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
-      line: 403
+      line: 411
     - file: lint-http-rules/src/violations/prefer.rs
       line: 182
   - label: prefer_header_and_preference_applied (5)
@@ -6187,7 +6187,7 @@ sources:
     - file: lint-http-rules/src/rules/prefer_header_and_preference_applied.rs
       line: 323
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
-      line: 348
+      line: 356
     - file: lint-http-rules/src/violations/prefer.rs
       line: 138
   - label: prefer_header_and_preference_applied (6)
@@ -6229,19 +6229,19 @@ sources:
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
       line: 80
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
-      line: 432
+      line: 440
   - label: prefer_header_valid
     section: § 2
     snippet: '*( OWS ";" [ OWS parameter ] )'
     cited_by:
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 372
+      line: 383
   - label: prefer_header_valid (2)
     section: § 2
     snippet: A client MAY use multiple instances of the Prefer header field in a single message, or it MAY use a single Prefer header field with multiple comma-separated preference tokens.
     cited_by:
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 303
+      line: 307
   - label: prefer_header_valid (3)
     section: § 2
     snippet: A server that does not recognize or is unable to comply with particular preference tokens in the Prefer header field of a request MUST ignore those tokens and continue processing instead of signaling an error.
@@ -6253,41 +6253,41 @@ sources:
     snippet: An optional set of parameters can be specified for any preference token.
     cited_by:
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 454
+      line: 465
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
-      line: 123
+      line: 124
   - label: prefer_header_valid (5)
     section: § 2
     snippet: Empty or zero-length values on both the preference token and within parameters are equivalent to no value being specified at all.
     cited_by:
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 419
+      line: 430
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
       line: 72
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
-      line: 390
+      line: 398
   - label: prefer_header_valid (6)
     section: § 2
     snippet: If any preference is specified more than once, only the first instance is to be considered.
     cited_by:
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 497
+      line: 508
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
-      line: 139
+      line: 140
   - label: prefer_header_valid (7)
     section: § 2
     snippet: If multiple Prefer header fields are used, it is equivalent to a single Prefer header field with the comma-separated concatenation of all of the tokens.
     cited_by:
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 304
+      line: 308
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
-      line: 91
+      line: 94
   - label: prefer_header_valid (8)
     section: § 2
     snippet: Prefer     = "Prefer" ":" 1#preference
     cited_by:
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 314
+      line: 319
   - label: prefer_header_valid (9)
     section: § 2
     snippet: The Prefer request header field is used to indicate that particular server behaviors are preferred by the client but are not required for successful completion of the request.
@@ -6299,7 +6299,7 @@ sources:
     snippet: To avoid any possible ambiguity, individual preference tokens SHOULD NOT appear multiple times within a single request.
     cited_by:
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 496
+      line: 507
     - file: lint-http-rules/src/violations/prefer.rs
       line: 121
   - label: prefer_header_valid (11)
@@ -6307,13 +6307,13 @@ sources:
     snippet: parameter  = token [ BWS "=" BWS word ]
     cited_by:
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 453
+      line: 464
   - label: prefer_header_valid (12)
     section: § 2
     snippet: preference = token [ BWS "=" BWS word ]
     cited_by:
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 371
+      line: 382
     - file: lint-http-rules/src/violations/prefer.rs
       line: 78
   - label: prefer_header_valid (13)
@@ -6323,7 +6323,7 @@ sources:
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
       line: 79
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
-      line: 431
+      line: 439
     - file: lint-http-rules/src/violations/prefer.rs
       line: 100
   - label: prefer_header_valid (14)
@@ -6337,7 +6337,7 @@ sources:
     snippet: The "return=minimal" and "return=representation" preferences are mutually exclusive directives.
     cited_by:
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 498
+      line: 509
   - label: prefer_header_valid (16)
     section: § 4.2
     snippet: return = "return" BWS "=" BWS ("representation" / "minimal")
@@ -6355,7 +6355,7 @@ sources:
     snippet: The "handling=strict" and "handling=lenient" preferences are mutually exclusive directives.
     cited_by:
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 499
+      line: 510
   - label: prefer_header_valid (19)
     section: § 4.4
     snippet: handling = "handling" BWS "=" BWS ("strict" / "lenient")
@@ -6367,7 +6367,7 @@ sources:
     snippet: The syntax of the Preference-Applied header differs from that of the Prefer header in that parameters are not included.
     cited_by:
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
-      line: 331
+      line: 339
     - file: lint-http-rules/src/violations/prefer.rs
       line: 28
     - file: lint-http-rules/src/violations/prefer.rs
@@ -6692,7 +6692,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_h3_advertisement_valid.rs
       line: 25
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 161
+      line: 159
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 27
   - label: alt_svc_h3_advertisement_valid
@@ -6702,7 +6702,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_h3_advertisement_valid.rs
       line: 169
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 928
+      line: 926
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 335
   - label: alt_svc_h3_advertisement_valid (2)
@@ -6720,9 +6720,9 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_h3_advertisement_valid.rs
       line: 26
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 162
+      line: 160
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 760
+      line: 758
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 382
   - label: alt_svc_header_syntax
@@ -6736,13 +6736,13 @@ sources:
     snippet: Note that for the purpose of this specification, an ALPN protocol name implicitly includes TLS in the suite of protocols it identifies, unless specified otherwise in its definition.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 423
+      line: 421
   - label: alt_svc_header_syntax (3)
     section: § 3
     snippet: Alt-Svc MAY occur in any HTTP response message, regardless of the status code.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 947
+      line: 945
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 359
   - label: alt_svc_header_syntax (4)
@@ -6750,13 +6750,13 @@ sources:
     snippet: Consequently, the octet representing the percent character "%" (hex 25) MUST be percent-encoded as well.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 219
+      line: 217
   - label: alt_svc_header_syntax (5)
     section: § 3
     snippet: Each "alt-value" is followed by an OPTIONAL semicolon-separated list of additional parameters, each such "parameter" comprising a name and a value.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 469
+      line: 467
     - file: lint-http-rules/src/violations/alt_svc.rs
       line: 240
   - label: alt_svc_header_syntax (6)
@@ -6764,19 +6764,19 @@ sources:
     snippet: Note that the "quoted-string" syntax needs to be used because ":" is not an allowed character in "token".
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 292
+      line: 290
   - label: alt_svc_header_syntax (7)
     section: § 3
     snippet: Octets in the ALPN protocol name MUST NOT be percent-encoded if they are valid token characters except "%", and
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 220
+      line: 218
   - label: alt_svc_header_syntax (8)
     section: § 3
     snippet: Octets not allowed in tokens ([RFC7230], Section 3.2.6) MUST be percent-encoded as per Section 2.1 of [RFC3986].
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 218
+      line: 216
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 143
   - label: alt_svc_header_syntax (9)
@@ -6784,7 +6784,7 @@ sources:
     snippet: The "alt-authority" component consists of an OPTIONAL uri-host ("host" in Section 3.2.2 of [RFC3986]), a colon (":"), and a port number.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 291
+      line: 289
     - file: lint-http-rules/src/violations/alt_svc.rs
       line: 372
     - file: lint-http-rules/src/violations/alt_svc.rs
@@ -6796,7 +6796,7 @@ sources:
     snippet: The field value consists either of a list of values, each of which indicates one alternative service, or the keyword "clear".
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 163
+      line: 161
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 28
   - label: alt_svc_header_syntax (11)
@@ -6804,27 +6804,27 @@ sources:
     snippet: Unknown parameters MUST be ignored.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 176
+      line: 174
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 470
+      line: 468
   - label: alt_svc_header_syntax (12)
     section: § 3
     snippet: When using percent-encoding, uppercase hex digits MUST be used.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 221
+      line: 219
   - label: alt_svc_header_syntax (13)
     section: § 3
     snippet: alt-authority = quoted-string ; containing [ uri-host ] ":" port
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 290
+      line: 288
   - label: alt_svc_header_syntax (14)
     section: § 3
     snippet: alt-value     = alternative *( OWS ";" OWS parameter )
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 199
+      line: 197
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 404
     - file: lint-http-rules/src/violations/alt_svc.rs
@@ -6836,7 +6836,7 @@ sources:
     snippet: alternative   = protocol-id "=" alt-authority
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 751
+      line: 749
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 415
     - file: lint-http-rules/src/violations/alt_svc.rs
@@ -6846,9 +6846,9 @@ sources:
     snippet: parameter     = token "=" ( token / quoted-string )
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 175
+      line: 173
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 468
+      line: 466
     - file: lint-http-rules/src/violations/alt_svc.rs
       line: 206
     - file: lint-http-rules/src/violations/alt_svc.rs
@@ -6858,7 +6858,7 @@ sources:
     snippet: protocol-id   = token ; percent-encoded ALPN protocol name
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 752
+      line: 750
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 141
   - label: alt_svc_header_syntax (18)
@@ -6866,13 +6866,13 @@ sources:
     snippet: Alternative services that are intended to be longer lived (such as those that are not specific to the client access network) can carry the "persist" parameter with a value "1" as a hint that the service is potentially useful beyond a network configuration change.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 581
+      line: 579
   - label: alt_svc_header_syntax (19)
     section: § 3.1
     snippet: The delta-seconds value indicates the number of seconds since the response was generated for which the alternative service is considered fresh.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 605
+      line: 603
     - file: lint-http-rules/src/violations/alt_svc.rs
       line: 62
   - label: alt_svc_protocol_registered
@@ -7077,49 +7077,49 @@ sources:
     snippet: 'This document uses the Augmented Backus-Naur Form (ABNF) [RFC5234] notation of [RFC7230], including the #rule, and explicitly includes the following rules from it'
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1219
+      line: 1216
   - label: link_header_valid (2)
     section: § 1.2
     snippet: The requirements regarding conformance and error handling highlighted in [RFC7230], Section 2.5 apply to this document.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 725
+      line: 722
   - label: link_header_valid (3)
     section: § 2.1.1
     snippet: Registered relation type names MUST conform to the reg-rel-type rule (see Section 3.3) and MUST be compared character by character in a case-insensitive fashion.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1529
+      line: 1526
   - label: link_header_valid (4)
     section: § 2.1.2
     snippet: When extension relation types are compared, they MUST be compared as strings (after converting to URIs if serialised in a different format) in a case-insensitive fashion, character by character.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1687
+      line: 1684
   - label: link_header_valid (5)
     section: § 2.2
     snippet: The names of target attributes SHOULD conform to the token rule, but SHOULD NOT include any of the characters "%", "'", or "*", for portability across serialisations and MUST be compared in a case-insensitive fashion.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1282
+      line: 1279
   - label: link_header_valid (6)
     section: § 3
     snippet: Individual link-params specify their syntax in terms of the value after any necessary unquoting
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1218
+      line: 1215
   - label: link_header_valid (7)
     section: § 3
     snippet: 'Link       = #link-value link-value = "<" URI-Reference ">" *( OWS ";" OWS link-param )'
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 727
+      line: 724
   - label: link_header_valid (8)
     section: § 3
     snippet: Note that any link-param can be generated with values using either the token or the quoted-string syntax; therefore, recipients MUST be able to parse both forms.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1217
+      line: 1214
   - label: link_header_valid (9)
     section: § 3
     snippet: The Link header field provides a means for serialising one or more links into HTTP headers.
@@ -7131,9 +7131,9 @@ sources:
     snippet: link-param = token BWS [ "=" BWS ( token / quoted-string ) ]
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1216
+      line: 1213
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1233
+      line: 1230
     - file: lint-http-rules/src/violations/link.rs
       line: 414
   - label: link-value assembly
@@ -7141,9 +7141,9 @@ sources:
     snippet: link-value = "<" URI-Reference ">" *( OWS ";" OWS link-param )
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 820
+      line: 817
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1119
+      line: 1116
     - file: lint-http-rules/src/violations/link.rs
       line: 44
     - file: lint-http-rules/src/violations/link.rs
@@ -7157,7 +7157,7 @@ sources:
     snippet: Each link-value conveys one target IRI as a URI-Reference (after conversion to one, if necessary; see [RFC3987], Section 3.1) inside angle brackets ("<>").
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 927
+      line: 924
     - file: lint-http-rules/src/violations/link.rs
       line: 342
   - label: link_header_valid (11)
@@ -7165,21 +7165,21 @@ sources:
     snippet: 'The ABNF for the "anchor" parameter''s value is:'
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 916
+      line: 913
   - label: link_header_valid (12)
     section: § 3.3
     snippet: Note that extension relation types are REQUIRED to be absolute URIs in Link header fields and MUST be quoted when they contain characters not allowed in tokens
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1686
+      line: 1683
   - label: rel at most once
     section: § 3.3
     snippet: The rel parameter MUST be present but MUST NOT appear more than once in a given link-value; occurrences after the first MUST be ignored by parsers.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 891
+      line: 888
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1609
+      line: 1606
     - file: lint-http-rules/src/violations/link.rs
       line: 119
     - file: lint-http-rules/src/violations/link.rs
@@ -7189,33 +7189,33 @@ sources:
     snippet: The rel parameter can, however, contain multiple link relation types.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1628
+      line: 1625
   - label: link_header_valid (14)
     section: § 3.3
     snippet: The relation type of a link conveyed in the Link header field is conveyed in the "rel" parameter's value.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1608
+      line: 1605
   - label: link_header_valid (15)
     section: § 3.3
     snippet: ext-rel-type   = URI ; Section 3 of [RFC3986]
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1685
+      line: 1682
   - label: link_header_valid (16)
     section: § 3.3
     snippet: reg-rel-type   = LOALPHA *( LOALPHA / DIGIT / "." / "-" )
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1684
+      line: 1681
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1749
+      line: 1746
   - label: relation-type alternation
     section: § 3.3
     snippet: relation-type  = reg-rel-type / ext-rel-type
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1683
+      line: 1680
     - file: lint-http-rules/src/violations/link.rs
       line: 318
   - label: rel value production
@@ -7223,7 +7223,7 @@ sources:
     snippet: relation-type *( 1*SP relation-type )
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1627
+      line: 1624
     - file: lint-http-rules/src/violations/link.rs
       line: 265
     - file: lint-http-rules/src/violations/link.rs
@@ -7233,31 +7233,31 @@ sources:
     snippet: Its value MUST be quoted if it contains a semicolon (";") or comma (",").
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1466
+      line: 1463
   - label: link_header_valid (18)
     section: § 3.4.1
     snippet: The "title*" link-param can be used to encode this attribute in a different character set and/or contain language information as per [RFC8187].
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1330
+      line: 1327
   - label: link_header_valid (19)
     section: § 3.4.1
     snippet: 'The ABNF for the hreflang parameter''s value is:'
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1428
+      line: 1425
   - label: link_header_valid (20)
     section: § 3.4.1
     snippet: 'The ABNF for the media parameter''s value is:'
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1465
+      line: 1462
   - label: type value ABNF
     section: § 3.4.1
     snippet: 'The ABNF for the type parameter''s value is:'
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1442
+      line: 1439
     - file: lint-http-rules/src/violations/link.rs
       line: 164
   - label: link_header_valid (21)
@@ -7265,25 +7265,25 @@ sources:
     snippet: The title attribute MUST NOT appear more than once in a given link; occurrences after the first MUST be ignored by parsers.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 893
+      line: 890
   - label: link_header_valid (22)
     section: § 3.4.1
     snippet: The title* link-param MUST NOT appear more than once in a given link-value; occurrences after the first MUST be ignored by parsers.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 894
+      line: 891
   - label: link_header_valid (23)
     section: § 3.4.1
     snippet: The type attribute MUST NOT appear more than once in a given link-value; occurrences after the first MUST be ignored by parsers.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 895
+      line: 892
   - label: attribute at most once
     section: § 3.4.1
     snippet: There MUST NOT be more than one media attribute in a link-value; occurrences after the first MUST be ignored by parsers.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 892
+      line: 889
     - file: lint-http-rules/src/violations/link.rs
       line: 141
   - label: link_header_valid (24)
@@ -7291,25 +7291,25 @@ sources:
     snippet: Such target attributes MAY be defined to use the encoding in [RFC8187] (e.g., "example" and "example*").
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1329
+      line: 1326
   - label: link_header_valid (25)
     section: § 6
     snippet: Similarly, the anchor parameter of the Link header field does not support IRIs; therefore, IRIs must be converted to URIs before inclusion there.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 917
+      line: 914
   - label: link_header_valid (26)
     section: § B.2
     snippet: Let relations_string be the second item of the first tuple of link_parameters whose first item matches the string "rel" or the empty string ("") if it is not present.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1369
+      line: 1366
   - label: link_header_valid (27)
     section: § B.3
     snippet: If the last character of parameter_name is an asterisk ("*"), decode parameter_value according to [RFC8187].
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1328
+      line: 1325
 - label: RFC 8297
   url: https://www.rfc-editor.org/rfc/rfc8297.html
   fragments:
@@ -8048,13 +8048,13 @@ sources:
     snippet: If the problem was caused by an unsupported content coding, the Accept-Encoding response header field (Section 12.5.3) ought to be used
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 427
+      line: 432
   - label: accept_patch_header_valid (3)
     section: § 15.5.16
     snippet: The format problem might be due to the request's indicated Content-Type or Content-Encoding, or as a result of inspecting the data directly.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 426
+      line: 431
   - label: accept_patch_header_valid (4)
     section: § 5.6.1.2
     snippet: 'In contrast, the following values would be invalid, since at least one non-empty element is required by the example-list production:'
@@ -8064,13 +8064,13 @@ sources:
     - file: lint-http-rules/src/rules/cors_request_header_syntax.rs
       line: 180
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 324
+      line: 332
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
-      line: 292
+      line: 297
     - file: lint-http-rules/src/rules/timing_allow_origin_valid.rs
       line: 255
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 488
+      line: 490
     - file: lint-http-rules/src/violations/list.rs
       line: 118
   - label: accept_patch_header_valid (5)
@@ -8078,7 +8078,7 @@ sources:
     snippet: An OPTIONS request with an asterisk ("*") as the request target (Section 7.1) applies to the server in general rather than to a specific resource.
     cited_by:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 466
+      line: 471
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 302
   - label: accept_ranges_and_206_consistent
@@ -8310,13 +8310,13 @@ sources:
     snippet: All HTTP requirements applicable to an origin server also apply to the outbound communication of a gateway.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 929
+      line: 927
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 336
     - file: lint-http-rules/src/rules/cache_coherence.rs
       line: 285
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 380
+      line: 382
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
       line: 197
   - label: auth_scheme
@@ -8396,7 +8396,7 @@ sources:
     snippet: A field name labels the corresponding field value as having the semantics defined by that name.
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 526
+      line: 523
   - label: cache_validation_chain
     section: § 13.1.2
     snippet: The "If-None-Match" header field makes the request method conditional on a recipient cache or origin server either not having any current representation of the target resource, when the field value is "*"
@@ -8556,7 +8556,7 @@ sources:
     snippet: 'If-Match = "*" / #entity-tag'
     cited_by:
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
-      line: 193
+      line: 206
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 652
   - label: conditional_headers_consistent
@@ -9068,7 +9068,7 @@ sources:
     - file: lint-http-rules/src/rules/context_fields_direction.rs
       line: 28
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 182
+      line: 180
     - file: lint-http-rules/src/rules/from_header_email_syntax.rs
       line: 151
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
@@ -9082,7 +9082,7 @@ sources:
     - file: lint-http-rules/src/rules/context_fields_direction.rs
       line: 29
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 223
+      line: 221
   - label: context_fields_direction (3)
     section: § 10.1.2
     snippet: The "From" header field contains an Internet email address for a human user who controls the requesting user agent.
@@ -9248,13 +9248,13 @@ sources:
     snippet: A "100-continue" expectation informs recipients that the client is about to send (presumably large) content in this request
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 321
+      line: 322
   - label: expect_header_valid (2)
     section: § 10.1.1
     snippet: A client MUST NOT generate a 100-continue expectation in a request that does not include content.
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 320
+      line: 321
     - file: lint-http-rules/src/violations/expect.rs
       line: 123
   - label: expect_header_valid (3)
@@ -9262,7 +9262,7 @@ sources:
     snippet: A client that receives a 417 (Expectation Failed) status code in response to a request containing a 100-continue expectation SHOULD repeat that request without a 100-continue expectation, since the 417 response merely indicates that the response chain does not support expectations (e.g., it passes through an HTTP/1.0 server).
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 347
+      line: 348
     - file: lint-http-rules/src/violations/status.rs
       line: 605
   - label: expect_header_valid (4)
@@ -9270,21 +9270,21 @@ sources:
     snippet: A server that receives an Expect field value containing a member other than 100-continue MAY respond with a 417 (Expectation Failed) status code to indicate that the unexpected expectation cannot be met.
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 372
+      line: 373
   - label: expect_header_valid (5)
     section: § 10.1.1
     snippet: The Expect field value is case-insensitive.
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 104
+      line: 102
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 270
+      line: 271
   - label: expect_header_valid (6)
     section: § 10.1.1
     snippet: The only expectation defined by this specification is "100-continue" (with no defined parameters).
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 103
+      line: 101
     - file: lint-http-rules/src/violations/expect.rs
       line: 149
   - label: expectation production
@@ -9292,7 +9292,7 @@ sources:
     snippet: expectation = token [ "=" ( token / quoted-string ) parameters ]
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 439
+      line: 447
     - file: lint-http-rules/src/violations/expect.rs
       line: 72
     - file: lint-http-rules/src/violations/expect.rs
@@ -9302,25 +9302,25 @@ sources:
     snippet: The 417 (Expectation Failed) status code indicates that the expectation given in the request's Expect header field (Section 10.1.1) could not be met by at least one of the inbound servers.
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 346
+      line: 347
   - label: expect_header_valid (8)
     section: § A
     snippet: Expect = [ expectation *( OWS "," OWS expectation ) ]
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 255
+      line: 253
   - label: expect_header_valid (9)
     section: § B.3
     snippet: List-based grammar for Expect has been restored for compatibility with RFC 2616.
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 238
+      line: 236
   - label: expect_header_valid (10)
     section: § B.3
     snippet: Parameters in media type, media range, and expectation can be empty via one or more trailing semicolons.
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 636
+      line: 644
   - label: extension_headers_registered
     section: § 16.3
     snippet: Most fields are designed with the expectation that a recipient can safely ignore (but forward downstream) any field not recognized
@@ -9512,7 +9512,7 @@ sources:
     snippet: Keep-Alive (Section 19.7.1 of [RFC2068])
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 524
+      line: 529
   - label: language_tag_syntax
     section: § 8.5
     snippet: 'Content-Language = #language-tag'
@@ -9548,13 +9548,13 @@ sources:
     snippet: A recipient MUST parse for such bad whitespace and remove it before interpreting the protocol element.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1268
+      line: 1265
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 406
+      line: 417
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 480
+      line: 491
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
-      line: 374
+      line: 382
   - label: OWS grammar
     section: § 5.6.3
     snippet: OWS            = *( SP / HTAB )
@@ -9564,9 +9564,9 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1278
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 377
+      line: 428
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 404
+      line: 455
     - file: lint-http-rules/src/helpers/list.rs
       line: 36
     - file: lint-http-rules/src/helpers/list.rs
@@ -9592,7 +9592,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 384
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 200
+      line: 198
     - file: lint-http-rules/src/rules/alt_used_valid.rs
       line: 171
     - file: lint-http-rules/src/rules/compression_and_transfer_encoding_consistent.rs
@@ -9612,7 +9612,7 @@ sources:
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
       line: 188
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 669
+      line: 676
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 289
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
@@ -9642,7 +9642,7 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 302
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 806
+      line: 814
     - file: lint-http-rules/src/violations/http_date.rs
       line: 170
   - label: lint-http-core/src/http_date.rs (4)
@@ -9676,7 +9676,7 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 537
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 824
+      line: 832
     - file: lint-http-rules/src/violations/http_date.rs
       line: 209
   - label: lint-http-core/src/http_date.rs (7)
@@ -9696,7 +9696,7 @@ sources:
     - file: lint-http-rules/src/rules/retry_after_date_or_delay.rs
       line: 198
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 864
+      line: 872
     - file: lint-http-rules/src/violations/expires.rs
       line: 174
     - file: lint-http-rules/src/violations/http_date.rs
@@ -9758,7 +9758,7 @@ sources:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 474
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 440
+      line: 448
     - file: lint-http-rules/src/rules/from_header_email_syntax.rs
       line: 299
     - file: lint-http-rules/src/rules/http_version_syntax.rs
@@ -9766,15 +9766,15 @@ sources:
     - file: lint-http-rules/src/rules/http_version_syntax.rs
       line: 182
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 546
+      line: 551
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 726
+      line: 723
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1370
+      line: 1367
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
       line: 250
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 431
+      line: 442
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
       line: 340
     - file: lint-http-rules/src/rules/request_method_token_valid.rs
@@ -9794,7 +9794,7 @@ sources:
     - file: lint-http-rules/src/rules/status_code_valid_range.rs
       line: 185
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 474
+      line: 476
     - file: lint-http-rules/src/violations/mod.rs
       line: 1358
     - file: lint-http-rules/src/violations/request_target.rs
@@ -10132,9 +10132,9 @@ sources:
     - file: lint-http-rules/src/rules/language_tag_syntax.rs
       line: 239
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 323
+      line: 331
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
-      line: 291
+      line: 296
     - file: lint-http-rules/src/rules/range_header_syntax.rs
       line: 365
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
@@ -10184,7 +10184,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 1059
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
-      line: 247
+      line: 260
     - file: lint-http-rules/src/rules/connection_header_tokens_valid.rs
       line: 93
     - file: lint-http-rules/src/rules/content_encoding_and_type_consistent.rs
@@ -10198,19 +10198,19 @@ sources:
     - file: lint-http-rules/src/rules/language_tag_syntax.rs
       line: 238
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 751
+      line: 748
     - file: lint-http-rules/src/rules/pragma_token_valid.rs
-      line: 202
+      line: 197
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 339
+      line: 347
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
-      line: 307
+      line: 312
     - file: lint-http-rules/src/rules/range_header_syntax.rs
       line: 374
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
       line: 236
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 509
+      line: 516
     - file: lint-http-rules/src/rules/timing_allow_origin_valid.rs
       line: 218
     - file: lint-http-rules/src/rules/trailer_header_valid.rs
@@ -10242,13 +10242,13 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1071
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1267
+      line: 1264
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 405
+      line: 416
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
-      line: 479
+      line: 490
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
-      line: 373
+      line: 381
     - file: lint-http-rules/src/violations/bws.rs
       line: 75
   - label: lint-http-rules/src/helpers/authority.rs
@@ -10324,7 +10324,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
       line: 175
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1025
+      line: 1022
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
       line: 402
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
@@ -10358,9 +10358,9 @@ sources:
     - file: lint-http-rules/src/helpers/headers.rs
       line: 153
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 426
+      line: 477
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 508
+      line: 559
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 392
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
@@ -10388,7 +10388,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 169
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 641
+      line: 638
   - label: lint-http-rules/src/helpers/cache_control.rs (3)
     section: § 7.6.3
     snippet: A proxy MUST send an appropriate Via header field, as described below, in each message that it forwards.
@@ -10494,7 +10494,7 @@ sources:
     - file: lint-http-rules/src/helpers/content_length.rs
       line: 200
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 322
+      line: 323
   - label: lint-http-rules/src/helpers/content_length.rs (2)
     section: § 6.4
     snippet: For example, an HTTP/1.1 message body (Section 6 of [HTTP/1.1]) might consist of a stream of data encoded with the chunked transfer coding -- a sequence of data chunks, one zero-length chunk, and a trailer section -- whereas the content of that same message includes only the data stream after the transfer coding has been decoded; it does not include the chunk lengths, chunked framing syntax, nor the trailer fields (Section 6.5).
@@ -10650,19 +10650,19 @@ sources:
     - file: lint-http-rules/src/rules/http3_pseudo_headers_valid.rs
       line: 488
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 549
+      line: 554
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 729
+      line: 726
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 405
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 481
+      line: 488
     - file: lint-http-rules/src/rules/trace_method_echo.rs
       line: 57
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 358
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 476
+      line: 478
   - label: lint-http-rules/src/helpers/field_placement.rs
     section: § 11.6.3
     snippet: Authentication-Info can be sent as a trailer field (Section 6.5) when the authentication scheme explicitly allows this.
@@ -10708,7 +10708,7 @@ sources:
     - file: lint-http-rules/src/rules/server_header_product_valid.rs
       line: 170
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 417
+      line: 419
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
       line: 247
     - file: lint-http-rules/src/rules/status_426_upgrade_valid.rs
@@ -10774,7 +10774,7 @@ sources:
     snippet: Fields are sent and received within the header and trailer sections of messages
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 305
+      line: 356
     - file: lint-http-rules/src/rules/extension_headers_registered.rs
       line: 99
     - file: lint-http-rules/src/rules/header_field_names_token_valid.rs
@@ -10785,6 +10785,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
       line: 113
+    - file: lint-http-rules/src/helpers/headers.rs
+      line: 187
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 218
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
@@ -10806,7 +10808,7 @@ sources:
     snippet: a sender MUST NOT generate multiple field lines with the same name in a message (whether in the headers or trailers) or append a field line when a field line of the same name already exists in the message, unless that field's definition allows multiple field line values to be recombined as a comma-separated list
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 509
+      line: 560
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 41
     - file: lint-http-rules/src/rules/alt_used_valid.rs
@@ -10858,7 +10860,7 @@ sources:
     - file: lint-http-rules/src/helpers/headers.rs
       line: 155
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 191
+      line: 242
     - file: lint-http-rules/src/helpers/shown.rs
       line: 43
     - file: lint-http-rules/src/rules/charset_registered.rs
@@ -10878,7 +10880,7 @@ sources:
     - file: lint-http-rules/src/rules/server_header_product_valid.rs
       line: 184
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 428
+      line: 430
     - file: lint-http-rules/src/rules/user_agent_token_valid.rs
       line: 193
   - label: lint-http-rules/src/helpers/headers.rs (6)
@@ -10886,7 +10888,7 @@ sources:
     snippet: Fields that only anticipate a single member as the field value are referred to as "singleton fields".
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 506
+      line: 557
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
       line: 287
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
@@ -10896,7 +10898,7 @@ sources:
     snippet: This is true for both list-based and singleton fields, since a singleton field might be erroneously sent with multiple members and detecting such errors improves interoperability.
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 507
+      line: 558
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 526
   - label: lint-http-rules/src/helpers/headers.rs (8)
@@ -10904,21 +10906,49 @@ sources:
     snippet: field-content  = field-vchar [ 1*( SP / HTAB / field-vchar ) field-vchar ]
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 192
+      line: 243
   - label: lint-http-rules/src/helpers/headers.rs (9)
     section: § 5.6.3
     snippet: The OWS rule is used where zero or more linear whitespace octets might appear.
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 376
+      line: 427
   - label: lint-http-rules/src/helpers/headers.rs (10)
+    section: § 5.6.4
+    snippet: quoted-string  = DQUOTE *( qdtext / quoted-pair ) DQUOTE
+    cited_by:
+    - file: lint-http-rules/src/helpers/headers.rs
+      line: 188
+    - file: lint-http-rules/src/helpers/list.rs
+      line: 201
+    - file: lint-http-rules/src/helpers/list.rs
+      line: 286
+    - file: lint-http-rules/src/helpers/quoted_string.rs
+      line: 46
+    - file: lint-http-rules/src/helpers/quoted_string.rs
+      line: 94
+    - file: lint-http-rules/src/helpers/quoted_string.rs
+      line: 206
+    - file: lint-http-rules/src/helpers/word.rs
+      line: 90
+    - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
+      line: 291
+    - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
+      line: 464
+    - file: lint-http-rules/src/rules/transfer_coding_registered.rs
+      line: 540
+    - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
+      line: 158
+    - file: lint-http-rules/src/violations/quoted_string.rs
+      line: 58
+  - label: lint-http-rules/src/helpers/headers.rs (11)
     section: § 6.5
     snippet: Fields (Section 5) that are located within a "trailer section" are referred to as "trailer fields"
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 249
+      line: 300
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 306
+      line: 357
     - file: lint-http-rules/src/rules/extension_headers_registered.rs
       line: 165
     - file: lint-http-rules/src/rules/header_field_names_token_valid.rs
@@ -10940,7 +10970,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 992
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 737
+      line: 734
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 288
   - label: lint-http-rules/src/helpers/list.rs (2)
@@ -10976,36 +11006,10 @@ sources:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 644
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 857
+      line: 854
     - file: lint-http-rules/src/violations/quoted_pair.rs
       line: 48
   - label: lint-http-rules/src/helpers/list.rs (4)
-    section: § 5.6.4
-    snippet: quoted-string  = DQUOTE *( qdtext / quoted-pair ) DQUOTE
-    cited_by:
-    - file: lint-http-rules/src/helpers/list.rs
-      line: 201
-    - file: lint-http-rules/src/helpers/list.rs
-      line: 286
-    - file: lint-http-rules/src/helpers/quoted_string.rs
-      line: 46
-    - file: lint-http-rules/src/helpers/quoted_string.rs
-      line: 94
-    - file: lint-http-rules/src/helpers/quoted_string.rs
-      line: 206
-    - file: lint-http-rules/src/helpers/word.rs
-      line: 90
-    - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 293
-    - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 457
-    - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 540
-    - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
-      line: 158
-    - file: lint-http-rules/src/violations/quoted_string.rs
-      line: 58
-  - label: lint-http-rules/src/helpers/list.rs (5)
     section: § 8.8.3
     snippet: etagc      = %x21 / %x23-7E / obs-text ; VCHAR except double quotes, plus obs-text
     cited_by:
@@ -11014,7 +11018,7 @@ sources:
     - file: lint-http-rules/src/helpers/validator.rs
       line: 215
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
-      line: 242
+      line: 255
     - file: lint-http-rules/src/rules/no_store_enforced.rs
       line: 188
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
@@ -11078,7 +11082,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 534
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 669
+      line: 677
     - file: lint-http-rules/src/violations/parameter.rs
       line: 156
   - label: lint-http-rules/src/helpers/media_type.rs (3)
@@ -11106,7 +11110,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 467
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 591
+      line: 599
   - label: parameter-value grammar
     section: § 5.6.6
     snippet: parameter-value = ( token / quoted-string )
@@ -11116,7 +11120,7 @@ sources:
     - file: lint-http-rules/src/helpers/word.rs
       line: 26
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 592
+      line: 600
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 101
     - file: lint-http-rules/src/violations/parameter.rs
@@ -11134,7 +11138,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 242
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 589
+      line: 597
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
       line: 256
   - label: lint-http-rules/src/helpers/media_type.rs (6)
@@ -11208,7 +11212,7 @@ sources:
     - file: lint-http-rules/src/rules/content_disposition_parameter_valid.rs
       line: 343
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 590
+      line: 598
     - file: lint-http-rules/src/violations/parameter.rs
       line: 77
     - file: lint-http-rules/src/violations/parameter.rs
@@ -11294,7 +11298,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 541
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 807
+      line: 815
     - file: lint-http-rules/src/violations/quoted_string.rs
       line: 74
     - file: lint-http-rules/src/violations/quoted_string.rs
@@ -11392,7 +11396,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
       line: 242
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
-      line: 414
+      line: 419
     - file: lint-http-rules/src/rules/cache_coherence.rs
       line: 65
     - file: lint-http-rules/src/rules/cached_validators_reused.rs
@@ -11638,15 +11642,15 @@ sources:
     - file: lint-http-rules/src/helpers/word.rs
       line: 89
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 753
+      line: 751
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 422
     - file: lint-http-rules/src/rules/pragma_token_valid.rs
-      line: 211
+      line: 206
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
       line: 274
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 548
+      line: 555
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 359
     - file: lint-http-rules/src/rules/via_header_syntax.rs
@@ -11674,7 +11678,7 @@ sources:
     - file: lint-http-rules/src/helpers/validator.rs
       line: 36
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
-      line: 194
+      line: 207
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 324
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
@@ -11686,7 +11690,7 @@ sources:
     - file: lint-http-rules/src/helpers/validator.rs
       line: 170
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
-      line: 195
+      line: 208
     - file: lint-http-rules/src/rules/etag_syntax.rs
       line: 157
     - file: lint-http-rules/src/violations/etag.rs
@@ -11734,13 +11738,13 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_h3_advertisement_valid.rs
       line: 170
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 965
+      line: 963
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 371
     - file: lint-http-rules/src/rules/cache_control_directive_registered.rs
       line: 269
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 427
+      line: 429
   - label: lint-http-rules/src/helpers/word.rs
     section: § 5.6.3
     snippet: The BWS rule is used where the grammar allows optional whitespace only for historical reasons.
@@ -12914,7 +12918,7 @@ sources:
     snippet: '#element => [ 1#element ]'
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 480
+      line: 487
   - label: singleton_fields_not_repeated
     section: § 10.1.5
     snippet: User-Agent = product *( RWS ( product / comment ) )
@@ -13568,7 +13572,7 @@ sources:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 623
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 746
+      line: 754
   - label: via_header_syntax (11)
     section: § 7.6.3
     snippet: received-protocol = [ protocol-name "/" ] protocol-version
@@ -13604,7 +13608,7 @@ sources:
     snippet: Prior to 1995, there were three different formats commonly used by servers to communicate timestamps.
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 863
+      line: 871
 - label: RFC 9111
   url: https://www.rfc-editor.org/rfc/rfc9111.html
   fragments:
@@ -13627,7 +13631,7 @@ sources:
     snippet: The delta-seconds rule specifies a non-negative integer, representing time in seconds.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 628
+      line: 626
     - file: lint-http-rules/src/rules/caching_directive_interaction.rs
       line: 243
   - label: cache_coherence
@@ -13741,9 +13745,9 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_directive_registered.rs
       line: 230
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 273
+      line: 270
     - file: lint-http-rules/src/rules/cache_control_token_valid.rs
-      line: 172
+      line: 169
   - label: cache_control_directive_registered (3)
     section: § 5.2.4
     snippet: Values to be added to this namespace require IETF Review (see [RFC8126], Section 4.8).
@@ -13755,7 +13759,7 @@ sources:
     snippet: For the cache directives defined below, no argument is defined (nor allowed) unless stated otherwise.
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 420
+      line: 417
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 526
   - label: cache_control_directive_valid (2)
@@ -13763,7 +13767,7 @@ sources:
     snippet: 'This directive uses the token form of the argument syntax: e.g., ''max-age=5'' not ''max-age="5"''. A sender MUST NOT generate the quoted-string form.'
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 544
+      line: 541
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 388
   - label: cache_control_directive_valid (3)
@@ -13771,7 +13775,7 @@ sources:
     snippet: This directive uses the quoted-string form of the argument syntax. A sender SHOULD NOT generate the token form (even if quoting appears not to be needed for single-entry lists).
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 696
+      line: 693
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 429
   - label: private argument syntax
@@ -13779,13 +13783,13 @@ sources:
     snippet: This directive uses the quoted-string form of the argument syntax.
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 525
+      line: 522
   - label: cache_control_directive_valid (4)
     section: § 5.2.2.7
     snippet: This directive uses the quoted-string form of the argument syntax. A sender SHOULD NOT generate the token form (even if quoting appears not to be needed for single-entry lists).
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 697
+      line: 694
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 430
   - label: cache_control_directive_valid (5)
@@ -13793,7 +13797,7 @@ sources:
     snippet: When the directive does not take an argument, what it means when an argument is present
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 422
+      line: 419
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 527
   - label: cache_control_directive_valid (6)
@@ -13801,7 +13805,7 @@ sources:
     snippet: When the directive requires an argument, what it means when it is missing
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 421
+      line: 418
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 469
   - label: cache_control_present
@@ -13993,7 +13997,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 121
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 629
+      line: 627
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
       line: 400
     - file: lint-http-rules/src/violations/delta_seconds.rs
@@ -14005,11 +14009,11 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 91
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 636
+      line: 634
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 573
+      line: 570
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 740
+      line: 745
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
       line: 107
     - file: lint-http-rules/src/violations/delta_seconds.rs
@@ -14107,7 +14111,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 92
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 543
+      line: 540
   - label: lint-http-rules/src/helpers/cache_control.rs (13)
     section: § 5.2
     snippet: cache-directive  = token [ "=" ( token / quoted-string ) ]
@@ -14123,11 +14127,11 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_directive_registered.rs
       line: 86
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 293
+      line: 290
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 542
+      line: 539
     - file: lint-http-rules/src/rules/cache_control_token_valid.rs
-      line: 192
+      line: 189
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 348
   - label: lint-http-rules/src/helpers/cache_control.rs (15)
@@ -14445,7 +14449,7 @@ sources:
     snippet: As a result, this specification deprecates Pragma.
     cited_by:
     - file: lint-http-rules/src/rules/pragma_token_valid.rs
-      line: 161
+      line: 159
   - label: priority_and_cacheability_consistent
     section: § 5.3
     snippet: The "Expires" response header field gives the date/time after which the response is considered stale.

@@ -4229,6 +4229,220 @@ enabled = "true"
         }
     }
 
+    /// A DQUOTE one field line leaves open is that line's defect, in every
+    /// reader of a list field that joins the lines before it reads them. Joined,
+    /// the open quote ran on into the next line and closed on its first DQUOTE:
+    /// a reader walking the members reported an unescaped quote in a value on
+    /// neither line, and a reader asking the joined value whether its quoting
+    /// closes quoted that value back. Each rule runs under its own example
+    /// config, so a rule that could not prepare is a failure here rather than a
+    /// silence. `-` is a reader that already drew the right entry and quoted the
+    /// join.
+    #[rstest::rstest]
+    #[case(
+        "cache_control_directive_valid",
+        false,
+        "cache-control",
+        "max-age=60, foo=\"a",
+        "bar=\"zz\"",
+        "quoted_string_delimiter_missing",
+        "quoted_string_quote_escape_missing"
+    )]
+    #[case(
+        "cache_control_token_valid",
+        true,
+        "cache-control",
+        "max-age=60, foo=\"a",
+        "bar=\"zz\"",
+        "quoted_string_delimiter_missing",
+        "quoted_string_quote_escape_missing"
+    )]
+    #[case(
+        "pragma_token_valid",
+        true,
+        "pragma",
+        "no-cache, foo=\"a",
+        "bar=\"zz\"",
+        "quoted_string_delimiter_missing",
+        "quoted_string_quote_escape_missing"
+    )]
+    #[case(
+        "te_header_valid",
+        true,
+        "te",
+        "trailers, gzip;foo=\"a",
+        "deflate;bar=\"zz\"",
+        "quoted_string_delimiter_missing",
+        "quoted_string_quote_escape_missing"
+    )]
+    #[case(
+        "prefer_header_valid",
+        true,
+        "prefer",
+        "respond-async, foo=\"a",
+        "bar=\"zz\"",
+        "quoted_string_delimiter_missing",
+        "quoted_string_quote_escape_missing"
+    )]
+    #[case(
+        "preference_applied_header_valid",
+        false,
+        "preference-applied",
+        "respond-async, foo=\"a",
+        "bar=\"zz\"",
+        "quoted_string_delimiter_missing",
+        "quoted_string_quote_escape_missing"
+    )]
+    #[case(
+        "link_header_valid",
+        false,
+        "link",
+        "</a>; rel=next; title=\"a",
+        "</b>; rel=prev; title=\"zz\"",
+        "quoted_string_delimiter_missing",
+        "quoted_string_quote_escape_missing"
+    )]
+    #[case(
+        "accept_patch_header_valid",
+        false,
+        "accept-patch",
+        "text/plain;foo=\"a",
+        "text/x;bar=\"zz\"",
+        "quoted_string_delimiter_missing",
+        "quoted_string_quote_escape_missing"
+    )]
+    #[case(
+        "keep_alive_header_valid",
+        false,
+        "keep-alive",
+        "timeout=5, foo=\"a",
+        "bar=\"zz\"",
+        "quoted_string_delimiter_missing",
+        "quoted_string_quote_escape_missing"
+    )]
+    #[case(
+        "www_authenticate_challenge_syntax",
+        false,
+        "www-authenticate",
+        "Basic realm=\"a",
+        "Bearer realm=\"zz\"",
+        "quoted_string_delimiter_missing",
+        "quoted_string_quote_escape_missing"
+    )]
+    #[case(
+        "proxy_authenticate_challenge_syntax",
+        false,
+        "proxy-authenticate",
+        "Basic realm=\"a",
+        "Basic realm=\"zz\"",
+        "quoted_string_delimiter_missing",
+        "quoted_string_quote_escape_missing"
+    )]
+    #[case(
+        "conditional_etag_syntax",
+        true,
+        "if-none-match",
+        "\"a",
+        "\"zz\"",
+        "etag_delimiter_missing",
+        "etag_character_forbidden"
+    )]
+    #[case(
+        "warning_header_syntax",
+        false,
+        "warning",
+        "110 - \"a",
+        "112 - \"zz\"",
+        "quoted_string_delimiter_missing",
+        "warning_member_malformed"
+    )]
+    #[case(
+        "expect_header_valid",
+        true,
+        "expect",
+        "foo=\"a",
+        "bar=\"zz\"",
+        "quoted_string_delimiter_missing",
+        "-"
+    )]
+    #[case(
+        "alt_svc_header_syntax",
+        false,
+        "alt-svc",
+        "h2=\":443\"; foo=\"a",
+        "h3=\":443\"; bar=\"zz\"",
+        "quoted_string_delimiter_missing",
+        "-"
+    )]
+    #[case(
+        "server_timing_header_syntax",
+        false,
+        "server-timing",
+        "db;desc=\"a",
+        "app;desc=\"zz\"",
+        "quoted_string_delimiter_missing",
+        "-"
+    )]
+    #[case(
+        "sec_websocket_extensions_syntax",
+        false,
+        "sec-websocket-extensions",
+        "permessage-deflate; foo=\"a",
+        "x-ext; bar=\"zz\"",
+        "quoted_string_delimiter_missing",
+        "-"
+    )]
+    fn a_quote_left_open_on_one_line_is_that_lines_defect(
+        #[case] rule_id: &str,
+        #[case] in_request: bool,
+        #[case] field: &str,
+        #[case] open: &str,
+        #[case] next: &str,
+        #[case] owed: &str,
+        #[case] not_owed: &str,
+    ) {
+        use hyper::header::{HeaderName, HeaderValue};
+        let rule = *RULES
+            .iter()
+            .find(|r| r.id() == rule_id)
+            .expect("a registered rule");
+        let mut cfg = crate::config::Config::default();
+        cfg.rules.insert(
+            rule_id.into(),
+            toml::Value::Table(toml::from_str(rule.config_example()).expect("example config")),
+        );
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        let headers = if in_request {
+            &mut tx.request.headers
+        } else {
+            &mut tx.response.as_mut().unwrap().headers
+        };
+        let name = HeaderName::from_bytes(field.as_bytes()).unwrap();
+        headers.append(name.clone(), HeaderValue::from_str(open).unwrap());
+        headers.append(name, HeaderValue::from_str(next).unwrap());
+
+        let found = crate::test_helpers::run_rule_all(
+            rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg,
+        );
+        let named: Vec<(&str, &str)> = found
+            .iter()
+            .map(|v| (v.violation.as_str(), v.message.as_str()))
+            .collect();
+        // The open line's fragment, closed by the message's own quote: the
+        // finding names what the sender wrote on that line and stops there.
+        let fragment = format!("{}'", &open[open.rfind('"').unwrap()..]);
+        assert!(
+            named
+                .iter()
+                .any(|(id, m)| *id == owed && m.contains(&fragment) && !m.contains("zz")),
+            "{named:?}"
+        );
+        assert!(!named.iter().any(|(id, _)| *id == not_owed), "{named:?}");
+    }
+
     #[test]
     fn get_rule_enabled_required_missing_config_errors() {
         let cfg = crate::config::Config::default();

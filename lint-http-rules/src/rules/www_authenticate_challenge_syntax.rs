@@ -178,14 +178,14 @@ impl Rule for WwwAuthenticateChallengeSyntax {
         let Some(resp) = &tx.response else {
             return Vec::new();
         };
-        let Some(value) = crate::helpers::headers::combined_field_value_as_written(
-            &resp.headers,
-            "www-authenticate",
-        ) else {
-            return Vec::new();
-        };
-        crate::violations::challenge::challenge_list_defects("WWW-Authenticate", value.as_str())
-            .into_iter()
+        crate::helpers::headers::list_values_as_written(&resp.headers, "www-authenticate")
+            .iter()
+            .flat_map(|value| {
+                crate::violations::challenge::challenge_list_defects(
+                    "WWW-Authenticate",
+                    value.as_str(),
+                )
+            })
             .map(|(def, message)| ctx.report_with(def, message))
             .collect()
     }
