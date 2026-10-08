@@ -475,61 +475,99 @@ fn default_path(request_uri: &str) -> String {
     }
 }
 
-/// Parse a `Set-Cookie` header value into a `Cookie` struct, using the request
-/// and timestamp to derive default domain/path and compute expiration.
+/// What one `Set-Cookie` line writes, read the way § 5.6 has a user agent read
+/// its attributes, before § 5.7 decides whether the cookie is stored.
+struct Written {
+    name: String,
+    value: String,
+    /// The last non-empty `Domain`, lowercased, its leading dot dropped. `Some("")`
+    /// is a `Domain=.`, which § 5.7 reads as no domain at all.
+    domain: Option<String>,
+    /// The last `Path` attribute's cookie-path, or `None` where the line wrote
+    /// none. One that is empty or does not start with `/` is the default-path,
+    /// and is still a `Path` attribute the line wrote.
+    path: Option<String>,
+    secure: bool,
+    max_age: Option<i64>,
+    expires: Option<chrono::DateTime<chrono::Utc>>,
+    same_site: SameSite,
+}
+
+/// Why a user agent ignores a `Set-Cookie` line entirely: the steps of RFC
+/// 6265bis § 5.7 that abort the storage model for one cookie, in the order
+/// the algorithm takes them.
 ///
-/// `None` when the value cannot be parsed at all, and when the cookie carries
-/// no `Domain` and the request names no host to bind it to. The headers are
-/// needed because § 3.3 puts the host of an origin-form request in `Host` and
-/// not in the request-target, which is where the host-only default comes from.
-pub fn parse_set_cookie(
-    header_value: &str,
-    request_uri: &str,
-    request_headers: &hyper::HeaderMap,
-    timestamp: chrono::DateTime<chrono::Utc>,
-) -> Option<Cookie> {
+/// **A store that kept these was a store of cookies no user agent holds.** A
+/// browser that ignored a `__Host-` cookie carrying a `Domain`, and went on
+/// sending the value it already had, was reported for sending a stale one --
+/// the client blamed for the server's line, and the server's line reported by
+/// nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StorageRefusal {
+    /// A `Domain` the request host does not domain-match.
+    DomainNotMatched,
+    /// `Secure`, set from a connection the target says was not secure.
+    SecureOverInsecure,
+    /// `SameSite=None` with no `Secure`.
+    SameSiteNoneNotSecure,
+    /// A name beginning `__Secure-` with no `Secure`.
+    SecurePrefixUnmet,
+    /// A name beginning `__Host-` without all three of `Secure`, a host-only
+    /// scope and a `Path` attribute of `/`; each field says whether that one
+    /// was met.
+    HostPrefixUnmet {
+        secure: bool,
+        host_only: bool,
+        path_slash: bool,
+    },
+}
+
+fn read_set_cookie(header_value: &str, request_uri: &str) -> Option<Written> {
     // The name and value [`stored_pair`] reads, which is what the user agent
     // keeps: `abc` was read here as a cookie named `abc` with no value, which
     // neither document stores, and which replaced an `abc=1` the user agent
     // keeps beside the nameless cookie.
     let (name, value) = stored_pair(header_value)?;
-    let (name, value) = (name.to_string(), value.to_string());
-    let attributes = split_set_cookie(header_value).1;
-
-    let mut domain_attr: Option<String> = None;
-    let mut path_attr: Option<String> = None;
-    let mut secure = false;
-    let mut max_age: Option<i64> = None;
-    let mut expires_attr: Option<chrono::DateTime<chrono::Utc>> = None;
-    let mut same_site = SameSite::Unspecified;
-
-    for attr in attributes {
+    let mut written = Written {
+        name: name.to_string(),
+        value: value.to_string(),
+        domain: None,
+        path: None,
+        secure: false,
+        max_age: None,
+        expires: None,
+        same_site: SameSite::Unspecified,
+    };
+    for attr in split_set_cookie(header_value).1 {
         let val_opt = attr.value;
         match attr.name.to_ascii_lowercase().as_str() {
+            // Every `Domain` is appended, an empty one too, and the last one
+            // decides: one with nothing in it, or nothing but the dot the
+            // draft strips, leaves the cookie host-only. An empty value used
+            // to become a domain of `""`, which no host matches, and the
+            // cookie was stored for nowhere.
+            // cite(draft-ietf-httpbis-rfc6265bis § 5.6.3): "If cookie-domain starts with %x2E ("."), let cookie-domain be cookie-domain without its leading %x2E (".")."
             "domain" => {
-                if let Some(v) = val_opt {
-                    // cookie domains ignore leading dot per modern spec
-                    let d = v.trim_start_matches('.').to_ascii_lowercase();
-                    domain_attr = Some(d);
-                }
+                let v = val_opt.unwrap_or("");
+                written.domain = Some(v.strip_prefix('.').unwrap_or(v).to_ascii_lowercase());
             }
+            // The last `Path` decides, whatever it holds: one that is empty or
+            // does not start with `/` is the default-path, not an attribute
+            // that leaves an earlier one standing. And it is still a `Path`
+            // the line wrote, which is what a `__Host-` name asks for.
+            // cite(RFC 6265 § 5.2.4, label: cookie Path attribute): "If the attribute-value is empty or if the first character of the attribute-value is not %x2F ("/"):"
             "path" => {
-                if let Some(v) = val_opt {
-                    // The user agent ignores such an attribute and uses the
-                    // default-path instead.  We mirror that by only assigning
-                    // when the value is syntactically valid.
-                    // cite(RFC 6265 § 5.2.4, label: cookie Path attribute): "If the attribute-value is empty or if the first character of the attribute-value is not %x2F ("/"):"
-                    if v.starts_with('/') {
-                        path_attr = Some(v.to_string());
-                    }
-                }
+                written.path = Some(match val_opt {
+                    Some(v) if v.starts_with('/') => v.to_string(),
+                    _ => default_path(request_uri),
+                });
             }
             "secure" => {
-                secure = true;
+                written.secure = true;
             }
             "max-age" => {
                 if let Some(n) = val_opt.and_then(max_age_seconds) {
-                    max_age = Some(n);
+                    written.max_age = Some(n);
                 }
             }
             // § 5.2.1 sends a user agent to § 5.1.1 for this attribute and
@@ -546,14 +584,14 @@ pub fn parse_set_cookie(
             "expires" => {
                 if let Some(v) = val_opt {
                     if let Some(dt) = cookie_date_instant(v) {
-                        expires_attr = Some(dt);
+                        written.expires = Some(dt);
                     }
                 }
             }
             "samesite" => {
                 if let Some(v) = val_opt {
                     let norm = v.to_ascii_lowercase();
-                    same_site = match norm.as_str() {
+                    written.same_site = match norm.as_str() {
                         "strict" => SameSite::Strict,
                         "lax" => SameSite::Lax,
                         "none" => SameSite::None,
@@ -564,22 +602,104 @@ pub fn parse_set_cookie(
             _ => {}
         }
     }
+    Some(written)
+}
 
-    // No Domain attribute → host-only cookie bound to the request-host.
+/// Whether a name begins with a cookie name prefix, matched the way § 5.4 has
+/// a user agent match it.
+// cite(draft-ietf-httpbis-rfc6265bis § 5.4): "To prevent these issues, UAs MUST match cookie name prefixes case-insensitively."
+fn has_prefix(name: &str, prefix: &str) -> bool {
+    name.get(..prefix.len())
+        .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
+}
+
+impl Written {
+    /// Every § 5.7 step that ignores this cookie, in the algorithm's order.
+    /// Empty when a user agent stores it.
+    ///
+    /// The steps that ask about the request read what the message states: a
+    /// target that names no scheme is not a connection known to be insecure,
+    /// and one that names no host is not a host a `Domain` fails to match.
+    fn refusals(&self, request_uri: &str, request_host: Option<&str>) -> Vec<StorageRefusal> {
+        let mut out = Vec::new();
+        let host_only = self.domain.as_deref().is_none_or(str::is_empty);
+        // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If request-host-canonical does not domain-match (see Section 5.1.3) the domain-attribute:"
+        if let (Some(domain), Some(host)) = (self.domain.as_deref(), request_host) {
+            if !domain.is_empty() && !domain_match(&host.to_ascii_lowercase(), domain) {
+                out.push(StorageRefusal::DomainNotMatched);
+            }
+        }
+        // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the request-uri does not denote a "secure" connection (as defined by the user agent), and the cookie's secure-only-flag is true, then abort these steps and ignore the cookie entirely."
+        if self.secure
+            && retrieval_channel(request_uri, request_host.unwrap_or("")).is_known_insecure()
+        {
+            out.push(StorageRefusal::SecureOverInsecure);
+        }
+        // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the cookie's "same-site-flag" is "None", abort this algorithm and ignore the cookie entirely unless the cookie's secure-only-flag is true."
+        if self.same_site == SameSite::None && !self.secure {
+            out.push(StorageRefusal::SameSiteNoneNotSecure);
+        }
+        // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the cookie-name begins with a case-insensitive match for the string "__Secure-", abort this algorithm and ignore the cookie entirely unless the cookie's secure-only-flag is true."
+        if has_prefix(&self.name, "__Secure-") && !self.secure {
+            out.push(StorageRefusal::SecurePrefixUnmet);
+        }
+        // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the cookie-name begins with a case-insensitive match for the string "__Host-", abort this algorithm and ignore the cookie entirely unless the cookie meets all the following criteria:"
+        // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "The cookie-attribute-list contains an attribute with an attribute-name of "Path", and the cookie's path is /."
+        if has_prefix(&self.name, "__Host-") {
+            let path_slash = self.path.as_deref() == Some("/");
+            if !(self.secure && host_only && path_slash) {
+                out.push(StorageRefusal::HostPrefixUnmet {
+                    secure: self.secure,
+                    host_only,
+                    path_slash,
+                });
+            }
+        }
+        out
+    }
+}
+
+/// Parse a `Set-Cookie` header value into the `Cookie` a user agent stores,
+/// using the request and timestamp to derive default domain/path and compute
+/// expiration.
+///
+/// `None` when the value cannot be parsed at all, when the cookie carries no
+/// `Domain` and the request names no host to bind it to, and when § 5.7 has the
+/// user agent ignore it ([`StorageRefusal`]). The headers are needed because
+/// § 3.3 puts the host of an origin-form request in `Host` and not in the
+/// request-target, which is where the host-only default comes from.
+pub fn parse_set_cookie(
+    header_value: &str,
+    request_uri: &str,
+    request_headers: &hyper::HeaderMap,
+    timestamp: chrono::DateTime<chrono::Utc>,
+) -> Option<Cookie> {
+    let written = read_set_cookie(header_value, request_uri)?;
+    let request_host = default_domain(request_uri, request_headers);
+    if !written
+        .refusals(request_uri, request_host.as_deref())
+        .is_empty()
+    {
+        return None;
+    }
+
+    // No Domain attribute, or one that is only a dot → host-only cookie bound
+    // to the request-host.
     // cite(RFC 6265 § 5.3): "Set the cookie's host-only-flag to true."
-    let host_only = domain_attr.is_none();
+    // cite(draft-ietf-httpbis-rfc6265bis § 5.7, label: domain-attribute): "Let the domain-attribute be the empty string."
+    let host_only = written.domain.as_deref().is_none_or(str::is_empty);
     // A host-only cookie whose request named no host has no scope at all, and
     // the store cannot hold what it cannot key. `""` is not that scope: it is
     // a host name, and one every later question then compares against.
-    let domain = match domain_attr {
-        Some(d) => d,
-        None => default_domain(request_uri, request_headers)?,
+    let domain = match written.domain {
+        Some(d) if !host_only => d,
+        _ => request_host?,
     };
 
-    let path = path_attr.unwrap_or_else(|| default_path(request_uri));
+    let path = written.path.unwrap_or_else(|| default_path(request_uri));
 
     // compute expiration time from Max-Age or Expires
-    let expiration = if let Some(n) = max_age {
+    let expiration = if let Some(n) = written.max_age {
         // treat non-positive as already expired
         if n <= 0 {
             Some(timestamp)
@@ -587,18 +707,18 @@ pub fn parse_set_cookie(
             Some(expiry_after(timestamp, n))
         }
     } else {
-        expires_attr
+        written.expires
     };
 
     Some(Cookie {
-        name,
-        value,
+        name: written.name,
+        value: written.value,
         domain,
         host_only,
         path,
-        secure,
+        secure: written.secure,
         expiration,
-        same_site,
+        same_site: written.same_site,
     })
 }
 
@@ -824,9 +944,17 @@ pub fn build_cookie_store(
                     if overlays_a_secure_cookie(&cookie, &live_cookies, prev) {
                         continue;
                     }
+                    // The host-only flag is part of the key: a cookie set with
+                    // no `Domain` and one set with `Domain` naming the same
+                    // host are two cookies, and § 5.4 sends both. Keyed on
+                    // name, domain and path alone, the second replaced the
+                    // first, and a client sending both was reported for one
+                    // of them being stale.
+                    // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the cookie store contains a cookie with the same name, domain, host-only-flag, and path as the newly-created cookie:"
                     live_cookies.retain(|c| {
                         !(c.name == cookie.name
                             && c.domain == cookie.domain
+                            && c.host_only == cookie.host_only
                             && c.path == cookie.path)
                     });
 
@@ -1372,6 +1500,9 @@ mod tests {
             200,
             &[("set-cookie", "b=1; Domain=example.com; Path=/foo")],
         );
+        // A host the `Domain` covers: from the fixture's `http://example/`,
+        // § 5.7 ignores the cookie, since `example` does not domain-match it.
+        tx.request.uri = "http://www.example.com/foo".into();
         tx.timestamp = ts - chrono::Duration::seconds(10);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![tx]);
         let store = build_cookie_store(&history, ts);
@@ -1531,6 +1662,106 @@ mod tests {
         assert!(store.is_empty());
     }
 
+    /// RFC 6265bis § 5.7's steps that have a user agent ignore a cookie
+    /// entirely, each beside the same line a user agent stores. The prefix
+    /// rows are the draft's own rejected and accepted examples.
+    #[rstest]
+    #[case::secure_over_http("a=1; Secure", "http://example.com/", false)]
+    #[case::secure_over_https("a=1; Secure", "https://example.com/", true)]
+    #[case::secure_over_loopback_http("a=1; Secure", "http://localhost:3000/", true)]
+    #[case::secure_origin_form("a=1; Secure", "/p", true)]
+    #[case::same_site_none_not_secure("a=1; SameSite=None", "https://example.com/", false)]
+    #[case::same_site_none_secure("a=1; SameSite=None; Secure", "https://example.com/", true)]
+    #[case::secure_prefix_no_secure(
+        "__Secure-SID=12345; Domain=example.com",
+        "https://example.com/",
+        false
+    )]
+    #[case::secure_prefix_any_case("__SECURE-SID=12345", "https://example.com/", false)]
+    #[case::secure_prefix_met(
+        "__Secure-SID=12345; Domain=example.com; Secure",
+        "https://example.com/",
+        true
+    )]
+    #[case::host_prefix_bare("__Host-SID=12345", "https://example.com/", false)]
+    #[case::host_prefix_secure_only("__Host-SID=12345; Secure", "https://example.com/", false)]
+    #[case::host_prefix_domain(
+        "__Host-SID=12345; Secure; Domain=example.com; Path=/",
+        "https://example.com/",
+        false
+    )]
+    #[case::host_prefix_other_path(
+        "__Host-SID=12345; Secure; Path=/a",
+        "https://example.com/",
+        false
+    )]
+    #[case::host_prefix_met("__Host-SID=12345; Secure; Path=/", "https://example.com/", true)]
+    #[case::host_prefix_met_any_case(
+        "__host-SID=12345; Secure; Path=/",
+        "https://example.com/",
+        true
+    )]
+    #[case::host_prefix_dot_domain(
+        "__Host-SID=12345; Secure; Domain=.; Path=/",
+        "https://example.com/",
+        true
+    )]
+    #[case::domain_not_matched("a=1; Domain=other.example", "https://example.com/", false)]
+    #[case::domain_matched("a=1; Domain=example.com", "https://www.example.com/", true)]
+    fn a_cookie_section_5_7_ignores_is_not_stored(
+        #[case] line: &str,
+        #[case] target: &str,
+        #[case] stored: bool,
+    ) {
+        let mut headers = no_headers();
+        if target.starts_with('/') {
+            headers.insert(
+                "host",
+                hyper::header::HeaderValue::from_static("example.com"),
+            );
+        }
+        let ts = chrono::Utc::now();
+        assert_eq!(
+            parse_set_cookie(line, target, &headers, ts).is_some(),
+            stored,
+            "{line} from {target}"
+        );
+    }
+
+    /// A `Domain` with nothing in it, or nothing but a dot, names no domain,
+    /// and as the last one written it leaves the cookie host-only. These used
+    /// to be stored under the domain `""`, which no host matches.
+    #[rstest]
+    #[case("a=1; Domain=")]
+    #[case("a=1; Domain=.")]
+    #[case("a=1; Domain")]
+    #[case("a=1; Domain=example.com; Domain=")]
+    fn an_empty_domain_leaves_the_cookie_host_only(#[case] line: &str) {
+        let c = parse_set_cookie(
+            line,
+            "https://example.com/",
+            &no_headers(),
+            chrono::Utc::now(),
+        )
+        .expect("a cookie");
+        assert!(c.host_only);
+        assert_eq!(c.domain, "example.com");
+    }
+
+    /// The last `Path` decides, and one that does not start with `/` is the
+    /// default-path rather than an attribute that leaves an earlier one standing.
+    #[test]
+    fn the_last_path_attribute_decides() {
+        let c = parse_set_cookie(
+            "a=1; Path=/x; Path=y",
+            "https://example.com/d/e",
+            &no_headers(),
+            chrono::Utc::now(),
+        )
+        .expect("a cookie");
+        assert_eq!(c.path, "/d");
+    }
+
     fn set_cookie_tx(
         uri: &str,
         line: &str,
@@ -1599,6 +1830,31 @@ mod tests {
         );
     }
 
+    /// A host-only cookie and a `Domain` cookie naming the same host are two
+    /// cookies, and the second does not replace the first.
+    #[test]
+    fn the_host_only_flag_is_part_of_the_key() {
+        let ts = chrono::Utc::now();
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
+            set_cookie_tx(
+                "https://example.com/",
+                "a=2; Domain=example.com; Path=/",
+                ts - chrono::Duration::seconds(1),
+            ),
+            set_cookie_tx(
+                "https://example.com/",
+                "a=1; Path=/",
+                ts - chrono::Duration::seconds(2),
+            ),
+        ]);
+        let mut values: Vec<_> = build_cookie_store(&history, ts)
+            .into_iter()
+            .map(|c| c.value)
+            .collect();
+        values.sort();
+        assert_eq!(values, ["1", "2"]);
+    }
+
     #[test]
     fn samesite_values_parsed() {
         let ts = chrono::Utc::now();
@@ -1607,8 +1863,13 @@ mod tests {
         assert_eq!(c_strict.same_site, SameSite::Strict);
         let c_lax = parse_set_cookie("x=1; SameSite=Lax", "https://a/", &no_headers(), ts).unwrap();
         assert_eq!(c_lax.same_site, SameSite::Lax);
-        let c_none =
-            parse_set_cookie("x=1; SameSite=None", "https://a/", &no_headers(), ts).unwrap();
+        let c_none = parse_set_cookie(
+            "x=1; SameSite=None; Secure",
+            "https://a/",
+            &no_headers(),
+            ts,
+        )
+        .unwrap();
         assert_eq!(c_none.same_site, SameSite::None);
         let c_weird =
             parse_set_cookie("x=1; SameSite=Weird", "https://a/", &no_headers(), ts).unwrap();
