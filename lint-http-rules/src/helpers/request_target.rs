@@ -225,6 +225,42 @@ impl TargetOrigin {
             _ => true,
         }
     }
+
+    /// Whether `origin` — an `Origin` field's value — names this origin, as far
+    /// as the request says.
+    ///
+    /// The value is serialized first, so `https://A.example:443` names
+    /// `https://a.example`; `null` names no tuple origin, and a value that
+    /// derives from no serialized origin names nothing. **Where the target
+    /// states no scheme, the authority decides**, for [`Self::same_as`]'s
+    /// reason, and the port the target wrote is read against the default of the
+    /// scheme the `Origin` names: `Host: a.example:443` is `https://a.example`'s
+    /// authority when nothing in the message says the connection was not
+    /// secured.
+    pub fn is_serialized_as(&self, origin: &str) -> bool {
+        let Some(serialized) = super::origin::ascii_serialized_origin(origin) else {
+            return false;
+        };
+        let Some(marker) = scheme_authority_marker(&serialized) else {
+            return false;
+        };
+        let (scheme, authority) = (&serialized[..marker], &serialized[marker + 3..]);
+        if let Some(own) = &self.scheme {
+            return own == scheme && self.authority == authority;
+        }
+        let default_port = match scheme {
+            "http" => Some(80u16),
+            "https" => Some(443u16),
+            _ => None,
+        };
+        let (host, port) = split_host_and_port(&self.authority);
+        let elided = port.is_some_and(|p| default_port.is_some_and(|d| port_number(p) == Some(d)));
+        if elided {
+            host == authority
+        } else {
+            self.authority == authority
+        }
+    }
 }
 
 /// What the request-target says about the security of the connection the

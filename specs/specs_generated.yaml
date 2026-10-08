@@ -14,27 +14,21 @@ sources:
     snippet: If request’s credentials mode is not "include", then return success.
     cited_by:
     - file: lint-http-rules/src/violations/access_control_allow_credentials.rs
-      line: 186
+      line: 192
   - label: access_control_allow_credentials_when_origin
     section: § 2.2.2
     snippet: Return the values of all headers in list whose name is a byte-case-insensitive match for name, separated from each other by 0x2C 0x20
     cited_by:
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 167
+      line: 172
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 379
-  - label: access_control_allow_credentials_when_origin (2)
-    section: § 3.2
-    snippet: If request’s response tainting is "cors" or request’s mode is either "websocket" or "webtransport", then append (`Origin`, serializedOrigin) to request’s header list.
-    cited_by:
-    - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 233
   - label: the value the production generates
     section: § 3.3.4
     snippet: Access-Control-Allow-Credentials = %s"true" ; case-sensitive
     cited_by:
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 195
+      line: 200
     - file: lint-http-rules/src/violations/access_control_allow_credentials.rs
       line: 101
     - file: lint-http-rules/src/violations/access_control_allow_credentials.rs
@@ -44,13 +38,7 @@ sources:
     snippet: Let credentials be the result of getting `Access-Control-Allow-Credentials` from response’s header list.
     cited_by:
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 196
-  - label: access_control_allow_credentials_when_origin (3)
-    section: § 4.4
-    snippet: If request’s response tainting is "cors" and a CORS check for request and response returns failure, then return a network error.
-    cited_by:
-    - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 234
+      line: 201
   - label: access_control_allow_origin_valid
     section: § 3.3.3
     snippet: Indicates whether the response can be shared, via returning the literal value of the `Origin` request header (which can be `null`) or `*` in a response.
@@ -58,7 +46,7 @@ sources:
     - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
       line: 153
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
-      line: 251
+      line: 256
   - label: cors_response_header_syntax
     section: § 2.2.1
     snippet: To normalize a method, if it is a byte-case-insensitive match for `DELETE`, `GET`, `HEAD`, `OPTIONS`, `POST`, or `PUT`, byte-uppercase it.
@@ -115,6 +103,54 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/origin.rs
       line: 296
+  - label: lint-http-rules/src/helpers/response_tainting.rs
+    section: § 3.2
+    snippet: If request’s response tainting is "cors" or request’s mode is either "websocket" or "webtransport", then append (`Origin`, serializedOrigin) to request’s header list.
+    cited_by:
+    - file: lint-http-rules/src/helpers/response_tainting.rs
+      line: 31
+  - label: lint-http-rules/src/helpers/response_tainting.rs (2)
+    section: § 3.2
+    snippet: 'Otherwise, if request’s method is neither `GET` nor `HEAD`, then:'
+    cited_by:
+    - file: lint-http-rules/src/helpers/response_tainting.rs
+      line: 32
+  - label: lint-http-rules/src/helpers/response_tainting.rs (3)
+    section: § 3.3.2
+    snippet: It cannot be reliably identified as participating in the CORS protocol as the `Origin` header is also included for all requests whose method is neither `GET` nor `HEAD`.
+    cited_by:
+    - file: lint-http-rules/src/helpers/response_tainting.rs
+      line: 30
+  - label: lint-http-rules/src/helpers/response_tainting.rs (4)
+    section: § 4.1
+    snippet: Set request’s response tainting to "basic".
+    cited_by:
+    - file: lint-http-rules/src/helpers/response_tainting.rs
+      line: 36
+  - label: lint-http-rules/src/helpers/response_tainting.rs (5)
+    section: § 4.1
+    snippet: Set request’s response tainting to "opaque".
+    cited_by:
+    - file: lint-http-rules/src/helpers/response_tainting.rs
+      line: 37
+  - label: same-origin is answered basic
+    section: § 4.1
+    snippet: request’s current URL’s origin is same origin with request’s origin, and request’s response tainting is "basic"
+    cited_by:
+    - file: lint-http-rules/src/helpers/response_tainting.rs
+      line: 34
+  - label: navigations and WebSockets are answered basic
+    section: § 4.1
+    snippet: request’s mode is "navigate", "websocket" or "webtransport"
+    cited_by:
+    - file: lint-http-rules/src/helpers/response_tainting.rs
+      line: 35
+  - label: lint-http-rules/src/helpers/response_tainting.rs (6)
+    section: § 4.4
+    snippet: If request’s response tainting is "cors" and a CORS check for request and response returns failure, then return a network error.
+    cited_by:
+    - file: lint-http-rules/src/helpers/response_tainting.rs
+      line: 33
   - label: options_method_capabilities
     section: § 3.3.3
     snippet: 'An HTTP response to a CORS-preflight request can include the following headers:'
@@ -143,13 +179,13 @@ sources:
     snippet: However, if `Access-Control-Allow-Origin` is set to * or a static origin for a particular resource, then configure the server to always send `Access-Control-Allow-Origin` in responses for the resource — for non-CORS requests as well as CORS requests — and do not use `Vary`.
     cited_by:
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
-      line: 385
+      line: 390
   - label: origin_matching_for_cors (2)
     section: § 3.3.4
     snippet: Access-Control-Allow-Origin = origin-or-null / wildcard
     cited_by:
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
-      line: 316
+      line: 321
     - file: lint-http-rules/src/violations/access_control_allow_origin.rs
       line: 82
     - file: lint-http-rules/src/violations/access_control_allow_origin.rs
@@ -159,17 +195,17 @@ sources:
     snippet: If request’s credentials mode is not "include" and origin is `*`, then return success.
     cited_by:
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
-      line: 301
+      line: 306
     - file: lint-http-rules/src/violations/access_control_allow_credentials.rs
-      line: 185
+      line: 191
   - label: origin_matching_for_cors (4)
     section: § 4.10
     snippet: If the result of byte-serializing a request origin with request is not origin, then return failure.
     cited_by:
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
-      line: 353
+      line: 358
     - file: lint-http-rules/src/violations/access_control_allow_origin.rs
-      line: 172
+      line: 175
   - label: request_origin_header_present_for_cors
     section: § 3.2
     snippet: It is used for all HTTP fetches whose request’s response tainting is "cors", as well as those where request’s method is neither `GET` nor `HEAD`.
@@ -1152,6 +1188,24 @@ sources:
   url: https://www.w3.org/TR/fetch-metadata/
   type: text/html
   fragments:
+  - label: lint-http-rules/src/helpers/response_tainting.rs
+    section: § 2.2
+    snippet: HTTP request header exposes a request’s mode to a server
+    cited_by:
+    - file: lint-http-rules/src/helpers/response_tainting.rs
+      line: 38
+    - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
+      line: 112
+  - label: lint-http-rules/src/helpers/response_tainting.rs (2)
+    section: § 2.2
+    snippet: Valid Sec-Fetch-Mode values include "cors", "navigate", "no-cors", "same-origin", and "websocket".
+    cited_by:
+    - file: lint-http-rules/src/helpers/response_tainting.rs
+      line: 50
+    - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
+      line: 192
+    - file: lint-http-rules/src/violations/sec_fetch.rs
+      line: 162
   - label: sec_fetch_dest_value_valid
     section: § 2.1
     snippet: HTTP request header exposes a request’s destination to a server
@@ -1202,24 +1256,10 @@ sources:
       line: 180
   - label: sec_fetch_mode_value_valid
     section: § 2.2
-    snippet: HTTP request header exposes a request’s mode to a server
-    cited_by:
-    - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
-      line: 112
-  - label: sec_fetch_mode_value_valid (2)
-    section: § 2.2
     snippet: Set header’s value to r’s mode.
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
       line: 197
-  - label: sec_fetch_mode_value_valid (3)
-    section: § 2.2
-    snippet: Valid Sec-Fetch-Mode values include "cors", "navigate", "no-cors", "same-origin", and "websocket".
-    cited_by:
-    - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
-      line: 192
-    - file: lint-http-rules/src/violations/sec_fetch.rs
-      line: 162
   - label: sec_fetch_site_value_valid
     section: § 2.3
     snippet: HTTP request header exposes the relationship between a request initiator’s origin and its target’s origin
@@ -3015,7 +3055,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 241
     - file: lint-http-rules/src/helpers/request_target.rs
-      line: 314
+      line: 350
   - label: reg-name
     section: § 3.2.2
     snippet: reg-name    = *( unreserved / pct-encoded / sub-delims )
@@ -3277,7 +3317,7 @@ sources:
     - file: lint-http-rules/src/helpers/request_target.rs
       line: 133
     - file: lint-http-rules/src/helpers/request_target.rs
-      line: 315
+      line: 351
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 554
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
@@ -4885,7 +4925,7 @@ sources:
     - file: lint-http-rules/src/helpers/origin.rs
       line: 214
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
-      line: 354
+      line: 359
   - label: lint-http-rules/src/helpers/origin.rs (5)
     section: § 6.2
     snippet: Otherwise, let result be the scheme part of the origin triple.
@@ -11523,7 +11563,7 @@ sources:
     - file: lint-http-rules/src/helpers/request_target.rs
       line: 218
     - file: lint-http-rules/src/helpers/request_target.rs
-      line: 255
+      line: 291
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
       line: 515
     - file: lint-http-rules/src/violations/referer.rs
@@ -15023,7 +15063,7 @@ sources:
     - file: lint-http-rules/src/helpers/request_target.rs
       line: 90
     - file: lint-http-rules/src/helpers/request_target.rs
-      line: 341
+      line: 377
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 86
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
@@ -15051,7 +15091,7 @@ sources:
     snippet: Otherwise, if the request is received over a secured connection, the target URI's scheme is "https"; if not, the scheme is "http".
     cited_by:
     - file: lint-http-rules/src/helpers/request_target.rs
-      line: 254
+      line: 290
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 319
   - label: lint-http-rules/src/helpers/request_target.rs (4)
@@ -15061,7 +15101,7 @@ sources:
     - file: lint-http-rules/src/helpers/request_target.rs
       line: 55
     - file: lint-http-rules/src/helpers/request_target.rs
-      line: 253
+      line: 289
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 256
     - file: lint-http-rules/src/rules/post_creates_resource.rs

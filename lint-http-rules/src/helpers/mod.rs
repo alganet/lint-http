@@ -114,6 +114,7 @@ pub mod qvalue;
 pub mod reference;
 pub mod request_target;
 pub mod response_content;
+pub mod response_tainting;
 pub mod rule_config;
 pub mod same_request;
 pub mod scheme;

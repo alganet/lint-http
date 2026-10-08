@@ -31,6 +31,8 @@ also raises a violation.
 
 **Only a value that is one of the alternatives is compared.** A value deriving from none of Fetch §3.3.4's `origin-or-null / wildcard` — `(null)`, a host with no scheme, an upper-case `NULL` — matches no request's origin, and `access_control_allow_origin_valid` reports it as `access_control_allow_origin_malformed`; reporting a conflict as well would restate that finding as a disagreement with the request.
 
+**Only a response the CORS check reads is compared.** Fetch appends `Origin` to every request whose method is neither `GET` nor `HEAD`, not only to the ones the check runs for, so a same-origin `POST`, a form posted from another origin (`Sec-Fetch-Mode: navigate`) and a beacon (`no-cors`) carry it and are answered without the check: the response is shared, or kept opaque, whatever this field says. A request whose `Origin` names the target's own origin, or whose `Sec-Fetch-Mode` names a mode other than `cors`, is not compared.
+
 This check applies to server responses.
 
 ## Violations
@@ -99,6 +101,17 @@ Origin: https://foo.example
 
 HTTP/1.1 200 OK
 Access-Control-Allow-Origin: https://bar.example
+```
+
+### ✅ Good (a same-origin `POST` carries `Origin` too, and no CORS check reads its response)
+
+```http
+POST /foo HTTP/1.1
+Host: example.org
+Origin: https://example.org
+
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: https://EXAMPLE.org
 ```
 
 ### ❌ Bad (the origin that asked, with its host in upper case)
