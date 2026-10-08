@@ -232,9 +232,14 @@ fn embeds_ipv4_by_well_known_prefix(address: Ipv6Addr) -> bool {
     )
 }
 
-/// 16-bit fields in RFC 5952 § 4's hexadecimal form.
+/// 16-bit fields in RFC 5952 § 4's hexadecimal form. `{:x}` is the first three
+/// sentences: no leading zeroes, a zero field written `0`, and lowercase.
+// cite(RFC 5952 § 4.1): "Leading zeros MUST be suppressed."
+// cite(RFC 5952 § 4.1): "A single 16-bit 0000 field MUST be represented as 0."
+// cite(RFC 5952 § 4.3): "The characters "a", "b", "c", "d", "e", and "f" in an IPv6 address MUST be represented in lowercase."
 // cite(RFC 5952 § 4.2.1): "The use of the symbol "::" MUST be used to its maximum capability."
 // cite(RFC 5952 § 4.2.2): "The symbol "::" MUST NOT be used to shorten just one 16-bit 0 field."
+// cite(RFC 5952 § 4.2.3): "When there is an alternative choice in the placement of a "::", the longest run of consecutive 16-bit 0 fields MUST be shortened (i.e., the sequence with three consecutive zero fields is shortened in 2001: 0:0:1:0:0:0:1)."
 // cite(RFC 5952 § 4.2.3): "When the length of the consecutive 16-bit 0 fields are equal (i.e., 2001:db8:0:0:1:0:0:1), the first sequence of zero bits MUST be shortened."
 fn compressed(fields: &[u16]) -> String {
     // The longest run of zero fields, the first on a tie: `(start, length)`.
