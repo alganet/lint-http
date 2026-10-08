@@ -17,7 +17,8 @@ Validate `Set-Cookie` attributes for syntactic correctness and common security c
 - `SameSite` values other than `Strict`, `Lax`, or `None`.
 - `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).
 - A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.
-- A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.
+- A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust.
+- A `Domain` the request host does not domain-match. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.
 - `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).
 - One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).
 - One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.
@@ -29,6 +30,7 @@ It also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 def
 - [cookie_attribute_duplicated](../violations/cookie_attribute_duplicated.md) — Set-Cookie writes one attribute name more than once
 - [cookie_attribute_obsolete](../violations/cookie_attribute_obsolete.md) — Set-Cookie carries an attribute only RFC 2109 defined
 - [cookie_attribute_separator_space_missing](../violations/cookie_attribute_separator_space_missing.md) — Set-Cookie separates an attribute with ';' and no space
+- [cookie_domain_conflicting](../violations/cookie_domain_conflicting.md) — A cookie's Domain does not include the host that set it
 - [cookie_domain_missing](../violations/cookie_domain_missing.md) — Set-Cookie Domain attribute carries no value
 - [cookie_expires_date_malformed](../violations/cookie_expires_date_malformed.md) — Set-Cookie Expires is not a date a user agent will read
 - [cookie_expires_empty](../violations/cookie_expires_empty.md) — Set-Cookie Expires is written with no date after its '='
@@ -127,6 +129,16 @@ Set-Cookie: __Host-SID=12345; Secure; Path=/
 
 < HTTP/1.1 200 OK
 < Set-Cookie: sid=1; Secure; Path=/
+```
+
+### ❌ Bad — a Domain that does not include the host that set it
+
+```http
+> GET https://foo.site.example/ HTTP/1.1
+> Host: foo.site.example
+
+< HTTP/1.1 200 OK
+< Set-Cookie: sid=1; Domain=bar.site.example; Path=/
 ```
 
 ### ✅ Good — over http to the user agent's own machine, which it counts secure

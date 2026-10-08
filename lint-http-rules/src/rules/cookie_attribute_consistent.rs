@@ -8,15 +8,16 @@ use crate::rules::{Rule, RuleMeta};
 use crate::violations::cookie::DRAFT_IETF_HTTPBIS_RFC6265BIS;
 use crate::violations::cookie::{
     COOKIE_ATTRIBUTE_DUPLICATED, COOKIE_ATTRIBUTE_OBSOLETE,
-    COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING, COOKIE_DOMAIN_MISSING, COOKIE_DOMAIN_MISSING_WORDING,
-    COOKIE_EXPIRES_DATE_MALFORMED, COOKIE_EXPIRES_EMPTY, COOKIE_EXPIRES_MALFORMED,
-    COOKIE_EXPIRES_MISSING, COOKIE_FLAG_VALUE_FORBIDDEN, COOKIE_MAX_AGE_MALFORMED,
-    COOKIE_MAX_AGE_MISSING, COOKIE_NAME_CHARACTER_FORBIDDEN, COOKIE_NAME_DUPLICATED,
-    COOKIE_NAME_EMPTY, COOKIE_PAIR_EQUALS_MISSING, COOKIE_PAIR_MISSING, COOKIE_PATH_EMPTY,
-    COOKIE_PATH_LEADING_SLASH_MISSING, COOKIE_PATH_MISSING, COOKIE_PATH_MISSING_WORDING,
-    COOKIE_PREFIX_CONFLICTING, COOKIE_SAME_SITE_INVALID, COOKIE_SAME_SITE_MISSING,
-    COOKIE_SECURE_CONFLICTING, COOKIE_SECURE_MISSING, COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1,
-    RFC_6265_4_1_1, RFC_6265_5_1_1, RFC_6265_5_2, RFC_6265_5_2_2, RFC_6265_5_2_3, RFC_6265_5_2_4,
+    COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING, COOKIE_DOMAIN_CONFLICTING, COOKIE_DOMAIN_MISSING,
+    COOKIE_DOMAIN_MISSING_WORDING, COOKIE_EXPIRES_DATE_MALFORMED, COOKIE_EXPIRES_EMPTY,
+    COOKIE_EXPIRES_MALFORMED, COOKIE_EXPIRES_MISSING, COOKIE_FLAG_VALUE_FORBIDDEN,
+    COOKIE_MAX_AGE_MALFORMED, COOKIE_MAX_AGE_MISSING, COOKIE_NAME_CHARACTER_FORBIDDEN,
+    COOKIE_NAME_DUPLICATED, COOKIE_NAME_EMPTY, COOKIE_PAIR_EQUALS_MISSING, COOKIE_PAIR_MISSING,
+    COOKIE_PATH_EMPTY, COOKIE_PATH_LEADING_SLASH_MISSING, COOKIE_PATH_MISSING,
+    COOKIE_PATH_MISSING_WORDING, COOKIE_PREFIX_CONFLICTING, COOKIE_SAME_SITE_INVALID,
+    COOKIE_SAME_SITE_MISSING, COOKIE_SECURE_CONFLICTING, COOKIE_SECURE_MISSING,
+    COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1, RFC_6265_4_1_1, RFC_6265_5_1_1, RFC_6265_5_2,
+    RFC_6265_5_2_2, RFC_6265_5_2_3, RFC_6265_5_2_4,
 };
 use crate::violations::domain::{DOMAIN_NAME_WHITESPACE_OR_CONTROL_FORBIDDEN, RFC_1035_2_3_1};
 use crate::violations::http_date::{HTTP_DATE_DAY_NAME_CONFLICTING, RFC_5322_3_3, RFC_9110_5_6_7};
@@ -49,9 +50,10 @@ pub struct CookieAttributeConsistent;
 ///
 /// What is left in the rule's own words is the shape of the field line and the
 /// attributes nothing else reads — `SameSite`, `Max-Age`, the two flags, and
-/// the three things that make a cookie disappear: a `SameSite=None` with no
-/// `Secure`, a name prefix its attributes do not meet, and a `Secure` cookie
-/// set over a connection that is not secure — § 4.1.1's two
+/// the four things that make a cookie disappear: a `SameSite=None` with no
+/// `Secure`, a name prefix its attributes do not meet, a `Secure` cookie set
+/// over a connection that is not secure, and a `Domain` that does not include
+/// the host that set it — § 4.1.1's two
 /// repetitions: an attribute name a line writes twice, and a cookie-name a
 /// response sets on two lines — and the two attributes RFC 2109 defined and
 /// RFC 6265 left out.
@@ -68,6 +70,7 @@ static DECLARED: &[&ViolationDef] = &[
     &COOKIE_SECURE_MISSING,
     &COOKIE_PREFIX_CONFLICTING,
     &COOKIE_SECURE_CONFLICTING,
+    &COOKIE_DOMAIN_CONFLICTING,
     &COOKIE_SAME_SITE_MISSING,
     &COOKIE_SAME_SITE_INVALID,
     &COOKIE_MAX_AGE_MISSING,
@@ -703,7 +706,7 @@ impl RuleMeta for CookieAttributeConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Validate `Set-Cookie` attributes for syntactic correctness and common security consistency rules. This rule parses `Set-Cookie` header values and flags:\n\n- Invalid cookie-name tokens.\n- Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).\n- `Path` values that don't start with `/`.\n- `Domain` values that are empty or contain spaces.\n- `SameSite` values other than `Strict`, `Lax`, or `None`.\n- `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).\n- A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.\n- A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.\n- `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).\n- One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).\n- One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.\n\nIt also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both."
+        "Validate `Set-Cookie` attributes for syntactic correctness and common security consistency rules. This rule parses `Set-Cookie` header values and flags:\n\n- Invalid cookie-name tokens.\n- Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).\n- `Path` values that don't start with `/`.\n- `Domain` values that are empty or contain spaces.\n- `SameSite` values other than `Strict`, `Lax`, or `None`.\n- `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).\n- A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.\n- A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust.\n- A `Domain` the request host does not domain-match. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.\n- `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).\n- One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).\n- One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.\n\nIt also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -777,6 +780,11 @@ impl RuleMeta for CookieAttributeConsistent {
                 compliance: Compliance::NonCompliant,
                 label: Some("— a Secure cookie set over http is not stored"),
                 snippet: "> GET http://example.com/login HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: sid=1; Secure; Path=/",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— a Domain that does not include the host that set it"),
+                snippet: "> GET https://foo.site.example/ HTTP/1.1\n> Host: foo.site.example\n\n< HTTP/1.1 200 OK\n< Set-Cookie: sid=1; Domain=bar.site.example; Path=/",
             },
             Example {
                 compliance: Compliance::Compliant,
@@ -916,15 +924,15 @@ impl Rule for CookieAttributeConsistent {
 }
 
 impl CookieAttributeConsistent {
-    /// The cookies a user agent ignores entirely, for the two reasons only
-    /// this rule names: a name prefix the attributes do not meet, and a
-    /// `Secure` cookie set over a connection the target says was not secure.
+    /// The cookies a user agent ignores entirely, for the three reasons only
+    /// this rule names: a name prefix the attributes do not meet, a `Secure`
+    /// cookie set over a connection the target says was not secure, and a
+    /// `Domain` the request host does not domain-match.
     ///
     /// Asked of [`storage_refusals`], the reading the cookie store uses, so a
-    /// line reported here is exactly a line the store leaves out. Of its other
-    /// refusals, a `SameSite=None` with no `Secure` is reported by the walk
-    /// above, and a `Domain` the request host does not domain-match has no
-    /// entry.
+    /// line reported here is exactly a line the store leaves out. Its fourth
+    /// refusal, a `SameSite=None` with no `Secure`, is reported by the walk
+    /// above.
     ///
     /// [`storage_refusals`]: crate::helpers::cookie::storage_refusals
     fn refused_by_storage(
@@ -978,7 +986,14 @@ impl CookieAttributeConsistent {
                         )),
                     ))
                 }
-                StorageRefusal::SameSiteNoneNotSecure | StorageRefusal::DomainNotMatched => None,
+                StorageRefusal::DomainNotMatched { domain, host } => Some(ctx.report_with(
+                    &COOKIE_DOMAIN_CONFLICTING,
+                    about(&format!(
+                        "Set-Cookie names Domain '{domain}', which the request host '{host}' \
+                         does not domain-match; a user agent ignores the cookie entirely"
+                    )),
+                )),
+                StorageRefusal::SameSiteNoneNotSecure => None,
             })
             .collect()
     }
@@ -1072,6 +1087,47 @@ mod tests {
         assert!(!ids.contains(&"cookie_prefix_conflicting"), "{ids:?}");
     }
 
+    /// The draft's own example (§ 4.1.2.3): from `foo.site.example`, a
+    /// `Domain` of `site.example` or `foo.site.example` is accepted and one of
+    /// `bar.site.example` or `baz.foo.site.example` is not. A target naming
+    /// no host is not a host a `Domain` fails to match.
+    #[rstest]
+    #[case("https://foo.site.example/", "site.example", false)]
+    #[case("https://foo.site.example/", ".site.example", false)]
+    #[case("https://foo.site.example/", "foo.site.example", false)]
+    #[case("https://FOO.site.example/", "Foo.Site.Example", false)]
+    #[case("https://foo.site.example/", "bar.site.example", true)]
+    #[case("https://foo.site.example/", "baz.foo.site.example", true)]
+    #[case("https://foo.site.example/", "o.site.example", true)]
+    #[case("https://foo.site.example/", "other.example", true)]
+    fn a_domain_includes_the_host_that_set_it(
+        #[case] target: &str,
+        #[case] domain: &str,
+        #[case] reported: bool,
+    ) {
+        use crate::test_helpers::make_test_transaction_with_response;
+        let line = format!("a=1; Domain={domain}; Path=/");
+        let mut tx = make_test_transaction_with_response(200, &[("set-cookie", line.as_str())]);
+        tx.request.uri = target.into();
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &CookieAttributeConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "cookie_attribute_consistent",
+            ]),
+        )
+        .into_iter()
+        .filter(|v| v.violation == "cookie_domain_conflicting")
+        .collect();
+        assert_eq!(found.len(), usize::from(reported), "{domain}: {found:?}");
+        if reported {
+            assert!(found[0]
+                .message
+                .contains(&format!("'{}'", domain.to_ascii_lowercase())));
+        }
+    }
+
     fn check_set_cookie(value: &str) -> Option<Violation> {
         all_set_cookie(value).into_iter().next()
     }
@@ -1081,13 +1137,14 @@ mod tests {
     /// asking a yes/no question cannot see a second finding arrive — which is
     /// the whole subject of this rule's walk.
     ///
-    /// Answering an `https` request: the shared fixture's target is
-    /// `http://example/`, and a `Secure` cookie set over `http` is a finding
-    /// of its own, about the exchange rather than the line.
+    /// Answering an `https` request to a host `Domain=example.com` covers:
+    /// the shared fixture's target is `http://example/`, and a `Secure` cookie
+    /// set over `http`, or a `Domain` that does not include the host, is a
+    /// finding of its own, about the exchange rather than the line.
     fn all_set_cookie(value: &str) -> Vec<Violation> {
         use crate::test_helpers::make_test_transaction_with_response;
         let mut tx = make_test_transaction_with_response(200, &[("set-cookie", value)]);
-        tx.request.uri = "https://example/".into();
+        tx.request.uri = "https://www.example.com/".into();
         let rule = CookieAttributeConsistent;
         crate::test_helpers::run_rule_all(
             &rule,
