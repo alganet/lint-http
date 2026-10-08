@@ -2,10 +2,8 @@
 //
 // SPDX-License-Identifier: ISC
 
-use crate::helpers::headers::{combined_field_value_as_written, trim_ows};
-use crate::helpers::list::{
-    list_members_as_written, quoting_is_balanced, split_semicolons_respecting_quotes,
-};
+use crate::helpers::headers::{combined_field_value_as_written, first_line_left_open, trim_ows};
+use crate::helpers::list::{list_members_as_written, split_semicolons_respecting_quotes};
 use crate::helpers::quoted_string::unescape_quoted_string;
 use crate::helpers::shown::{describe_char, shown_in_finding};
 use crate::helpers::word::{token_or_quoted_string, WordDefect};
@@ -975,12 +973,14 @@ impl Rule for AltSvcHeaderSyntax {
             // A quote that never closes makes the member list untrustworthy: every
             // separator after the stray DQUOTE stops being one, so the count of
             // members and the identity of each is a guess.
-            if !quoting_is_balanced(value) {
+            // Asked of each line: the join closes one line's open quote on the
+            // next line's, and quotes a value neither line carries.
+            if let Some(open) = first_line_left_open(&resp.headers, "alt-svc") {
                 return vec![ctx.report_with(
                     &QUOTED_STRING_DELIMITER_MISSING,
                     format!(
                         "Alt-Svc value '{}' has a DQUOTE that never closes. `alt-authority` is a `quoted-string` and a `parameter`'s value may be one, so an unterminated quote leaves every comma and semicolon after it inside a string that has no end",
-                        shown_in_finding(value)
+                        shown_in_finding(&open)
                     ),
                 )];
             }

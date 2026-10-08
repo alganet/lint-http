@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-use crate::helpers::headers::{combined_field_value_as_written, trim_ows};
+use crate::helpers::headers::{combined_field_value_as_written, list_values_as_written, trim_ows};
 use crate::helpers::list::list_members_as_written;
 use crate::helpers::media_type::{media_type_parts_defects, parse_media_type};
 use crate::helpers::shown::shown_in_finding;
@@ -395,16 +395,21 @@ impl Rule for AcceptPatchHeaderValid {
             // the overwhelming majority of traffic.
             //
             // cite(RFC 5789 § 3.1): "The presence of the Accept-Patch header in response to any method is an implicit indication that PATCH is allowed on the resource identified by the Request-URI."
-            if let Some(value) = combined_field_value_as_written(&resp.headers, "accept-patch") {
+            let values = list_values_as_written(&resp.headers, "accept-patch");
+            if !values.is_empty() {
                 // A parameter's `quoted-string` is RFC 2616's, whose `qdtext`
                 // admits the backslash: `text/x; a="b\", text/y` is two
                 // members, where RFC 9110's escape keeps the first one open
                 // across the comma.
                 // cite(RFC 5789 § 3.1): "The Accept-Patch header specifies a comma-separated listing of media-types (with optional parameters) as defined by [RFC2616], Section 3.7."
-                return crate::helpers::quoted_string::judged_with_backslash_as_qdtext(
-                    &value,
-                    |v| self.check_value(v, ctx),
-                );
+                return values
+                    .iter()
+                    .flat_map(|value| {
+                        crate::helpers::quoted_string::judged_with_backslash_as_qdtext(value, |v| {
+                            self.check_value(v, ctx)
+                        })
+                    })
+                    .collect();
             }
 
             // Compared exactly, both of them: a request whose method is `patch` or

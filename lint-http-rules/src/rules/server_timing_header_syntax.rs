@@ -2,7 +2,9 @@
 //
 // SPDX-License-Identifier: ISC
 
-use crate::helpers::headers::{combined_field_value_as_written, response_field_sections, trim_ows};
+use crate::helpers::headers::{
+    combined_field_value_as_written, first_line_left_open, response_field_sections, trim_ows,
+};
 use crate::helpers::list::{
     list_members_as_written, quoting_is_balanced, split_semicolons_respecting_quotes,
 };
@@ -426,7 +428,12 @@ impl Rule for ServerTimingHeaderSyntax {
                 //
                 // cite(RFC 9110 § 5.3): "A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma (",") and optional whitespace (OWS, defined in Section 5.6.3)."
                 // cite(RFC 9110 § 5.5): "A recipient SHOULD treat other allowed octets in field content (i.e., obs-text) as opaque data."
-                let Some(value) = combined_field_value_as_written(headers, "server-timing") else {
+                // A line that leaves a DQUOTE open is read on its own: joined, its
+                // quote closes on the next line's, and the value quoted back is on
+                // neither line.
+                let Some(value) = first_line_left_open(headers, "server-timing")
+                    .or_else(|| combined_field_value_as_written(headers, "server-timing"))
+                else {
                     continue;
                 };
                 // The section names itself at the front of the sentence rather than

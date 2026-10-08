@@ -172,14 +172,14 @@ impl Rule for ProxyAuthenticateChallengeSyntax {
         let Some(resp) = &tx.response else {
             return Vec::new();
         };
-        let Some(value) = crate::helpers::headers::combined_field_value_as_written(
-            &resp.headers,
-            "proxy-authenticate",
-        ) else {
-            return Vec::new();
-        };
-        crate::violations::challenge::challenge_list_defects("Proxy-Authenticate", value.as_str())
-            .into_iter()
+        crate::helpers::headers::list_values_as_written(&resp.headers, "proxy-authenticate")
+            .iter()
+            .flat_map(|value| {
+                crate::violations::challenge::challenge_list_defects(
+                    "Proxy-Authenticate",
+                    value.as_str(),
+                )
+            })
             .map(|(def, message)| ctx.report_with(def, message))
             .collect()
     }

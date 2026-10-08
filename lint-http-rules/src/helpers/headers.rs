@@ -163,6 +163,57 @@ pub fn combined_field_value_as_written(headers: &HeaderMap, name: &str) -> Optio
     )
 }
 
+/// The values a reader of a list field's grammar walks, one `char` per octet:
+/// the combined field value, or each field line on its own where one of them
+/// leaves a DQUOTE open.
+///
+/// The join is a recipient's, and the sender of two lines wrote two lists. The
+/// two readings agree until a line's quoting never closes. Joined, the open
+/// DQUOTE runs on into the next line and closes on that line's first DQUOTE,
+/// and what is left is a member holding a quote that no line carries:
+/// `Cache-Control: foo="a` above `Cache-Control: bar="b"` read as an
+/// unescaped quote in `"a,bar="b"`. The sender's defect is the first line's, a
+/// `quoted-string` with no closing DQUOTE, which is what that line says read on
+/// its own; and the members after it are on a line of their own, legible there
+/// and swallowed in the join. So where any line's quoting is open, each line is
+/// a value of its own. Where every line closes, the combined value comes back
+/// unchanged, and a reader that counts across lines -- a directive written on
+/// both -- still does.
+///
+/// A line holding only `OWS` is left out of the per-line reading for the reason
+/// the join leaves it out: it is the list with no element, and an empty element
+/// read out of it is one nobody wrote.
+///
+// cite(RFC 9110 § 5.3): "A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma (",") and optional whitespace (OWS, defined in Section 5.6.3).  For consistency, use comma SP."
+// cite(RFC 9110 § 5.6.4): "quoted-string  = DQUOTE *( qdtext / quoted-pair ) DQUOTE"
+pub fn list_values_as_written(headers: &HeaderMap, name: &str) -> Vec<String> {
+    if first_line_left_open(headers, name).is_none() {
+        return combined_field_value_as_written(headers, name)
+            .into_iter()
+            .collect();
+    }
+    field_lines_as_written(headers, name)
+        .into_iter()
+        .filter(|line| !trim_ows(line).is_empty())
+        .collect()
+}
+
+/// The first field line of `name` that leaves a DQUOTE open, one `char` per
+/// octet.
+///
+/// [`list_values_as_written`]'s question on its own, for a reader whose verdict
+/// on an open quote ends the reading of the whole field. Asked of the combined
+/// value instead, it misses two lines that each leave one open, since the join
+/// closes the first on the second's quote, and where it does find one it quotes
+/// a value no line carries. Every line of a balanced section closes, and the
+/// commas the join writes are outside every quote, so `None` here is a combined
+/// value whose quoting closes too.
+pub fn first_line_left_open(headers: &HeaderMap, name: &str) -> Option<String> {
+    field_lines_as_written(headers, name)
+        .into_iter()
+        .find(|line| !crate::helpers::list::quoting_is_balanced(line))
+}
+
 /// One field line's value, one `char` per octet.
 ///
 /// [`combined_field_value_as_written`]'s per-line sibling, and the one the tree
@@ -524,6 +575,24 @@ pub fn singleton_field_preamble(
 mod tests {
     use super::*;
     use hyper::header::HeaderValue;
+
+    /// The combined value while every line's quoting closes, and each line on
+    /// its own once one leaves a DQUOTE open -- without the line holding only
+    /// `OWS`, which is the list with no element either way.
+    #[rstest::rstest]
+    #[case(&["a, b=\"x\"", "c"], &["a, b=\"x\",c"])]
+    #[case(&["a=\"x\\\"y\"", "c"], &["a=\"x\\\"y\",c"])]
+    #[case(&["a=\"x", "b=\"y\""], &["a=\"x", "b=\"y\""])]
+    #[case(&["a=\"x", "  ", "b"], &["a=\"x", "b"])]
+    #[case(&["b", "a=\"x"], &["b", "a=\"x"])]
+    fn a_line_left_open_is_read_on_its_own(#[case] lines: &[&str], #[case] want: &[&str]) {
+        let mut map = HeaderMap::new();
+        for line in lines {
+            map.append("x-list", HeaderValue::from_str(line).unwrap());
+        }
+        assert_eq!(list_values_as_written(&map, "x-list"), want);
+        assert!(list_values_as_written(&map, "x-missing").is_empty());
+    }
 
     #[test]
     fn test_get_header_str() {

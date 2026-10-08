@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-use crate::helpers::headers::{combined_field_value_as_written, trim_ows};
+use crate::helpers::headers::{combined_field_value_as_written, list_values_as_written, trim_ows};
 use crate::helpers::list::{list_members_as_written, split_semicolons_respecting_quotes};
 use crate::helpers::quoted_string::check_quoted_string;
 use crate::helpers::qvalue::valid_qvalue;
@@ -658,15 +658,17 @@ impl Rule for TeHeaderValid {
                 }
             }
 
-            let Some(value) = combined_field_value_as_written(&tx.request.headers, "te") else {
+            if !tx.request.headers.contains_key("te") {
                 return out;
-            };
+            }
 
             // The major digit decides which versions define transfer codings at
             // all; `http_version` owns the production that reads it.
             let has_transfer_codings =
                 !matches!(crate::http_version::major(&tx.request.version), Some(2 | 3));
-            out.extend(self.check_members(&value, has_transfer_codings, ctx));
+            for value in list_values_as_written(&tx.request.headers, "te") {
+                out.extend(self.check_members(&value, has_transfer_codings, ctx));
+            }
             out.extend(self.check_connection_option(tx, ctx));
             out
         };

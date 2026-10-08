@@ -3,10 +3,8 @@
 // SPDX-License-Identifier: ISC
 
 use crate::helpers::content_length::content_absent;
-use crate::helpers::headers::{combined_field_value_as_written, trim_ows};
-use crate::helpers::list::{
-    list_members_as_written, quoting_is_balanced, split_semicolons_respecting_quotes,
-};
+use crate::helpers::headers::{combined_field_value_as_written, first_line_left_open, trim_ows};
+use crate::helpers::list::{list_members_as_written, split_semicolons_respecting_quotes};
 use crate::helpers::quoted_string::{check_quoted_string, quoted_string_end};
 use crate::helpers::shown::describe_octet;
 use crate::helpers::token::{find_invalid_token_char, token_run_end};
@@ -257,14 +255,17 @@ impl Rule for ExpectHeaderValid {
                 return Vec::new();
             }
 
-            let Some(members) = members_of(&value) else {
-                return vec![report(Defect::named(
-                    &QUOTED_STRING_DELIMITER_MISSING,
-                    format!(
-                        "Expect has a quoted-string that is never terminated: '{}'",
-                        crate::helpers::shown::shown_in_finding(&value)
-                    ),
-                ))];
+            let members = match members_of(&tx.request.headers, &value) {
+                Ok(members) => members,
+                Err(open) => {
+                    return vec![report(Defect::named(
+                        &QUOTED_STRING_DELIMITER_MISSING,
+                        format!(
+                            "Expect has a quoted-string that is never terminated: '{}'",
+                            crate::helpers::shown::shown_in_finding(&open)
+                        ),
+                    ))];
+                }
             };
 
             // cite(RFC 9110 § 10.1.1): "The Expect field value is case-insensitive."
@@ -411,8 +412,8 @@ impl Expectation<'_> {
     }
 }
 
-/// The members of a combined `Expect` value, each `OWS`-trimmed, or `None` when
-/// the quoting never closes.
+/// The members of a combined `Expect` value, each `OWS`-trimmed, or the field
+/// line whose quoting never closes.
 ///
 /// Both readers of the field go through here so they cannot disagree about what
 /// a member is. After a DQUOTE that never closes, no comma past it is a
@@ -420,8 +421,15 @@ impl Expectation<'_> {
 /// taken from such a value is invented rather than read — the caller judging the
 /// current request reports that, and the caller looking at an earlier request
 /// simply has no answer.
-fn members_of(value: &str) -> Option<Vec<&str>> {
-    quoting_is_balanced(value).then(|| list_members_as_written(value))
+///
+/// The quoting is asked of each field line rather than of `value`: the join
+/// closes one line's open quote on the next line's DQUOTE, and the member it
+/// leaves is on neither line.
+fn members_of<'v>(headers: &hyper::HeaderMap, value: &'v str) -> Result<Vec<&'v str>, String> {
+    match first_line_left_open(headers, "Expect") {
+        Some(open) => Err(open),
+        None => Ok(list_members_as_written(value)),
+    }
 }
 
 /// Parse one OWS-trimmed, non-empty list member against `expectation`.
@@ -757,7 +765,7 @@ fn carries_hundred_continue(headers: &hyper::HeaderMap) -> bool {
     let Some(value) = combined_field_value_as_written(headers, "Expect") else {
         return false;
     };
-    members_of(&value).is_some_and(|members| {
+    members_of(headers, &value).is_ok_and(|members| {
         members.into_iter().any(|m| {
             // The name is compared before the member is parsed: a member that is
             // not this expectation costs a `tchar` run rather than a full parse
@@ -1111,11 +1119,20 @@ mod tests {
     }
 
     #[test]
-    fn a_member_may_be_written_at_a_line_boundary() {
-        // Two field lines are one list, so the quoted-string spanning them is
-        // one member. Reading the lines separately reported it as unterminated.
+    fn a_member_is_not_carried_from_one_line_to_the_next() {
+        // Two field lines are one list, and not one member: joined, the
+        // quoted-string the first opens and the second closes holds `x,y` or
+        // `x, y` by the recipient's choice of `OWS`, so the client wrote no
+        // value. The first line's quote never closes, and it is that line the
+        // finding quotes.
         let tx = tx_with_expect_lines(&[b"a=\"x", b"y\""]);
-        assert!(judge(&tx).is_none());
+        let v = judge(&tx).expect("the first line's quote is open");
+        assert_eq!(
+            v.violation, "quoted_string_delimiter_missing",
+            "{}",
+            v.message
+        );
+        assert!(v.message.contains("'a=\"x'"), "{}", v.message);
     }
 
     #[test]

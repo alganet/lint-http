@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-use crate::helpers::headers::{combined_field_value_as_written, trim_ows};
+use crate::helpers::headers::{list_values_as_written, trim_ows};
 use crate::helpers::list::{list_members_as_written, split_semicolons_respecting_quotes};
 use crate::helpers::shown::shown_in_finding;
 use crate::helpers::word::parse_token_bws_word;
@@ -191,7 +191,7 @@ impl RuleMeta for PreferHeaderValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads a request's `Prefer` field against RFC 7240 §2's grammar — `Prefer = 1#preference`, `preference = token [ BWS \"=\" BWS word ] *( OWS \";\" [ OWS parameter ] )`, `parameter = token [ BWS \"=\" BWS word ]` — and against the productions §4 writes for the four preferences it defines.\n\n**The field is read as one list of octets.** A client MAY spread its preferences over several `Prefer` field lines, and §2 says that is equivalent to one field carrying their comma-separated concatenation, so the lines are joined before the members are counted and a member written at a line boundary is one member. The value is not decoded: a `word` may be a `quoted-string`, `qdtext` admits `obs-text`, and refusing the field over an octet above %x7E would hide the legal value and the illegal one alike. Commas and semicolons inside a `quoted-string` are `qdtext` and not separators.\n\n**`1#preference` requires one non-empty member.** `Prefer:`, `Prefer: ,` and `Prefer: ,   ,` are three spellings of the same defect, and an empty element beside a real one is §5.6.1.1's separate sender MUST NOT. A bare `;` is *not* one: §2 writes the parameter inside an optional bracket, so `foo; ; bar` derives from the grammar as written.\n\n**A value is a `word`, and `word` is `token / quoted-string`.** Neither derives the empty string, so `foo=` matches nothing — the spelling for a preference with no value is `foo`, or `foo=\"\"`, which §2 says means the same thing. The quoting is not part of the value: `return=\"minimal\"` and `return=minimal` are the same preference.\n\n**The four preferences RFC 7240 defines are checked against their own productions.** `respond-async` is the token alone and admits no value; `return` admits `representation` or `minimal`; `handling` admits `strict` or `lenient`; `wait` admits a `delta-seconds`, which is `1*DIGIT` and so has no sign and no decimal point. RFC 7240 states no requirement about any of these values — it writes the grammar and stops — so what makes a value outside them a finding is RFC 9110 §2.2's MUST NOT on generating elements that do not match the corresponding ABNF. The comparison folds case because an ABNF string literal matches any case (RFC 5234 §2.3); §2's rule that *values* are case sensitive decides whether two values written in two messages are the same value, which is `preference_applied_header_valid`'s question and not this one's.\n\n**Any other preference name is left alone.** The \"HTTP Preferences\" registry is open, and §5.1's template puts a registered preference's admitted values in its own registration — so the value of a preference defined elsewhere is not readable from RFC 7240, and §2 requires a server that cannot place a token to ignore it rather than signal an error. Parameters are not judged beyond their grammar for the same reason: §2 makes their meaning depend on the preference's own definition.\n\n**A repeated preference token is reported.** §2 asks clients not to write one twice and says the first instance is the one considered, so the second is text no recipient acts on; §4.2 and §4.4 add that `return` and `handling` written twice can cost the client both instances.\n\n**Not decided here:** whether the server honored anything — `preference_applied_header_valid` compares this field against the response's `Preference-Applied`. Nor §2's `Vary` MUST: its antecedent is a fact about the *server*, so the message that can state it is the response rather than this one. `prefer_header_and_preference_applied` reads a `Preference-Applied` as the server saying it applies that preference and asks for the `Vary` there."
+        "Reads a request's `Prefer` field against RFC 7240 §2's grammar — `Prefer = 1#preference`, `preference = token [ BWS \"=\" BWS word ] *( OWS \";\" [ OWS parameter ] )`, `parameter = token [ BWS \"=\" BWS word ]` — and against the productions §4 writes for the four preferences it defines.\n\n**The field is read as one list of octets.** A client MAY spread its preferences over several `Prefer` field lines, and §2 says that is equivalent to one field carrying their comma-separated concatenation, so the lines are joined before the members are counted. A member is not written across a line boundary: a quoted-string one line opens and the next closes has the value `a,b` or `a, b` by the recipient's choice at the join, so where a line's quoting never closes each line is read as the list it is on its own, and the open quote is that line's finding. The value is not decoded: a `word` may be a `quoted-string`, `qdtext` admits `obs-text`, and refusing the field over an octet above %x7E would hide the legal value and the illegal one alike. Commas and semicolons inside a `quoted-string` are `qdtext` and not separators.\n\n**`1#preference` requires one non-empty member.** `Prefer:`, `Prefer: ,` and `Prefer: ,   ,` are three spellings of the same defect, and an empty element beside a real one is §5.6.1.1's separate sender MUST NOT. A bare `;` is *not* one: §2 writes the parameter inside an optional bracket, so `foo; ; bar` derives from the grammar as written.\n\n**A value is a `word`, and `word` is `token / quoted-string`.** Neither derives the empty string, so `foo=` matches nothing — the spelling for a preference with no value is `foo`, or `foo=\"\"`, which §2 says means the same thing. The quoting is not part of the value: `return=\"minimal\"` and `return=minimal` are the same preference.\n\n**The four preferences RFC 7240 defines are checked against their own productions.** `respond-async` is the token alone and admits no value; `return` admits `representation` or `minimal`; `handling` admits `strict` or `lenient`; `wait` admits a `delta-seconds`, which is `1*DIGIT` and so has no sign and no decimal point. RFC 7240 states no requirement about any of these values — it writes the grammar and stops — so what makes a value outside them a finding is RFC 9110 §2.2's MUST NOT on generating elements that do not match the corresponding ABNF. The comparison folds case because an ABNF string literal matches any case (RFC 5234 §2.3); §2's rule that *values* are case sensitive decides whether two values written in two messages are the same value, which is `preference_applied_header_valid`'s question and not this one's.\n\n**Any other preference name is left alone.** The \"HTTP Preferences\" registry is open, and §5.1's template puts a registered preference's admitted values in its own registration — so the value of a preference defined elsewhere is not readable from RFC 7240, and §2 requires a server that cannot place a token to ignore it rather than signal an error. Parameters are not judged beyond their grammar for the same reason: §2 makes their meaning depend on the preference's own definition.\n\n**A repeated preference token is reported.** §2 asks clients not to write one twice and says the first instance is the one considered, so the second is text no recipient acts on; §4.2 and §4.4 add that `return` and `handling` written twice can cost the client both instances.\n\n**Not decided here:** whether the server honored anything — `preference_applied_header_valid` compares this field against the response's `Preference-Applied`. Nor §2's `Vary` MUST: its antecedent is a fact about the *server*, so the message that can state it is the response rather than this one. `prefer_header_and_preference_applied` reads a `Preference-Applied` as the server saying it applies that preference and asks for the `Vary` there."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -297,14 +297,19 @@ impl Rule for PreferHeaderValid {
             // octet above %x7E — so the decode this loop used to open with reported
             // `Prefer: foo="café"` as invalid while calling it "non-UTF8", which is
             // wrong about the value twice over. And the document says a client may
-            // spread its preferences over several field lines, so a member written
-            // across a boundary is one member rather than two unreadable halves.
+            // spread its preferences over several field lines, so the members of
+            // every line are one list. A member is not spread over two: a
+            // quoted-string opened on one line and closed on the next has the value
+            // `a,b` or `a, b` by the recipient's choice of `OWS` at the join, so the
+            // sender wrote no one value, and each line is then read as the list it
+            // is on its own.
             //
             // cite(RFC 7240 § 2): "A client MAY use multiple instances of the Prefer header field in a single message, or it MAY use a single Prefer header field with multiple comma-separated preference tokens."
             // cite(RFC 7240 § 2): "If multiple Prefer header fields are used, it is equivalent to a single Prefer header field with the comma-separated concatenation of all of the tokens."
-            let Some(value) = combined_field_value_as_written(&tx.request.headers, "prefer") else {
+            let values = list_values_as_written(&tx.request.headers, "prefer");
+            if values.is_empty() {
                 return Vec::new();
-            };
+            }
 
             // The `,` inside a `quoted-string` is `qdtext` and not a separator,
             // which is why the split is quote-aware: `foo="a,b"` is one member
@@ -312,7 +317,10 @@ impl Rule for PreferHeaderValid {
             // halves of it.
             //
             // cite(RFC 7240 § 2): "Prefer     = "Prefer" ":" 1#preference"
-            let members = list_members_as_written(&value);
+            let members: Vec<&str> = values
+                .iter()
+                .flat_map(|value| list_members_as_written(value))
+                .collect();
 
             // `1#` sets a floor, and the floor counts *non-empty* elements — so
             // `Prefer:`, `Prefer: ,` and `Prefer: ,   ,` are three spellings of one
@@ -337,12 +345,15 @@ impl Rule for PreferHeaderValid {
             // the sender.
             //
             // cite(RFC 9110 § 5.6.1.1): "In any production that uses the list construct, a sender MUST NOT generate empty list elements."
-            if members.iter().any(|m| m.is_empty()) {
+            if let Some(value) = values
+                .iter()
+                .find(|value| list_members_as_written(value).iter().any(|m| m.is_empty()))
+            {
                 out.push(ctx.report_with(
                     &LIST_MEMBER_EMPTY,
                     format!(
                         "Prefer header contains an empty list element: '{}'",
-                        shown_in_finding(&value)
+                        shown_in_finding(value)
                     ),
                 ));
             }
@@ -665,12 +676,28 @@ mod tests {
         assert!(v.message.contains("0xE9"), "{}", v.message);
     }
 
-    /// § 2 makes several field lines one value, so a member written across the
-    /// boundary is one member — and the comma the join inserts is the one the
-    /// list grammar prints.
+    /// § 2 makes several field lines one list, and not one member: joined, a
+    /// quoted-string the first line opens and the second closes holds `a,b` or
+    /// `a, b` by the recipient's choice of `OWS`, so the sender wrote no value.
+    /// The first line's quoted-string has no closing DQUOTE, which is what that
+    /// line says read alone.
     #[test]
-    fn a_member_split_across_field_lines_is_one_member() {
-        assert!(check(&tx_with(&[b"foo=\"a", b"b\""])).is_none());
+    fn a_member_split_across_field_lines_is_the_first_lines_open_quote() {
+        let found = check_all(&tx_with(&[b"foo=\"a", b"b\""]));
+        let named: Vec<(&str, &str)> = found
+            .iter()
+            .map(|v| (v.violation.as_str(), v.message.as_str()))
+            .collect();
+        assert_eq!(
+            named.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+            vec![
+                "quoted_string_delimiter_missing",
+                "token_character_forbidden"
+            ],
+            "{named:?}"
+        );
+        assert!(named[0].1.contains("'foo=\"a'"), "{named:?}");
+        assert!(named[1].1.contains("'b\"'"), "{named:?}");
     }
 
     /// The RFC's own two-line example, which has to survive the join.
