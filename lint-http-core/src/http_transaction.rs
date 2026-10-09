@@ -136,6 +136,12 @@ pub struct ResponseInfo {
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct HttpTransaction {
     pub id: Uuid,
+    /// When the exchange was assembled, once its response had ended -- not
+    /// when the request was sent. The proxy builds the record after the body
+    /// completes, so records arrive, and are stamped, in the order their
+    /// answers did; the request left `timing.duration_ms` earlier, which
+    /// [`HttpTransaction::departed`] reads. A judgement about what the client
+    /// knew or chose when it sent the request asks that instant.
     pub timestamp: DateTime<Utc>,
 
     pub client: ClientIdentifier,
@@ -217,6 +223,9 @@ pub struct HttpTransaction {
 
 impl HttpTransaction {
     /// Create a minimal transaction skeleton for tests or construction sites.
+    ///
+    /// Stamped now, which is the record's meaning only when the caller builds
+    /// it once the response has ended, as the proxy does.
     pub fn new(client: ClientIdentifier, method: String, uri: String) -> Self {
         Self {
             id: Uuid::new_v4(),
