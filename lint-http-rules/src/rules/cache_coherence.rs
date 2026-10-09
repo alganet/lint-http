@@ -354,6 +354,7 @@ impl Rule for CacheCoherence {
                     // cite(RFC 9111 § 4.2): "response_is_fresh = (freshness_lifetime > current_age)"
                     if crate::helpers::cache_control::fresh_when_observed(
                         &resp.headers,
+                        tx.departed(),
                         tx.timestamp,
                     ) {
                         return None;
@@ -600,6 +601,44 @@ mod tests {
             "{}",
             v.message
         );
+    }
+
+    /// The hit's own time in transit ages the `Age` it states (§ 4.2.3's
+    /// `response_delay`): `Age: 597` under `max-age=600` is fresh when the
+    /// answer came at once and 601 seconds old when it took four seconds. The
+    /// hit leaves after the miss's answer, so the miss is in its past either way.
+    #[test]
+    fn a_hit_s_time_in_transit_ages_its_stated_age() {
+        let rule = CacheCoherence;
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
+        for (duration_ms, expected_silent) in [(0, true), (4_000, false)] {
+            let miss = make_resp_tx(
+                "https://example.com/foo",
+                200,
+                &[
+                    ("last-modified", "Sun, 30 Aug 2026 01:36:09 GMT"),
+                    ("cache-control", "max-age=600, must-revalidate"),
+                ],
+            );
+            let mut hit = make_resp_tx(
+                "https://example.com/foo",
+                200,
+                &[
+                    ("last-modified", "Sun, 30 Aug 2026 01:35:43 GMT"),
+                    ("cache-control", "max-age=600, must-revalidate"),
+                    ("age", "597"),
+                ],
+            );
+            hit.timestamp = miss.timestamp + chrono::Duration::seconds(5);
+            hit.timing.duration_ms = duration_ms;
+            let history =
+                crate::transaction_history::TransactionHistory::from_transactions(vec![miss]);
+            assert_eq!(
+                crate::test_helpers::run_rule(&rule, &hit, &history, &cfg).is_none(),
+                expected_silent,
+                "after {duration_ms} ms in transit"
+            );
+        }
     }
 
     /// A lifetime the response gives only to a shared cache is a lifetime

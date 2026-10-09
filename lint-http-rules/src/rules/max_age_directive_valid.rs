@@ -59,7 +59,7 @@ impl RuleMeta for MaxAgeDirectiveValid {
     }
 
     fn description(&self) -> &'static str {
-        "Responses tagged with a `Cache-Control` `max-age=<seconds>` directive promise that the representation may safely be reused without revalidation for `<seconds>` seconds after it was stored.\n\nThis rule reconstructs a very small piece of cache state for a given client+resource by examining the most recent prior response the request now presented could have been answered from, and reading a parseable `max-age` directive off it: when more than one stored response suits, §4 has a cache use the most recent, so an older fresh response behind a newer entry that carries none, or carries `no-cache`, is not the one the request met.  It then computes the stored response's age the way RFC 9111 §4.2.3 does with what a capture carries: the larger of the `Age` it stated and the apparent age its own `Date` gives against the moment it arrived, plus the time elapsed since. An entry with no `Age` whose `Date` was already old on arrival is that old.\n\nOne thing is reported: sending a **conditional request** (`If-None-Match` or `If-Modified-Since`) while the cached copy is still fresh (age < max‑age).  Revalidation at this point is a redundant round‑trip — a fresh response can be reused without contacting the origin at all.\n\n**Fresh for the cache that sent the request.** A request carrying `Via` came through a proxy or a gateway (RFC 9110 §7.6.3), which may be a shared cache, and for a shared cache `s-maxage` overrides `max-age` (RFC 9111 §5.2.2.10). Such a request is reported only while the entry is fresh under both.\n\n**Unless the request refused the stored response itself.** A request carrying `no-cache` (or `Pragma: no-cache` with no `Cache-Control`), a `max-age` the entry has outlived, or a `min-fresh` it cannot meet has told the cache not to reuse the entry unvalidated (RFC 9111 §5.2.1). That is what a browser sends on a reload, and it is not reported: the round-trip is the one the client asked for.\n\nIt is an efficiency finding rather than a protocol violation: RFC 9111 §4.2 frames fresh reuse as something a cache *can* do, not an obligation, so the entry names no sentence.  The exception is `Cache-Control: immutable`, which does turn early revalidation into a SHOULD NOT; that is [a separate rule](immutable_cache_never_stale.md).\n\n**The other side of the comparison is not reported here.** A stale entry refetched without a conditional request is [`cached_validators_reused`](cached_validators_reused.md)'s finding, from the same evidence: that rule asks for a validator on the stored response and no precondition on this request, without consulting freshness at all, so it makes every report this rule could make and does not need the freshness estimate to make it.\n\n**Nor is a revalidation after the client's own write.** A `2xx` or `3xx` answer to an unsafe method — `POST`, `PUT`, `PATCH`, `DELETE`, or any method whose safety is unknown — sent by the same client to the same URI makes its cache invalidate the stored responses for that URI (RFC 9111 §4.4): remove them, or mark them as needing validation before they are used. Either way the fresh entry is not one the next request could be served from, and the conditional request is owed. An entry stored after the write is fresh again and is read as before."
+        "Responses tagged with a `Cache-Control` `max-age=<seconds>` directive promise that the representation may safely be reused without revalidation for `<seconds>` seconds after it was stored.\n\nThis rule reconstructs a very small piece of cache state for a given client+resource by examining the most recent prior response the request now presented could have been answered from, and reading a parseable `max-age` directive off it: when more than one stored response suits, §4 has a cache use the most recent, so an older fresh response behind a newer entry that carries none, or carries `no-cache`, is not the one the request met.  It then computes the stored response's age the way RFC 9111 §4.2.3 does with what a capture carries: the larger of the `Age` it stated, aged by the time its own exchange took to arrive, and the apparent age its own `Date` gives against the moment it arrived, plus the time elapsed since. An entry with no `Age` whose `Date` was already old on arrival is that old.\n\nOne thing is reported: sending a **conditional request** (`If-None-Match` or `If-Modified-Since`) while the cached copy is still fresh (age < max‑age).  Revalidation at this point is a redundant round‑trip — a fresh response can be reused without contacting the origin at all.\n\n**Fresh for the cache that sent the request.** A request carrying `Via` came through a proxy or a gateway (RFC 9110 §7.6.3), which may be a shared cache, and for a shared cache `s-maxage` overrides `max-age` (RFC 9111 §5.2.2.10). Such a request is reported only while the entry is fresh under both.\n\n**Unless the request refused the stored response itself.** A request carrying `no-cache` (or `Pragma: no-cache` with no `Cache-Control`), a `max-age` the entry has outlived, or a `min-fresh` it cannot meet has told the cache not to reuse the entry unvalidated (RFC 9111 §5.2.1). That is what a browser sends on a reload, and it is not reported: the round-trip is the one the client asked for.\n\nIt is an efficiency finding rather than a protocol violation: RFC 9111 §4.2 frames fresh reuse as something a cache *can* do, not an obligation, so the entry names no sentence.  The exception is `Cache-Control: immutable`, which does turn early revalidation into a SHOULD NOT; that is [a separate rule](immutable_cache_never_stale.md).\n\n**The other side of the comparison is not reported here.** A stale entry refetched without a conditional request is [`cached_validators_reused`](cached_validators_reused.md)'s finding, from the same evidence: that rule asks for a validator on the stored response and no precondition on this request, without consulting freshness at all, so it makes every report this rule could make and does not need the freshness estimate to make it.\n\n**Nor is a revalidation after the client's own write.** A `2xx` or `3xx` answer to an unsafe method — `POST`, `PUT`, `PATCH`, `DELETE`, or any method whose safety is unknown — sent by the same client to the same URI makes its cache invalidate the stored responses for that URI (RFC 9111 §4.4): remove them, or mark them as needing validation before they are used. Either way the fresh entry is not one the next request could be served from, and the conditional request is owed. An entry stored after the write is fresh again and is read as before."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -181,8 +181,9 @@ impl Rule for MaxAgeDirectiveValid {
             let max_age =
                 crate::helpers::cache_control::get_cache_control_max_age(&prev_resp.headers)?;
 
-            // § 4.2.3's age: the larger of the stated `Age` and the apparent age
-            // `Date` gives on arrival, plus the time since spent in our record.
+            // § 4.2.3's age: the larger of the stated `Age`, aged by the entry's
+            // own time in transit, and the apparent age `Date` gives on arrival,
+            // plus the time since spent in our record.
             // This rule had written out a fourth copy with neither the apparent
             // age nor `Age`'s own grammar, so an entry whose `Date` was weeks old
             // on arrival read as new and its owed revalidation as early.
@@ -192,6 +193,7 @@ impl Rule for MaxAgeDirectiveValid {
             let current_age = prev_tx.response.as_ref().map_or(0, |resp| {
                 crate::helpers::cache_control::estimated_age(
                     &resp.headers,
+                    prev_tx.departed(),
                     prev_tx.timestamp,
                     tx.departed(),
                 )
@@ -779,6 +781,38 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&["max_age_directive_valid"]),
         );
         assert_eq!(v.is_some(), reported, "date_age {date_age}: {v:?}");
+    }
+
+    /// § 4.2.3 ages the stated `Age` by the stored exchange's own delay: an
+    /// entry arriving with `Age: 55` under `max-age=60` after `delay_ms` in
+    /// transit is 55 seconds old plus that delay, so revalidated one second
+    /// later it is fresh at 56 when it arrived at once, still fresh a
+    /// millisecond short of four seconds, and stale at 60 from four.
+    #[rstest::rstest]
+    #[case(0, true)]
+    #[case(3_999, true)]
+    #[case(4_000, false)]
+    #[case(10_000, false)]
+    fn the_response_delay_ages_the_stated_age(#[case] delay_ms: u64, #[case] reported: bool) {
+        let base = Utc::now();
+        let mut prev =
+            make_prev_with_headers(&[("cache-control", "max-age=60"), ("age", "55")], base);
+        prev.timing.duration_ms = delay_ms;
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.client = crate::test_helpers::make_test_client();
+        tx.request.uri = "/resource".to_string();
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"a\"")]);
+        tx.timestamp = base + chrono::Duration::seconds(1);
+        tx.timing.duration_ms = 0;
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
+        let v = crate::test_helpers::run_rule(
+            &MaxAgeDirectiveValid,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["max_age_directive_valid"]),
+        );
+        assert_eq!(v.is_some(), reported, "delay_ms {delay_ms}: {v:?}");
     }
 
     /// Behind `Via` the sender may be a shared cache, for which `s-maxage`

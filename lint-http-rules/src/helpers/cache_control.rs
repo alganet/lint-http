@@ -428,16 +428,17 @@ pub fn lifetime_for_any_sender(
     })
 }
 
-/// Estimate the current age, in whole seconds, of a response observed at
-/// `observed_at` and being reasoned about at `now`.
+/// Estimate the current age, in whole seconds, of a response whose request
+/// left at `request_time`, which arrived at `response_time`, and which is being
+/// reasoned about at `now`.
 ///
-/// § 4.2.3's algorithm with the two initial-age terms the record carries:
-/// the larger of the `Age` the sender stated and the apparent age the
-/// response's own `Date` gives against the moment it was observed, plus the
-/// time the response has since spent in our own record. `response_delay`
-/// needs the request's departure time and is not recorded, so the age is at
-/// most a round trip short. The clamp of a negative elapsed to zero absorbs
-/// clock skew the way § 4.2.3 floors its own result.
+/// § 4.2.3's algorithm, every term of it: the larger of the apparent age the
+/// response's own `Date` gives against the moment it arrived and the `Age` the
+/// sender stated corrected by the response's own delay in transit, plus the
+/// time the response has since spent in our own record. The terms are summed
+/// in milliseconds and the result floored once, so fractions of a second the
+/// three terms each carry are not dropped three times. The clamp of a negative
+/// elapsed to zero absorbs clock skew the way § 4.2.3 floors its own result.
 ///
 /// **The apparent age is the term that catches a hop that forgot `Age`.** It
 /// was left out on the claim that it needs timing this linter does not
@@ -446,33 +447,51 @@ pub fn lifetime_for_any_sender(
 /// `Date` was two minutes old on arrival was read as new, so a revalidation
 /// the cache owed under § 4.2.3's own age was reported as early.
 ///
+/// **And `response_delay` is the term that ages a stated `Age`.** The value a
+/// sender writes was true when the response left it; the response is older
+/// by the time it took to arrive, which is how long the exchange ran from the
+/// request's departure. That was left out on the same claim, and an entry
+/// arriving with `Age: 595` under `max-age=600` over ten seconds read as five
+/// seconds fresh when it was five seconds stale.
+///
 /// A non-numeric or negative `Age` is dropped rather than propagated: the field
 /// is `delta-seconds`, so a value outside it states nothing about elapsed time.
 // cite(RFC 9111 § 5.1): "The "Age" response header field conveys the sender's estimate of the time since the response was generated or successfully validated at the origin server"
 // cite(RFC 9111 § 4.2.3): "corrected_initial_age = max(apparent_age, corrected_age_value)"
 // cite(RFC 9111 § 4.2.3): "apparent_age = max(0, response_time - date_value);"
+// cite(RFC 9111 § 4.2.3): "response_delay = response_time - request_time;"
+// cite(RFC 9111 § 4.2.3): "corrected_age_value = age_value + response_delay;"
 // cite(RFC 9111 § 4.2.3): "current_age = corrected_initial_age + resident_time;"
 pub fn estimated_age(
     headers: &HeaderMap,
-    observed_at: chrono::DateTime<chrono::Utc>,
+    request_time: chrono::DateTime<chrono::Utc>,
+    response_time: chrono::DateTime<chrono::Utc>,
     now: chrono::DateTime<chrono::Utc>,
 ) -> i64 {
-    let resident = now.signed_duration_since(observed_at).num_seconds().max(0);
-    stated_age(headers)
-        .max(apparent_age(headers, observed_at))
-        .saturating_add(resident)
+    let response_delay = elapsed_ms(request_time, response_time);
+    let corrected_age_value = stated_age(headers)
+        .saturating_mul(1000)
+        .saturating_add(response_delay);
+    let resident_time = elapsed_ms(response_time, now);
+    corrected_age_value
+        .max(apparent_age_ms(headers, response_time))
+        .saturating_add(resident_time)
+        / 1000
 }
 
-/// § 4.2.3's `apparent_age`: how long before the moment it was observed the
-/// response's own `Date` says it was generated, floored at zero. A `Date` that
-/// does not parse states no instant and gives zero.
+/// The milliseconds from `from` to `to`, floored at zero.
+fn elapsed_ms(from: chrono::DateTime<chrono::Utc>, to: chrono::DateTime<chrono::Utc>) -> i64 {
+    to.signed_duration_since(from).num_milliseconds().max(0)
+}
+
+/// § 4.2.3's `apparent_age`, in milliseconds: how long before the moment it
+/// arrived the response's own `Date` says it was generated, floored at zero. A
+/// `Date` that does not parse states no instant and gives zero.
 // cite(RFC 9111 § 4.2.3): "apparent_age = max(0, response_time - date_value);"
-fn apparent_age(headers: &HeaderMap, observed_at: chrono::DateTime<chrono::Utc>) -> i64 {
+fn apparent_age_ms(headers: &HeaderMap, response_time: chrono::DateTime<chrono::Utc>) -> i64 {
     crate::helpers::headers::get_header_str(headers, "date")
         .and_then(|s| crate::http_date::parse_http_date_to_datetime(s.trim()).ok())
-        .map(|date_value| observed_at.signed_duration_since(date_value).num_seconds())
-        .unwrap_or(0)
-        .max(0)
+        .map_or(0, |date_value| elapsed_ms(date_value, response_time))
 }
 
 /// The age, in whole seconds, the sender stated the response already had when
@@ -563,13 +582,10 @@ pub fn compute_freshness_lifetime(
 /// [`storage_allowed`](super::stored_response::storage_allowed) only when
 /// neither kind could have held it.
 ///
-/// The age is § 4.2.3's more conservative form, with the two terms this seam
-/// can measure: the `Age` the sender stated, and the apparent age the
-/// message's `Date` gives against the moment it was observed, which is what
-/// catches a hop that forgot to insert `Age`. `response_delay` needs the
-/// request's departure time and is not recorded, so the age read here is at
-/// most a round trip short — and a short age errs toward calling a response
-/// fresh, which is the silent direction.
+/// The age is [`estimated_age`] at the moment the response arrived: the `Age`
+/// the sender stated, aged by the exchange's own delay in transit, or the
+/// apparent age the message's `Date` gives against that moment, which is what
+/// catches a hop that forgot to insert `Age`.
 // cite(RFC 9111 § 4.2): "A "fresh" response is one whose age has not yet exceeded its freshness lifetime. Conversely, a "stale" response is one where it has."
 // cite(RFC 9111 § 4.2): "response_is_fresh = (freshness_lifetime > current_age)"
 // cite(RFC 9111 § 4.2.3): "apparent_age = max(0, response_time - date_value);"
@@ -577,11 +593,12 @@ pub fn compute_freshness_lifetime(
 // cite(RFC 9111 § 5.2.2.10): "The s-maxage response directive indicates that, for a shared cache, the maximum age specified by this directive overrides the maximum age specified by either the max-age directive or the Expires header field."
 pub fn fresh_when_observed(
     headers: &HeaderMap,
-    observed_at: chrono::DateTime<chrono::Utc>,
+    request_time: chrono::DateTime<chrono::Utc>,
+    response_time: chrono::DateTime<chrono::Utc>,
 ) -> bool {
-    let freshness_lifetime = compute_freshness_lifetime(headers, observed_at)
+    let freshness_lifetime = compute_freshness_lifetime(headers, response_time)
         .max(get_cache_control_s_maxage(headers).unwrap_or(0));
-    let current_age = estimated_age(headers, observed_at, observed_at);
+    let current_age = estimated_age(headers, request_time, response_time, response_time);
     freshness_lifetime > current_age
 }
 
@@ -1023,24 +1040,32 @@ mod tests {
     /// standing in for a private one that has run out, a lifetime a bare
     /// `no-cache` withdraws, no lifetime at all (which is never fresh, so the
     /// callers keep their own heuristic there), an age only the `Date`
-    /// reveals, and the larger of the two age terms winning.
+    /// reveals, the larger of the two age terms winning, and the exchange's
+    /// own delay in transit aging the stated `Age` (and, with no `Age`,
+    /// standing alone) but not the apparent age, which already ends at arrival.
     #[rstest::rstest]
-    #[case(&[("cache-control", "max-age=600"), ("age", "31")], None, true)]
-    #[case(&[("cache-control", "max-age=600"), ("age", "700")], None, false)]
-    #[case(&[("cache-control", "max-age=0, s-maxage=600"), ("age", "31")], None, true)]
-    #[case(&[("cache-control", "no-cache, max-age=600"), ("age", "31")], None, false)]
-    #[case(&[("age", "0")], None, false)]
-    #[case(&[], None, false)]
-    #[case(&[("cache-control", "max-age=600")], Some(31), true)]
-    #[case(&[("cache-control", "max-age=600")], Some(700), false)]
-    #[case(&[("cache-control", "max-age=600"), ("age", "700")], Some(31), false)]
-    #[case(&[("cache-control", "max-age=600"), ("age", "31")], Some(700), false)]
+    #[case(&[("cache-control", "max-age=600"), ("age", "31")], None, 0, true)]
+    #[case(&[("cache-control", "max-age=600"), ("age", "700")], None, 0, false)]
+    #[case(&[("cache-control", "max-age=0, s-maxage=600"), ("age", "31")], None, 0, true)]
+    #[case(&[("cache-control", "no-cache, max-age=600"), ("age", "31")], None, 0, false)]
+    #[case(&[("age", "0")], None, 0, false)]
+    #[case(&[], None, 0, false)]
+    #[case(&[("cache-control", "max-age=600")], Some(31), 0, true)]
+    #[case(&[("cache-control", "max-age=600")], Some(700), 0, false)]
+    #[case(&[("cache-control", "max-age=600"), ("age", "700")], Some(31), 0, false)]
+    #[case(&[("cache-control", "max-age=600"), ("age", "31")], Some(700), 0, false)]
+    #[case(&[("cache-control", "max-age=600"), ("age", "595")], None, 0, true)]
+    #[case(&[("cache-control", "max-age=600"), ("age", "595")], None, 10, false)]
+    #[case(&[("cache-control", "max-age=600")], None, 700, false)]
+    #[case(&[("cache-control", "max-age=600")], Some(31), 10, true)]
     fn a_response_is_fresh_when_its_lifetime_exceeds_its_age(
         #[case] pairs: &[(&str, &str)],
         #[case] date_seconds_ago: Option<i64>,
+        #[case] delay_seconds: i64,
         #[case] expected: bool,
     ) {
         let observed_at = chrono::Utc::now();
+        let departed = observed_at - chrono::Duration::seconds(delay_seconds);
         let mut hm = HeaderMap::new();
         for (name, value) in pairs {
             hm.append(
@@ -1058,7 +1083,7 @@ mod tests {
                     .unwrap(),
             );
         }
-        assert_eq!(fresh_when_observed(&hm, observed_at), expected);
+        assert_eq!(fresh_when_observed(&hm, departed, observed_at), expected);
     }
 
     /// The other lifetime § 4.2.1 names: `Expires` against `Date`, with the
@@ -1075,11 +1100,11 @@ mod tests {
             "expires",
             fmt(date + chrono::Duration::seconds(600)).parse().unwrap(),
         );
-        assert!(fresh_when_observed(&hm, observed_at));
+        assert!(fresh_when_observed(&hm, observed_at, observed_at));
         hm.insert(
             "expires",
             fmt(date + chrono::Duration::seconds(30)).parse().unwrap(),
         );
-        assert!(!fresh_when_observed(&hm, observed_at));
+        assert!(!fresh_when_observed(&hm, observed_at, observed_at));
     }
 }
