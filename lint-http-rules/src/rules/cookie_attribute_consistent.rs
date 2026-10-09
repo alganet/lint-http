@@ -706,7 +706,7 @@ impl RuleMeta for CookieAttributeConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Validate `Set-Cookie` attributes for syntactic correctness and common security consistency rules. This rule parses `Set-Cookie` header values and flags:\n\n- Invalid cookie-name tokens.\n- Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).\n- `Path` values that don't start with `/`.\n- `Domain` values that are empty or contain spaces.\n- `SameSite` values other than `Strict`, `Lax`, or `None`.\n- `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).\n- A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.\n- A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust.\n- A `Domain` the request host does not domain-match. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.\n- `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).\n- One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).\n- One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.\n\nIt also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both."
+        "Validate `Set-Cookie` attributes for syntactic correctness and common security consistency rules. This rule parses `Set-Cookie` header values and flags:\n\n- Invalid cookie-name tokens.\n- Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).\n- `Path` values that don't start with `/`.\n- `Domain` values that are empty or contain spaces.\n- `SameSite` values other than `Strict`, `Lax`, or `None`.\n- `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).\n- A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.\n- A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust.\n- A `Domain` the request host does not domain-match; a host that is an IP address matches only itself. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.\n- `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).\n- One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).\n- One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.\n\nIt also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -785,6 +785,11 @@ impl RuleMeta for CookieAttributeConsistent {
                 compliance: Compliance::NonCompliant,
                 label: Some("— a Domain that does not include the host that set it"),
                 snippet: "> GET https://foo.site.example/ HTTP/1.1\n> Host: foo.site.example\n\n< HTTP/1.1 200 OK\n< Set-Cookie: sid=1; Domain=bar.site.example; Path=/",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— from an IP address, a Domain naming its tail: an address domain-matches only itself"),
+                snippet: "> GET http://192.0.2.10/ HTTP/1.1\n> Host: 192.0.2.10\n\n< HTTP/1.1 200 OK\n< Set-Cookie: sid=1; Domain=0.2.10; Path=/",
             },
             Example {
                 compliance: Compliance::Compliant,
@@ -1100,6 +1105,10 @@ mod tests {
     #[case("https://foo.site.example/", "baz.foo.site.example", true)]
     #[case("https://foo.site.example/", "o.site.example", true)]
     #[case("https://foo.site.example/", "other.example", true)]
+    // A host that is an IP address domain-matches only itself.
+    #[case("http://10.1.2.3/", "1.2.3", true)]
+    #[case("http://10.1.2.3/", "10.1.2.3", false)]
+    #[case("http://1.2.3.example/", "2.3.example", false)]
     fn a_domain_includes_the_host_that_set_it(
         #[case] target: &str,
         #[case] domain: &str,

@@ -18,7 +18,7 @@ Validate `Set-Cookie` attributes for syntactic correctness and common security c
 - `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).
 - A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.
 - A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust.
-- A `Domain` the request host does not domain-match. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.
+- A `Domain` the request host does not domain-match; a host that is an IP address matches only itself. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.
 - `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).
 - One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).
 - One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.
@@ -139,6 +139,16 @@ Set-Cookie: __Host-SID=12345; Secure; Path=/
 
 < HTTP/1.1 200 OK
 < Set-Cookie: sid=1; Domain=bar.site.example; Path=/
+```
+
+### ❌ Bad — from an IP address, a Domain naming its tail: an address domain-matches only itself
+
+```http
+> GET http://192.0.2.10/ HTTP/1.1
+> Host: 192.0.2.10
+
+< HTTP/1.1 200 OK
+< Set-Cookie: sid=1; Domain=0.2.10; Path=/
 ```
 
 ### ✅ Good — over http to the user agent's own machine, which it counts secure
