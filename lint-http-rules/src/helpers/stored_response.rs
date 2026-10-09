@@ -382,6 +382,32 @@ pub fn is_entry_for(
         && selecting_fields_match(&past.request.headers, &resp.headers, &presented.headers)
 }
 
+/// [`is_entry_for`], asked of a cache that implements `must-understand`.
+///
+/// The two differ on one response: a `no-store` beside `must-understand`,
+/// which § 5.2.2.3 has such a cache ignore and every other cache obey. So after
+/// a stored `"v1"` and a `must-understand, no-store` `"v2"`, a client holds
+/// `"v1"` or `"v2"` depending on a capability no message states, and a finding
+/// about which validator it should have sent is true only where it holds under
+/// both questions. A caller asks this beside [`is_entry_for`] and reports only
+/// what both readings report.
+// cite(RFC 9111 § 5.2.2.3): "When a cache that implements the must-understand directive receives a response that includes it, the cache SHOULD ignore the no-store directive if it understands and implements the status code's caching requirements."
+pub fn is_entry_for_some_cache(
+    past: &crate::http_transaction::HttpTransaction,
+    presented: &crate::http_transaction::RequestInfo,
+) -> bool {
+    let Some(resp) = past.response.as_ref() else {
+        return false;
+    };
+    let kept = resp.status == 304
+        || (!no_store_forbids_every_cache(&past.request.headers, &resp.headers)
+            && resp.status >= 200
+            && !super::status::forbids_storage(resp.status)
+            && licenses_storage(resp.status, &resp.headers));
+    kept && method_allows(&past.request.method, &presented.method)
+        && selecting_fields_match(&past.request.headers, &resp.headers, &presented.headers)
+}
+
 /// Whether the presented request asks for any stored response to be validated
 /// before it is used — the client's own `no-cache`.
 ///
@@ -645,6 +671,36 @@ mod tests {
                 "{id}"
             );
         }
+    }
+
+    /// The two entry questions part on one response only: a `no-store` beside
+    /// `must-understand`, which a cache implementing that directive keeps. A
+    /// request's `no-store` and a bare one still leave nothing for either, and
+    /// the method and the variant are asked the same way.
+    #[rstest::rstest]
+    #[case("GET", &[], &[("cache-control", "max-age=600, must-understand, no-store")], false, true)]
+    #[case("GET", &[], &[("cache-control", "max-age=600, no-store")], false, false)]
+    #[case("GET", &[("cache-control", "no-store")], &[("cache-control", "max-age=600, must-understand, no-store")], false, false)]
+    #[case("GET", &[], &[("cache-control", "max-age=600")], true, true)]
+    #[case("OPTIONS", &[], &[("cache-control", "max-age=600, must-understand, no-store")], false, false)]
+    fn a_must_understand_no_store_is_an_entry_for_some_cache(
+        #[case] method: &str,
+        #[case] rq: &[(&str, &str)],
+        #[case] rs: &[(&str, &str)],
+        #[case] every: bool,
+        #[case] some: bool,
+    ) {
+        let mut past = crate::test_helpers::make_test_transaction_with_response(200, rs);
+        past.request.method = method.to_string();
+        past.request.headers = crate::test_helpers::make_headers_from_pairs(rq);
+        let mut presented = crate::test_helpers::make_test_transaction().request;
+        presented.method = "GET".to_string();
+        assert_eq!(is_entry_for(&past, &presented), every, "{rq:?} {rs:?}");
+        assert_eq!(
+            is_entry_for_some_cache(&past, &presented),
+            some,
+            "{rq:?} {rs:?}"
+        );
     }
 
     /// The three questions and the one exception, each turned off alone.

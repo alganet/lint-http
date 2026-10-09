@@ -8477,7 +8477,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 240
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 367
+      line: 369
     - file: lint-http-rules/src/violations/accept_ranges.rs
       line: 154
   - label: accept_ranges_on_partial_content (3)
@@ -8495,7 +8495,7 @@ sources:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
       line: 130
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 244
+      line: 249
   - label: accept_ranges_on_partial_content (5)
     section: § 14.3
     snippet: Conversely, a client MUST NOT assume that receiving an Accept-Ranges field means that future range requests will return partial responses.
@@ -8699,13 +8699,13 @@ sources:
     snippet: The "If-None-Match" header field makes the request method conditional on a recipient cache or origin server either not having any current representation of the target resource, when the field value is "*"
     cited_by:
     - file: lint-http-rules/src/rules/cache_validation_chain.rs
-      line: 128
+      line: 133
   - label: cache_validation_chain (2)
     section: § 9.3.4
     snippet: The new validator(s) received in the response can be used for future conditional requests in order to prevent accidental overwrites (Section 13.1).
     cited_by:
     - file: lint-http-rules/src/rules/cache_validation_chain.rs
-      line: 166
+      line: 171
   - label: cached_validators_reused
     section: § 13.1.1
     snippet: In general, it can be used with any method that involves the selection or modification of a representation to abort the request if the selected representation's current entity tag is not a member within the If-Match field value.
@@ -8913,7 +8913,7 @@ sources:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 632
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 314
+      line: 316
   - label: If-Range grammar
     section: § 13.1.5
     snippet: If-Range = entity-tag / HTTP-date
@@ -11735,7 +11735,7 @@ sources:
     - file: lint-http-rules/src/rules/post_creates_resource.rs
       line: 113
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 239
+      line: 244
     - file: lint-http-rules/src/rules/request_method_token_valid.rs
       line: 308
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
@@ -11881,7 +11881,7 @@ sources:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 80
     - file: lint-http-rules/src/helpers/stored_response.rs
-      line: 491
+      line: 517
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 236
   - label: lint-http-rules/src/helpers/stored_response.rs (2)
@@ -11889,7 +11889,7 @@ sources:
     snippet: Of the request methods defined by this specification, the GET, HEAD, OPTIONS, and TRACE methods are defined to be safe.
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
-      line: 458
+      line: 484
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
       line: 66
   - label: lint-http-rules/src/helpers/stored_response.rs (3)
@@ -12783,7 +12783,7 @@ sources:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
       line: 245
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 238
+      line: 243
   - label: range_header_syntax (10)
     section: § 14.2
     snippet: An origin server MUST ignore a Range header field that contains a range unit it does not understand.  A proxy MAY discard a Range header field that contains a range unit it does not understand.
@@ -12803,7 +12803,7 @@ sources:
     snippet: A conditional request is an HTTP request with one or more request header fields that indicate a precondition to be tested before applying the request method to the target resource.
     cited_by:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 398
+      line: 400
     - file: lint-http-rules/src/rules/status_304_required_fields.rs
       line: 53
   - label: range_request_and_caching (2)
@@ -12811,13 +12811,13 @@ sources:
     snippet: Note that the If-Range comparison is by exact match, including when the validator is an HTTP-date, and so it differs from the "earlier than or equal to" comparison used when evaluating an If-Unmodified-Since conditional.
     cited_by:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 452
+      line: 454
   - label: range_request_and_caching (3)
     section: § 13.1.5
     snippet: Range header field containing an HTTP-date unless the client has no entity tag for the corresponding representation and the date is a strong validator in the sense defined by Section 8.8.2.2.
     cited_by:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 330
+      line: 332
   - label: range_request_and_caching (4)
     section: § 14.4
     snippet: The "Content-Range" header field is sent in a single part 206 (Partial Content) response to indicate the partial range of the selected representation enclosed as the message content, sent in each part of a multipart 206 response to indicate the range enclosed within each body part (Section 14.6), and sent in 416 (Range Not Satisfiable) responses to provide information about the selected representation.
@@ -12845,19 +12845,19 @@ sources:
     snippet: A client that has received multiple partial responses to GET requests on a target resource MAY combine those responses into a larger continuous range if they share the same strong validator.
     cited_by:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 366
+      line: 368
   - label: range_request_and_caching (8)
     section: § 15.3.7.3
     snippet: These ranges can only be safely combined if they all have in common the same strong validator (Section 8.8.1).
     cited_by:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 343
+      line: 345
   - label: range_request_and_caching (9)
     section: § 8.8.3
     snippet: entity-tag = [ weak ] opaque-tag
     cited_by:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 313
+      line: 315
   - label: redirect_chain_valid
     section: § 10.2.2
     snippet: If the Location value provided in a 3xx (Redirection) response does not have a fragment component, a user agent MUST process the redirection as if the value inherits the fragment component of the URI reference used to generate the target URI (i.e., the redirection inherits the original reference's fragment, if any).
@@ -14138,7 +14138,7 @@ sources:
     snippet: request header fields nominated by the stored response (if any) match those presented (see Section 4.1)
     cited_by:
     - file: lint-http-rules/src/rules/cache_validation_chain.rs
-      line: 156
+      line: 161
     - file: lint-http-rules/src/rules/cached_validators_reused.rs
       line: 176
     - file: lint-http-rules/src/rules/immutable_cache_never_stale.rs
@@ -14154,19 +14154,19 @@ sources:
     snippet: It then updates that request with one or more precondition header fields. These contain validator metadata sourced from a stored response(s) that has the same URI.
     cited_by:
     - file: lint-http-rules/src/rules/cache_validation_chain.rs
-      line: 187
+      line: 192
     - file: lint-http-rules/src/rules/cache_validation_chain.rs
-      line: 223
+      line: 228
   - label: cache_validation_chain (3)
     section: § 4.3.1
     snippet: MUST send the relevant entity tags (using If-Match, If-None-Match, or If-Range) if the entity tags were provided in the stored response(s) being validated.
     cited_by:
     - file: lint-http-rules/src/rules/cache_validation_chain.rs
-      line: 178
+      line: 183
     - file: lint-http-rules/src/rules/cached_validators_reused.rs
       line: 210
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 383
+      line: 385
     - file: lint-http-rules/src/violations/conditional.rs
       line: 170
   - label: cache_validation_chain (4)
@@ -14174,9 +14174,9 @@ sources:
     snippet: SHOULD send the Last-Modified value (using If-Modified-Since) if the request is not for a subrange, a single stored response is being validated, and that response contains a Last-Modified value.
     cited_by:
     - file: lint-http-rules/src/rules/cache_validation_chain.rs
-      line: 179
+      line: 184
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 277
+      line: 279
     - file: lint-http-rules/src/violations/conditional.rs
       line: 28
   - label: cached_validators_reused
@@ -14483,6 +14483,10 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 344
+    - file: lint-http-rules/src/helpers/stored_response.rs
+      line: 394
+    - file: lint-http-rules/src/rules/cache_validation_chain.rs
+      line: 244
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
       line: 260
     - file: lint-http-rules/src/rules/immutable_requires_freshness.rs
@@ -14491,6 +14495,8 @@ sources:
       line: 159
     - file: lint-http-rules/src/rules/oauth2_token_no_store.rs
       line: 39
+    - file: lint-http-rules/src/rules/range_request_and_caching.rs
+      line: 468
   - label: lint-http-rules/src/helpers/cache_control.rs (21)
     section: § 5.2.2.4
     snippet: The no-cache response directive, in its unqualified form (without an argument), indicates that the response MUST NOT be used to satisfy any other request without forwarding it for validation and receiving a successful response
@@ -14668,19 +14674,19 @@ sources:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 372
     - file: lint-http-rules/src/rules/cache_validation_chain.rs
-      line: 157
+      line: 162
   - label: lint-http-rules/src/helpers/stored_response.rs (18)
     section: § 4.4
     snippet: A "non-error response" is one with a 2xx (Successful) or 3xx (Redirection) status code.
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
-      line: 457
+      line: 483
   - label: lint-http-rules/src/helpers/stored_response.rs (19)
     section: § 4.4
     snippet: A cache MUST invalidate the target URI (Section 7.1 of [HTTP]) when it receives a non-error status code in response to an unsafe request method (including methods whose safety is unknown).
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
-      line: 456
+      line: 482
   - label: lint-http-rules/src/helpers/stored_response.rs (20)
     section: § 4.4
     snippet: in need of a mandatory validation before they can be sent in response to a subsequent request
@@ -14692,7 +14698,7 @@ sources:
     snippet: The max-age request directive indicates that the client prefers a response whose age is less than or equal to the specified number of seconds.
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
-      line: 427
+      line: 453
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 471
   - label: lint-http-rules/src/helpers/stored_response.rs (22)
@@ -14700,13 +14706,13 @@ sources:
     snippet: The min-fresh request directive indicates that the client prefers a response whose freshness lifetime is no less than its current age plus the specified time in seconds.
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
-      line: 428
+      line: 454
   - label: lint-http-rules/src/helpers/stored_response.rs (23)
     section: § 5.2.1.4
     snippet: The no-cache request directive indicates that the client prefers a stored response not be used to satisfy the request without successful validation on the origin server.
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
-      line: 401
+      line: 427
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 529
   - label: lint-http-rules/src/helpers/stored_response.rs (24)
@@ -14736,7 +14742,7 @@ sources:
     snippet: The "Pragma" request header field was defined for HTTP/1.0 caches, so that clients could specify a "no-cache" request
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
-      line: 402
+      line: 428
     - file: lint-http-rules/src/rules/cache_control_and_pragma_consistent.rs
       line: 106
     - file: lint-http-rules/src/rules/cache_control_and_pragma_consistent.rs
@@ -14794,35 +14800,35 @@ sources:
     snippet: A cache MAY complete a stored incomplete response by making a subsequent range request (Section 14.2 of [HTTP]) and combining the successful response with the stored response, as defined in Section 3.4.
     cited_by:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 365
+      line: 367
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 399
+      line: 401
   - label: range_request_and_caching (2)
     section: § 3.4
     snippet: A cache MAY combine these ranges into a single stored response, and reuse that response to satisfy later requests, if they all share the same strong validator
     cited_by:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 344
+      line: 346
   - label: range_request_and_caching (3)
     section: § 4.3.1
     snippet: It then updates that request with one or more precondition header fields.  These contain validator metadata sourced from a stored response(s) that has the same URI.
     cited_by:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 255
+      line: 260
   - label: range_request_and_caching (4)
     section: § 4.3.1
     snippet: MAY send the Last-Modified value (using If-Unmodified-Since or If-Range) if the request is for a subrange, a single stored response is being validated, and that response contains only a Last-Modified value (not an entity tag).
     cited_by:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 278
+      line: 280
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 409
+      line: 411
   - label: range_request_and_caching (5)
     section: § 4.3.1
     snippet: Typically, this will include only the stored response(s) that has the same cache key, although a cache is allowed to validate a response that it cannot choose with the request header fields it is sending
     cited_by:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 256
+      line: 261
     - file: lint-http-rules/src/rules/vary_and_cache_consistent.rs
       line: 122
   - label: range_request_and_caching (6)
@@ -14830,7 +14836,7 @@ sources:
     snippet: 'When generating a conditional request for validation, a cache:'
     cited_by:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 397
+      line: 399
   - label: singleton_fields_not_repeated
     section: § 5.1
     snippet: The "Age" response header field conveys the sender's estimate of the time since the response was generated or successfully validated at the origin server.

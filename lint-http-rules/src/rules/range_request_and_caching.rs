@@ -106,7 +106,7 @@ impl RuleMeta for RangeRequestAndCaching {
     }
 
     fn description(&self) -> &'static str {
-        "A client that has been given a 206 (Partial Content) response holds a fragment of a representation, and the fragments can only be combined if they share the same strong validator.  When the stored response provided an entity tag, a cache validating it has to send that tag back — RFC 9111 §4.3.1 makes it a MUST, and names three fields that satisfy it: `If-Match`, `If-None-Match` or `If-Range`.\n\nThis rule tracks earlier transactions for the same client and resource.  After a 206, it reports a later `Range` request **in that same range unit** that validates the stored copy by date — with `If-Unmodified-Since` or `If-Modified-Since` — and carries none of those three fields, and an `If-Range` holding a tag other than the one most recently provided for the resource.\n\n**A range request with no precondition is not reported.** §4.3.1's MUST is what a cache does \"When generating a conditional request for validation\", and RFC 9110 §13 makes a request conditional by the precondition fields it carries. A request with none is a media player seeking, a download manager resuming, or a cache completing a stored partial copy, which RFC 9111 §3.3 lets it do with a plain range request; §3.4 combines the parts only when the 206 answering it states the same strong validator. The rule used to report every such request, at `error`.
+        "A client that has been given a 206 (Partial Content) response holds a fragment of a representation, and the fragments can only be combined if they share the same strong validator.  When the stored response provided an entity tag, a cache validating it has to send that tag back — RFC 9111 §4.3.1 makes it a MUST, and names three fields that satisfy it: `If-Match`, `If-None-Match` or `If-Range`.\n\nThis rule tracks earlier transactions for the same client and resource.  After a 206, it reports a later `Range` request **in that same range unit** that validates the stored copy by date — with `If-Unmodified-Since` or `If-Modified-Since` — and carries none of those three fields, and an `If-Range` holding a tag other than the one most recently provided for the resource. A response answered with `no-store` beside `must-understand` is kept only by a cache that implements that directive (RFC 9111 §5.2.2.3), so after one the client may hold either copy, and a request that is right for either is not reported.\n\n**A range request with no precondition is not reported.** §4.3.1's MUST is what a cache does \"When generating a conditional request for validation\", and RFC 9110 §13 makes a request conditional by the precondition fields it carries. A request with none is a media player seeking, a download manager resuming, or a cache completing a stored partial copy, which RFC 9111 §3.3 lets it do with a plain range request; §3.4 combines the parts only when the 206 answering it states the same strong validator. The rule used to report every such request, at `error`.
 
 **The date is asked about on different terms, because §13.1.5 states different ones.**  That sentence forbids an `If-Range` holding an `HTTP-date` to a client that has an entity tag \"for the corresponding representation\", and says nothing about how the client came by one — so a plain 200 carrying an `ETag` is enough, no partial copy is needed, and a second precondition beside it does not excuse the field.  Only the two §4.3.1 findings above are conditioned on the 206 and on its range unit.  The validator compared against is the one from the most recent response carrying any, since a later 200 or 304 replaces what the client stores.\n\nWhere the stored response carried only a `Last-Modified` date the rule is silent: §4.3.1 asks for that date with a SHOULD that excludes subrange requests and a MAY that covers them, and neither makes its absence a defect.  Weak entity tags are skipped, because `If-Range` may not carry one and ranges sharing only a weak validator cannot be combined at all.\n\n**What it assumes.** §4.3.1 is addressed to caches, and no field on the wire says whether a client is one; a client that validates a fragment by date while holding its tag is read as the cache the sentence binds. Two negotiated variants of one resource share the history the query hands over, which is keyed on the URI, so the rule narrows it to the cache key §4.3.1 names: the tag and the partial copy are taken only from responses whose `Vary` fields this request presents, whose method allows them to answer it, and which a cache was allowed to keep (a `304` counts, since it renews the entry it validated). A gzip range request is compared against the gzip variant's tag, and §13.1.5's \"entity tag for the corresponding representation\" is that variant's.  A stored 206 whose unit the header section does not name is passed over rather than guessed at: a multipart 206 carries its `Content-Range` in each body part instead of the header section (§15.3.7.2), so unless the request it answered is in the same history there is nothing to compare a later unit against.  Turn the rule off for traffic that is not caching.\n\n**An `If-Range` tag is compared with the stored one only while no write sits between them.** After a `2xx` or `3xx` answer to an unsafe method sent by the same client to the same URI, the server may hold a new tag, and the write's answer may have handed it back (RFC 9110 §9.3.4); an `If-Range` naming it is not reported. A range request validating by date is still reported after a write: a partial copy the write marked for validation (RFC 9111 §4.4) still holds its tag."
     }
@@ -222,8 +222,13 @@ impl Rule for RangeRequestAndCaching {
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
         // Single-finding body behind an Option: `?` ends it early, and the
-        // one finding (or none) becomes the vector.
-        let finding = || -> Option<Violation> {
+        // one finding (or none) becomes the vector. It is asked of the entries
+        // one kind of cache could hold, named by `is_entry`.
+        type EntryTest = fn(
+            &crate::http_transaction::HttpTransaction,
+            &crate::http_transaction::RequestInfo,
+        ) -> bool;
+        let finding = |is_entry: EntryTest| -> Option<Violation> {
             let req = &tx.request;
 
             // `Range` asks something of a GET and of nothing else. On any other
@@ -255,10 +260,7 @@ impl Rule for RangeRequestAndCaching {
             // cite(RFC 9111 § 4.3.1): "It then updates that request with one or more precondition header fields.  These contain validator metadata sourced from a stored response(s) that has the same URI."
             // cite(RFC 9111 § 4.3.1): "Typically, this will include only the stored response(s) that has the same cache key, although a cache is allowed to validate a response that it cannot choose with the request header fields it is sending"
             let mut newest_validators: Option<(Option<String>, Option<String>)> = None;
-            for past in history
-                .iter()
-                .filter(|past| crate::helpers::stored_response::is_entry_for(past, req))
-            {
+            for past in history.iter().filter(|past| is_entry(past, req)) {
                 if let Some(resp) = &past.response {
                     let (etag, last_modified) =
                         crate::helpers::validator::extract_validators_from_response(&resp.headers);
@@ -367,7 +369,7 @@ impl Rule for RangeRequestAndCaching {
             // cite(RFC 9110 § 14.2): "An origin server MUST ignore a Range header field that contains a range unit it does not understand."
             let holds_a_partial_copy = history.iter().any(|past| {
                 past.response.as_ref().is_some_and(|r| r.status == 206)
-                    && crate::helpers::stored_response::is_entry_for(past, req)
+                    && is_entry(past, req)
                     && partial_copy_unit(past).is_some_and(|unit| unit == requested_unit)
             });
             if !holds_a_partial_copy {
@@ -437,7 +439,7 @@ impl Rule for RangeRequestAndCaching {
             let tag_since_last_write =
                 crate::helpers::stored_response::responses_since_invalidation(history).any(
                     |(past, resp)| {
-                        crate::helpers::stored_response::is_entry_for(past, req)
+                        is_entry(past, req)
                             && crate::helpers::validator::extract_validators_from_response(
                                 &resp.headers,
                             )
@@ -458,7 +460,17 @@ impl Rule for RangeRequestAndCaching {
 
             None
         };
-        Vec::from_iter(finding())
+        // **A finding has to hold for whichever entry the client kept.** A
+        // `no-store` beside `must-understand` binds only the caches that do not
+        // implement that directive, so after it a client may hold the entry
+        // before it or the one it answered, and which depends on a capability
+        // no message states. The two questions agree on every other response.
+        // cite(RFC 9111 § 5.2.2.3): "When a cache that implements the must-understand directive receives a response that includes it, the cache SHOULD ignore the no-store directive if it understands and implements the status code's caching requirements."
+        Vec::from_iter(
+            finding(crate::helpers::stored_response::is_entry_for).filter(|_| {
+                finding(crate::helpers::stored_response::is_entry_for_some_cache).is_some()
+            }),
+        )
     }
 }
 
@@ -1006,6 +1018,33 @@ mod tests {
             &[("range", "bytes=0-0"), ("if-range", "\"c\"")],
         );
         assert!(judge(&tx, &history).is_none());
+    }
+
+    /// A `no-store` beside `must-understand` binds only the caches that do not
+    /// implement that directive, so after it a client may hold the partial copy
+    /// it answered or the one before, and either tag resumes a copy it may
+    /// hold. A tag neither carried, or one only a `no-store` with nothing
+    /// beside it handed over, is still reported.
+    #[rstest::rstest]
+    #[case("max-age=600, must-understand, no-store", "\"b\"", false)]
+    #[case("max-age=600, must-understand, no-store", "\"a\"", false)]
+    #[case("max-age=600, must-understand, no-store", "\"z\"", true)]
+    #[case("max-age=600, no-store", "\"b\"", true)]
+    fn either_entry_a_must_understand_no_store_leaves_is_one_the_client_may_hold(
+        #[case] cache_control: &str,
+        #[case] if_range: &str,
+        #[case] reported: bool,
+    ) {
+        let second = [("etag", "\"b\""), ("cache-control", cache_control)];
+        let (tx, history) = sequence(
+            &[(206, &[("etag", "\"a\"")]), (206, &second)],
+            &[("range", "bytes=0-0"), ("if-range", if_range)],
+        );
+        assert_eq!(
+            judge(&tx, &history).is_some(),
+            reported,
+            "{cache_control} then If-Range: {if_range}"
+        );
     }
 
     #[test]
