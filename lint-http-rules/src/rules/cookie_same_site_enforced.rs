@@ -156,8 +156,8 @@ impl Rule for CookieSameSiteEnforced {
                 safe_method && fetch_mode == Some("navigate")
             };
 
-            // build live cookie store for origin at transaction time
-            let live_cookies = crate::helpers::cookie::build_cookie_store(history, tx.timestamp);
+            // The store as it stood when this request left.
+            let live_cookies = crate::helpers::cookie::build_cookie_store(history, tx.departed());
 
             // parse sent cookies into pairs
             let sent_pairs = crate::helpers::cookie::pairs_sent(&tx.request.headers);
@@ -314,7 +314,7 @@ mod tests {
     #[test]
     fn every_cookie_the_request_sent_is_answered_for() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now();
+        let ts = Utc::now() - chrono::Duration::seconds(1);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
             make_resp_tx(
                 "https://example.com/",
@@ -381,7 +381,7 @@ mod tests {
     #[test]
     fn fetch_site_none_skips() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now();
+        let ts = Utc::now() - chrono::Duration::seconds(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "https://example.com/",
@@ -406,7 +406,7 @@ mod tests {
     #[test]
     fn fetch_site_invalid_skips() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now();
+        let ts = Utc::now() - chrono::Duration::seconds(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "https://example.com/",
@@ -431,7 +431,7 @@ mod tests {
     #[test]
     fn unrelated_cookie_does_not_report() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now();
+        let ts = Utc::now() - chrono::Duration::seconds(1);
         // history sets cookie b; request sends cookie a
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
@@ -457,7 +457,7 @@ mod tests {
     #[test]
     fn secure_cookie_over_http_ignored_for_samesite() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now();
+        let ts = Utc::now() - chrono::Duration::seconds(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "http://example.com/",
@@ -484,7 +484,7 @@ mod tests {
     fn strict_cookie_cross_site_reports() {
         let rule = CookieSameSiteEnforced;
         // history sets a Strict cookie
-        let ts = Utc::now();
+        let ts = Utc::now() - chrono::Duration::seconds(1);
         let htx = make_resp_tx(
             "https://example.com/",
             Some("a=1; SameSite=Strict"),
@@ -513,7 +513,7 @@ mod tests {
     #[test]
     fn lax_cookie_cross_site_non_nav_reports() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now();
+        let ts = Utc::now() - chrono::Duration::seconds(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "https://example.com/",
@@ -542,7 +542,7 @@ mod tests {
     #[test]
     fn lax_cookie_cross_site_nav_get_allowed() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now();
+        let ts = Utc::now() - chrono::Duration::seconds(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "https://example.com/",
@@ -571,7 +571,7 @@ mod tests {
     #[test]
     fn lax_cookie_cross_site_nav_head_allowed() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now();
+        let ts = Utc::now() - chrono::Duration::seconds(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "https://example.com/",
@@ -600,7 +600,7 @@ mod tests {
     #[test]
     fn none_cookie_cross_site_allowed() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now();
+        let ts = Utc::now() - chrono::Duration::seconds(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "https://example.com/",
@@ -625,7 +625,7 @@ mod tests {
     #[test]
     fn unspecified_treated_as_lax() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now();
+        let ts = Utc::now() - chrono::Duration::seconds(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "https://example.com/",
@@ -702,7 +702,7 @@ mod tests {
         #[case] attributes: &str,
         #[case] expected: Option<&str>,
     ) {
-        let ts = Utc::now();
+        let ts = Utc::now() - chrono::Duration::seconds(1);
         let mut history = Vec::new();
         let mut last = make_resp_tx(
             "https://example.com/",
@@ -763,7 +763,7 @@ mod tests {
     #[test]
     fn same_site_context_allows_strict() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now();
+        let ts = Utc::now() - chrono::Duration::seconds(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "https://example.com/",
@@ -788,7 +788,7 @@ mod tests {
     #[test]
     fn mismatched_cookie_value_does_not_report() {
         let rule = CookieSameSiteEnforced;
-        let ts = Utc::now();
+        let ts = Utc::now() - chrono::Duration::seconds(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
                 "https://example.com/",
@@ -832,7 +832,7 @@ mod tests {
     /// enforce on the ordinary HTTP/1.1 request.
     #[test]
     fn an_origin_form_target_is_judged_against_the_host_field() {
-        let ts = Utc::now();
+        let ts = Utc::now() - chrono::Duration::seconds(1);
         let prev = make_resp_tx(
             "https://example.com/",
             Some("sid=abc; SameSite=Strict; Path=/"),
@@ -859,7 +859,7 @@ mod tests {
     /// this rule is most for.
     #[test]
     fn a_secure_cookie_is_still_the_candidate_when_the_target_states_no_scheme() {
-        let ts = Utc::now();
+        let ts = Utc::now() - chrono::Duration::seconds(1);
         let prev = make_resp_tx(
             "https://example.com/",
             Some("sid=abc; Secure; SameSite=Strict; Path=/"),
@@ -883,7 +883,7 @@ mod tests {
     /// declines rather than choosing none.
     #[test]
     fn an_origin_form_target_with_no_host_field_is_not_judged() {
-        let ts = Utc::now();
+        let ts = Utc::now() - chrono::Duration::seconds(1);
         let prev = make_resp_tx(
             "https://example.com/",
             Some("sid=abc; SameSite=Strict; Path=/"),

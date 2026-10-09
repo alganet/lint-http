@@ -210,21 +210,14 @@ impl Rule for AuthenticationFailureLoop {
     }
 }
 
-/// Whether `later`'s request left after `earlier`'s response had arrived.
-///
-/// A record's timestamp is set when its exchange is assembled, once the
-/// response is in, and its duration runs from the request's departure. So the
-/// request left `duration_ms` before its timestamp, and an answer it could
-/// have read is one whose record is no newer than that.
+/// Whether `later`'s request left after `earlier`'s response had arrived: an
+/// answer it could have read is one whose record is no newer than its
+/// departure.
 fn sent_after_the_answer_to(
     later: &crate::http_transaction::HttpTransaction,
     earlier: &crate::http_transaction::HttpTransaction,
 ) -> bool {
-    let duration = i64::try_from(later.timing.duration_ms).unwrap_or(i64::MAX);
-    later
-        .timestamp
-        .checked_sub_signed(chrono::Duration::milliseconds(duration))
-        .is_some_and(|departed| departed >= earlier.timestamp)
+    later.departed() >= earlier.timestamp
 }
 
 /// Whether this request states an authentication attempt.
