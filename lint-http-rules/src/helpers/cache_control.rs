@@ -534,12 +534,19 @@ pub fn compute_freshness_lifetime(
     if forbids_storage_or_reuse(headers) {
         return 0;
     }
+    stated_lifetime(headers, resp_timestamp)
+}
 
+/// The lifetime `max-age` or `Expires` states, asked without the policy above
+/// it: whether a `no-store` or a `no-cache` beside them withdraws it is the
+/// caller's question, and [`fresh_when_observed`] answers it differently from
+/// [`compute_freshness_lifetime`].
+fn stated_lifetime(headers: &HeaderMap, resp_timestamp: chrono::DateTime<chrono::Utc>) -> i64 {
     // The order is the sentence's order, and it is "use the first match". s-maxage is
     // the arm above these two and is deliberately absent: it applies only to a shared
     // cache, and this helper is not told whether it is one.
     // cite(RFC 9111 § 4.2.1): "If the max-age response directive (Section 5.2.2.1) is present, use its value, or If the Expires response header field (Section 5.3) is present, use its value minus the value of the Date response header field (using the time the message was received if it is not present, as per Section 6.6.1 of [HTTP]), or"
-    if let Some(max_age) = get_cache_control_max_age(headers) {
+    if let Some(max_age) = delta_seconds(headers, "max-age") {
         return max_age;
     }
     if let Some(hv) = headers.get("expires") {
@@ -582,6 +589,16 @@ pub fn compute_freshness_lifetime(
 /// [`storage_allowed`](super::stored_response::storage_allowed) only when
 /// neither kind could have held it.
 ///
+/// **Two more grants reach a cache, and each is read the same way.** A `no-store`
+/// beside `must-understand` binds no cache that implements that directive
+/// ([`no_store_binds_every_cache`]), so the lifetime written beside it is one
+/// such a cache may serve under. And RFC 9213's `CDN-Cache-Control` gives the
+/// CDN caches on the path a lifetime of their own, which they use in place of
+/// `Cache-Control` and `Expires` (`targeted_lifetime`): a copy past
+/// `max-age=600` and inside a targeted `max-age=3600` was served by the cache
+/// the origin wrote the longer one for. A bare `no-cache` still withdraws the
+/// `Cache-Control` lifetime from every cache.
+///
 /// The age is [`estimated_age`] at the moment the response arrived: the `Age`
 /// the sender stated, aged by the exchange's own delay in transit, or the
 /// apparent age the message's `Date` gives against that moment, which is what
@@ -591,15 +608,76 @@ pub fn compute_freshness_lifetime(
 // cite(RFC 9111 § 4.2.3): "apparent_age = max(0, response_time - date_value);"
 // cite(RFC 9111 § 4.2.3): "corrected_initial_age = max(apparent_age, corrected_age_value);"
 // cite(RFC 9111 § 5.2.2.10): "The s-maxage response directive indicates that, for a shared cache, the maximum age specified by this directive overrides the maximum age specified by either the max-age directive or the Expires header field."
+// cite(RFC 9111 § 4.2.4): "A cache MUST NOT generate a stale response unless it is disconnected or doing so is explicitly permitted by the client or origin server"
 pub fn fresh_when_observed(
     headers: &HeaderMap,
     request_time: chrono::DateTime<chrono::Utc>,
     response_time: chrono::DateTime<chrono::Utc>,
 ) -> bool {
-    let freshness_lifetime = compute_freshness_lifetime(headers, response_time)
-        .max(get_cache_control_s_maxage(headers).unwrap_or(0));
+    let reusable = !no_store_binds_every_cache(headers) && !has_unqualified(headers, "no-cache");
+    let general = if reusable {
+        stated_lifetime(headers, response_time).max(delta_seconds(headers, "s-maxage").unwrap_or(0))
+    } else {
+        0
+    };
+    let freshness_lifetime = general.max(targeted_lifetime(headers).unwrap_or(0));
     let current_age = estimated_age(headers, request_time, response_time, response_time);
     freshness_lifetime > current_age
+}
+
+/// The lifetime `CDN-Cache-Control` gives the CDN caches that read it, if it
+/// gives one.
+///
+/// **The field is a Dictionary, not a `Cache-Control` list**, and the
+/// difference is the error handling: a value that fails Structured Fields
+/// parsing, or an empty one, is ignored whole, and the cache falls back to
+/// `Cache-Control`. So the field is joined across its lines and parsed as
+/// RFC 9651 does, and a later member of a repeated key replaces the earlier.
+///
+/// The directives keep their `Cache-Control` meanings, read for the shared
+/// cache a CDN is: `s-maxage` overrides `max-age`, and `no-store`, a bare
+/// `no-cache` or a bare `private` leaves nothing to serve unvalidated. A
+/// lifetime written as anything but a non-negative Integer -- `max-age="60"`,
+/// `max-age=60.0` -- is one § 2.1 has a cache not consume, so it grants
+/// nothing here either.
+///
+/// `None` is "this field grants no lifetime", which is all the one caller
+/// asks: whether some cache was permitted to serve the copy.
+///
+/// **Only the registered field is read.** A vendor's `-CDN-Cache-Control`
+/// twin may be on its own CDN's target list, but a name ending in
+/// `-Cache-Control` is a convention the document forbids reading as the
+/// definition, and no other targeted field is registered.
+// cite(RFC 9213 § 2.1): "Targeted fields are Dictionary Structured Fields (Section 3.2 of [STRUCTURED-FIELDS])."
+// cite(RFC 9213 § 2.1): "If a targeted field in a given response is empty, or a parsing error is encountered, that field MUST be ignored by the cache (i.e., it behaves as if the field were not present, likely falling back to other cache-control mechanisms present)."
+// cite(RFC 9213 § 2.1): "Implementations SHOULD NOT consume values that violate these inferred constraints."
+// cite(RFC 9213 § 2.2): "the cache MUST select the first (in target-list order) field with a valid, non-empty value and use its value to determine the caching policy for the response, and it MUST ignore the Cache-Control and Expires header fields in that response, unless no valid, non-empty value is available from the listed header fields."
+// cite(RFC 9213 § 2.2): "The semantics and precedence of cache directives in a targeted field are the same as those in Cache-Control."
+// cite(RFC 9213 § 3): "It applies to caches that are part of a distributed network that operate on behalf of an origin server (commonly called a CDN)."
+// cite(RFC 9213 § 2.4): "However, this suffix MUST NOT be used on its own to identify targeted fields; it is only a convention."
+fn targeted_lifetime(headers: &HeaderMap) -> Option<i64> {
+    let lines = headers
+        .get_all("cdn-cache-control")
+        .iter()
+        .map(|v| v.to_str().ok())
+        .collect::<Option<Vec<_>>>()?;
+    let joined = lines.join(", ");
+    let members = crate::helpers::structured_fields::parse_dictionary(&joined).ok()?;
+    // cite(RFC 9651 § 4.2.2): "Note that when duplicate Dictionary keys are encountered, all but the last instance are ignored."
+    let value_of = |key: &str| members.iter().rev().find(|m| m.key == key).map(|m| m.value);
+    // A bare member is Boolean true; a String argument is the qualified form.
+    let bare = |key: &str| value_of(key).is_some_and(|v| v.is_none_or(|v| v == "?1"));
+    if value_of("no-store").is_some() || bare("no-cache") || bare("private") {
+        return None;
+    }
+    let integer = |v: Option<&str>| {
+        v.filter(|v| !v.is_empty() && v.len() <= 15 && v.bytes().all(|b| b.is_ascii_digit()))
+            .and_then(|v| v.parse::<i64>().ok())
+    };
+    match value_of("s-maxage") {
+        Some(v) => integer(v),
+        None => value_of("max-age").and_then(integer),
+    }
 }
 
 #[cfg(test)]
@@ -1043,6 +1121,16 @@ mod tests {
     /// reveals, the larger of the two age terms winning, and the exchange's
     /// own delay in transit aging the stated `Age` (and, with no `Age`,
     /// standing alone) but not the apparent age, which already ends at arrival.
+    ///
+    /// Then the two grants beside `Cache-Control`'s: a `no-store` that
+    /// `must-understand` addresses to the caches that do not implement it (a
+    /// bare `no-cache` still withdraws the lifetime), and the CDN's own
+    /// `CDN-Cache-Control` lifetime, read as a Dictionary: a repeated key keeps
+    /// its last value, the field is one across its lines, an empty or
+    /// unparsable one is ignored, a lifetime that is no Integer is not
+    /// consumed, `s-maxage` overrides `max-age` for the shared cache a CDN is,
+    /// and `no-store`, a bare `no-cache` or a bare `private` grants nothing
+    /// while their qualified forms leave the lifetime standing.
     #[rstest::rstest]
     #[case(&[("cache-control", "max-age=600"), ("age", "31")], None, 0, true)]
     #[case(&[("cache-control", "max-age=600"), ("age", "700")], None, 0, false)]
@@ -1058,6 +1146,28 @@ mod tests {
     #[case(&[("cache-control", "max-age=600"), ("age", "595")], None, 10, false)]
     #[case(&[("cache-control", "max-age=600")], None, 700, false)]
     #[case(&[("cache-control", "max-age=600")], Some(31), 10, true)]
+    #[case(&[("cache-control", "max-age=600, must-understand, no-store"), ("age", "31")], None, 0, true)]
+    #[case(&[("cache-control", "max-age=600, must-understand, no-store"), ("age", "700")], None, 0, false)]
+    #[case(&[("cache-control", "max-age=600, must-understand, no-store, no-cache"), ("age", "31")], None, 0, false)]
+    #[case(&[("cache-control", "max-age=600"), ("cdn-cache-control", "max-age=3600"), ("age", "1800")], None, 0, true)]
+    #[case(&[("cache-control", "no-store"), ("cdn-cache-control", "max-age=3600"), ("age", "1800")], None, 0, true)]
+    #[case(&[("cdn-cache-control", "max-age=3600"), ("age", "1800")], None, 0, true)]
+    #[case(&[("cdn-cache-control", "max-age=1200"), ("age", "1800")], None, 0, false)]
+    #[case(&[("cdn-cache-control", "max-age=60, max-age=3600"), ("age", "1800")], None, 0, true)]
+    #[case(&[("cdn-cache-control", "max-age=3600, max-age=60"), ("age", "1800")], None, 0, false)]
+    #[case(&[("cdn-cache-control", "must-revalidate"), ("cdn-cache-control", "max-age=3600"), ("age", "1800")], None, 0, true)]
+    #[case(&[("cache-control", "max-age=600"), ("cdn-cache-control", ""), ("age", "1800")], None, 0, false)]
+    #[case(&[("cdn-cache-control", "Max-Age=3600"), ("age", "1800")], None, 0, false)]
+    #[case(&[("cdn-cache-control", "max-age=\"3600\""), ("age", "1800")], None, 0, false)]
+    #[case(&[("cdn-cache-control", "max-age=3600.0"), ("age", "1800")], None, 0, false)]
+    #[case(&[("cdn-cache-control", "max-age=-1"), ("age", "0")], None, 0, false)]
+    #[case(&[("cdn-cache-control", "max-age=3600, s-maxage=900"), ("age", "1800")], None, 0, false)]
+    #[case(&[("cdn-cache-control", "max-age=60, s-maxage=3600"), ("age", "1800")], None, 0, true)]
+    #[case(&[("cdn-cache-control", "no-store, max-age=3600"), ("age", "1800")], None, 0, false)]
+    #[case(&[("cdn-cache-control", "no-cache, max-age=3600"), ("age", "1800")], None, 0, false)]
+    #[case(&[("cdn-cache-control", "no-cache=\"set-cookie\", max-age=3600"), ("age", "1800")], None, 0, true)]
+    #[case(&[("cdn-cache-control", "private, max-age=3600"), ("age", "1800")], None, 0, false)]
+    #[case(&[("cdn-cache-control", "private=\"set-cookie\", max-age=3600"), ("age", "1800")], None, 0, true)]
     fn a_response_is_fresh_when_its_lifetime_exceeds_its_age(
         #[case] pairs: &[(&str, &str)],
         #[case] date_seconds_ago: Option<i64>,
