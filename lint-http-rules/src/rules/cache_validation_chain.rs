@@ -69,7 +69,7 @@ impl RuleMeta for CacheValidationChain {
     }
 
     fn description(&self) -> &'static str {
-        "Caches must validate stored responses using up-to-date validators.  When a server supplies an `ETag` or `Last-Modified` header, a well-behaved cache will include that validator in subsequent conditional requests (`If-None-Match` or `If-Modified-Since`).  The value in those request headers should match the most recently observed validator for the resource; if it does not, revalidation may fail and clients can receive stale or unexpected content.\n\nThis rule applies weak comparison semantics for entity-tags, meaning a weak ETag (`W/\"tag\"`) is considered equivalent to its strong counterpart when the opaque tag matches.\n\nThis rule examines the recorded history for the same client+resource and recomputes the current validator, taking into account updates that may arrive in `304 Not Modified` responses.\n\n**The validator is the one of an entry this request could be revalidating**, not the newest one seen. RFC 9111 §4 lets a stored response answer a request only where the method allows it and the request presents the fields the response's `Vary` nominates, and §3 decides whether there was an entry at all. So a resource varied on `Accept-Encoding` with a tag per coding has one current validator per variant, and a request asking for gzip is compared against the gzip response's tag however recently the identity one arrived; a `no-store` answer, an `OPTIONS` answer, or a response no cache was licensed to keep does not replace the entry before it. A `304` does renew it: it is never stored itself, but it freshens the stored response it validated (§4.3.4).  If the current request contains a conditional header whose value does not match the known validator, a violation is raised.  The rule ignores requests that are not conditional and situations where no validator was ever seen.\n\n**Only validators from after the client's last write are compared.** A `2xx` or `3xx` answer to an unsafe method sent by the same client to the same URI makes its cache invalidate the stored responses (RFC 9111 §4.4), and the write's own answer may carry the new representation's validators, which RFC 9110 §9.3.4 says a client can use in later conditional requests. After such a write, both the old validator and the new one are ones the client may send, so neither is reported; an entry stored after the write is compared as before."
+        "Caches must validate stored responses using up-to-date validators.  When a server supplies an `ETag` or `Last-Modified` header, a well-behaved cache will include that validator in subsequent conditional requests (`If-None-Match` or `If-Modified-Since`).  The value in those request headers should match the most recently observed validator for the resource; if it does not, revalidation may fail and clients can receive stale or unexpected content.\n\nThis rule applies weak comparison semantics for entity-tags, meaning a weak ETag (`W/\"tag\"`) is considered equivalent to its strong counterpart when the opaque tag matches.\n\nThis rule examines the recorded history for the same client+resource and recomputes the current validator, taking into account updates that may arrive in `304 Not Modified` responses.\n\n**The validator is the one of an entry this request could be revalidating**, not the newest one seen. RFC 9111 §4 lets a stored response answer a request only where the method allows it and the request presents the fields the response's `Vary` nominates, and §3 decides whether there was an entry at all. So a resource varied on `Accept-Encoding` with a tag per coding has one current validator per variant, and a request asking for gzip is compared against the gzip response's tag however recently the identity one arrived; a `no-store` answer, an `OPTIONS` answer, or a response no cache was licensed to keep does not replace the entry before it. A `no-store` beside `must-understand` binds only the caches that do not implement that directive (RFC 9111 §5.2.2.3), so after one the client may hold either entry, and a validator naming either is not reported. A `304` does renew it: it is never stored itself, but it freshens the stored response it validated (§4.3.4).  If the current request contains a conditional header whose value does not match the known validator, a violation is raised.  The rule ignores requests that are not conditional and situations where no validator was ever seen.\n\n**Only validators from after the client's last write are compared.** A `2xx` or `3xx` answer to an unsafe method sent by the same client to the same URI makes its cache invalidate the stored responses (RFC 9111 §4.4), and the write's own answer may carry the new representation's validators, which RFC 9110 §9.3.4 says a client can use in later conditional requests. After such a write, both the old validator and the new one are ones the client may send, so neither is reported; an entry stored after the write is compared as before."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -112,8 +112,13 @@ impl Rule for CacheValidationChain {
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
         // Single-finding body behind an Option: `?` ends it early, and the
-        // one finding (or none) becomes the vector.
-        let finding = || -> Option<Violation> {
+        // one finding (or none) becomes the vector. It is asked of the entries
+        // one kind of cache could hold, named by `is_entry`.
+        type EntryTest = fn(
+            &crate::http_transaction::HttpTransaction,
+            &crate::http_transaction::RequestInfo,
+        ) -> bool;
+        let finding = |is_entry: EntryTest| -> Option<Violation> {
             let req = &tx.request;
             let has_inm = req.headers.contains_key("if-none-match");
             let has_ims = req.headers.contains_key("if-modified-since");
@@ -166,7 +171,7 @@ impl Rule for CacheValidationChain {
             // cite(RFC 9110 § 9.3.4): "The new validator(s) received in the response can be used for future conditional requests in order to prevent accidental overwrites (Section 13.1)."
             let (etag, last_modified) =
                 crate::helpers::stored_response::responses_since_invalidation(history)
-                    .filter(|(past, _)| crate::helpers::stored_response::is_entry_for(past, req))
+                    .filter(|(past, _)| is_entry(past, req))
                     .map(|(_, resp)| {
                         crate::helpers::validator::extract_validators_from_response(&resp.headers)
                     })
@@ -231,7 +236,17 @@ impl Rule for CacheValidationChain {
 
             None
         };
-        Vec::from_iter(finding())
+        // **A finding has to hold for whichever entry the client kept.** A
+        // `no-store` beside `must-understand` binds only the caches that do not
+        // implement that directive, so after it a client may hold the entry
+        // before it or the one it answered, and which depends on a capability
+        // no message states. The two questions agree on every other response.
+        // cite(RFC 9111 § 5.2.2.3): "When a cache that implements the must-understand directive receives a response that includes it, the cache SHOULD ignore the no-store directive if it understands and implements the status code's caching requirements."
+        Vec::from_iter(
+            finding(crate::helpers::stored_response::is_entry_for).filter(|_| {
+                finding(crate::helpers::stored_response::is_entry_for_some_cache).is_some()
+            }),
+        )
     }
 }
 
@@ -379,6 +394,94 @@ mod tests {
                 ],
                 vec![("if-none-match", "\"v1\"")],
                 0,
+            ),
+            (
+                "a cache implementing must-understand kept the entry no-store answered",
+                vec![
+                    (
+                        "GET",
+                        vec![],
+                        200,
+                        vec![("etag", "\"v1\""), ("cache-control", "max-age=60")],
+                    ),
+                    (
+                        "GET",
+                        vec![],
+                        200,
+                        vec![
+                            ("etag", "\"v2\""),
+                            ("cache-control", "max-age=600, must-understand, no-store"),
+                        ],
+                    ),
+                ],
+                vec![("if-none-match", "\"v2\"")],
+                0,
+            ),
+            (
+                "and a cache that does not still holds the one before it",
+                vec![
+                    (
+                        "GET",
+                        vec![],
+                        200,
+                        vec![("etag", "\"v1\""), ("cache-control", "max-age=60")],
+                    ),
+                    (
+                        "GET",
+                        vec![],
+                        200,
+                        vec![
+                            ("etag", "\"v2\""),
+                            ("cache-control", "max-age=600, must-understand, no-store"),
+                        ],
+                    ),
+                ],
+                vec![("if-none-match", "\"v1\"")],
+                0,
+            ),
+            (
+                "a tag neither entry holds",
+                vec![
+                    (
+                        "GET",
+                        vec![],
+                        200,
+                        vec![("etag", "\"v1\""), ("cache-control", "max-age=60")],
+                    ),
+                    (
+                        "GET",
+                        vec![],
+                        200,
+                        vec![
+                            ("etag", "\"v2\""),
+                            ("cache-control", "max-age=600, must-understand, no-store"),
+                        ],
+                    ),
+                ],
+                vec![("if-none-match", "\"v9\"")],
+                1,
+            ),
+            (
+                "without must-understand no cache kept it",
+                vec![
+                    (
+                        "GET",
+                        vec![],
+                        200,
+                        vec![("etag", "\"v1\""), ("cache-control", "max-age=60")],
+                    ),
+                    (
+                        "GET",
+                        vec![],
+                        200,
+                        vec![
+                            ("etag", "\"v2\""),
+                            ("cache-control", "max-age=600, no-store"),
+                        ],
+                    ),
+                ],
+                vec![("if-none-match", "\"v2\"")],
+                1,
             ),
             (
                 "an OPTIONS answer is no entry for a GET",
