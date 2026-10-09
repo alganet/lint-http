@@ -36,12 +36,17 @@ fn is_loopback_host(host: &str) -> bool {
     if host == "localhost" || host.ends_with(".localhost") {
         return true;
     }
-    let bare = host
-        .strip_prefix('[')
+    ip_address(host).is_some_and(|ip| ip.is_loopback())
+}
+
+/// The address a host names when it is written as one: an IPv4 address in
+/// dotted decimal, or an IPv6 address in or out of its `IP-literal` brackets.
+fn ip_address(host: &str) -> Option<std::net::IpAddr> {
+    host.strip_prefix('[')
         .and_then(|h| h.strip_suffix(']'))
-        .unwrap_or(host);
-    bare.parse::<std::net::IpAddr>()
-        .is_ok_and(|ip| ip.is_loopback())
+        .unwrap_or(host)
+        .parse()
+        .ok()
 }
 
 /// The ways a `Set-Cookie` `Path` attribute fails, named rather than described.
@@ -219,14 +224,24 @@ pub struct Cookie {
 }
 
 /// § 5.1.3's domain-match, of a string against a domain string, both already
-/// lowercased: identical, or the domain a dot-separated suffix of the string.
-/// What [`Cookie::domain_matches`] asks after the host-only rule, and what
-/// § 5.7 asks of a `Domain` attribute and of two stored cookies.
+/// lowercased: identical, or the domain a dot-separated suffix of a string
+/// that is a host name. What [`Cookie::domain_matches`] asks after the
+/// host-only rule, and what § 5.7 asks of a `Domain` attribute and of two
+/// stored cookies.
+///
+/// **The suffix arm is three conditions, and this answered two.** A request
+/// to `10.1.2.3` domain-matched `Domain=1.2.3`, so the cookie that line wrote
+/// was kept, where every user agent ignores it, and its `Set-Cookie` drew
+/// nothing. An address matches only itself.
+// cite(RFC 6265 § 5.1.3): "The domain string is a suffix of the string."
+// cite(RFC 6265 § 5.1.3): "The last character of the string that is not included in the domain string is a %x2E (".") character."
+// cite(RFC 6265 § 5.1.3): "The string is a host name (i.e., not an IP address)."
 fn domain_match(string: &str, domain: &str) -> bool {
     string == domain
-        || string
+        || (string
             .strip_suffix(domain)
             .is_some_and(|head| head.ends_with('.'))
+            && ip_address(string).is_none())
 }
 
 impl Cookie {
@@ -1360,6 +1375,12 @@ mod tests {
         // subdomain suffix
         assert!(base.domain_matches("foo.example.com"));
         assert!(!base.domain_matches("other.com"));
+        // a host that is an address matches only itself, even where its
+        // dotted tail is the domain (§ 5.1.3's third condition)
+        let tail =
+            parse_set_cookie("a=1; Domain=2.3.4", "https://x.2.3.4/", &no_headers(), ts).unwrap();
+        assert!(tail.domain_matches("x.2.3.4"));
+        assert!(!tail.domain_matches("1.2.3.4"));
         // path prefix
         assert!(base.path_matches("/sub/page"));
         assert!(!base.path_matches("/other"));
@@ -1730,6 +1751,14 @@ mod tests {
     )]
     #[case::domain_not_matched("a=1; Domain=other.example", "https://example.com/", false)]
     #[case::domain_matched("a=1; Domain=example.com", "https://www.example.com/", true)]
+    // An address domain-matches only itself (§ 5.1.3's third condition).
+    #[case::domain_a_tail_of_an_ipv4_host("a=1; Domain=1.2.3", "http://10.1.2.3/", false)]
+    #[case::domain_the_ipv4_host_itself("a=1; Domain=10.1.2.3", "http://10.1.2.3/", true)]
+    #[case::domain_a_tail_of_a_digit_labelled_name(
+        "a=1; Domain=2.3.example",
+        "http://1.2.3.example/",
+        true
+    )]
     fn a_cookie_section_5_7_ignores_is_not_stored(
         #[case] line: &str,
         #[case] target: &str,
