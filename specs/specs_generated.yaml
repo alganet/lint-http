@@ -7328,7 +7328,7 @@ sources:
     snippet: Clients SHOULD NOT issue a conditional request during the response's freshness lifetime (e.g., upon a reload) unless explicitly overridden by the user (e.g., a force reload).
     cited_by:
     - file: lint-http-rules/src/rules/immutable_cache_never_stale.rs
-      line: 200
+      line: 202
     - file: lint-http-rules/src/rules/immutable_requires_freshness.rs
       line: 179
     - file: lint-http-rules/src/violations/cache_control.rs
@@ -7338,7 +7338,7 @@ sources:
     snippet: The immutable extension only applies during the freshness lifetime of the stored response.
     cited_by:
     - file: lint-http-rules/src/rules/immutable_cache_never_stale.rs
-      line: 201
+      line: 203
     - file: lint-http-rules/src/rules/immutable_requires_freshness.rs
       line: 178
     - file: lint-http-rules/src/violations/cache_control.rs
@@ -14280,13 +14280,13 @@ sources:
     snippet: the response MUST NOT be used to satisfy any other request without forwarding it for validation and receiving a successful response
     cited_by:
     - file: lint-http-rules/src/rules/immutable_cache_never_stale.rs
-      line: 250
+      line: 252
   - label: immutable_cache_never_stale (3)
     section: § 5.2.2.5
     snippet: The no-store response directive indicates that a cache MUST NOT store any part of either the immediate request or the response and MUST NOT use the response to satisfy any other request
     cited_by:
     - file: lint-http-rules/src/rules/immutable_cache_never_stale.rs
-      line: 249
+      line: 251
   - label: lint-http-rules/src/helpers/cache_control.rs
     section: § 1.2.2
     snippet: If a cache receives a delta-seconds value greater than the greatest integer it can represent, or if any of its subsequent calculations overflows, the cache MUST consider the value to be 2147483648
@@ -14442,7 +14442,7 @@ sources:
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
       line: 112
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
-      line: 191
+      line: 193
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 721
   - label: lint-http-rules/src/helpers/cache_control.rs (16)
@@ -14726,19 +14726,19 @@ sources:
     snippet: A "fresh" response is one whose age has not yet exceeded its freshness lifetime
     cited_by:
     - file: lint-http-rules/src/rules/max_age_directive_valid.rs
-      line: 204
+      line: 206
   - label: max_age_directive_valid (2)
     section: § 4.2
     snippet: When a response is fresh, it can be used to satisfy subsequent requests without contacting the origin server, thereby improving efficiency
     cited_by:
     - file: lint-http-rules/src/rules/max_age_directive_valid.rs
-      line: 210
+      line: 212
   - label: max_age_directive_valid (3)
     section: § 5.2.2.1
     snippet: The max-age response directive indicates that the response is to be considered stale after its age is greater than the specified number of seconds.
     cited_by:
     - file: lint-http-rules/src/rules/max_age_directive_valid.rs
-      line: 203
+      line: 205
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 470
   - label: pragma_token_valid
@@ -14762,7 +14762,7 @@ sources:
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
       line: 112
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
-      line: 182
+      line: 184
   - label: range_request_and_caching
     section: § 3.3
     snippet: A cache MAY complete a stored incomplete response by making a subsequent range request (Section 14.2 of [HTTP]) and combining the successful response with the stored response, as defined in Section 3.4.
