@@ -129,6 +129,13 @@ sources:
     url: https://www.w3.org/TR/clear-site-data/
     type: text/html
 
+  - label: Secure Contexts
+    url: https://www.w3.org/TR/secure-contexts/
+    type: text/html
+    # § 3.1 is the algorithm the processing models of Clear-Site-Data, NEL,
+    # Fetch Metadata and the Reporting API call, and the one place that says a
+    # loopback host or a `localhost` name is trustworthy over plain http.
+
   - label: Fetch Metadata
     url: https://www.w3.org/TR/fetch-metadata/
     type: text/html

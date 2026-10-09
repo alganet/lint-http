@@ -4,7 +4,10 @@
 
 //! Cookie-related helpers used by cookie-related rules.
 
-use crate::helpers::request_target::{target_uri_host, target_uri_security, ConnectionSecurity};
+use crate::helpers::authority::ip_address;
+use crate::helpers::request_target::{
+    target_uri_host, target_uri_trustworthiness, ConnectionSecurity,
+};
 
 /// The channel a request travelled, as a user agent's cookie store sees it.
 ///
@@ -17,36 +20,11 @@ use crate::helpers::request_target::{target_uri_host, target_uri_security, Conne
 /// a loopback host is a secure channel here. Read off the scheme alone, every
 /// local app setting a `Secure` cookie drew `cookie_secure_ignored` on every
 /// later request, which is the request a developer behind this proxy makes
-/// most.
+/// most. The hosts a user agent trusts are the ones it trusts for a secure
+/// context, so the answer is [`target_uri_trustworthiness`]'s.
 // cite(draft-ietf-httpbis-rfc6265bis § 5.8.3): "Typically, user agents consider a connection secure if the connection makes use of transport-layer security, such as SSL or TLS [TLS13], or if the host is trusted. For example, most user agents consider "https" to be a scheme that denotes a secure protocol and "localhost" to be trusted host."
 pub fn retrieval_channel(request_target: &str, request_host: &str) -> ConnectionSecurity {
-    match target_uri_security(request_target) {
-        ConnectionSecurity::Insecure if is_loopback_host(request_host) => {
-            ConnectionSecurity::Secure
-        }
-        other => other,
-    }
-}
-
-/// `localhost`, a name under it, or an address of the loopback interface. The
-/// host is compared as `target_uri_host` hands it over: lowercased, without
-/// its port, an IPv6 literal possibly still in its brackets.
-fn is_loopback_host(host: &str) -> bool {
-    let host = host.strip_suffix('.').unwrap_or(host);
-    if host == "localhost" || host.ends_with(".localhost") {
-        return true;
-    }
-    ip_address(host).is_some_and(|ip| ip.is_loopback())
-}
-
-/// The address a host names when it is written as one: an IPv4 address in
-/// dotted decimal, or an IPv6 address in or out of its `IP-literal` brackets.
-fn ip_address(host: &str) -> Option<std::net::IpAddr> {
-    host.strip_prefix('[')
-        .and_then(|h| h.strip_suffix(']'))
-        .unwrap_or(host)
-        .parse()
-        .ok()
+    target_uri_trustworthiness(request_target, request_host)
 }
 
 /// The ways a `Set-Cookie` `Path` attribute fails, named rather than described.

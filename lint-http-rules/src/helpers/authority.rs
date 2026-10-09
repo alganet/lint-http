@@ -32,6 +32,22 @@
 use crate::helpers::percent_encoding::{percent_encoding_defect, PercentEncodingDefect};
 use crate::helpers::scheme::scheme_prefix;
 use crate::helpers::uri::{is_sub_delim, is_unreserved};
+/// The address a host names when it is written as one: an IPv4 address in
+/// dotted decimal, or an IPv6 address in or out of its `IP-literal` brackets.
+///
+/// This is not [`validate_uri_host`]'s question. A dotted quad out of range is
+/// a `reg-name` the grammar admits, and what a caller asks here is whether the
+/// host is an address at all — a cookie domain matches an address only exactly,
+/// and an address in the loopback range names the machine asking.
+// cite(RFC 3986 § 3.2.2, label: host grammar): "host        = IP-literal / IPv4address / reg-name"
+pub fn ip_address(host: &str) -> Option<std::net::IpAddr> {
+    host.strip_prefix('[')
+        .and_then(|h| h.strip_suffix(']'))
+        .unwrap_or(host)
+        .parse()
+        .ok()
+}
+
 /// Split an authority into its `userinfo` subcomponent and the `host [ ":" port ]`
 /// that follows the `@`, with the delimiter itself discarded.
 ///
