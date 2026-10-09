@@ -4469,7 +4469,7 @@ sources:
     snippet: 'Let cookie-list be the set of cookies from the cookie store that meets all of the following requirements:'
     cited_by:
     - file: lint-http-rules/src/rules/cookie_domain_matching.rs
-      line: 164
+      line: 173
     - file: lint-http-rules/src/rules/cookie_lifecycle.rs
       line: 326
   - label: cookie_domain_valid
