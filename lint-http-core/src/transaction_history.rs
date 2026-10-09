@@ -95,6 +95,26 @@ impl TransactionHistory {
         self.responses().find(|(_, resp)| predicate(resp))
     }
 
+    /// The entries whose exchange was complete by `at`, newest first.
+    ///
+    /// A history holds every exchange recorded before the one being linted,
+    /// and an exchange is recorded when it completes -- so an answer that
+    /// arrived while that one's request was on the wire is in it too. Asked
+    /// with the request's [`HttpTransaction::departed`], this is what the
+    /// sender could have read before it wrote the request: a claim about what
+    /// the request ignored, or should have carried, is a claim about this.
+    /// An exchange completing at the very instant counts as complete.
+    pub fn complete_by(&self, at: chrono::DateTime<chrono::Utc>) -> Self {
+        Self {
+            entries: self
+                .entries
+                .iter()
+                .filter(|tx| tx.timestamp <= at)
+                .cloned()
+                .collect(),
+        }
+    }
+
     /// Number of entries in the history.
     pub fn len(&self) -> usize {
         self.entries.len()
@@ -141,5 +161,26 @@ mod tests {
         let tx = crate::test_helpers::make_test_transaction();
         let h = TransactionHistory::from_transactions(vec![tx.clone()]);
         assert_eq!(h.previous().unwrap().id, tx.id);
+    }
+
+    /// An exchange completing after the instant asked about is left out, one
+    /// completing at it is kept, and the order of the rest is unchanged.
+    #[test]
+    fn complete_by_keeps_what_had_completed() {
+        let at = chrono::Utc::now();
+        let stamped = |offset_ms: i64| {
+            let mut tx = crate::test_helpers::make_test_transaction();
+            tx.timestamp = at + chrono::Duration::milliseconds(offset_ms);
+            tx
+        };
+        let (after, exactly, before, earliest) = (stamped(1), stamped(0), stamped(-1), stamped(-2));
+        let h = TransactionHistory::from_transactions(vec![
+            after,
+            exactly.clone(),
+            before.clone(),
+            earliest.clone(),
+        ]);
+        let kept: Vec<_> = h.complete_by(at).iter().map(|tx| tx.id).collect();
+        assert_eq!(kept, vec![exactly.id, before.id, earliest.id]);
     }
 }

@@ -936,10 +936,22 @@ pub fn pairs_handed(history: &crate::transaction_history::TransactionHistory) ->
 /// heap allocations. `TransactionHistory::iter()` yields items in
 /// newest-first order; this helper walks them in reverse so that cookies are
 /// applied from oldest to newest.
+///
+/// **The store at `at` holds only what had arrived by `at`.** A history
+/// holds every exchange recorded before the one being linted, and one that
+/// completed while that request was on the wire is among them; its
+/// `Set-Cookie` reached the store after the user agent had computed the
+/// request's cookie-string from it. Built from the whole history, a cookie a
+/// response rotated mid-flight read as a stale value in every request already
+/// sent with the old one, and a cookie it deleted as one the client should
+/// have evicted. A caller judging a request passes its
+/// [`HttpTransaction::departed`](crate::http_transaction::HttpTransaction::departed).
+// cite(RFC 6265 § 5.4): "The user agent MUST use an algorithm equivalent to the following algorithm to compute the "cookie-string" from a cookie store and a request-uri:"
 pub fn build_cookie_store(
     history: &crate::transaction_history::TransactionHistory,
     at: chrono::DateTime<chrono::Utc>,
 ) -> Vec<Cookie> {
+    let history = history.complete_by(at);
     let history_items: Vec<_> = history.iter().collect();
     let mut live_cookies: Vec<Cookie> = Vec::new();
 

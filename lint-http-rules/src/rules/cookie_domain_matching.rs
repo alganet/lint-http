@@ -126,9 +126,9 @@ impl Rule for CookieDomainMatching {
                 crate::helpers::request_target::extract_path_from_request_target(req_uri)
                     .unwrap_or_else(|| "/".into());
 
-            // build live cookie store (expires removed) so we only inspect
-            // currently applicable cookies
-            let live_cookies = crate::helpers::cookie::build_cookie_store(history, tx.timestamp);
+            // The store as it stood when this request left, expired cookies
+            // removed, so only cookies the user agent could have sent are read.
+            let live_cookies = crate::helpers::cookie::build_cookie_store(history, tx.departed());
 
             // parse Cookie headers into name/value pairs
             let sent_pairs = crate::helpers::cookie::pairs_sent(&tx.request.headers);
@@ -612,6 +612,7 @@ mod tests {
             hyper::header::COOKIE,
             hyper::header::HeaderValue::from_static("sid=123"),
         );
+        prior.timestamp = tx.timestamp - chrono::Duration::seconds(1);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![prior]);
         let v = crate::test_helpers::run_rule(

@@ -245,12 +245,49 @@ impl HttpTransaction {
             violations: Vec::new(),
         }
     }
+
+    /// When this request left.
+    ///
+    /// `timestamp` is set when the exchange is assembled, once the response is
+    /// in, and `timing.duration_ms` runs from the request's departure; so the
+    /// request left `duration_ms` before its own timestamp. A record whose
+    /// timestamp is later than this one's departure was answered while this
+    /// request was on the wire, which two overlapping requests are -- and a
+    /// browser overlaps its requests on every page. A duration too large to
+    /// subtract leaves the earliest instant there is, before every answer.
+    pub fn departed(&self) -> DateTime<Utc> {
+        let duration = i64::try_from(self.timing.duration_ms).unwrap_or(i64::MAX);
+        self.timestamp
+            .checked_sub_signed(chrono::Duration::milliseconds(duration))
+            .unwrap_or(DateTime::<Utc>::MIN_UTC)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::test_helpers::make_test_transaction;
+
+    /// The request left its duration before its record was stamped, and a
+    /// duration too large to subtract leaves the earliest instant there is.
+    #[rstest]
+    #[case(0, 0)]
+    #[case(1500, 1500)]
+    fn departed_is_the_stamp_less_the_duration(#[case] duration_ms: u64, #[case] earlier_ms: i64) {
+        let mut tx = make_test_transaction();
+        tx.timing.duration_ms = duration_ms;
+        assert_eq!(
+            tx.departed(),
+            tx.timestamp - chrono::Duration::milliseconds(earlier_ms)
+        );
+    }
+
+    #[test]
+    fn a_duration_too_large_to_subtract_departs_before_everything() {
+        let mut tx = make_test_transaction();
+        tx.timing.duration_ms = u64::MAX;
+        assert_eq!(tx.departed(), DateTime::<Utc>::MIN_UTC);
+    }
     use hyper::header::HeaderValue;
     use rstest::rstest;
 
