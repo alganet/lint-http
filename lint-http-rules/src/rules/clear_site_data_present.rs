@@ -110,7 +110,7 @@ paths = ["/logout", "/signout", "/auth/logout", "/api/v1/logout"]
     }
 
     fn description(&self) -> &'static str {
-        "Checks that configured logout paths include a `Clear-Site-Data` header so client-side storage (cookies, cache, storage) is cleared on logout."
+        "Checks that configured logout paths include a `Clear-Site-Data` header so client-side storage (cookies, cache, storage) is cleared on logout.\n\nA user agent acts on the header only for a response whose URL is potentially trustworthy, so a sign-out reached over plain `http` on a host other than this machine (`localhost` and the loopback addresses are trusted) is not asked: the header would clear nothing there."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -138,6 +138,11 @@ paths = ["/logout", "/signout", "/auth/logout", "/api/v1/logout"]
                 label: Some("Response"),
                 snippet: "POST /logout HTTP/1.1\nHost: example.com\n\nHTTP/1.1 200 OK\nContent-Type: application/json\n# Missing Clear-Site-Data",
             },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("Response over plain http, where a user agent would clear nothing"),
+                snippet: "POST http://example.com/logout HTTP/1.1\nHost: example.com\n\nHTTP/1.1 200 OK\nContent-Type: application/json",
+            },
         ]
     }
 }
@@ -164,6 +169,22 @@ impl Rule for ClearSiteDataPresent {
             };
             let status = resp.status;
             if !(200..300).contains(&status) {
+                return None;
+            }
+
+            // A user agent clears nothing for a response whose URL is not a
+            // priori authenticated, so over a plain `http` target to a host
+            // other than this machine the advice is to send a header nobody
+            // acts on. An origin-form target states no scheme and is asked.
+            // cite(Clear-Site-Data § 4.2): "If response’s url is not an a priori authenticated URL, then break."
+            let host = crate::helpers::request_target::target_uri_host(
+                &tx.request.uri,
+                &tx.request.headers,
+            )
+            .unwrap_or_default();
+            if crate::helpers::request_target::target_uri_trustworthiness(&tx.request.uri, &host)
+                .is_known_insecure()
+            {
                 return None;
             }
 
@@ -269,7 +290,7 @@ mod tests {
         );
 
         let mut tx = crate::test_helpers::make_test_transaction();
-        tx.request.uri = format!("http://test.com{}", resource_path);
+        tx.request.uri = format!("https://test.com{}", resource_path);
         tx.response = Some(crate::http_transaction::ResponseInfo {
             status,
             version: "HTTP/1.1".into(),
@@ -303,6 +324,55 @@ mod tests {
             assert!(violation.is_none());
         }
         Ok(())
+    }
+
+    /// A user agent clears nothing for a response whose URL is not
+    /// potentially trustworthy, so the advice is asked of `https`, of any
+    /// scheme to this machine, and of an origin-form target that states no
+    /// scheme, and not of a plain `http` target to another host.
+    #[rstest]
+    #[case::https("https://example.com/logout", None, true)]
+    #[case::plain_http("http://example.com/logout", None, false)]
+    #[case::localhost("http://localhost:8080/logout", None, true)]
+    #[case::ipv4_loopback("http://127.0.0.1:8080/logout", None, true)]
+    #[case::ipv6_loopback("http://[::1]/logout", None, true)]
+    #[case::a_name_beside_an_address("http://127.0.0.1.example/logout", None, false)]
+    #[case::origin_form("/logout", Some("example.com"), true)]
+    fn the_advice_is_asked_of_a_trustworthy_target(
+        #[case] target: &str,
+        #[case] host: Option<&str>,
+        #[case] expect_violation: bool,
+    ) {
+        let mut config = crate::config::Config::default();
+        crate::test_helpers::enable_rule_with_paths(
+            &mut config,
+            "clear_site_data_present",
+            &["/logout"],
+        );
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.request.method = "POST".into();
+        tx.request.uri = target.into();
+        if let Some(host) = host {
+            tx.request.headers.insert(
+                "host",
+                hyper::header::HeaderValue::from_str(host).expect("a host"),
+            );
+        }
+        let found: Vec<String> = crate::test_helpers::run_rule_all(
+            &ClearSiteDataPresent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &config,
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        let expected: &[&str] = if expect_violation {
+            &["clear_site_data_missing"]
+        } else {
+            &[]
+        };
+        assert_eq!(found, expected, "{target}");
     }
 
     // Configuration validation tests

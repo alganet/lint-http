@@ -160,8 +160,15 @@ defects! {
     /// value: the field is present and well formed, and the thing that is not
     /// there is the protection the other two values would have bought.
     ///
+    /// **Only where the other two values would buy it.** A user agent obtains
+    /// no embedder policy for a non-secure context, so over a plain `http`
+    /// target to a host other than the machine asking, `require-corp` isolates
+    /// no more than `unsafe-none` does, and the entry is not asked there.
+    ///
     /// `info`, and the ceiling is the same as the reason: an entry standing on
     /// this crate's preference cannot outrank one standing on a document.
+    ///
+    // cite(HTML § 7.1.4.1): "If environment is a non-secure context, then return policy."
     CROSS_ORIGIN_EMBEDDER_POLICY_ISOLATION_MISSING = {
         id: "cross_origin_embedder_policy_isolation_missing",
         title: "A Cross-Origin-Embedder-Policy is set to the value that does not isolate",

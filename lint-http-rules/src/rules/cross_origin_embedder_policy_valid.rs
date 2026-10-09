@@ -47,7 +47,7 @@ impl RuleMeta for CrossOriginEmbedderPolicyValid {
     }
 
     fn description(&self) -> &'static str {
-        "This rule checks the `Cross-Origin-Embedder-Policy` response header value and ensures it uses one of the secure tokens that enable cross-origin isolation: **`require-corp`** or **`credentialless`**. The value is a structured-field token, compared as written — a browser reading `Require-Corp` isolates nothing — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `unsafe-none` is a valid COEP token per the specification, but it does not enable cross-origin isolation; this rule rejects it intentionally to encourage more secure configurations. The rule applies to server responses."
+        "This rule checks the `Cross-Origin-Embedder-Policy` response header value and ensures it uses one of the secure tokens that enable cross-origin isolation: **`require-corp`** or **`credentialless`**. The value is a structured-field token, compared as written — a browser reading `Require-Corp` isolates nothing — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `unsafe-none` is a valid COEP token per the specification, but it does not enable cross-origin isolation; this rule rejects it intentionally to encourage more secure configurations. That preference is not asked of a response to a plain `http` target on a host other than this machine: a user agent obtains no embedder policy for a non-secure context, so `require-corp` there isolates nothing either. The rule applies to server responses."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -84,6 +84,11 @@ impl RuleMeta for CrossOriginEmbedderPolicyValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(valid but insecure value)"),
                 snippet: "HTTP/1.1 200 OK\nCross-Origin-Embedder-Policy: unsafe-none",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("(the same value over plain http: no value of the header isolates a non-secure context)"),
+                snippet: "> GET http://example.com/ HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Cross-Origin-Embedder-Policy: unsafe-none",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -201,7 +206,28 @@ impl Rule for CrossOriginEmbedderPolicyValid {
             // at all. They are two things to silence: a deployment that chose
             // `unsafe-none` made a decision, and a deployment that wrote
             // `require_corp` made a typo.
+            //
+            // The preference is for what the other two values would buy, and
+            // over a target that is not potentially trustworthy they buy
+            // nothing: a user agent obtaining the policy for a non-secure
+            // context returns `unsafe-none` before it reads the header, so the
+            // repair this finding names changes nothing there. An origin-form
+            // target states no scheme and is still asked.
+            // cite(HTML § 7.1.4.1): "If environment is a non-secure context, then return policy."
             if token == "unsafe-none" {
+                let host = crate::helpers::request_target::target_uri_host(
+                    &tx.request.uri,
+                    &tx.request.headers,
+                )
+                .unwrap_or_default();
+                if crate::helpers::request_target::target_uri_trustworthiness(
+                    &tx.request.uri,
+                    &host,
+                )
+                .is_known_insecure()
+                {
+                    return None;
+                }
                 return Some(ctx.report(&CROSS_ORIGIN_EMBEDDER_POLICY_ISOLATION_MISSING));
             }
 
@@ -243,10 +269,11 @@ mod tests {
     #[case::a_string_is_no_token(r#""require-corp""#, &["cross_origin_embedder_policy_invalid"])]
     #[case::an_empty_parameter("require-corp;", &["cross_origin_embedder_policy_invalid"])]
     fn the_value_is_the_item_html_parses(#[case] value: &str, #[case] expected: &[&str]) {
-        let tx = crate::test_helpers::make_test_transaction_with_response(
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
             200,
             &[("cross-origin-embedder-policy", value)],
         );
+        tx.request.uri = "https://example/".into();
         let found: Vec<String> = crate::test_helpers::run_rule_all(
             &CrossOriginEmbedderPolicyValid,
             &tx,
@@ -259,6 +286,55 @@ mod tests {
         .map(|v| v.violation)
         .collect();
         assert_eq!(found, expected, "{value}");
+    }
+
+    /// The preference is asked only where the other two values would isolate
+    /// the document, which a user agent does for a potentially trustworthy URL
+    /// alone: `https`, or any scheme to a loopback host or a `localhost` name.
+    /// A plain `http` target to another host is not asked, and an origin-form
+    /// target, which states no scheme, is. A value no policy spells is a
+    /// finding over every target.
+    #[rstest]
+    #[case::https("https://example.com/", None, "unsafe-none", &["cross_origin_embedder_policy_isolation_missing"])]
+    #[case::plain_http("http://example.com/", None, "unsafe-none", &[])]
+    #[case::plain_http_upper_case_scheme("HTTP://example.com/", None, "unsafe-none", &[])]
+    #[case::localhost("http://localhost:3000/", None, "unsafe-none", &["cross_origin_embedder_policy_isolation_missing"])]
+    #[case::a_localhost_name("http://app.localhost/", None, "unsafe-none", &["cross_origin_embedder_policy_isolation_missing"])]
+    #[case::ipv4_loopback("http://127.8.9.10/", None, "unsafe-none", &["cross_origin_embedder_policy_isolation_missing"])]
+    #[case::ipv6_loopback("http://[::1]:3000/", None, "unsafe-none", &["cross_origin_embedder_policy_isolation_missing"])]
+    #[case::a_name_that_ends_in_localhost("http://notlocalhost/", None, "unsafe-none", &[])]
+    #[case::origin_form("/", Some("example.com"), "unsafe-none", &["cross_origin_embedder_policy_isolation_missing"])]
+    #[case::origin_form_to_localhost("/", Some("localhost:3000"), "unsafe-none", &["cross_origin_embedder_policy_isolation_missing"])]
+    #[case::plain_http_misspelt("http://example.com/", None, "require_corp", &["cross_origin_embedder_policy_invalid"])]
+    fn the_preference_is_asked_of_a_trustworthy_target(
+        #[case] target: &str,
+        #[case] host: Option<&str>,
+        #[case] value: &str,
+        #[case] expected: &[&str],
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("cross-origin-embedder-policy", value)],
+        );
+        tx.request.uri = target.into();
+        if let Some(host) = host {
+            tx.request.headers.insert(
+                "host",
+                hyper::header::HeaderValue::from_str(host).expect("a host"),
+            );
+        }
+        let found: Vec<String> = crate::test_helpers::run_rule_all(
+            &CrossOriginEmbedderPolicyValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "cross_origin_embedder_policy_valid",
+            ]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(found, expected, "{target}");
     }
 
     #[rstest]
@@ -280,6 +356,7 @@ mod tests {
                 &[("cross-origin-embedder-policy", v)],
             );
         }
+        tx.request.uri = "https://example/".into();
 
         let v = crate::test_helpers::run_rule(
             &rule,
@@ -421,10 +498,11 @@ mod tests {
     #[test]
     fn unsupported_value_reports_value() {
         let rule = CrossOriginEmbedderPolicyValid;
-        let tx = crate::test_helpers::make_test_transaction_with_response(
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
             200,
             &[("cross-origin-embedder-policy", "unsafe-none")],
         );
+        tx.request.uri = "https://example/".into();
         let v = crate::test_helpers::run_rule(
             &rule,
             &tx,

@@ -25,7 +25,7 @@
 //! had. Those values are attacker-supplied.
 
 use crate::helpers::authority::{
-    authority_component, port_number, split_host_and_port, split_userinfo,
+    authority_component, ip_address, port_number, split_host_and_port, split_userinfo,
 };
 use crate::helpers::headers::trim_ows;
 use crate::helpers::scheme::scheme_authority_marker;
@@ -327,6 +327,45 @@ impl ConnectionSecurity {
     pub fn is_known_insecure(self) -> bool {
         self == Self::Insecure
     }
+}
+
+/// Whether the target URI is a potentially trustworthy URL, as far as the
+/// message shows it: [`target_uri_security`], with an `http` target to the
+/// machine asking counted [`ConnectionSecurity::Secure`].
+///
+/// **A user agent processes several fields only for a trustworthy URL, and the
+/// scheme is not the whole of that.** Secure Contexts § 3.1 trusts `https`, and
+/// also a host in the loopback ranges or a `localhost` name over any scheme,
+/// since what crosses the loopback interface never reaches a network. So
+/// `http://localhost:3000/` is a secure context and `http://example.com/` is
+/// not, and a header a user agent ignores on the second is one it acts on in
+/// the first. [`ConnectionSecurity::Insecure`] here is positive evidence that a
+/// user agent would not, and [`ConnectionSecurity::Unstated`] is what an
+/// origin-form target says, as it is for the scheme alone. A user agent may
+/// also be configured to trust an origin it would not otherwise, which no
+/// message shows.
+///
+/// The host is compared as [`target_uri_host`] hands it over: lowercased,
+/// without its port, an IPv6 literal possibly still in its brackets.
+// cite(Secure Contexts § 3.1): "If origin’s scheme is either "https" or "wss", return "Potentially Trustworthy"."
+// cite(Secure Contexts § 3.1): "If origin’s host matches one of the CIDR notations 127.0.0.0/8 or ::1/128 [RFC4632], return "Potentially Trustworthy"."
+// cite(Secure Contexts § 3.1): "origin’s host ends with ".localhost" or ".localhost.""
+pub fn target_uri_trustworthiness(request_target: &str, request_host: &str) -> ConnectionSecurity {
+    match target_uri_security(request_target) {
+        ConnectionSecurity::Insecure if is_loopback_host(request_host) => {
+            ConnectionSecurity::Secure
+        }
+        other => other,
+    }
+}
+
+/// `localhost`, a name under it, or an address of the loopback interface.
+fn is_loopback_host(host: &str) -> bool {
+    let host = host.strip_suffix('.').unwrap_or(host);
+    if host == "localhost" || host.ends_with(".localhost") {
+        return true;
+    }
+    ip_address(host).is_some_and(|ip| ip.is_loopback())
 }
 
 /// Extract the host portion (without port) from an absolute URI or

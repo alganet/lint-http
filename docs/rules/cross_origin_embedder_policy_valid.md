@@ -8,7 +8,7 @@ SPDX-License-Identifier: ISC
 
 ## Description
 
-This rule checks the `Cross-Origin-Embedder-Policy` response header value and ensures it uses one of the secure tokens that enable cross-origin isolation: **`require-corp`** or **`credentialless`**. The value is a structured-field token, compared as written — a browser reading `Require-Corp` isolates nothing — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `unsafe-none` is a valid COEP token per the specification, but it does not enable cross-origin isolation; this rule rejects it intentionally to encourage more secure configurations. The rule applies to server responses.
+This rule checks the `Cross-Origin-Embedder-Policy` response header value and ensures it uses one of the secure tokens that enable cross-origin isolation: **`require-corp`** or **`credentialless`**. The value is a structured-field token, compared as written — a browser reading `Require-Corp` isolates nothing — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `unsafe-none` is a valid COEP token per the specification, but it does not enable cross-origin isolation; this rule rejects it intentionally to encourage more secure configurations. That preference is not asked of a response to a plain `http` target on a host other than this machine: a user agent obtains no embedder policy for a non-secure context, so `require-corp` there isolates nothing either. The rule applies to server responses.
 
 ## Violations
 
@@ -57,6 +57,16 @@ Cross-Origin-Embedder-Policy: Require-Corp
 ```http
 HTTP/1.1 200 OK
 Cross-Origin-Embedder-Policy: unsafe-none
+```
+
+### ✅ Good (the same value over plain http: no value of the header isolates a non-secure context)
+
+```http
+> GET http://example.com/ HTTP/1.1
+> Host: example.com
+
+< HTTP/1.1 200 OK
+< Cross-Origin-Embedder-Policy: unsafe-none
 ```
 
 ### ❌ Bad (comma-separated list)
