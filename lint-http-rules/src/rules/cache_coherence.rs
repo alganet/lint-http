@@ -175,7 +175,7 @@ impl RuleMeta for CacheCoherence {
     }
 
     fn description(&self) -> &'static str {
-        "Cache coherence ensures that once a newer representation of a resource is\navailable, earlier (stale) copies are not inadvertently served without\nrevalidation or invalidation.  Misconfigured caches or origin servers may\nreturn an older version of a document after a newer one has been observed.\n\nThis rule reconstructs a simple timeline for each resource observed by the\nclient from the `Last-Modified` header of its responses.  If a subsequent\nresponse for the *same URI* carries a `Last-Modified` strictly older than one\nseen previously, we report a violation — two responses disagree about which\nversion of the resource is current.  The finding quotes both values and says\nwhether the later response carried `Age`, since a cache holding an old copy\nand two servers that disagree are two different repairs.\n\n`Date` is not read.  It names when a message was sent and no version, so two\nresponses out of order on it are two servers' clocks.  The one shape it could\nstill show is a copy served with an `Age` past the lifetime it states, and\nthat lifetime may be a gateway's: a gateway answers as the origin server, the\nlifetime it writes addresses the caches after it, and a proxy cannot tell\nthat edge from a shared cache serving something stale.  A `Last-Modified` is\nnever compared with a `Date` either: within one response the edit precedes\nthe sending, so comparing across them reports a page whose siblings simply\nomit `Last-Modified` as stale.\n\nOnly transactions whose response contains a parseable `Last-Modified` are\nexamined; a missing or unparseable one is ignored.  Only a 200 or a 206\nanswering a GET or a HEAD joins the timeline, on either side of the\ncomparison.  Those carry the resource; a 3xx, a 4xx, a 5xx, a 204 or a 304\nis generated when the request arrives and carries no representation of it,\nand even a 200 represents the communication options rather than the\nresource when it answers an OPTIONS, or our own request when it answers a\nTRACE.  None of those has a modification time the resource owns.\n\nA previous response is compared only when its `Vary` nominates nothing the\ntwo requests wrote differently.  Two encodings of one page are two stored\nentries, and the timestamps of one say nothing about the freshness of the\nother.\n\nA response that carries the terms of §4.2's definition is judged by the\ndefinition rather than by the timeline.  Where `max-age`, `s-maxage` or\n`Expires` gives a freshness lifetime and `Age` or `Date` gives a current\nage, a lifetime that exceeds the age makes the response fresh, and a fresh\nresponse is one every cache on the path was permitted to serve — a cache\nhit under `max-age=600` with `Age: 31` is not stale because a sibling node\nhanded over a newer copy five seconds earlier.  Such a response is not\nreported.  One whose age has run past its lifetime, or one that advertises\nno lifetime at all, is reported by the timeline as before."
+        "Cache coherence ensures that once a newer representation of a resource is\navailable, earlier (stale) copies are not inadvertently served without\nrevalidation or invalidation.  Misconfigured caches or origin servers may\nreturn an older version of a document after a newer one has been observed.\n\nThis rule reconstructs a simple timeline for each resource observed by the\nclient from the `Last-Modified` header of its responses.  If a subsequent\nresponse for the *same URI* carries a `Last-Modified` strictly older than one\nseen previously, we report a violation — two responses disagree about which\nversion of the resource is current.  The finding quotes both values and says\nwhether the later response carried `Age`, since a cache holding an old copy\nand two servers that disagree are two different repairs.\n\n`Date` is not read.  It names when a message was sent and no version, so two\nresponses out of order on it are two servers' clocks.  The one shape it could\nstill show is a copy served with an `Age` past the lifetime it states, and\nthat lifetime may be a gateway's: a gateway answers as the origin server, the\nlifetime it writes addresses the caches after it, and a proxy cannot tell\nthat edge from a shared cache serving something stale.  A `Last-Modified` is\nnever compared with a `Date` either: within one response the edit precedes\nthe sending, so comparing across them reports a page whose siblings simply\nomit `Last-Modified` as stale.\n\nOnly transactions whose response contains a parseable `Last-Modified` are\nexamined; a missing or unparseable one is ignored.  Only a 200 or a 206\nanswering a GET or a HEAD joins the timeline, on either side of the\ncomparison.  Those carry the resource; a 3xx, a 4xx, a 5xx, a 204 or a 304\nis generated when the request arrives and carries no representation of it,\nand even a 200 represents the communication options rather than the\nresource when it answers an OPTIONS, or our own request when it answers a\nTRACE.  None of those has a modification time the resource owns.\n\nA previous response is compared only when its `Vary` nominates nothing the\ntwo requests wrote differently.  Two encodings of one page are two stored\nentries, and the timestamps of one say nothing about the freshness of the\nother.\n\nA response that carries the terms of §4.2's definition is judged by the\ndefinition rather than by the timeline.  Where `max-age`, `s-maxage` or\n`Expires` gives a freshness lifetime and `Age` or `Date` gives a current\nage, a lifetime that exceeds the age makes the response fresh, and a fresh\nresponse is one a cache on the path was permitted to serve — a cache\nhit under `max-age=600` with `Age: 31` is not stale because a sibling node\nhanded over a newer copy five seconds earlier.  Such a response is not\nreported.  The lifetime is the longest any cache was granted: RFC 9213's\n`CDN-Cache-Control` gives CDN caches their own, which they use in place of\n`Cache-Control`, so `max-age=600` beside a targeted `max-age=3600` at\n`Age: 1800` is a copy the CDN was permitted to serve; and a `no-store`\nbeside `must-understand` binds only the caches that do not implement it\n(RFC 9111 §5.2.2.3), so the lifetime written beside it still counts.  The\ntargeted field is read as the Dictionary it is defined as: empty or\nunparsable, it is ignored, and a lifetime written as a String or a Decimal\ngrants nothing.  One whose age has run past every lifetime, or one that\nadvertises no lifetime at all, is reported by the timeline as before."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -229,6 +229,11 @@ impl RuleMeta for CacheCoherence {
                 compliance: Compliance::Compliant,
                 label: Some("— a copy past the lifetime a gateway wrote, behind a newer `Date`"),
                 snippet: "< HTTP/1.1 200 OK\n< Date: Wed, 21 Oct 2015 08:28:00 GMT\n< Cache-Control: max-age=60\n\n< HTTP/1.1 200 OK\n< Date: Wed, 21 Oct 2015 07:28:00 GMT\n< Cache-Control: max-age=60\n< Age: 3700    # max-age addresses the caches after the gateway",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("— a CDN's copy inside the lifetime the origin wrote for it"),
+                snippet: "< HTTP/1.1 200 OK\n< Last-Modified: Wed, 21 Oct 2015 08:28:00 GMT\n< Cache-Control: max-age=600\n\n< HTTP/1.1 200 OK\n< Last-Modified: Wed, 21 Oct 2015 07:00:00 GMT\n< Cache-Control: max-age=600\n< CDN-Cache-Control: max-age=3600\n< Age: 1800    # stale to other caches, fresh to the CDN that served it",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -350,7 +355,10 @@ impl Rule for CacheCoherence {
                     // is exactly what § 4.2.4 permits a cache to serve — however much
                     // newer the representation a sibling node handed over moments
                     // before. Only a response past its lifetime, or one that states no
-                    // lifetime at all, is left for the shape to describe.
+                    // lifetime at all, is left for the shape to describe. The lifetime is
+                    // the longest some cache on the path was granted: a `CDN-Cache-Control`
+                    // one the origin wrote for its CDN, or the one beside a `no-store` that
+                    // `must-understand` addresses to the caches that do not implement it.
                     // cite(RFC 9111 § 4.2): "response_is_fresh = (freshness_lifetime > current_age)"
                     if crate::helpers::cache_control::fresh_when_observed(
                         &resp.headers,
@@ -678,6 +686,51 @@ mod tests {
                 "under `{cache_control}`"
             );
         }
+    }
+
+    /// A lifetime granted to one class of cache covers the copy that class
+    /// served. `CDN-Cache-Control` is the CDN's, read as the Dictionary RFC 9213
+    /// defines it, so a field that fails parsing, a lifetime written as a
+    /// String or a Decimal, a spent one, `s-maxage` overriding it and
+    /// `no-store` inside it each leave the `Cache-Control` reading to decide.
+    /// A `no-store` beside `must-understand` binds only the caches that do not
+    /// implement it, so the lifetime beside it is one a cache served under.
+    #[rstest]
+    #[case(&[("cache-control", "max-age=600"), ("cdn-cache-control", "max-age=3600"), ("age", "1800")], true)]
+    #[case(&[("cache-control", "no-store"), ("cdn-cache-control", "max-age=600"), ("age", "300")], true)]
+    #[case(&[("cache-control", "private, max-age=60"), ("cdn-cache-control", "max-age=600"), ("age", "300")], true)]
+    #[case(&[("cache-control", "max-age=600, must-understand, no-store"), ("age", "30")], true)]
+    #[case(&[("cache-control", "max-age=600"), ("cdn-cache-control", "max-age=1200"), ("age", "1800")], false)]
+    #[case(&[("cache-control", "max-age=600"), ("cdn-cache-control", "max-age=3600, s-maxage=900"), ("age", "1800")], false)]
+    #[case(&[("cache-control", "max-age=600"), ("cdn-cache-control", "no-store, max-age=3600"), ("age", "1800")], false)]
+    #[case(&[("cache-control", "max-age=600"), ("cdn-cache-control", "Max-Age=3600"), ("age", "1800")], false)]
+    #[case(&[("cache-control", "max-age=600"), ("cdn-cache-control", "max-age=\"3600\""), ("age", "1800")], false)]
+    #[case(&[("cache-control", "max-age=600"), ("cdn-cache-control", "max-age=3600.0"), ("age", "1800")], false)]
+    #[case(&[("cache-control", "max-age=600, must-understand, no-store"), ("age", "700")], false)]
+    fn a_lifetime_granted_to_one_class_of_cache_covers_its_copy(
+        #[case] hit_headers: &[(&str, &str)],
+        #[case] expected_silent: bool,
+    ) {
+        let rule = CacheCoherence;
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
+        let miss = make_resp_tx(
+            "https://example.com/foo",
+            200,
+            &[
+                ("last-modified", "Sun, 30 Aug 2026 01:36:09 GMT"),
+                ("cache-control", "max-age=600"),
+            ],
+        );
+        let mut headers = vec![("last-modified", "Sun, 30 Aug 2026 01:35:43 GMT")];
+        headers.extend_from_slice(hit_headers);
+        let mut hit = make_resp_tx("https://example.com/foo", 200, &headers);
+        hit.timestamp = miss.timestamp + chrono::Duration::seconds(5);
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![miss]);
+        assert_eq!(
+            crate::test_helpers::run_rule(&rule, &hit, &history, &cfg).is_none(),
+            expected_silent,
+            "{hit_headers:?}"
+        );
     }
 
     /// The shape a real origin serves: one unchanging page, fetched three

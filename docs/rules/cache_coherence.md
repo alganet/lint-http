@@ -49,11 +49,19 @@ A response that carries the terms of §4.2's definition is judged by the
 definition rather than by the timeline.  Where `max-age`, `s-maxage` or
 `Expires` gives a freshness lifetime and `Age` or `Date` gives a current
 age, a lifetime that exceeds the age makes the response fresh, and a fresh
-response is one every cache on the path was permitted to serve — a cache
+response is one a cache on the path was permitted to serve — a cache
 hit under `max-age=600` with `Age: 31` is not stale because a sibling node
 handed over a newer copy five seconds earlier.  Such a response is not
-reported.  One whose age has run past its lifetime, or one that advertises
-no lifetime at all, is reported by the timeline as before.
+reported.  The lifetime is the longest any cache was granted: RFC 9213's
+`CDN-Cache-Control` gives CDN caches their own, which they use in place of
+`Cache-Control`, so `max-age=600` beside a targeted `max-age=3600` at
+`Age: 1800` is a copy the CDN was permitted to serve; and a `no-store`
+beside `must-understand` binds only the caches that do not implement it
+(RFC 9111 §5.2.2.3), so the lifetime written beside it still counts.  The
+targeted field is read as the Dictionary it is defined as: empty or
+unparsable, it is ignored, and a lifetime written as a String or a Decimal
+grants nothing.  One whose age has run past every lifetime, or one that
+advertises no lifetime at all, is reported by the timeline as before.
 
 ## Violations
 
@@ -151,6 +159,20 @@ enabled = true
 < Date: Wed, 21 Oct 2015 07:28:00 GMT
 < Cache-Control: max-age=60
 < Age: 3700    # max-age addresses the caches after the gateway
+```
+
+### ✅ Good — a CDN's copy inside the lifetime the origin wrote for it
+
+```http
+< HTTP/1.1 200 OK
+< Last-Modified: Wed, 21 Oct 2015 08:28:00 GMT
+< Cache-Control: max-age=600
+
+< HTTP/1.1 200 OK
+< Last-Modified: Wed, 21 Oct 2015 07:00:00 GMT
+< Cache-Control: max-age=600
+< CDN-Cache-Control: max-age=3600
+< Age: 1800    # stale to other caches, fresh to the CDN that served it
 ```
 
 ### ❌ Bad — `Last-Modified` decreases
