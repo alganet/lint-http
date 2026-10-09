@@ -802,6 +802,11 @@ enabled = true
 [rules.response_body_length_accuracy]
 enabled = true
 
+[rules.retired_field_names]
+enabled = true
+# RFC 9110 §16.3.1 lists the registry's statuses and attaches no requirement to
+# any of them, so the finding is advice and ships at info.
+
 [rules.retry_after_date_or_delay]
 enabled = true
 
@@ -2119,6 +2124,10 @@ severity = "error"
 [violations.field_name_unregistered]
 # Field name is not one the deployment expects
 severity = "warn"
+
+[violations.field_obsolete]
+# A field the registry has retired is present
+severity = "info"
 
 [violations.field_request_context_misdirected]
 # A request context field is written in a response

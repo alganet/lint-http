@@ -8557,7 +8557,7 @@ sources:
     - file: lint-http-rules/src/rules/redirect_status_and_location_valid.rs
       line: 168
     - file: lint-http-rules/src/violations/field.rs
-      line: 251
+      line: 258
   - label: allow_header_method_tokens_valid (2)
     section: § 10.2.1
     snippet: An empty Allow field value indicates that the resource allows no methods, which might occur in a 405 response if the resource has been temporarily disabled by configuration.
@@ -9371,7 +9371,7 @@ sources:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
       line: 176
     - file: lint-http-rules/src/violations/field.rs
-      line: 230
+      line: 237
   - label: context_fields_direction (2)
     section: § 10.1.1
     snippet: The "Expect" header field in a request indicates a certain set of behaviors (expectations) that need to be supported by the server in order to properly handle this request.
@@ -9647,7 +9647,7 @@ sources:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
       line: 331
     - file: lint-http-rules/src/violations/field.rs
-      line: 207
+      line: 214
   - label: extension_headers_registered (5)
     section: § 5.1
     snippet: Other recipients SHOULD ignore unrecognized header and trailer fields
@@ -11149,7 +11149,7 @@ sources:
     - file: lint-http-rules/src/rules/x_xss_protection_value_valid.rs
       line: 131
     - file: lint-http-rules/src/violations/field.rs
-      line: 143
+      line: 150
   - label: lint-http-rules/src/helpers/headers.rs (5)
     section: § 5.5
     snippet: A recipient SHOULD treat other allowed octets in field content (i.e., obs-text) as opaque data.
@@ -12072,8 +12072,12 @@ sources:
       line: 14
     - file: lint-http-rules/src/registries/mod.rs
       line: 116
+    - file: lint-http-rules/src/rules/retired_field_names.rs
+      line: 144
     - file: lint-http-rules/src/rules/vary_header_valid.rs
       line: 217
+    - file: lint-http-rules/src/violations/field.rs
+      line: 293
     - file: lint-http-rules/src/violations/vary.rs
       line: 252
   - label: lint-http-rules/src/registries/media_types.rs
@@ -12091,7 +12095,7 @@ sources:
     snippet: The reason phrases listed here are only recommendations -- they can be replaced by local equivalents or left out altogether without affecting the protocol.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 155
+      line: 165
   - label: lint-http-rules/src/registries/mod.rs (2)
     section: § 5.1
     snippet: Field names are case-insensitive and ought to be registered within the "Hypertext Transfer Protocol (HTTP) Field Name Registry"; see Section 16.3.1.
@@ -13150,6 +13154,14 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 276
+  - label: retired_field_names
+    section: § 5.1
+    snippet: Other recipients SHOULD ignore unrecognized header and trailer fields.
+    cited_by:
+    - file: lint-http-rules/src/rules/retired_field_names.rs
+      line: 145
+    - file: lint-http-rules/src/violations/field.rs
+      line: 294
   - label: retry_after_date_or_delay
     section: § 10.2.3
     snippet: A delay-seconds value is a non-negative decimal integer, representing time in seconds.
@@ -15618,7 +15630,7 @@ sources:
     snippet: Any message containing connection-specific header fields MUST be treated as malformed (Section 8.1.1).
     cited_by:
     - file: lint-http-rules/src/violations/field.rs
-      line: 179
+      line: 186
   - label: header_field_names_token_valid
     section: § 8.2.1
     snippet: HTTP/2 implementations SHOULD validate field names and values according to their definitions in Sections 5.1 and 5.5 of [HTTP], respectively, and treat messages that contain prohibited characters as malformed
@@ -15796,7 +15808,7 @@ sources:
     - file: lint-http-rules/src/rules/upgrade_and_connection_consistent.rs
       line: 77
     - file: lint-http-rules/src/violations/field.rs
-      line: 178
+      line: 185
   - label: no_connection_specific_fields
     section: § 8.2.2
     snippet: An intermediary transforming an HTTP/1.x message to HTTP/2 MUST remove connection-specific header fields as discussed in Section 7.6.1 of [HTTP], or their messages will be treated by other HTTP/2 endpoints as malformed (Section 8.1.1).
@@ -16253,7 +16265,7 @@ sources:
     - file: lint-http-rules/src/rules/upgrade_and_connection_consistent.rs
       line: 79
     - file: lint-http-rules/src/violations/field.rs
-      line: 180
+      line: 187
 - label: RFC 9126
   url: https://www.rfc-editor.org/rfc/rfc9126.html
   fragments:

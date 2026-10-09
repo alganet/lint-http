@@ -2041,6 +2041,7 @@ mod tests {
         "date_missing",
         "early_data_duplicated",
         "expires_conflicting",
+        "field_obsolete",
         "location_redirect_redundant",
         "method_case_invalid",
         "method_head_content_length_ambiguous",

@@ -145,6 +145,16 @@ pub fn field_status(name: &str) -> Option<FieldStatus> {
     .find_map(|(names, status)| holds(names, name).then_some(status))
 }
 
+/// Every field name the registry retires, deprecated first: what a test
+/// sweeping the whole family iterates.
+#[cfg(test)]
+pub(crate) fn retired_field_names() -> impl Iterator<Item = &'static str> {
+    field_statuses::DEPRECATED
+        .iter()
+        .chain(field_statuses::OBSOLETED)
+        .copied()
+}
+
 /// The phrase the HTTP Status Code registry recommends for `code`, where it
 /// recommends one.
 ///
