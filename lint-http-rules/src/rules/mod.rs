@@ -1842,6 +1842,11 @@ enabled = "true"
                 &[("link", "<https://example.com/>; rel=next; rel=prev")],
             ),
             both(
+                "retired_field_names",
+                &[("cookie2", "$Version=\"1\"")],
+                &[("public", "OPTIONS, GET, HEAD, PUT")],
+            ),
+            both(
                 "sec_websocket_extensions_syntax",
                 &[("sec-websocket-extensions", "foo/bar")],
                 &[("sec-websocket-extensions", "foo/bar")],

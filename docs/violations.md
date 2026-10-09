@@ -255,6 +255,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [field_connection_specific_forbidden](violations/field_connection_specific_forbidden.md) — A connection-specific field is written on a version that has none
 - [field_line_duplicated](violations/field_line_duplicated.md) — A field is written on more lines than its definition allows
 - [field_name_unregistered](violations/field_name_unregistered.md) — Field name is not one the deployment expects
+- [field_obsolete](violations/field_obsolete.md) — A field the registry has retired is present
 - [field_request_context_misdirected](violations/field_request_context_misdirected.md) — A request context field is written in a response
 - [field_response_context_misdirected](violations/field_response_context_misdirected.md) — A response context field is written in a request
 - [forwarded_element_whitespace_forbidden](violations/forwarded_element_whitespace_forbidden.md) — Forwarded element holds whitespace its grammar does not admit

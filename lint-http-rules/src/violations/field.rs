@@ -46,11 +46,18 @@
 //! different mistakes with different fixes. **Being two sentences is no longer
 //! part of that argument** — the entry above them holds two — and what is left
 //! is the only reason that was ever load-bearing.
+//!
+//! **The sixth is a claim about the name on the line.** The registry records a
+//! status for every field, and a line whose name it has retired is present
+//! where no current definition gives it a meaning. Like the rest of the
+//! subject it reads no value, and it is the remainder of a family: a retired
+//! field that has a rule of its own is that rule's entry.
 
 use crate::lint::Severity;
 use crate::lint::Strength;
 use crate::rules::SpecRef;
 use crate::violations::defects;
+use crate::violations::vary::RFC_9110_16_3_1;
 
 /// Where field names are defined: case-insensitive, and ought to be
 /// registered.
@@ -255,6 +262,43 @@ defects! {
         message: "",
         default_severity: Severity::Info,
         spec: &[RFC_9110_10_2],
+    }
+
+    /// A field line whose name the HTTP Field Name Registry records as
+    /// `deprecated` or `obsoleted`, for a field no entry of its own names.
+    ///
+    /// **The registry's Status column is the evidence, and the line is the
+    /// subject.** § 16.3.1 has every registration record a status, and the two
+    /// that retire a field are the registry saying it is no longer one to
+    /// send: `Public`, RFC 2068's list of the server's methods, which RFC 2616
+    /// dropped; `Cookie2` and `Set-Cookie2`, RFC 2965's, which RFC 6265
+    /// replaced. The value on the line is not read, because a retired field
+    /// has no current definition to read it against.
+    ///
+    /// **This is the remainder, not the family.** A retired field with a rule
+    /// of its own — `Pragma`, `P3P`, `Expect-CT`, `Warning`, `Content-MD5`,
+    /// `Digest` and `Want-Digest`, `Accept-Charset` — keeps that rule's entry,
+    /// its citation and its sentence, which say what replaced the field; this
+    /// one is drawn for the names nothing else reads, so no field is reported
+    /// twice. A `Vary` naming a retired field is `vary_field_obsolete`, about
+    /// the `Vary` and not about a line that is present.
+    ///
+    /// `info`, and `Unstated`: § 16.3.1 lists the statuses and attaches no
+    /// requirement to any of them. The SHOULD quoted below is § 5.1's to a
+    /// *recipient*, which ignores a field it does not know, so it obliges the
+    /// sender of the line nothing and says why nothing in the exchange stops
+    /// working. It is the level of every other entry about a field a
+    /// specification retired.
+    ///
+    // cite(RFC 9110 § 16.3.1): "Status: "permanent", "provisional", "deprecated", or "obsoleted"."
+    // cite(RFC 9110 § 5.1): "Other recipients SHOULD ignore unrecognized header and trailer fields."
+    FIELD_OBSOLETE = {
+        id: "field_obsolete",
+        title: "A field the registry has retired is present",
+        message: "",
+        default_severity: Severity::Info,
+        spec: &[RFC_9110_16_3_1],
+        strength: Strength::Unstated,
     }
 }
 
