@@ -54,7 +54,7 @@ impl RuleMeta for CookieDomainMatching {
     }
 
     fn description(&self) -> &'static str {
-        "A client should only send a cookie back to a server when the request URI satisfies the cookie's domain and path constraints.  Browsers build the `Cookie` header with the cookie-list algorithm of [RFC 6265 §5.4](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.4), which sends only cookies meeting the domain-match ([§5.1.3](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.1.3)) and path-match ([§5.1.4](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.1.4)) requirements; this rule flags instances where the observed `Cookie` header contains a name/value pair that corresponds to a previously set cookie whose attributes would *not* allow it to be sent for the current host/path.\n\nTo avoid spurious warnings the check only considers cookies that have been seen in the capture history and matches on the exact value.  Unknown cookies are assumed to pre‑date the capture and are ignored.  The related `cookie_lifecycle` rule already handles path‑mismatch diagnostics and secure‑cookie checks; this rule is primarily intended to catch domain mismatches that the other rule overlooks."
+        "A client should only send a cookie back to a server when the request URI satisfies the cookie's domain and path constraints.  Browsers build the `Cookie` header with the cookie-list algorithm of [RFC 6265 §5.4](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.4), which sends only cookies meeting the domain-match ([§5.1.3](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.1.3)) and path-match ([§5.1.4](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.1.4)) requirements; this rule flags instances where the observed `Cookie` header contains a name/value pair that corresponds to a previously set cookie whose attributes would *not* allow it to be sent for the current host/path.\n\nTo avoid spurious warnings the check only considers cookies that have been seen in the capture history and matches on the exact value.  Unknown cookies are assumed to pre‑date the capture and are ignored. A value is not an identity, though: two sites setting `lang=en` hold one pair between them, so a pair the request's own host set itself, and has since replaced or deleted, is that host's stale cookie (which `cookie_lifecycle` reports) and not the other host's. The store read is the one the request left with.  The related `cookie_lifecycle` rule already handles path‑mismatch diagnostics and secure‑cookie checks; this rule is primarily intended to catch domain mismatches that the other rule overlooks."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -128,6 +128,7 @@ impl Rule for CookieDomainMatching {
 
             // The store as it stood when this request left, expired cookies
             // removed, so only cookies the user agent could have sent are read.
+            let history = &history.complete_by(tx.departed());
             let live_cookies = crate::helpers::cookie::build_cookie_store(history, tx.departed());
 
             // parse Cookie headers into name/value pairs
@@ -161,8 +162,16 @@ impl Rule for CookieDomainMatching {
                 // to *send*: a cookie the user agent puts in the Cookie header must
                 // have met every requirement of the cookie-list, so a stored cookie
                 // failing the domain requirement was never eligible to be sent.
+                //
+                // **A value is not an identity.** The match above is on name and
+                // value, and two sites setting `lang=en` or `consent=1` hold one
+                // pair between them. When this host set that very pair itself and
+                // has since replaced or deleted it, the pair is this host's own
+                // stale or evicted cookie, which `cookie_lifecycle` reports from
+                // the same store; read as the other host's cookie it was a second
+                // sentence about the pair, and not a true one.
                 // cite(RFC 6265 § 5.4): "Let cookie-list be the set of cookies from the cookie store that meets all of the following requirements:"
-                if domain_mismatch {
+                if domain_mismatch && !set_by_this_host(history, &name, &value, &req_host) {
                     out.push(ctx.report_with(
                         &COOKIE_SCOPE_IGNORED,
                         format!(
@@ -198,6 +207,30 @@ impl Rule for CookieDomainMatching {
         };
         findings()
     }
+}
+
+/// Whether a response put this exact pair in the store for `host` -- a
+/// `Set-Cookie` with this name and value whose domain the host matches,
+/// whatever became of it since.
+fn set_by_this_host(
+    history: &crate::transaction_history::TransactionHistory,
+    name: &str,
+    value: &str,
+    host: &str,
+) -> bool {
+    history.responses().any(|(past, resp)| {
+        crate::helpers::headers::field_lines_as_written(&resp.headers, "set-cookie")
+            .iter()
+            .any(|line| {
+                crate::helpers::cookie::parse_set_cookie(
+                    line,
+                    &past.request.uri,
+                    &past.request.headers,
+                    past.timestamp,
+                )
+                .is_some_and(|c| c.name == name && c.value == value && c.domain_matches(host))
+            })
+    })
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -594,6 +627,44 @@ mod tests {
             "the host that set the cookie and the host that received it are two hosts, \
              so a history scoped to a resource or an origin cannot hold both"
         );
+    }
+
+    /// **A value is not an identity.** Two hosts can hold one pair, and a
+    /// pair the request's own host set and then replaced or deleted is its own
+    /// stale cookie, not the other host's. A pair only the other host ever set
+    /// is still reported.
+    #[rstest::rstest]
+    #[case::replaced_here(&["b=en; Path=/", "b=fr; Path=/"], false)]
+    #[case::deleted_here(&["b=en; Path=/", "b=; Max-Age=0; Path=/"], false)]
+    #[case::never_set_here_with_this_value(&["b=fr; Path=/"], true)]
+    #[case::never_set_here(&[], true)]
+    fn a_pair_this_host_set_itself_is_not_another_hosts(
+        #[case] here: &[&str],
+        #[case] reported: bool,
+    ) {
+        let ts = Utc::now();
+        let mut history = vec![make_resp_tx(
+            "https://a.example/",
+            Some("b=en; Path=/"),
+            Some(ts),
+        )];
+        for (i, line) in here.iter().enumerate() {
+            history.push(make_resp_tx(
+                "https://b.example/",
+                Some(line),
+                Some(ts + chrono::Duration::seconds(1 + i as i64)),
+            ));
+        }
+        history.reverse();
+        let mut tx = make_tx_with_req("https://b.example/", Some("b=en"));
+        tx.timestamp = ts + chrono::Duration::seconds(10);
+        let found = crate::test_helpers::run_rule_all(
+            &CookieDomainMatching,
+            &tx,
+            &crate::transaction_history::TransactionHistory::from_transactions(history),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_domain_matching"]),
+        );
+        assert_eq!(!found.is_empty(), reported, "{found:?}");
     }
 
     /// The property that assertion buys, at the rule rather than at the table:
