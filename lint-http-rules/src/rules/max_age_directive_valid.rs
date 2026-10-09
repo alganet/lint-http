@@ -187,11 +187,13 @@ impl Rule for MaxAgeDirectiveValid {
             // age nor `Age`'s own grammar, so an entry whose `Date` was weeks old
             // on arrival read as new and its owed revalidation as early.
             // cite(RFC 9111 § 4.2.3): "corrected_initial_age = max(apparent_age, corrected_age_value)"
+            // At the instant the request left, when the client chose to revalidate:
+            // its record is stamped once the answer is in, a duration later.
             let current_age = prev_tx.response.as_ref().map_or(0, |resp| {
                 crate::helpers::cache_control::estimated_age(
                     &resp.headers,
                     prev_tx.timestamp,
-                    tx.timestamp,
+                    tx.departed(),
                 )
             });
 
@@ -506,6 +508,8 @@ mod tests {
         tx2.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"a\"")]);
         tx2.timestamp = base + chrono::Duration::seconds(10);
+        // Sent at the boundary: the age is judged when the request left.
+        tx2.timing.duration_ms = 0;
         let history2 =
             crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         assert!(
@@ -520,6 +524,37 @@ mod tests {
             .is_none(),
             "conditional at boundary should not warn"
         );
+    }
+
+    /// **The age is the one the request left at.** A record is stamped once
+    /// its response is in, and its duration runs from the request's departure,
+    /// so a revalidation sent at age 5 that took 15 seconds to answer is
+    /// stamped at age 20. The client decided at 5; the stored response was fresh, so the revalidation was early.
+    #[rstest::rstest]
+    #[case::sent_while_fresh(15000, true)]
+    #[case::sent_and_answered_at_once(0, false)]
+    fn a_revalidation_is_judged_at_the_age_it_was_sent(
+        #[case] duration_ms: u64,
+        #[case] reported: bool,
+    ) {
+        let base = Utc::now();
+        let prev =
+            make_prev_with_headers(&[("cache-control", "max-age=10"), ("etag", "\"a\"")], base);
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.client = crate::test_helpers::make_test_client();
+        tx.request.uri = "/resource".to_string();
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"a\"")]);
+        tx.timestamp = base + chrono::Duration::seconds(20);
+        tx.timing.duration_ms = duration_ms;
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
+        let found = crate::test_helpers::run_rule(
+            &MaxAgeDirectiveValid,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["max_age_directive_valid"]),
+        );
+        assert_eq!(found.is_some(), reported, "{found:?}");
     }
 
     /// The client's own write between the entry and the revalidation. A 2xx or

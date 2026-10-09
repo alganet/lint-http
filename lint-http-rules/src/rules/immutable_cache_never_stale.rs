@@ -182,10 +182,12 @@ impl Rule for ImmutableCacheNeverStale {
             // § 4.2.3's age: the larger of the stated `Age` and the apparent age
             // `Date` gives on arrival, plus the time since spent in our record;
             // the helper owns that estimate and what it leaves out.
+            // At the instant the request left, when the client chose to revalidate:
+            // its record is stamped once the answer is in, a duration later.
             let current_age = crate::helpers::cache_control::estimated_age(
                 &prev_resp.headers,
                 prev_tx.timestamp,
-                tx.timestamp,
+                tx.departed(),
             );
 
             // Only the two revalidation preconditions count as "revalidation" here:
@@ -618,6 +620,8 @@ mod tests {
         tx.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"a\"")]);
         tx.timestamp = base + chrono::Duration::seconds(10);
+        // Sent at the boundary: the age is judged when the request left.
+        tx.timing.duration_ms = 0;
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         assert!(crate::test_helpers::run_rule(
             &rule,
@@ -628,6 +632,44 @@ mod tests {
             ]),
         )
         .is_none());
+    }
+
+    /// **The age is the one the request left at.** A record is stamped once
+    /// its response is in, and its duration runs from the request's departure,
+    /// so a revalidation sent at age 5 that took 15 seconds to answer is
+    /// stamped at age 20. The client decided at 5; the immutable response was fresh, so the conditional request was one the extension says not to send.
+    #[rstest::rstest]
+    #[case::sent_while_fresh(15000, true)]
+    #[case::sent_and_answered_at_once(0, false)]
+    fn a_revalidation_is_judged_at_the_age_it_was_sent(
+        #[case] duration_ms: u64,
+        #[case] reported: bool,
+    ) {
+        let base = Utc::now();
+        let prev = make_prev_with_headers(
+            &[
+                ("cache-control", "max-age=10, immutable"),
+                ("etag", "\"a\""),
+            ],
+            base,
+        );
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.client = crate::test_helpers::make_test_client();
+        tx.request.uri = "/resource".to_string();
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"a\"")]);
+        tx.timestamp = base + chrono::Duration::seconds(20);
+        tx.timing.duration_ms = duration_ms;
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
+        let found = crate::test_helpers::run_rule(
+            &ImmutableCacheNeverStale,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "immutable_cache_never_stale",
+            ]),
+        );
+        assert_eq!(found.is_some(), reported, "{found:?}");
     }
 
     #[test]
