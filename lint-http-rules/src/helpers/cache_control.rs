@@ -635,8 +635,9 @@ pub fn fresh_when_observed(
 /// RFC 9651 does, and a later member of a repeated key replaces the earlier.
 ///
 /// The directives keep their `Cache-Control` meanings, read for the shared
-/// cache a CDN is: `s-maxage` overrides `max-age`, and `no-store`, a bare
-/// `no-cache` or a bare `private` leaves nothing to serve unvalidated. A
+/// cache a CDN is: `s-maxage` overrides `max-age`, and `no-store` (unless
+/// `must-understand` stands beside it), a bare `no-cache` or a bare `private`
+/// leaves nothing to serve unvalidated. A
 /// lifetime written as anything but a non-negative Integer -- `max-age="60"`,
 /// `max-age=60.0` -- is one § 2.1 has a cache not consume, so it grants
 /// nothing here either.
@@ -667,7 +668,10 @@ fn targeted_lifetime(headers: &HeaderMap) -> Option<i64> {
     let value_of = |key: &str| members.iter().rev().find(|m| m.key == key).map(|m| m.value);
     // A bare member is Boolean true; a String argument is the qualified form.
     let bare = |key: &str| value_of(key).is_some_and(|v| v.is_none_or(|v| v == "?1"));
-    if value_of("no-store").is_some() || bare("no-cache") || bare("private") {
+    // A `no-store` beside `must-understand` binds only the caches that do not
+    // implement that directive, here as in `Cache-Control`.
+    let no_store = value_of("no-store").is_some() && value_of("must-understand").is_none();
+    if no_store || bare("no-cache") || bare("private") {
         return None;
     }
     let integer = |v: Option<&str>| {
@@ -1164,6 +1168,7 @@ mod tests {
     #[case(&[("cdn-cache-control", "max-age=3600, s-maxage=900"), ("age", "1800")], None, 0, false)]
     #[case(&[("cdn-cache-control", "max-age=60, s-maxage=3600"), ("age", "1800")], None, 0, true)]
     #[case(&[("cdn-cache-control", "no-store, max-age=3600"), ("age", "1800")], None, 0, false)]
+    #[case(&[("cdn-cache-control", "max-age=3600, must-understand, no-store"), ("age", "1800")], None, 0, true)]
     #[case(&[("cdn-cache-control", "no-cache, max-age=3600"), ("age", "1800")], None, 0, false)]
     #[case(&[("cdn-cache-control", "no-cache=\"set-cookie\", max-age=3600"), ("age", "1800")], None, 0, true)]
     #[case(&[("cdn-cache-control", "private, max-age=3600"), ("age", "1800")], None, 0, false)]

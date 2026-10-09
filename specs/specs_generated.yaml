@@ -16302,43 +16302,43 @@ sources:
     snippet: If a targeted field in a given response is empty, or a parsing error is encountered, that field MUST be ignored by the cache (i.e., it behaves as if the field were not present, likely falling back to other cache-control mechanisms present).
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 652
+      line: 653
   - label: lint-http-rules/src/helpers/cache_control.rs (2)
     section: § 2.1
     snippet: Implementations SHOULD NOT consume values that violate these inferred constraints.
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 653
+      line: 654
   - label: lint-http-rules/src/helpers/cache_control.rs (3)
     section: § 2.1
     snippet: Targeted fields are Dictionary Structured Fields (Section 3.2 of [STRUCTURED-FIELDS]).
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 651
+      line: 652
   - label: lint-http-rules/src/helpers/cache_control.rs (4)
     section: § 2.2
     snippet: The semantics and precedence of cache directives in a targeted field are the same as those in Cache-Control.
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 655
+      line: 656
   - label: lint-http-rules/src/helpers/cache_control.rs (5)
     section: § 2.2
     snippet: the cache MUST select the first (in target-list order) field with a valid, non-empty value and use its value to determine the caching policy for the response, and it MUST ignore the Cache-Control and Expires header fields in that response, unless no valid, non-empty value is available from the listed header fields.
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 654
+      line: 655
   - label: lint-http-rules/src/helpers/cache_control.rs (6)
     section: § 2.4
     snippet: However, this suffix MUST NOT be used on its own to identify targeted fields; it is only a convention.
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 657
+      line: 658
   - label: lint-http-rules/src/helpers/cache_control.rs (7)
     section: § 3
     snippet: It applies to caches that are part of a distributed network that operate on behalf of an origin server (commonly called a CDN).
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 656
+      line: 657
 - label: RFC 9218
   url: https://www.rfc-editor.org/rfc/rfc9218.html
   fragments:
@@ -16769,7 +16769,7 @@ sources:
     snippet: Note that when duplicate Dictionary keys are encountered, all but the last instance are ignored.
     cited_by:
     - file: lint-http-rules/src/helpers/cache_control.rs
-      line: 666
+      line: 667
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
       line: 780
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
