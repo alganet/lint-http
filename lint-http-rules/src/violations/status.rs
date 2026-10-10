@@ -491,6 +491,12 @@ defects! {
     /// no keyword and rank on whether the exchange survives, which here it does
     /// not.
     ///
+    /// **The HTTP already in use, on top of a stack, is not switched to.** A
+    /// `101` names its protocols bottom-up, and RFC 2817 answers `Upgrade:
+    /// TLS/1.0` with `TLS/1.0, HTTP/1.1`: the client's own HTTP/1.1, carried over
+    /// the TLS it asked for. That top member is not compared; the version in use
+    /// named alone, or beneath another member, or another version on top, is.
+    ///
     // cite(RFC 9110 § 7.8): "A server MUST NOT switch to a protocol that was not indicated by the client in the corresponding request's Upgrade header field."
     STATUS_101_PROTOCOL_FORBIDDEN = {
         id: "status_101_protocol_forbidden",
@@ -527,6 +533,13 @@ defects! {
     /// consistent with what was recorded. `warn`, because everything on the wire
     /// is legible and the exchange works — what is wrong is that a hand-off was
     /// announced and did not take.
+    ///
+    /// **HTTP the new protocol carries is the hand-off having taken.** A `101`
+    /// names the stack it switches to bottom-up, and where the top of it is HTTP
+    /// -- `HTTP/2.0`, `h2c` (which is HTTP/2), or `TLS`, whose upgrade finishes the
+    /// HTTP/1.1 request it was asked on -- HTTP of that version afterwards is the
+    /// new protocol speaking. HTTP of another version, or after `websocket`, is
+    /// still the finding.
     ///
     // cite(RFC 9110 § 15.2.2): "The 101 (Switching Protocols) status code indicates that the server understands and is willing to comply with the client's request, via the Upgrade header field (Section 7.8), for a change in the application protocol being used on this connection."
     STATUS_101_IGNORED = {
