@@ -76,6 +76,28 @@ Content-Encoding: gzip
 Vary: Accept-Encoding
 ```
 
+### ✅ Good — x-gzip is another name for gzip, so one tag names both
+
+```http
+GET /a HTTP/1.1
+Host: example.com
+Accept-Encoding: gzip
+
+HTTP/1.1 200 OK
+ETag: "123"
+Content-Encoding: gzip
+Vary: Accept-Encoding
+
+GET /a HTTP/1.1
+Host: example.com
+Accept-Encoding: x-gzip
+
+HTTP/1.1 200 OK
+ETag: "123"
+Content-Encoding: x-gzip
+Vary: Accept-Encoding
+```
+
 ### ❌ Bad — the unencoded and the gzip response share a strong tag
 
 ```http

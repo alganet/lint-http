@@ -12,6 +12,9 @@
 //! And the question a rule reading content *as* its media type asks before it
 //! reads an octet: whether the captured octets are still under a coding,
 //! content or transfer, and so not data in that media type at all.
+//!
+//! And which coding a name denotes, which every reader comparing two coding
+//! names asks before it compares them.
 
 use hyper::HeaderMap;
 
@@ -77,6 +80,28 @@ pub fn captured_octets_coded(headers: &HeaderMap) -> bool {
     transfer_coded || !applied_codings(headers).is_empty()
 }
 
+/// The coding a name denotes: the name folded to lower case, except that the
+/// two aliases RFC 9110 has a recipient read as another coding answer as that
+/// coding.
+///
+/// `x-compress` and `x-gzip` are older names of `compress` and `gzip`, and the
+/// sections defining both end with the sentences below. RFC 9112 § 7.2 names
+/// the same two as transfer codings defined by the content coding's algorithm,
+/// so the answer holds at both layers. A reader asking whether two names apply
+/// one transformation compares what this returns; a finding still quotes the
+/// name the sender wrote, since that is the line an operator goes looking for.
+// cite(RFC 9110 § 8.4.1.1): "A recipient SHOULD consider "x-compress" to be equivalent to "compress"."
+// cite(RFC 9110 § 8.4.1.3): "A recipient SHOULD consider "x-gzip" to be equivalent to "gzip"."
+// cite(RFC 9112 § 7.2): "The following transfer coding names for compression are defined by the same algorithm as their corresponding content coding:"
+pub fn coding_denoted(name: &str) -> String {
+    let folded = name.to_ascii_lowercase();
+    match folded.as_str() {
+        "x-gzip" => "gzip".to_string(),
+        "x-compress" => "compress".to_string(),
+        _ => folded,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -98,6 +123,17 @@ mod tests {
             h.append("content-encoding", l.parse().expect("a test value"));
         }
         assert_eq!(applied_codings(&h), expected);
+    }
+
+    #[rstest]
+    #[case::gzip("gzip", "gzip")]
+    #[case::x_gzip("x-gzip", "gzip")]
+    #[case::x_gzip_in_capitals("X-GZIP", "gzip")]
+    #[case::x_compress("x-compress", "compress")]
+    #[case::other_x_name("x-br", "x-br")]
+    #[case::br_folded("BR", "br")]
+    fn coding_denoted_reads_an_alias_as_its_coding(#[case] name: &str, #[case] expected: &str) {
+        assert_eq!(coding_denoted(name), expected);
     }
 
     #[rstest]

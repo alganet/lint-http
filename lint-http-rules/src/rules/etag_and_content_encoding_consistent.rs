@@ -61,6 +61,11 @@ impl RuleMeta for EtagAndContentEncodingConsistent {
                 snippet: "GET /a HTTP/1.1\nHost: example.com\n\nHTTP/1.1 200 OK\nETag: W/\"123\"\nVary: Accept-Encoding\n\nGET /a HTTP/1.1\nHost: example.com\nAccept-Encoding: gzip\n\nHTTP/1.1 200 OK\nETag: W/\"123\"\nContent-Encoding: gzip\nVary: Accept-Encoding\n",
             },
             Example {
+                compliance: Compliance::Compliant,
+                label: Some("— x-gzip is another name for gzip, so one tag names both"),
+                snippet: "GET /a HTTP/1.1\nHost: example.com\nAccept-Encoding: gzip\n\nHTTP/1.1 200 OK\nETag: \"123\"\nContent-Encoding: gzip\nVary: Accept-Encoding\n\nGET /a HTTP/1.1\nHost: example.com\nAccept-Encoding: x-gzip\n\nHTTP/1.1 200 OK\nETag: \"123\"\nContent-Encoding: x-gzip\nVary: Accept-Encoding\n",
+            },
+            Example {
                 compliance: Compliance::NonCompliant,
                 label: Some("— the unencoded and the gzip response share a strong tag"),
                 snippet: "GET /a HTTP/1.1\nHost: example.com\n\nHTTP/1.1 200 OK\nETag: \"123\"\nVary: Accept-Encoding\n\nGET /a HTTP/1.1\nHost: example.com\nAccept-Encoding: gzip\n\nHTTP/1.1 200 OK\nETag: \"123\"\nContent-Encoding: gzip\nVary: Accept-Encoding\n",
@@ -114,6 +119,18 @@ impl Rule for EtagAndContentEncodingConsistent {
             return Vec::new();
         };
         let here = crate::helpers::content_coding::applied_codings(&resp.headers);
+        // Compared as the codings the names denote. `gzip` and `x-gzip` are one
+        // transformation, so a gzip response and an x-gzip one hold the same
+        // octets and the same tag is the right tag for both -- an origin that
+        // answers in whichever spelling the request asked in is doing exactly
+        // that.
+        let denoted = |codings: &[String]| -> Vec<String> {
+            codings
+                .iter()
+                .map(|c| crate::helpers::content_coding::coding_denoted(c))
+                .collect()
+        };
+        let here_denoted = denoted(&here);
 
         // The newest earlier `200` under the same tag with a different coding.
         // One finding per response: the tag is the defect, and naming every
@@ -126,7 +143,8 @@ impl Rule for EtagAndContentEncodingConsistent {
         let Some(there) = history.iter().find_map(|earlier| {
             let earlier_resp = earlier.response.as_ref()?;
             let theirs = crate::helpers::content_coding::applied_codings(&earlier_resp.headers);
-            (strong_tag(earlier).as_deref() == Some(tag.as_str()) && theirs != here)
+            (strong_tag(earlier).as_deref() == Some(tag.as_str())
+                && denoted(&theirs) != here_denoted)
                 .then_some(theirs)
         }) else {
             return Vec::new();
@@ -203,6 +221,9 @@ mod tests {
     #[case::identity_is_none(Some("identity"), None, false)]
     #[case::empty_is_none(Some(""), None, false)]
     #[case::ows_only(Some(" gzip "), Some("gzip"), false)]
+    #[case::x_gzip_is_gzip(Some("gzip"), Some("x-gzip"), false)]
+    #[case::x_compress_is_compress(Some("x-compress"), Some("compress"), false)]
+    #[case::alias_beside_another(Some("x-gzip, br"), Some("gzip"), true)]
     fn a_strong_tag_is_one_coding(
         #[case] earlier: Option<&str>,
         #[case] now: Option<&str>,
