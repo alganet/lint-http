@@ -16340,9 +16340,15 @@ sources:
     snippet: Implementations MUST NOT generate values that violate these inferred constraints on the cache directive's value.
     cited_by:
     - file: lint-http-rules/src/rules/cdn_cache_control_valid.rs
-      line: 200
+      line: 207
     - file: lint-http-rules/src/violations/cdn_cache_control.rs
       line: 58
+  - label: cdn_cache_control_valid (2)
+    section: § 2.1
+    snippet: In particular, string values whose first character is not alphabetic or "*" MUST be generated as Strings so that they are not mistaken for other types.
+    cited_by:
+    - file: lint-http-rules/src/rules/cdn_cache_control_valid.rs
+      line: 199
   - label: lint-http-rules/src/helpers/cache_control.rs
     section: § 2.1
     snippet: If a targeted field in a given response is empty, or a parsing error is encountered, that field MUST be ignored by the cache (i.e., it behaves as if the field were not present, likely falling back to other cache-control mechanisms present).

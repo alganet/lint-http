@@ -190,6 +190,13 @@ impl Rule for CdnCacheControlValid {
             return Vec::new();
         };
         // cite(RFC 9213 § 2.1): "Targeted fields are Dictionary Structured Fields (Section 3.2 of [STRUCTURED-FIELDS])."
+        //
+        // The sentence about strings needs no reading of its own. A value
+        // whose first character is not alphabetic or "*", written as anything
+        // but a String, either fails the parse below, which is the Structured
+        // Fields entry's, or reads as a number, which `satisfies` refuses for
+        // every directive that takes a String.
+        // cite(RFC 9213 § 2.1): "In particular, string values whose first character is not alphabetic or "*" MUST be generated as Strings so that they are not mistaken for other types."
         let Ok(members) = crate::helpers::structured_fields::parse_dictionary(&value) else {
             return Vec::new();
         };
@@ -261,6 +268,7 @@ mod tests {
     #[case::boolean_as_string("public=\"yes\"", 1)]
     #[case::field_list_as_token("private=set-cookie", 1)]
     #[case::field_list_false("no-cache=?0", 1)]
+    #[case::digits_not_written_as_a_string("no-cache=123", 1)]
     #[case::two_wrong("max-age=\"60\", no-store=1", 2)]
     #[case::earlier_duplicate_still_written("max-age=\"60\", max-age=60", 1)]
     fn each_directive_is_read_against_its_inferred_type(
