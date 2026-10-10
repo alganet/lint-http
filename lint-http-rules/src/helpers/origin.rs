@@ -103,6 +103,13 @@ pub enum OriginDefect<'a> {
     Scheme(SchemeNameDefect<'a>),
     /// A character no part of a URI is composed from.
     Character(char),
+    /// A serialized origin in every part but its port, which is a run of digits
+    /// no sixteen-bit integer holds: `https://example.com:99999`. Both grammars
+    /// derive it — RFC 6454's `port = *DIGIT` and Fetch's `serialized-port =
+    /// 1*5DIGIT` — so it is not [`Self::NotSerialized`], whose finding says the
+    /// value derives from nothing; what refuses it is the URL Standard's width,
+    /// and the variant carries the digits so the finding can name them.
+    PortInvalid(&'a str),
     /// Neither `null` nor anything a `serialized-origin` generates: no `://`
     /// at all, or an authority the shared predicate refuses. **Deriving from
     /// none of my alternatives is what the catalogue cannot name**, which is why
@@ -119,6 +126,9 @@ impl OriginDefect<'_> {
             Self::Character(c) => format!(
                 "Origin holds {}, which no part of a URI is composed from",
                 crate::helpers::shown::describe_char(c)
+            ),
+            Self::PortInvalid(port) => format!(
+                "Origin names port {port}, which no origin has: a URL's port is a 16-bit unsigned integer"
             ),
             Self::NotSerialized => "Origin is not a valid serialized origin".to_string(),
         }
@@ -141,8 +151,18 @@ pub fn validate_origin_value(s: &str) -> Result<(), OriginDefect<'_>> {
     // from without revealing what it was reading.
     // cite(RFC 6454 § 7.1): "serialized-origin = scheme "://" host [ ":" port ]"
     if let Some(colon_pos) = scheme_authority_marker(s_trim) {
-        // no path allowed
-        if s_trim[colon_pos + 3..].contains('/') {
+        // No path allowed — asked of the URI the value begins with, which ends
+        // at the first character no URI holds. Asked of the whole remainder,
+        // `https://a.example https://b.example` was a path: the second origin's
+        // `//` holds a slash, and it sits past a space no reading of the first
+        // one reaches. RFC 6454's `origin-list` writes exactly that value, and
+        // Fetch's `Origin = origin-or-null` supplants it, so the space is the
+        // finding, which the alphabet test below names — as it already did for
+        // `https://a.example null`, where no slash followed.
+        let after = &s_trim[colon_pos + 3..];
+        let uri =
+            find_non_uri_char(after).map_or(after, |c| after.split(c).next().unwrap_or(after));
+        if uri.contains('/') {
             return Err(OriginDefect::PathPresent);
         }
         if let Some(defect) = scheme_if_present(s_trim) {
@@ -168,10 +188,10 @@ pub fn validate_origin_value(s: &str) -> Result<(), OriginDefect<'_>> {
         // the two validators cannot drift apart on what an origin is. A lack of
         // host reports the same generic reason, so callers that inspect the
         // string do not need to handle multiple error forms.
-        if !is_valid_serialized_origin(s_trim) {
-            return Err(OriginDefect::NotSerialized);
-        }
-        return Ok(());
+        return read_serialized_origin(s_trim).map_err(|refusal| match refusal {
+            Some(port) => OriginDefect::PortInvalid(port),
+            None => OriginDefect::NotSerialized,
+        });
     }
 
     Err(OriginDefect::NotSerialized)
@@ -301,16 +321,35 @@ pub fn ascii_serialized_origin(value: &str) -> Option<String> {
 // syntax) that Fetch's serialization would reject.
 // cite(Fetch § 3.2): "The origin serialization defined here is more constrained than [RFC3986]’s grammar in two substantial ways."
 pub fn is_valid_serialized_origin(val: &str) -> bool {
+    read_serialized_origin(val).is_ok()
+}
+
+/// The port of a value that is a serialized origin in every part but its port's
+/// width — `https://example.com:99999` answers `99999` — and `None` for every
+/// other value, valid or not.
+///
+/// **The width is not the grammar's**, which is why it is asked apart: RFC
+/// 6454's `port = *DIGIT` and Fetch's `serialized-port = 1*5DIGIT` both derive
+/// `99999`, so a caller reporting it under its field's grammar entry claims a
+/// production broke that did not. Only a value that passed every other test can
+/// answer here, so a finding naming the port is the whole of what is wrong.
+pub fn port_beyond_sixteen_bits(val: &str) -> Option<&str> {
+    read_serialized_origin(val).err().flatten()
+}
+
+/// [`is_valid_serialized_origin`]'s reading, refusing with the port when the
+/// port's width is the one test the value failed, and with `None` otherwise.
+fn read_serialized_origin(val: &str) -> Result<(), Option<&str>> {
     let s = trim_ows(val);
     if s.is_empty() {
-        return false;
+        return Err(None);
     }
 
     // The `://` is located rather than split on, because a `://` further along
     // is data rather than a delimiter: `scheme_authority_marker` is that
     // question's one answer and argues at its own site why `find("://")` is not.
     let Some(marker) = scheme_authority_marker(s) else {
-        return false;
+        return Err(None);
     };
     let scheme = &s[..marker];
 
@@ -320,7 +359,7 @@ pub fn is_valid_serialized_origin(val: &str) -> bool {
     // in `helpers::headers`, on the shelf keyed by the field rather than by the
     // question — the same reason the sixteen-bit port predicate was missed.
     if validate_scheme_name(scheme).is_err() {
-        return false;
+        return Err(None);
     }
 
     // Where the authority ends is § 3.2's sentence and not this function's; the
@@ -329,10 +368,10 @@ pub fn is_valid_serialized_origin(val: &str) -> bool {
     // nothing else. Enumerating the terminators here instead is how `?` and `#`
     // stayed acceptable for as long as `/` did not.
     let Some(rest) = authority_component(s) else {
-        return false;
+        return Err(None);
     };
     if rest != &s[marker + "://".len()..] {
-        return false;
+        return Err(None);
     }
 
     // `authority = [ userinfo "@" ] host [ ":" port ]` is the production this
@@ -348,10 +387,10 @@ pub fn is_valid_serialized_origin(val: &str) -> bool {
     // string, so this is not the grammar's line. An origin naming no host names
     // nothing to compare against, and every caller here is comparing origins.
     if host.is_empty() {
-        return false;
+        return Err(None);
     }
     if validate_uri_host(host).is_err() {
-        return false;
+        return Err(None);
     }
 
     // Sixteen bits, and the licence to ask that of *this* value is the URL
@@ -360,9 +399,19 @@ pub fn is_valid_serialized_origin(val: &str) -> bool {
     // of that width. `0` is one of them, so an origin naming it is a serialized
     // origin; the shared reader rejected it until this was read.
     // cite(URL § 4.1): "A URL’s port is either null or a 16-bit unsigned integer that identifies a networking port."
+    //
+    // A port of no digits, or of a character that is no DIGIT, is the grammar's
+    // refusal and not this one: only a run of digits too wide is a number that
+    // could have been a port.
     match port {
-        Some(port) => port_number(port).is_some(),
-        None => true,
+        Some(port) if port_number(port).is_none() => {
+            if !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) {
+                Err(Some(port))
+            } else {
+                Err(None)
+            }
+        }
+        _ => Ok(()),
     }
 }
 
@@ -415,7 +464,7 @@ mod tests {
         assert!(validate_origin_value("http://example.com:0").is_ok());
     }
 
-    /// The four variants, each named and each rendered — the split between them
+    /// The five variants, each named and each rendered — the split between them
     /// is a decision rather than a coincidence, which is why the messages are
     /// pinned beside the variants.
     #[test]
@@ -460,6 +509,66 @@ mod tests {
                 "for {after}"
             );
         }
+    }
+
+    /// Two origins separated by a space are RFC 6454's `origin-list`, which
+    /// Fetch's `Origin = origin-or-null` supplants: the space is the defect,
+    /// and the second origin's `//` is past it, where no path of the first one
+    /// can be. A path before the space is still the first origin's.
+    #[rstest]
+    #[case("https://a.example https://b.example", OriginDefect::Character(' '))]
+    #[case("https://a.example null", OriginDefect::Character(' '))]
+    #[case("https://a.example/p https://b.example", OriginDefect::PathPresent)]
+    #[case("https://a.example/ ", OriginDefect::PathPresent)]
+    #[case(
+        "https://a.example\u{a0}https://b.example",
+        OriginDefect::Character('\u{a0}')
+    )]
+    fn the_path_test_reads_the_uri_the_value_begins_with(
+        #[case] value: &str,
+        #[case] want: OriginDefect<'static>,
+    ) {
+        assert_eq!(validate_origin_value(value), Err(want), "{value}");
+    }
+
+    /// A port of digits too wide for sixteen bits derives from both grammars,
+    /// so it is named as the number it is; a port the grammar itself refuses —
+    /// no digits, a sign, a letter — stays the value that derives from neither
+    /// alternative, and a value refused for any other reason first is not
+    /// answered by its port.
+    #[rstest]
+    #[case("https://example.com:99999", Err(OriginDefect::PortInvalid("99999")))]
+    #[case("https://example.com:65536", Err(OriginDefect::PortInvalid("65536")))]
+    #[case("https://example.com:123456", Err(OriginDefect::PortInvalid("123456")))]
+    #[case("https://example.com:65535", Ok(()))]
+    #[case("https://example.com:0", Ok(()))]
+    #[case("https://example.com:", Err(OriginDefect::NotSerialized))]
+    #[case("https://example.com:+443", Err(OriginDefect::NotSerialized))]
+    #[case("https://example.com:9x", Err(OriginDefect::NotSerialized))]
+    #[case("https://:99999", Err(OriginDefect::NotSerialized))]
+    #[case("https://example.com:99999/p", Err(OriginDefect::PathPresent))]
+    fn a_port_too_wide_is_named(
+        #[case] value: &str,
+        #[case] want: Result<(), OriginDefect<'static>>,
+    ) {
+        assert_eq!(validate_origin_value(value), want, "{value}");
+        let port = match want {
+            Err(OriginDefect::PortInvalid(port)) => Some(port),
+            _ => None,
+        };
+        assert_eq!(port_beyond_sixteen_bits(value), port, "{value}");
+        assert!(
+            !is_valid_serialized_origin(value) || want.is_ok(),
+            "{value}"
+        );
+    }
+
+    #[test]
+    fn a_port_too_wide_is_rendered_with_its_digits() {
+        assert_eq!(
+            OriginDefect::PortInvalid("99999").message(),
+            "Origin names port 99999, which no origin has: a URL's port is a 16-bit unsigned integer"
+        );
     }
 
     #[test]

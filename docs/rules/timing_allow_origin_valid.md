@@ -25,6 +25,7 @@ origin.
 - [list_member_missing](../violations/list_member_missing.md) — List with a one-element floor holds no element
 - [origin_malformed](../violations/origin_malformed.md) — An Origin derives from neither null nor a serialized origin
 - [origin_path_forbidden](../violations/origin_path_forbidden.md) — An Origin names a path the production has no component for
+- [origin_port_invalid](../violations/origin_port_invalid.md) — A serialized origin names a port no URL has
 - [uri_character_forbidden](../violations/uri_character_forbidden.md) — Value holds a character no URI is written with
 - [uri_scheme_character_forbidden](../violations/uri_scheme_character_forbidden.md) — URI scheme holds a character outside letters, digits, '+', '-' and '.'
 - [uri_scheme_empty](../violations/uri_scheme_empty.md) — URI scheme is empty
@@ -35,6 +36,7 @@ origin.
 - [Resource Timing §3.5.2](https://www.w3.org/TR/resource-timing/#sec-timing-allow-origin): `Timing-Allow-Origin` response header and its ABNF
 - [Fetch §3.2](https://fetch.spec.whatwg.org/#origin-header): `origin-or-null` and `serialized-origin`, the productions the grammar's members resolve to (`null` is case-sensitive)
 - [RFC 6454 §7.1](https://www.rfc-editor.org/rfc/rfc6454.html#section-7.1): Origin header field syntax — `origin-list-or-null` is the literal `null` or a list of `serialized-origin`, and a `serialized-origin` is a scheme, `://`, a host and an optional port, with no path component
+- [URL §4.1](https://url.spec.whatwg.org/#url-representation): URL representation — a URL's port is null or a 16-bit unsigned integer, which bounds the digits a serialized origin's port may hold
 - [RFC 9110 §5.6.1.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.1.1): The list construct — `1#element => element *( OWS "," OWS element )`, and the sender's MUST NOT against an empty element
 - [RFC 9110 §5.6.1.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.1.2): The values a `1#element` production does not generate — the empty value among them — beside the recipient's instruction to ignore empty elements
 - [RFC 3986 §3.1](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.1): Scheme — `scheme = ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )`, the name before the first colon
@@ -78,6 +80,20 @@ Timing-Allow-Origin: https:///foo
 ```http
 HTTP/1.1 200 OK
 Timing-Allow-Origin: NULL
+```
+
+### ❌ Bad a port is a 16-bit integer
+
+```http
+HTTP/1.1 200 OK
+Timing-Allow-Origin: https://example.com:99999
+```
+
+### ❌ Bad members are separated by commas, not spaces
+
+```http
+HTTP/1.1 200 OK
+Timing-Allow-Origin: https://a.example https://b.example
 ```
 
 ### ❌ Bad

@@ -4037,10 +4037,20 @@ enabled = "true"
     /// and those state RFC 9110 § 2.2's MUST NOT, which RFC 6265 § 4.1.1
     /// weakens for `Set-Cookie`; the two rules leaving those ids changes no
     /// count, since thirty-odd others share each of them.
+    ///
+    /// **127, and it is the serialized-origin seam carrying a third entry.**
+    /// `origin_path_forbidden` and `origin_malformed` are already declared by
+    /// the three rules that call the shared reader — two over `Origin`, one
+    /// over a `Timing-Allow-Origin` member — and `origin_port_invalid` is that
+    /// reader's third answer no production owns: a port the grammar admits and
+    /// no sixteen-bit integer holds. `access_control_allow_origin_valid` is a
+    /// fourth declarer because the response field writes the same production;
+    /// it reads `access-control-allow-origin` and the others do not, which is
+    /// `Alt-Used`'s seam at 120.
     #[test]
     fn no_violation_is_emitted_by_two_rules() {
         /// Read from what the assertion prints, never incremented.
-        const CEILING: usize = 126;
+        const CEILING: usize = 127;
 
         let mut declarers: std::collections::BTreeMap<&str, Vec<&str>> =
             std::collections::BTreeMap::new();

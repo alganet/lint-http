@@ -9,14 +9,17 @@ use crate::violations::access_control_allow_origin::{
     FETCH_3_3_4,
 };
 use crate::violations::field::{FIELD_LINE_DUPLICATED, RFC_9110_5_3};
+use crate::violations::origin::{ORIGIN_PORT_INVALID, URL_4_1};
 use crate::violations::ViolationDef;
 
 /// The field's two findings, plus the one a field with no list form always has
-/// available: its own repetition.
+/// available: its own repetition, and the one a serialized origin carries
+/// wherever it is written: a port no sixteen-bit integer holds.
 static DECLARED: &[&ViolationDef] = &[
     &ACCESS_CONTROL_ALLOW_ORIGIN_EMPTY,
     &ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED,
     &FIELD_LINE_DUPLICATED,
+    &ORIGIN_PORT_INVALID,
 ];
 
 pub struct AccessControlAllowOriginValid;
@@ -68,6 +71,7 @@ impl RuleMeta for AccessControlAllowOriginValid {
             FETCH_3_3_4,
             FETCH_3_2,
             RFC_6454_7_1,
+            URL_4_1,
             RFC_9110_5_3,
         ]
     }
@@ -198,6 +202,18 @@ impl Rule for AccessControlAllowOriginValid {
                 return None;
             }
 
+            // A port too wide for sixteen bits derives from the field's grammar
+            // (`serialized-port = 1*5DIGIT`), so it is named as the number it
+            // is rather than as a value deriving from no alternative.
+            if let Some(port) = crate::helpers::origin::port_beyond_sixteen_bits(&member) {
+                return Some(ctx.report_with(
+                    &ORIGIN_PORT_INVALID,
+                    format!(
+                        "Access-Control-Allow-Origin names port {port} in '{}', which no origin has: a URL's port is a 16-bit unsigned integer",
+                        crate::helpers::shown::shown_in_finding(&member)
+                    ),
+                ));
+            }
             if !crate::helpers::origin::is_valid_serialized_origin(&member) {
                 return Some(ctx.report_with(
                     &ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED,
@@ -283,6 +299,39 @@ mod tests {
             val,
             v
         );
+    }
+
+    /// A port of digits too wide for sixteen bits derives from the field's
+    /// grammar (`serialized-port = 1*5DIGIT`), so it is named as the number it
+    /// is; a port the grammar refuses stays the value deriving from nothing.
+    #[rstest]
+    #[case("https://example.com:65536", "origin_port_invalid", "port 65536")]
+    #[case("https://example.com:99999", "origin_port_invalid", "port 99999")]
+    #[case(
+        "https://example.com:",
+        "access_control_allow_origin_malformed",
+        "invalid origin"
+    )]
+    #[case(
+        "https://example.com:9x",
+        "access_control_allow_origin_malformed",
+        "invalid origin"
+    )]
+    fn a_port_too_wide_is_named(#[case] val: &str, #[case] id: &str, #[case] said: &str) {
+        let rule = AccessControlAllowOriginValid;
+        let tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("access-control-allow-origin", val)],
+        );
+        let v = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        )
+        .unwrap_or_else(|| panic!("expected a finding for '{val}'"));
+        assert_eq!(v.violation, id, "{val}");
+        assert!(v.message.contains(said), "{}", v.message);
     }
 
     // § 3.2 terminates an authority at "/", "?" or "#", and a serialized origin

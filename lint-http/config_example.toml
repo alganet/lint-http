@@ -2745,6 +2745,10 @@ severity = "warn"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.origin_port_invalid]
+# A serialized origin names a port no URL has
+severity = "warn"
+
 [violations.p3p_obsolete]
 # A response advertises a privacy policy in a field whose specification is obsolete
 severity = "info"

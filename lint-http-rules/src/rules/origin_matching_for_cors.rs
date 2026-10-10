@@ -10,7 +10,8 @@ use crate::violations::access_control_allow_origin::{
 };
 use crate::violations::field::{FIELD_LINE_DUPLICATED, RFC_9110_5_3};
 use crate::violations::origin::{
-    origin_defect, ORIGIN_MALFORMED, ORIGIN_PATH_FORBIDDEN, RFC_6454_7_1,
+    origin_defect, ORIGIN_MALFORMED, ORIGIN_PATH_FORBIDDEN, ORIGIN_PORT_INVALID, RFC_6454_7_1,
+    URL_4_1,
 };
 use crate::violations::uri::{
     RFC_3986_2, RFC_3986_3_1, URI_CHARACTER_FORBIDDEN, URI_SCHEME_CHARACTER_FORBIDDEN,
@@ -19,15 +20,15 @@ use crate::violations::uri::{
 use crate::violations::vary::FETCH_CORS_HTTP_CACHES;
 use crate::violations::ViolationDef;
 
-/// Nine, across four subjects, and the spread is the rule's subject matter: it
+/// Ten, across four subjects, and the spread is the rule's subject matter: it
 /// reads an `Origin` and an `Access-Control-Allow-Origin` and asks whether they
 /// agree.
 ///
 /// The two productions an `Origin` borrows are RFC 3986's — a scheme name, and
-/// the alphabet a URI is composed from — and the two verdicts left over are the
-/// field's own, on the `origin` subject that now holds them: a path where the
-/// production has no path component, and a value deriving from neither
-/// alternative. The response field's two are what the CORS check refuses,
+/// the alphabet a URI is composed from — and the three verdicts left over are
+/// the field's own, on the `origin` subject that now holds them: a path where
+/// the production has no path component, a port no sixteen-bit integer holds,
+/// and a value deriving from neither alternative. The response field's two are what the CORS check refuses,
 /// and the repeated field line is § 5.3's wherever it happens.
 ///
 /// **A `*` beside a credentials `true` is not among them.** It had an entry
@@ -45,6 +46,7 @@ static DECLARED: &[&ViolationDef] = &[
     &FIELD_LINE_DUPLICATED,
     &ORIGIN_PATH_FORBIDDEN,
     &ORIGIN_MALFORMED,
+    &ORIGIN_PORT_INVALID,
     &ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED,
     &ACCESS_CONTROL_ALLOW_ORIGIN_CONFLICTING,
 ];
@@ -97,6 +99,7 @@ impl RuleMeta for OriginMatchingForCors {
         &[
             RFC_6454,
             RFC_6454_7_1,
+            URL_4_1,
             RFC_6454_6_2,
             FETCH_3_3_3,
             FETCH_3_3_4,
@@ -502,13 +505,18 @@ mod tests {
     }
 
     /// The two productions the shared reader borrows report under their own
-    /// ids, and the two verdicts about the field's own grammar under the
+    /// ids, and the three verdicts about the field's own grammar under the
     /// field's — the mapping is total now, where it used to hand half the
-    /// answers back for the caller to word.
+    /// answers back for the caller to word. Two origins separated by a space
+    /// are the space, not a path: the second one's `//` is past it. A port of
+    /// digits too wide for sixteen bits derives from the grammar and is named
+    /// as the number it is.
     #[rstest]
     #[case("1http://example.com", Some("uri_scheme_leading_letter_missing"))]
     #[case("https://exa<mple.com", Some("uri_character_forbidden"))]
     #[case("https://example.com/p", Some("origin_path_forbidden"))]
+    #[case("https://a.example https://b.example", Some("uri_character_forbidden"))]
+    #[case("https://example.com:99999", Some("origin_port_invalid"))]
     #[case("invalid-origin", Some("origin_malformed"))]
     fn an_origin_defect_reports_under_the_production_it_broke(
         #[case] origin: &str,
