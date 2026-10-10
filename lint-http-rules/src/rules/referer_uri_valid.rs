@@ -139,7 +139,7 @@ impl RuleMeta for RefererUriValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads the `Referer` request header field against the production RFC 9110 §10.1.3 gives it — `Referer = absolute-URI / partial-URI` — and against the two components that section forbids a user agent to include.\n\n**The field's value is not a `URI-reference`, and the difference is the whole point.** `URI` and `relative-ref` each end in an optional `[ \"#\" fragment ]` group; `absolute-URI` and `partial-URI` are those two rules with that group dropped, which RFC 9110 §4.1 states in as many words — a `partial-URI` *\"is defined for protocol elements that can contain a relative URI but not a fragment component\"* — and RFC 3986 §4.3 says the same of the absolute form. So a fragment in this field derives from no reading of the grammar, and §10.1.3's own MUST NOT names it beside the userinfo: *\"A user agent MUST NOT include the fragment and userinfo components of the URI reference [URI], if any, when generating the Referer field value.\"* Both are reported. A percent-encoded `%23` is data, not a fragment.\n\n**A userinfo is a credential leaking into a field servers log.** The finding withholds everything after the first colon of the subcomponent, which is what RFC 3986 §3.2.1 asks of an application rendering a URI, and it says so in the message; that section also deprecates the `user:password` form outright.\n\n**An `https` referrer on an unsecured request is reported.** §10.1.3: *\"A user agent MUST NOT send a Referer header field in an unsecured HTTP request if the referring resource was accessed with a secure protocol.\"* Both halves are read from a scheme — §4.2.2 defines `https` over a connection secured for HTTP communication and requires a client to secure its requests for such a resource, and §4.2.1 defines `http` over a TCP connection and nothing more. **The request's own scheme is not always on the wire**: it is there when the target is in absolute form, which is how HTTP/2 and HTTP/3 reassemble a target from `:scheme` and how an HTTP/1.1 request to a proxy is written, and it is absent from an origin-form target, where no captured field records it. A request whose scheme is unknown draws nothing from this check rather than being guessed at. **A browser is usually following the referring page when it does this:** Referrer Policy keeps `origin`, `origin-when-cross-origin` and `unsafe-url`, which send a secure page's origin or URL over an insecure request (§10.1), so the finding says that the referring page's policy is where it changes. RFC 9110's sentence has no exception for them, and the level stands.\n\n**The rest of the value.** Every character is measured against the set a URI is composed from — the union of `unreserved`, `gen-delims`, `sub-delims` and the `%` that opens a triplet — and each `%` against `pct-encoded = \"%\" HEXDIG HEXDIG`. That union is a **floor, not a ceiling**: `[` and `]` derive from no component but the host productions, and `:` and `@` from `pchar` but not from `reg-name`, so a character passing it has only been found somewhere in the generic syntax. What the value offers as a scheme is measured against `scheme = ALPHA *( ALPHA / DIGIT / \"+\" / \"-\" / \".\" )`, and a value failing it is not re-read as a relative reference, because a first path segment holding a colon is no `path-noscheme` (RFC 3986 §4.2). Where the value carries an authority — the `\"//\" authority path-abempty` alternative both `hier-part` and `relative-part` open with — the host and port are read as `uri-host [ \":\" port ]`, and an empty host under `http` or `https` is the MUST NOT those two schemes each state for themselves.\n\n**`Referer` is a singleton.** Neither alternative of its grammar is a comma-separated list, so RFC 9110 §5.3 forbids a second field line, and the report counts the lines rather than inspecting the joined value: a comma is a `sub-delims` character both alternatives admit inside a path or a query, so what a recipient recombines two lines into is a well-formed reference to a resource neither line named.\n\n**An empty value is reported as advice and says so.** `partial-URI` admits `path-empty`, so it is a same-document reference (RFC 3986 §4.4) resolving to the target URI the request already carried, and the grammar has no complaint. What makes it worth a word here — and this field differs from `Location` and `Content-Location` in it — is that §10.1.3 names the two things a user agent with no referring URI to state does, omit the field or send `about:blank`, and an empty value is neither. The MUST behind that is not reachable from a capture, because nothing in a message says where the target URI came from.\n\n**What this rule declines, and why.**\n\n- **The cross-origin SHOULD NOT.** §10.1.3 asks a user agent not to send the field when the referring resource was accessed securely and the request target has a different origin — *\"unless the referring resource explicitly allows Referer to be sent\"*. That permission is stated by the referring resource's own response, in a different transaction, so the escape clause's antecedent is invisible here and a finding would report every conforming cross-origin request that carries it.\n- **The exclude-or-`about:blank` MUST.** Its antecedent is that the target URI came from a source with no URI of its own — a keyboard, a bookmark. No field records that.\n- **The intermediary SHOULD NOT** — *\"An intermediary SHOULD NOT modify or delete the Referer header field when the field value shares the same scheme and host as the target URI.\"* Deciding it means comparing a message against the same message before some intermediary handled it, and a capture is one message.\n- **Whether the value names the resource the request actually came from.** §10.1.3 permits a user agent to *\"truncate parts other than the referring origin\"*, so a value naming less than the full URI is conforming, and nothing in a single transaction knows what the referring resource was.\n- **Whether an `http` or `https` authority resolves, or a port is one a transport could carry.** `port` is `*DIGIT` (RFC 3986 §3.2.3), which bounds nothing at either end.\n\n**What other rules own.** A fragment on the *request target* is `request_target_no_fragment`'s, on every version; a malformed percent-encoding in the target is `request_uri_percent_encoding_valid`'s. The same `absolute-URI / partial-URI` production governs `Content-Location` (RFC 9110 §8.7), whose rule reads the same fragment question from the grammar and RFC 9110 §2.2 alone — no MUST NOT names the component for that field."
+        "Reads the `Referer` request header field against the production RFC 9110 §10.1.3 gives it — `Referer = absolute-URI / partial-URI` — and against the two components that section forbids a user agent to include.\n\n**The field's value is not a `URI-reference`, and the difference is the whole point.** `URI` and `relative-ref` each end in an optional `[ \"#\" fragment ]` group; `absolute-URI` and `partial-URI` are those two rules with that group dropped, which RFC 9110 §4.1 states in as many words — a `partial-URI` *\"is defined for protocol elements that can contain a relative URI but not a fragment component\"* — and RFC 3986 §4.3 says the same of the absolute form. So a fragment in this field derives from no reading of the grammar, and §10.1.3's own MUST NOT names it beside the userinfo: *\"A user agent MUST NOT include the fragment and userinfo components of the URI reference [URI], if any, when generating the Referer field value.\"* Both are reported. A percent-encoded `%23` is data, not a fragment.\n\n**A userinfo is a credential leaking into a field servers log.** The finding withholds everything after the first colon of the subcomponent, which is what RFC 3986 §3.2.1 asks of an application rendering a URI, and it says so in the message; that section also deprecates the `user:password` form outright.\n\n**An `https` referrer on an unsecured request is reported.** §10.1.3: *\"A user agent MUST NOT send a Referer header field in an unsecured HTTP request if the referring resource was accessed with a secure protocol.\"* Both halves are read from a scheme — §4.2.2 defines `https` over a connection secured for HTTP communication and requires a client to secure its requests for such a resource, and §4.2.1 defines `http` over a TCP connection and nothing more. **The request's own scheme is not always on the wire**: it is there when the target is in absolute form, which is how HTTP/2 and HTTP/3 reassemble a target from `:scheme` and how an HTTP/1.1 request to a proxy is written, and it is absent from an origin-form target, where no captured field records it. A request whose scheme is unknown draws nothing from this check rather than being guessed at. **A browser is usually following the referring page when it does this:** Referrer Policy keeps `origin`, `origin-when-cross-origin` and `unsafe-url`, which send a secure page's origin or URL over an insecure request (§10.1), so the finding says that the referring page's policy is where it changes. RFC 9110's sentence has no exception for them, and the level stands.\n\n**The rest of the value.** Every character is measured against the set a URI is composed from — the union of `unreserved`, `gen-delims`, `sub-delims` and the `%` that opens a triplet — and each `%` against `pct-encoded = \"%\" HEXDIG HEXDIG`. That union is a **floor, not a ceiling**: `[` and `]` derive from no component but the host productions, and `:` and `@` from `pchar` but not from `reg-name`, so a character passing it has only been found somewhere in the generic syntax. What the value offers as a scheme is measured against `scheme = ALPHA *( ALPHA / DIGIT / \"+\" / \"-\" / \".\" )`, and a value failing it is not re-read as a relative reference, because a first path segment holding a colon is no `path-noscheme` (RFC 3986 §4.2). Where the value carries an authority — the `\"//\" authority path-abempty` alternative both `hier-part` and `relative-part` open with — the host and port are read as `uri-host [ \":\" port ]`, and an empty host under `http` or `https` is the MUST NOT those two schemes each state for themselves.\n\n**`Referer` is a singleton.** Neither alternative of its grammar is a comma-separated list, so RFC 9110 §5.3 forbids a second field line, and the report counts the lines rather than inspecting the joined value: a comma is a `sub-delims` character both alternatives admit inside a path or a query, so what a recipient recombines two lines into is a well-formed reference to a resource neither line named.\n\n**An empty value is reported as advice and says so.** `partial-URI` admits `path-empty`, so it is a same-document reference (RFC 3986 §4.4) resolving to the target URI the request already carried, and the grammar has no complaint. What makes it worth a word here — and this field differs from `Location` and `Content-Location` in it — is that §10.1.3 names the two things a user agent with no referring URI to state does, omit the field or send `about:blank`, and an empty value is neither. The MUST behind that is not reachable from a capture, because nothing in a message says where the target URI came from.\n\n**What this rule declines, and why.**\n\n- **The cross-origin SHOULD NOT.** §10.1.3 asks a user agent not to send the field when the referring resource was accessed securely and the request target has a different origin — *\"unless the referring resource explicitly allows Referer to be sent\"*. That permission is stated by the referring resource's own response, in a different transaction, so the escape clause's antecedent is invisible here and a finding would report every conforming cross-origin request that carries it.\n- **The exclude-or-`about:blank` MUST.** Its antecedent is that the target URI came from a source with no URI of its own — a keyboard, a bookmark. No field records that.\n- **The intermediary SHOULD NOT** — *\"An intermediary SHOULD NOT modify or delete the Referer header field when the field value shares the same scheme and host as the target URI.\"* Deciding it means comparing a message against the same message before some intermediary handled it, and a capture is one message.\n- **Whether the value names the resource the request actually came from.** §10.1.3 permits a user agent to *\"truncate parts other than the referring origin\"*, so a value naming less than the full URI is conforming, and nothing in a single transaction knows what the referring resource was.\n- **Whether an `http` or `https` authority resolves, or a port is one a transport could carry.** `port` is `*DIGIT` (RFC 3986 §3.2.3), which bounds nothing at either end.\n\n**What other rules own.** A fragment on the *request target* is `request_target_no_fragment`'s, on every version; a malformed percent-encoding in the target is `request_uri_percent_encoding_valid`'s. The same `absolute-URI / partial-URI` production governs `Content-Location` (RFC 9110 §8.7), whose rule reads the same fragment question from the grammar and RFC 9110 §2.2 alone — no MUST NOT names the component for that field.\n\n**A `Referer` naming a document a redirect handed is the server's octets.** The document a followed 3xx fetched has the URI its `Location` referenced, and a `%` that opens no triplet, or a character no URI is composed from, survives a browser's URL parser into that URI and into every `Referer` naming it. Those two octet questions are reported on the `Location` that carried them and are not asked of such a value here; every other question is."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -191,6 +191,14 @@ impl RuleMeta for RefererUriValid {
                 label: Some("A `partial-URI`, resolved against the target URI"),
                 snippet: "GET / HTTP/1.1\nReferer: /relative/path?q=1",
             },
+            // **The `%%` is the server's**: the 302 handed it, the document
+            // was fetched from it, and the image request names that document.
+            // `location_header_uri_valid` reports it on the `Location`.
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("A document a redirect handed, named as it was handed"),
+                snippet: "> GET https://a.example.com/sync HTTP/1.1\n> Host: a.example.com\n\n< HTTP/1.1 302 Found\n< Location: https://b.example.com/p?ttl=%%TTL%%\n\n> GET https://b.example.com/img.png HTTP/1.1\n> Host: b.example.com\n> Referer: https://b.example.com/p?ttl=%%TTL%%",
+            },
             Example {
                 compliance: Compliance::Compliant,
                 label: Some("The value §10.1.3 names for a source that has no URI"),
@@ -239,7 +247,7 @@ impl Rule for RefererUriValid {
     fn findings(
         &self,
         tx: &crate::http_transaction::HttpTransaction,
-        _history: &crate::transaction_history::TransactionHistory,
+        history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
         // Single-finding body behind an Option: `?` ends it early, and the
@@ -338,7 +346,19 @@ impl Rule for RefererUriValid {
             // `\`, `^`, `` ` `` and every octet at or above %x80 are the rest.
             //
             // cite(RFC 9110 § 2.2): "A sender MUST NOT generate protocol elements that do not match the grammar defined by the corresponding ABNF rules."
-            if let Some(c) = find_non_uri_char(value) {
+            //
+            // Both octet questions are the server's where the value names a
+            // document a redirect handed this client: its `Location` carried
+            // these octets and is reported for them.
+            let handed = || {
+                crate::helpers::reference::handed_by_a_redirect(
+                    value,
+                    &hyper::HeaderMap::new(),
+                    tx.departed(),
+                    history,
+                )
+            };
+            if let Some(c) = find_non_uri_char(value).filter(|_| !handed()) {
                 return Some(ctx.report_with(
                     &URI_CHARACTER_FORBIDDEN,
                     format!(
@@ -352,7 +372,7 @@ impl Rule for RefererUriValid {
             // The triplet is `pct-encoded`'s, which every URI component and
             // every field carrying one reads the same way, so the id is the
             // production's and the sentence naming the field stays here.
-            if let Some(defect) = percent_encoding_defect(value) {
+            if let Some(defect) = percent_encoding_defect(value).filter(|_| !handed()) {
                 return Some(ctx.report_with(
                     crate::violations::uri::percent_encoding(defect),
                     format!(
@@ -568,6 +588,66 @@ mod tests {
         )
         .unwrap_or_else(|| panic!("expected a finding for {referer:?}"));
         assert_eq!(v.violation, violation, "{}", v.message);
+    }
+
+    /// **A `Referer` naming a document a redirect handed is the server's
+    /// octets.** A `302` handed `Location`, the document was fetched from it,
+    /// and a later request names it; the `%%` and the `{` were reported on the
+    /// `Location`. The same value with no redirect behind it, or one sent
+    /// before the `302` arrived, is the client's.
+    #[rstest]
+    #[case::handed_percent(
+        Some("https://b.example/p?t=%%T"),
+        "https://b.example/p?t=%%T",
+        0,
+        false
+    )]
+    #[case::handed_brace(
+        Some("https://b.example/p?u=${U}"),
+        "https://b.example/p?u=${U}",
+        0,
+        false
+    )]
+    #[case::relative_location(Some("/p?t=%%T"), "https://a.example/p?t=%%T", 0, false)]
+    #[case::no_redirect(None, "https://b.example/p?t=%%T", 0, true)]
+    #[case::another_document(Some("https://b.example/q"), "https://b.example/p?t=%%T", 0, true)]
+    #[case::left_before_it(
+        Some("https://b.example/p?t=%%T"),
+        "https://b.example/p?t=%%T",
+        5,
+        true
+    )]
+    fn a_referer_naming_a_handed_document_is_the_servers(
+        #[case] location: Option<&str>,
+        #[case] referer: &str,
+        #[case] in_flight_s: u64,
+        #[case] reported: bool,
+    ) {
+        let ts = chrono::Utc::now();
+        let history = match location {
+            Some(location) => {
+                let mut redirect = crate::test_helpers::make_test_transaction_with_response(
+                    302,
+                    &[("location", location)],
+                );
+                redirect.request.uri = "https://a.example/start".into();
+                redirect.timestamp = ts - chrono::Duration::seconds(2);
+                crate::transaction_history::TransactionHistory::from_transactions(vec![redirect])
+            }
+            None => crate::transaction_history::TransactionHistory::empty(),
+        };
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.uri = "https://b.example/img.png".into();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[("referer", referer)]);
+        tx.timestamp = ts;
+        tx.timing.duration_ms = in_flight_s * 1000;
+        let finding = crate::test_helpers::run_rule(
+            &RefererUriValid,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["referer_uri_valid"]),
+        );
+        assert_eq!(finding.is_some(), reported, "{finding:?}");
     }
 
     /// The four findings that are the *field's* rather than the URI's, by name
@@ -896,7 +976,14 @@ mod tests {
     fn published_examples_are_judged_the_way_they_are_labelled() {
         use crate::rules::Compliance;
         let mut saw_a_finding = false;
-        for ex in RefererUriValid.examples() {
+        // A story (`> ` and `< ` lines) is an exchange judged with what came
+        // before it as history, which is `published_examples`'s reading and
+        // not this guard's.
+        for ex in RefererUriValid
+            .examples()
+            .iter()
+            .filter(|ex| !ex.snippet.starts_with("> "))
+        {
             let mut lines = ex.snippet.lines();
             let start = lines.next().expect("an example has a start line");
             let target = start

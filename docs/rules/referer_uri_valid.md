@@ -32,6 +32,8 @@ Reads the `Referer` request header field against the production RFC 9110 §10.1.
 
 **What other rules own.** A fragment on the *request target* is `request_target_no_fragment`'s, on every version; a malformed percent-encoding in the target is `request_uri_percent_encoding_valid`'s. The same `absolute-URI / partial-URI` production governs `Content-Location` (RFC 9110 §8.7), whose rule reads the same fragment question from the grammar and RFC 9110 §2.2 alone — no MUST NOT names the component for that field.
 
+**A `Referer` naming a document a redirect handed is the server's octets.** The document a followed 3xx fetched has the URI its `Location` referenced, and a `%` that opens no triplet, or a character no URI is composed from, survives a browser's URL parser into that URI and into every `Referer` naming it. Those two octet questions are reported on the `Location` that carried them and are not asked of such a value here; every other question is.
+
 ## Violations
 
 - [field_line_duplicated](../violations/field_line_duplicated.md) — A field is written on more lines than its definition allows
@@ -93,6 +95,20 @@ Referer: http://www.example.org/hypertext/Overview.html
 ```http
 GET / HTTP/1.1
 Referer: /relative/path?q=1
+```
+
+### ✅ Good A document a redirect handed, named as it was handed
+
+```http
+> GET https://a.example.com/sync HTTP/1.1
+> Host: a.example.com
+
+< HTTP/1.1 302 Found
+< Location: https://b.example.com/p?ttl=%%TTL%%
+
+> GET https://b.example.com/img.png HTTP/1.1
+> Host: b.example.com
+> Referer: https://b.example.com/p?ttl=%%TTL%%
 ```
 
 ### ✅ Good The value §10.1.3 names for a source that has no URI
