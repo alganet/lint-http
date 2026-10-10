@@ -411,6 +411,39 @@ pub(crate) fn is_bare_item(s: &str) -> bool {
         || is_display_string(s)
 }
 
+/// The type a bare Item's text has, by RFC 9651's names for them, and the
+/// Inner List besides; `None` for text no type derives.
+///
+/// § 4.2.3.1 tells the types apart by their first character, and so does
+/// this, except that a number is an Integer or a Decimal by whether a "."
+/// arrives. A caller holding a member a definition gives one type asks this
+/// to say which type was written instead.
+// cite(RFC 9651 § 4.2.3.1): "If the first character of input_string is a "-" or a DIGIT, return the result of running Parsing an Integer or Decimal (Section 4.2.4) with input_string."
+pub(crate) fn bare_item_type(s: &str) -> Option<&'static str> {
+    if s.starts_with('(') {
+        return Some("Inner List");
+    }
+    if is_integer(s) {
+        Some("Integer")
+    } else if is_number(s) {
+        Some("Decimal")
+    } else if is_quoted_string(s) {
+        Some("String")
+    } else if is_valid_token_like(s) {
+        Some("Token")
+    } else if is_byte_sequence(s) {
+        Some("Byte Sequence")
+    } else if is_boolean(s) {
+        Some("Boolean")
+    } else if is_date(s) {
+        Some("Date")
+    } else if is_display_string(s) {
+        Some("Display String")
+    } else {
+        None
+    }
+}
+
 /// Validate an SF Boolean.
 // cite(RFC 9651 § 4.2.8): "If the first character of input_string is not "?", fail parsing."
 // cite(RFC 9651 § 4.2.8): "No value has matched; fail parsing."
@@ -924,6 +957,22 @@ mod tests {
     #[case("%\"%\u{e9}\"", false)]
     fn display_string(#[case] input: &str, #[case] valid: bool) {
         assert_eq!(is_display_string(input), valid, "{input:?}");
+    }
+
+    #[rstest]
+    #[case("60", Some("Integer"))]
+    #[case("-1", Some("Integer"))]
+    #[case("60.0", Some("Decimal"))]
+    #[case("\"60\"", Some("String"))]
+    #[case("sixty", Some("Token"))]
+    #[case(":YQ==:", Some("Byte Sequence"))]
+    #[case("?1", Some("Boolean"))]
+    #[case("@60", Some("Date"))]
+    #[case("%\"sixty\"", Some("Display String"))]
+    #[case("(a b)", Some("Inner List"))]
+    #[case("6O", None)]
+    fn bare_item_type_names_the_type_written(#[case] input: &str, #[case] expected: Option<&str>) {
+        assert_eq!(bare_item_type(input), expected);
     }
 
     #[rstest]
