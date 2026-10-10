@@ -26,7 +26,8 @@ use crate::violations::ViolationDef;
 /// - HTTP/2 forbids 101 entirely (RFC 9113 §8.6).
 /// - HTTP/3 forbids 101 (RFC 9114 §4.5).
 /// - After a successful 101 exchange on a connection, no further HTTP messages
-///   should appear (the connection has been handed off to the upgraded protocol).
+///   should appear (the connection has been handed off to the upgraded protocol),
+///   unless they are HTTP of the version the 101's protocol stack carries.
 pub struct Status101SwitchingProtocols;
 
 /// Everything this rule says, in five entries over two subjects: the `Upgrade`
@@ -58,7 +59,7 @@ impl RuleMeta for Status101SwitchingProtocols {
     }
 
     fn description(&self) -> &'static str {
-        "Validates that `101 Switching Protocols` responses follow correct HTTP upgrade semantics. The rule checks:\n\n- The client must have requested the upgrade via the `Upgrade` header; unsolicited 101 responses are a protocol violation.\n- The 101 itself must name what it switched to: RFC 9110 \u{a7} 15.2.2 requires an `Upgrade` header field in the response, and the requirement holds whatever the request said.\n- The protocol chosen in the response `Upgrade` header must match one offered by the client.\n- 101 must not be sent over HTTP/2 or HTTP/3, where the Upgrade mechanism is not supported. **An HTTP/1.0 request is declined rather than reported.** RFC 9110 \u{a7}7.8 binds what a server does with an `Upgrade` *field* — which is why this rule's entry is `status_101_unsolicited` and claims no keyword — while RFC 9110 \u{a7}15.2 prohibits the response itself: \"a server MUST NOT send a 1xx response to an HTTP/1.0 client\". `status_1xx_vs_request_version` makes that stronger finding, over every member of the class, so an HTTP/1.0 exchange draws one finding rather than two with one repair between them. The `Upgrade` obligations below are declined for the same exchange, since they presuppose a version that has the mechanism. The decline is exactly what that rule reports: a `101` recorded off an HTTP/2 or HTTP/3 leg answered a request of that version, that rule does not report it, and it is reported here under that version.\n- After a successful 101 exchange, no further HTTP messages should appear on the same connection — the connection has been handed off to the upgraded protocol.\n\n**The client's obligation and the server's are reported separately.** They are written for different senders and neither is a measurement the other needs, so a 101 that answers a request carrying no `Upgrade` *and* names no protocol of its own draws both findings rather than the first one alone."
+        "Validates that `101 Switching Protocols` responses follow correct HTTP upgrade semantics. The rule checks:\n\n- The client must have requested the upgrade via the `Upgrade` header; unsolicited 101 responses are a protocol violation.\n- The 101 itself must name what it switched to: RFC 9110 \u{a7} 15.2.2 requires an `Upgrade` header field in the response, and the requirement holds whatever the request said.\n- The protocol chosen in the response `Upgrade` header must match one offered by the client. The HTTP version the exchange already speaks, named on top of a stack as RFC 2817 answers `Upgrade: TLS/1.0` with `TLS/1.0, HTTP/1.1`, is not a protocol switched to.\n- 101 must not be sent over HTTP/2 or HTTP/3, where the Upgrade mechanism is not supported. **An HTTP/1.0 request is declined rather than reported.** RFC 9110 \u{a7}7.8 binds what a server does with an `Upgrade` *field* — which is why this rule's entry is `status_101_unsolicited` and claims no keyword — while RFC 9110 \u{a7}15.2 prohibits the response itself: \"a server MUST NOT send a 1xx response to an HTTP/1.0 client\". `status_1xx_vs_request_version` makes that stronger finding, over every member of the class, so an HTTP/1.0 exchange draws one finding rather than two with one repair between them. The `Upgrade` obligations below are declined for the same exchange, since they presuppose a version that has the mechanism. The decline is exactly what that rule reports: a `101` recorded off an HTTP/2 or HTTP/3 leg answered a request of that version, that rule does not report it, and it is reported here under that version.\n- After a successful 101 exchange, no further HTTP messages should appear on the same connection — the connection has been handed off to the upgraded protocol — unless they are HTTP of the version the 101's stack carries on top: HTTP/2 after `h2c`, the version an `HTTP/<major>` token names, or HTTP/1.1 after a `TLS` upgrade, which completes the request it was asked on.\n\n**The client's obligation and the server's are reported separately.** They are written for different senders and neither is a measurement the other needs, so a 101 that answers a request carrying no `Upgrade` *and* names no protocol of its own draws both findings rather than the first one alone."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -85,6 +86,11 @@ impl RuleMeta for Status101SwitchingProtocols {
                 compliance: Compliance::Compliant,
                 label: Some("— server declines upgrade (non-101 response)"),
                 snippet: "> GET /resource HTTP/1.1\n> Upgrade: h2c\n> Connection: Upgrade\n\n< HTTP/1.1 200 OK",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("— upgrade to TLS, naming the stack bottom-up (RFC 2817)"),
+                snippet: "> OPTIONS * HTTP/1.1\n> Upgrade: TLS/1.0\n> Connection: Upgrade\n\n< HTTP/1.1 101 Switching Protocols\n< Upgrade: TLS/1.0, HTTP/1.1\n< Connection: Upgrade",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -138,10 +144,27 @@ impl Rule for Status101SwitchingProtocols {
             // The connection id is what makes the reading possible and it is optional:
             // a capture written without one produces no finding, which is a limit of the
             // capture rather than a verdict about the traffic.
+            //
+            // **Not every hand-off leaves HTTP.** A 101 names the stack it switches
+            // to, bottom-up, and where the top of that stack is HTTP the transaction
+            // after it is the hand-off having taken: § 7.8 upgrades "to protocols
+            // with the same semantics as HTTP", `h2c` is HTTP/2, and a TLS upgrade
+            // completes the current HTTP/1.1 request once the handshake is done. So
+            // the later transaction is evidence only when it is not HTTP of the
+            // version the stack carries -- HTTP/1.1 after `h2c`, or after
+            // `websocket`, still is.
+            // cite(RFC 9110 § 7.8): "This allows a connection to be upgraded to protocols with the same semantics as HTTP without the latency cost of an additional round trip."
             if tx.connection_id.is_some() {
+                // The version this transaction's response came back in, for the
+                // reason the version arms below give: a 101 hands over the
+                // connection it travelled on, which is the response's.
+                let carried = crate::http_version::major(&resp.version);
                 for prev in history.iter() {
                     if let Some(prev_resp) = &prev.response {
-                        if prev_resp.status == 101 {
+                        if prev_resp.status == 101
+                            && (carried.is_none()
+                                || http_major_carried(&prev_resp.headers) != carried)
+                        {
                             return vec![ctx.report(&STATUS_101_IGNORED)];
                         }
                     }
@@ -338,9 +361,24 @@ impl Rule for Status101SwitchingProtocols {
             // chosen protocol must have been offered — `all` fails on the first that
             // was not, which is exactly "switch to a protocol not indicated" and the
             // third face of the entry's sentence.
+            //
+            // **A member naming the HTTP the exchange is already speaking is not a
+            // protocol switched to.** A 101 names its stack bottom-up, and RFC
+            // 2817's own answer to `Upgrade: TLS/1.0` is `TLS/1.0, HTTP/1.1`: the
+            // HTTP/1.1 on top is the request's own protocol, carried over the TLS
+            // the client asked for, and the client had nothing to indicate about
+            // it. Another HTTP version on top is a switch like any other, and so is
+            // the version in use named alone or under something: the exemption is
+            // the stack's top, over what the client did ask for.
+            // cite(RFC 2817 § 3.3): "if the server is prepared to initiate the TLS handshake, it MUST send the intermediate "101 Switching Protocol" and MUST include an Upgrade response header specifying the tokens of the protocol stack it is switching to:"
+            let in_use = resp.version.to_ascii_lowercase();
+            let switched_to = match chosen.split_last() {
+                Some((top, below)) if !below.is_empty() && *top == in_use => below,
+                _ => &chosen[..],
+            };
             if !offered.is_empty()
                 && !chosen.is_empty()
-                && !chosen.iter().all(|c| offered.contains(c))
+                && !switched_to.iter().all(|c| offered.contains(c))
             {
                 out.push(ctx.report_with(
                     &STATUS_101_PROTOCOL_FORBIDDEN,
@@ -359,6 +397,43 @@ impl Rule for Status101SwitchingProtocols {
             out
         };
         findings()
+    }
+}
+
+/// The HTTP major version the protocol stack a 101's `Upgrade` names carries on
+/// top, if it carries HTTP at all.
+///
+/// The members are the stack bottom-up, so the last is the protocol the
+/// connection's messages are written in. `HTTP/<major>` is that version; `h2c`
+/// is HTTP/2, whatever version it is written with; `TLS` with or without a
+/// version is HTTP/1.1, since the upgrade exists to finish the HTTP/1.1 request
+/// it was asked on. Anything else -- `websocket`, a token no document here
+/// defines, an `HTTP` with no version or one that is not a number -- carries
+/// no HTTP this reading can name, and `None` keeps the transaction after it as
+/// the evidence it was.
+///
+/// cite(RFC 9110 § 7.8): "A server that sends a 101 (Switching Protocols) response MUST send an Upgrade header field to indicate the new protocol(s) to which the connection is being switched; if multiple protocol layers are being switched, the sender MUST list the protocols in layer-ascending order."
+/// cite(RFC 2817 § 3.3): "Note that the protocol tokens listed in the Upgrade header of a 101 Switching Protocols response specify an ordered 'bottom-up' stack."
+/// cite(RFC 2817 § 3): "When the client sends an HTTP/1.1 request with an Upgrade header field containing the token "TLS/1.0", it is requesting the server to complete the current HTTP/1.1 request after switching to TLS/1.0."
+/// cite(RFC 2817 § 3.3): "Once the TLS handshake completes successfully, the server MUST continue with the response to the original request."
+/// cite(RFC 9113 § 11.2): "Description: (OBSOLETE) Hypertext Transfer Protocol version 2 (HTTP/2)"
+fn http_major_carried(resp_headers: &hyper::HeaderMap) -> Option<u8> {
+    let named = crate::helpers::headers::combined_field_value_as_written(resp_headers, "upgrade")?;
+    let top = crate::helpers::list::list_members(&named).last()?;
+    let name_end = crate::helpers::token::token_run_end(top);
+    let (name, version) = (&top[..name_end], top[name_end..].strip_prefix('/'));
+    if name.eq_ignore_ascii_case("tls") {
+        Some(1)
+    } else if name.eq_ignore_ascii_case("h2c") {
+        Some(2)
+    } else if name.eq_ignore_ascii_case("http") {
+        let digits = version?;
+        let major_end = digits
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(digits.len());
+        digits[..major_end].parse().ok()
+    } else {
+        None
     }
 }
 
@@ -867,6 +942,130 @@ mod tests {
         )
         .unwrap();
         assert!(v.message.contains("HTTP traffic after 101"));
+    }
+
+    /// HTTP after a 101 is the hand-off having taken when the stack the 101
+    /// named carries HTTP of that version on top, and evidence it did not
+    /// otherwise -- including HTTP of another version than the one carried.
+    #[rstest]
+    #[case::websocket("websocket", "HTTP/1.1", true)]
+    #[case::h2c_then_http_1_1("h2c", "HTTP/1.1", true)]
+    #[case::h2c_then_http_2("h2c", "HTTP/2.0", false)]
+    #[case::rfc_2817_stack("TLS/1.0, HTTP/1.1", "HTTP/1.1", false)]
+    #[case::tls_alone("TLS/1.0", "HTTP/1.1", false)]
+    #[case::http_2_then_http_2("HTTP/2.0", "HTTP/2.0", false)]
+    #[case::http_2_then_http_1_1("HTTP/2.0", "HTTP/1.1", true)]
+    #[case::tls_under_http_2("TLS/1.0, HTTP/2.0", "HTTP/1.1", true)]
+    #[case::http_with_no_version("HTTP", "HTTP/1.1", true)]
+    fn http_after_a_101_is_judged_by_the_stack_it_named(
+        #[case] named: &str,
+        #[case] later_version: &str,
+        #[case] reported: bool,
+    ) {
+        let conn_id = Uuid::new_v4();
+        let mut prev = make_upgrade_tx(
+            "HTTP/1.1",
+            &[("upgrade", named), ("connection", "Upgrade")],
+            101,
+            &[("upgrade", named), ("connection", "Upgrade")],
+        );
+        prev.connection_id = Some(conn_id);
+        prev.sequence_number = Some(0);
+        let mut current = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        current.request.version = later_version.into();
+        current.response.as_mut().unwrap().version = later_version.into();
+        current.connection_id = Some(conn_id);
+        current.sequence_number = Some(1);
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
+        let got: Vec<String> = crate::test_helpers::run_rule_all(
+            &Status101SwitchingProtocols,
+            &current,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "status_101_switching_protocols",
+            ]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(
+            got.contains(&"status_101_ignored".to_string()),
+            reported,
+            "{got:?}"
+        );
+    }
+
+    /// RFC 2817's 101 names its stack bottom-up, and the HTTP/1.1 on top of the
+    /// TLS the client asked for is the protocol already in use, not one
+    /// switched to. Only as the top of a stack: alone, or under something, or
+    /// another version, it is compared like any member.
+    #[rstest]
+    #[case::rfc_2817_stack("TLS/1.0", "TLS/1.0, HTTP/1.1", false)]
+    #[case::another_version_on_top("TLS/1.0", "TLS/1.0, HTTP/2.0", true)]
+    #[case::the_version_in_use_alone("websocket", "HTTP/1.1", true)]
+    #[case::the_version_in_use_underneath("TLS/1.0", "HTTP/1.1, TLS/1.0", true)]
+    fn the_http_in_use_on_top_of_a_stack_is_no_switch(
+        #[case] offered: &str,
+        #[case] named: &str,
+        #[case] reported: bool,
+    ) {
+        let tx = make_upgrade_tx(
+            "HTTP/1.1",
+            &[("upgrade", offered), ("connection", "Upgrade")],
+            101,
+            &[("upgrade", named), ("connection", "Upgrade")],
+        );
+        let got = judge_all(&tx);
+        let want: Vec<String> = if reported {
+            vec!["status_101_protocol_forbidden".into()]
+        } else {
+            vec![]
+        };
+        assert_eq!(got, want);
+    }
+
+    /// Both readings of the version are of the leg the 101 travelled on, the
+    /// response's: a capture's two halves are two connections, and the
+    /// request's version is the client's.
+    #[rstest]
+    fn the_version_read_is_the_responses_leg() {
+        // An HTTP/2 client answered over an HTTP/1.1 origin connection, with
+        // RFC 2817's stack: HTTP/1.1 on top is what that connection speaks.
+        let mut tx = make_upgrade_tx(
+            "HTTP/1.1",
+            &[("upgrade", "TLS/1.0"), ("connection", "Upgrade")],
+            101,
+            &[("upgrade", "TLS/1.0, HTTP/1.1"), ("connection", "Upgrade")],
+        );
+        tx.request.version = "HTTP/2.0".into();
+        assert!(!judge_all(&tx).contains(&"status_101_protocol_forbidden".to_string()));
+
+        // After an `h2c` hand-off on the origin's connection, HTTP/2 there is
+        // the new protocol, whatever the client's leg spoke.
+        let conn_id = Uuid::new_v4();
+        let mut prev = make_upgrade_tx(
+            "HTTP/1.1",
+            &[("upgrade", "h2c"), ("connection", "Upgrade")],
+            101,
+            &[("upgrade", "h2c"), ("connection", "Upgrade")],
+        );
+        prev.connection_id = Some(conn_id);
+        prev.sequence_number = Some(0);
+        let mut current = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        current.request.version = "HTTP/1.1".into();
+        current.response.as_mut().unwrap().version = "HTTP/2.0".into();
+        current.connection_id = Some(conn_id);
+        current.sequence_number = Some(1);
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
+        assert!(crate::test_helpers::run_rule_all(
+            &Status101SwitchingProtocols,
+            &current,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "status_101_switching_protocols",
+            ]),
+        )
+        .is_empty());
     }
 
     #[rstest]

@@ -2956,6 +2956,33 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
       line: 226
+- label: RFC 2817
+  url: https://www.rfc-editor.org/rfc/rfc2817.html
+  fragments:
+  - label: status_101_switching_protocols
+    section: § 3
+    snippet: When the client sends an HTTP/1.1 request with an Upgrade header field containing the token "TLS/1.0", it is requesting the server to complete the current HTTP/1.1 request after switching to TLS/1.0.
+    cited_by:
+    - file: lint-http-rules/src/rules/status_101_switching_protocols.rs
+      line: 417
+  - label: status_101_switching_protocols (2)
+    section: § 3.3
+    snippet: Note that the protocol tokens listed in the Upgrade header of a 101 Switching Protocols response specify an ordered 'bottom-up' stack.
+    cited_by:
+    - file: lint-http-rules/src/rules/status_101_switching_protocols.rs
+      line: 416
+  - label: status_101_switching_protocols (3)
+    section: § 3.3
+    snippet: Once the TLS handshake completes successfully, the server MUST continue with the response to the original request.
+    cited_by:
+    - file: lint-http-rules/src/rules/status_101_switching_protocols.rs
+      line: 418
+  - label: status_101_switching_protocols (4)
+    section: § 3.3
+    snippet: 'if the server is prepared to initiate the TLS handshake, it MUST send the intermediate "101 Switching Protocol" and MUST include an Upgrade response header specifying the tokens of the protocol stack it is switching to:'
+    cited_by:
+    - file: lint-http-rules/src/rules/status_101_switching_protocols.rs
+      line: 373
 - label: RFC 3230
   url: https://www.rfc-editor.org/rfc/rfc3230.html
   fragments:
@@ -5256,7 +5283,7 @@ sources:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
       line: 151
     - file: lint-http-rules/src/violations/status.rs
-      line: 571
+      line: 584
   - label: Sec-WebSocket-Protocol-Client
     section: § 4.3
     snippet: Sec-WebSocket-Protocol-Client = 1#token
@@ -8651,7 +8678,7 @@ sources:
     - file: lint-http-rules/src/rules/status_code_semantics.rs
       line: 220
     - file: lint-http-rules/src/violations/status.rs
-      line: 957
+      line: 970
   - label: authorization_credentials_valid
     section: § 11.6.2
     snippet: Its value consists of credentials containing the authentication information of the user agent for the realm of the resource being requested
@@ -8749,7 +8776,7 @@ sources:
     - file: lint-http-rules/src/rules/status_304_required_fields.rs
       line: 160
     - file: lint-http-rules/src/violations/status.rs
-      line: 802
+      line: 815
   - label: challenge
     section: § 11.7.1
     snippet: 'Proxy-Authenticate = #challenge'
@@ -8951,9 +8978,9 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 838
     - file: lint-http-rules/src/violations/status.rs
-      line: 855
+      line: 868
     - file: lint-http-rules/src/violations/status.rs
-      line: 892
+      line: 905
   - label: conditional_request_handling (4)
     section: § 13.1.2
     snippet: If the field value is "*", the condition is false if the origin server has a current representation for the target resource.
@@ -9565,7 +9592,7 @@ sources:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 348
     - file: lint-http-rules/src/violations/status.rs
-      line: 605
+      line: 618
   - label: expect_header_valid (4)
     section: § 10.1.1
     snippet: A server that receives an Expect field value containing a member other than 100-continue MAY respond with a 417 (Expectation Failed) status code to indicate that the unexpected expectation cannot be met.
@@ -10017,7 +10044,7 @@ sources:
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
       line: 24
     - file: lint-http-rules/src/violations/status.rs
-      line: 1347
+      line: 1360
     - file: lint-http/src/proxy/upstream_h3.rs
       line: 464
   - label: lint-http-core/src/http_version.rs
@@ -11831,7 +11858,7 @@ sources:
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
       line: 217
     - file: lint-http-rules/src/violations/status.rs
-      line: 679
+      line: 692
   - label: lint-http-rules/src/helpers/status.rs
     section: § 15
     snippet: However, a client MUST understand the class of any status code, as indicated by the first digit, and treat an unrecognized status code as being equivalent to the x00 status code of that class.
@@ -11863,13 +11890,13 @@ sources:
     - file: lint-http-rules/src/helpers/status.rs
       line: 72
     - file: lint-http-rules/src/rules/status_101_switching_protocols.rs
-      line: 198
+      line: 221
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
       line: 204
     - file: lint-http-rules/src/rules/status_1xx_vs_request_version.rs
       line: 11
     - file: lint-http-rules/src/violations/status.rs
-      line: 1321
+      line: 1334
     - file: lint-http/src/proxy/websocket/mod.rs
       line: 50
   - label: 3xx redirection class
@@ -12401,7 +12428,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 170
     - file: lint-http-rules/src/violations/status.rs
-      line: 1242
+      line: 1255
     - file: lint-http/src/proxy/websocket/handshake.rs
       line: 173
   - label: no_body_for_1xx_204_304 (2)
@@ -12435,7 +12462,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 165
     - file: lint-http-rules/src/violations/status.rs
-      line: 1218
+      line: 1231
   - label: no_body_for_1xx_204_304 (6)
     section: § 8.6
     snippet: A server MAY send a Content-Length header field in a 304 (Not Modified) response to a conditional GET request (Section 15.4.5); a server MUST NOT send Content-Length in such a response unless its field value equals the decimal number of octets that would have been sent in the content of a 200 (OK) response to the same request.
@@ -12453,7 +12480,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 250
     - file: lint-http-rules/src/violations/status.rs
-      line: 1265
+      line: 1278
   - label: no_connection_specific_fields
     section: § 7.6.1
     snippet: 'This includes but is not limited to:'
@@ -12915,7 +12942,7 @@ sources:
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 73
     - file: lint-http-rules/src/violations/status.rs
-      line: 680
+      line: 693
   - label: redirect_chain_valid (8)
     section: § 15.4.6
     snippet: The 305 (Use Proxy) status code was defined in a previous version of this specification and is now deprecated (Appendix B of [RFC7231]).
@@ -12955,7 +12982,7 @@ sources:
     - file: lint-http-rules/src/rules/redirect_status_and_location_valid.rs
       line: 59
     - file: lint-http-rules/src/violations/status.rs
-      line: 1114
+      line: 1127
   - label: referer_uri_valid
     section: § 10.1.3
     snippet: A user agent MUST NOT include the fragment and userinfo components of the URI reference [URI], if any, when generating the Referer field value.
@@ -13277,29 +13304,29 @@ sources:
     snippet: Alternatively, if the request is a state-changing operation that appears to have already been applied to the selected representation, the origin server MAY respond with a 2xx (Successful) status code
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 858
+      line: 871
     - file: lint-http-rules/src/violations/status.rs
-      line: 926
+      line: 939
   - label: status (2)
     section: § 13.1.1
     snippet: An origin server that evaluates an If-Match condition MUST NOT perform the requested method if the condition evaluates to false.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 856
+      line: 869
     - file: lint-http-rules/src/violations/status.rs
-      line: 925
+      line: 938
   - label: status (3)
     section: § 13.1.4
     snippet: An origin server that evaluates an If-Unmodified-Since condition MUST NOT perform the requested method if the condition evaluates to false.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 857
+      line: 870
   - label: status (4)
     section: § 15.2.2
     snippet: The 101 (Switching Protocols) status code indicates that the server understands and is willing to comply with the client's request, via the Upgrade header field (Section 7.8), for a change in the application protocol being used on this connection.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 531
+      line: 544
   - label: status (5)
     section: § 15.3.7
     snippet: A 206 response is heuristically cacheable; i.e., unless otherwise indicated by explicit cache controls (see Section 4.2.2 of [CACHING]).
@@ -13317,31 +13344,43 @@ sources:
     snippet: For historical reasons, a user agent MAY change the request method from POST to GET for the subsequent request. If this behavior is undesired, the 308 (Permanent Redirect) status code can be used instead.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 1066
+      line: 1079
   - label: status (8)
     section: § 15.4.3
     snippet: For historical reasons, a user agent MAY change the request method from POST to GET for the subsequent request. If this behavior is undesired, the 307 (Temporary Redirect) status code can be used instead.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 1084
+      line: 1097
   - label: status (9)
     section: § 15.5.2
     snippet: If the 401 response contains the same challenge as the prior response, and the user agent has already attempted authentication at least once, then the user agent SHOULD present the enclosed representation to the user, since it usually contains relevant diagnostic information.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 1009
+      line: 1022
   - label: status (10)
     section: § 7.8
     snippet: A server MUST NOT switch to a protocol that was not indicated by the client in the corresponding request's Upgrade header field.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 494
+      line: 500
   - label: status_101_switching_protocols
+    section: § 7.8
+    snippet: A server that sends a 101 (Switching Protocols) response MUST send an Upgrade header field to indicate the new protocol(s) to which the connection is being switched; if multiple protocol layers are being switched, the sender MUST list the protocols in layer-ascending order.
+    cited_by:
+    - file: lint-http-rules/src/rules/status_101_switching_protocols.rs
+      line: 415
+  - label: status_101_switching_protocols (2)
     section: § 7.8
     snippet: Although protocol names are registered with a preferred case, recipients SHOULD use case-insensitive comparison when matching each protocol-name to supported protocols.
     cited_by:
     - file: lint-http-rules/src/rules/status_101_switching_protocols.rs
-      line: 268
+      line: 291
+  - label: status_101_switching_protocols (3)
+    section: § 7.8
+    snippet: This allows a connection to be upgraded to protocols with the same semantics as HTTP without the latency cost of an additional round trip.
+    cited_by:
+    - file: lint-http-rules/src/rules/status_101_switching_protocols.rs
+      line: 156
   - label: status_103_early_hints_before_final
     section: § 15.2
     snippet: The 1xx (Informational) class of status code indicates an interim response for communicating connection status or request progress prior to completing the requested action and sending a final response.
@@ -13375,7 +13414,7 @@ sources:
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
       line: 28
     - file: lint-http-rules/src/violations/status.rs
-      line: 1194
+      line: 1207
   - label: status_200_vs_204_body_consistent (4)
     section: § 15.3.1
     snippet: The 200 (OK) status code indicates that the request has succeeded.
@@ -13413,7 +13452,7 @@ sources:
     - file: lint-http-rules/src/rules/status_304_representation_metadata.rs
       line: 139
     - file: lint-http-rules/src/violations/status.rs
-      line: 632
+      line: 645
   - label: status_304_representation_metadata (2)
     section: § 8.2
     snippet: Representation header fields provide metadata about the representation.
@@ -13445,7 +13484,7 @@ sources:
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
       line: 282
     - file: lint-http-rules/src/violations/status.rs
-      line: 1164
+      line: 1177
   - label: status_405_allow_valid (3)
     section: § 15.5.6
     snippet: The origin server MUST generate an Allow header field in a 405 response containing a list of the target resource's currently supported methods.
@@ -13455,7 +13494,7 @@ sources:
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
       line: 281
     - file: lint-http-rules/src/violations/status.rs
-      line: 1139
+      line: 1152
   - label: status_405_allow_valid (4)
     section: § 9.1
     snippet: However, the set of allowed methods can change dynamically.
@@ -13559,7 +13598,7 @@ sources:
     - file: lint-http-rules/src/rules/status_code_semantics.rs
       line: 258
     - file: lint-http-rules/src/violations/status.rs
-      line: 1036
+      line: 1049
   - label: status_code_semantics (9)
     section: § A
     snippet: Proxy-Authenticate = [ challenge *( OWS "," OWS challenge ) ]
@@ -13579,7 +13618,7 @@ sources:
     - file: lint-http-rules/src/rules/status_code_valid_range.rs
       line: 142
     - file: lint-http-rules/src/violations/status.rs
-      line: 1113
+      line: 1126
   - label: status_code_valid_range (2)
     section: § 15
     snippet: Implementations often use three-digit integer values outside of that range (i.e., 600..999) for internal communication of non-HTTP status (e.g., library errors).
@@ -15307,7 +15346,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 291
     - file: lint-http-rules/src/violations/status.rs
-      line: 1286
+      line: 1299
   - label: post_creates_resource
     section: § 3.3
     snippet: Otherwise, the target URI's combined path and query component is the request-target.
@@ -15906,11 +15945,17 @@ sources:
     - file: lint-http-rules/src/violations/status.rs
       line: 456
   - label: status_101_switching_protocols
+    section: § 11.2
+    snippet: 'Description: (OBSOLETE) Hypertext Transfer Protocol version 2 (HTTP/2)'
+    cited_by:
+    - file: lint-http-rules/src/rules/status_101_switching_protocols.rs
+      line: 419
+  - label: status_101_switching_protocols (2)
     section: § 8.6
     snippet: HTTP/2 does not support the 101 (Switching Protocols) informational status code
     cited_by:
     - file: lint-http-rules/src/rules/status_101_switching_protocols.rs
-      line: 216
+      line: 239
   - label: the TE exception
     section: § 8.2.2
     snippet: The only exception to this is the TE header field, which MAY be present in an HTTP/2 request; when it is, it MUST NOT contain any value other than "trailers".

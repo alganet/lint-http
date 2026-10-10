@@ -12,9 +12,9 @@ Validates that `101 Switching Protocols` responses follow correct HTTP upgrade s
 
 - The client must have requested the upgrade via the `Upgrade` header; unsolicited 101 responses are a protocol violation.
 - The 101 itself must name what it switched to: RFC 9110 § 15.2.2 requires an `Upgrade` header field in the response, and the requirement holds whatever the request said.
-- The protocol chosen in the response `Upgrade` header must match one offered by the client.
+- The protocol chosen in the response `Upgrade` header must match one offered by the client. The HTTP version the exchange already speaks, named on top of a stack as RFC 2817 answers `Upgrade: TLS/1.0` with `TLS/1.0, HTTP/1.1`, is not a protocol switched to.
 - 101 must not be sent over HTTP/2 or HTTP/3, where the Upgrade mechanism is not supported. **An HTTP/1.0 request is declined rather than reported.** RFC 9110 §7.8 binds what a server does with an `Upgrade` *field* — which is why this rule's entry is `status_101_unsolicited` and claims no keyword — while RFC 9110 §15.2 prohibits the response itself: "a server MUST NOT send a 1xx response to an HTTP/1.0 client". `status_1xx_vs_request_version` makes that stronger finding, over every member of the class, so an HTTP/1.0 exchange draws one finding rather than two with one repair between them. The `Upgrade` obligations below are declined for the same exchange, since they presuppose a version that has the mechanism. The decline is exactly what that rule reports: a `101` recorded off an HTTP/2 or HTTP/3 leg answered a request of that version, that rule does not report it, and it is reported here under that version.
-- After a successful 101 exchange, no further HTTP messages should appear on the same connection — the connection has been handed off to the upgraded protocol.
+- After a successful 101 exchange, no further HTTP messages should appear on the same connection — the connection has been handed off to the upgraded protocol — unless they are HTTP of the version the 101's stack carries on top: HTTP/2 after `h2c`, the version an `HTTP/<major>` token names, or HTTP/1.1 after a `TLS` upgrade, which completes the request it was asked on.
 
 **The client's obligation and the server's are reported separately.** They are written for different senders and neither is a measurement the other needs, so a 101 that answers a request carrying no `Upgrade` *and* names no protocol of its own draws both findings rather than the first one alone.
 
@@ -62,6 +62,18 @@ enabled = true
 > Connection: Upgrade
 
 < HTTP/1.1 200 OK
+```
+
+### ✅ Good — upgrade to TLS, naming the stack bottom-up (RFC 2817)
+
+```http
+> OPTIONS * HTTP/1.1
+> Upgrade: TLS/1.0
+> Connection: Upgrade
+
+< HTTP/1.1 101 Switching Protocols
+< Upgrade: TLS/1.0, HTTP/1.1
+< Connection: Upgrade
 ```
 
 ### ❌ Bad — unsolicited 101 (no Upgrade in request)
