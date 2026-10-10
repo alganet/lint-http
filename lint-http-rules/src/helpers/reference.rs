@@ -292,6 +292,77 @@ fn resolve_reference_transform(base_path_and_query: &str, reference: &str) -> Op
     Some(format!("{}{}", remove_dot_segments(&merged), ref_query))
 }
 
+/// Whether `uri` is the reference a `Location` on a 3xx this client received
+/// before `left` handed it: resolved against the request that 3xx answered,
+/// the same authority and the same path and query. `headers` are where an
+/// origin-form `uri`'s authority comes from (the request's own `Host`); a
+/// caller asking about a field value passes none.
+///
+/// **A redirected request's target is the server's octets**, and so is a
+/// `Referer` naming the document it fetched. RFC 9110 § 15.4 has a user agent
+/// redirect to the URI the `Location` references, and a browser's URL parser
+/// leaves a `%` that opens no triplet, a `{` or a `|` where it found them, so
+/// the target is the reference as the server wrote it. The defect is reported
+/// on the `Location` (`location_header_uri_valid` reads the same two
+/// productions); read again on the request, it accused the client, at `error`,
+/// of writing what it was handed. The path and query are compared after
+/// RFC 3986 § 6.2.2's normalization, which decodes only `unreserved` octets and
+/// removes dot segments, so it neither makes a defect nor takes one away; the
+/// authority in RFC 9110 § 4.2.3's normal form, since a user agent following
+/// `https://h:443/` sends it as `https://h/`. A URI that differs in anything
+/// else is the client's own.
+// cite(RFC 9110 § 15.4): "If a Location header field (Section 10.2.2) is provided, the user agent MAY automatically redirect its request to the URI referenced by the Location field value, even if the specific status code is not understood."
+// cite(RFC 9110 § 10.2.2): "When it has the form of a relative reference ([URI], Section 4.2), the final value is computed by resolving it against the target URI ([URI], Section 5)."
+pub fn handed_by_a_redirect(
+    uri: &str,
+    headers: &hyper::HeaderMap,
+    left: chrono::DateTime<chrono::Utc>,
+    history: &crate::transaction_history::TransactionHistory,
+) -> bool {
+    use crate::helpers::authority::normal_form;
+    use crate::helpers::request_target::target_uri_authority;
+    use crate::helpers::scheme::scheme_prefix;
+    let Some(authority) = target_uri_authority(uri, headers) else {
+        return false;
+    };
+    let Some(path_and_query) = extract_path_and_query_from_request_target(uri) else {
+        return false;
+    };
+    let target = normalize_path_and_query(&path_and_query);
+    let scheme = scheme_prefix(uri);
+    history
+        .complete_by(left)
+        .responses()
+        .filter(|(_, resp)| (300..400).contains(&resp.status))
+        .any(|(past, resp)| {
+            let Some(base) = extract_path_and_query_from_request_target(&past.request.uri) else {
+                return false;
+            };
+            crate::helpers::headers::field_lines_as_written(&resp.headers, "location")
+                .iter()
+                .any(|location| {
+                    // The scheme the reference names, or the one it inherits;
+                    // an origin-form target states none, and then the
+                    // handed one is what the authority is normalized under.
+                    let handed_scheme =
+                        scheme_prefix(location).or_else(|| scheme_prefix(&past.request.uri));
+                    let schemes_agree = match (scheme, handed_scheme) {
+                        (Some(a), Some(b)) => a.eq_ignore_ascii_case(b),
+                        _ => true,
+                    };
+                    let under = scheme.or(handed_scheme);
+                    let handed_authority = reference_authority(location)
+                        .or_else(|| target_uri_authority(&past.request.uri, &past.request.headers));
+                    schemes_agree
+                        && handed_authority.is_some_and(|a| {
+                            normal_form(&a, under) == normal_form(&authority, under)
+                        })
+                        && resolve_reference_path_and_query(&base, location).as_ref()
+                            == Some(&target)
+                })
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

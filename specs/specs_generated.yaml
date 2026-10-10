@@ -1665,7 +1665,7 @@ sources:
     snippet: The referrer policies "origin", "origin-when-cross-origin" and "unsafe-url" might leak the origin and the URL of a secure site respectively via insecure transport.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 520
+      line: 540
   - label: referrer_policy_valid
     section: § 11.1
     snippet: As described in §8.1 Parse a referrer policy from a Referrer-Policy header and in the meta referrer algorithm, unknown
@@ -3034,7 +3034,7 @@ sources:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 473
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 384
+      line: 404
   - label: path-absolute
     section: § 3.3
     snippet: path-absolute = "/" [ segment-nz *( "/" segment ) ]
@@ -3156,7 +3156,7 @@ sources:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 312
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 231
+      line: 236
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 749
     - file: lint-http-rules/src/violations/uri.rs
@@ -3252,7 +3252,7 @@ sources:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 378
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 233
+      line: 238
     - file: lint-http-rules/src/violations/uri.rs
       line: 140
   - label: lint-http-rules/src/helpers/percent_encoding.rs
@@ -3316,7 +3316,7 @@ sources:
     - file: lint-http-rules/src/helpers/percent_encoding.rs
       line: 155
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 190
+      line: 195
   - label: lint-http-rules/src/helpers/percent_encoding.rs (8)
     section: § 6.2.2.2
     snippet: These URIs should be normalized by decoding any percent-encoded octet that corresponds to an unreserved character, as described in Section 2.3.
@@ -3424,7 +3424,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1694
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 402
+      line: 422
     - file: lint-http-rules/src/violations/uri.rs
       line: 179
     - file: lint-http-rules/src/violations/uri.rs
@@ -3440,7 +3440,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
       line: 380
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 229
+      line: 234
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
       line: 64
     - file: lint-http-rules/src/violations/well_known.rs
@@ -3452,7 +3452,7 @@ sources:
     - file: lint-http-rules/src/helpers/scheme.rs
       line: 43
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 403
+      line: 423
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 164
   - label: lint-http-rules/src/helpers/uri.rs
@@ -3462,7 +3462,7 @@ sources:
     - file: lint-http-rules/src/helpers/uri.rs
       line: 49
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 232
+      line: 237
   - label: lint-http-rules/src/helpers/uri.rs (2)
     section: § 2.2
     snippet: A component's ABNF syntax rule will not use the reserved or gen-delims rule names directly; instead, each syntax rule lists the characters allowed within that component (i.e., not delimiting it), and any of those characters that are also in the reserved set are "reserved" for use as subcomponent delimiters within the component.
@@ -3490,7 +3490,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 818
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 280
+      line: 288
   - label: location_header_uri_valid
     section: § 4.1
     snippet: URI-reference = URI / relative-ref
@@ -3504,7 +3504,7 @@ sources:
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
       line: 305
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 319
+      line: 327
   - label: oauth2_code_flow
     section: § 3.4
     snippet: as query components are often used to carry identifying information in the form of "key=value" pairs
@@ -3518,7 +3518,7 @@ sources:
     - file: lint-http-rules/src/rules/oauth2_code_flow.rs
       line: 350
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 230
+      line: 235
   - label: problem_details_structure_valid
     section: § 3.1
     snippet: Although schemes are case-insensitive, the canonical form is lowercase and documents that specify schemes must do so with lowercase letters.
@@ -3530,7 +3530,7 @@ sources:
     snippet: Use of the format "user:password" in the userinfo field is deprecated.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 437
+      line: 457
     - file: lint-http-rules/src/violations/referer.rs
       line: 62
   - label: referer_uri_valid (2)
@@ -3538,7 +3538,7 @@ sources:
     snippet: The fragment identifier component of a URI allows indirect identification of a secondary resource by reference to a primary resource and additional identifying information.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 385
+      line: 405
   - label: request_target_no_fragment
     section: § 2.2
     snippet: If data for a URI component would conflict with a reserved character's purpose as a delimiter, then the conflicting data must be percent-encoded before the URI is formed.
@@ -3570,25 +3570,25 @@ sources:
     snippet: The ABNF notation defines its terminal values to be non-negative integers (codepoints) based on the US-ASCII coded character set [ASCII].
     cited_by:
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 234
+      line: 239
   - label: request_uri_percent_encoding_valid (2)
     section: § 2
     snippet: the integer values used by the ABNF must be mapped back to their corresponding characters via US-ASCII in order to complete the syntax rules.
     cited_by:
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 235
+      line: 240
   - label: request_uri_percent_encoding_valid (3)
     section: § 2.4
     snippet: Because the percent ("%") character serves as the indicator for percent-encoded octets, it must be percent-encoded as "%25" for that octet to be used as data within a URI.
     cited_by:
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 188
+      line: 193
   - label: request_uri_percent_encoding_valid (4)
     section: § 2.4
     snippet: Once produced, a URI is always in its percent-encoded form.
     cited_by:
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 189
+      line: 194
   - label: well_known_uri_syntax
     section: § 3.3
     snippet: The path is terminated by the first question mark ("?") or number sign ("#") character, or by the end of the URI.
@@ -9228,7 +9228,7 @@ sources:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 471
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 382
+      line: 402
     - file: lint-http-rules/src/violations/content_location.rs
       line: 76
   - label: content_location_and_uri_consistent (2)
@@ -9238,7 +9238,7 @@ sources:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 472
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 383
+      line: 403
   - label: content_location_and_uri_consistent (3)
     section: § 5.5
     snippet: Field values are usually constrained to the range of US-ASCII characters [USASCII].
@@ -9440,7 +9440,7 @@ sources:
     - file: lint-http-rules/src/rules/context_fields_direction.rs
       line: 31
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 265
+      line: 273
   - label: context_fields_direction (5)
     section: § 10.1.4
     snippet: The "TE" header field describes capabilities of the client with regard to transfer codings and trailer sections.
@@ -10118,7 +10118,7 @@ sources:
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
       line: 442
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 340
+      line: 348
     - file: lint-http-rules/src/rules/request_method_token_valid.rs
       line: 194
     - file: lint-http-rules/src/rules/request_method_token_valid.rs
@@ -10132,7 +10132,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_no_fragment.rs
       line: 219
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 180
+      line: 185
     - file: lint-http-rules/src/rules/status_code_valid_range.rs
       line: 185
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
@@ -11418,7 +11418,7 @@ sources:
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 258
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 296
+      line: 304
     - file: lint-http-rules/src/rules/status_426_upgrade_valid.rs
       line: 247
     - file: lint-http-rules/src/rules/te_header_valid.rs
@@ -11671,6 +11671,28 @@ sources:
       line: 677
     - file: lint-http-rules/src/violations/qvalue.rs
       line: 97
+  - label: lint-http-rules/src/helpers/reference.rs
+    section: § 10.2.2
+    snippet: When it has the form of a relative reference ([URI], Section 4.2), the final value is computed by resolving it against the target URI ([URI], Section 5).
+    cited_by:
+    - file: lint-http-rules/src/helpers/reference.rs
+      line: 315
+    - file: lint-http-rules/src/rules/redirect_chain_valid.rs
+      line: 282
+  - label: lint-http-rules/src/helpers/reference.rs (2)
+    section: § 15.4
+    snippet: If a Location header field (Section 10.2.2) is provided, the user agent MAY automatically redirect its request to the URI referenced by the Location field value, even if the specific status code is not understood.
+    cited_by:
+    - file: lint-http-rules/src/helpers/reference.rs
+      line: 314
+    - file: lint-http-rules/src/rules/location_on_redirect_present.rs
+      line: 237
+    - file: lint-http-rules/src/rules/redirect_chain_valid.rs
+      line: 84
+    - file: lint-http-rules/src/rules/redirect_status_and_location_valid.rs
+      line: 51
+    - file: lint-http-rules/src/rules/status_3xx_vs_request_method.rs
+      line: 198
   - label: lint-http-rules/src/helpers/request_target.rs
     section: § 4.2.2
     snippet: Resources made available via the "https" scheme have no shared identity with the "http" scheme.  They are distinct origins with separate namespaces.
@@ -11680,7 +11702,7 @@ sources:
     - file: lint-http-rules/src/helpers/request_target.rs
       line: 291
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 515
+      line: 535
     - file: lint-http-rules/src/violations/referer.rs
       line: 123
   - label: lint-http-rules/src/helpers/request_target.rs (2)
@@ -12272,26 +12294,12 @@ sources:
     - file: lint-http-rules/src/rules/redirect_status_and_location_valid.rs
       line: 49
   - label: location_on_redirect_present (3)
-    section: § 15.4
-    snippet: If a Location header field (Section 10.2.2) is provided, the user agent MAY automatically redirect its request to the URI referenced by the Location field value, even if the specific status code is not understood.
-    cited_by:
-    - file: lint-http-rules/src/rules/location_on_redirect_present.rs
-      line: 237
-    - file: lint-http-rules/src/rules/redirect_chain_valid.rs
-      line: 84
-    - file: lint-http-rules/src/rules/redirect_status_and_location_valid.rs
-      line: 51
-    - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 275
-    - file: lint-http-rules/src/rules/status_3xx_vs_request_method.rs
-      line: 198
-  - label: location_on_redirect_present (4)
     section: § 15.4.1
     snippet: For request methods other than HEAD, the server SHOULD generate content in the 300 response containing a list of representation metadata and URI reference(s) from which the user or user agent can choose the one most preferred.
     cited_by:
     - file: lint-http-rules/src/rules/location_on_redirect_present.rs
       line: 47
-  - label: location_on_redirect_present (5)
+  - label: location_on_redirect_present (4)
     section: § 15.4.1
     snippet: If the server has a preferred choice, the server SHOULD generate a Location header field containing a preferred choice's URI reference.
     cited_by:
@@ -12299,19 +12307,19 @@ sources:
       line: 46
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 40
-  - label: location_on_redirect_present (6)
+  - label: location_on_redirect_present (5)
     section: § 15.4.2
     snippet: The server SHOULD generate a Location header field in the response containing a preferred URI reference for the new permanent URI.
     cited_by:
     - file: lint-http-rules/src/rules/location_on_redirect_present.rs
       line: 52
-  - label: location_on_redirect_present (7)
+  - label: location_on_redirect_present (6)
     section: § 15.4.3
     snippet: The server SHOULD generate a Location header field in the response containing a URI reference for the different URI.
     cited_by:
     - file: lint-http-rules/src/rules/location_on_redirect_present.rs
       line: 59
-  - label: location_on_redirect_present (8)
+  - label: location_on_redirect_present (7)
     section: § 15.4.4
     snippet: The 303 (See Other) status code indicates that the server is redirecting the user agent to a different resource, as indicated by a URI in the Location header field, which is intended to provide an indirect response to the original request.
     cited_by:
@@ -12323,13 +12331,13 @@ sources:
       line: 52
     - file: lint-http-rules/src/violations/location.rs
       line: 114
-  - label: location_on_redirect_present (9)
+  - label: location_on_redirect_present (8)
     section: § 15.4.8
     snippet: The server SHOULD generate a Location header field in the response containing a URI reference for the different URI.
     cited_by:
     - file: lint-http-rules/src/rules/location_on_redirect_present.rs
       line: 77
-  - label: location_on_redirect_present (10)
+  - label: location_on_redirect_present (9)
     section: § 15.4.9
     snippet: The server SHOULD generate a Location header field in the response containing a preferred URI reference for the new permanent URI.
     cited_by:
@@ -12922,38 +12930,30 @@ sources:
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 293
   - label: redirect_chain_valid (2)
-    section: § 10.2.2
-    snippet: When it has the form of a relative reference ([URI], Section 4.2), the final value is computed by resolving it against the target URI ([URI], Section 5).
-    cited_by:
-    - file: lint-http-rules/src/rules/redirect_chain_valid.rs
-      line: 282
-    - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 276
-  - label: redirect_chain_valid (3)
     section: § 15.4.1
     snippet: the target resource has more than one representation, each with its own more specific identifier
     cited_by:
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 39
-  - label: redirect_chain_valid (4)
+  - label: redirect_chain_valid (3)
     section: § 15.4.2
     snippet: The 301 (Moved Permanently) status code indicates that the target resource has been assigned a new permanent URI and any future references to this resource ought to use one of the enclosed URIs.
     cited_by:
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 44
-  - label: redirect_chain_valid (5)
+  - label: redirect_chain_valid (4)
     section: § 15.4.3
     snippet: The 302 (Found) status code indicates that the target resource resides temporarily under a different URI.
     cited_by:
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 48
-  - label: redirect_chain_valid (6)
+  - label: redirect_chain_valid (5)
     section: § 15.4.4
     snippet: Note that the new URI in the Location header field is not considered equivalent to the target URI.
     cited_by:
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 54
-  - label: redirect_chain_valid (7)
+  - label: redirect_chain_valid (6)
     section: § 15.4.5
     snippet: the server is therefore redirecting the client to make use of that stored representation as if it were the content of a 200 (OK) response
     cited_by:
@@ -12961,19 +12961,19 @@ sources:
       line: 73
     - file: lint-http-rules/src/violations/status.rs
       line: 693
-  - label: redirect_chain_valid (8)
+  - label: redirect_chain_valid (7)
     section: § 15.4.6
     snippet: The 305 (Use Proxy) status code was defined in a previous version of this specification and is now deprecated (Appendix B of [RFC7231]).
     cited_by:
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 75
-  - label: redirect_chain_valid (9)
+  - label: redirect_chain_valid (8)
     section: § 15.4.7
     snippet: The 306 status code was defined in a previous version of this specification, is no longer used, and the code is reserved.
     cited_by:
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 77
-  - label: redirect_chain_valid (10)
+  - label: redirect_chain_valid (9)
     section: § 15.4.8
     snippet: The 307 (Temporary Redirect) status code indicates that the target resource resides temporarily under a different URI and the user agent MUST NOT change the request method if it performs an automatic redirection to that URI.
     cited_by:
@@ -12981,7 +12981,7 @@ sources:
       line: 58
     - file: lint-http-rules/src/rules/status_3xx_vs_request_method.rs
       line: 51
-  - label: redirect_chain_valid (11)
+  - label: redirect_chain_valid (10)
     section: § 15.4.9
     snippet: The 308 (Permanent Redirect) status code indicates that the target resource has been assigned a new permanent URI and any future references to this resource ought to use one of the enclosed URIs.
     cited_by:
@@ -13006,7 +13006,7 @@ sources:
     snippet: A user agent MUST NOT include the fragment and userinfo components of the URI reference [URI], if any, when generating the Referer field value.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 381
+      line: 401
     - file: lint-http-rules/src/violations/referer.rs
       line: 61
     - file: lint-http-rules/src/violations/referer.rs
@@ -13016,7 +13016,7 @@ sources:
     snippet: A user agent MUST NOT send a Referer header field in an unsecured HTTP request if the referring resource was accessed with a secure protocol.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 511
+      line: 531
     - file: lint-http-rules/src/violations/referer.rs
       line: 122
   - label: referer_uri_valid (3)
@@ -13024,7 +13024,7 @@ sources:
     snippet: If the target URI was obtained from a source that does not have its own URI (e.g., input from the user keyboard, or an entry within the user's bookmarks/favorites), the user agent MUST either exclude the Referer header field or send it with a value of "about:blank".
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 320
+      line: 328
     - file: lint-http-rules/src/violations/referer.rs
       line: 152
   - label: Referer grammar
@@ -13032,13 +13032,13 @@ sources:
     snippet: Referer = absolute-URI / partial-URI
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 266
+      line: 274
   - label: referer_uri_valid (4)
     section: § 17.9
     snippet: Since the Referer header field tells a target site about the context that resulted in a request, it has the potential to reveal information about the user's immediate browsing history and any personal information that might be found in the referring resource's URI.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 521
+      line: 541
     - file: lint-http-rules/src/violations/referer.rs
       line: 23
   - label: partial-URI
@@ -13046,25 +13046,25 @@ sources:
     snippet: partial-URI   = relative-part [ "?" query ]
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 318
+      line: 326
   - label: referer_uri_valid (5)
     section: § 4.2.1
     snippet: The "http" URI scheme is hereby defined for minting identifiers within the hierarchical namespace governed by a potential HTTP origin server listening for TCP ([TCP]) connections on a given port.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 514
+      line: 534
   - label: referer_uri_valid (6)
     section: § 4.2.2
     snippet: A client MUST ensure that its HTTP requests for an "https" resource are secured, prior to being communicated, and that it only accepts secured responses to those requests.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 513
+      line: 533
   - label: referer_uri_valid (7)
     section: § 4.2.2
     snippet: The "https" URI scheme is hereby defined for minting identifiers within the hierarchical namespace governed by a potential origin server listening for TCP connections on a given port and capable of establishing a TLS ([TLS13]) connection that has been secured for HTTP communication.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 512
+      line: 532
   - label: request_method_token_valid
     section: § 18.2
     snippet: The method name "*" is reserved because using "*" as a method name would conflict with its usage as a wildcard in some fields (e.g., "Access-Control-Request-Method").
@@ -13114,7 +13114,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_no_fragment.rs
       line: 151
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 170
+      line: 175
   - label: request_target_form_valid (3)
     section: § 7.1
     snippet: There are two unusual cases for which the request target components are in a method-specific form
@@ -13168,7 +13168,7 @@ sources:
     snippet: The definitions of "URI-reference", "absolute-URI", "relative-part", "authority", "port", "host", "path-abempty", "segment", and "query" are adopted from the URI generic syntax.
     cited_by:
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 179
+      line: 184
   - label: request_version_method_valid
     section: § 9.3.1
     snippet: A client SHOULD NOT generate content in a GET request unless it is made directly to an origin server that has previously indicated, in or out of band, that such a request has a purpose and will be adequately supported.
@@ -15943,7 +15943,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_no_fragment.rs
       line: 207
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 171
+      line: 176
   - label: singleton_fields_not_repeated
     section: § 8.2.3
     snippet: This header field contains multiple values, but does not use a COMMA (",") as a separator, thereby preventing cookie-pairs from being sent on multiple field lines (see Section 5.2 of [HTTP]).
@@ -16336,7 +16336,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_no_fragment.rs
       line: 208
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 172
+      line: 177
   - label: singleton_fields_not_repeated
     section: § 4.2.1
     snippet: To allow for better compression efficiency, the Cookie header field ([COOKIES]) MAY be split into separate field lines, each with one or more cookie-pairs, before compression.
