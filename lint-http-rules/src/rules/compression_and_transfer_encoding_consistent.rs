@@ -182,7 +182,10 @@ impl Rule for CompressionAndTransferEncodingConsistent {
             // is a separator and there is no quoting to respect.
             // cite(RFC 9110 § 8.4): "Content-Encoding = #content-coding"
             // cite(RFC 9110 § 8.4.1): "content-coding   = token"
-            let mut ce_set = std::collections::HashSet::new();
+            // Keyed by the coding a name denotes, holding the name as written:
+            // `gzip` and `x-gzip` are one transformation, and the finding quotes
+            // what each field said.
+            let mut ce_set = std::collections::BTreeMap::new();
             for hv in headers.get_all("content-encoding").iter() {
                 let s = decode(hv);
                 for part in crate::helpers::list::list_members(&s) {
@@ -206,7 +209,9 @@ impl Rule for CompressionAndTransferEncodingConsistent {
                     if token.is_empty() {
                         continue;
                     }
-                    ce_set.insert(token);
+                    ce_set
+                        .entry(crate::helpers::content_coding::coding_denoted(&token))
+                        .or_insert(token);
                 }
             }
 
@@ -223,7 +228,7 @@ impl Rule for CompressionAndTransferEncodingConsistent {
             // trade a missed advisory for nothing.
             // cite(RFC 9110 § 10.1.4): "transfer-coding    = token *( OWS ";" OWS transfer-parameter )"
             // cite(RFC 9110 § 10.1.4): "transfer-parameter = token BWS "=" BWS ( token / quoted-string )"
-            let mut te_set = std::collections::HashSet::new();
+            let mut te_set = std::collections::BTreeMap::new();
             for hv in headers.get_all("transfer-encoding").iter() {
                 let s = decode(hv);
                 for part in crate::helpers::list::split_commas_respecting_quotes(&s) {
@@ -237,7 +242,9 @@ impl Rule for CompressionAndTransferEncodingConsistent {
                     if token.is_empty() {
                         continue;
                     }
-                    te_set.insert(token);
+                    te_set
+                        .entry(crate::helpers::content_coding::coding_denoted(&token))
+                        .or_insert(token);
                 }
             }
 
@@ -278,15 +285,28 @@ impl Rule for CompressionAndTransferEncodingConsistent {
             // Content-Encoding is taken at its word -- nothing here decodes a
             // body -- and § 8.4 is what makes that reading fair.
             // cite(RFC 9110 § 8.4): "If one or more encodings have been applied to a representation, the sender that applied the encodings MUST generate a Content-Encoding header field that lists the content codings in the order in which they were applied."
-            let mut overlap: Vec<String> = ce_set
-                .intersection(&te_set)
-                .map(|s| s.to_string())
+            //
+            // The overlap is of codings, not of names. § 7.2 defines `x-gzip`
+            // and `x-compress` as transfer codings beside the content codings
+            // they alias, so `Content-Encoding: gzip` under `Transfer-Encoding:
+            // x-gzip, chunked` is gzip applied twice, written two ways.
+            // cite(RFC 9112 § 7.2): "gzip (and x-gzip) See Section 8.4.1.3 of [HTTP]."
+            // cite(RFC 9112 § 7.2): "compress (and x-compress)"
+            let overlap: Vec<String> = ce_set
+                .iter()
+                .filter_map(|(coding, ce)| {
+                    let te = te_set.get(coding)?;
+                    Some(if te == ce {
+                        format!("'{ce}'")
+                    } else {
+                        format!("'{ce}' (written '{te}' in Transfer-Encoding)")
+                    })
+                })
                 .collect();
-            overlap.sort();
 
             if !overlap.is_empty() {
                 return Some(ctx.by(party).report_with(&TRANSFER_ENCODING_CODING_REDUNDANT, format!(
-                        "Compression coding(s) '{}' appear in both Content-Encoding and Transfer-Encoding of the {}; the representation is coded once and then coded again in transit, which is decodable but almost never intended",
+                        "Compression coding(s) {} appear in both Content-Encoding and Transfer-Encoding of the {}; the representation is coded once and then coded again in transit, which is decodable but almost never intended",
                         overlap.join(", "),
                         side
                     )));
@@ -383,6 +403,11 @@ mod tests {
     #[case(Some("gzip;q=1.0"), Some("gzip"), true)]
     #[case(Some("GZip"), Some("gzip"), true)]
     #[case(Some("gzip, "), Some("gzip"), true)]
+    // § 7.2's aliases are the codings they name, at either layer.
+    #[case(Some("gzip"), Some("x-gzip, chunked"), true)]
+    #[case(Some("x-gzip"), Some("gzip, chunked"), true)]
+    #[case(Some("x-compress"), Some("compress, chunked"), true)]
+    #[case(Some("x-gzip"), Some("x-compress, chunked"), false)]
     fn overlap_cases(
         #[case] ce: Option<&str>,
         #[case] te: Option<&str>,
@@ -703,7 +728,29 @@ mod tests {
         );
         assert!(v.is_some());
         let msg = v.unwrap().message;
-        assert!(msg.contains("br, gzip"));
+        assert!(msg.contains("'br', 'gzip'"), "{msg}");
+    }
+
+    /// An overlap written two ways names both spellings, because each is the
+    /// text an operator searches the field for.
+    #[test]
+    fn an_alias_overlap_names_both_spellings() {
+        let tx = make_tx_with_headers(Some("gzip"), Some("x-gzip, chunked"));
+        let v = crate::test_helpers::run_rule(
+            &CompressionAndTransferEncodingConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "compression_and_transfer_encoding_consistent",
+            ]),
+        )
+        .expect("gzip coded again as x-gzip");
+        assert!(
+            v.message
+                .contains("'gzip' (written 'x-gzip' in Transfer-Encoding)"),
+            "{}",
+            v.message
+        );
     }
 
     /// `Both`, so that a request-only transaction is examined too. It was
@@ -797,7 +844,7 @@ mod tests {
         // One message per side, and the two overlapping codings of the request
         // are named together in the request's.
         assert!(
-            all[0].message.contains("'deflate, gzip'") && all[0].message.contains("request"),
+            all[0].message.contains("'deflate', 'gzip'") && all[0].message.contains("request"),
             "{}",
             all[0].message
         );

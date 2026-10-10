@@ -215,12 +215,26 @@ impl Rule for ContentEncodingAndTypeConsistent {
                     // configuration accident (two layers each adding the header) than a
                     // deliberate double-encoding -- and the document's own aside about a
                     // coding listed a second time is what the entry quotes.
+                    //
+                    // A repeat is of the coding, not of the name: `gzip, x-gzip`
+                    // is gzip applied twice, because § 8.4.1.3 has a recipient read
+                    // the alias as gzip. The finding says so, since the two names
+                    // do not look like a repeat to an operator reading the line.
                     let key = token.to_ascii_lowercase();
-                    if !seen.insert(key.clone()) {
-                        found.push(ctx.by(party).report_with(
-                            &CONTENT_CODING_REDUNDANT,
-                            format!("Duplicate content-coding '{}' in {} header", key, hdr_name),
-                        ));
+                    let coding = crate::helpers::content_coding::coding_denoted(&key);
+                    if !seen.insert(coding.clone()) {
+                        let message = if coding == key {
+                            format!("Duplicate content-coding '{}' in {} header", key, hdr_name)
+                        } else {
+                            format!(
+                                "Duplicate content-coding '{}' in {} header: it is another name for '{}', which the field already lists",
+                                key, hdr_name, coding
+                            )
+                        };
+                        found.push(
+                            ctx.by(party)
+                                .report_with(&CONTENT_CODING_REDUNDANT, message),
+                        );
                         continue;
                     }
                 }
@@ -476,6 +490,8 @@ mod tests {
     /// floor and the id the mirror rule reaches from the same shape.
     #[rstest]
     #[case::duplicate("gzip, gzip", "content_coding_redundant")]
+    #[case::duplicate_by_alias("gzip, x-gzip", "content_coding_redundant")]
+    #[case::duplicate_alias_first("x-compress, compress", "content_coding_redundant")]
     #[case::wildcard("*", "content_coding_wildcard_forbidden")]
     #[case::no_coding("gzip, ;q=1", "token_empty")]
     #[case::bad_octet("x@bad", "token_character_forbidden")]
@@ -500,6 +516,7 @@ mod tests {
     #[case(Some("gzip"), 200, false)]
     #[case(Some("gzip, br"), 200, false)]
     #[case(Some("gzip, gzip"), 200, true)]
+    #[case(Some("x-gzip, br"), 200, false)]
     #[case(Some("x@bad"), 200, true)]
     #[case(Some("gzip"), 204, true)]
     // A trailing comma is an element the sender left blank, not whitespace: the
