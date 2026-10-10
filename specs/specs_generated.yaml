@@ -3683,7 +3683,7 @@ sources:
     snippet: CTL            =  %x00-1F / %x7F
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 456
+      line: 422
   - label: lint-http-rules/src/helpers/mailbox.rs
     section: § B.1
     snippet: WSP            =  SP / HTAB ; white space
@@ -9865,9 +9865,9 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1278
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 428
+      line: 394
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 455
+      line: 421
     - file: lint-http-rules/src/helpers/list.rs
       line: 36
     - file: lint-http-rules/src/helpers/list.rs
@@ -10405,7 +10405,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 252
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 156
+      line: 121
     - file: lint-http-rules/src/rules/upgrade_header_syntax.rs
       line: 219
     - file: lint-http-rules/src/rules/via_header_syntax.rs
@@ -10461,7 +10461,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 219
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 154
+      line: 119
     - file: lint-http-rules/src/helpers/list.rs
       line: 87
     - file: lint-http-rules/src/helpers/list.rs
@@ -10657,11 +10657,11 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 147
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 153
+      line: 118
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 477
+      line: 443
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 559
+      line: 486
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 392
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
@@ -11087,7 +11087,7 @@ sources:
     snippet: Fields are sent and received within the header and trailer sections of messages
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 356
+      line: 322
     - file: lint-http-rules/src/rules/extension_headers_registered.rs
       line: 99
     - file: lint-http-rules/src/rules/header_field_names_token_valid.rs
@@ -11097,9 +11097,7 @@ sources:
     snippet: A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma (",") and optional whitespace (OWS, defined in Section 5.6.3).  For consistency, use comma SP.
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 113
-    - file: lint-http-rules/src/helpers/headers.rs
-      line: 187
+      line: 153
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 218
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
@@ -11115,13 +11113,13 @@ sources:
     snippet: Since it cannot be combined into a single field value, recipients ought to handle "Set-Cookie" as a special case while processing fields.
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 114
+      line: 122
   - label: lint-http-rules/src/helpers/headers.rs (4)
     section: § 5.3
     snippet: a sender MUST NOT generate multiple field lines with the same name in a message (whether in the headers or trailers) or append a field line when a field line of the same name already exists in the message, unless that field's definition allows multiple field line values to be recombined as a comma-separated list
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 560
+      line: 487
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 41
     - file: lint-http-rules/src/rules/alt_used_valid.rs
@@ -11171,9 +11169,9 @@ sources:
     snippet: A recipient SHOULD treat other allowed octets in field content (i.e., obs-text) as opaque data.
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 155
+      line: 120
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 242
+      line: 208
     - file: lint-http-rules/src/helpers/shown.rs
       line: 43
     - file: lint-http-rules/src/rules/charset_registered.rs
@@ -11201,7 +11199,7 @@ sources:
     snippet: Fields that only anticipate a single member as the field value are referred to as "singleton fields".
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 557
+      line: 484
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
       line: 287
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
@@ -11211,7 +11209,7 @@ sources:
     snippet: This is true for both list-based and singleton fields, since a singleton field might be erroneously sent with multiple members and detecting such errors improves interoperability.
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 558
+      line: 485
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 526
   - label: lint-http-rules/src/helpers/headers.rs (8)
@@ -11219,19 +11217,19 @@ sources:
     snippet: field-content  = field-vchar [ 1*( SP / HTAB / field-vchar ) field-vchar ]
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 243
+      line: 209
   - label: lint-http-rules/src/helpers/headers.rs (9)
     section: § 5.6.3
     snippet: The OWS rule is used where zero or more linear whitespace octets might appear.
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 427
+      line: 393
   - label: lint-http-rules/src/helpers/headers.rs (10)
     section: § 5.6.4
     snippet: quoted-string  = DQUOTE *( qdtext / quoted-pair ) DQUOTE
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 188
+      line: 154
     - file: lint-http-rules/src/helpers/list.rs
       line: 201
     - file: lint-http-rules/src/helpers/list.rs
@@ -11259,9 +11257,9 @@ sources:
     snippet: Fields (Section 5) that are located within a "trailer section" are referred to as "trailer fields"
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 300
+      line: 266
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 357
+      line: 323
     - file: lint-http-rules/src/rules/extension_headers_registered.rs
       line: 165
     - file: lint-http-rules/src/rules/header_field_names_token_valid.rs
@@ -11865,7 +11863,7 @@ sources:
     - file: lint-http-rules/src/helpers/status.rs
       line: 72
     - file: lint-http-rules/src/rules/status_101_switching_protocols.rs
-      line: 199
+      line: 198
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
       line: 204
     - file: lint-http-rules/src/rules/status_1xx_vs_request_version.rs
@@ -13343,7 +13341,7 @@ sources:
     snippet: Although protocol names are registered with a preferred case, recipients SHOULD use case-insensitive comparison when matching each protocol-name to supported protocols.
     cited_by:
     - file: lint-http-rules/src/rules/status_101_switching_protocols.rs
-      line: 257
+      line: 268
   - label: status_103_early_hints_before_final
     section: § 15.2
     snippet: The 1xx (Informational) class of status code indicates an interim response for communicating connection status or request progress prior to completing the requested action and sending a final response.
@@ -15912,7 +15910,7 @@ sources:
     snippet: HTTP/2 does not support the 101 (Switching Protocols) informational status code
     cited_by:
     - file: lint-http-rules/src/rules/status_101_switching_protocols.rs
-      line: 217
+      line: 216
   - label: the TE exception
     section: § 8.2.2
     snippet: The only exception to this is the TE header field, which MAY be present in an HTTP/2 request; when it is, it MUST NOT contain any value other than "trailers".

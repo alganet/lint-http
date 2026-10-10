@@ -46,7 +46,7 @@ pub fn get_header_str<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str>
 /// `.map(str::trim)` for a singleton, `.next()` for the first line. Callers
 /// that must measure what a sender actually wrote — including the octets
 /// `to_str` refuses — want [`combined_field_value_octets`] instead, and the
-/// distinction is the same one drawn at [`get_all_header_values`].
+/// distinction is the same one drawn at [`combined_field_value_as_written`].
 ///
 /// **The skip is silent, and a rule that compensates for it is reading the
 /// wrong function.** There used to be a `has_unreadable_line` beside this one
@@ -88,43 +88,6 @@ pub fn field_lines_as_written(headers: &HeaderMap, name: &str) -> Vec<String> {
         .collect()
 }
 
-/// Collect all header values for the given name and concatenate them using
-/// ", " as a separator, trimming each entry.
-///
-/// Returns `None` if the header is absent or if any of its values are not
-/// valid UTF-8 (i.e. `HeaderValue::to_str()` fails for any of them). This
-/// avoids comparing partial header values.
-///
-/// This is handy when rules need to compare the *effective* string value of a
-/// possibly-multiple header field (e.g. Upgrade, Vary dimensions, etc.).
-///
-/// The `", "` is not a house style. § 5.3 permits the combining, names the comma
-/// as the separator, and then says which of comma and comma-SP to use, so all
-/// three of the decisions in this function are in one sentence. The in-order
-/// append is the same sentence: order is significant, so `get_all`'s order is
-/// preserved rather than sorted or deduplicated.
-///
-/// **This is not valid for every field, and the RFC names the exception.** The
-/// doc comment here used to offer "cookies" as an example, which is precisely
-/// backwards: `Set-Cookie` does not use list syntax and cannot be combined into
-/// one field value at all. No caller passes it today. Do not add one -- for that
-/// field, iterate the lines.
-///
-// cite(RFC 9110 § 5.3): "A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma (",") and optional whitespace (OWS, defined in Section 5.6.3).  For consistency, use comma SP."
-// cite(RFC 9110 § 5.3): "Since it cannot be combined into a single field value, recipients ought to handle "Set-Cookie" as a special case while processing fields."
-pub fn get_all_header_values(headers: &HeaderMap, name: &str) -> Option<String> {
-    let mut iter = headers.get_all(name).iter();
-    // Return None if header is absent.
-    let first = iter.next()?;
-    let first_str = first.to_str().ok()?;
-    let mut parts = vec![first_str.trim().to_string()];
-    for hv in iter {
-        let s = hv.to_str().ok()?;
-        parts.push(s.trim().to_string());
-    }
-    Some(parts.join(", "))
-}
-
 /// The combined field value for `name` in one field section, one `char` per octet.
 ///
 /// Three decisions. A list-based field is one list however many lines carry it, so
@@ -133,9 +96,12 @@ pub fn get_all_header_values(headers: &HeaderMap, name: &str) -> Option<String> 
 /// join is over the raw octets: a value outside US-ASCII is not a value most fields
 /// may carry, but it is the *member* that is wrong, so every octet is decoded to the
 /// `char` of the same value and reaches the check that owns it. `to_str` would fold
-/// the whole message into "no such field here", and [`get_all_header_values`] folds
-/// it into `None` for the same reason — right for a caller asking what a message
-/// advertised, wrong for one reporting what it wrote.
+/// the whole section into "no such field here" if one line held such an octet, and
+/// a reader that then reports the field's absence reports a field the message
+/// carries: a 101 with `Upgrade: h2c` beside a second `Upgrade` line holding %xA4
+/// was answered "missing required Upgrade header" that way. A join that is `None`
+/// for a section that is there is a mapping no absence check can sit behind, so
+/// this is the only join.
 ///
 /// **And a line holding nothing joins nothing.** `Allow:` beside `Allow: GET` is
 /// § 5.2's `,GET` to a recipient, but the sender of that pair wrote two lists, one
@@ -146,14 +112,14 @@ pub fn get_all_header_values(headers: &HeaderMap, name: &str) -> Option<String> 
 /// which counts lines and never reads this value — and a section whose every line
 /// is empty combines to the empty value, which is what a lone empty line says.
 ///
-/// Use that one to read a value; use this one to measure the sender that wrote it.
-/// Neither is valid for `Set-Cookie`, which does not use list syntax; iterate the
+/// It is not valid for `Set-Cookie`, which does not use list syntax; iterate the
 /// lines for that field.
 ///
 /// cite(RFC 9110 § 5.2): "When a field name is repeated within a section, its combined field value consists of the list of corresponding field line values within that section, concatenated in order, with each field line value separated by a comma."
 /// cite(RFC 9110 § 5.6.1.1): "In any production that uses the list construct, a sender MUST NOT generate empty list elements."
 /// cite(RFC 9110 § 5.5): "A recipient SHOULD treat other allowed octets in field content (i.e., obs-text) as opaque data."
 // cite(RFC 9110 § 5.6.1.1): "#element => [ 1#element ]"
+// cite(RFC 9110 § 5.3): "Since it cannot be combined into a single field value, recipients ought to handle "Set-Cookie" as a special case while processing fields."
 pub fn combined_field_value_as_written(headers: &HeaderMap, name: &str) -> Option<String> {
     Some(
         combined_field_value_octets(headers, name)?
@@ -481,45 +447,6 @@ pub fn joined_field_lines_shown(headers: &HeaderMap, name: &str) -> String {
         .map(|line| crate::helpers::shown::shown_in_finding(trim_ows(line)))
         .collect::<Vec<_>>()
         .join(", ")
-}
-
-#[cfg(test)]
-mod concat_header_tests {
-    use super::get_all_header_values;
-    use hyper::header::HeaderValue;
-    use hyper::HeaderMap;
-
-    #[test]
-    fn concat_single_value() {
-        let mut headers = HeaderMap::new();
-        headers.insert("foo", HeaderValue::from_static("bar"));
-        assert_eq!(
-            get_all_header_values(&headers, "foo"),
-            Some("bar".to_string())
-        );
-    }
-
-    #[test]
-    fn concat_multiple_values() {
-        let mut headers = HeaderMap::new();
-        headers.append("foo", HeaderValue::from_static("bar"));
-        headers.append("foo", HeaderValue::from_static("baz"));
-        assert_eq!(
-            get_all_header_values(&headers, "foo"),
-            Some("bar, baz".to_string())
-        );
-    }
-
-    #[test]
-    fn trim_and_missing() {
-        let mut headers = HeaderMap::new();
-        headers.insert("foo", HeaderValue::from_static("  bar  "));
-        assert_eq!(
-            get_all_header_values(&headers, "foo"),
-            Some("bar".to_string())
-        );
-        assert_eq!(get_all_header_values(&headers, "bar"), None);
-    }
 }
 
 /// The sentence a singleton field says when a message carries more than one of
