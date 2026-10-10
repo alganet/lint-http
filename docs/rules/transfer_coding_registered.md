@@ -10,7 +10,7 @@ SPDX-License-Identifier: ISC
 
 Validate `Transfer-Encoding` and `TE` header values: transfer-coding names must be syntactically valid `token`s and must appear in the configured `allowed` list. The `TE` header's `trailers` member is not a coding name and is skipped.
 
-**The rule is named after a registry it does not read.** Nothing here fetches IANA's HTTP Transfer Coding registry; names are compared against the configured `allowed` list, whose shipped default is `chunked`, `compress`, `gzip`, `deflate`. The registry also holds `x-compress` and `x-gzip` (both Deprecated) and `identity` (withdrawn), which the default omits on purpose — reporting them is the useful answer. `trailers` is registered as reserved and never reaches the comparison. Widen or narrow the list to suit; an unregistered name is a configuration question, because RFC 9112 §7.3 puts registration behind IETF Review and no linter can stand in for that.
+**The rule is named after a registry it does not read.** Nothing here fetches IANA's HTTP Transfer Coding registry; names are compared against the configured `allowed` list, whose shipped default is the six names RFC 9112 defines: `chunked` (§7.1) and §7.2's compression codings, `compress`, `x-compress`, `deflate`, `gzip` and `x-gzip`. The two `x-` names are §7.2's own — it lists "compress (and x-compress)" and "gzip (and x-gzip)" — and the content codings they point to have a recipient consider each equivalent to the coding it aliases, so a recipient that understands `gzip` understands `x-gzip`, and the `501` below is not what either one earns. The registry marks both Deprecated, which is a note to a registrant rather than a sentence binding a sender. `identity` (withdrawn) is left out, so using it is reported. `trailers` is registered as reserved and never reaches the comparison. Widen or narrow the list to suit; an unregistered name is a configuration question, because RFC 9112 §7.3 puts registration behind IETF Review and no linter can stand in for that.
 
 **The strongest thing RFC 9112 §7 says about registration is "ought to"** — not MUST, not SHOULD. An unrecognised coding is therefore reported for its consequence rather than for disobedience: §6.1, "A server that receives a request message with a transfer coding it does not understand SHOULD respond with 501 (Not Implemented)."
 
@@ -61,10 +61,12 @@ Validate `Transfer-Encoding` and `TE` header values: transfer-coding names must 
 ```toml
 [rules.transfer_coding_registered]
 enabled = true
-# The registry also holds x-compress and x-gzip (both Deprecated) and identity
-# (withdrawn in an erratum to RFC 2616); they are left out so that using them is
-# reported. "trailers" is registered as reserved and is not a coding name.
-allowed = ["chunked", "compress", "gzip", "deflate"]
+# The six names RFC 9112 defines: chunked (7.1) and the compression codings
+# (7.2), which name x-compress and x-gzip beside compress and gzip. The registry
+# also holds identity (withdrawn in an erratum to RFC 2616), left out so that
+# using it is reported. "trailers" is registered as reserved and is not a coding
+# name.
+allowed = ["chunked", "compress", "x-compress", "deflate", "gzip", "x-gzip"]
 ```
 
 ## Examples
@@ -92,6 +94,14 @@ TE: trailers
 GET / HTTP/1.1
 Host: example.com
 TE: trailers, deflate;q=0.5
+```
+
+### ✅ Good (x-gzip is the other name § 7.2 gives gzip)
+
+```http
+GET / HTTP/1.1
+Host: example.com
+TE: trailers, x-gzip;q=0.5
 ```
 
 ### ❌ Bad
