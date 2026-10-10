@@ -1939,7 +1939,7 @@ mod tests {
                 &HeadResponseHeadersMatchGet,
                 &head,
                 &crate::transaction_history::TransactionHistory::from_transactions(exchanges),
-                &make_cfg_with_headers(vec!["etag", "content-type", "content-length"]),
+                &crate::test_helpers::make_shipped_config(&HeadResponseHeadersMatchGet),
             );
 
             match ex.compliance {

@@ -847,7 +847,12 @@ mod tests {
             let mut tx = crate::test_helpers::make_test_transaction();
             tx.request.method = method.to_string();
             tx.request.headers = hm;
-            let v = check(&tx);
+            let v = crate::test_helpers::run_rule(
+                &rule,
+                &tx,
+                &crate::transaction_history::TransactionHistory::empty(),
+                &crate::test_helpers::make_shipped_config(&rule),
+            );
             match ex.compliance {
                 Compliance::Compliant => assert!(v.is_none(), "{}: {:?}", ex.snippet, v),
                 Compliance::NonCompliant => {

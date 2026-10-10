@@ -10,6 +10,22 @@
 
 pub use lint_http_core::test_helpers::*;
 
+/// The configuration a user who copies `rule`'s shipped example runs under:
+/// its `config_example()`, parsed, as the rule's whole table.
+///
+/// A test judging the published examples reads this rather than a list typed
+/// into the test, since the examples are published beside the shipped list. A
+/// copy agrees with it only until one of the two changes, and then judges the
+/// examples under a configuration nobody runs.
+pub fn make_shipped_config(rule: &dyn crate::rules::Rule) -> crate::config::Config {
+    let mut cfg = crate::config::Config::default();
+    let table: toml::Table = toml::from_str(rule.config_example())
+        .unwrap_or_else(|e| panic!("{}: unreadable config_example: {e}", rule.id()));
+    cfg.rules
+        .insert(rule.id().into(), toml::Value::Table(table));
+    cfg
+}
+
 /// Prepare `rule` under `cfg`, then dispatch one transaction through it — the
 /// way the engine does, collapsed to one call for tests.
 ///

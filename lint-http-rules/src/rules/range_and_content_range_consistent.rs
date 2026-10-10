@@ -1336,7 +1336,7 @@ mod tests {
     fn published_examples_are_judged_the_way_they_are_labelled() {
         use crate::rules::{Compliance, RuleMeta as _};
         let rule = RangeAndContentRangeConsistent;
-        let cfg = cfg_with_units(&["bytes"]);
+        let cfg = crate::test_helpers::make_shipped_config(&rule);
 
         let mut saw_a_finding = false;
         for ex in rule.examples() {

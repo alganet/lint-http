@@ -677,18 +677,6 @@ mod tests {
         assert!(ids.contains(&"transfer_coding_unregistered"), "{ids:?}");
     }
 
-    /// The configuration a user who copies the shipped example runs under.
-    fn shipped_cfg() -> crate::config::Config {
-        let mut cfg = crate::config::Config::default();
-        let example: toml::Table = toml::from_str(TransferCodingRegistered.config_example())
-            .expect("the shipped config example is TOML");
-        cfg.rules.insert(
-            "transfer_coding_registered".into(),
-            toml::Value::Table(example),
-        );
-        cfg
-    }
-
     /// **The shipped default recognises every name RFC 9112 defines.** § 7.2
     /// lists `x-compress` and `x-gzip` beside the codings they alias, and the
     /// default left them out, so either one drew *"Unrecognized
@@ -711,7 +699,7 @@ mod tests {
         #[case] reported: bool,
     ) {
         let rule = TransferCodingRegistered;
-        let cfg = shipped_cfg();
+        let cfg = crate::test_helpers::make_shipped_config(&TransferCodingRegistered);
         let tx = if field == "te" {
             let mut tx = crate::test_helpers::make_test_transaction();
             tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[
@@ -1065,7 +1053,7 @@ mod tests {
         let rule = TransferCodingRegistered;
         // Under the list a user copies, which is the one the examples are
         // published beside.
-        let cfg = shipped_cfg();
+        let cfg = crate::test_helpers::make_shipped_config(&TransferCodingRegistered);
         let reasons: [(&str, &str); 3] = [
             (
                 "Transfer-Encoding: x-custom",
