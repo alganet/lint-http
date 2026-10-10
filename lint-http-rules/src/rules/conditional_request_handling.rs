@@ -532,7 +532,12 @@ fn state_moved(resp: &crate::http_transaction::ResponseInfo, seen: &LastSeen) ->
         crate::http_date::parse_http_date_to_datetime(then),
     ) {
         (Ok(a), Ok(b)) => a != b,
-        _ => now.trim() != then.trim(),
+        // As written: both values come back `OWS`-trimmed, and a second
+        // `str::trim` took %xA0 off one side (U+00A0, read one `char` per
+        // octet) where it kept %xA4, so the same pair read as unchanged or as
+        // moved by which octet the server wrote. Two spellings the server wrote
+        // are two values it sent.
+        _ => now != then,
     };
     Some(Compared {
         kind: "Last-Modified",
@@ -626,7 +631,17 @@ impl ConditionalRequestHandling {
                 crate::helpers::validator::extract_validators_from_response(&resp.headers)
                     .1
                     .is_some_and(|known| {
-                        let known = known.trim();
+                        // A stored value that is no HTTP-date gives the date the
+                        // client sent nothing to be compared with: the server's
+                        // value is the defect, and its own entry reports it on
+                        // the response that wrote it. The client may have read
+                        // the date in it, and is not reported for having done
+                        // so. As written otherwise, for the reason `state_moved`
+                        // gives: a second `str::trim` told %xA0 from %xA4.
+                        if !crate::http_date::is_valid_http_date(&known) {
+                            return true;
+                        }
+                        let known = known.as_str();
                         sent.iter().any(|s| {
                             match (
                                 crate::http_date::parse_http_date_to_datetime(s),
@@ -2653,6 +2668,76 @@ mod tests {
             .filter(|id| id.starts_with("status_412_"))
             .collect();
         assert_eq!(drawn, Vec::from_iter(expected), "{ids:?}");
+    }
+
+    /// A stored `Last-Modified` with an octet after its date, read by both
+    /// comparisons that take it from the history. Every octet answers alike:
+    /// a second `str::trim` took %xA0 and %x85 off and kept %xA4.
+    ///
+    /// The client's `If-Modified-Since` names the date the server's malformed
+    /// value carries, and is not reported for naming a date no response
+    /// carried. A false `If-Match` answered `200` with the date written cleanly
+    /// is the server's own two values differing, so the validator moved and
+    /// the method was performed.
+    #[rstest]
+    #[case::nbsp(b"Sat, 26 Sep 2026 09:00:00 GMT\xa0")]
+    #[case::next_line(b"Sat, 26 Sep 2026 09:00:00 GMT\x85")]
+    #[case::currency(b"Sat, 26 Sep 2026 09:00:00 GMT\xa4")]
+    fn a_stored_last_modified_that_is_no_date_answers_alike_for_every_octet(#[case] stored: &[u8]) {
+        use hyper::header::{HeaderName, HeaderValue};
+        const DATE: &str = "Sat, 26 Sep 2026 09:00:00 GMT";
+        let earlier = |etag: Option<&str>| {
+            let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+            tx.request.method = "GET".to_string();
+            let headers = &mut tx.response.as_mut().expect("a response").headers;
+            *headers = crate::test_helpers::make_headers_from_pairs(&[]);
+            headers.insert(
+                HeaderName::from_static("last-modified"),
+                HeaderValue::from_bytes(stored).expect("obs-text is a legal field value"),
+            );
+            if let Some(tag) = etag {
+                headers.insert(
+                    HeaderName::from_static("etag"),
+                    HeaderValue::from_str(tag).expect("a tag"),
+                );
+            }
+            tx
+        };
+        let run = |earlier: crate::http_transaction::HttpTransaction,
+                   tx: crate::http_transaction::HttpTransaction| {
+            crate::test_helpers::run_rule_all(
+                &ConditionalRequestHandling,
+                &tx,
+                &crate::transaction_history::TransactionHistory::from_transactions(vec![aged(
+                    earlier, 1,
+                )]),
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                    "conditional_request_handling",
+                ]),
+            )
+            .into_iter()
+            .map(|v| v.violation)
+            .collect::<Vec<_>>()
+        };
+
+        let mut revalidation = crate::test_helpers::make_test_transaction_with_response(304, &[]);
+        revalidation.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("if-modified-since", DATE)]);
+        let ids = run(earlier(None), revalidation);
+        assert!(
+            !ids.iter().any(|id| id == "conditional_validator_missing"),
+            "{ids:?}"
+        );
+
+        let mut put = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("last-modified", DATE)],
+        );
+        put.request.method = "PUT".to_string();
+        put.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("if-match", "\"b\"")]);
+        let ids = run(earlier(Some("\"a\"")), put);
+        assert!(ids.iter().any(|id| id == "status_412_missing"), "{ids:?}");
     }
 
     /// The `304` side of the same reading. api.nuget.org hands out
