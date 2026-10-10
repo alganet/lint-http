@@ -211,10 +211,22 @@ impl Rule for CacheValidationChain {
                 return None;
             }
 
+            // The same guard from the other side. A stored `Last-Modified` that
+            // is no HTTP-date is the server's defect, reported on the response
+            // that wrote it, and a client sending the date it reads there has
+            // not broken a chain the server's value never formed. The value is
+            // compared as written: the reader hands it back `OWS`-trimmed, and
+            // a second `str::trim` took %xA0 off (one `char` per octet makes it
+            // U+00A0) where it kept %xA4, so one malformed value answered two
+            // ways.
+            if !crate::http_date::is_valid_http_date(&known_last_modified) {
+                return None;
+            }
+
             // Compare as instants where both sides parse, so two spellings of one
             // time still match; the parser is occasionally conservative, so a
             // failure on either side falls back to comparing the text.
-            let known_last_modified = known_last_modified.trim();
+            let known_last_modified = known_last_modified.as_str();
             let mismatch = match (
                 crate::http_date::parse_http_date_to_datetime(ims),
                 crate::http_date::parse_http_date_to_datetime(known_last_modified),
@@ -589,6 +601,41 @@ mod tests {
 
         // Both sides used to be dropped by the decode: the response offered no
         // validator this rule could see, and the request quoted a placeholder.
+        let v = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::from_transactions(vec![prev]),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["cache_validation_chain"]),
+        );
+        assert!(v.is_none(), "{v:?}");
+    }
+
+    /// A stored `Last-Modified` carrying an octet after its date is no
+    /// HTTP-date, and a client sending the date it holds is not reported for a
+    /// chain the server's value broke. Every octet answers alike: %xA0 and
+    /// %x85 were trimmed back to the date by a second `str::trim`, and %xA4
+    /// was kept and fell to a text comparison the client could not pass.
+    #[rstest::rstest]
+    #[case::nbsp(b"Sat, 26 Sep 2026 09:00:00 GMT\xa0")]
+    #[case::next_line(b"Sat, 26 Sep 2026 09:00:00 GMT\x85")]
+    #[case::currency(b"Sat, 26 Sep 2026 09:00:00 GMT\xa4")]
+    fn a_stored_last_modified_that_is_no_date_breaks_no_chain(#[case] stored: &[u8]) {
+        use hyper::header::HeaderValue;
+
+        let rule = CacheValidationChain;
+        let mut prev = make_prev(200, &[]);
+        let mut resp_headers = hyper::HeaderMap::new();
+        resp_headers.insert(
+            "last-modified",
+            HeaderValue::from_bytes(stored).expect("obs-text is a legal field value"),
+        );
+        prev.response.as_mut().expect("a response").headers = resp_headers;
+
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[(
+            "if-modified-since",
+            "Sat, 26 Sep 2026 09:00:00 GMT",
+        )]);
         let v = crate::test_helpers::run_rule(
             &rule,
             &tx,
