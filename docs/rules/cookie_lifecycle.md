@@ -18,6 +18,8 @@ The store is the client's, not one origin's: a cookie is scoped by host and path
 
 **The store is the one the request left with.** A browser has many requests in flight at once, and a response rotating or deleting a cookie reaches the store after the cookie-strings of requests already on the wire were computed (RFC 6265 §5.4 computes one "from a cookie store and a request-uri" as the request is made). An exchange is recorded once its response is in, and its duration runs from the request's departure, so the store a request is judged against holds only the answers that had arrived when it left, and a cookie's expiry is judged at that instant too: the old value in a request sent before the new one arrived is not a stale one.
 
+**An answer to a request sent without credentials is not in the store.** Fetch stores a response's `Set-Cookie` only when its request included credentials, so a `fetch` omitting them, or a script loaded `crossorigin="anonymous"`, re-sets nothing the user agent holds. The capture keeps one trace of that: a request with no `Cookie` field although the store held a `SameSite=None` cookie it would have carried from any site. Such a request's answer is left out of the store, and the value the client goes on sending is not reported as stale.
+
 ## Violations
 
 - [cookie_scope_ignored](../violations/cookie_scope_ignored.md) — A cookie is sent where the store's own rules exclude it
@@ -92,6 +94,27 @@ enabled = true
 > GET /shop/item HTTP/1.1
 > Host: example.com
 > Cookie: id=cart; id=site   # two cookies, longer path first; neither is stale
+```
+
+### ✅ Good — an answer to a request sent without credentials
+
+```http
+> GET https://a.example.com/ HTTP/1.1
+> Host: a.example.com
+
+< HTTP/1.1 200 OK
+< Set-Cookie: k=1; Domain=example.com; Path=/; Secure; SameSite=None
+
+> GET https://b.example.com/api HTTP/1.1
+> Host: b.example.com
+> Origin: https://www.example.org   # credentials omitted: no Cookie
+
+< HTTP/1.1 200 OK
+< Set-Cookie: k=2; Domain=example.com; Path=/; Secure; SameSite=None
+
+> GET https://a.example.com/next HTTP/1.1
+> Host: a.example.com
+> Cookie: k=1                 # the answer above was never stored
 ```
 
 ### ❌ Bad — expired cookie sent
