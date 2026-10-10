@@ -10,8 +10,8 @@ use crate::violations::access_control_allow_origin::{
 };
 use crate::violations::field::{FIELD_LINE_DUPLICATED, RFC_9110_5_3};
 use crate::violations::origin::{
-    origin_defect, ORIGIN_MALFORMED, ORIGIN_PATH_FORBIDDEN, ORIGIN_PORT_INVALID, RFC_6454_7_1,
-    URL_4_1,
+    origin_defect, FETCH_3_2, ORIGIN_MALFORMED, ORIGIN_PATH_FORBIDDEN, ORIGIN_PORT_INVALID,
+    RFC_6454_7_1, URL_4_1,
 };
 use crate::violations::uri::{
     RFC_3986_2, RFC_3986_3_1, URI_CHARACTER_FORBIDDEN, URI_SCHEME_CHARACTER_FORBIDDEN,
@@ -99,6 +99,7 @@ impl RuleMeta for OriginMatchingForCors {
         &[
             RFC_6454,
             RFC_6454_7_1,
+            FETCH_3_2,
             URL_4_1,
             RFC_6454_6_2,
             FETCH_3_3_3,
@@ -229,7 +230,7 @@ impl Rule for OriginMatchingForCors {
             //   and needs none here, because it cannot be computed: the check
             //   compares against the *serialization* of the request's origin,
             //   and a value deriving from neither alternative of
-            //   `origin-list-or-null` has none. Reported past this point it
+            //   `origin-or-null` has none. Reported past this point it
             //   would be a comparison against a string no user agent would ever
             //   produce.
             if let Err(defect) = crate::helpers::origin::validate_origin_value(origin) {
@@ -1068,7 +1069,7 @@ mod tests {
     /// The third, `access_control_allow_origin_conflicting`, is deliberately
     /// not in the list. It has no second declarer and needs none: the check
     /// compares against the serialization of the request's origin, and a value
-    /// deriving from neither alternative of `origin-list-or-null` has none.
+    /// deriving from neither alternative of `origin-or-null` has none.
     ///
     /// The other decline is the `*`, which this rule never reports: the
     /// wildcard beside a credentials `true` is the credentials rule's alone.

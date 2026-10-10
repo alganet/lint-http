@@ -44,12 +44,13 @@ pub const RFC_6454_7_1: SpecRef = SpecRef {
     note: "Origin header field syntax — `origin-list-or-null` is the literal `null` or a list of `serialized-origin`, and a `serialized-origin` is a scheme, `://`, a host and an optional port, with no path component",
 };
 
-/// What the header is for, and the fetches that carry it.
+/// What the header is for, the fetches that carry it, and the grammar that
+/// supplants RFC 6454's.
 pub const FETCH_3_2: SpecRef = SpecRef {
     spec: "Fetch",
     section: Some("3.2"),
     url: "https://fetch.spec.whatwg.org/#origin-header",
-    note: "The `Origin` request header — where a fetch originates from, sent for CORS fetches and for any request whose method is neither GET nor HEAD",
+    note: "The `Origin` request header — where a fetch originates from, sent for CORS fetches and for any request whose method is neither GET nor HEAD; its value is `origin-or-null`, one `serialized-origin` or the case-sensitive `null`, which supplants RFC 6454's `origin-list-or-null`",
 };
 
 /// Where an origin's port gets its width: a URL's port is a sixteen-bit
@@ -102,13 +103,22 @@ defects! {
     /// line `if_range_empty` drew — and this is that case for a field whose
     /// alternatives are a literal and a URI shape.
     ///
-    // cite(RFC 6454 § 7.1): "origin-list-or-null = %x6E %x75 %x6C %x6C / origin-list"
+    /// **The alternatives are Fetch's, and the citation is what says so.** It
+    /// named RFC 6454's `origin-list-or-null`, whose `port = *DIGIT` derives
+    /// `https://example.com:` — a value this entry is drawn for, since Fetch's
+    /// `serialized-port = 1*5DIGIT` does not — and whose `origin-list` derives
+    /// two origins separated by a space. Fetch's production supplants that one,
+    /// and the reader already follows it, so the finding cites the grammar under
+    /// which it is true.
+    ///
+    // cite(Fetch § 3.2): "origin-or-null = serialized-origin / %s"null" ; case-sensitive"
+    // cite(Fetch § 3.2): "This supplants the definition in The Web Origin Concept"
     ORIGIN_MALFORMED = {
         id: "origin_malformed",
         title: "An Origin derives from neither null nor a serialized origin",
         message: "",
         default_severity: Severity::Error,
-        spec: &[RFC_6454_7_1],
+        spec: &[FETCH_3_2],
         strength: Strength::Grammar,
     }
 

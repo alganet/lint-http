@@ -8,8 +8,8 @@ use crate::violations::list::{
     LIST_MEMBER_EMPTY, LIST_MEMBER_MISSING, RFC_9110_5_6_1_1, RFC_9110_5_6_1_2,
 };
 use crate::violations::origin::{
-    origin_defect, ORIGIN_MALFORMED, ORIGIN_PATH_FORBIDDEN, ORIGIN_PORT_INVALID, RFC_6454_7_1,
-    URL_4_1,
+    origin_defect, FETCH_3_2, ORIGIN_MALFORMED, ORIGIN_PATH_FORBIDDEN, ORIGIN_PORT_INVALID,
+    RFC_6454_7_1, URL_4_1,
 };
 use crate::violations::uri::{
     RFC_3986_2, RFC_3986_3_1, URI_CHARACTER_FORBIDDEN, URI_SCHEME_CHARACTER_FORBIDDEN,
@@ -38,11 +38,11 @@ pub struct TimingAllowOriginValid;
 /// verdict, where the reader names each of them.
 ///
 /// So the entries below the list's two are the ones `origin_matching_for_cors`
-/// reports, and this is the third rule to read an origin. **The reference to
-/// RFC 6454 § 7.1 comes with them**: that section is where a serialized origin
-/// is defined, and a finding saying a member is not one cites the sentence that
-/// says what one is — the historical shape Fetch supplants and this reader
-/// still implements.
+/// reports, and this is the third rule to read an origin. **Their references
+/// come with them**: Fetch § 3.2, whose `origin-or-null` a member that is no
+/// origin derives nothing from; RFC 6454 § 7.1, the historical shape it
+/// supplants, which still says a serialized origin has no path; and URL § 4.1,
+/// which bounds the port.
 static DECLARED: &[&ViolationDef] = &[
     &LIST_MEMBER_MISSING,
     &LIST_MEMBER_EMPTY,
@@ -62,12 +62,6 @@ const RESOURCE_TIMING_3_5_2: crate::rules::SpecRef = crate::rules::SpecRef {
     section: Some("3.5.2"),
     url: "https://www.w3.org/TR/resource-timing/#sec-timing-allow-origin",
     note: "`Timing-Allow-Origin` response header and its ABNF",
-};
-const FETCH_3_2: crate::rules::SpecRef = crate::rules::SpecRef {
-    spec: "Fetch",
-    section: Some("3.2"),
-    url: "https://fetch.spec.whatwg.org/#origin-header",
-    note: "`origin-or-null` and `serialized-origin`, the productions the grammar's members resolve to (`null` is case-sensitive)",
 };
 
 impl RuleMeta for TimingAllowOriginValid {
