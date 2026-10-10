@@ -13,12 +13,13 @@
 //! — derives from nothing here, and the finding is not that a production broke
 //! but that a different one was used.
 //!
-//! **Two documents write the grammar and both are quoted**, because the two
-//! callers that read a field value take theirs from Fetch, whose production
-//! supplants RFC 6454's. They agree on the shape checked here; where they differ
-//! Fetch is the stricter, and this module is deliberately permissive in that
-//! direction — it accepts host shapes (IDNA, label syntax) Fetch's serialization
-//! would reject, because a `reg-name` is a character set and no more.
+//! **Two documents write the grammar and both are quoted**, because every
+//! caller that reads a field value takes it from Fetch, whose production
+//! supplants RFC 6454's. Where they differ Fetch is the stricter. This module
+//! follows it on the composition — one origin, not RFC 6454's space-separated
+//! list, and a port of at least one digit — and is deliberately permissive
+//! about host shapes (IDNA, label syntax) Fetch's serialization would reject,
+//! because a `reg-name` is a character set and no more.
 //!
 //! **None of the three parts is transcribed here.** The scheme is
 //! [`super::scheme::validate_scheme_name`]'s, the host
@@ -82,7 +83,7 @@ pub fn extract_origin_if_absolute(s: &str) -> Option<String> {
 }
 
 /// Why an `Origin` field value derives from neither alternative of
-/// `origin-list-or-null`.
+/// `origin-or-null`.
 ///
 /// The rendered `Option<String>` this replaced carried four sentences, and one
 /// of them — *"Invalid scheme in Origin"* — was a [`SchemeNameDefect`] that had
