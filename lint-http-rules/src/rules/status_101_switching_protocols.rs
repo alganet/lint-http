@@ -122,221 +122,242 @@ impl Rule for Status101SwitchingProtocols {
         // are still exclusive -- each describes a response that is not a
         // well-formed 101 at all -- and return outright; only the pair of
         // Upgrade obligations below is answered on both sides at once.
-        let findings =
-            || -> Vec<Violation> {
-                let Some(resp) = tx.response.as_ref() else {
-                    return Vec::new();
-                };
+        let findings = || -> Vec<Violation> {
+            let Some(resp) = tx.response.as_ref() else {
+                return Vec::new();
+            };
 
-                // ── Check: HTTP traffic after a prior 101 on the same connection ──
-                // The operative clause is "for a change in the application protocol being
-                // used on this connection": a 101 switches the connection's protocol, so a
-                // later HTTP transaction on it means the hand-off did not take. There is no
-                // hard "MUST NOT send HTTP after 101"; the defect is derived from what the
-                // code indicates, which is the sentence quoted on the entry — and the reason
-                // an earlier cite here quoted the wrong (introductory) half of it.
-                //
-                // The connection id is what makes the reading possible and it is optional:
-                // a capture written without one produces no finding, which is a limit of the
-                // capture rather than a verdict about the traffic.
-                if tx.connection_id.is_some() {
-                    for prev in history.iter() {
-                        if let Some(prev_resp) = &prev.response {
-                            if prev_resp.status == 101 {
-                                return vec![ctx.report(&STATUS_101_IGNORED)];
-                            }
+            // ── Check: HTTP traffic after a prior 101 on the same connection ──
+            // The operative clause is "for a change in the application protocol being
+            // used on this connection": a 101 switches the connection's protocol, so a
+            // later HTTP transaction on it means the hand-off did not take. There is no
+            // hard "MUST NOT send HTTP after 101"; the defect is derived from what the
+            // code indicates, which is the sentence quoted on the entry — and the reason
+            // an earlier cite here quoted the wrong (introductory) half of it.
+            //
+            // The connection id is what makes the reading possible and it is optional:
+            // a capture written without one produces no finding, which is a limit of the
+            // capture rather than a verdict about the traffic.
+            if tx.connection_id.is_some() {
+                for prev in history.iter() {
+                    if let Some(prev_resp) = &prev.response {
+                        if prev_resp.status == 101 {
+                            return vec![ctx.report(&STATUS_101_IGNORED)];
                         }
                     }
                 }
+            }
 
-                // Remaining checks only apply to 101 responses
-                if resp.status != 101 {
-                    return Vec::new();
-                }
+            // Remaining checks only apply to 101 responses
+            if resp.status != 101 {
+                return Vec::new();
+            }
 
-                // ── Check: 101 on a version with no upgrade mechanism ──
-                // One entry for all three versions, and the message is where the
-                // governing section goes: the entry names three sections, so a
-                // finding of it carries no citation and the version is what decides
-                // which sentence it broke. The quotes are on the entry.
-                //
-                // Two versions reach a report here, not three: HTTP/1.0 is
-                // declined just below, for a reason that is about which sentence
-                // names the defect rather than about whether there is one.
-                //
-                // Both of these read the major digit only. Two spellings of HTTP/2
-                // were once listed here because the value is one a writer chose —
-                // this version carries no version field of its own — and neither
-                // enumerating them nor guessing which arrives is the question.
-                //
-                // RFC 9114 § 4.5 is the only place that document mentions 101 at
-                // all. A second rule used to report the same message from the status
-                // code's own side, behind a narrower gate that also required the
-                // response to be HTTP/3; every finding it could make was one of
-                // these, so it was deleted rather than declared beside this one.
-                // HTTP/1.0 is declined, and it is the one of the three that
-                // another sentence prohibits outright. § 7.8 binds what a server
-                // does with an `Upgrade` *field*, which is why this entry ends in
-                // `_unsolicited` and claims no keyword; § 15.2 binds the status
-                // code — "a server MUST NOT send a 1xx response to an HTTP/1.0
-                // client" — and `status_1xx_forbidden` is that MUST NOT, reported
-                // over the whole class by `status_1xx_vs_request_version`. One
-                // response, one repair, so the stronger and more precise claim is
-                // the only one made; reporting from here as well would be two
-                // findings a recipient could act on only once.
-                //
-                // The decline keeps the short-circuit the report had. The two
-                // `Upgrade` obligations below presuppose a version that has the
-                // mechanism, so asking them of an HTTP/1.0 exchange would report
-                // a request for not offering a protocol on a version whose
-                // server is required to ignore the field it would have offered
-                // it in.
-                //
-                // The decline asks the other rule's own question, not the
-                // request's version alone: a `101` recorded off an HTTP/2 or
-                // HTTP/3 leg answered a request of that version, the other rule
-                // does not report it, and the version arms below do.
-                // cite(RFC 9110 § 15.2): "Since HTTP/1.0 did not define any 1xx status codes, a server MUST NOT send a 1xx response to an HTTP/1.0 client."
-                if crate::helpers::status::is_1xx_to_http_1_0_client(
-                    resp.status,
-                    &tx.request.version,
-                    &resp.version,
-                ) {
-                    return Vec::new();
-                }
+            // ── Check: 101 on a version with no upgrade mechanism ──
+            // One entry for all three versions, and the message is where the
+            // governing section goes: the entry names three sections, so a
+            // finding of it carries no citation and the version is what decides
+            // which sentence it broke. The quotes are on the entry.
+            //
+            // Two versions reach a report here, not three: HTTP/1.0 is
+            // declined just below, for a reason that is about which sentence
+            // names the defect rather than about whether there is one.
+            //
+            // Both of these read the major digit only. Two spellings of HTTP/2
+            // were once listed here because the value is one a writer chose —
+            // this version carries no version field of its own — and neither
+            // enumerating them nor guessing which arrives is the question.
+            //
+            // RFC 9114 § 4.5 is the only place that document mentions 101 at
+            // all. A second rule used to report the same message from the status
+            // code's own side, behind a narrower gate that also required the
+            // response to be HTTP/3; every finding it could make was one of
+            // these, so it was deleted rather than declared beside this one.
+            // HTTP/1.0 is declined, and it is the one of the three that
+            // another sentence prohibits outright. § 7.8 binds what a server
+            // does with an `Upgrade` *field*, which is why this entry ends in
+            // `_unsolicited` and claims no keyword; § 15.2 binds the status
+            // code — "a server MUST NOT send a 1xx response to an HTTP/1.0
+            // client" — and `status_1xx_forbidden` is that MUST NOT, reported
+            // over the whole class by `status_1xx_vs_request_version`. One
+            // response, one repair, so the stronger and more precise claim is
+            // the only one made; reporting from here as well would be two
+            // findings a recipient could act on only once.
+            //
+            // The decline keeps the short-circuit the report had. The two
+            // `Upgrade` obligations below presuppose a version that has the
+            // mechanism, so asking them of an HTTP/1.0 exchange would report
+            // a request for not offering a protocol on a version whose
+            // server is required to ignore the field it would have offered
+            // it in.
+            //
+            // The decline asks the other rule's own question, not the
+            // request's version alone: a `101` recorded off an HTTP/2 or
+            // HTTP/3 leg answered a request of that version, the other rule
+            // does not report it, and the version arms below do.
+            // cite(RFC 9110 § 15.2): "Since HTTP/1.0 did not define any 1xx status codes, a server MUST NOT send a 1xx response to an HTTP/1.0 client."
+            if crate::helpers::status::is_1xx_to_http_1_0_client(
+                resp.status,
+                &tx.request.version,
+                &resp.version,
+            ) {
+                return Vec::new();
+            }
 
-                // Which version forbids the status is the one it travelled
-                // over, and that is the response's. A capture's two halves are
-                // two connections -- the client's leg and the origin's -- and an
-                // HTTP/2 client's request can be answered over HTTP/1.1, where a
-                // `101` is how a WebSocket handshake is accepted. Reading the
-                // request's version told that origin it had used a status its
-                // connection does not have, and said nothing to an origin that
-                // sent a `101` over HTTP/2 to an HTTP/1.1 client's request.
-                //
-                // cite(RFC 9113 § 8.6): "HTTP/2 does not support the 101 (Switching Protocols) informational status code"
-                if crate::http_version::is_major(&resp.version, 2) {
-                    let message = "101 Switching Protocols must not be sent over HTTP/2, which \
+            // Which version forbids the status is the one it travelled
+            // over, and that is the response's. A capture's two halves are
+            // two connections -- the client's leg and the origin's -- and an
+            // HTTP/2 client's request can be answered over HTTP/1.1, where a
+            // `101` is how a WebSocket handshake is accepted. Reading the
+            // request's version told that origin it had used a status its
+            // connection does not have, and said nothing to an origin that
+            // sent a `101` over HTTP/2 to an HTTP/1.1 client's request.
+            //
+            // cite(RFC 9113 § 8.6): "HTTP/2 does not support the 101 (Switching Protocols) informational status code"
+            if crate::http_version::is_major(&resp.version, 2) {
+                let message = "101 Switching Protocols must not be sent over HTTP/2, which \
                      does not support the status code (RFC 9113 §8.6)";
-                    return vec![ctx.report_with(&STATUS_101_UNSOLICITED, message.into())];
-                }
+                return vec![ctx.report_with(&STATUS_101_UNSOLICITED, message.into())];
+            }
 
-                if crate::http_version::is_major(&resp.version, 3) {
-                    let message = "101 Switching Protocols must not be sent over HTTP/3, which \
+            if crate::http_version::is_major(&resp.version, 3) {
+                let message = "101 Switching Protocols must not be sent over HTTP/3, which \
                      does not support the status code or the upgrade mechanism (RFC 9114 §4.5)";
-                    return vec![ctx.report_with(&STATUS_101_UNSOLICITED, message.into())];
-                }
+                return vec![ctx.report_with(&STATUS_101_UNSOLICITED, message.into())];
+            }
 
-                // ── The two Upgrade obligations, one per sender ──
-                // These are two requirements written for two different senders, and
-                // neither is a measurement the other needs. RFC 9110 § 7.8 is about
-                // the server switching to a protocol the client never indicated;
-                // § 15.2.2's MUST is about the 101 naming what it switched to, and
-                // it holds whatever the request said. The reading used to return on
-                // the request-side finding, so a 101 defective on both sides was
-                // answered about the request alone and the response's own MUST went
-                // unreported -- a false negative no report showed, since the record
-                // was not silent.
-                //
-                // At most one finding per side: the request's three faces are one
-                // entry (nothing / no tokens / a protocol it did not offer) and the
-                // response's two are another, so `out` gains two findings at most
-                // and never the same entry twice.
-                let mut out = Vec::new();
+            // ── The two Upgrade obligations, one per sender ──
+            // These are two requirements written for two different senders, and
+            // neither is a measurement the other needs. RFC 9110 § 7.8 is about
+            // the server switching to a protocol the client never indicated;
+            // § 15.2.2's MUST is about the 101 naming what it switched to, and
+            // it holds whatever the request said. The reading used to return on
+            // the request-side finding, so a 101 defective on both sides was
+            // answered about the request alone and the response's own MUST went
+            // unreported -- a false negative no report showed, since the record
+            // was not silent.
+            //
+            // At most one finding per side: the request's three faces are one
+            // entry (nothing / no tokens / a protocol it did not offer) and the
+            // response's two are another, so `out` gains two findings at most
+            // and never the same entry twice.
+            let mut out = Vec::new();
 
-                // get_all_header_values combines multiple Upgrade field lines into one
-                // comma-separated list; the field-combining grammar (RFC 9110 §5.3) is cited
-                // on the helper it calls (helpers/headers.rs), which owns that quote.
-                let req_upgrade_combined =
-                    crate::helpers::headers::get_all_header_values(&tx.request.headers, "upgrade");
-                let resp_upgrade_combined =
-                    crate::helpers::headers::get_all_header_values(&resp.headers, "upgrade");
+            // Each side's `Upgrade` lines, combined into one list as written; the
+            // field-combining grammar (RFC 9110 § 5.2) is cited on the helper,
+            // which owns that quote.
+            //
+            // **As written, because both obligations below begin with whether the
+            // field is there.** A join through `to_str` is `None` for a section
+            // with one line holding an octet above %x7F, and both checks read
+            // `None` as the field's absence: `Upgrade: h2c` beside a second line
+            // holding %xA4 was "missing required Upgrade header" on a 101 that
+            // carries one, and "the request did not include an Upgrade header"
+            // of a request that does. The octet is a protocol-name defect, which
+            // the token reader names on either side; here a member holding it is
+            // compared as the sender wrote it, the way an ASCII malformity is.
+            let req_upgrade_combined = crate::helpers::headers::combined_field_value_as_written(
+                &tx.request.headers,
+                "upgrade",
+            );
+            let resp_upgrade_combined =
+                crate::helpers::headers::combined_field_value_as_written(&resp.headers, "upgrade");
 
-                // Protocol names carry a preferred case but are matched case-insensitively,
-                // so both lists are folded to lowercase before comparison.
-                // cite(RFC 9110 § 7.8): "Although protocol names are registered with a preferred case, recipients SHOULD use case-insensitive comparison when matching each protocol-name to supported protocols."
-                let members = |v: &Option<String>| -> Vec<String> {
-                    v.as_deref()
-                        .map(|s| {
-                            crate::helpers::list::list_members(s)
-                                .map(str::to_ascii_lowercase)
-                                .collect()
-                        })
-                        .unwrap_or_default()
-                };
-                let offered = members(&req_upgrade_combined);
-                let chosen = members(&resp_upgrade_combined);
-
-                // The client's side. No request Upgrade at all, or one indicating no
-                // protocol, are two faces of the same entry -- "not indicated by the
-                // client" arriving as nothing or as a field with nothing in it -- and
-                // the sentence is quoted once, on the entry.
-                if req_upgrade_combined.is_none() {
-                    out.push(ctx.report_with(
-                    &STATUS_101_PROTOCOL_FORBIDDEN,
-                    "Server sent 101 Switching Protocols but the request did not include an \
-                     Upgrade header"
-                        .into(),
-                ));
-                } else if offered.is_empty() {
-                    out.push(ctx.report_with(
-                        &STATUS_101_PROTOCOL_FORBIDDEN,
-                        format!(
-                            "Server sent 101 Switching Protocols but the request Upgrade \
-                                 header is `{}`, which contains no protocol tokens",
-                            shown_in_finding(req_upgrade_combined.as_deref().unwrap_or_default())
-                        ),
-                    ));
-                }
-
-                // The server's side, and § 15.2.2's MUST is unconditional on a 101:
-                // an absent field and a present one naming no protocol both leave the
-                // response saying nothing about what it switched to. Two entries
-                // because the repair differs -- send the field, or put a protocol in
-                // the one already sent.
-                if resp_upgrade_combined.is_none() {
-                    out.push(ctx.report_with(
-                        &UPGRADE_101_MISSING,
-                        "101 Switching Protocols response missing required Upgrade header".into(),
-                    ));
-                } else if chosen.is_empty() {
-                    out.push(ctx.report_with(
-                        &UPGRADE_101_EMPTY,
-                        format!(
-                            "101 Switching Protocols response Upgrade header is `{}`, which \
-                                 contains no protocol tokens",
-                            shown_in_finding(resp_upgrade_combined.as_deref().unwrap_or_default())
-                        ),
-                    ));
-                }
-
-                // The third face of the request-side entry, and it is asked only when
-                // both senders named something: a mismatch is a comparison, and a list
-                // with no members states nothing to compare. That gate is also what
-                // keeps the entry from being drawn twice -- the request-side findings
-                // above fire exactly when `offered` is empty, so the two are exclusive
-                // by construction.
-                //
-                // The server may choose one or more of the offered protocols, but every
-                // chosen protocol must have been offered — `all` fails on the first that
-                // was not, which is exactly "switch to a protocol not indicated" and the
-                // third face of the entry's sentence.
-                if !offered.is_empty()
-                    && !chosen.is_empty()
-                    && !chosen.iter().all(|c| offered.contains(c))
-                {
-                    out.push(ctx.report_with(
-                        &STATUS_101_PROTOCOL_FORBIDDEN,
-                        format!(
-                        "101 response Upgrade '{}' was not offered by the client's Upgrade '{}'",
-                        resp_upgrade_combined.as_deref().unwrap_or("").trim(),
-                        req_upgrade_combined.as_deref().unwrap_or("").trim()
-                    ),
-                    ));
-                }
-
-                out
+            // Protocol names carry a preferred case but are matched case-insensitively,
+            // so both lists are folded to lowercase before comparison.
+            // cite(RFC 9110 § 7.8): "Although protocol names are registered with a preferred case, recipients SHOULD use case-insensitive comparison when matching each protocol-name to supported protocols."
+            let members = |v: &Option<String>| -> Vec<String> {
+                v.as_deref()
+                    .map(|s| {
+                        crate::helpers::list::list_members(s)
+                            .map(str::to_ascii_lowercase)
+                            .collect()
+                    })
+                    .unwrap_or_default()
             };
+            let offered = members(&req_upgrade_combined);
+            let chosen = members(&resp_upgrade_combined);
+
+            // The client's side. No request Upgrade at all, or one indicating no
+            // protocol, are two faces of the same entry -- "not indicated by the
+            // client" arriving as nothing or as a field with nothing in it -- and
+            // the sentence is quoted once, on the entry.
+            if req_upgrade_combined.is_none() {
+                out.push(
+                    ctx.report_with(
+                        &STATUS_101_PROTOCOL_FORBIDDEN,
+                        "Server sent 101 Switching Protocols but the request did not include an \
+                     Upgrade header"
+                            .into(),
+                    ),
+                );
+            } else if offered.is_empty() {
+                out.push(ctx.report_with(
+                    &STATUS_101_PROTOCOL_FORBIDDEN,
+                    format!(
+                        "Server sent 101 Switching Protocols but the request Upgrade \
+                                 header is `{}`, which contains no protocol tokens",
+                        shown_in_finding(crate::helpers::headers::trim_ows(
+                            req_upgrade_combined.as_deref().unwrap_or_default()
+                        ))
+                    ),
+                ));
+            }
+
+            // The server's side, and § 15.2.2's MUST is unconditional on a 101:
+            // an absent field and a present one naming no protocol both leave the
+            // response saying nothing about what it switched to. Two entries
+            // because the repair differs -- send the field, or put a protocol in
+            // the one already sent.
+            if resp_upgrade_combined.is_none() {
+                out.push(ctx.report_with(
+                    &UPGRADE_101_MISSING,
+                    "101 Switching Protocols response missing required Upgrade header".into(),
+                ));
+            } else if chosen.is_empty() {
+                out.push(ctx.report_with(
+                    &UPGRADE_101_EMPTY,
+                    format!(
+                        "101 Switching Protocols response Upgrade header is `{}`, which \
+                                 contains no protocol tokens",
+                        shown_in_finding(crate::helpers::headers::trim_ows(
+                            resp_upgrade_combined.as_deref().unwrap_or_default()
+                        ))
+                    ),
+                ));
+            }
+
+            // The third face of the request-side entry, and it is asked only when
+            // both senders named something: a mismatch is a comparison, and a list
+            // with no members states nothing to compare. That gate is also what
+            // keeps the entry from being drawn twice -- the request-side findings
+            // above fire exactly when `offered` is empty, so the two are exclusive
+            // by construction.
+            //
+            // The server may choose one or more of the offered protocols, but every
+            // chosen protocol must have been offered — `all` fails on the first that
+            // was not, which is exactly "switch to a protocol not indicated" and the
+            // third face of the entry's sentence.
+            if !offered.is_empty()
+                && !chosen.is_empty()
+                && !chosen.iter().all(|c| offered.contains(c))
+            {
+                out.push(ctx.report_with(
+                    &STATUS_101_PROTOCOL_FORBIDDEN,
+                    format!(
+                        "101 response Upgrade '{}' was not offered by the client's Upgrade '{}'",
+                        shown_in_finding(crate::helpers::headers::trim_ows(
+                            resp_upgrade_combined.as_deref().unwrap_or("")
+                        )),
+                        shown_in_finding(crate::helpers::headers::trim_ows(
+                            req_upgrade_combined.as_deref().unwrap_or("")
+                        ))
+                    ),
+                ));
+            }
+
+            out
+        };
         findings()
     }
 }
@@ -447,6 +468,59 @@ mod tests {
             &[("upgrade", "websocket")],
         );
         assert_eq!(judge_all(&tx), vec!["status_101_protocol_forbidden"]);
+    }
+
+    /// An `Upgrade` line holding an octet above %x7F is still a line of the
+    /// field, so neither side is absent. Joined through `to_str` the section
+    /// was `None`, and both checks read that as no field at all: a 101 naming
+    /// `h2c` was "missing required Upgrade header", and a request offering
+    /// `h2c` "did not include an Upgrade header". Compared as written, the
+    /// member holding the octet is one the other side did not write. Each line
+    /// is written one `char` per octet, so `¤` is the octet %xA4.
+    #[rstest]
+    #[case::second_response_line(&["h2c"], &["h2c", "h2c¤"], &["status_101_protocol_forbidden"])]
+    #[case::second_request_line(&["h2c", "h2c¤"], &["h2c"], &[])]
+    #[case::only_response_line(&["h2c"], &["h2c¤"], &["status_101_protocol_forbidden"])]
+    #[case::only_request_line(&["h2c¤"], &["h2c"], &["status_101_protocol_forbidden"])]
+    #[case::the_same_pair_on_both_sides(&["h2c", "h2c¤"], &["h2c", "h2c¤"], &[])]
+    fn an_upgrade_line_holding_obs_text_is_a_line_of_the_field(
+        #[case] req_lines: &[&str],
+        #[case] resp_lines: &[&str],
+        #[case] expected: &[&str],
+    ) {
+        let octets = |line: &str| -> Vec<u8> { line.chars().map(|c| c as u8).collect() };
+        let mut tx = make_upgrade_tx("HTTP/1.1", &[("connection", "Upgrade")], 101, &[]);
+        for line in req_lines {
+            tx.request.headers.append(
+                "upgrade",
+                hyper::header::HeaderValue::from_bytes(&octets(line)).unwrap(),
+            );
+        }
+        let resp = tx.response.as_mut().unwrap();
+        for line in resp_lines {
+            resp.headers.append(
+                "upgrade",
+                hyper::header::HeaderValue::from_bytes(&octets(line)).unwrap(),
+            );
+        }
+        let findings = crate::test_helpers::run_rule_all(
+            &Status101SwitchingProtocols,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "status_101_switching_protocols",
+            ]),
+        );
+        let got: Vec<&str> = findings.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(got, expected);
+        for v in &findings {
+            assert!(
+                !v.message.contains("missing") && !v.message.contains("did not include"),
+                "{}",
+                v.message
+            );
+            assert!(v.message.contains("h2c¤"), "{}", v.message);
+        }
     }
 
     // ── Valid cases ──
@@ -943,7 +1017,9 @@ mod tests {
     #[rstest]
     /// The value named is the *combined* field value, which is what the reading
     /// was done on: the join that turns however many `Upgrade` lines into one
-    /// list trims each line's `OWS`, so ` , , ` is quoted back as `, ,`.
+    /// list leaves each line's `OWS` where it is, and the finding trims the
+    /// value's own ends, which § 5.5 keeps out of a field value, so ` , , ` is
+    /// quoted back as `, ,`.
     #[case(&[("upgrade", " , , "), ("connection", "Upgrade")], &[("upgrade", "websocket"), ("connection", "Upgrade")], ", ,")]
     #[case(&[("upgrade", "websocket"), ("connection", "Upgrade")], &[("upgrade", ","), ("connection", "Upgrade")], ",")]
     fn a_field_naming_no_protocol_is_quoted_in_the_finding(
