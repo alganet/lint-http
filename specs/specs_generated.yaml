@@ -3156,7 +3156,7 @@ sources:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 312
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 218
+      line: 231
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 749
     - file: lint-http-rules/src/violations/uri.rs
@@ -3252,7 +3252,7 @@ sources:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 378
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 220
+      line: 233
     - file: lint-http-rules/src/violations/uri.rs
       line: 140
   - label: lint-http-rules/src/helpers/percent_encoding.rs
@@ -3316,7 +3316,7 @@ sources:
     - file: lint-http-rules/src/helpers/percent_encoding.rs
       line: 155
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 177
+      line: 190
   - label: lint-http-rules/src/helpers/percent_encoding.rs (8)
     section: § 6.2.2.2
     snippet: These URIs should be normalized by decoding any percent-encoded octet that corresponds to an unreserved character, as described in Section 2.3.
@@ -3440,7 +3440,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
       line: 380
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 216
+      line: 229
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
       line: 64
     - file: lint-http-rules/src/violations/well_known.rs
@@ -3462,7 +3462,7 @@ sources:
     - file: lint-http-rules/src/helpers/uri.rs
       line: 49
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 219
+      line: 232
   - label: lint-http-rules/src/helpers/uri.rs (2)
     section: § 2.2
     snippet: A component's ABNF syntax rule will not use the reserved or gen-delims rule names directly; instead, each syntax rule lists the characters allowed within that component (i.e., not delimiting it), and any of those characters that are also in the reserved set are "reserved" for use as subcomponent delimiters within the component.
@@ -3518,7 +3518,7 @@ sources:
     - file: lint-http-rules/src/rules/oauth2_code_flow.rs
       line: 350
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 217
+      line: 230
   - label: problem_details_structure_valid
     section: § 3.1
     snippet: Although schemes are case-insensitive, the canonical form is lowercase and documents that specify schemes must do so with lowercase letters.
@@ -3570,25 +3570,25 @@ sources:
     snippet: The ABNF notation defines its terminal values to be non-negative integers (codepoints) based on the US-ASCII coded character set [ASCII].
     cited_by:
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 221
+      line: 234
   - label: request_uri_percent_encoding_valid (2)
     section: § 2
     snippet: the integer values used by the ABNF must be mapped back to their corresponding characters via US-ASCII in order to complete the syntax rules.
     cited_by:
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 222
+      line: 235
   - label: request_uri_percent_encoding_valid (3)
     section: § 2.4
     snippet: Because the percent ("%") character serves as the indicator for percent-encoded octets, it must be percent-encoded as "%25" for that octet to be used as data within a URI.
     cited_by:
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 175
+      line: 188
   - label: request_uri_percent_encoding_valid (4)
     section: § 2.4
     snippet: Once produced, a URI is always in its percent-encoded form.
     cited_by:
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 176
+      line: 189
   - label: well_known_uri_syntax
     section: § 3.3
     snippet: The path is terminated by the first question mark ("?") or number sign ("#") character, or by the end of the URI.
@@ -10132,7 +10132,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_no_fragment.rs
       line: 219
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 167
+      line: 180
     - file: lint-http-rules/src/rules/status_code_valid_range.rs
       line: 185
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
@@ -12281,6 +12281,8 @@ sources:
       line: 84
     - file: lint-http-rules/src/rules/redirect_status_and_location_valid.rs
       line: 51
+    - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
+      line: 275
     - file: lint-http-rules/src/rules/status_3xx_vs_request_method.rs
       line: 198
   - label: location_on_redirect_present (4)
@@ -12925,6 +12927,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 282
+    - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
+      line: 276
   - label: redirect_chain_valid (3)
     section: § 15.4.1
     snippet: the target resource has more than one representation, each with its own more specific identifier
@@ -13110,7 +13114,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_no_fragment.rs
       line: 151
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 157
+      line: 170
   - label: request_target_form_valid (3)
     section: § 7.1
     snippet: There are two unusual cases for which the request target components are in a method-specific form
@@ -13164,7 +13168,7 @@ sources:
     snippet: The definitions of "URI-reference", "absolute-URI", "relative-part", "authority", "port", "host", "path-abempty", "segment", and "query" are adopted from the URI generic syntax.
     cited_by:
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 166
+      line: 179
   - label: request_version_method_valid
     section: § 9.3.1
     snippet: A client SHOULD NOT generate content in a GET request unless it is made directly to an origin server that has previously indicated, in or out of band, that such a request has a purpose and will be adequately supported.
@@ -15939,7 +15943,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_no_fragment.rs
       line: 207
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 158
+      line: 171
   - label: singleton_fields_not_repeated
     section: § 8.2.3
     snippet: This header field contains multiple values, but does not use a COMMA (",") as a separator, thereby preventing cookie-pairs from being sent on multiple field lines (see Section 5.2 of [HTTP]).
@@ -16332,7 +16336,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_no_fragment.rs
       line: 208
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 159
+      line: 172
   - label: singleton_fields_not_repeated
     section: § 4.2.1
     snippet: To allow for better compression efficiency, the Cookie header field ([COOKIES]) MAY be split into separate field lines, each with one or more cookie-pairs, before compression.
