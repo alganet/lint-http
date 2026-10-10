@@ -5,7 +5,8 @@
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::origin::{
-    origin_defect, FETCH_3_2, ORIGIN_MALFORMED, ORIGIN_MISSING, ORIGIN_PATH_FORBIDDEN, RFC_6454_7_1,
+    origin_defect, FETCH_3_2, ORIGIN_MALFORMED, ORIGIN_MISSING, ORIGIN_PATH_FORBIDDEN,
+    ORIGIN_PORT_INVALID, RFC_6454_7_1, URL_4_1,
 };
 use crate::violations::uri::{
     RFC_3986_2, RFC_3986_3_1, URI_CHARACTER_FORBIDDEN, URI_SCHEME_CHARACTER_FORBIDDEN,
@@ -13,11 +14,11 @@ use crate::violations::uri::{
 };
 use crate::violations::ViolationDef;
 
-/// Six, read from the other side of the exchange from
+/// Eight, read from the other side of the exchange from
 /// `origin_matching_for_cors`: one rule asks whether the response echoed the
-/// `Origin`, the other whether the request carried one at all. Five of them are
-/// the shared value's — two RFC 3986 productions and the field's own two — and
-/// the sixth is this rule's whole subject, the request that had to say where it
+/// `Origin`, the other whether the request carried one at all. Seven of them
+/// are the shared value's — four from two RFC 3986 productions and the field's
+/// own three — and the eighth is this rule's whole subject, the request that had to say where it
 /// came from and did not.
 static DECLARED: &[&ViolationDef] = &[
     &URI_SCHEME_EMPTY,
@@ -26,6 +27,7 @@ static DECLARED: &[&ViolationDef] = &[
     &URI_CHARACTER_FORBIDDEN,
     &ORIGIN_PATH_FORBIDDEN,
     &ORIGIN_MALFORMED,
+    &ORIGIN_PORT_INVALID,
     &ORIGIN_MISSING,
 ];
 
@@ -62,6 +64,7 @@ impl RuleMeta for RequestOriginHeaderPresentForCors {
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
         &[
             RFC_6454_7_1,
+            URL_4_1,
             FETCH_3_2,
             MDN_ORIGIN,
             RFC_3986_2,

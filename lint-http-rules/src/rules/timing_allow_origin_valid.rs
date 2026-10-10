@@ -8,7 +8,8 @@ use crate::violations::list::{
     LIST_MEMBER_EMPTY, LIST_MEMBER_MISSING, RFC_9110_5_6_1_1, RFC_9110_5_6_1_2,
 };
 use crate::violations::origin::{
-    origin_defect, ORIGIN_MALFORMED, ORIGIN_PATH_FORBIDDEN, RFC_6454_7_1,
+    origin_defect, ORIGIN_MALFORMED, ORIGIN_PATH_FORBIDDEN, ORIGIN_PORT_INVALID, RFC_6454_7_1,
+    URL_4_1,
 };
 use crate::violations::uri::{
     RFC_3986_2, RFC_3986_3_1, URI_CHARACTER_FORBIDDEN, URI_SCHEME_CHARACTER_FORBIDDEN,
@@ -47,6 +48,7 @@ static DECLARED: &[&ViolationDef] = &[
     &LIST_MEMBER_EMPTY,
     &ORIGIN_MALFORMED,
     &ORIGIN_PATH_FORBIDDEN,
+    &ORIGIN_PORT_INVALID,
     &URI_SCHEME_EMPTY,
     &URI_SCHEME_LEADING_LETTER_MISSING,
     &URI_SCHEME_CHARACTER_FORBIDDEN,
@@ -91,6 +93,7 @@ impl RuleMeta for TimingAllowOriginValid {
             RESOURCE_TIMING_3_5_2,
             FETCH_3_2,
             RFC_6454_7_1,
+            URL_4_1,
             RFC_9110_5_6_1_1,
             RFC_9110_5_6_1_2,
             RFC_3986_3_1,
@@ -133,6 +136,17 @@ impl RuleMeta for TimingAllowOriginValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("`null` is case-sensitive"),
                 snippet: "HTTP/1.1 200 OK\nTiming-Allow-Origin: NULL",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("a port is a 16-bit integer"),
+                snippet: "HTTP/1.1 200 OK\nTiming-Allow-Origin: https://example.com:99999",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("members are separated by commas, not spaces"),
+                snippet:
+                    "HTTP/1.1 200 OK\nTiming-Allow-Origin: https://a.example https://b.example",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -587,6 +601,8 @@ mod tests {
     #[case("ht_tp://a", "uri_scheme_character_forbidden")]
     #[case("https://a<b>c", "uri_character_forbidden")]
     #[case("NULL", "origin_malformed")]
+    #[case("https://a https://b", "uri_character_forbidden")]
+    #[case("https://a:99999", "origin_port_invalid")]
     fn the_reader_names_which_way_a_member_is_not_an_origin(#[case] val: &str, #[case] id: &str) {
         let rule = TimingAllowOriginValid;
         let tx = crate::test_helpers::make_test_transaction_with_response(
