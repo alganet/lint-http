@@ -22,6 +22,8 @@ Reads the characters of the request target and asks whether it is properly perce
 
 **What this rule does not decide.** Whether a character sits in a component that admits it. The alphabet measured is the union of every component's, and the generic syntax writes several: `pchar` admits `:` and `@`, `query` adds `/` and `?`, `reg-name` has neither (RFC 3986 §3.3, §3.4, §3.2.2). A `[` is in the union — the host productions use it for an IP-literal — and derives from none of those three, so `/a[b]c` is not reported here, because splitting the target into its components is not something this rule does. What it reports is a character that no component admits, which is a finding wherever it sits. Which of the four forms an HTTP/1.x request-target derives from, and whether the method may use that form, is `request_target_form_valid` — which also reports whitespace in a request-line's target on a sentence of its own (RFC 9112 §3.2 excludes whitespace from the request-target by name and asks a recipient not to autocorrect it), so a space in an HTTP/1.x target draws two findings saying two different things about it. Whether the target carries a fragment is `request_target_no_fragment`. Whether an encoded octet *should* have been left decoded — RFC 3986 §6.2.2.2's normalization of a percent-encoded unreserved character — is nobody's finding: the two spellings identify the same resource.
 
+**A target a redirect handed is the server's.** RFC 9110 §15.4 has a user agent redirect to the URI a `Location` references, and a browser's URL parser leaves a `%` that opens no triplet, or a `{`, where it found them, so the target it sends is the server's reference as written. That defect is reported on the `Location`. A target that is the reference a 3xx this client received before the request left handed it is not read here: resolved against the request it answered, its path and query compared after RFC 3986 §6.2.2's normalization and its authority in RFC 9110 §4.2.3's normal form, since a user agent drops a default port. One that differs in anything else is the client's own.
+
 ## Violations
 
 - [percent_encoding_digits_missing](../violations/percent_encoding_digits_missing.md) — Percent-encoding stops before its two hexadecimal digits
@@ -59,6 +61,19 @@ Host: example.com
 ```http
 GET /caf%C3%A9/menu?q=100%25 HTTP/1.1
 Host: example.com
+```
+
+### ✅ Good (a redirect's target, as the Location handed it)
+
+```http
+> GET https://a.example.com/sync HTTP/1.1
+> Host: a.example.com
+
+< HTTP/1.1 302 Found
+< Location: https://b.example.com/k.gif?ttl=%%TTL%%
+
+> GET https://b.example.com/k.gif?ttl=%%TTL%% HTTP/1.1
+> Host: b.example.com
 ```
 
 ### ❌ Bad (a triplet that stops short, or is not two hex digits)

@@ -1189,6 +1189,13 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
     // one that set it -- so the response that handed it out is in no
     // resource's history but the client's.
     (&cookie_pair_valid::CookiePairValid, QueryType::ByClient),
+    // A request target a redirect handed is the server's octets, and the
+    // `Location` that handed it answered another resource, usually on another
+    // origin -- so the response is in no history but the client's.
+    (
+        &request_uri_percent_encoding_valid::RequestUriPercentEncodingValid,
+        QueryType::ByClient,
+    ),
     // A cookie store is a host's, not an origin's. RFC 6265 § 8.5: cookies do
     // not isolate by scheme or port, so the `Set-Cookie` that put a cookie in
     // the store may have answered `https` and the `Cookie` carrying it gone

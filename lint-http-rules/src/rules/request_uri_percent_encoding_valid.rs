@@ -80,7 +80,7 @@ impl RuleMeta for RequestUriPercentEncodingValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads the characters of the request target and asks whether it is properly percent-encoded — percent-encoding being the one mechanism a URI has for carrying an octet whose character is outside the set a URI may be written with (RFC 3986 §2.1).\n\n**Every `%` opens a triplet.** `pct-encoded = \"%\" HEXDIG HEXDIG`, and the percent character has no second role: it is *\"the indicator for percent-encoded octets\"*, so one meant as data is written `%25` (RFC 3986 §2.4). A `%` at the end of the value, or one followed by anything that is not two hexadecimal digits, therefore derives from no production. The two are reported as themselves — a run that stops short and a run with a non-hex character are different mistakes — and both matter to the recipient rather than only to the sender: *\"Once produced, a URI is always in its percent-encoded form\"*, so what follows a `%` is read as an encoding whatever was meant by it, and §2.4 warns that octets decoded before their components are separated can be taken for delimiters.\n\n**Every other character has to be one a URI is composed from.** A URI is written with *\"digits, letters, and a few graphic symbols\"* (RFC 3986 §2), and the notation's terminals are US-ASCII codepoints — so `{`, `}`, `|`, `\\`, `^`, `` ` ``, `<`, `>`, `\"`, a space and every non-ASCII character are outside the alphabet, whatever component they sit in. Each is an octet §2.1 asks to be percent-encoded, and writing it raw is the same defect as a malformed triplet seen from the other side: `/caf\u{e9}/` is reported and `/caf%C3%A9/` is not. Both branches rest on RFC 9110 §2.2's *\"A sender MUST NOT generate protocol elements that do not match the grammar defined by the corresponding ABNF rules\"*, which reaches a URI production because §4.1 adopts the generic syntax's rules by name for the HTTP elements that carry one.\n\n**The rule is not version-gated.** An HTTP/1.x capture records the request-target from the request-line; HTTP/2 and HTTP/3 send no request-line, and what is recorded is the target URI their transport reassembled from pseudo-header fields, whose `:path` is the path and query parts of that same target URI (RFC 9113 §8.3.1, RFC 9114 §4.3.1). The characters are the same productions' characters either way, and RFC 9110 §7.1's *\"request target\"* is the name that covers all three.\n\n**Hexadecimal case is not part of the check, and that is a decision.** RFC 3986 §2.1 recommends uppercase — *\"For consistency, URI producers and normalizers should use uppercase hexadecimal digits for all percent-encodings\"* — and the sentence immediately before it is why the recommendation is not a finding: the digits are *\"equivalent\"*, and two URIs differing only in that case are the same URI. The notation says it from the other direction, a quoted string in an ABNF rule being case-insensitive (RFC 5234 §2.3), so `%2f` derives from `HEXDIG` exactly as `%2F` does. RFC 3986 states no BCP 14 requirement anywhere in the document; reporting a lowercase digit would be enforcing a preference as a rule.\n\n**What this rule can and cannot see.** A malformed triplet survives the proxy's own capture path intact — the URI parser it builds `tx.request.uri` with accepts `%`, `%2`, `%2G` and `%zz` without complaint — so these findings are reachable on live traffic, unlike a fragment, which that same parser removes before a transaction exists. The character half is reachable in part: `{`, `}`, `|`, `\\`, `^`, `\"` and non-ASCII characters all reach a capture, while `<`, `>`, `` ` `` and a space are refused before one is written and arrive only in a capture recorded elsewhere and read back through the `lint-captures` subcommand. A test pins that boundary.\n\n**What this rule does not decide.** Whether a character sits in a component that admits it. The alphabet measured is the union of every component's, and the generic syntax writes several: `pchar` admits `:` and `@`, `query` adds `/` and `?`, `reg-name` has neither (RFC 3986 §3.3, §3.4, §3.2.2). A `[` is in the union — the host productions use it for an IP-literal — and derives from none of those three, so `/a[b]c` is not reported here, because splitting the target into its components is not something this rule does. What it reports is a character that no component admits, which is a finding wherever it sits. Which of the four forms an HTTP/1.x request-target derives from, and whether the method may use that form, is `request_target_form_valid` — which also reports whitespace in a request-line's target on a sentence of its own (RFC 9112 §3.2 excludes whitespace from the request-target by name and asks a recipient not to autocorrect it), so a space in an HTTP/1.x target draws two findings saying two different things about it. Whether the target carries a fragment is `request_target_no_fragment`. Whether an encoded octet *should* have been left decoded — RFC 3986 §6.2.2.2's normalization of a percent-encoded unreserved character — is nobody's finding: the two spellings identify the same resource."
+        "Reads the characters of the request target and asks whether it is properly percent-encoded — percent-encoding being the one mechanism a URI has for carrying an octet whose character is outside the set a URI may be written with (RFC 3986 §2.1).\n\n**Every `%` opens a triplet.** `pct-encoded = \"%\" HEXDIG HEXDIG`, and the percent character has no second role: it is *\"the indicator for percent-encoded octets\"*, so one meant as data is written `%25` (RFC 3986 §2.4). A `%` at the end of the value, or one followed by anything that is not two hexadecimal digits, therefore derives from no production. The two are reported as themselves — a run that stops short and a run with a non-hex character are different mistakes — and both matter to the recipient rather than only to the sender: *\"Once produced, a URI is always in its percent-encoded form\"*, so what follows a `%` is read as an encoding whatever was meant by it, and §2.4 warns that octets decoded before their components are separated can be taken for delimiters.\n\n**Every other character has to be one a URI is composed from.** A URI is written with *\"digits, letters, and a few graphic symbols\"* (RFC 3986 §2), and the notation's terminals are US-ASCII codepoints — so `{`, `}`, `|`, `\\`, `^`, `` ` ``, `<`, `>`, `\"`, a space and every non-ASCII character are outside the alphabet, whatever component they sit in. Each is an octet §2.1 asks to be percent-encoded, and writing it raw is the same defect as a malformed triplet seen from the other side: `/caf\u{e9}/` is reported and `/caf%C3%A9/` is not. Both branches rest on RFC 9110 §2.2's *\"A sender MUST NOT generate protocol elements that do not match the grammar defined by the corresponding ABNF rules\"*, which reaches a URI production because §4.1 adopts the generic syntax's rules by name for the HTTP elements that carry one.\n\n**The rule is not version-gated.** An HTTP/1.x capture records the request-target from the request-line; HTTP/2 and HTTP/3 send no request-line, and what is recorded is the target URI their transport reassembled from pseudo-header fields, whose `:path` is the path and query parts of that same target URI (RFC 9113 §8.3.1, RFC 9114 §4.3.1). The characters are the same productions' characters either way, and RFC 9110 §7.1's *\"request target\"* is the name that covers all three.\n\n**Hexadecimal case is not part of the check, and that is a decision.** RFC 3986 §2.1 recommends uppercase — *\"For consistency, URI producers and normalizers should use uppercase hexadecimal digits for all percent-encodings\"* — and the sentence immediately before it is why the recommendation is not a finding: the digits are *\"equivalent\"*, and two URIs differing only in that case are the same URI. The notation says it from the other direction, a quoted string in an ABNF rule being case-insensitive (RFC 5234 §2.3), so `%2f` derives from `HEXDIG` exactly as `%2F` does. RFC 3986 states no BCP 14 requirement anywhere in the document; reporting a lowercase digit would be enforcing a preference as a rule.\n\n**What this rule can and cannot see.** A malformed triplet survives the proxy's own capture path intact — the URI parser it builds `tx.request.uri` with accepts `%`, `%2`, `%2G` and `%zz` without complaint — so these findings are reachable on live traffic, unlike a fragment, which that same parser removes before a transaction exists. The character half is reachable in part: `{`, `}`, `|`, `\\`, `^`, `\"` and non-ASCII characters all reach a capture, while `<`, `>`, `` ` `` and a space are refused before one is written and arrive only in a capture recorded elsewhere and read back through the `lint-captures` subcommand. A test pins that boundary.\n\n**What this rule does not decide.** Whether a character sits in a component that admits it. The alphabet measured is the union of every component's, and the generic syntax writes several: `pchar` admits `:` and `@`, `query` adds `/` and `?`, `reg-name` has neither (RFC 3986 §3.3, §3.4, §3.2.2). A `[` is in the union — the host productions use it for an IP-literal — and derives from none of those three, so `/a[b]c` is not reported here, because splitting the target into its components is not something this rule does. What it reports is a character that no component admits, which is a finding wherever it sits. Which of the four forms an HTTP/1.x request-target derives from, and whether the method may use that form, is `request_target_form_valid` — which also reports whitespace in a request-line's target on a sentence of its own (RFC 9112 §3.2 excludes whitespace from the request-target by name and asks a recipient not to autocorrect it), so a space in an HTTP/1.x target draws two findings saying two different things about it. Whether the target carries a fragment is `request_target_no_fragment`. Whether an encoded octet *should* have been left decoded — RFC 3986 §6.2.2.2's normalization of a percent-encoded unreserved character — is nobody's finding: the two spellings identify the same resource.\n\n**A target a redirect handed is the server's.** RFC 9110 §15.4 has a user agent redirect to the URI a `Location` references, and a browser's URL parser leaves a `%` that opens no triplet, or a `{`, where it found them, so the target it sends is the server's reference as written. That defect is reported on the `Location`. A target that is the reference a 3xx this client received before the request left handed it is not read here: resolved against the request it answered, its path and query compared after RFC 3986 §6.2.2's normalization and its authority in RFC 9110 §4.2.3's normal form, since a user agent drops a default port. One that differs in anything else is the client's own."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -122,6 +122,14 @@ impl RuleMeta for RequestUriPercentEncodingValid {
                 label: Some("(characters outside the URI alphabet, encoded)"),
                 snippet: "GET /caf%C3%A9/menu?q=100%25 HTTP/1.1\nHost: example.com",
             },
+            // **The `%%` is the server's**: the 302 handed the reference, and
+            // the client sent what it was handed. `location_header_uri_valid`
+            // reports it on the `Location`.
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("(a redirect's target, as the Location handed it)"),
+                snippet: "> GET https://a.example.com/sync HTTP/1.1\n> Host: a.example.com\n\n< HTTP/1.1 302 Found\n< Location: https://b.example.com/k.gif?ttl=%%TTL%%\n\n> GET https://b.example.com/k.gif?ttl=%%TTL%% HTTP/1.1\n> Host: b.example.com",
+            },
             Example {
                 compliance: Compliance::NonCompliant,
                 label: Some("(a triplet that stops short, or is not two hex digits)"),
@@ -140,12 +148,17 @@ impl Rule for RequestUriPercentEncodingValid {
     fn findings(
         &self,
         tx: &crate::http_transaction::HttpTransaction,
-        _history: &crate::transaction_history::TransactionHistory,
+        history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
         // Single-finding body behind an Option: `?` ends it early, and the
         // one finding (or none) becomes the vector.
         let finding = || -> Option<Violation> {
+            // A target a redirect handed this client is the server's reference,
+            // and its octets are reported on the `Location` that carried them.
+            if handed_by_a_redirect(tx, history) {
+                return None;
+            }
             // What this field holds is version-specific -- an HTTP/1.x
             // request-target, or the target URI the transport reassembled from
             // pseudo-header fields -- and the one name that covers both is § 7.1's,
@@ -241,6 +254,77 @@ impl Rule for RequestUriPercentEncodingValid {
         };
         Vec::from_iter(finding())
     }
+}
+
+/// Whether `tx`'s target is the reference a `Location` on a 3xx this client
+/// received before the request left handed it: resolved against the request
+/// that 3xx answered, the same authority and the same path and query.
+///
+/// **A redirected request's target is the server's octets.** RFC 9110 § 15.4
+/// has a user agent redirect to the URI the `Location` references, and a
+/// browser's URL parser leaves a `%` that opens no triplet, a `{` or a `|`
+/// where it found them, so the target is the reference as the server wrote
+/// it. The defect is reported on the `Location` (`location_header_uri_valid`
+/// reads the same two productions), and read here as well it accused the
+/// client, at `error`, of writing what it was handed. The path and query are
+/// compared after RFC 3986 § 6.2.2's normalization, which decodes only
+/// `unreserved` octets and removes dot segments, so it neither makes a defect
+/// nor takes one away; the authority in RFC 9110 § 4.2.3's normal form, since
+/// a user agent following `https://h:443/` sends it as `https://h/`. A target
+/// that differs in anything else is the client's own and is read as before.
+// cite(RFC 9110 § 15.4): "If a Location header field (Section 10.2.2) is provided, the user agent MAY automatically redirect its request to the URI referenced by the Location field value, even if the specific status code is not understood."
+// cite(RFC 9110 § 10.2.2): "When it has the form of a relative reference ([URI], Section 4.2), the final value is computed by resolving it against the target URI ([URI], Section 5)."
+fn handed_by_a_redirect(
+    tx: &crate::http_transaction::HttpTransaction,
+    history: &crate::transaction_history::TransactionHistory,
+) -> bool {
+    use crate::helpers::authority::normal_form;
+    use crate::helpers::reference::{
+        normalize_path_and_query, reference_authority, resolve_reference_path_and_query,
+    };
+    use crate::helpers::request_target::{
+        extract_path_and_query_from_request_target, target_uri_authority,
+    };
+    use crate::helpers::scheme::scheme_prefix;
+    let Some(authority) = target_uri_authority(&tx.request.uri, &tx.request.headers) else {
+        return false;
+    };
+    let Some(path_and_query) = extract_path_and_query_from_request_target(&tx.request.uri) else {
+        return false;
+    };
+    let target = normalize_path_and_query(&path_and_query);
+    let scheme = scheme_prefix(&tx.request.uri);
+    history
+        .complete_by(tx.departed())
+        .responses()
+        .filter(|(_, resp)| (300..400).contains(&resp.status))
+        .any(|(past, resp)| {
+            let Some(base) = extract_path_and_query_from_request_target(&past.request.uri) else {
+                return false;
+            };
+            crate::helpers::headers::field_lines_as_written(&resp.headers, "location")
+                .iter()
+                .any(|location| {
+                    // The scheme the reference names, or the one it inherits;
+                    // an origin-form target states none, and then the
+                    // handed one is what the authority is normalized under.
+                    let handed_scheme =
+                        scheme_prefix(location).or_else(|| scheme_prefix(&past.request.uri));
+                    let schemes_agree = match (scheme, handed_scheme) {
+                        (Some(a), Some(b)) => a.eq_ignore_ascii_case(b),
+                        _ => true,
+                    };
+                    let under = scheme.or(handed_scheme);
+                    let handed_authority = reference_authority(location)
+                        .or_else(|| target_uri_authority(&past.request.uri, &past.request.headers));
+                    schemes_agree
+                        && handed_authority.is_some_and(|a| {
+                            normal_form(&a, under) == normal_form(&authority, under)
+                        })
+                        && resolve_reference_path_and_query(&base, location).as_ref()
+                            == Some(&target)
+                })
+        })
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -485,5 +569,52 @@ mod tests {
     fn needs_no_response() {
         let rule = RequestUriPercentEncodingValid;
         assert!(!rule.needs_response());
+    }
+
+    /// **A target a redirect handed is the server's octets.** A `302` from
+    /// `a.example` hands a `Location`, and the request that follows sends the
+    /// reference it resolves to; the `%` and the `{` are the server's, reported
+    /// on its `Location`. A target the redirect did not hand, or the handed
+    /// path and query on another host, is the client's and is reported. So is
+    /// one sent before the `302` arrived.
+    #[rstest]
+    #[case::absolute("https://b.example/x?t=%%T", "https://b.example/x?t=%%T", 0, false)]
+    #[case::relative("/x?t=%%T", "https://a.example/x?t=%%T", 0, false)]
+    #[case::a_brace("https://b.example/x?u=${U}", "https://b.example/x?u=${U}", 0, false)]
+    #[case::not_the_handed_one("https://b.example/x?t=60", "https://b.example/x?t=%%T", 0, true)]
+    #[case::another_host("https://b.example/x?t=%%T", "https://c.example/x?t=%%T", 0, true)]
+    #[case::default_port_dropped(
+        "https://B.example:443/x?t=%%T",
+        "https://b.example/x?t=%%T",
+        0,
+        false
+    )]
+    #[case::another_scheme("http://b.example/x?t=%%T", "https://b.example/x?t=%%T", 0, true)]
+    #[case::left_before_it("https://b.example/x?t=%%T", "https://b.example/x?t=%%T", 5, true)]
+    fn a_target_a_redirect_handed_is_the_servers(
+        #[case] location: &str,
+        #[case] then: &str,
+        #[case] in_flight_s: u64,
+        #[case] reported: bool,
+    ) {
+        let rule = RequestUriPercentEncodingValid;
+        let ts = chrono::Utc::now();
+        let mut redirect = crate::test_helpers::make_test_transaction_with_response(
+            302,
+            &[("location", location)],
+        );
+        redirect.request.uri = "https://a.example/start".into();
+        redirect.timestamp = ts - chrono::Duration::seconds(2);
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.uri = then.into();
+        tx.timestamp = ts;
+        tx.timing.duration_ms = in_flight_s * 1000;
+        let config = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
+        let history =
+            crate::transaction_history::TransactionHistory::from_transactions(vec![redirect]);
+        assert_eq!(
+            crate::test_helpers::run_rule(&rule, &tx, &history, &config).is_some(),
+            reported
+        );
     }
 }
