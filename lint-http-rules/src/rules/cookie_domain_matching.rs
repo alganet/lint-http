@@ -351,11 +351,17 @@ mod tests {
             Some("a=1; Domain=example.com"),
             Some(ts),
         );
-        let prev2 = make_resp_tx(
+        let mut prev2 = make_resp_tx(
             "https://example.com/",
             Some("b=2; Domain=example.com"),
             Some(ts + chrono::Duration::seconds(1)),
         );
+        // The client sends what it holds; one leaving without it is a request
+        // whose answer no store takes.
+        prev2
+            .request
+            .headers
+            .insert("cookie", hyper::header::HeaderValue::from_static("a=1"));
         let mut tx = make_tx_with_req("https://other.com/", Some("a=1; b=2"));
         tx.timestamp = ts + chrono::Duration::seconds(10);
         let history =

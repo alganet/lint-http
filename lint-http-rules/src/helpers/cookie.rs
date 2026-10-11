@@ -959,14 +959,35 @@ pub fn build_cookie_store(
     history: &crate::transaction_history::TransactionHistory,
     at: chrono::DateTime<chrono::Utc>,
 ) -> Vec<Cookie> {
+    // filter out cookies expired by the evaluation timestamp
+    walk_the_store(history, at)
+        .0
+        .into_iter()
+        .map(|(c, _)| c)
+        .filter(|c| !c.is_expired_at(at))
+        .collect()
+}
+
+/// [`build_cookie_store`]'s walk: the store at `at`, each cookie beside the
+/// instant its answer arrived, and the exchanges whose answers it did not
+/// store from because their requests left without it.
+fn walk_the_store(
+    history: &crate::transaction_history::TransactionHistory,
+    at: chrono::DateTime<chrono::Utc>,
+) -> (
+    Vec<(Cookie, chrono::DateTime<chrono::Utc>)>,
+    Vec<uuid::Uuid>,
+) {
     let history = history.complete_by(at);
     let history_items: Vec<_> = history.iter().collect();
     // Each cookie beside the instant its answer arrived, which is what
     // `left_without_the_store` asks of the store a request left with.
     let mut live_cookies: Vec<(Cookie, chrono::DateTime<chrono::Utc>)> = Vec::new();
+    let mut not_stored_from = Vec::new();
 
     for prev in history_items.iter().rev() {
         if left_without_the_store(prev, &live_cookies) {
+            not_stored_from.push(prev.id);
             continue;
         }
         if let Some(resp) = &prev.response {
@@ -1005,13 +1026,7 @@ pub fn build_cookie_store(
             }
         }
     }
-
-    // filter out cookies expired by the evaluation timestamp
-    live_cookies
-        .into_iter()
-        .map(|(c, _)| c)
-        .filter(|c| !c.is_expired_at(at))
-        .collect()
+    (live_cookies, not_stored_from)
 }
 
 /// Whether a user agent may hold `value` for the cookie `name` when a request
@@ -1036,6 +1051,11 @@ pub fn build_cookie_store(
 /// request that left after its stamp and completed by `at`. Two answers
 /// whose intervals overlap are ordered by neither. A value held this way is
 /// the exchange's, whatever [`build_cookie_store`] holds.
+///
+/// **A replacement is an answer the store took.** One to a request that left
+/// without the store's cookies is one [`build_cookie_store`] does not store
+/// from, and read as a replacement it withdrew this excuse from the value the
+/// client went on holding.
 // cite(draft-ietf-httpbis-rfc6265bis § 4.1.2): "When the user agent receives a Set-Cookie header field, the user agent stores the cookie together with its attributes."
 // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the cookie store contains a cookie with the same name, domain, host-only-flag, and path as the newly-created cookie:"
 pub fn may_hold(
@@ -1045,6 +1065,7 @@ pub fn may_hold(
     value: &str,
     applies: impl Fn(&Cookie) -> bool,
 ) -> bool {
+    let not_stored_from = walk_the_store(history, at).1;
     // Each cookie set before `at` could have arrived, beside the interval
     // its header section arrived in.
     let history = history.departed_by(at);
@@ -1061,40 +1082,58 @@ pub fn may_hold(
                         past.timestamp,
                     )
                 })
-                .map(move |cookie| (cookie, past.departed(), past.timestamp))
+                .map(move |cookie| (cookie, past.id, past.departed(), past.timestamp))
         })
-        .filter(|(cookie, _, _)| cookie.name == name && applies(cookie))
+        .filter(|(cookie, _, _, _)| cookie.name == name && applies(cookie))
         .collect();
-    set.iter().any(|(held, _, arrived_by)| {
+    set.iter().any(|(held, _, _, arrived_by)| {
         held.value == value
             && !held.is_expired_at(at)
-            && !set.iter().any(|(later, left, stamped)| {
+            && !set.iter().any(|(later, by, left, stamped)| {
                 later.domain == held.domain
                     && later.host_only == held.host_only
                     && later.path == held.path
                     && left > arrived_by
                     && *stamped <= at
+                    && !not_stored_from.contains(by)
             })
     })
 }
 
 /// Whether `tx`'s request left without the cookies its client's store held
 /// for it: no `Cookie` field, where the store as the request departed held a
-/// cookie § 5.4 puts on it whatever the site the request came from.
+/// cookie that, had it been withheld by the user agent's same-site policy,
+/// leaves the answer's cookies unstored too.
 ///
 /// **Such a request's answer reaches no store.** Fetch processes `Set-Cookie`
 /// only when the request includes credentials, and RFC 6265 § 5.3 lets a user
 /// agent ignore the field whole; a request made without the store is the
 /// request whose answer was not stored to. The field's absence is the only
-/// trace a capture keeps of either, so it is read only where it is evidence:
-/// a cookie that would have been sent. That is a `SameSite=None` cookie, sent
-/// cross-site as well as same-site, on a channel known secure, since such a
-/// cookie is `Secure`; one of any other `SameSite` is withheld from a
-/// cross-site request by the user agent's own policy, so its absence says
-/// nothing about credentials, and the answer is stored as before.
+/// trace a capture keeps of either, so it is read only where it is evidence.
+///
+/// * A `SameSite=None` cookie is sent cross-site as well as same-site, on a
+///   channel known secure, since such a cookie is `Secure`; its absence is a
+///   request made without credentials.
+/// * A `Lax` cookie, or one whose `SameSite` names no enforcement (the draft's
+///   "Default"), is withheld only from a cross-site request that is not a
+///   top-level navigation with a safe method. The storage model ignores a
+///   cookie whose same-site-flag is not "None" set in answer to exactly those
+///   requests. So on a safe method its absence is a request made without
+///   credentials, or a cross-site subresource request, and in neither case is
+///   the answer's `Lax` or "Default" cookie stored. A `SameSite=None` cookie
+///   in that answer is stored after the second and not after the first; it
+///   is left out with the rest, and [`may_hold`] still reads its value as one
+///   the client may have been handed. A page's web app manifest is fetched
+///   this way, credentials omitted, from its own origin.
+/// * A `Strict` cookie is withheld from a cross-site top-level navigation
+///   whose answer is stored, as is a `Lax` cookie from one with an unsafe
+///   method, so neither absence says anything, and the answer is stored as
+///   before.
 // cite(Fetch § 4.7): "If includeCredentials is true, then the user agent should parse and store response `Set-Cookie` headers given request and response."
 // cite(RFC 6265 § 5.3): "A user agent MAY ignore a received cookie in its entirety."
 // cite(RFC 6265 § 5.4): "The user agent MUST use an algorithm equivalent to the following algorithm to compute the "cookie-string" from a cookie store and a request-uri:"
+// cite(draft-ietf-httpbis-rfc6265bis § 5.8.3): "If the cookie's same-site-flag is not "None" and the retrieval's same-site status is "cross-site", then exclude the cookie unless all of the following conditions are met:"
+// cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the cookie was received from a request which is navigating a top-level traversable [HTML] (e.g. if the request's "reserved client" is either null or an environment whose "target browsing context"'s navigable is a top-level traversable), skip the remaining substeps and continue processing the cookie."
 fn left_without_the_store(
     tx: &crate::http_transaction::HttpTransaction,
     store: &[(Cookie, chrono::DateTime<chrono::Utc>)],
@@ -1112,10 +1151,19 @@ fn left_without_the_store(
     let path = crate::helpers::request_target::extract_path_from_request_target(&tx.request.uri)
         .unwrap_or_else(|| "/".into());
     let departed = tx.departed();
+    // cite(RFC 9110 § 9.2.1): "Of the request methods defined by this specification, the GET, HEAD, OPTIONS, and TRACE methods are defined to be safe."
+    let safe = matches!(
+        tx.request.method.as_str(),
+        "GET" | "HEAD" | "OPTIONS" | "TRACE"
+    );
     store.iter().any(|(c, arrived)| {
         *arrived <= departed
             && !c.is_expired_at(departed)
-            && c.same_site == SameSite::None
+            && match c.same_site {
+                SameSite::None => true,
+                SameSite::Lax | SameSite::Unspecified => safe,
+                SameSite::Strict => false,
+            }
             && (secure || !c.secure)
             && c.domain_matches(&host)
             && c.path_matches(&path)
@@ -1640,7 +1688,7 @@ mod tests {
             200,
             &[("set-cookie", "a=two")],
         );
-        let mut t2 = t2;
+        let mut t2 = carrying(t2, "a=one");
         t2.timestamp = ts - chrono::Duration::seconds(10);
         // history newest first order is provided by constructor
         let history =
@@ -1809,6 +1857,7 @@ mod tests {
             trailers: None,
         });
         t2.timestamp = ts - chrono::Duration::seconds(5);
+        let t2 = carrying(t2, "a=1");
 
         // newest-first: t2 happened later than t1
         let history =
@@ -1939,6 +1988,20 @@ mod tests {
         tx
     }
 
+    /// `tx` with the `Cookie` field its client sent: the cookies it held for
+    /// the target. A request that left without them is one whose answer the
+    /// store does not take.
+    fn carrying(
+        mut tx: crate::http_transaction::HttpTransaction,
+        cookie: &str,
+    ) -> crate::http_transaction::HttpTransaction {
+        tx.request.headers.insert(
+            "cookie",
+            hyper::header::HeaderValue::from_str(cookie).unwrap(),
+        );
+        tx
+    }
+
     /// § 5.7: a cookie without `Secure`, set over a connection that is not
     /// secure, does not overlay a `Secure` cookie of its name whose path its
     /// own path-matches. One at a path the secure cookie does not cover is
@@ -1977,10 +2040,13 @@ mod tests {
     fn a_plain_cookie_over_https_replaces_a_secure_one() {
         let ts = chrono::Utc::now();
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
-            set_cookie_tx(
-                "https://example.com/",
-                "a=plain; Path=/",
-                ts - chrono::Duration::seconds(1),
+            carrying(
+                set_cookie_tx(
+                    "https://example.com/",
+                    "a=plain; Path=/",
+                    ts - chrono::Duration::seconds(1),
+                ),
+                "a=sec",
             ),
             set_cookie_tx(
                 "https://example.com/",
@@ -2001,10 +2067,13 @@ mod tests {
     fn the_host_only_flag_is_part_of_the_key() {
         let ts = chrono::Utc::now();
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
-            set_cookie_tx(
-                "https://example.com/",
-                "a=2; Domain=example.com; Path=/",
-                ts - chrono::Duration::seconds(1),
+            carrying(
+                set_cookie_tx(
+                    "https://example.com/",
+                    "a=2; Domain=example.com; Path=/",
+                    ts - chrono::Duration::seconds(1),
+                ),
+                "a=1",
             ),
             set_cookie_tx(
                 "https://example.com/",
@@ -2024,40 +2093,26 @@ mod tests {
     /// from.** A `SameSite=None` cookie for `example.com` is held, and a
     /// request to `b.example.com` goes out carrying no `Cookie` field: it was
     /// made without credentials, so the `k=2` its answer sets is never stored,
-    /// and `k=1` is what the client holds. Each other row takes away one part
-    /// of that evidence, and the answer replaces the cookie as before: the
-    /// request carried a `Cookie` field, the held cookie is one a cross-site
-    /// request is not sent (`Lax`), it had not arrived when the request left,
-    /// or its path does not cover the request.
+    /// and `k=1` is what the client holds. A held `Lax` or "Default" cookie
+    /// absent from a safe request is the same evidence: that request was made
+    /// without credentials, or was a cross-site subresource request, whose
+    /// answer's `Lax` cookie the storage model ignores. Each other row takes
+    /// away one part of that evidence, and the answer replaces the cookie as
+    /// before: the request carried a `Cookie` field, the held cookie is
+    /// `Strict` (withheld from a cross-site top-level navigation, whose answer
+    /// is stored) or `Lax` on an unsafe method (likewise), it had not arrived
+    /// when the request left, or its path does not cover the request.
     #[rstest]
-    #[case::left_without_it("https://b.example.com/x", None, "SameSite=None", 0, "/", "1")]
-    #[case::carried_a_cookie("https://b.example.com/x", Some("k=1"), "SameSite=None", 0, "/", "2")]
-    #[case::lax_is_withheld_cross_site(
-        "https://b.example.com/x",
-        None,
-        "SameSite=Lax",
-        0,
-        "/",
-        "2"
-    )]
-    #[case::held_cookie_arrived_in_flight(
-        "https://b.example.com/x",
-        None,
-        "SameSite=None",
-        5,
-        "/",
-        "2"
-    )]
-    #[case::held_cookie_at_another_path(
-        "https://b.example.com/x",
-        None,
-        "SameSite=None",
-        0,
-        "/y",
-        "2"
-    )]
+    #[case::left_without_it("GET", None, "SameSite=None", 0, "/", "1")]
+    #[case::carried_a_cookie("GET", Some("k=1"), "SameSite=None", 0, "/", "2")]
+    #[case::lax_on_a_safe_method("GET", None, "SameSite=Lax", 0, "/", "1")]
+    #[case::default_on_a_safe_method("HEAD", None, "HttpOnly", 0, "/", "1")]
+    #[case::lax_on_an_unsafe_method("POST", None, "SameSite=Lax", 0, "/", "2")]
+    #[case::strict_is_withheld_from_a_navigation("GET", None, "SameSite=Strict", 0, "/", "2")]
+    #[case::held_cookie_arrived_in_flight("GET", None, "SameSite=None", 5, "/", "2")]
+    #[case::held_cookie_at_another_path("GET", None, "SameSite=None", 0, "/y", "2")]
     fn an_answer_to_a_request_that_left_without_the_store(
-        #[case] second_uri: &str,
+        #[case] method: &str,
         #[case] cookie_field: Option<&str>,
         #[case] same_site: &str,
         #[case] in_flight_s: u64,
@@ -2071,10 +2126,11 @@ mod tests {
             ts - chrono::Duration::seconds(2),
         );
         let mut answer = set_cookie_tx(
-            second_uri,
+            "https://b.example.com/x",
             "k=2; Domain=example.com; Path=/; Secure; SameSite=None",
             ts - chrono::Duration::seconds(1),
         );
+        answer.request.method = method.to_string();
         answer.timing.duration_ms = in_flight_s * 1000;
         if let Some(value) = cookie_field {
             answer.request.headers.insert(
@@ -2090,6 +2146,38 @@ mod tests {
             .map(|c| c.value)
             .collect();
         assert_eq!(values, [held_value]);
+    }
+
+    /// **A replacement is an answer the store took.** Two overlapping answers
+    /// hand `r=1` and `r=2`, so the client may hold either; a third, to a
+    /// request that left without the held cookie, sets `r=3`, which the store
+    /// does not take, and `r=1` is still a value the client may hold. With
+    /// the third request carrying the cookie, its answer replaces both.
+    #[rstest]
+    #[case::the_third_left_without_the_store(None, true)]
+    #[case::the_third_carried_the_cookie(Some("r=2"), false)]
+    fn a_replacement_is_an_answer_the_store_took(
+        #[case] third_cookie: Option<&str>,
+        #[case] held: bool,
+    ) {
+        let ts = chrono::Utc::now();
+        let at = |ms: i64| ts + chrono::Duration::milliseconds(ms);
+        let mut first = set_cookie_tx("http://example.com/a", "r=1; Path=/", at(0));
+        first.timing.duration_ms = 3;
+        let mut second = set_cookie_tx("http://example.com/b", "r=2; Path=/", at(1));
+        second.timing.duration_ms = 3;
+        let mut third = set_cookie_tx("http://example.com/c", "r=3; Path=/", at(2));
+        third.timing.duration_ms = 0;
+        if let Some(value) = third_cookie {
+            third.request.headers.insert(
+                "cookie",
+                hyper::header::HeaderValue::from_str(value).unwrap(),
+            );
+        }
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
+            third, second, first,
+        ]);
+        assert_eq!(may_hold(&history, at(3), "r", "1", |_| true), held);
     }
 
     /// A `Secure` cookie is not sent over `http`, so a request there carrying

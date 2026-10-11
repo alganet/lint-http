@@ -117,6 +117,28 @@ enabled = true
 > Cookie: k=1                 # the answer above was never stored
 ```
 
+### ✅ Good — an answer to a page's manifest request
+
+```http
+> GET https://www.example.com/ HTTP/1.1
+> Host: www.example.com
+
+< HTTP/1.1 200 OK
+< Set-Cookie: id=1; Domain=example.com; Path=/; Secure; HttpOnly
+
+> GET https://www.example.com/manifest.json HTTP/1.1
+> Host: www.example.com
+> Sec-Fetch-Site: same-origin
+> Sec-Fetch-Dest: manifest     # credentials omitted: no Cookie
+
+< HTTP/1.1 200 OK
+< Set-Cookie: id=2; Domain=example.com; Path=/; Secure; HttpOnly
+
+> GET https://www.example.com/app.js HTTP/1.1
+> Host: www.example.com
+> Cookie: id=1                # the answer above was never stored
+```
+
 ### ❌ Bad — expired cookie sent
 
 ```http
