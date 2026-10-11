@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-//! The IANA "Media Types" registry, as last updated on 2026-09-24.
+//! The IANA "Media Types" registry, as last updated on 2026-10-09.
 //!
 //! Every `type/subtype` its top-level tables list, folded to lowercase and sorted.
 //!
@@ -690,6 +690,7 @@ pub(super) const NAMES: &[&str] = &[
     "application/vnd.adobe.partial-upload",
     "application/vnd.adobe.xdp+xml",
     "application/vnd.aep+zip",
+    "application/vnd.aethel.package",
     "application/vnd.aether.imp",
     "application/vnd.afpc.afplinedata",
     "application/vnd.afpc.afplinedata-pagedef",
@@ -844,6 +845,7 @@ pub(super) const NAMES: &[&str] = &[
     "application/vnd.d2l.coursepackage1p0+zip",
     "application/vnd.d3m-dataset",
     "application/vnd.d3m-problem",
+    "application/vnd.dai",
     "application/vnd.dart",
     "application/vnd.data-vision.rdz",
     "application/vnd.datalog",
@@ -915,6 +917,7 @@ pub(super) const NAMES: &[&str] = &[
     "application/vnd.efi.iso",
     "application/vnd.eln+zip",
     "application/vnd.emclient.accessrequest+xml",
+    "application/vnd.emilia.authorization-evidence-challenge+json",
     "application/vnd.enliven",
     "application/vnd.enphase.envoy",
     "application/vnd.eprints.data+xml",
@@ -1184,6 +1187,7 @@ pub(super) const NAMES: &[&str] = &[
     "application/vnd.macports.portpkg",
     "application/vnd.majikah.bundle",
     "application/vnd.majikah.mjksig",
+    "application/vnd.majikah.mjksmap",
     "application/vnd.maml",
     "application/vnd.mapbox-vector-tile",
     "application/vnd.marlin.drm.actiontoken+xml",
@@ -1282,6 +1286,7 @@ pub(super) const NAMES: &[&str] = &[
     "application/vnd.muvee.style",
     "application/vnd.mynfc",
     "application/vnd.nacamar.ybrid+json",
+    "application/vnd.nanorix.auditproof+json",
     "application/vnd.nato.bindingdataobject+cbor",
     "application/vnd.nato.bindingdataobject+json",
     "application/vnd.nato.bindingdataobject+xml",

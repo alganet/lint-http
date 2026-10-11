@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-//! The IANA "HTTP Field Name" registry, as last updated on 2026-08-28.
+//! The IANA "HTTP Field Name" registry, as last updated on 2026-10-09.
 //!
 //! Every field name whose Structured Type column names a `field_type`, one list per type, folded to lowercase and sorted.
 //!
@@ -47,6 +47,7 @@ pub(super) const LISTS: &[&str] = &[
 pub(super) const DICTIONARIES: &[&str] = &[
     "cdn-cache-control",
     "content-digest",
+    "no-vary-search",
     "priority",
     "repr-digest",
     "signature",
