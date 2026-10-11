@@ -241,6 +241,17 @@ impl RuleMeta for CookieLifecycle {
                 label: Some("— an answer to a request sent without credentials"),
                 snippet: "> GET https://a.example.com/ HTTP/1.1\n> Host: a.example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: k=1; Domain=example.com; Path=/; Secure; SameSite=None\n\n> GET https://b.example.com/api HTTP/1.1\n> Host: b.example.com\n> Origin: https://www.example.org   # credentials omitted: no Cookie\n\n< HTTP/1.1 200 OK\n< Set-Cookie: k=2; Domain=example.com; Path=/; Secure; SameSite=None\n\n> GET https://a.example.com/next HTTP/1.1\n> Host: a.example.com\n> Cookie: k=1                 # the answer above was never stored",
             },
+            // **The manifest request carries no `Cookie` field, though the
+            // cookie the page set applies to it**: a page's web app manifest
+            // is fetched with credentials omitted, from its own origin, and a
+            // cookie naming no `SameSite` goes on every credentialed request
+            // there with a safe method. So no `Set-Cookie` in its answer is
+            // stored, and `id=1` is what the user agent still holds.
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("— an answer to a page's manifest request"),
+                snippet: "> GET https://www.example.com/ HTTP/1.1\n> Host: www.example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: id=1; Domain=example.com; Path=/; Secure; HttpOnly\n\n> GET https://www.example.com/manifest.json HTTP/1.1\n> Host: www.example.com\n> Sec-Fetch-Site: same-origin\n> Sec-Fetch-Dest: manifest     # credentials omitted: no Cookie\n\n< HTTP/1.1 200 OK\n< Set-Cookie: id=2; Domain=example.com; Path=/; Secure; HttpOnly\n\n> GET https://www.example.com/app.js HTTP/1.1\n> Host: www.example.com\n> Cookie: id=1                # the answer above was never stored",
+            },
             Example {
                 compliance: Compliance::NonCompliant,
                 label: Some("— expired cookie sent"),
@@ -454,6 +465,20 @@ mod tests {
         tx
     }
 
+    /// `tx` with the `Cookie` field its client sent: the cookies it held for
+    /// the target. A request that left without them is one whose answer the
+    /// store does not take.
+    fn sending(
+        mut tx: crate::http_transaction::HttpTransaction,
+        cookie: &str,
+    ) -> crate::http_transaction::HttpTransaction {
+        tx.request.headers.insert(
+            "cookie",
+            hyper::header::HeaderValue::from_str(cookie).unwrap(),
+        );
+        tx
+    }
+
     /// Every finding and the id it draws. All three are the *user agent's*
     /// rather than the server's, which is what makes them the first `cookie`
     /// entries about the `Cookie` field, and only the first of the three is
@@ -624,10 +649,13 @@ mod tests {
         let rule = CookieLifecycle;
         let ts = Utc::now();
         let prev1 = make_resp_tx("https://example.com/", Some("a=1; Max-Age=60"), Some(ts));
-        let prev2 = make_resp_tx(
-            "https://example.com/",
-            Some("a=2; Max-Age=60"),
-            Some(ts + chrono::Duration::seconds(10)),
+        let prev2 = sending(
+            make_resp_tx(
+                "https://example.com/",
+                Some("a=2; Max-Age=60"),
+                Some(ts + chrono::Duration::seconds(10)),
+            ),
+            "a=1",
         );
         let mut tx = make_tx_with_req("https://example.com/", Some("a=1"));
         tx.timestamp = ts + chrono::Duration::seconds(20);
@@ -666,10 +694,13 @@ mod tests {
     ) {
         let ts = Utc::now();
         let prev1 = make_resp_tx("https://example.com/", Some(first), Some(ts));
-        let prev2 = make_resp_tx(
-            "https://example.com/",
-            Some(second),
-            Some(ts + chrono::Duration::seconds(10)),
+        let prev2 = sending(
+            make_resp_tx(
+                "https://example.com/",
+                Some(second),
+                Some(ts + chrono::Duration::seconds(10)),
+            ),
+            "a=1",
         );
         let mut tx = make_tx_with_req("https://example.com/", Some("a=1"));
         tx.timestamp = ts + chrono::Duration::seconds(20);
@@ -707,10 +738,13 @@ mod tests {
         let ts = Utc::now();
         let mut prev1 = make_resp_tx("https://example.com/", Some("a=1; Path=/"), Some(ts));
         prev1.timing.duration_ms = durations_s.0 * 1000;
-        let mut prev2 = make_resp_tx(
-            "https://example.com/",
-            Some(second),
-            Some(ts + chrono::Duration::seconds(10)),
+        let mut prev2 = sending(
+            make_resp_tx(
+                "https://example.com/",
+                Some(second),
+                Some(ts + chrono::Duration::seconds(10)),
+            ),
+            "a=1",
         );
         prev2.timing.duration_ms = durations_s.1 * 1000;
         let mut tx = make_tx_with_req("https://example.com/", Some(sent));
@@ -822,10 +856,14 @@ mod tests {
     ) {
         let ts = Utc::now();
         let set1 = make_resp_tx("http://example.com/a", Some(first), Some(ts));
-        let set2 = make_resp_tx(
-            "http://example.com/b",
-            Some(second),
-            Some(ts + chrono::Duration::seconds(1)),
+        let held = first.split(';').next().unwrap();
+        let set2 = sending(
+            make_resp_tx(
+                "http://example.com/b",
+                Some(second),
+                Some(ts + chrono::Duration::seconds(1)),
+            ),
+            held,
         );
         let mut tx = make_tx_with_req("http://example.com/c", Some(cookie));
         tx.timestamp = ts + chrono::Duration::seconds(10);
@@ -1183,10 +1221,13 @@ mod tests {
     ) {
         let ts = Utc::now();
         let first = make_resp_tx("https://example.com/", Some("id=1; Path=/"), Some(ts));
-        let mut second = make_resp_tx(
-            "https://example.com/",
-            None,
-            Some(ts + chrono::Duration::seconds(10)),
+        let mut second = sending(
+            make_resp_tx(
+                "https://example.com/",
+                None,
+                Some(ts + chrono::Duration::seconds(10)),
+            ),
+            "id=1",
         );
         let mut line = b"id=2; Path=/; X=caf".to_vec();
         line.push(octet);
