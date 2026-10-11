@@ -906,8 +906,9 @@ enabled = true
 # column gives it one, or -- where that column is blank -- when the document the
 # registry points at declares the type itself: `Reporting-Endpoints` is
 # registered with an empty column and its own specification writes
-# `Reporting-Endpoints = sf-dictionary`, and Fetch defines `Sec-Purpose`, a
-# request field, as one whose value must be a token. Registry membership is what
+# `Reporting-Endpoints = sf-dictionary`; Fetch defines `Sec-Purpose`, a request
+# field, as one whose value must be a token, RFC 9421 `Accept-Signature` as a
+# Dictionary and RFC 9652 `Link-Template` as a List. Registry membership is what
 # bounds the list; a field nobody registered is not on it however its draft
 # describes the value, which is why `Critical-CH` and the `Sec-CH-UA-*` client
 # hints are absent.
@@ -917,13 +918,13 @@ enabled = true
 # three. Where a field has its own rule -- Priority, Permissions-Policy, the four
 # `Sec-Fetch-*` and `Sec-Fetch-Storage-Access` -- that rule reads its members
 # too, and listing it here only doubles the finding.
-headers = ["Accept-CH", "Accept-Query", "Activate-Storage-Access",
-    "Available-Dictionary", "Cache-Group-Invalidation", "Cache-Groups",
+headers = ["Accept-CH", "Accept-Query", "Accept-Signature",
+    "Activate-Storage-Access", "Available-Dictionary", "Cache-Group-Invalidation", "Cache-Groups",
     "Cache-Status", "Capsule-Protocol", "CDN-Cache-Control", "Client-Cert",
     "Client-Cert-Chain", "Concealed-Auth-Export", "Connect-UDP-Bind",
     "Cross-Origin-Embedder-Policy-Report-Only",
     "Cross-Origin-Opener-Policy-Report-Only", "Dictionary-ID",
-    "Incremental", "Proxy-Public-Address", "Proxy-Status",
+    "Incremental", "Link-Template", "Proxy-Public-Address", "Proxy-Status",
     "Reporting-Endpoints", "Sec-Purpose", "Signature", "Signature-Input",
     "Unencoded-Digest", "Use-As-Dictionary", "Want-Unencoded-Digest"]
 

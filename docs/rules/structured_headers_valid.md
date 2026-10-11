@@ -10,7 +10,7 @@ SPDX-License-Identifier: ISC
 
 Reports a configured header field whose value fails RFC 9651 Structured Fields parsing. The finding is not that a member is malformed but that the **whole field is gone**: §4.2, "If parsing fails, either the entire field value MUST be ignored … or alternatively the complete HTTP message MUST be treated as malformed", and field specifications are explicitly not allowed to loosen it. One uppercase letter in a Dictionary key costs every other member of the field.
 
-**Each field is parsed as the type it is defined as.** §4.2's algorithm takes a `field_type` — Dictionary, List or Item — and nothing on the wire carries it; the HTTP Field Name Registry's Structured Type column publishes it, and this rule carries that column. `Reporting-Endpoints` has a blank cell, and the Reporting API's §3.2 defines it as a Dictionary; `Sec-Purpose` has one too, and Fetch's §3.8 defines it as a token, an Item. So `Reporting-Endpoints: "https://example.com/r"` is reported: it is a perfectly good String Item, and a Dictionary cannot begin with a DQUOTE, so a browser registers no endpoint. A failure names the member the parse stopped on, under the entry for what went wrong there. A name added to `headers` that nothing types is tried as all three instead, and passes if any of them parses it; when all three fail, the message says what each reading complained about, under `structured_field_malformed`. Point this rule at fields that have no rule of their own — one that reads the members will always say more.
+**Each field is parsed as the type it is defined as.** §4.2's algorithm takes a `field_type` — Dictionary, List or Item — and nothing on the wire carries it; the HTTP Field Name Registry's Structured Type column publishes it, and this rule carries that column. `Reporting-Endpoints` has a blank cell, and the Reporting API's §3.2 defines it as a Dictionary; `Sec-Purpose` has one too, and Fetch's §3.8 defines it as a token, an Item; so do `Accept-Signature`, a Dictionary by RFC 9421 §5.1, and `Link-Template`, a List of Strings by RFC 9652 §2. So `Reporting-Endpoints: "https://example.com/r"` is reported: it is a perfectly good String Item, and a Dictionary cannot begin with a DQUOTE, so a browser registers no endpoint. A failure names the member the parse stopped on, under the entry for what went wrong there. A name added to `headers` that nothing types is tried as all three instead, and passes if any of them parses it; when all three fail, the message says what each reading complained about, under `structured_field_malformed`. Point this rule at fields that have no rule of their own — one that reads the members will always say more.
 
 **Every field line is joined first**, as §4.2 requires. A List or Dictionary is a structure over the whole field and its members may be split across lines on purpose; a line judged alone can fail in ways the field does not, and a defect spread across two lines is invisible in either.
 
@@ -41,8 +41,10 @@ Reports a configured header field whose value fails RFC 9651 Structured Fields p
 - [RFC 9651 §3.3](https://www.rfc-editor.org/rfc/rfc9651.html#section-3.3): The bare item types, including the Date and Display String added over RFC 8941
 - [RFC 9651 §2.4](https://www.rfc-editor.org/rfc/rfc9651.html#section-2.4): Why a 9651 parser must accept the two new types: it parses everything an 8941 parser does, and more
 - [RFC 9651 §5](https://www.rfc-editor.org/rfc/rfc9651.html#section-5): The registry's "Structured Type" column — where the field_type each field is parsed as is published, for the fields that have one
-- [Reporting API §3.2](https://www.w3.org/TR/reporting-1/#header): `Reporting-Endpoints` defined as a Dictionary, one of the two configured fields whose registry cell is blank
-- [Fetch §3.8](https://fetch.spec.whatwg.org/#sec-purpose-header): `Sec-Purpose` defined as a structured header whose value is a token, an Item: the other configured field whose registry cell is blank
+- [Reporting API §3.2](https://www.w3.org/TR/reporting-1/#header): `Reporting-Endpoints` defined as a Dictionary, one of the configured fields whose registry cell is blank
+- [Fetch §3.8](https://fetch.spec.whatwg.org/#sec-purpose-header): `Sec-Purpose` defined as a structured header whose value is a token, an Item: a configured field whose registry cell is blank
+- [RFC 9421 §5.1](https://www.rfc-editor.org/rfc/rfc9421.html#section-5.1): `Accept-Signature` defined as a Dictionary: a configured field whose registry cell is blank
+- [RFC 9652 §2](https://www.rfc-editor.org/rfc/rfc9652.html#section-2): `Link-Template` defined as a List of Strings: a configured field whose registry cell is blank
 
 ## Configuration
 
@@ -56,8 +58,9 @@ enabled = true
 # column gives it one, or -- where that column is blank -- when the document the
 # registry points at declares the type itself: `Reporting-Endpoints` is
 # registered with an empty column and its own specification writes
-# `Reporting-Endpoints = sf-dictionary`, and Fetch defines `Sec-Purpose`, a
-# request field, as one whose value must be a token. Registry membership is what
+# `Reporting-Endpoints = sf-dictionary`; Fetch defines `Sec-Purpose`, a request
+# field, as one whose value must be a token, RFC 9421 `Accept-Signature` as a
+# Dictionary and RFC 9652 `Link-Template` as a List. Registry membership is what
 # bounds the list; a field nobody registered is not on it however its draft
 # describes the value, which is why `Critical-CH` and the `Sec-CH-UA-*` client
 # hints are absent.
@@ -67,13 +70,13 @@ enabled = true
 # three. Where a field has its own rule -- Priority, Permissions-Policy, the four
 # `Sec-Fetch-*` and `Sec-Fetch-Storage-Access` -- that rule reads its members
 # too, and listing it here only doubles the finding.
-headers = ["Accept-CH", "Accept-Query", "Activate-Storage-Access",
-    "Available-Dictionary", "Cache-Group-Invalidation", "Cache-Groups",
+headers = ["Accept-CH", "Accept-Query", "Accept-Signature",
+    "Activate-Storage-Access", "Available-Dictionary", "Cache-Group-Invalidation", "Cache-Groups",
     "Cache-Status", "Capsule-Protocol", "CDN-Cache-Control", "Client-Cert",
     "Client-Cert-Chain", "Concealed-Auth-Export", "Connect-UDP-Bind",
     "Cross-Origin-Embedder-Policy-Report-Only",
     "Cross-Origin-Opener-Policy-Report-Only", "Dictionary-ID",
-    "Incremental", "Proxy-Public-Address", "Proxy-Status",
+    "Incremental", "Link-Template", "Proxy-Public-Address", "Proxy-Status",
     "Reporting-Endpoints", "Sec-Purpose", "Signature", "Signature-Input",
     "Unencoded-Digest", "Use-As-Dictionary", "Want-Unencoded-Digest"]
 ```
@@ -150,6 +153,13 @@ Sec-Purpose: prefetch, prefetch
 ```http
 GET /next-page HTTP/1.1
 Sec-Purpose: prefetch;prerender
+```
+
+### ❌ Bad Link-Template is a List of Strings, and Link's angle brackets start no item
+
+```http
+HTTP/1.1 200 OK
+Link-Template: </{username}>; rel="item"
 ```
 
 ### ❌ Bad an Item that opens on its parameters has no bare item
