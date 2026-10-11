@@ -154,8 +154,11 @@ impl Rule for ImmutableRequiresFreshness {
                 }
 
                 let normalized = match (lname.as_str(), value) {
-                    // A zero lifetime is a zero lifetime however it is spelled.
-                    ("max-age" | "s-maxage", Some(v)) if v.parse::<u64>() == Ok(0) => {
+                    // A zero lifetime is a zero lifetime however it is spelled,
+                    // and `"0"` is one of the spellings: § 5.2 has a recipient
+                    // accept the quoted form, and the numeral alone read it as
+                    // no lifetime at all.
+                    ("max-age" | "s-maxage", Some(_)) if directive.delta_seconds() == Some(0) => {
                         format!("{}=0", lname)
                     }
                     ("no-store", None) if !no_store_binds => continue,
@@ -211,6 +214,9 @@ mod tests {
     #[case(Some("s-maxage=0, immutable, max-age=600"), true)]
     #[case(Some("IMMUTABLE, NO-CACHE"), true)]
     #[case(Some("immutable, max-age = 0"), true)]
+    // Quoted, the zero is still zero (§ 5.2), and a quoted lifetime is still one.
+    #[case(Some("max-age=\"0\", immutable"), true)]
+    #[case(Some("max-age=\"600\", immutable"), false)]
     // Coherent: `immutable` governs the fresh window, `must-revalidate` the stale one.
     // The rule this one replaces reported the first of these as an error.
     #[case(Some("max-age=3600, immutable, must-revalidate"), false)]
