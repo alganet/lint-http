@@ -1317,8 +1317,18 @@ impl Rule for ConditionalRequestHandling {
         // origin's — and answering the first used to end the reading before
         // the second was asked, so the server's finding existed only on
         // exchanges where the client had done nothing wrong.
+        //
+        // The client's reading asks only what could have reached it: an answer
+        // to a request that left after this one handed it no tag. The origin's
+        // asks the whole history, where a write still in flight is a reason
+        // not to say what the resource's tag was.
         let mut out = Vec::new();
-        out.extend(self.validator_was_observed(tx, &sent, history, ctx));
+        out.extend(self.validator_was_observed(
+            tx,
+            &sent,
+            &history.departed_by(tx.departed()),
+            ctx,
+        ));
         // The two `304` readings are exclusive by § 13.2.2, which evaluates
         // `If-Modified-Since` only where `If-None-Match` is absent.
         // The four origin readings are exclusive: the two `304` ones by
@@ -1534,12 +1544,15 @@ mod tests {
         ]);
 
         // Nothing stored at all.
-        let found = crate::test_helpers::run_rule(
-            &ConditionalRequestHandling,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &cfg,
-        )
+        let found = {
+            let history = crate::transaction_history::TransactionHistory::empty();
+            crate::test_helpers::run_rule(
+                &ConditionalRequestHandling,
+                &crate::test_helpers::recorded_after(tx.clone(), &history),
+                &history,
+                &cfg,
+            )
+        }
         .expect("a finding");
         assert_eq!(found.violation, "conditional_validator_missing");
 
@@ -1548,8 +1561,13 @@ mod tests {
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
             make_prev_with_headers(&[("last-modified", "Wed, 21 Oct 2015 07:28:00 GMT")]),
         ]);
-        let found = crate::test_helpers::run_rule(&ConditionalRequestHandling, &tx, &history, &cfg)
-            .expect("a finding");
+        let found = crate::test_helpers::run_rule(
+            &ConditionalRequestHandling,
+            &crate::test_helpers::recorded_after(tx, &history),
+            &history,
+            &cfg,
+        )
+        .expect("a finding");
         assert_eq!(found.violation, "conditional_validator_missing");
     }
 
@@ -1767,8 +1785,13 @@ mod tests {
             ]),
         ] {
             assert!(
-                crate::test_helpers::run_rule(&ConditionalRequestHandling, &tx, &history, &cfg)
-                    .is_none(),
+                crate::test_helpers::run_rule(
+                    &ConditionalRequestHandling,
+                    &crate::test_helpers::recorded_after(tx.clone(), &history),
+                    &history,
+                    &cfg
+                )
+                .is_none(),
                 "`*` is an existence condition and names no validator"
             );
         }
@@ -1805,16 +1828,19 @@ mod tests {
         tx1.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"a\"")]);
         let prev_empty = make_prev_with_headers(&[]);
-        let v1 = crate::test_helpers::run_rule(
-            &rule,
-            &tx1,
-            &crate::transaction_history::TransactionHistory::from_transactions(vec![
-                prev_empty.clone()
-            ]),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[
-                "conditional_request_handling",
-            ]),
-        );
+        let v1 = {
+            let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
+                prev_empty.clone(),
+            ]);
+            crate::test_helpers::run_rule(
+                &rule,
+                &crate::test_helpers::recorded_after(tx1, &history),
+                &history,
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                    "conditional_request_handling",
+                ]),
+            )
+        };
         assert!(v1.is_some());
 
         // If-Modified-Since without previous Last-Modified -> violation
@@ -1823,32 +1849,38 @@ mod tests {
             "if-modified-since",
             "Wed, 21 Oct 2015 07:28:00 GMT",
         )]);
-        let v2 = crate::test_helpers::run_rule(
-            &rule,
-            &tx2,
-            &crate::transaction_history::TransactionHistory::from_transactions(vec![
-                prev_empty.clone()
-            ]),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[
-                "conditional_request_handling",
-            ]),
-        );
+        let v2 = {
+            let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
+                prev_empty.clone(),
+            ]);
+            crate::test_helpers::run_rule(
+                &rule,
+                &crate::test_helpers::recorded_after(tx2, &history),
+                &history,
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                    "conditional_request_handling",
+                ]),
+            )
+        };
         assert!(v2.is_some());
 
         // If-Match without previous ETag -> violation
         let mut tx3 = crate::test_helpers::make_test_transaction();
         tx3.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-match", "\"a\"")]);
-        let v3 = crate::test_helpers::run_rule(
-            &rule,
-            &tx3,
-            &crate::transaction_history::TransactionHistory::from_transactions(vec![
-                prev_empty.clone()
-            ]),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[
-                "conditional_request_handling",
-            ]),
-        );
+        let v3 = {
+            let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
+                prev_empty.clone(),
+            ]);
+            crate::test_helpers::run_rule(
+                &rule,
+                &crate::test_helpers::recorded_after(tx3, &history),
+                &history,
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                    "conditional_request_handling",
+                ]),
+            )
+        };
         assert!(v3.is_some());
 
         // If-Unmodified-Since without previous Last-Modified -> violation
@@ -1857,14 +1889,18 @@ mod tests {
             "if-unmodified-since",
             "Wed, 21 Oct 2015 07:28:00 GMT",
         )]);
-        let v4 = crate::test_helpers::run_rule(
-            &rule,
-            &tx4,
-            &crate::transaction_history::TransactionHistory::from_transactions(vec![prev_empty]),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[
-                "conditional_request_handling",
-            ]),
-        );
+        let v4 = {
+            let history =
+                crate::transaction_history::TransactionHistory::from_transactions(vec![prev_empty]);
+            crate::test_helpers::run_rule(
+                &rule,
+                &crate::test_helpers::recorded_after(tx4, &history),
+                &history,
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                    "conditional_request_handling",
+                ]),
+            )
+        };
         assert!(v4.is_some());
     }
 
@@ -1878,14 +1914,18 @@ mod tests {
         let prev = make_prev_with_headers(&[("etag", "\"a\"")]);
 
         let rule = ConditionalRequestHandling;
-        let v = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::from_transactions(vec![prev]),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[
-                "conditional_request_handling",
-            ]),
-        );
+        let v = {
+            let history =
+                crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
+            crate::test_helpers::run_rule(
+                &rule,
+                &crate::test_helpers::recorded_after(tx, &history),
+                &history,
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                    "conditional_request_handling",
+                ]),
+            )
+        };
         assert!(v.is_none());
 
         // time-based conditional with Last-Modified
@@ -1895,14 +1935,18 @@ mod tests {
             "Wed, 21 Oct 2015 07:28:00 GMT",
         )]);
         let prev2 = make_prev_with_headers(&[("last-modified", "Wed, 21 Oct 2015 07:28:00 GMT")]);
-        let v2 = crate::test_helpers::run_rule(
-            &rule,
-            &tx2,
-            &crate::transaction_history::TransactionHistory::from_transactions(vec![prev2]),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[
-                "conditional_request_handling",
-            ]),
-        );
+        let v2 = {
+            let history =
+                crate::transaction_history::TransactionHistory::from_transactions(vec![prev2]);
+            crate::test_helpers::run_rule(
+                &rule,
+                &crate::test_helpers::recorded_after(tx2, &history),
+                &history,
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                    "conditional_request_handling",
+                ]),
+            )
+        };
         assert!(v2.is_none());
     }
 
@@ -1914,16 +1958,19 @@ mod tests {
         tx.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", inm)]);
         tx.request.method = "GET".to_string();
-        crate::test_helpers::run_rule_all(
-            &ConditionalRequestHandling,
-            &tx,
-            &crate::transaction_history::TransactionHistory::from_transactions(vec![
+        {
+            let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
                 make_prev_with_headers(etag),
-            ]),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[
-                "conditional_request_handling",
-            ]),
-        )
+            ]);
+            crate::test_helpers::run_rule_all(
+                &ConditionalRequestHandling,
+                &crate::test_helpers::recorded_after(tx, &history),
+                &history,
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                    "conditional_request_handling",
+                ]),
+            )
+        }
     }
 
     /// § 13.1.2 mandates the **weak** comparison, under which a `W/` on either
@@ -2022,16 +2069,19 @@ mod tests {
             ("if-none-match", inm),
             ("range", "bytes=0-1"),
         ]);
-        let found = crate::test_helpers::run_rule_all(
-            &ConditionalRequestHandling,
-            &tx,
-            &crate::transaction_history::TransactionHistory::from_transactions(vec![
+        let found = {
+            let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
                 make_prev_with_headers(&etag),
-            ]),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[
-                "conditional_request_handling",
-            ]),
-        );
+            ]);
+            crate::test_helpers::run_rule_all(
+                &ConditionalRequestHandling,
+                &crate::test_helpers::recorded_after(tx, &history),
+                &history,
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                    "conditional_request_handling",
+                ]),
+            )
+        };
         let hit = found.iter().find(|v| v.violation == "status_304_missing");
         match said {
             Some(text) => {
@@ -2059,16 +2109,19 @@ mod tests {
             ("if-modified-since", "Mon, 01 Sep 2025 00:00:00 GMT"),
             ("range", "bytes=0-1"),
         ]);
-        let found = crate::test_helpers::run_rule_all(
-            &ConditionalRequestHandling,
-            &tx,
-            &crate::transaction_history::TransactionHistory::from_transactions(vec![
+        let found = {
+            let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
                 make_prev_with_headers(&lm),
-            ]),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[
-                "conditional_request_handling",
-            ]),
-        );
+            ]);
+            crate::test_helpers::run_rule_all(
+                &ConditionalRequestHandling,
+                &crate::test_helpers::recorded_after(tx, &history),
+                &history,
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                    "conditional_request_handling",
+                ]),
+            )
+        };
         let hit = found.iter().find(|v| v.violation == "status_304_missing");
         assert_eq!(hit.is_some(), expected, "{status}: {found:?}");
         if let Some(hit) = hit {
@@ -2106,14 +2159,18 @@ mod tests {
             HeaderValue::from_bytes(b"\"a\xe9\"").expect("obs-text is a legal field value"),
         );
 
-        let found = crate::test_helpers::run_rule_all(
-            &ConditionalRequestHandling,
-            &tx,
-            &crate::transaction_history::TransactionHistory::from_transactions(vec![prev]),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[
-                "conditional_request_handling",
-            ]),
-        );
+        let found = {
+            let history =
+                crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
+            crate::test_helpers::run_rule_all(
+                &ConditionalRequestHandling,
+                &crate::test_helpers::recorded_after(tx.clone(), &history),
+                &history,
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                    "conditional_request_handling",
+                ]),
+            )
+        };
         assert_eq!(
             found
                 .iter()
@@ -2135,14 +2192,18 @@ mod tests {
 
         let rule = ConditionalRequestHandling;
         // previous satisfies validator check
-        let v = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::from_transactions(vec![prev]),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[
-                "conditional_request_handling",
-            ]),
-        );
+        let v = {
+            let history =
+                crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
+            crate::test_helpers::run_rule(
+                &rule,
+                &crate::test_helpers::recorded_after(tx, &history),
+                &history,
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                    "conditional_request_handling",
+                ]),
+            )
+        };
         assert!(v.is_some());
         let msg = v.unwrap().message;
         assert!(msg.contains("304"));
@@ -2164,14 +2225,18 @@ mod tests {
         let prev = make_prev_with_headers(&[("last-modified", "Wed, 21 Oct 2015 07:28:00 GMT")]);
 
         let rule = ConditionalRequestHandling;
-        let v = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::from_transactions(vec![prev]),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[
-                "conditional_request_handling",
-            ]),
-        );
+        let v = {
+            let history =
+                crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
+            crate::test_helpers::run_rule(
+                &rule,
+                &crate::test_helpers::recorded_after(tx, &history),
+                &history,
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                    "conditional_request_handling",
+                ]),
+            )
+        };
         let v = v.expect("a finding");
         assert_eq!(v.violation, "status_304_missing");
         // The entry names two sections and governs by neither, so the message
@@ -2204,14 +2269,18 @@ mod tests {
         ]);
 
         let rule = ConditionalRequestHandling;
-        let v = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::from_transactions(vec![prev]),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[
-                "conditional_request_handling",
-            ]),
-        );
+        let v = {
+            let history =
+                crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
+            crate::test_helpers::run_rule(
+                &rule,
+                &crate::test_helpers::recorded_after(tx, &history),
+                &history,
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                    "conditional_request_handling",
+                ]),
+            )
+        };
         assert!(
             v.is_none(),
             "IMS→304 must not fire when If-None-Match is present: {v:?}"
@@ -2230,14 +2299,18 @@ mod tests {
 
         let rule = ConditionalRequestHandling;
         // response ETag doesn't match request conditional -> allowed
-        let v = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::from_transactions(vec![prev]),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[
-                "conditional_request_handling",
-            ]),
-        );
+        let v = {
+            let history =
+                crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
+            crate::test_helpers::run_rule(
+                &rule,
+                &crate::test_helpers::recorded_after(tx, &history),
+                &history,
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                    "conditional_request_handling",
+                ]),
+            )
+        };
         assert!(v.is_none());
     }
 
@@ -2255,14 +2328,18 @@ mod tests {
         let prev = crate::test_helpers::make_test_transaction();
 
         let rule = ConditionalRequestHandling;
-        let v = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::from_transactions(vec![prev]),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[
-                "conditional_request_handling",
-            ]),
-        );
+        let v = {
+            let history =
+                crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
+            crate::test_helpers::run_rule(
+                &rule,
+                &crate::test_helpers::recorded_after(tx, &history),
+                &history,
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                    "conditional_request_handling",
+                ]),
+            )
+        };
         assert!(v
             .expect("a finding")
             .message
@@ -2286,7 +2363,7 @@ mod tests {
         ]);
         let ids: Vec<String> = crate::test_helpers::run_rule_all(
             &ConditionalRequestHandling,
-            &tx,
+            &crate::test_helpers::recorded_after(tx, &history),
             &history,
             &crate::test_helpers::make_test_config_with_enabled_rules(&[
                 "conditional_request_handling",

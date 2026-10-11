@@ -1114,10 +1114,11 @@ mod tests {
             .collect();
         head.request.uri = "http://example.com/one".into();
         gets.reverse();
+        let history = crate::transaction_history::TransactionHistory::from_transactions(gets);
         crate::test_helpers::run_rule(
             &HeadResponseHeadersMatchGet,
-            &head,
-            &crate::transaction_history::TransactionHistory::from_transactions(gets),
+            &crate::test_helpers::recorded_after(head, &history),
+            &history,
             &make_cfg_with_headers(headers),
         )
     }

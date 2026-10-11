@@ -43,6 +43,23 @@ pub fn run_rule(
     run_rule_all(rule, tx, history, cfg).into_iter().next()
 }
 
+/// `tx`, stamped a second after the newest entry of `history`, and so
+/// recorded after every one of them, as the engine's history is.
+///
+/// A fixture that builds its request first and its past after it stamps them
+/// in that order, and [`run_rule_all`] refuses a history stamped after the
+/// request it is asked about. Only the stamp moves; the request still left its
+/// duration before it, after every entry's own request had.
+pub fn recorded_after(
+    mut tx: crate::http_transaction::HttpTransaction,
+    history: &crate::transaction_history::TransactionHistory,
+) -> crate::http_transaction::HttpTransaction {
+    if let Some(newest) = history.iter().map(|past| past.timestamp).max() {
+        tx.timestamp = tx.timestamp.max(newest + chrono::Duration::seconds(1));
+    }
+    tx
+}
+
 /// Prepare `rule` under `cfg`, then dispatch one transaction and return every
 /// finding. An unpreparable config yields the empty vector.
 ///
@@ -57,6 +74,15 @@ pub fn run_rule_all(
     history: &crate::transaction_history::TransactionHistory,
     cfg: &crate::config::Config,
 ) -> Vec<crate::lint::Violation> {
+    // A history holds what was recorded before the exchange it is asked
+    // about, and a record is stamped when it is assembled, so no entry of it
+    // is stamped after `tx`. A fixture building its history after `tx` hands
+    // the rule a past whose requests left after the one it judges, which a
+    // reading of what the client could have seen rightly leaves out.
+    assert!(
+        history.iter().all(|past| past.timestamp <= tx.timestamp),
+        "a history entry is stamped after the transaction it is asked about: build the history first, or stamp it earlier"
+    );
     let Ok(resolved) = rule.prepare(cfg) else {
         return Vec::new();
     };

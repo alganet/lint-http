@@ -369,7 +369,7 @@ mod tests {
             )]);
         assert!(crate::test_helpers::run_rule(
             &rule,
-            &tx,
+            &crate::test_helpers::recorded_after(tx.clone(), &history),
             &history,
             &crate::test_helpers::make_test_config_with_enabled_rules(&[
                 "cookie_same_site_enforced"

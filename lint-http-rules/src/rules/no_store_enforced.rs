@@ -117,6 +117,10 @@ impl Rule for NoStoreEnforced {
         history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
+        // Every claim here is about the client, so it reads only what could
+        // have reached the client: an answer to a request that left after this
+        // one is neither evidence nor a reason to lift it.
+        let history = &history.departed_by(tx.departed());
         // One finding per validator the client offered. Each member of an
         // `If-None-Match` names a different stored response, so a request
         // listing three tags that could only have come from `no-store`
@@ -762,7 +766,7 @@ mod tests {
             crate::transaction_history::TransactionHistory::from_transactions(vec![prev2, prev1]);
         assert!(crate::test_helpers::run_rule(
             &rule,
-            &tx,
+            &crate::test_helpers::recorded_after(tx, &history),
             &history,
             &crate::test_helpers::make_test_config_with_enabled_rules(&["no_store_enforced"]),
         )
@@ -794,7 +798,7 @@ mod tests {
             crate::transaction_history::TransactionHistory::from_transactions(vec![prev2, prev1]);
         assert!(crate::test_helpers::run_rule(
             &rule,
-            &tx,
+            &crate::test_helpers::recorded_after(tx, &history),
             &history,
             &crate::test_helpers::make_test_config_with_enabled_rules(&["no_store_enforced"]),
         )

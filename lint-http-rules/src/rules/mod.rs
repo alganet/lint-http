@@ -4491,4 +4491,191 @@ enabled = "true"
             .to_string()
             .contains("missing configuration"));
     }
+
+    /// One exchange as a client-side history reading meets it: method, status,
+    /// request fields, response fields.
+    type Exchange = (
+        &'static str,
+        u16,
+        &'static [(&'static str, &'static str)],
+        &'static [(&'static str, &'static str)],
+    );
+
+    const fn ex(
+        method: &'static str,
+        status: u16,
+        rq: &'static [(&'static str, &'static str)],
+        rs: &'static [(&'static str, &'static str)],
+    ) -> Exchange {
+        (method, status, rq, rs)
+    }
+
+    const FRESH_V1: Exchange = (
+        "GET",
+        200,
+        &[],
+        &[
+            ("etag", "\"v1\""),
+            ("cache-control", "max-age=60"),
+            ("vary", "accept-encoding"),
+        ],
+    );
+    const DIGEST_N1: Exchange = (
+        "GET",
+        401,
+        &[],
+        &[(
+            "www-authenticate",
+            "Digest realm=\"r\", nonce=\"n1\", qop=\"auth\", algorithm=SHA-256",
+        )],
+    );
+    const DIGEST_N2: Exchange = (
+        "GET",
+        401,
+        &[],
+        &[(
+            "www-authenticate",
+            "Digest realm=\"r\", nonce=\"n2\", qop=\"auth\", algorithm=SHA-256, stale=true",
+        )],
+    );
+    const CREDENTIAL_N1: Exchange = (
+        "GET",
+        200,
+        &[("authorization", "Digest username=\"u\", realm=\"r\", nonce=\"n1\", uri=\"/r\", response=\"0000000000000000000000000000000000000000000000000000000000000000\", qop=auth, nc=00000001, cnonce=\"c1\", algorithm=SHA-256")],
+        &[],
+    );
+    const CREDENTIAL_N2: Exchange = (
+        "GET",
+        200,
+        &[("authorization", "Digest username=\"u\", realm=\"r\", nonce=\"n2\", uri=\"/r\", response=\"0000000000000000000000000000000000000000000000000000000000000000\", qop=auth, nc=00000001, cnonce=\"c1\", algorithm=SHA-256")],
+        &[],
+    );
+
+    /// **An answer to a request that left after this one handed it nothing.**
+    /// A client-side claim is about what the client could have read before
+    /// its request left, and such an answer reached it in no part: neither as
+    /// the evidence a finding rests on nor as the reason it is lifted. Each
+    /// row is an earlier exchange, then `x`, then the request judged; `x`'s
+    /// request leaves a second before the judged one is stamped, and the
+    /// judged one either left two seconds before its stamp (before `x`'s
+    /// request did) or at it (after `x` was complete). The last row runs the
+    /// other way: a nonce-count first sent by a request that left later was
+    /// not replayed by this one.
+    #[rstest]
+    #[case::put_lifts_the_fresh_entry(
+        &["max_age_directive_valid"],
+        FRESH_V1,
+        ex("PUT", 204, &[("content-type", "text/plain")], &[]),
+        ex("GET", 304, &[("if-none-match", "\"v1\"")], &[("etag", "\"v1\""), ("cache-control", "max-age=60"), ("vary", "accept-encoding")]),
+        &["conditional_redundant"],
+        true
+    )]
+    #[case::put_hands_the_tag(
+        &["max_age_directive_valid", "cache_validation_chain", "conditional_request_handling"],
+        FRESH_V1,
+        ex("PUT", 204, &[("content-type", "text/plain")], &[("etag", "\"v2\"")]),
+        ex("GET", 304, &[("if-none-match", "\"v2\"")], &[("etag", "\"v2\"")]),
+        &["conditional_redundant", "conditional_validator_conflicting", "conditional_validator_missing"],
+        true
+    )]
+    #[case::a_bare_200_replaces_the_validator(
+        &["cached_validators_reused"],
+        ex("GET", 200, &[], &[("etag", "\"v1\""), ("cache-control", "no-cache")]),
+        ex("GET", 200, &[("if-none-match", "\"v1\"")], &[("cache-control", "no-cache")]),
+        ex("GET", 200, &[], &[("cache-control", "no-cache")]),
+        &["conditional_missing"],
+        true
+    )]
+    #[case::a_storable_answer_hands_the_tag(
+        &["no_store_enforced"],
+        ex("GET", 200, &[], &[("etag", "\"v1\""), ("cache-control", "no-store")]),
+        ex("GET", 200, &[], &[("etag", "\"v1\""), ("cache-control", "no-cache")]),
+        ex("GET", 304, &[("if-none-match", "\"v1\"")], &[("etag", "\"v1\""), ("cache-control", "no-cache")]),
+        &["cache_control_no_store_ignored"],
+        true
+    )]
+    #[case::ranges_advertised_later(
+        &["accept_ranges_on_partial_content"],
+        ex("GET", 200, &[], &[("accept-ranges", "none")]),
+        ex("GET", 200, &[], &[("accept-ranges", "bytes")]),
+        ex("GET", 206, &[("range", "bytes=0-0")], &[("content-range", "bytes 0-0/2"), ("accept-ranges", "bytes")]),
+        &["accept_ranges_ignored"],
+        true
+    )]
+    #[case::a_write_hands_the_tag(
+        &["conditional_request_handling"],
+        ex("GET", 200, &[], &[("etag", "\"v1\"")]),
+        ex("PUT", 204, &[("content-type", "text/plain")], &[("etag", "\"v2\"")]),
+        ex("PUT", 204, &[("content-type", "text/plain"), ("if-match", "\"v2\"")], &[("etag", "\"v3\"")]),
+        &["conditional_validator_missing"],
+        true
+    )]
+    #[case::a_new_challenge(
+        &["digest_auth_nonce_handling"],
+        DIGEST_N1,
+        DIGEST_N2,
+        CREDENTIAL_N2,
+        &["digest_credentials_challenge_missing"],
+        true
+    )]
+    #[case::a_count_first_sent_later(
+        &["digest_auth_nonce_handling"],
+        DIGEST_N1,
+        CREDENTIAL_N1,
+        CREDENTIAL_N1,
+        &["digest_credentials_nc_invalid"],
+        false
+    )]
+    fn an_answer_to_a_request_that_left_later_hands_the_client_nothing(
+        #[case] rules: &[&str],
+        #[case] earlier: Exchange,
+        #[case] x: Exchange,
+        #[case] judged: Exchange,
+        #[case] ids: &[&str],
+        #[case] owed_when_it_left_first: bool,
+    ) {
+        let at = chrono::Utc::now();
+        let exchange = |(method, status, rq, rs): Exchange, stamp, took_ms| {
+            let mut tx = crate::test_helpers::make_test_transaction_with_response(status, rs);
+            tx.request.method = method.into();
+            tx.request.uri = "http://example.com/r".into();
+            tx.request.headers = crate::test_helpers::make_headers_from_pairs(rq);
+            tx.timestamp = stamp;
+            tx.timing.duration_ms = took_ms;
+            tx
+        };
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
+            exchange(x, at - chrono::Duration::seconds(1), 0),
+            exchange(earlier, at - chrono::Duration::seconds(3), 0),
+        ]);
+        for (took_ms, owed) in [
+            (2000, owed_when_it_left_first),
+            (0, !owed_when_it_left_first),
+        ] {
+            let tx = exchange(judged, at, took_ms);
+            let drawn: std::collections::BTreeSet<String> = rules
+                .iter()
+                .flat_map(|id| {
+                    let rule = *RULES
+                        .iter()
+                        .find(|r| r.id() == *id)
+                        .expect("a registered rule");
+                    crate::test_helpers::run_rule_all(
+                        rule,
+                        &tx,
+                        &history,
+                        &crate::test_helpers::make_test_config_with_enabled_rules(&[id]),
+                    )
+                })
+                .map(|v| v.violation)
+                .collect();
+            for id in ids {
+                assert_eq!(
+                    drawn.contains(*id),
+                    owed,
+                    "{id}, the judged request taking {took_ms} ms: {drawn:?}"
+                );
+            }
+        }
+    }
 }

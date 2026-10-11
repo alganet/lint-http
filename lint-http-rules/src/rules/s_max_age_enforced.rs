@@ -740,18 +740,22 @@ mod tests {
         let rule = SMaxAgeEnforced;
         let base = Utc::now();
 
-        let prev = make_prev_with_headers(
+        let mut prev = make_prev_with_headers(
             &[
                 ("cache-control", "max-age=10, s-maxage=5"),
                 ("etag", "\"e\""),
             ],
             base,
         );
+        prev.timing.duration_ms = 20_000;
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
         tx.client = crate::test_helpers::make_test_client();
         tx.request.uri = "/resource".to_string();
-        // timestamp earlier than prev — elapsed negative
-        tx.timestamp = base - chrono::Duration::seconds(10);
+        // The request left while that answer was still arriving: recorded
+        // after it, it departed ten seconds before its stamp, so the time
+        // since is negative.
+        tx.timestamp = base + chrono::Duration::seconds(1);
+        tx.timing.duration_ms = 11_000;
         tx.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"e\"")]);
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
