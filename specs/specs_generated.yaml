@@ -4516,7 +4516,7 @@ sources:
     snippet: 'Let cookie-list be the set of cookies from the cookie store that meets all of the following requirements:'
     cited_by:
     - file: lint-http-rules/src/rules/cookie_domain_matching.rs
-      line: 173
+      line: 176
     - file: lint-http-rules/src/rules/cookie_lifecycle.rs
       line: 345
   - label: cookie_domain_valid
@@ -11684,7 +11684,7 @@ sources:
     snippet: When it has the form of a relative reference ([URI], Section 4.2), the final value is computed by resolving it against the target URI ([URI], Section 5).
     cited_by:
     - file: lint-http-rules/src/helpers/reference.rs
-      line: 315
+      line: 322
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 282
   - label: lint-http-rules/src/helpers/reference.rs (2)
@@ -11692,7 +11692,7 @@ sources:
     snippet: If a Location header field (Section 10.2.2) is provided, the user agent MAY automatically redirect its request to the URI referenced by the Location field value, even if the specific status code is not understood.
     cited_by:
     - file: lint-http-rules/src/helpers/reference.rs
-      line: 314
+      line: 321
     - file: lint-http-rules/src/rules/location_on_redirect_present.rs
       line: 237
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs

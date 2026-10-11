@@ -292,8 +292,8 @@ fn resolve_reference_transform(base_path_and_query: &str, reference: &str) -> Op
     Some(format!("{}{}", remove_dot_segments(&merged), ref_query))
 }
 
-/// Whether `uri` is the reference a `Location` on a 3xx this client received
-/// before `left` handed it: resolved against the request that 3xx answered,
+/// Whether `uri` is the reference a `Location` on a 3xx may have handed this
+/// client before `left`: resolved against the request that 3xx answered,
 /// the same authority and the same path and query. `headers` are where an
 /// origin-form `uri`'s authority comes from (the request's own `Host`); a
 /// caller asking about a field value passes none.
@@ -311,6 +311,13 @@ fn resolve_reference_transform(base_path_and_query: &str, reference: &str) -> Op
 /// authority in RFC 9110 § 4.2.3's normal form, since a user agent following
 /// `https://h:443/` sends it as `https://h/`. A URI that differs in anything
 /// else is the client's own.
+///
+/// **A 3xx whose body was still streaming when the request left may have
+/// handed it.** A user agent follows a `Location` when the header section
+/// arrives and does not wait for the body, and the record bounds that instant
+/// by the 3xx's departure and its stamp; cut at the answers complete by
+/// `left`, a target followed off a 3xx's header section was read as the
+/// client's own octets.
 // cite(RFC 9110 § 15.4): "If a Location header field (Section 10.2.2) is provided, the user agent MAY automatically redirect its request to the URI referenced by the Location field value, even if the specific status code is not understood."
 // cite(RFC 9110 § 10.2.2): "When it has the form of a relative reference ([URI], Section 4.2), the final value is computed by resolving it against the target URI ([URI], Section 5)."
 pub fn handed_by_a_redirect(
@@ -331,7 +338,7 @@ pub fn handed_by_a_redirect(
     let target = normalize_path_and_query(&path_and_query);
     let scheme = scheme_prefix(uri);
     history
-        .complete_by(left)
+        .departed_by(left)
         .responses()
         .filter(|(_, resp)| (300..400).contains(&resp.status))
         .any(|(past, resp)| {

@@ -115,6 +115,28 @@ impl TransactionHistory {
         }
     }
 
+    /// The entries whose request had left by `at`, newest first: every answer
+    /// whose header section may have reached the sender by then.
+    ///
+    /// A record bounds when its answer's header section arrived and does not
+    /// state it: after its request [departed](HttpTransaction::departed), and
+    /// by its stamp, the end of the body. [`Self::complete_by`] holds what had
+    /// certainly arrived, and this what may have. A user agent acts on a
+    /// header section as it arrives -- it stores a `Set-Cookie`, it follows a
+    /// `Location` -- so a claim that a request did something nobody handed it
+    /// asks this one: an answer still streaming its body when the request
+    /// left may already have handed it.
+    pub fn departed_by(&self, at: chrono::DateTime<chrono::Utc>) -> Self {
+        Self {
+            entries: self
+                .entries
+                .iter()
+                .filter(|tx| tx.departed() <= at)
+                .cloned()
+                .collect(),
+        }
+    }
+
     /// Number of entries in the history.
     pub fn len(&self) -> usize {
         self.entries.len()
@@ -182,5 +204,31 @@ mod tests {
         ]);
         let kept: Vec<_> = h.complete_by(at).iter().map(|tx| tx.id).collect();
         assert_eq!(kept, vec![exactly.id, before.id, earliest.id]);
+    }
+
+    /// An exchange whose request left after the instant asked about is left
+    /// out, one leaving at it is kept, one that left before it is kept though
+    /// its answer completed after every other, and the order is unchanged.
+    #[test]
+    fn departed_by_keeps_what_had_left() {
+        let at = chrono::Utc::now();
+        let left = |offset_ms: i64, duration_ms: u64| {
+            let mut tx = crate::test_helpers::make_test_transaction();
+            tx.timing.duration_ms = duration_ms;
+            tx.timestamp = at
+                + chrono::Duration::milliseconds(offset_ms)
+                + chrono::Duration::milliseconds(duration_ms as i64);
+            tx
+        };
+        let (after, exactly, streaming, earliest) =
+            (left(1, 0), left(0, 0), left(-1, 9), left(-2, 0));
+        let h = TransactionHistory::from_transactions(vec![
+            streaming.clone(),
+            after,
+            exactly.clone(),
+            earliest.clone(),
+        ]);
+        let kept: Vec<_> = h.departed_by(at).iter().map(|tx| tx.id).collect();
+        assert_eq!(kept, vec![streaming.id, exactly.id, earliest.id]);
     }
 }

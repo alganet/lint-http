@@ -128,6 +128,9 @@ impl Rule for CookieDomainMatching {
 
             // The store as it stood when this request left, expired cookies
             // removed, so only cookies the user agent could have sent are read.
+            // Whether this host set the pair asks every answer whose request
+            // had left: one still streaming its body may have handed it.
+            let handed = &history.departed_by(tx.departed());
             let history = &history.complete_by(tx.departed());
             let live_cookies = crate::helpers::cookie::build_cookie_store(history, tx.departed());
 
@@ -171,7 +174,7 @@ impl Rule for CookieDomainMatching {
                 // the same store; read as the other host's cookie it was a second
                 // sentence about the pair, and not a true one.
                 // cite(RFC 6265 § 5.4): "Let cookie-list be the set of cookies from the cookie store that meets all of the following requirements:"
-                if domain_mismatch && !set_by_this_host(history, &name, &value, &req_host) {
+                if domain_mismatch && !set_by_this_host(handed, &name, &value, &req_host) {
                     out.push(ctx.report_with(
                         &COOKIE_SCOPE_IGNORED,
                         format!(
@@ -211,7 +214,9 @@ impl Rule for CookieDomainMatching {
 
 /// Whether a response put this exact pair in the store for `host` -- a
 /// `Set-Cookie` with this name and value whose domain the host matches,
-/// whatever became of it since.
+/// whatever became of it since. Asked of every answer whose request had left
+/// when the pair was sent, since a user agent stores a cookie as the header
+/// section arrives, which the record bounds by the departure and the stamp.
 fn set_by_this_host(
     history: &crate::transaction_history::TransactionHistory,
     name: &str,
@@ -662,6 +667,39 @@ mod tests {
             &CookieDomainMatching,
             &tx,
             &crate::transaction_history::TransactionHistory::from_transactions(history),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_domain_matching"]),
+        );
+        assert_eq!(!found.is_empty(), reported, "{found:?}");
+    }
+
+    /// **An answer still streaming may have handed the pair.** A user agent
+    /// stores a cookie when the header section arrives, which the record
+    /// bounds by the answer's departure and its stamp; a request leaving
+    /// between the two may carry the pair this host's answer handed, and
+    /// another host holding the same pair does not make it that host's. The
+    /// control leaves before this host's answer's own request did.
+    #[rstest::rstest]
+    #[case::handed_mid_stream(3, false)]
+    #[case::left_before_it(0, true)]
+    fn a_pair_an_answer_still_streaming_handed_is_this_hosts(
+        #[case] here_took_s: u64,
+        #[case] reported: bool,
+    ) {
+        let ts = Utc::now();
+        let there = make_resp_tx("https://a.example/", Some("b=en; Path=/"), Some(ts));
+        let mut here = make_resp_tx(
+            "https://b.example/",
+            Some("b=en; Path=/"),
+            Some(ts + chrono::Duration::seconds(2)),
+        );
+        here.timing.duration_ms = here_took_s * 1000;
+        let mut tx = make_tx_with_req("https://b.example/", Some("b=en"));
+        tx.timestamp = ts + chrono::Duration::seconds(3);
+        tx.timing.duration_ms = 2000;
+        let found = crate::test_helpers::run_rule_all(
+            &CookieDomainMatching,
+            &tx,
+            &crate::transaction_history::TransactionHistory::from_transactions(vec![here, there]),
             &crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_domain_matching"]),
         );
         assert_eq!(!found.is_empty(), reported, "{found:?}");

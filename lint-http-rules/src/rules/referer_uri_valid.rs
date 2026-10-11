@@ -594,7 +594,9 @@ mod tests {
     /// octets.** A `302` handed `Location`, the document was fetched from it,
     /// and a later request names it; the `%%` and the `{` were reported on the
     /// `Location`. The same value with no redirect behind it, or one sent
-    /// before the `302` arrived, is the client's.
+    /// before the `302`'s own request left, is the client's; one sent while the
+    /// `302`'s body was still streaming may name what its header section
+    /// handed.
     #[rstest]
     #[case::handed_percent(
         Some("https://b.example/p?t=%%T"),
@@ -611,10 +613,16 @@ mod tests {
     #[case::relative_location(Some("/p?t=%%T"), "https://a.example/p?t=%%T", 0, false)]
     #[case::no_redirect(None, "https://b.example/p?t=%%T", 0, true)]
     #[case::another_document(Some("https://b.example/q"), "https://b.example/p?t=%%T", 0, true)]
-    #[case::left_before_it(
+    #[case::named_mid_stream(
         Some("https://b.example/p?t=%%T"),
         "https://b.example/p?t=%%T",
         5,
+        false
+    )]
+    #[case::left_before_it(
+        Some("https://b.example/p?t=%%T"),
+        "https://b.example/p?t=%%T",
+        7,
         true
     )]
     fn a_referer_naming_a_handed_document_is_the_servers(
@@ -632,6 +640,7 @@ mod tests {
                 );
                 redirect.request.uri = "https://a.example/start".into();
                 redirect.timestamp = ts - chrono::Duration::seconds(2);
+                redirect.timing.duration_ms = 4000;
                 crate::transaction_history::TransactionHistory::from_transactions(vec![redirect])
             }
             None => crate::transaction_history::TransactionHistory::empty(),
