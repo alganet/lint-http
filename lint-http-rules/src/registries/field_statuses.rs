@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-//! The IANA "HTTP Field Name" registry, as last updated on 2026-08-28.
+//! The IANA "HTTP Field Name" registry, as last updated on 2026-10-09.
 //!
 //! Every field name whose Status column says the field is retired, one list per status, folded to lowercase and sorted.
 //!
