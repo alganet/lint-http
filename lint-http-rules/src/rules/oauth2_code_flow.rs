@@ -418,7 +418,7 @@ mod tests {
             )]);
         let v = crate::test_helpers::run_rule(
             &rule,
-            &tx,
+            &crate::test_helpers::recorded_after(tx, &history),
             &history,
             &crate::test_helpers::make_test_config_with_enabled_rules(&["oauth2_code_flow"]),
         )
@@ -437,7 +437,7 @@ mod tests {
             )]);
         let v = crate::test_helpers::run_rule(
             &rule,
-            &tx,
+            &crate::test_helpers::recorded_after(tx, &history),
             &history,
             &crate::test_helpers::make_test_config_with_enabled_rules(&["oauth2_code_flow"]),
         )

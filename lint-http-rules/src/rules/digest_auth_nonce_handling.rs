@@ -177,6 +177,10 @@ impl Rule for DigestAuthNonceHandling {
         history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
+        // Every claim here is about the client, so it reads only what could
+        // have reached the client: an answer to a request that left after this
+        // one is neither evidence nor a reason to lift it.
+        let history = &history.departed_by(tx.departed());
         // One finding per credential line, never one per request. Each line
         // is joined to *its own* exchange's challenge: RFC 7616 § 3.8 puts the
         // scheme in the proxy pair as well, and § 11 makes the two exchanges
@@ -1057,25 +1061,31 @@ mod tests {
         let challenge = tx_resp_with_challenge(&make_challenge(&nonce, None, None));
         let quoted = make_auth(&nonce, Some("\"00000001\""), None);
 
-        let first = crate::test_helpers::run_rule(
-            &DigestAuthNonceHandling,
-            &tx_req_with_auth(&quoted),
-            &crate::transaction_history::TransactionHistory::from_transactions(vec![
-                challenge.clone()
-            ]),
-            &cfg,
-        );
+        let first = {
+            let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
+                challenge.clone(),
+            ]);
+            crate::test_helpers::run_rule(
+                &DigestAuthNonceHandling,
+                &crate::test_helpers::recorded_after(tx_req_with_auth(&quoted), &history),
+                &history,
+                &cfg,
+            )
+        };
         assert!(first.is_none(), "a quoted count is a count: {first:?}");
 
-        let again = crate::test_helpers::run_rule(
-            &DigestAuthNonceHandling,
-            &tx_req_with_auth(&quoted),
-            &crate::transaction_history::TransactionHistory::from_transactions(vec![
+        let again = {
+            let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
                 tx_req_with_auth(&quoted),
                 challenge,
-            ]),
-            &cfg,
-        )
+            ]);
+            crate::test_helpers::run_rule(
+                &DigestAuthNonceHandling,
+                &crate::test_helpers::recorded_after(tx_req_with_auth(&quoted), &history),
+                &history,
+                &cfg,
+            )
+        }
         .expect("the same count twice is a replay, quoted or not");
         assert_eq!(again.violation, "digest_credentials_nc_invalid");
     }

@@ -281,7 +281,7 @@ mod tests {
         entries.insert(0, write);
         let history = crate::transaction_history::TransactionHistory::from_transactions(entries);
         assert_eq!(
-            judge(&tx, &history).len(),
+            judge(&crate::test_helpers::recorded_after(tx, &history), &history).len(),
             findings,
             "{method} answered {status} between the two"
         );
@@ -314,7 +314,7 @@ mod tests {
         entries.insert(0, theirs);
         let history = crate::transaction_history::TransactionHistory::from_transactions(entries);
         assert_eq!(
-            judge(&tx, &history).len(),
+            judge(&crate::test_helpers::recorded_after(tx, &history), &history).len(),
             findings,
             "another client's {method} answered {status} between the two"
         );

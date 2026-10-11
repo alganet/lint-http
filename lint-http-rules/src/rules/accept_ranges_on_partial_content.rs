@@ -155,6 +155,10 @@ impl Rule for AcceptRangesOnPartialContent {
         history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
+        // Every claim here is about the client, so it reads only what could
+        // have reached the client: an answer to a request that left after this
+        // one is neither evidence nor a reason to lift it.
+        let history = &history.departed_by(tx.departed());
         // Single-finding body behind an Option: `?` ends it early, and the
         // one finding (or none) becomes the vector.
         let finding = || -> Option<Violation> {
@@ -317,6 +321,7 @@ mod tests {
 
         let mut prev = crate::test_helpers::make_test_transaction();
         prev.request.uri = tx.request.uri.clone();
+        prev.timestamp = tx.timestamp - chrono::Duration::seconds(1);
 
         let history = match previously {
             Previously::Nothing => crate::transaction_history::TransactionHistory::empty(),

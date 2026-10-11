@@ -288,12 +288,15 @@ mod tests {
             .append("cookie", HeaderValue::from_bytes(b"a=1\xa0; b=2")?);
         let config =
             crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_pair_valid"]);
-        let own = crate::test_helpers::run_rule_all(
-            &CookiePairValid,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &config,
-        );
+        let own = {
+            let history = crate::transaction_history::TransactionHistory::empty();
+            crate::test_helpers::run_rule_all(
+                &CookiePairValid,
+                &crate::test_helpers::recorded_after(tx.clone(), &history),
+                &history,
+                &config,
+            )
+        };
         assert_eq!(
             own.iter().map(|v| v.violation.as_str()).collect::<Vec<_>>(),
             ["cookie_value_character_forbidden"]
@@ -306,12 +309,16 @@ mod tests {
             .unwrap()
             .headers
             .append("set-cookie", HeaderValue::from_bytes(b"a=1\xa0; Path=/")?);
-        let echoed = crate::test_helpers::run_rule_all(
-            &CookiePairValid,
-            &tx,
-            &crate::transaction_history::TransactionHistory::from_transactions(vec![handing]),
-            &config,
-        );
+        let echoed = {
+            let history =
+                crate::transaction_history::TransactionHistory::from_transactions(vec![handing]);
+            crate::test_helpers::run_rule_all(
+                &CookiePairValid,
+                &crate::test_helpers::recorded_after(tx.clone(), &history),
+                &history,
+                &config,
+            )
+        };
         assert!(echoed.is_empty(), "{echoed:?}");
         Ok(())
     }

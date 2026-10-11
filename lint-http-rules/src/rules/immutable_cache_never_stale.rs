@@ -754,13 +754,17 @@ mod tests {
             .unwrap()
             .headers
             .append("age", HeaderValue::from_static("5"));
-        // make request timestamp earlier than prev to trigger negative elapsed
+        // The request left while that answer was still arriving: recorded
+        // after it, it departed ten seconds before its stamp, so the time
+        // since is negative, and clamped.
+        prev.timing.duration_ms = 20_000;
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
         tx.client = crate::test_helpers::make_test_client();
         tx.request.uri = "/resource".to_string();
         tx.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("if-none-match", "\"v\"")]);
-        tx.timestamp = base - chrono::Duration::seconds(10);
+        tx.timestamp = base + chrono::Duration::seconds(1);
+        tx.timing.duration_ms = 11_000;
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         // age_val=5, elapsed clamped to 0 -> current_age=5 < freshness(50) => violation
         let v = crate::test_helpers::run_rule(

@@ -130,6 +130,10 @@ impl Rule for MaxAgeDirectiveValid {
         history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
+        // Every claim here is about the client, so it reads only what could
+        // have reached the client: an answer to a request that left after this
+        // one is neither evidence nor a reason to lift it.
+        let history = &history.departed_by(tx.departed());
         // Single-finding body behind an Option: `?` ends it early, and the
         // one finding (or none) becomes the vector.
         let finding = || -> Option<Violation> {
@@ -957,13 +961,17 @@ mod tests {
         let rule = MaxAgeDirectiveValid;
         let base = Utc::now();
 
-        // transaction timestamp earlier than prev
-        let prev =
+        // The request left while that answer was still arriving: recorded
+        // after it, it departed ten seconds before its stamp, so the time
+        // since is negative.
+        let mut prev =
             make_prev_with_headers(&[("cache-control", "max-age=5"), ("etag", "\"a\"")], base);
+        prev.timing.duration_ms = 20_000;
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.client = crate::test_helpers::make_test_client();
         tx.request.uri = "/resource".to_string();
-        tx.timestamp = base - chrono::Duration::seconds(10);
+        tx.timestamp = base + chrono::Duration::seconds(1);
+        tx.timing.duration_ms = 11_000;
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
         // age computed from elapsed clamped to 0 yields fresh state; no violation expected
         let v = crate::test_helpers::run_rule(
