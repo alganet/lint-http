@@ -20,6 +20,7 @@ use crate::proxy::exchange::{
     upstream_request_builder, ErrorFacts, RequestFacts, ResponseFacts,
 };
 use crate::proxy::hop_by_hop::format_http_version;
+use crate::proxy::tee_body::CapturedBody;
 use crate::proxy::{boxed_full, BoxError, ResponseBody, Shared};
 
 use super::accepted_extensions;
@@ -73,7 +74,7 @@ pub(in crate::proxy) async fn handle_websocket_upgrade(
                 ErrorFacts {
                     status: 503,
                     duration_ms: started.elapsed().as_millis() as u64,
-                    req_body: Some(body_bytes.clone()),
+                    req_body: Some(CapturedBody::whole(body_bytes.clone())),
                     ..Default::default()
                 },
             )
@@ -111,7 +112,7 @@ pub(in crate::proxy) async fn handle_websocket_upgrade(
                 ErrorFacts {
                     status: 500,
                     duration_ms: started.elapsed().as_millis() as u64,
-                    req_body: Some(body_bytes.clone()),
+                    req_body: Some(CapturedBody::whole(body_bytes.clone())),
                     ..Default::default()
                 },
             )
@@ -291,7 +292,7 @@ async fn record_handshake_failure(
         ErrorFacts {
             status: 502,
             duration_ms: started.elapsed().as_millis() as u64,
-            req_body: Some(body_bytes.clone()),
+            req_body: Some(CapturedBody::whole(body_bytes.clone())),
             ..Default::default()
         },
     )

@@ -150,8 +150,7 @@ pub(super) async fn exchange(
             Err(e) => {
                 error!("failed to build upstream request: {}", e);
                 let duration = started.elapsed().as_millis() as u64;
-                record_exchange_error(shared, &facts, 500, duration, body_done.await.ok().as_ref())
-                    .await;
+                record_exchange_error(shared, &facts, 500, duration, body_done.await.ok()).await;
                 return error_response(500, format!("request build error: {}", e));
             }
         };
@@ -161,8 +160,7 @@ pub(super) async fn exchange(
         Ok(r) => r,
         Err(e) => {
             let duration = started.elapsed().as_millis() as u64;
-            record_exchange_error(shared, &facts, 502, duration, body_done.await.ok().as_ref())
-                .await;
+            record_exchange_error(shared, &facts, 502, duration, body_done.await.ok()).await;
             return error_response(502, format!("upstream error: {}", e));
         }
     };
@@ -600,14 +598,14 @@ pub(super) fn into_response(proxied: ProxiedResponse) -> hyper::Response<Respons
 }
 
 /// Record an error transaction from inside [`exchange`] (build / upstream
-/// failure), using whatever request-body prefix the tee captured before the
+/// failure), with whatever the tee had read of the request body when the
 /// request was dropped.
 async fn record_exchange_error(
     shared: &Arc<Shared>,
     facts: &RequestFacts,
     status: u16,
     duration_ms: u64,
-    req_captured: Option<&CapturedBody>,
+    req_captured: Option<CapturedBody>,
 ) {
     record_error_transaction(
         shared,
@@ -615,8 +613,7 @@ async fn record_exchange_error(
         ErrorFacts {
             status,
             duration_ms,
-            req_body: req_captured.map(|c| c.prefix.clone()),
-            request_body_over_limit: req_captured.is_some_and(|c| c.truncated),
+            req_body: req_captured,
             ..Default::default()
         },
     )
@@ -632,11 +629,19 @@ async fn record_exchange_error(
 /// that used to sit here was `Option<HeaderMap>` and no caller ever set it —
 /// which made the empty map it defaulted to look like an origin's field section
 /// to every rule that read one.
+///
+/// The request body is the tee's whole account of it and not only the octets
+/// it kept. A failed upstream is the one exchange most likely to stop reading
+/// a body early -- one whose connection was never made never reads it at all --
+/// and the octets kept are neither the count, once the body outgrew the capture
+/// bound, nor any sign of whether the reading finished. A record built from the
+/// prefix alone said a client that declared five octets and sent five had sent
+/// none, and every reader comparing the two reported the client's framing.
 #[derive(Default)]
 pub(super) struct ErrorFacts {
     pub status: u16,
     pub duration_ms: u64,
-    pub req_body: Option<Bytes>,
+    pub req_body: Option<CapturedBody>,
     pub request_body_over_limit: bool,
     pub response_body_over_limit: bool,
 }
@@ -674,11 +679,14 @@ pub(super) async fn record_error_transaction(
         err.duration_ms,
     );
     tx.upstream_never_answered = true;
-    if let Some(b) = err.req_body {
-        tx.request.body_length = Some(b.len() as u64);
-        tx.request_body = Some(b);
-    }
     tx.request_body_over_limit = err.request_body_over_limit;
+    if let Some(c) = err.req_body {
+        tx.request.body_length = Some(c.total);
+        tx.request.body_interrupted = !c.complete;
+        tx.request.trailers = c.trailers;
+        tx.request_body = Some(c.prefix);
+        tx.request_body_over_limit |= c.truncated;
+    }
     tx.response_body_over_limit = err.response_body_over_limit;
     // Lint, record to state, and capture — error exchanges are real traffic.
     shared.pipeline().commit(tx).await;

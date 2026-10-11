@@ -48,6 +48,20 @@ pub(super) struct CapturedBody {
     pub trailers: Option<HeaderMap>,
 }
 
+impl CapturedBody {
+    /// A body read to its end before anything was done with it, as a buffered
+    /// path holds one: every octet counted and every octet retained.
+    pub(super) fn whole(prefix: Bytes) -> Self {
+        Self {
+            total: prefix.len() as u64,
+            prefix,
+            truncated: false,
+            complete: true,
+            trailers: None,
+        }
+    }
+}
+
 /// Forwards `inner`'s frames unchanged while copying a bounded prefix and
 /// summing total length. When the stream ends, errors, or the body is dropped,
 /// the captured prefix/total/trailers are sent over the oneshot so a commit
