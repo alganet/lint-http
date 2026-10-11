@@ -81,7 +81,8 @@ impl RequestScope {
 
 /// Whether a cookie the client sent was ever set, and how closely.
 enum PreviouslySet {
-    /// Never seen set for this request's host — it may predate the capture.
+    /// Never seen set for this request's host — it may predate the capture,
+    /// or a script may have written it.
     Never,
     /// Seen set for the host, but never for a path this request matches.
     ForAnotherPath,
@@ -89,8 +90,19 @@ enum PreviouslySet {
     AndApplicable,
 }
 
-/// Search the history for a `Set-Cookie` that would have put `name` in the
-/// store for this request.
+/// Search the history for a `Set-Cookie` that would have put the cookie sent
+/// as `name` and `value` in the store for this request.
+///
+/// **The value is part of the question.** A deletion, or a lifetime running
+/// out, removes the cookie of its own name, domain and path (§ 5.3 step 11
+/// matches all three), and a `Cookie` field states none but the name. The
+/// value is what ties the cookie sent to one an answer set: a value no answer
+/// wrote is a cookie whose domain and path no record shows -- a script wrote
+/// it, or the client held it from before the capture -- so nothing says the
+/// deletion covered it, or that its path is the one another cookie of the
+/// name was set for. Asked of the name alone, a page's script writing a new
+/// value of a cookie the server had just deleted was reported on every
+/// request after as one the user agent failed to evict.
 ///
 /// The history is walked in whatever order it comes in: `AndApplicable` ends
 /// the walk wherever it is found, and `ForAnotherPath` is true of the whole
@@ -98,6 +110,7 @@ enum PreviouslySet {
 fn previously_set(
     history: &crate::transaction_history::TransactionHistory,
     name: &str,
+    value: &str,
     request: &RequestScope,
 ) -> PreviouslySet {
     let mut for_another_path = false;
@@ -114,7 +127,8 @@ fn previously_set(
             ) else {
                 continue;
             };
-            if cookie.name != name || !cookie.domain_matches(&request.host) {
+            if cookie.name != name || cookie.value != value || !cookie.domain_matches(&request.host)
+            {
                 continue;
             }
             if cookie.path_matches(&request.path) {
@@ -190,7 +204,7 @@ impl RuleMeta for CookieLifecycle {
     }
 
     fn description(&self) -> &'static str {
-        "Cookies sent by servers via the `Set-Cookie` header establish state that a client is expected to retain and present on subsequent requests. This rule reconstructs a simplistic cookie store from every response the client received and verifies that outgoing requests are consistent with that store.  It flags three broad classes of client misbehaviour:\n\n* Sending cookies after they have clearly expired or been removed.\n* Continuing to send an old value after a newer cookie with the same name/domain/path has been observed. Two cookies of one name at two paths, or at a host and its parent domain, are both sent (RFC 6265 §5.4), so a value either of them holds is not an old one.\n* Transmitting a cookie marked `Secure` over an insecure (HTTP) transport.  The rule only flags this if the actual name/value pair sent corresponds to a known secure cookie, which avoids false positives when a non‑secure cookie with the same name is used.  A request to the user agent's own machine — `localhost`, a name under it, or a loopback address — is not one: RFC 6265 §5.4 leaves a secure protocol \"as defined by the user agent\", and RFC 6265bis §5.8.3 says user agents count a connection secure \"if the host is trusted\", naming \"localhost\".\n\nThe store is the client's, not one origin's: a cookie is scoped by host and path and crosses schemes and ports (RFC 6265 §8.5), so a `Secure` cookie set over https and sent over http is seen whole, and the store's own domain, path and channel tests decide which cookies a request may carry. The check relies solely on the captured traffic for a given client; if a cookie appears in a request but the linter has never seen it set in the past, the rule assumes it pre‑dates the capture and does not complain.\n\n**The store is the one the request left with.** A browser has many requests in flight at once, and a response rotating or deleting a cookie reaches the store after the cookie-strings of requests already on the wire were computed (RFC 6265 §5.4 computes one \"from a cookie store and a request-uri\" as the request is made). An exchange is recorded once its response is in, and its duration runs from the request's departure, so the store a request is judged against holds only the answers that had arrived when it left, and a cookie's expiry is judged at that instant too: the old value in a request sent before the new one arrived is not a stale one.\n\n**An answer to a request sent without credentials is not in the store.** Fetch stores a response's `Set-Cookie` only when its request included credentials, so a `fetch` omitting them, or a script loaded `crossorigin=\"anonymous\"`, re-sets nothing the user agent holds. The capture keeps one trace of that: a request with no `Cookie` field although the store held a `SameSite=None` cookie it would have carried from any site. Such a request's answer is left out of the store, and the value the client goes on sending is not reported as stale."
+        "Cookies sent by servers via the `Set-Cookie` header establish state that a client is expected to retain and present on subsequent requests. This rule reconstructs a simplistic cookie store from every response the client received and verifies that outgoing requests are consistent with that store.  It flags three broad classes of client misbehaviour:\n\n* Sending cookies after they have clearly expired or been removed.\n* Continuing to send an old value after a newer cookie with the same name/domain/path has been observed. Two cookies of one name at two paths, or at a host and its parent domain, are both sent (RFC 6265 §5.4), so a value either of them holds is not an old one.\n* Transmitting a cookie marked `Secure` over an insecure (HTTP) transport.  The rule only flags this if the actual name/value pair sent corresponds to a known secure cookie, which avoids false positives when a non‑secure cookie with the same name is used.  A request to the user agent's own machine — `localhost`, a name under it, or a loopback address — is not one: RFC 6265 §5.4 leaves a secure protocol \"as defined by the user agent\", and RFC 6265bis §5.8.3 says user agents count a connection secure \"if the host is trusted\", naming \"localhost\".\n\nThe store is the client's, not one origin's: a cookie is scoped by host and path and crosses schemes and ports (RFC 6265 §8.5), so a `Secure` cookie set over https and sent over http is seen whole, and the store's own domain, path and channel tests decide which cookies a request may carry. The check relies solely on the captured traffic for a given client; if a cookie appears in a request but the linter has never seen it set in the past, the rule assumes it pre‑dates the capture and does not complain. A cookie is the name *and* value sent: a value no `Set-Cookie` wrote is one a script wrote, or the client held from before, and a deletion of its name — which removes only the cookie of that name, domain and path — is not shown to have covered it.\n\n**The store is the one the request left with.** A browser has many requests in flight at once, and a response rotating or deleting a cookie reaches the store after the cookie-strings of requests already on the wire were computed (RFC 6265 §5.4 computes one \"from a cookie store and a request-uri\" as the request is made). An exchange is recorded once its response is in, and its duration runs from the request's departure, so the store a request is judged against holds only the answers that had arrived when it left, and a cookie's expiry is judged at that instant too: the old value in a request sent before the new one arrived is not a stale one.\n\n**An answer to a request sent without credentials is not in the store.** Fetch stores a response's `Set-Cookie` only when its request included credentials, so a `fetch` omitting them, or a script loaded `crossorigin=\"anonymous\"`, re-sets nothing the user agent holds. The capture keeps one trace of that: a request with no `Cookie` field although the store held a `SameSite=None` cookie it would have carried from any site. Such a request's answer is left out of the store, and the value the client goes on sending is not reported as stale."
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -251,6 +265,17 @@ impl RuleMeta for CookieLifecycle {
                 compliance: Compliance::Compliant,
                 label: Some("— an answer to a page's manifest request"),
                 snippet: "> GET https://www.example.com/ HTTP/1.1\n> Host: www.example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: id=1; Domain=example.com; Path=/; Secure; HttpOnly\n\n> GET https://www.example.com/manifest.json HTTP/1.1\n> Host: www.example.com\n> Sec-Fetch-Site: same-origin\n> Sec-Fetch-Dest: manifest     # credentials omitted: no Cookie\n\n< HTTP/1.1 200 OK\n< Set-Cookie: id=2; Domain=example.com; Path=/; Secure; HttpOnly\n\n> GET https://www.example.com/app.js HTTP/1.1\n> Host: www.example.com\n> Cookie: id=1                # the answer above was never stored",
+            },
+            // **The value sent is one no answer wrote**: the page's script
+            // wrote `_ga` host-only, the server's deletion names
+            // `Domain=example.com`, and § 5.3 removes only the cookie of the
+            // deletion's own name, domain and path. A script writing a new
+            // value once the old is gone is a cookie the capture never saw
+            // set, as one held from before it is.
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("— a value a script wrote after the server's deletion"),
+                snippet: "> GET https://www.example.com/ HTTP/1.1\n> Host: www.example.com\n> Cookie: _ga=1.1.17\n\n< HTTP/1.1 200 OK\n< Set-Cookie: _ga=; Domain=example.com; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT\n\n> GET https://www.example.com/app.js HTTP/1.1\n> Host: www.example.com\n> Cookie: _ga=1.1.18          # written by the page's script, not by an answer",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -392,7 +417,7 @@ impl Rule for CookieLifecycle {
             if may_hold(&name, &value) {
                 continue;
             }
-            match previously_set(history, &name, &request) {
+            match previously_set(history, &name, &value, &request) {
                 // It was live once and is not now, so the client is holding
                 // a store the user agent was required to have emptied.
                 // cite(RFC 6265 § 5.3): "The user agent MUST evict all expired cookies from the cookie store if, at any time, an expired cookie exists in the cookie store."
@@ -411,7 +436,8 @@ impl Rule for CookieLifecycle {
                         request.path
                     ),
                 )),
-                // The cookie may predate the capture; assume it is legitimate.
+                // The cookie may predate the capture, or a script wrote it;
+                // assume it is legitimate.
                 PreviouslySet::Never => {}
             }
         }
@@ -752,6 +778,52 @@ mod tests {
         tx.timing.duration_ms = durations_s.2 * 1000;
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![prev2, prev1]);
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_lifecycle"]);
+        let found = crate::test_helpers::run_rule_all(&CookieLifecycle, &tx, &history, &cfg);
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, expected);
+    }
+
+    /// **A cookie no answer set is not one a deletion removed.** A deletion,
+    /// or a lifetime running out, removes the cookie of its own name, domain
+    /// and path, and the `Cookie` field states the name alone; a value no
+    /// answer wrote is a cookie no record scopes -- a script's, or one held
+    /// from before the capture -- however many namesakes the store knew.
+    /// Each control sends the value an answer set.
+    #[rstest::rstest]
+    #[case::deleted_then_a_new_value(None, "a=; Max-Age=0; Path=/", "/", "a=2", &[])]
+    #[case::deleted_then_an_unset_value(None, "a=; Max-Age=0; Path=/", "/", "a=1", &[])]
+    #[case::deleted_then_the_value_set(Some("a=1; Path=/"), "a=; Max-Age=0; Path=/", "/", "a=1", &["cookie_scope_ignored"])]
+    #[case::expired_then_another_value(Some("a=1; Max-Age=12; Path=/"), "b=1; Path=/", "/", "a=2", &[])]
+    #[case::expired_then_the_value_set(Some("a=1; Max-Age=12; Path=/"), "b=1; Path=/", "/", "a=1", &["cookie_scope_ignored"])]
+    #[case::other_path_an_unset_value(None, "a=1; Path=/x", "/", "a=2", &[])]
+    #[case::other_path_the_value_set(None, "a=1; Path=/x", "/", "a=1", &["cookie_scope_ignored"])]
+    fn a_cookie_no_answer_set_is_not_one_a_deletion_removed(
+        #[case] first: Option<&str>,
+        #[case] second: &str,
+        #[case] path: &str,
+        #[case] sent: &str,
+        #[case] expected: &[&str],
+    ) {
+        let ts = Utc::now();
+        let mut entries = vec![sending(
+            make_resp_tx(
+                "https://example.com/x/",
+                Some(second),
+                Some(ts + chrono::Duration::seconds(10)),
+            ),
+            "a=1",
+        )];
+        if let Some(first) = first {
+            entries.push(make_resp_tx(
+                "https://example.com/x/",
+                Some(first),
+                Some(ts),
+            ));
+        }
+        let mut tx = make_tx_with_req(&format!("https://example.com{path}"), Some(sent));
+        tx.timestamp = ts + chrono::Duration::seconds(20);
+        let history = crate::transaction_history::TransactionHistory::from_transactions(entries);
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_lifecycle"]);
         let found = crate::test_helpers::run_rule_all(&CookieLifecycle, &tx, &history, &cfg);
         let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();

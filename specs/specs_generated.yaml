@@ -4556,7 +4556,7 @@ sources:
     - file: lint-http-rules/src/rules/cookie_domain_matching.rs
       line: 176
     - file: lint-http-rules/src/rules/cookie_lifecycle.rs
-      line: 356
+      line: 381
   - label: cookie_domain_valid
     section: § 5.2
     snippet: Consume the characters of the unparsed-attributes up to, but not including, the first %x3B (";") character.
@@ -4578,13 +4578,13 @@ sources:
     snippet: The Secure attribute limits the scope of the cookie to "secure" channels
     cited_by:
     - file: lint-http-rules/src/rules/cookie_lifecycle.rs
-      line: 140
+      line: 154
   - label: cookie_lifecycle (2)
     section: § 4.2.1
     snippet: cookie-string = cookie-pair *( ";" SP cookie-pair )
     cited_by:
     - file: lint-http-rules/src/rules/cookie_lifecycle.rs
-      line: 336
+      line: 361
     - file: lint-http-rules/src/rules/cookie_pair_valid.rs
       line: 158
   - label: cookie_lifecycle (3)
@@ -4592,7 +4592,7 @@ sources:
     snippet: The user agent MUST evict all expired cookies from the cookie store if, at any time, an expired cookie exists in the cookie store.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_lifecycle.rs
-      line: 398
+      line: 423
     - file: lint-http-rules/src/violations/cookie.rs
       line: 1069
   - label: cookie_lifecycle (4)
@@ -4600,7 +4600,7 @@ sources:
     snippet: Cookies with longer paths are listed before cookies with shorter paths.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_lifecycle.rs
-      line: 357
+      line: 382
   - label: cookie_path_valid
     section: § 5.2
     snippet: If the attribute-name case-insensitively matches the string "Path", the user agent MUST process the cookie-av as follows.
