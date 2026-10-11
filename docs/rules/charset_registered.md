@@ -12,7 +12,7 @@ Check charset names against the IANA Character Sets registry, wherever HTTP writ
 
 **Two fields, one question, and that is what the rule is named after.** RFC 9110 §8.3.2 defines charset names once and §12.5.2 sends a reader there for the ones an `Accept-Charset` carries, so the same name reached through a `parameter` value and through a bare `token` is the same name. Reading only `Content-Type` left a field whose every member *is* a charset name unasked. **Every unregistered member of an `Accept-Charset` is reported**, unlike the `Content-Type` walk, which picks the first of however many lines: `#( ( token / "*" ) [ weight ] )` states a preference per position, so three names nobody registered are three names to correct. The `*` is exempt, being the production's other alternative rather than a charset; an empty member and a name that is not a `token` are `accept_charset_valid`'s findings, since a name that does not derive is not a name to look up.
 
-**The registry is the check.** RFC 9110 §8.3.2 says charset names *ought to* be registered in the IANA "Character Sets" registry, and this crate carries a snapshot of it: every name, preferred MIME name and alias, so `latin1` is as registered as `ISO-8859-1`. It used to ask a three-name list in its configuration instead, which reported `Shift_JIS`, `windows-1252` and every other registered charset as unregistered. **`allowed` adds to the registry**: a deployment that knowingly sends a name nobody registered names it there. Matching is case-insensitive, as §8.3.2 requires, and a quoted value is compared after unescaping, since the quoted and unquoted forms are equivalent.
+**The registry is the check.** RFC 9110 §8.3.2 says charset names *ought to* be registered in the IANA "Character Sets" registry, and this crate carries a snapshot of it: every name, preferred MIME name and alias, so `latin1` is as registered as `ISO-8859-1`. It used to ask a three-name list in its configuration instead, which reported `Shift_JIS`, `windows-1252` and every other registered charset as unregistered. **`allowed` adds to the registry**: a deployment that knowingly sends a name nobody registered names it there. **A response's name the Encoding Standard labels is reported at `info`** (`charset_label_unregistered`), naming the encoding a user agent decodes it as: `charset=utf8` is no registered name, and every browser reads it as UTF-8 by the standard's table, so nothing is guessed. A request's name is read by a server, which the table does not bind, and stays `charset_unregistered`. Matching is case-insensitive, as §8.3.2 requires, and a quoted value is compared after unescaping, since the quoted and unquoted forms are equivalent.
 
 **`token` is not the charset production.** An unquoted name is checked against `token`, while a charset name follows `mime-charset` (RFC 2978 §2.3). The two sets are *incomparable*: `mime-charset` admits `{` and `}` that `token` rejects, and `token` admits `*`, `.` and `|` that `mime-charset` rejects — so `charset=utf.8` reaches the registry check rather than being called malformed. Neither direction changes a verdict: RFC 9110 §8.3.2 says no registered charset name uses braces, and a name carrying `.` or `*` is reported by the registry check unless the registry or `allowed` holds it. Only which rule says so differs.
 
@@ -23,6 +23,7 @@ Check charset names against the IANA Character Sets registry, wherever HTTP writ
 ## Violations
 
 - [charset_empty](../violations/charset_empty.md) — Charset parameter carries no name
+- [charset_label_unregistered](../violations/charset_label_unregistered.md) — A charset label the Encoding Standard reads is not in the IANA registry
 - [charset_unregistered](../violations/charset_unregistered.md) — A charset name is not in the IANA registry
 
 ## Specifications
@@ -34,6 +35,7 @@ Check charset names against the IANA Character Sets registry, wherever HTTP writ
 - [RFC 9110 §5.6.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.4): `quoted-string = DQUOTE *( qdtext / quoted-pair ) DQUOTE` — the two delimiters, the class between them, and the backslash escape
 - [RFC 2978 §2.3](https://www.rfc-editor.org/rfc/rfc2978.html#section-2.3): `mime-charset`, the production a charset name actually follows. It and `token` are incomparable — `{`/`}` on one side, `*`/`.`/`|` on the other — so checking `token` is stricter in one direction and looser in the other, and neither direction changes a verdict
 - [IANA Character Sets](https://www.iana.org/assignments/character-sets/character-sets.xhtml): The registry this rule reads, as the snapshot this crate carries, names and aliases alike; the configured `allowed` array adds to it
+- [Encoding §4.2](https://encoding.spec.whatwg.org/#names-and-labels): Names and labels — the table of encodings and the labels user agents must support, and the algorithm that gets an encoding from a label
 
 ## Configuration
 
@@ -76,6 +78,16 @@ Content-Type: text/plain; charset=Shift_JIS
 ```http
 HTTP/1.1 200 OK
 Content-Type: text/plain; charset=unknown-charset
+```
+
+### ❌ Bad (a label the Encoding Standard reads, which IANA does not hold)
+
+```http
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf8
+X-Content-Type-Options: nosniff
+
+<html>...</html>
 ```
 
 ### ❌ Bad (a quoted charset name of nothing)

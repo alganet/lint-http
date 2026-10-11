@@ -4,7 +4,9 @@
 
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
-use crate::violations::charset::{CHARSET_EMPTY, CHARSET_UNREGISTERED, RFC_9110_8_3_2};
+use crate::violations::charset::{
+    CHARSET_EMPTY, CHARSET_LABEL_UNREGISTERED, CHARSET_UNREGISTERED, ENCODING_4_2, RFC_9110_8_3_2,
+};
 use crate::violations::parameter::RFC_9110_5_6_6;
 use crate::violations::quoted_string::RFC_9110_5_6_4;
 use crate::violations::token::RFC_9110_5_6_2;
@@ -27,7 +29,16 @@ pub struct CharsetRegistered;
 /// reads every part of the `media-type`. This rule declared the seven too and
 /// reported them a second time; a value that is no `parameter-value` names no
 /// charset to look up, and it is passed over.
-static DECLARED: &[&ViolationDef] = &[&CHARSET_EMPTY, &CHARSET_UNREGISTERED];
+///
+/// **A response's name the Encoding Standard labels is its own entry**, at
+/// `info`: the user agent decoding the response gets the encoding from that
+/// table, so the guessing `charset_unregistered` argues its level from does
+/// not happen.
+static DECLARED: &[&ViolationDef] = &[
+    &CHARSET_EMPTY,
+    &CHARSET_UNREGISTERED,
+    &CHARSET_LABEL_UNREGISTERED,
+];
 
 /// The specification references this rule declares beyond the catalogue's
 /// § 8.3.2, each named so a finding site can cite the one it enforces.
@@ -80,7 +91,7 @@ allowed = []
     }
 
     fn description(&self) -> &'static str {
-        "Check charset names against the IANA Character Sets registry, wherever HTTP writes one. A `Content-Type`'s `charset` parameter is one site and an `Accept-Charset` member is the other; the rule also reports a quoted charset name of nothing (`charset=\"\"`).\n\n**Two fields, one question, and that is what the rule is named after.** RFC 9110 §8.3.2 defines charset names once and §12.5.2 sends a reader there for the ones an `Accept-Charset` carries, so the same name reached through a `parameter` value and through a bare `token` is the same name. Reading only `Content-Type` left a field whose every member *is* a charset name unasked. **Every unregistered member of an `Accept-Charset` is reported**, unlike the `Content-Type` walk, which picks the first of however many lines: `#( ( token / \"*\" ) [ weight ] )` states a preference per position, so three names nobody registered are three names to correct. The `*` is exempt, being the production's other alternative rather than a charset; an empty member and a name that is not a `token` are `accept_charset_valid`'s findings, since a name that does not derive is not a name to look up.\n\n**The registry is the check.** RFC 9110 §8.3.2 says charset names *ought to* be registered in the IANA \"Character Sets\" registry, and this crate carries a snapshot of it: every name, preferred MIME name and alias, so `latin1` is as registered as `ISO-8859-1`. It used to ask a three-name list in its configuration instead, which reported `Shift_JIS`, `windows-1252` and every other registered charset as unregistered. **`allowed` adds to the registry**: a deployment that knowingly sends a name nobody registered names it there. Matching is case-insensitive, as §8.3.2 requires, and a quoted value is compared after unescaping, since the quoted and unquoted forms are equivalent.\n\n**`token` is not the charset production.** An unquoted name is checked against `token`, while a charset name follows `mime-charset` (RFC 2978 §2.3). The two sets are *incomparable*: `mime-charset` admits `{` and `}` that `token` rejects, and `token` admits `*`, `.` and `|` that `mime-charset` rejects — so `charset=utf.8` reaches the registry check rather than being called malformed. Neither direction changes a verdict: RFC 9110 §8.3.2 says no registered charset name uses braces, and a name carrying `.` or `*` is reported by the registry check unless the registry or `allowed` holds it. Only which rule says so differs.\n\n**Scope:** this rule reports only on charsets. A `Content-Type` that does not parse as a `media-type`, a `charset` parameter whose value is no `token` or `quoted-string` (`charset=`, `charset=\"utf-8`, `charset=utf@8`), and the presence of more than one `Content-Type` field line are all `content_type_valid`'s findings, since that rule reads every part of the `media-type`, and a value that is not a `parameter-value` names no charset to look up; everything about an `Accept-Charset` member other than its name — the weight, the empty element, the deprecation — is `accept_charset_valid`'s. It reads every `Content-Type` and every `Accept-Charset` line in the header section of each message, in both directions, and attributes each to whoever wrote it; trailers are not read, since a `Content-Type` there is malformed framing rather than a charset question.\n\n**One silence worth knowing about:** an unbalanced quote in an *earlier* parameter swallows the rest of the value, so `boundary=\"unterminated; charset=bogus` yields no charset finding here. The value is malformed and `content_type_valid` reports it; there is genuinely no parameter list left to read once the quoting breaks."
+        "Check charset names against the IANA Character Sets registry, wherever HTTP writes one. A `Content-Type`'s `charset` parameter is one site and an `Accept-Charset` member is the other; the rule also reports a quoted charset name of nothing (`charset=\"\"`).\n\n**Two fields, one question, and that is what the rule is named after.** RFC 9110 §8.3.2 defines charset names once and §12.5.2 sends a reader there for the ones an `Accept-Charset` carries, so the same name reached through a `parameter` value and through a bare `token` is the same name. Reading only `Content-Type` left a field whose every member *is* a charset name unasked. **Every unregistered member of an `Accept-Charset` is reported**, unlike the `Content-Type` walk, which picks the first of however many lines: `#( ( token / \"*\" ) [ weight ] )` states a preference per position, so three names nobody registered are three names to correct. The `*` is exempt, being the production's other alternative rather than a charset; an empty member and a name that is not a `token` are `accept_charset_valid`'s findings, since a name that does not derive is not a name to look up.\n\n**The registry is the check.** RFC 9110 §8.3.2 says charset names *ought to* be registered in the IANA \"Character Sets\" registry, and this crate carries a snapshot of it: every name, preferred MIME name and alias, so `latin1` is as registered as `ISO-8859-1`. It used to ask a three-name list in its configuration instead, which reported `Shift_JIS`, `windows-1252` and every other registered charset as unregistered. **`allowed` adds to the registry**: a deployment that knowingly sends a name nobody registered names it there. **A response's name the Encoding Standard labels is reported at `info`** (`charset_label_unregistered`), naming the encoding a user agent decodes it as: `charset=utf8` is no registered name, and every browser reads it as UTF-8 by the standard's table, so nothing is guessed. A request's name is read by a server, which the table does not bind, and stays `charset_unregistered`. Matching is case-insensitive, as §8.3.2 requires, and a quoted value is compared after unescaping, since the quoted and unquoted forms are equivalent.\n\n**`token` is not the charset production.** An unquoted name is checked against `token`, while a charset name follows `mime-charset` (RFC 2978 §2.3). The two sets are *incomparable*: `mime-charset` admits `{` and `}` that `token` rejects, and `token` admits `*`, `.` and `|` that `mime-charset` rejects — so `charset=utf.8` reaches the registry check rather than being called malformed. Neither direction changes a verdict: RFC 9110 §8.3.2 says no registered charset name uses braces, and a name carrying `.` or `*` is reported by the registry check unless the registry or `allowed` holds it. Only which rule says so differs.\n\n**Scope:** this rule reports only on charsets. A `Content-Type` that does not parse as a `media-type`, a `charset` parameter whose value is no `token` or `quoted-string` (`charset=`, `charset=\"utf-8`, `charset=utf@8`), and the presence of more than one `Content-Type` field line are all `content_type_valid`'s findings, since that rule reads every part of the `media-type`, and a value that is not a `parameter-value` names no charset to look up; everything about an `Accept-Charset` member other than its name — the weight, the empty element, the deprecation — is `accept_charset_valid`'s. It reads every `Content-Type` and every `Accept-Charset` line in the header section of each message, in both directions, and attributes each to whoever wrote it; trailers are not read, since a `Content-Type` there is malformed framing rather than a charset question.\n\n**One silence worth knowing about:** an unbalanced quote in an *earlier* parameter swallows the rest of the value, so `boundary=\"unterminated; charset=bogus` yields no charset finding here. The value is malformed and `content_type_valid` reports it; there is genuinely no parameter list left to read once the quoting breaks."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -92,6 +103,7 @@ allowed = []
             RFC_9110_5_6_4,
             RFC_2978_2_3,
             IANA_CHARACTER_SETS,
+            ENCODING_4_2,
         ]
     }
 
@@ -137,6 +149,11 @@ allowed = []
             },
             Example {
                 compliance: Compliance::NonCompliant,
+                label: Some("(a label the Encoding Standard reads, which IANA does not hold)"),
+                snippet: "HTTP/1.1 200 OK\nContent-Type: text/html; charset=utf8\nX-Content-Type-Options: nosniff\n\n<html>...</html>",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
                 label: Some("(a quoted charset name of nothing)"),
                 snippet: "HTTP/1.1 200 OK\nContent-Type: text/plain; charset=\"\"",
             },
@@ -171,6 +188,18 @@ impl Rule for CharsetRegistered {
             let unregistered = |name: &str, site: &str| {
                 format!(
                     "Charset '{name}' in {site} is not in the IANA Character Sets registry, and this rule's `allowed` list does not name it"
+                )
+            };
+            // What a user agent decodes a response's label as, and the name
+            // both documents give that encoding, where the registry holds it.
+            let labelled = |name: &str, encoding: &str| {
+                let registered = if crate::registries::charset_registered(encoding) {
+                    format!(", and '{encoding}' names that encoding in both")
+                } else {
+                    String::new()
+                };
+                format!(
+                    "Charset '{name}' in the response Content-Type is not in the IANA Character Sets registry, and this rule's `allowed` list does not name it; the Encoding Standard labels it {encoding}, which a user agent decodes the response as{registered}"
                 )
             };
 
@@ -283,10 +312,28 @@ impl Rule for CharsetRegistered {
                             // the defect is.
                             // cite(RFC 9110 § 8.3.2): "In both cases, charset names are matched case-insensitively."
                             if !listed(value) {
-                                return Some(ctx.by(party).report_with(
-                                    &CHARSET_UNREGISTERED,
-                                    unregistered(value, &format!("the {which} Content-Type")),
-                                ));
+                                // A response is decoded by a user agent, which
+                                // gets the encoding from the Encoding Standard's
+                                // table; a label there names one to it, whatever
+                                // IANA holds. A request is read by a server,
+                                // which the table does not bind, and a label
+                                // getting the replacement encoding has none of
+                                // its content decoded.
+                                // cite(Encoding § 4.2): "If label is an ASCII case-insensitive match for any of the labels listed in the table below, then return the corresponding encoding; otherwise return failure."
+                                let decoded = (party == crate::lint::Party::Server)
+                                    .then(|| crate::registries::encoding_for_label(value))
+                                    .flatten()
+                                    .filter(|encoding| *encoding != "replacement");
+                                return Some(match decoded {
+                                    Some(encoding) => ctx.by(party).report_with(
+                                        &CHARSET_LABEL_UNREGISTERED,
+                                        labelled(value, encoding),
+                                    ),
+                                    None => ctx.by(party).report_with(
+                                        &CHARSET_UNREGISTERED,
+                                        unregistered(value, &format!("the {which} Content-Type")),
+                                    ),
+                                });
                             }
                         }
                     }
@@ -951,29 +998,95 @@ mod tests {
 
     /// The `Content-Type` site asks the same registry: a registered name in
     /// either section is silent, an unregistered one is reported about the
-    /// section's writer.
+    /// section's writer. A response's name the Encoding Standard labels is
+    /// `charset_label_unregistered`, since the user agent decoding it gets
+    /// its encoding from that table; the same name in a request, which a
+    /// server reads, and a label getting the replacement encoding, which
+    /// decodes nothing, are `charset_unregistered`.
     #[rstest]
-    #[case("text/html; charset=Shift_JIS", false)]
-    #[case("text/plain; charset=\"windows-1252\"", false)]
-    #[case("text/plain; charset=latin1", false)]
-    #[case("text/plain; charset=utf8", true)]
-    #[case("text/plain; charset=cp1252", true)]
-    fn the_content_type_site_asks_the_registry(#[case] ct: &str, #[case] reported: bool) {
+    #[case(false, "text/html; charset=Shift_JIS", None)]
+    #[case(false, "text/plain; charset=\"windows-1252\"", None)]
+    #[case(false, "text/plain; charset=latin1", None)]
+    #[case(false, "text/plain; charset=utf8", Some("charset_label_unregistered"))]
+    #[case(
+        false,
+        "text/plain; charset=cp1252",
+        Some("charset_label_unregistered")
+    )]
+    #[case(
+        false,
+        "text/plain; charset=\"x-mac-roman\"",
+        Some("charset_label_unregistered")
+    )]
+    #[case(false, "text/plain; charset=replacement", Some("charset_unregistered"))]
+    #[case(
+        false,
+        "text/plain; charset=unknown-charset",
+        Some("charset_unregistered")
+    )]
+    #[case(true, "text/plain; charset=utf8", Some("charset_unregistered"))]
+    #[case(
+        true,
+        "text/plain; charset=unknown-charset",
+        Some("charset_unregistered")
+    )]
+    fn the_content_type_site_asks_the_registry(
+        #[case] request: bool,
+        #[case] ct: &str,
+        #[case] expected: Option<&str>,
+    ) {
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&["charset_registered"]);
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
-        tx.response.as_mut().expect("a response").headers =
-            crate::test_helpers::make_headers_from_pairs(&[("content-type", ct)]);
+        let headers = crate::test_helpers::make_headers_from_pairs(&[("content-type", ct)]);
+        if request {
+            tx.request.headers = headers;
+        } else {
+            tx.response.as_mut().expect("a response").headers = headers;
+        }
         let found = crate::test_helpers::run_rule_all(
             &CharsetRegistered,
             &tx,
             &crate::transaction_history::TransactionHistory::empty(),
             &cfg,
         );
-        assert_eq!(found.len(), usize::from(reported), "{ct}: {found:?}");
-        if reported {
-            assert_eq!(found[0].violation, "charset_unregistered");
-            assert_eq!(found[0].party, Some(crate::lint::Party::Server));
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, expected.into_iter().collect::<Vec<_>>(), "{ct}");
+        if let Some(v) = found.first() {
+            let party = if request {
+                crate::lint::Party::Client
+            } else {
+                crate::lint::Party::Server
+            };
+            assert_eq!(v.party, Some(party));
         }
+    }
+
+    /// The sentence names what a user agent decodes the label as, and the
+    /// name both documents give that encoding where IANA holds it.
+    #[rstest]
+    #[case(
+        "utf8",
+        "Charset 'utf8' in the response Content-Type is not in the IANA Character Sets registry, and this rule's `allowed` list does not name it; the Encoding Standard labels it UTF-8, which a user agent decodes the response as, and 'UTF-8' names that encoding in both"
+    )]
+    #[case(
+        "x-mac-ukrainian",
+        "Charset 'x-mac-ukrainian' in the response Content-Type is not in the IANA Character Sets registry, and this rule's `allowed` list does not name it; the Encoding Standard labels it x-mac-cyrillic, which a user agent decodes the response as"
+    )]
+    fn a_label_is_named_with_what_it_decodes_as(#[case] name: &str, #[case] message: &str) {
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&["charset_registered"]);
+        let ct = format!("text/plain; charset={name}");
+        let tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("content-type", ct.as_str())],
+        );
+        let found = crate::test_helpers::run_rule_all(
+            &CharsetRegistered,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg,
+        );
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].message, message);
     }
 
     /// `allowed` adds to the registry, so leaving it out asks the registry

@@ -32,9 +32,14 @@
 //! with a short description, which is the reason phrase recommended for it;
 //! RFC 9457 § 4.2.1 asks a problem with no type of its own to carry that
 //! phrase as its title.
+//!
+//! **One table here is not IANA's.** The Encoding Standard's table of labels
+//! is what a user agent decodes by, so a charset name the registry does not
+//! hold may still name an encoding to every browser: `utf8` gets UTF-8.
 
 mod auth_schemes;
 mod charsets;
+mod encoding_labels;
 mod field_statuses;
 mod media_types;
 mod status_phrases;
@@ -70,6 +75,26 @@ pub fn media_type_registered(type_: &str, subtype: &str) -> bool {
 /// spelling does.
 pub fn charset_registered(name: &str) -> bool {
     holds(charsets::NAMES, name)
+}
+
+/// The encoding the Encoding Standard gets for `label`, by its name, or `None`
+/// for a string that is no label.
+///
+/// Matched as the standard's algorithm matches, without regard to case and
+/// with the ASCII whitespace around the label removed. `replacement` is an
+/// encoding here, the one a few labels get so that a user agent decodes
+/// nothing of the content; a caller asking whether a label names something a
+/// user agent can read asks about that one too.
+// cite(Encoding § 4.2): "If label is an ASCII case-insensitive match for any of the labels listed in the table below, then return the corresponding encoding; otherwise return failure."
+// cite(Encoding § 4.2): "Remove any leading and trailing ASCII whitespace from label."
+pub fn encoding_for_label(label: &str) -> Option<&'static str> {
+    let label = label
+        .trim_matches(|c: char| matches!(c, '\t' | '\n' | '\x0C' | '\r' | ' '))
+        .to_ascii_lowercase();
+    encoding_labels::LABELS
+        .binary_search_by(|(l, _)| (*l).cmp(label.as_str()))
+        .ok()
+        .map(|i| encoding_labels::LABELS[i].1)
 }
 
 /// Whether the HTTP Authentication Scheme registry lists `name`.
@@ -230,6 +255,38 @@ mod tests {
     #[case("cp1252", false)]
     fn charsets_are_the_registrys(#[case] name: &str, #[case] expected: bool) {
         assert_eq!(charset_registered(name), expected);
+    }
+
+    /// The label table is searched the same way, so it is held to the same
+    /// order.
+    #[test]
+    fn the_label_table_is_folded_sorted_and_unique() {
+        for pair in encoding_labels::LABELS.windows(2) {
+            assert!(
+                pair[0].0 < pair[1].0,
+                "{:?} is not before {:?}",
+                pair[0],
+                pair[1]
+            );
+        }
+        for (label, _) in encoding_labels::LABELS {
+            assert_eq!(*label, label.to_ascii_lowercase());
+        }
+    }
+
+    /// A label gets its encoding whatever its case and the whitespace around
+    /// it, and two labels IANA does not hold get what a browser decodes them
+    /// as: `utf8` UTF-8, `ascii` windows-1252.
+    #[rstest]
+    #[case("utf-8", Some("UTF-8"))]
+    #[case("utf8", Some("UTF-8"))]
+    #[case(" UTF8\t", Some("UTF-8"))]
+    #[case("ascii", Some("windows-1252"))]
+    #[case("iso-2022-kr", Some("replacement"))]
+    #[case("utf-7", None)]
+    #[case("unknown-charset", None)]
+    fn a_label_gets_its_encoding(#[case] label: &str, #[case] expected: Option<&str>) {
+        assert_eq!(encoding_for_label(label), expected);
     }
 
     #[rstest]
