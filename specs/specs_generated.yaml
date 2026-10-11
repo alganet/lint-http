@@ -1895,7 +1895,7 @@ sources:
     snippet: for its origin by sending an empty Accept-CH header in a response
     cited_by:
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
-      line: 425
+      line: 449
 - label: Storage Access Headers
   url: https://privacycg.github.io/storage-access-headers/
   type: text/html
@@ -16657,6 +16657,15 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
       line: 270
+- label: RFC 9421
+  url: https://www.rfc-editor.org/rfc/rfc9421.html
+  fragments:
+  - label: structured_headers_valid
+    section: § 5.1
+    snippet: The Accept-Signature field is a Dictionary Structured Field
+    cited_by:
+    - file: lint-http-rules/src/rules/structured_headers_valid.rs
+      line: 41
 - label: RFC 9457
   url: https://www.rfc-editor.org/rfc/rfc9457.html
   fragments:
@@ -16934,7 +16943,7 @@ sources:
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
       line: 110
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
-      line: 66
+      line: 70
   - label: deprecation_header_syntax
     section: § 3.3.7
     snippet: their serialization in textual HTTP fields is similar to that of Integers, distinguished from them with a leading "@".
@@ -16966,7 +16975,7 @@ sources:
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
       line: 364
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
-      line: 438
+      line: 462
     - file: lint-http-rules/src/violations/structured_fields.rs
       line: 179
   - label: lint-http-rules/src/helpers/structured_fields.rs
@@ -17050,9 +17059,9 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 563
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
-      line: 417
+      line: 441
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
-      line: 487
+      line: 511
   - label: lint-http-rules/src/helpers/structured_fields.rs (10)
     section: § 4.2
     snippet: The parsing algorithms for both types allow tab characters, since these might be used to combine field lines by some implementations.
@@ -17186,9 +17195,9 @@ sources:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 205
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
-      line: 413
+      line: 437
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
-      line: 495
+      line: 519
   - label: lint-http-rules/src/helpers/structured_fields.rs (29)
     section: § 4.2.3
     snippet: Let bare_item be the result of running Parsing a Bare Item (Section 4.2.3.1) with input_string.
@@ -17400,7 +17409,7 @@ sources:
     - file: lint-http-rules/src/registries/mod.rs
       line: 106
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
-      line: 468
+      line: 492
   - label: lint-http-rules/src/registries/structured_types.rs
     section: § 5
     snippet: The "Structured Type" column indicates the type of the field (per RFC 9651), if any, and may be "Dictionary", "List", or "Item".
@@ -17457,39 +17466,48 @@ sources:
     snippet: This document describes a set of data types and associated algorithms that are intended to make it easier and safer to define and handle HTTP header and trailer fields,
     cited_by:
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
-      line: 374
+      line: 398
   - label: structured_headers_valid (2)
     section: § 4.2
     snippet: If field_type is "dictionary", let output be the result of running Parsing a Dictionary (Section 4.2.2) with input_string.
     cited_by:
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
-      line: 429
+      line: 453
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
-      line: 507
+      line: 531
   - label: structured_headers_valid (3)
     section: § 4.2
     snippet: If field_type is "item", let output be the result of running Parsing an Item (Section 4.2.3) with input_string.
     cited_by:
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
-      line: 421
+      line: 445
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
-      line: 500
+      line: 524
   - label: structured_headers_valid (4)
     section: § 4.2
     snippet: If field_type is "list", let output be the result of running Parsing a List (Section 4.2.1) with input_string.
     cited_by:
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
-      line: 427
+      line: 451
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
-      line: 502
+      line: 526
   - label: structured_headers_valid (5)
     section: § 4.2.1
     snippet: No structured data has been found; return members (which is empty).
     cited_by:
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
-      line: 412
+      line: 436
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
-      line: 494
+      line: 518
+- label: RFC 9652
+  url: https://www.rfc-editor.org/rfc/rfc9652.html
+  fragments:
+  - label: structured_headers_valid
+    section: § 2
+    snippet: The Link-template header field's value is a List of Strings
+    cited_by:
+    - file: lint-http-rules/src/rules/structured_headers_valid.rs
+      line: 42
 - label: RFC 9700
   url: https://www.rfc-editor.org/rfc/rfc9700.html
   fragments:
