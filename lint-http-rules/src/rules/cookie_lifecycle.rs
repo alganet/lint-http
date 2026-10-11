@@ -400,12 +400,20 @@ impl Rule for CookieLifecycle {
                     } else {
                         format!("matches none of the stored values {stored}")
                     };
+                    // Stale only if the store once held it. A value no answer
+                    // set for this request is one a script wrote, or the
+                    // client held from before the capture, and calling it old
+                    // is the guess the entry declines to make.
+                    let why = match previously_set(history, &name, &value, &request) {
+                        PreviouslySet::AndApplicable => "likely stale",
+                        _ => "and no observed answer set it for this request",
+                    };
                     out.push(ctx.report_with(
                         &COOKIE_VALUE_CONFLICTING,
                         if name.is_empty() {
-                            format!("Nameless cookie '{value}' {what}, likely stale")
+                            format!("Nameless cookie '{value}' {what}, {why}")
                         } else {
-                            format!("Cookie '{name}' value '{value}' {what}, likely stale")
+                            format!("Cookie '{name}' value '{value}' {what}, {why}")
                         },
                     ));
                 }
@@ -863,7 +871,14 @@ mod tests {
         ("http://example.com/b", "a=2; Path=/"),
         "http://example.com/x/c",
         "a=1; a=3",
-        Some("Cookie 'a' value '3' matches none of the stored values '1', '2', likely stale")
+        Some("Cookie 'a' value '3' matches none of the stored values '1', '2', and no observed answer set it for this request")
+    )]
+    #[case::a_value_the_store_once_held(
+        ("http://example.com/x/a", "a=1; Path=/x"),
+        ("http://example.com/b", "a=2; Path=/x"),
+        "http://example.com/x/c",
+        "a=1",
+        Some("Cookie 'a' value '1' does not match stored value '2', likely stale")
     )]
     fn every_cookie_of_a_name_is_sent(
         #[case] first: (&str, &str),

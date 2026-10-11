@@ -4592,7 +4592,7 @@ sources:
     snippet: The user agent MUST evict all expired cookies from the cookie store if, at any time, an expired cookie exists in the cookie store.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_lifecycle.rs
-      line: 423
+      line: 431
     - file: lint-http-rules/src/violations/cookie.rs
       line: 1069
   - label: cookie_lifecycle (4)
