@@ -95,6 +95,10 @@ impl Rule for PrivateCacheVisibility {
         history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
+        // Every claim here is about the client, so it reads only what could
+        // have reached the client: an answer to a request that left after this
+        // one is neither evidence nor a reason to lift it.
+        let history = &history.departed_by(tx.departed());
         // One finding per validator the request presents that another client
         // was handed under `private`. Each is its own evidence of a stored
         // private response: a request naming two such tags, or a tag and a

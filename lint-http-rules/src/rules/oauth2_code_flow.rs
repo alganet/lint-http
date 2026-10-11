@@ -131,6 +131,10 @@ impl Rule for Oauth2CodeFlow {
         history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
+        // Every claim here is about the client, so it reads only what could
+        // have reached the client: an answer to a request that left after this
+        // one is neither evidence nor a reason to lift it.
+        let history = &history.departed_by(tx.departed());
         // Single-finding body behind an Option: `?` ends it early, and the
         // one finding (or none) becomes the vector.
         let finding =
