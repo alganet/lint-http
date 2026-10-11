@@ -70,7 +70,10 @@ pub struct RequestInfo {
     /// Length in bytes of the captured (decoded) request body, if available.
     pub body_length: Option<u64>,
     /// True when the body's transfer ended before end-of-stream: the peer went
-    /// away, or the stream errored. `body_length` then counts only the octets
+    /// away, the stream errored, or the exchange failed before anything read
+    /// the body at all, as when the upstream could not be reached -- a reading
+    /// that stopped, which says nothing about where the sender stopped.
+    /// `body_length` then counts only the octets
     /// that arrived, which is a lower bound on the body and not the message's
     /// framing, so a rule comparing it against a declared length is measuring
     /// the interruption rather than the sender. Distinct from

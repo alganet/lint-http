@@ -451,13 +451,18 @@ and so are bodies when they are kept. Treat a capture file, and the live stream,
 as holding the secrets of whatever went through the proxy. The fields worth
 knowing:
 
-- `response` is `null` when the upstream never answered, and
-  `upstream_never_answered` is then `true`.
+- `upstream_never_answered` is `true` when the proxy wrote the response itself
+  (a `502` for an origin it could not reach, a `413`, a `503`): `response` then
+  holds the status the client was told and an empty field section, and no rule
+  reads it as the origin's.
 - `request_body` and `response_body` appear, base64-encoded, only when
-  `general.captures_include_body` is set. `body_length` is the real size either
-  way, and `request_body_over_limit` / `response_body_over_limit` say when the
-  captured copy is a truncated prefix.
-- `body_interrupted` says the sender stopped short of the length it framed.
+  `general.captures_include_body` is set. `body_length` is the number of octets
+  read either way, and `request_body_over_limit` / `response_body_over_limit`
+  say when the captured copy is a truncated prefix of them.
+- `body_interrupted` says the reading stopped before the body ended -- the peer
+  went away, the stream failed, or the exchange failed before the body was read
+  at all -- so `body_length` is a lower bound on the body, not the sender's
+  framing.
 - `was_upgraded` and `upgrade_protocol` mark a transaction that became a
   WebSocket session; `trailers` appears on a message that carried any.
 - `violations` is what the rules found at capture time, under the configuration

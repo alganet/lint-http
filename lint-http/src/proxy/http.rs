@@ -784,6 +784,123 @@ mod tests {
         Ok(())
     }
 
+    /// A body no one asked for is a count that stopped at zero, not a body of
+    /// zero octets. The connection is refused before anything polls the
+    /// request body, so the record has to say the reading stopped, or the five
+    /// octets the client declared and sent read as a framing error of its own.
+    #[tokio::test]
+    async fn a_body_the_refused_upstream_never_read_is_not_an_empty_body() -> anyhow::Result<()> {
+        let (_held, port) = crate::test_helpers::refusing_port()?;
+        let cfg = crate::test_helpers::make_proxy_config_with_enabled_rules(&[
+            "request_body_length_accuracy",
+        ]);
+        let mut temp = crate::temp_files::TempFiles::new();
+        let (shared, tmp, _cw) = make_shared_with_cfg(StdArc::new(cfg), None, &mut temp).await?;
+
+        let req = Request::builder()
+            .method("POST")
+            .uri(format!("http://127.0.0.1:{port}/upload"))
+            .header("content-length", "5")
+            .body(Full::new(Bytes::from_static(b"hello")))?;
+        let conn_metadata = StdArc::new(crate::connection::ConnectionMetadata::new(
+            "127.0.0.1:12345".parse()?,
+        ));
+        let resp = handle_http_logic(
+            req,
+            shared.clone(),
+            conn_metadata,
+            hyper::http::uri::Scheme::HTTP,
+        )
+        .await?;
+        assert_eq!(resp.status().as_u16(), 502);
+
+        let entries = drain_and_read_captures(resp, &_cw, &tmp).await?;
+        let v = &entries[0];
+        assert_eq!(v["upstream_never_answered"].as_bool(), Some(true));
+        assert_eq!(v["request"]["body_length"].as_u64(), Some(0));
+        assert_eq!(v["request"]["body_interrupted"].as_bool(), Some(true));
+        let drew: Vec<&str> = v["violations"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|f| f["violation"].as_str())
+            .collect();
+        assert!(
+            !drew.contains(&"content_length_conflicting"),
+            "an unread body is not a short one: {drew:?}"
+        );
+
+        let _ = fs::remove_file(&tmp).await;
+        Ok(())
+    }
+
+    /// The octets kept are not the octets counted. An origin that reads the
+    /// whole of a body larger than the capture bound and then hangs up leaves
+    /// the proxy a complete count and an eight-octet prefix, and the record of
+    /// that failure has to carry the count, as the record of a success does.
+    #[tokio::test]
+    async fn a_failed_exchange_records_the_body_count_and_not_the_prefix() -> anyhow::Result<()> {
+        use tokio::io::AsyncReadExt;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let port = listener.local_addr()?.port();
+        let origin = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await?;
+            let mut seen = Vec::new();
+            let mut buf = [0u8; 1024];
+            // The whole request, head and all 64 octets of content, and then
+            // the connection closes with no answer.
+            loop {
+                let n = socket.read(&mut buf).await?;
+                if n == 0 {
+                    break;
+                }
+                seen.extend_from_slice(&buf[..n]);
+                let head = seen.windows(4).position(|w| w == b"\r\n\r\n");
+                if head.is_some_and(|end| seen.len() >= end + 4 + 64) {
+                    break;
+                }
+            }
+            anyhow::Ok(())
+        });
+
+        let mut cfg = crate::test_helpers::make_proxy_config_with_enabled_rules(&[
+            "request_body_length_accuracy",
+        ]);
+        cfg.general.captures_max_body_bytes = 8;
+        let mut temp = crate::temp_files::TempFiles::new();
+        let (shared, tmp, _cw) = make_shared_with_cfg(StdArc::new(cfg), None, &mut temp).await?;
+
+        let req = Request::builder()
+            .method("POST")
+            .uri(format!("http://127.0.0.1:{port}/upload"))
+            .header("content-length", "64")
+            .body(Full::new(Bytes::from(vec![b'a'; 64])))?;
+        let conn_metadata = StdArc::new(crate::connection::ConnectionMetadata::new(
+            "127.0.0.1:12345".parse()?,
+        ));
+        let resp = handle_http_logic(
+            req,
+            shared.clone(),
+            conn_metadata,
+            hyper::http::uri::Scheme::HTTP,
+        )
+        .await?;
+        assert_eq!(resp.status().as_u16(), 502);
+        origin.await??;
+
+        let entries = drain_and_read_captures(resp, &_cw, &tmp).await?;
+        let v = &entries[0];
+        assert_eq!(v["upstream_never_answered"].as_bool(), Some(true));
+        assert_eq!(v["request"]["body_length"].as_u64(), Some(64));
+        assert_eq!(v["request"]["body_interrupted"].as_bool(), Some(false));
+        assert_eq!(v["request_body_over_limit"].as_bool(), Some(true));
+        assert_eq!(v["violations"].as_array().map(Vec::len).unwrap_or(0), 0);
+
+        let _ = fs::remove_file(&tmp).await;
+        Ok(())
+    }
+
     #[tokio::test]
     async fn handle_request_with_relative_uri_builds_from_host() -> anyhow::Result<()> {
         let mock = MockServer::start().await;

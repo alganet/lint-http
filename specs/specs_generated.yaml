@@ -10100,7 +10100,7 @@ sources:
     snippet: 'A single request can have multiple associated responses: zero or more "interim" (non-final) responses with status codes in the "informational" (1xx) range, followed by exactly one "final" response with a status code in one of the other ranges.'
     cited_by:
     - file: lint-http-core/src/http_transaction.rs
-      line: 99
+      line: 102
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
       line: 24
     - file: lint-http-rules/src/violations/status.rs
@@ -11162,7 +11162,7 @@ sources:
     - file: lint-http-rules/src/rules/trailer_header_valid.rs
       line: 143
     - file: lint-http/src/proxy/exchange.rs
-      line: 544
+      line: 542
     - file: lint-http/src/proxy/hop_by_hop.rs
       line: 125
   - label: lint-http-rules/src/helpers/field_placement.rs (10)
@@ -12260,7 +12260,7 @@ sources:
     snippet: The 101 (Switching Protocols) status code indicates that the server understands and is willing to comply with the client's request, via the Upgrade header field
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 467
+      line: 465
   - label: lint-http/src/proxy/hop_by_hop.rs
     section: § 11.7.2
     snippet: Unlike Authorization, the Proxy-Authorization header field applies only to the next inbound proxy that demanded authentication using the Proxy-Authenticate header field.
@@ -12504,7 +12504,7 @@ sources:
     - file: lint-http-rules/src/violations/status.rs
       line: 1255
     - file: lint-http/src/proxy/websocket/handshake.rs
-      line: 173
+      line: 174
   - label: no_body_for_1xx_204_304 (2)
     section: § 15.3.5
     snippet: A 204 response is terminated by the end of the header section; it cannot contain content or trailers.
@@ -13836,7 +13836,7 @@ sources:
     - file: lint-http-rules/src/violations/upgrade.rs
       line: 139
     - file: lint-http/src/proxy/exchange.rs
-      line: 545
+      line: 543
   - label: upgrade_and_connection_consistent
     section: § 7.6.1
     snippet: In contrast, a connection-specific field received without a corresponding connection option usually indicates that the field has been improperly forwarded by an intermediary and ought to be ignored by the recipient.
@@ -15128,7 +15128,7 @@ sources:
     - file: lint-http-rules/src/violations/host.rs
       line: 128
     - file: lint-http/src/proxy/exchange.rs
-      line: 429
+      line: 427
   - label: host_and_authority_consistent (2)
     section: § 3.2.2
     snippet: When an origin server receives a request with an absolute-form of request-target, the origin server MUST ignore the received Host header field (if any) and instead use the host information of the request-target.
@@ -15234,7 +15234,7 @@ sources:
     - file: lint-http-rules/src/violations/transfer_coding.rs
       line: 110
     - file: lint-http/src/proxy/exchange.rs
-      line: 515
+      line: 513
   - label: lint-http-rules/src/helpers/content_coding.rs
     section: § 7
     snippet: This differs from a content coding in that the transfer coding is a property of the message rather than a property of the representation that is being transferred.
@@ -15374,27 +15374,27 @@ sources:
     snippet: A proxy that forwards such a request MUST generate a new Host field value based on the received request-target rather than forward the received Host field value.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 428
+      line: 426
   - label: lint-http/src/proxy/exchange.rs (2)
     section: § 3.2.2
     snippet: When a proxy receives a request with an absolute-form of request-target, the proxy MUST ignore the received Host header field (if any) and instead replace it with the host information of the request-target.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 427
+      line: 425
   - label: lint-http/src/proxy/exchange.rs (3)
     section: § 6.1
     snippet: Any recipient along the request/response chain MAY decode the received transfer coding(s) or apply additional transfer coding(s) to the message body, assuming that corresponding changes are made to the Transfer-Encoding field value.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 348
+      line: 346
     - file: lint-http/src/proxy/exchange.rs
-      line: 491
+      line: 489
   - label: lint-http/src/proxy/exchange.rs (4)
     section: § 6.3
     snippet: An intermediary that chooses to forward the message MUST first remove the received Content-Length field and process the Transfer-Encoding (as described below) prior to forwarding the message downstream.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 492
+      line: 490
   - label: lint-http/src/proxy/http.rs
     section: § 3.2.4
     snippet: When a client wishes to request OPTIONS for the server as a whole
@@ -15406,7 +15406,7 @@ sources:
     snippet: If the target URI's path component is empty, the client MUST send "/" as the path within the origin-form of request-target.
     cited_by:
     - file: lint-http/src/proxy/websocket/handshake.rs
-      line: 311
+      line: 312
   - label: no_body_for_1xx_204_304
     section: § 6.1
     snippet: A server MUST NOT send a Transfer-Encoding header field in any response with a status code of 1xx (Informational) or 204 (No Content).
@@ -15528,7 +15528,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 518
     - file: lint-http/src/proxy/websocket/handshake.rs
-      line: 310
+      line: 311
   - label: origin-form
     section: § 3.2.1
     snippet: origin-form    = absolute-path [ "?" query ]
@@ -15696,7 +15696,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 576
     - file: lint-http/src/proxy/exchange.rs
-      line: 514
+      line: 512
   - label: transfer_coding_registered (3)
     section: § 7.1
     snippet: The chunked coding does not define any parameters.
