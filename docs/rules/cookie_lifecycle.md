@@ -14,7 +14,7 @@ Cookies sent by servers via the `Set-Cookie` header establish state that a clien
 * Continuing to send an old value after a newer cookie with the same name/domain/path has been observed. Two cookies of one name at two paths, or at a host and its parent domain, are both sent (RFC 6265 §5.4), so a value either of them holds is not an old one.
 * Transmitting a cookie marked `Secure` over an insecure (HTTP) transport.  The rule only flags this if the actual name/value pair sent corresponds to a known secure cookie, which avoids false positives when a non‑secure cookie with the same name is used.  A request to the user agent's own machine — `localhost`, a name under it, or a loopback address — is not one: RFC 6265 §5.4 leaves a secure protocol "as defined by the user agent", and RFC 6265bis §5.8.3 says user agents count a connection secure "if the host is trusted", naming "localhost".
 
-The store is the client's, not one origin's: a cookie is scoped by host and path and crosses schemes and ports (RFC 6265 §8.5), so a `Secure` cookie set over https and sent over http is seen whole, and the store's own domain, path and channel tests decide which cookies a request may carry. The check relies solely on the captured traffic for a given client; if a cookie appears in a request but the linter has never seen it set in the past, the rule assumes it pre‑dates the capture and does not complain.
+The store is the client's, not one origin's: a cookie is scoped by host and path and crosses schemes and ports (RFC 6265 §8.5), so a `Secure` cookie set over https and sent over http is seen whole, and the store's own domain, path and channel tests decide which cookies a request may carry. The check relies solely on the captured traffic for a given client; if a cookie appears in a request but the linter has never seen it set in the past, the rule assumes it pre‑dates the capture and does not complain. A cookie is the name *and* value sent: a value no `Set-Cookie` wrote is one a script wrote, or the client held from before, and a deletion of its name — which removes only the cookie of that name, domain and path — is not shown to have covered it.
 
 **The store is the one the request left with.** A browser has many requests in flight at once, and a response rotating or deleting a cookie reaches the store after the cookie-strings of requests already on the wire were computed (RFC 6265 §5.4 computes one "from a cookie store and a request-uri" as the request is made). An exchange is recorded once its response is in, and its duration runs from the request's departure, so the store a request is judged against holds only the answers that had arrived when it left, and a cookie's expiry is judged at that instant too: the old value in a request sent before the new one arrived is not a stale one.
 
@@ -137,6 +137,21 @@ enabled = true
 > GET https://www.example.com/app.js HTTP/1.1
 > Host: www.example.com
 > Cookie: id=1                # the answer above was never stored
+```
+
+### ✅ Good — a value a script wrote after the server's deletion
+
+```http
+> GET https://www.example.com/ HTTP/1.1
+> Host: www.example.com
+> Cookie: _ga=1.1.17
+
+< HTTP/1.1 200 OK
+< Set-Cookie: _ga=; Domain=example.com; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT
+
+> GET https://www.example.com/app.js HTTP/1.1
+> Host: www.example.com
+> Cookie: _ga=1.1.18          # written by the page's script, not by an answer
 ```
 
 ### ❌ Bad — expired cookie sent
