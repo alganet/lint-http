@@ -102,6 +102,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [challenge_scheme_missing](violations/challenge_scheme_missing.md) — Authentication parameter belongs to no challenge
 - [challenge_token68_invalid](violations/challenge_token68_invalid.md) — Authentication token68 is indistinguishable from a parameter
 - [charset_empty](violations/charset_empty.md) — Charset parameter carries no name
+- [charset_label_unregistered](violations/charset_label_unregistered.md) — A charset label the Encoding Standard reads is not in the IANA registry
 - [charset_unregistered](violations/charset_unregistered.md) — A charset name is not in the IANA registry
 - [clear_site_data_missing](violations/clear_site_data_missing.md) — A sign-out response does not ask the client to clear its storage
 - [comment_character_forbidden](violations/comment_character_forbidden.md) — Comment holds a character ctext does not admit

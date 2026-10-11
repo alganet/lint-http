@@ -777,6 +777,32 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
       line: 122
+- label: Encoding
+  url: https://encoding.spec.whatwg.org/
+  type: text/html
+  fragments:
+  - label: lint-http-rules/src/registries/encoding_labels.rs
+    section: § 4.2
+    snippet: The table below lists all encodings and their labels user agents must support.
+    cited_by:
+    - file: lint-http-rules/src/registries/encoding_labels.rs
+      line: 14
+    - file: lint-http-rules/src/violations/charset.rs
+      line: 109
+  - label: lint-http-rules/src/registries/mod.rs
+    section: § 4.2
+    snippet: If label is an ASCII case-insensitive match for any of the labels listed in the table below, then return the corresponding encoding; otherwise return failure.
+    cited_by:
+    - file: lint-http-rules/src/registries/mod.rs
+      line: 88
+    - file: lint-http-rules/src/rules/charset_registered.rs
+      line: 322
+  - label: lint-http-rules/src/registries/mod.rs (2)
+    section: § 4.2
+    snippet: Remove any leading and trailing ASCII whitespace from label.
+    cited_by:
+    - file: lint-http-rules/src/registries/mod.rs
+      line: 89
 - label: URL
   url: https://url.spec.whatwg.org/
   type: text/html
@@ -8198,7 +8224,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 188
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 343
+      line: 390
   - label: accept_charset_valid (4)
     section: § 12.5.2
     snippet: Charset names are defined in Section 8.3.2.
@@ -8206,7 +8232,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 262
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 344
+      line: 391
   - label: accept_charset_valid (5)
     section: § 12.5.2
     snippet: The "Accept-Charset" header field can be sent by a user agent to indicate its preferences for charsets in textual response content.
@@ -8222,7 +8248,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 242
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 364
+      line: 411
   - label: accept_encoding_parameter_valid
     section: § 12.5.3
     snippet: 'Accept-Encoding  = #( codings [ weight ] ) codings          = content-coding / "identity" / "*"'
@@ -8822,7 +8848,7 @@ sources:
     snippet: In the fields defined by this document, charset names appear either in parameters (Content-Type), or, for Accept-Encoding, in the form of a plain token.
     cited_by:
     - file: lint-http-rules/src/violations/charset.rs
-      line: 49
+      line: 58
   - label: charset_present
     section: § 8.2
     snippet: In a response to a HEAD request, the representation header fields describe the representation data that would have been enclosed in the content if the same request had been a GET.
@@ -8842,7 +8868,7 @@ sources:
     snippet: 'The "Content-Type" header field indicates the media type of the associated representation: either the representation enclosed in the message content or the selected representation, as determined by the message semantics.'
     cited_by:
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 110
+      line: 122
     - file: lint-http-rules/src/rules/content_type_valid.rs
       line: 118
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
@@ -10278,7 +10304,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1236
     - file: lint-http-rules/src/registries/mod.rs
-      line: 49
+      line: 54
     - file: lint-http-rules/src/rules/auth_scheme_registered.rs
       line: 190
     - file: lint-http-rules/src/rules/basic_auth_base64_valid.rs
@@ -11246,7 +11272,7 @@ sources:
     - file: lint-http-rules/src/helpers/shown.rs
       line: 43
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 320
+      line: 367
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 344
     - file: lint-http-rules/src/rules/content_type_valid.rs
@@ -11476,7 +11502,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 312
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 208
+      line: 237
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
       line: 266
   - label: lint-http-rules/src/helpers/media_type.rs (4)
@@ -11532,7 +11558,7 @@ sources:
     - file: lint-http-rules/src/helpers/response_content.rs
       line: 91
     - file: lint-http-rules/src/registries/mod.rs
-      line: 47
+      line: 52
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 360
     - file: lint-http-rules/src/rules/charset_present.rs
@@ -12162,7 +12188,9 @@ sources:
     - file: lint-http-rules/src/registries/charsets.rs
       line: 14
     - file: lint-http-rules/src/violations/charset.rs
-      line: 72
+      line: 84
+    - file: lint-http-rules/src/violations/charset.rs
+      line: 108
   - label: lint-http-rules/src/registries/field_statuses.rs
     section: § 16.3.1
     snippet: 'Status: "permanent", "provisional", "deprecated", or "obsoleted".'
@@ -12170,7 +12198,7 @@ sources:
     - file: lint-http-rules/src/registries/field_statuses.rs
       line: 14
     - file: lint-http-rules/src/registries/mod.rs
-      line: 116
+      line: 141
     - file: lint-http-rules/src/rules/retired_field_names.rs
       line: 144
     - file: lint-http-rules/src/rules/vary_header_valid.rs
@@ -12194,13 +12222,13 @@ sources:
     snippet: The reason phrases listed here are only recommendations -- they can be replaced by local equivalents or left out altogether without affecting the protocol.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 165
+      line: 190
   - label: lint-http-rules/src/registries/mod.rs (2)
     section: § 5.1
     snippet: Field names are case-insensitive and ought to be registered within the "Hypertext Transfer Protocol (HTTP) Field Name Registry"; see Section 16.3.1.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 95
+      line: 120
     - file: lint-http-rules/src/rules/post_creates_resource.rs
       line: 143
     - file: lint-http-rules/src/rules/trailer_fields_valid.rs
@@ -12214,13 +12242,13 @@ sources:
     snippet: In both cases, charset names are matched case-insensitively.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 48
+      line: 53
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 67
+      line: 78
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 284
+      line: 313
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 373
+      line: 420
   - label: lint-http-rules/src/registries/status_phrases.rs
     section: § 16.2
     snippet: The "Hypertext Transfer Protocol (HTTP) Status Code Registry", maintained by IANA at <https://www.iana.org/assignments/http-status-codes>, registers status code numbers.
@@ -17362,7 +17390,7 @@ sources:
     snippet: Given an array of bytes as input_bytes that represent the chosen field's field-value (which is empty if that field is not present) and field_type (one of "dictionary", "list", or "item"), return the parsed field value.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 81
+      line: 106
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
       line: 446
   - label: lint-http-rules/src/registries/structured_types.rs

@@ -40,6 +40,15 @@ pub const RFC_9110_8_3_2: SpecRef = SpecRef {
     note: "Charset: what the parameter means, that names are matched case-insensitively, and the \"ought to be registered\" guidance that motivates this rule — guidance, not a requirement, and not something this rule verifies",
 };
 
+/// The table a user agent decodes a charset label by: every encoding, and the
+/// labels that get it.
+pub const ENCODING_4_2: SpecRef = SpecRef {
+    spec: "Encoding",
+    section: Some("4.2"),
+    url: "https://encoding.spec.whatwg.org/#names-and-labels",
+    note: "Names and labels — the table of encodings and the labels user agents must support, and the algorithm that gets an encoding from a label",
+};
+
 defects! {
     /// A charset parameter carrying no name: `charset=""`. The parameter is
     /// there, the quoting is closed, and the representation still says nothing
@@ -68,6 +77,9 @@ defects! {
     ///
     /// `warn`. The consequence of an unknown name is a recipient guessing at
     /// the encoding, which is a decoding risk rather than a malformed message.
+    /// That holds for a name no table a recipient decodes by knows, and for
+    /// any name a server reads; a name the Encoding Standard labels, in a
+    /// response a user agent decodes, is [`CHARSET_LABEL_UNREGISTERED`].
     ///
     // cite(RFC 9110 § 8.3.2): "Charset names ought to be registered in the IANA "Character Sets" registry (<https://www.iana.org/assignments/character-sets>) according to the procedures defined in Section 2 of [RFC2978]."
     CHARSET_UNREGISTERED = {
@@ -76,6 +88,31 @@ defects! {
         message: "",
         default_severity: Severity::Warn,
         spec: &[RFC_9110_8_3_2],
+    }
+
+    /// A response's charset name the IANA registry does not hold, which the
+    /// Encoding Standard labels: `charset=utf8`. Still a name § 8.3.2 says
+    /// ought to be registered, and still the one the operator corrects, to
+    /// the encoding's registered name.
+    ///
+    /// **`info`, because the recipient does not guess.** A user agent gets
+    /// the encoding from its label by the Encoding Standard's table, which
+    /// every browser implements, so `utf8` is decoded as UTF-8 and `ascii` as
+    /// windows-1252 with no guessing at all; the harm
+    /// [`CHARSET_UNREGISTERED`] argues its `warn` from does not happen.
+    /// Only a response: a request's `Content-Type` and an `Accept-Charset`
+    /// are read by a server, which the table does not bind. A label that gets
+    /// the replacement encoding is not here either, since a user agent
+    /// decodes none of the content behind it.
+    ///
+    // cite(RFC 9110 § 8.3.2): "Charset names ought to be registered in the IANA "Character Sets" registry (<https://www.iana.org/assignments/character-sets>) according to the procedures defined in Section 2 of [RFC2978]."
+    // cite(Encoding § 4.2): "The table below lists all encodings and their labels user agents must support."
+    CHARSET_LABEL_UNREGISTERED = {
+        id: "charset_label_unregistered",
+        title: "A charset label the Encoding Standard reads is not in the IANA registry",
+        message: "",
+        default_severity: Severity::Info,
+        spec: &[RFC_9110_8_3_2, ENCODING_4_2],
     }
 }
 

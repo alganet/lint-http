@@ -1441,6 +1441,10 @@ severity = "info"
 # Charset parameter carries no name
 severity = "warn"
 
+[violations.charset_label_unregistered]
+# A charset label the Encoding Standard reads is not in the IANA registry
+severity = "info"
+
 [violations.charset_unregistered]
 # A charset name is not in the IANA registry
 severity = "warn"
