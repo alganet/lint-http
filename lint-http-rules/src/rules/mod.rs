@@ -4558,9 +4558,11 @@ enabled = "true"
     /// row is an earlier exchange, then `x`, then the request judged; `x`'s
     /// request leaves a second before the judged one is stamped, and the
     /// judged one either left two seconds before its stamp (before `x`'s
-    /// request did) or at it (after `x` was complete). The last row runs the
-    /// other way: a nonce-count first sent by a request that left later was
-    /// not replayed by this one.
+    /// request did) or at it (after `x` was complete). Four rows are an echo
+    /// or a supplied value, which only an answer that reached the client
+    /// excuses. Two run the other way: a nonce-count first sent by a request
+    /// that left later was not replayed by this one, and a 417 to such a
+    /// request refused nothing this one could have read.
     #[rstest]
     #[case::put_lifts_the_fresh_entry(
         &["max_age_directive_valid"],
@@ -4624,6 +4626,46 @@ enabled = "true"
         CREDENTIAL_N1,
         CREDENTIAL_N1,
         &["digest_credentials_nc_invalid"],
+        false
+    )]
+    #[case::a_tag_handed_later(
+        &["conditional_etag_syntax"],
+        ex("GET", 200, &[], &[("etag", "\"v1\"")]),
+        ex("GET", 200, &[], &[("etag", "abc")]),
+        ex("GET", 200, &[("if-none-match", "abc")], &[("etag", "\"v2\"")]),
+        &["etag_delimiter_missing"],
+        true
+    )]
+    #[case::an_if_range_handed_later(
+        &["conditional_headers_consistent"],
+        ex("GET", 200, &[], &[("etag", "\"v1\"")]),
+        ex("GET", 200, &[], &[("etag", "abc")]),
+        ex("GET", 200, &[("range", "bytes=0-0"), ("if-range", "abc")], &[("etag", "\"v2\"")]),
+        &["http_date_malformed"],
+        true
+    )]
+    #[case::a_cookie_pair_handed_later(
+        &["cookie_pair_valid"],
+        ex("GET", 200, &[], &[]),
+        ex("GET", 200, &[], &[("set-cookie", "b=a b; Path=/")]),
+        ex("GET", 200, &[("cookie", "b=a b")], &[]),
+        &["cookie_value_character_forbidden"],
+        true
+    )]
+    #[case::an_empty_nonce_supplied_later(
+        &["digest_auth_valid"],
+        DIGEST_N1,
+        ex("GET", 401, &[], &[("www-authenticate", "Digest realm=\"r\", nonce=\"\", qop=\"auth\", algorithm=SHA-256")]),
+        ex("GET", 200, &[("authorization", "Digest username=\"u\", realm=\"r\", nonce=\"\", uri=\"/r\", response=\"0000000000000000000000000000000000000000000000000000000000000000\", qop=auth, nc=00000001, cnonce=\"c1\", algorithm=SHA-256")], &[]),
+        &["digest_credentials_parameter_empty"],
+        true
+    )]
+    #[case::a_417_to_a_request_that_left_later(
+        &["expect_header_valid"],
+        ex("GET", 200, &[], &[]),
+        ex("PUT", 417, &[("expect", "100-continue"), ("content-type", "text/plain"), ("content-length", "3")], &[]),
+        ex("PUT", 204, &[("expect", "100-continue"), ("content-type", "text/plain"), ("content-length", "3")], &[]),
+        &["status_417_ignored"],
         false
     )]
     fn an_answer_to_a_request_that_left_later_hands_the_client_nothing(

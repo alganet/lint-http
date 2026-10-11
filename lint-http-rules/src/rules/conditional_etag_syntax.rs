@@ -295,7 +295,9 @@ impl Rule for ConditionalEtagSyntax {
         history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
-        let handed = crate::helpers::validator::tags_handed(history);
+        // An echo is of what reached the client: an answer to a request that
+        // left after this one handed it nothing.
+        let handed = crate::helpers::validator::tags_handed(&history.departed_by(tx.departed()));
         FIELDS
             .iter()
             .flat_map(|(lowercase, shown)| self.field_finding(tx, ctx, lowercase, shown, &handed))
