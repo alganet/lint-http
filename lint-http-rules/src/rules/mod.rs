@@ -4678,4 +4678,98 @@ enabled = "true"
             }
         }
     }
+
+    /// One exchange with the client that made it and its target, for the
+    /// readings that span clients or URIs.
+    type Visit = (u8, &'static str, Exchange);
+
+    /// The same claim as the table above, for the readings that walk past
+    /// one client or one target: the later answer lifts a premature
+    /// revalidation under `s-maxage` or `immutable`, carries the `state` a
+    /// callback names, advertises the format a PATCH sent, or hands this
+    /// client the tag another was handed under `private`. Owed when the
+    /// judged request left before that answer's request did, lifted when the
+    /// answer was complete first.
+    #[rstest]
+    #[case::s_maxage(
+        "s_max_age_enforced",
+        (1, "http://example.com/r", ex("GET", 200, &[], &[("etag", "\"v1\""), ("cache-control", "max-age=60, s-maxage=1"), ("age", "3")])),
+        (1, "http://example.com/r", ex("PUT", 204, &[("content-type", "text/plain")], &[])),
+        (1, "http://example.com/r", ex("GET", 304, &[("if-none-match", "\"v1\"")], &[("etag", "\"v1\"")])),
+        "cache_control_s_maxage_ignored"
+    )]
+    #[case::immutable(
+        "immutable_cache_never_stale",
+        (1, "http://example.com/r", ex("GET", 200, &[], &[("etag", "\"v1\""), ("cache-control", "max-age=60, immutable")])),
+        (1, "http://example.com/r", ex("PUT", 204, &[("content-type", "text/plain")], &[])),
+        (1, "http://example.com/r", ex("GET", 304, &[("if-none-match", "\"v1\"")], &[("etag", "\"v1\"")])),
+        "cache_control_immutable_ignored"
+    )]
+    #[case::accept_patch(
+        "patch_method_content_type_match",
+        (1, "http://example.com/r", ex("GET", 200, &[], &[("accept-patch", "application/json-patch+json")])),
+        (1, "http://example.com/r", ex("GET", 200, &[], &[("accept-patch", "text/plain")])),
+        (1, "http://example.com/r", ex("PATCH", 415, &[("content-type", "text/plain")], &[])),
+        "accept_patch_ignored"
+    )]
+    #[case::private(
+        "private_cache_visibility",
+        (2, "http://example.com/r", ex("GET", 200, &[], &[("etag", "\"p1\""), ("cache-control", "private")])),
+        (1, "http://example.com/r", ex("GET", 200, &[], &[("etag", "\"p1\""), ("cache-control", "private")])),
+        (1, "http://example.com/r", ex("GET", 304, &[("if-none-match", "\"p1\"")], &[("etag", "\"p1\"")])),
+        "cache_control_private_ignored"
+    )]
+    #[case::oauth2_state(
+        "oauth2_code_flow",
+        (1, "https://idp.example/authorize?response_type=code&client_id=c&redirect_uri=https%3A%2F%2Fapp.example%2Fcb&state=s0", ex("GET", 302, &[], &[])),
+        (1, "https://idp.example/authorize?response_type=code&client_id=c&redirect_uri=https%3A%2F%2Fapp.example%2Fcb&state=s1", ex("GET", 302, &[], &[])),
+        (1, "https://app.example/cb?code=c1&state=s1", ex("GET", 200, &[], &[])),
+        "oauth2_state_conflicting"
+    )]
+    fn an_answer_to_a_request_that_left_later_hands_the_client_nothing_across_clients(
+        #[case] rule_id: &str,
+        #[case] earlier: Visit,
+        #[case] x: Visit,
+        #[case] judged: Visit,
+        #[case] id: &str,
+    ) {
+        let at = chrono::Utc::now();
+        let visit = |(client, uri, (method, status, rq, rs)): Visit, stamp, took_ms| {
+            let mut tx = crate::test_helpers::make_test_transaction_with_response(status, rs);
+            tx.client = crate::state::ClientIdentifier::new(
+                std::net::IpAddr::V4(std::net::Ipv4Addr::new(192, 0, 2, client)),
+                "an-agent".to_string(),
+            );
+            tx.request.method = method.into();
+            tx.request.uri = uri.into();
+            tx.request.headers = crate::test_helpers::make_headers_from_pairs(rq);
+            tx.timestamp = stamp;
+            tx.timing.duration_ms = took_ms;
+            tx
+        };
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
+            visit(x, at - chrono::Duration::seconds(1), 0),
+            visit(earlier, at - chrono::Duration::seconds(3), 0),
+        ]);
+        let rule = *RULES
+            .iter()
+            .find(|r| r.id() == rule_id)
+            .expect("a registered rule");
+        for (took_ms, owed) in [(2000, true), (0, false)] {
+            let drawn: Vec<String> = crate::test_helpers::run_rule_all(
+                rule,
+                &visit(judged, at, took_ms),
+                &history,
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[rule_id]),
+            )
+            .into_iter()
+            .map(|v| v.violation)
+            .collect();
+            assert_eq!(
+                drawn.iter().any(|d| d == id),
+                owed,
+                "{id}, the judged request taking {took_ms} ms: {drawn:?}"
+            );
+        }
+    }
 }
