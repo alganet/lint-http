@@ -37,8 +37,11 @@ static DECLARED: &[&ViolationDef] = &[
 /// The fields whose registry cell is blank and whose own document states the
 /// type. The registry is asked first, so a cell filled later takes over.
 // cite(Reporting API § 3.2): "Reporting-Endpoints is a Dictionary Structured Field [STRUCTURED-FIELDS]."
-const TYPED_BY_THEIR_DOCUMENT: &[(&str, StructuredType)] =
-    &[("reporting-endpoints", StructuredType::Dictionary)];
+// cite(Fetch § 3.8): "The `Sec-Purpose` header field is a structured header whose value must be a token."
+const TYPED_BY_THEIR_DOCUMENT: &[(&str, StructuredType)] = &[
+    ("reporting-endpoints", StructuredType::Dictionary),
+    ("sec-purpose", StructuredType::Item),
+];
 
 /// The `field_type` § 4.2 is run with for the lowercased field name `hdr`, if
 /// anything publishes one.
@@ -181,7 +184,13 @@ const REPORTING_3_2: crate::rules::SpecRef = crate::rules::SpecRef {
     spec: "Reporting API",
     section: Some("3.2"),
     url: "https://www.w3.org/TR/reporting-1/#header",
-    note: "`Reporting-Endpoints` defined as a Dictionary, the one configured field whose registry cell is blank",
+    note: "`Reporting-Endpoints` defined as a Dictionary, one of the two configured fields whose registry cell is blank",
+};
+const FETCH_3_8: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "Fetch",
+    section: Some("3.8"),
+    url: "https://fetch.spec.whatwg.org/#sec-purpose-header",
+    note: "`Sec-Purpose` defined as a structured header whose value is a token, an Item: the other configured field whose registry cell is blank",
 };
 const RFC_9651_5: crate::rules::SpecRef = crate::rules::SpecRef {
     spec: "RFC 9651",
@@ -204,9 +213,11 @@ impl RuleMeta for StructuredHeadersValid {
 # column gives it one, or -- where that column is blank -- when the document the
 # registry points at declares the type itself: `Reporting-Endpoints` is
 # registered with an empty column and its own specification writes
-# `Reporting-Endpoints = sf-dictionary`. Registry membership is what bounds the
-# list; a field nobody registered is not on it however its draft describes the
-# value, which is why `Critical-CH` and the `Sec-CH-UA-*` client hints are absent.
+# `Reporting-Endpoints = sf-dictionary`, and Fetch defines `Sec-Purpose`, a
+# request field, as one whose value must be a token. Registry membership is what
+# bounds the list; a field nobody registered is not on it however its draft
+# describes the value, which is why `Critical-CH` and the `Sec-CH-UA-*` client
+# hints are absent.
 #
 # Each field is parsed as the type that column (or its document) gives it; a
 # name added here that nothing types is accepted if it parses as any of the
@@ -220,7 +231,7 @@ headers = ["Accept-CH", "Accept-Query", "Activate-Storage-Access",
     "Cross-Origin-Embedder-Policy-Report-Only",
     "Cross-Origin-Opener-Policy-Report-Only", "Dictionary-ID",
     "Incremental", "Proxy-Public-Address", "Proxy-Status",
-    "Reporting-Endpoints", "Signature", "Signature-Input",
+    "Reporting-Endpoints", "Sec-Purpose", "Signature", "Signature-Input",
     "Unencoded-Digest", "Use-As-Dictionary", "Want-Unencoded-Digest"]
 "#
     }
@@ -242,7 +253,7 @@ headers = ["Accept-CH", "Accept-Query", "Activate-Storage-Access",
     }
 
     fn description(&self) -> &'static str {
-        "Reports a configured header field whose value fails RFC 9651 Structured Fields parsing. The finding is not that a member is malformed but that the **whole field is gone**: §4.2, \"If parsing fails, either the entire field value MUST be ignored … or alternatively the complete HTTP message MUST be treated as malformed\", and field specifications are explicitly not allowed to loosen it. One uppercase letter in a Dictionary key costs every other member of the field.\n\n**Each field is parsed as the type it is defined as.** §4.2's algorithm takes a `field_type` — Dictionary, List or Item — and nothing on the wire carries it; the HTTP Field Name Registry's Structured Type column publishes it, and this rule carries that column. `Reporting-Endpoints` has a blank cell, and the Reporting API's §3.2 defines it as a Dictionary. So `Reporting-Endpoints: \"https://example.com/r\"` is reported: it is a perfectly good String Item, and a Dictionary cannot begin with a DQUOTE, so a browser registers no endpoint. A failure names the member the parse stopped on, under the entry for what went wrong there. A name added to `headers` that nothing types is tried as all three instead, and passes if any of them parses it; when all three fail, the message says what each reading complained about, under `structured_field_malformed`. Point this rule at fields that have no rule of their own — one that reads the members will always say more.\n\n**Every field line is joined first**, as §4.2 requires. A List or Dictionary is a structure over the whole field and its members may be split across lines on purpose; a line judged alone can fail in ways the field does not, and a defect spread across two lines is invisible in either.\n\n**All seven bare-item types**, including the Date (`@1659578233`) and Display String (`%\"caf%c3%a9\"`) that RFC 9651 added over RFC 8941 — §2.4 is explicit that a parser implementing 9651 also parses everything an 8941 one does. A parameter value is any of them.\n\n**A Dictionary key written twice is reported** although the field parses: §4.2.2 keeps the last and ignores the others, so the earlier ones have no effect and the header still reads as though they did.\n\n**Not reported:** an empty List or Dictionary, which §4.2.1 and §4.2.2 parse into an empty structure rather than failing, and which RFC 9651 spells by leaving the field out — whether writing one anyway is worth saying is each field's question. An empty Item is reported, since §4.2.3 finds no bare item in it and the field is discarded."
+        "Reports a configured header field whose value fails RFC 9651 Structured Fields parsing. The finding is not that a member is malformed but that the **whole field is gone**: §4.2, \"If parsing fails, either the entire field value MUST be ignored … or alternatively the complete HTTP message MUST be treated as malformed\", and field specifications are explicitly not allowed to loosen it. One uppercase letter in a Dictionary key costs every other member of the field.\n\n**Each field is parsed as the type it is defined as.** §4.2's algorithm takes a `field_type` — Dictionary, List or Item — and nothing on the wire carries it; the HTTP Field Name Registry's Structured Type column publishes it, and this rule carries that column. `Reporting-Endpoints` has a blank cell, and the Reporting API's §3.2 defines it as a Dictionary; `Sec-Purpose` has one too, and Fetch's §3.8 defines it as a token, an Item. So `Reporting-Endpoints: \"https://example.com/r\"` is reported: it is a perfectly good String Item, and a Dictionary cannot begin with a DQUOTE, so a browser registers no endpoint. A failure names the member the parse stopped on, under the entry for what went wrong there. A name added to `headers` that nothing types is tried as all three instead, and passes if any of them parses it; when all three fail, the message says what each reading complained about, under `structured_field_malformed`. Point this rule at fields that have no rule of their own — one that reads the members will always say more.\n\n**Every field line is joined first**, as §4.2 requires. A List or Dictionary is a structure over the whole field and its members may be split across lines on purpose; a line judged alone can fail in ways the field does not, and a defect spread across two lines is invisible in either.\n\n**All seven bare-item types**, including the Date (`@1659578233`) and Display String (`%\"caf%c3%a9\"`) that RFC 9651 added over RFC 8941 — §2.4 is explicit that a parser implementing 9651 also parses everything an 8941 one does. A parameter value is any of them.\n\n**A Dictionary key written twice is reported** although the field parses: §4.2.2 keeps the last and ignores the others, so the earlier ones have no effect and the header still reads as though they did.\n\n**Not reported:** an empty List or Dictionary, which §4.2.1 and §4.2.2 parse into an empty structure rather than failing, and which RFC 9651 spells by leaving the field out — whether writing one anyway is worth saying is each field's question. An empty Item is reported, since §4.2.3 finds no bare item in it and the field is discarded."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -256,6 +267,7 @@ headers = ["Accept-CH", "Accept-Query", "Activate-Storage-Access",
             RFC_9651_2_4,
             RFC_9651_5,
             REPORTING_3_2,
+            FETCH_3_8,
         ]
     }
 
@@ -317,6 +329,16 @@ headers = ["Accept-CH", "Accept-Query", "Activate-Storage-Access",
                 compliance: Compliance::NonCompliant,
                 label: Some("a String is an Item, and Reporting-Endpoints is a Dictionary"),
                 snippet: "HTTP/1.1 200 OK\nReporting-Endpoints: \"https://example.com/reports\"\n",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("Fetch defines Sec-Purpose as a token, and two of them are a List"),
+                snippet: "GET /next-page HTTP/1.1\nSec-Purpose: prefetch, prefetch\n",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("a prefetch for a prerender, the token with a parameter"),
+                snippet: "GET /next-page HTTP/1.1\nSec-Purpose: prefetch;prerender\n",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -574,6 +596,7 @@ mod tests {
     #[case("cross-origin-opener-policy-report-only")]
     #[case("incremental")]
     #[case("use-as-dictionary")]
+    #[case("sec-purpose")]
     fn the_default_list_carries_the_field(#[case] name: &str) {
         assert!(
             shipped_default_headers().iter().any(|h| h == name),
@@ -1674,6 +1697,45 @@ mod tests {
     fn a_registered_field_in_its_own_type_draws_nothing(#[case] name: &str, #[case] value: &str) {
         let all = typed_findings(name, value);
         assert!(all.is_empty(), "{all:?}");
+    }
+
+    /// `Sec-Purpose` is a request field, typed by Fetch and not by the
+    /// registry, and every user agent sends it on a prefetch: the field is an
+    /// Item, so two of them are a List it cannot be, a space ends the bare
+    /// item before the value does, and a parameter needs a bare item to sit on.
+    #[rstest]
+    #[case("prefetch, prefetch", Some("structured_field_value_malformed"))]
+    #[case("pre fetch", Some("structured_field_value_malformed"))]
+    #[case(";prerender", Some("structured_field_value_empty"))]
+    #[case("prefetch", None)]
+    #[case("prefetch;prerender", None)]
+    fn a_purpose_is_read_as_the_item_fetch_defines(
+        #[case] value: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let shipped = shipped_default_headers();
+        let cfg = make_cfg_with_headers(&shipped.iter().map(String::as_str).collect::<Vec<_>>());
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("sec-purpose", value)]);
+        let all = crate::test_helpers::run_rule_all(
+            &StructuredHeadersValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg,
+        );
+        assert_eq!(
+            all.iter().map(|v| v.violation.as_str()).collect::<Vec<_>>(),
+            expected.into_iter().collect::<Vec<_>>(),
+            "{all:?}"
+        );
+        if expected.is_some() {
+            assert!(
+                all[0].message.contains("request header"),
+                "{}",
+                all[0].message
+            );
+        }
     }
 
     /// A Dictionary that parsed keeps the last of a repeated key, so the
