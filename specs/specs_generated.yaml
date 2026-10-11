@@ -7423,7 +7423,7 @@ sources:
     - file: lint-http-rules/src/rules/immutable_requires_freshness.rs
       line: 179
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 771
+      line: 772
   - label: immutable_cache_never_stale (2)
     section: § 2
     snippet: The immutable extension only applies during the freshness lifetime of the stored response.
@@ -7433,7 +7433,7 @@ sources:
     - file: lint-http-rules/src/rules/immutable_requires_freshness.rs
       line: 178
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 747
+      line: 748
 - label: RFC 8259
   url: https://www.rfc-editor.org/rfc/rfc8259.html
   fragments:
@@ -11974,7 +11974,7 @@ sources:
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
       line: 295
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 866
+      line: 867
   - label: lint-http-rules/src/helpers/status.rs (3)
     section: § 15.2
     snippet: Since HTTP/1.0 did not define any 1xx status codes, a server MUST NOT send a 1xx response to an HTTP/1.0 client.
@@ -13922,7 +13922,7 @@ sources:
     snippet: A recipient will not be able to determine whether this response is appropriate for a later request without forwarding the request to the origin server.
     cited_by:
     - file: lint-http-rules/src/rules/vary_and_cache_consistent.rs
-      line: 121
+      line: 127
   - label: vary_header_valid
     section: § 12.5.5
     snippet: The "Vary" header field in a response describes what parts of a request message, aside from the method and target URI, might have influenced the origin server's process for selecting the content of this response.
@@ -14255,7 +14255,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_present.rs
       line: 141
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 809
+      line: 810
   - label: cache_validation_chain
     section: § 4
     snippet: request header fields nominated by the stored response (if any) match those presented (see Section 4.1)
@@ -14337,7 +14337,7 @@ sources:
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
       line: 89
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 698
+      line: 699
   - label: caching_directive_interaction (3)
     section: § 5.2.2.9
     snippet: The public response directive indicates that a cache MAY store the response even if it would otherwise be prohibited, subject to the constraints defined in Section 3.
@@ -14593,7 +14593,7 @@ sources:
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
       line: 198
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 721
+      line: 722
   - label: lint-http-rules/src/helpers/cache_control.rs (19)
     section: § 5.2.2.3
     snippet: A response that contains the must-understand directive SHOULD also contain the no-store directive.
@@ -14655,7 +14655,7 @@ sources:
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 573
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 679
+      line: 680
   - label: lint-http-rules/src/helpers/stored_response.rs
     section: § 3
     snippet: a max-age response directive
@@ -14757,7 +14757,7 @@ sources:
     - file: lint-http-rules/src/helpers/vary.rs
       line: 80
     - file: lint-http-rules/src/rules/vary_and_cache_consistent.rs
-      line: 111
+      line: 117
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
       line: 146
     - file: lint-http-rules/src/rules/vary_and_cors_consistent.rs
@@ -14765,7 +14765,7 @@ sources:
     - file: lint-http-rules/src/rules/vary_consistent.rs
       line: 76
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 645
+      line: 646
   - label: lint-http-rules/src/helpers/stored_response.rs (13)
     section: § 4.1
     snippet: If (after any normalization that might take place) a header field is absent from a request, it can only match another request if it is also absent there.
@@ -14894,6 +14894,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/max_age_directive_valid.rs
       line: 211
+    - file: lint-http-rules/src/rules/vary_and_cache_consistent.rs
+      line: 147
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 470
   - label: pragma_token_valid
@@ -14953,7 +14955,7 @@ sources:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
       line: 265
     - file: lint-http-rules/src/rules/vary_and_cache_consistent.rs
-      line: 122
+      line: 128
   - label: range_request_and_caching (6)
     section: § 4.3.1
     snippet: 'When generating a conditional request for validation, a cache:'

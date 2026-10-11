@@ -19,7 +19,8 @@ static DECLARED: &[&ViolationDef] = &[&CACHE_CONTROL_REDUNDANT];
 ///
 /// `public` is not flagged. It licenses storage, not unvalidated reuse, and a
 /// stored `Vary: *` response is one a cache may still validate and then serve
-/// (RFC 9111 §4.3.1).
+/// (RFC 9111 §4.3.1). Nor is a lifetime of zero, which licenses no reuse at all
+/// without validation.
 pub struct VaryAndCacheConsistent;
 
 /// The specification references this rule declares, each named so a finding
@@ -47,7 +48,7 @@ impl RuleMeta for VaryAndCacheConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "When a response includes `Vary: *`, no cache reuses it without validation: a `Vary: *` always fails to match (RFC 9111 §4.1), so the only reuse left is the kind a request forwarded to the origin can establish — RFC 9110 §12.5.5: a recipient \"will not be able to determine whether this response is appropriate for a later request without forwarding the request to the origin server\". A freshness lifetime is a licence for the other kind — `Cache-Control: max-age` and `s-maxage` say how long a stored response may be served *without* asking — so on such a response it is never used. This rule flags each freshness directive written beside `Vary: *`.\n\n**`public` is not flagged.** It licenses a cache to store the response, and a stored `Vary: *` response is still one a cache may validate and then serve: RFC 9111 §4.3.1 lets a cache validate a response it cannot choose with the request it is sending. `no-cache` is not flagged either: it asks for validation, which is what the wildcard already makes every reuse need.\n\n**Two reasonable readings, one finding.** An operator writing `max-age=86400` beside `Vary: *` either wanted a cache and has none that serves without asking, or wanted none and wrote a lifetime nothing will read; either way one of the two fields is not doing what it says."
+        "When a response includes `Vary: *`, no cache reuses it without validation: a `Vary: *` always fails to match (RFC 9111 §4.1), so the only reuse left is the kind a request forwarded to the origin can establish — RFC 9110 §12.5.5: a recipient \"will not be able to determine whether this response is appropriate for a later request without forwarding the request to the origin server\". A freshness lifetime is a licence for the other kind — `Cache-Control: max-age` and `s-maxage` say how long a stored response may be served *without* asking — so on such a response it is never used. This rule flags each freshness directive written beside `Vary: *`.\n\n**`public` is not flagged.** It licenses a cache to store the response, and a stored `Vary: *` response is still one a cache may validate and then serve: RFC 9111 §4.3.1 lets a cache validate a response it cannot choose with the request it is sending. `no-cache` is not flagged either: it asks for validation, which is what the wildcard already makes every reuse need, and neither is a lifetime of zero (`max-age=0`, `s-maxage=0`), which licenses no reuse without validation and asks for the same thing.\n\n**Two reasonable readings, one finding.** An operator writing `max-age=86400` beside `Vary: *` either wanted a cache and has none that serves without asking, or wanted none and wrote a lifetime nothing will read; either way one of the two fields is not doing what it says."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -74,6 +75,11 @@ impl RuleMeta for VaryAndCacheConsistent {
                 compliance: Compliance::NonCompliant,
                 label: None,
                 snippet: "HTTP/1.1 200 OK\nVary: *\nCache-Control: max-age=3600\n\n<response body>",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("— a lifetime of zero licenses no reuse without validation"),
+                snippet: "HTTP/1.1 200 OK\nVary: *\nCache-Control: no-cache, max-age=0\n\n<response body>",
             },
         ]
     }
@@ -131,8 +137,18 @@ impl Rule for VaryAndCacheConsistent {
             // dealt with the `s-maxage` written beside it. The finding names the
             // directive, so the two sentences differ.
             let mut out = Vec::new();
+            //
+            // **A zero is not a lifetime.** `max-age=0` licenses no reuse
+            // without validation, which is the criterion above; it asks for the
+            // validation every reuse already needs, as `no-cache` does, and
+            // there is no lifetime for the sentence to call unused. An
+            // analytics beacon answering `no-cache, no-store, max-age=0` beside
+            // `Vary: *` was told the lifetime it never gave was dead.
+            // cite(RFC 9111 § 5.2.2.1): "The max-age response directive indicates that the response is to be considered stale after its age is greater than the specified number of seconds."
             for directive in crate::helpers::cache_control::directives_in(&lines) {
-                if ADVERTISES_REUSE.iter().any(|name| directive.is(name)) {
+                if ADVERTISES_REUSE.iter().any(|name| directive.is(name))
+                    && directive.delta_seconds() != Some(0)
+                {
                     let name = directive.name.to_ascii_lowercase();
                     out.push(ctx.report_with(&CACHE_CONTROL_REDUNDANT, format!(
                             "Response includes Vary: '*' and Cache-Control directive '{}'; a response with Vary: '*' is never reused without validation, so the freshness lifetime '{}' gives it is never used",
@@ -229,6 +245,18 @@ mod tests {
     #[case(Some("*"), Some("public"), 0)]
     #[case(Some("*"), Some("public, max-age=60"), 1)]
     #[case(Some("*"), Some("no-cache"), 0)]
+    // A zero is no lifetime: it licenses no reuse without validation, so it
+    // asks for what the wildcard already demands, as `no-cache` does. Quoted,
+    // it is still zero; beside a lifetime, the lifetime is still reported.
+    #[case(Some("*"), Some("max-age=0"), 0)]
+    #[case(Some("*"), Some("s-maxage=0"), 0)]
+    #[case(Some("*"), Some("max-age=\"0\""), 0)]
+    #[case(
+        Some("*"),
+        Some("no-cache, no-store, max-age=0, no-transform, private"),
+        0
+    )]
+    #[case(Some("*"), Some("max-age=0, s-maxage=600"), 1)]
     #[case(Some("Accept-Encoding"), Some("max-age=60"), 0)]
     #[case(None, Some("max-age=60"), 0)]
     fn check_cases(#[case] vary: Option<&str>, #[case] cc: Option<&str>, #[case] expected: usize) {

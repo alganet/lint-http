@@ -634,7 +634,8 @@ defects! {
     /// origin server", and RFC 9111 § 4.3.1 lets a cache validate a response it
     /// cannot choose. `no-cache` is
     /// not this entry either: it asks for the validation the wildcard already
-    /// makes every reuse need.
+    /// makes every reuse need, and neither is `max-age=0` or `s-maxage=0`,
+    /// which give no lifetime to be dead and ask for the same validation.
     ///
     /// **`_redundant`, because no sentence is broken**: nothing forbids the
     /// pairing and both fields are well-formed. `warn` rather than the `info`
