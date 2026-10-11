@@ -1047,9 +1047,9 @@ pub fn may_hold(
 ) -> bool {
     // Each cookie set before `at` could have arrived, beside the interval
     // its header section arrived in.
+    let history = history.departed_by(at);
     let set: Vec<_> = history
         .responses()
-        .filter(|(past, _)| past.departed() <= at)
         .flat_map(|(past, resp)| {
             crate::helpers::headers::field_lines_as_written(&resp.headers, "set-cookie")
                 .into_iter()
