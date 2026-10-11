@@ -7421,7 +7421,7 @@ sources:
     - file: lint-http-rules/src/rules/immutable_cache_never_stale.rs
       line: 208
     - file: lint-http-rules/src/rules/immutable_requires_freshness.rs
-      line: 179
+      line: 182
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 772
   - label: immutable_cache_never_stale (2)
@@ -7431,7 +7431,7 @@ sources:
     - file: lint-http-rules/src/rules/immutable_cache_never_stale.rs
       line: 209
     - file: lint-http-rules/src/rules/immutable_requires_freshness.rs
-      line: 178
+      line: 181
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 748
 - label: RFC 8259
