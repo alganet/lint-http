@@ -190,8 +190,13 @@ impl Rule for DigestAuthValid {
                 .find(|e| e.credentials.shown == shown)
                 .and_then(|exchange| {
                     let (params, _) = crate::helpers::auth::parse_auth_params(rest);
+                    // The challenge it answers is one that could have reached
+                    // the client: a 401 to a request that left after this one
+                    // supplied it nothing.
                     crate::helpers::answered_challenge::digest_challenge_answered(
-                        history, exchange, &params,
+                        &history.departed_by(tx.departed()),
+                        exchange,
+                        &params,
                     )
                 });
             out.extend(credential_defects(shown, rest, answered.as_ref(), ctx));

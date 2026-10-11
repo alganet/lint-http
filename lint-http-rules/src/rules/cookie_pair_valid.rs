@@ -133,7 +133,9 @@ impl Rule for CookiePairValid {
         if tx.request.headers.get("cookie").is_none() {
             return Vec::new();
         }
-        let handed = crate::helpers::cookie::pairs_handed(history);
+        // An echo is of what reached the client: an answer to a request that
+        // left after this one handed it nothing.
+        let handed = crate::helpers::cookie::pairs_handed(&history.departed_by(tx.departed()));
         // One finding per `cookie-pair`, not one per request. Every `Cookie`
         // field line is a separate `cookie-string` and every `;`-separated
         // segment on a line is a separate `cookie-pair`, and the comment that

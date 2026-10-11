@@ -2095,7 +2095,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 839
     - file: lint-http-rules/src/rules/cookie_pair_valid.rs
-      line: 197
+      line: 199
   - label: lint-http-rules/src/helpers/cookie.rs (20)
     section: § 5.8.3
     snippet: Typically, user agents consider a connection secure if the connection makes use of transport-layer security, such as SSL or TLS [TLS13], or if the host is trusted. For example, most user agents consider "https" to be a scheme that denotes a secure protocol and "localhost" to be trusted host.
@@ -2954,7 +2954,7 @@ sources:
     snippet: This MUST be specified if a qop directive is sent (see above), and MUST NOT be specified if the server did not send a qop directive in the WWW-Authenticate header field.
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
-      line: 327
+      line: 332
 - label: RFC 2765
   url: https://www.rfc-editor.org/rfc/rfc2765.html
   fragments:
@@ -4548,7 +4548,7 @@ sources:
     - file: lint-http-rules/src/rules/cookie_lifecycle.rs
       line: 325
     - file: lint-http-rules/src/rules/cookie_pair_valid.rs
-      line: 156
+      line: 158
   - label: cookie_lifecycle (3)
     section: § 5.3
     snippet: The user agent MUST evict all expired cookies from the cookie store if, at any time, an expired cookie exists in the cookie store.
@@ -4626,7 +4626,7 @@ sources:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
       line: 329
     - file: lint-http-rules/src/rules/cookie_pair_valid.rs
-      line: 182
+      line: 184
     - file: lint-http-rules/src/violations/cookie.rs
       line: 542
     - file: lint-http-rules/src/violations/cookie.rs
@@ -4868,7 +4868,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 917
     - file: lint-http-rules/src/rules/cookie_pair_valid.rs
-      line: 196
+      line: 198
   - label: lint-http-rules/src/helpers/cookie.rs (32)
     section: § 5.4
     snippet: The cookie's host-only-flag is true and the canonicalized request-host is identical to the cookie's domain.
@@ -6841,13 +6841,13 @@ sources:
     snippet: 'For historical reasons, a sender MUST NOT generate the quoted string syntax for the following parameters: algorithm, qop, and nc.'
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
-      line: 379
+      line: 384
   - label: digest_auth_valid (2)
     section: § 3.4
     snippet: 'For historical reasons, a sender MUST only generate the quoted string syntax for the following parameters: username, realm, nonce, uri, response, cnonce, and opaque.'
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
-      line: 378
+      line: 383
     - file: lint-http-rules/src/violations/digest_credentials.rs
       line: 152
   - label: digest_auth_valid (3)
@@ -6855,7 +6855,7 @@ sources:
     snippet: If a parameter or its value is improper, or required parameters are missing, the proper response is a 4xx error code.
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
-      line: 264
+      line: 269
     - file: lint-http-rules/src/violations/digest_credentials.rs
       line: 124
   - label: username-star
@@ -6863,25 +6863,25 @@ sources:
     snippet: If the userhash parameter value is set "false" and the username contains characters not allowed inside the ABNF quoted-string production, the user's name can be sent with this parameter, using the extended notation defined in [RFC5987].
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
-      line: 418
+      line: 423
   - label: username-quoted
     section: § 3.4
     snippet: If the username contains characters not allowed inside the ABNF quoted-string production, the username* parameter can be used.
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
-      line: 280
+      line: 285
   - label: cnonce
     section: § 3.4
     snippet: This parameter MUST be used by all implementations.
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
-      line: 326
+      line: 331
   - label: digest_auth_valid (4)
     section: § 3.4.2
     snippet: A1       = unq(username) ":" unq(realm) ":" passwd
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
-      line: 224
+      line: 229
   - label: digest_auth_valid (5)
     section: § 3.8
     snippet: The Digest Authentication scheme can also be used for authenticating users to proxies, proxies to proxies, or proxies to origin servers by use of the Proxy-Authenticate and Proxy-Authorization header fields.
@@ -7284,7 +7284,7 @@ sources:
     snippet: '"Authorization" (as used in HTTP Digest Authentication, defined in [RFC7616]),'
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
-      line: 419
+      line: 424
   - label: reserved
     section: § 3.2.1
     snippet: Extension character encodings (mime-charset) are reserved for future use.
@@ -9620,7 +9620,7 @@ sources:
     snippet: A server that receives an Expect field value containing a member other than 100-continue MAY respond with a 417 (Expectation Failed) status code to indicate that the unexpected expectation cannot be met.
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 373
+      line: 376
   - label: expect_header_valid (5)
     section: § 10.1.1
     snippet: The Expect field value is case-insensitive.
@@ -9642,7 +9642,7 @@ sources:
     snippet: expectation = token [ "=" ( token / quoted-string ) parameters ]
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 447
+      line: 450
     - file: lint-http-rules/src/violations/expect.rs
       line: 72
     - file: lint-http-rules/src/violations/expect.rs
@@ -9670,7 +9670,7 @@ sources:
     snippet: Parameters in media type, media range, and expectation can be empty via one or more trailing semicolons.
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 644
+      line: 647
   - label: extension_headers_registered
     section: § 16.3
     snippet: Most fields are designed with the expectation that a recipient can safely ignore (but forward downstream) any field not recognized
@@ -10108,7 +10108,7 @@ sources:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 474
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 448
+      line: 451
     - file: lint-http-rules/src/rules/from_header_email_syntax.rs
       line: 299
     - file: lint-http-rules/src/rules/http_version_syntax.rs
@@ -11442,7 +11442,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 534
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 677
+      line: 680
     - file: lint-http-rules/src/violations/parameter.rs
       line: 156
   - label: lint-http-rules/src/helpers/media_type.rs (3)
@@ -11470,7 +11470,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 467
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 599
+      line: 602
   - label: parameter-value grammar
     section: § 5.6.6
     snippet: parameter-value = ( token / quoted-string )
@@ -11480,7 +11480,7 @@ sources:
     - file: lint-http-rules/src/helpers/word.rs
       line: 26
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 600
+      line: 603
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 101
     - file: lint-http-rules/src/violations/parameter.rs
@@ -11498,7 +11498,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 242
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 597
+      line: 600
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
       line: 256
   - label: lint-http-rules/src/helpers/media_type.rs (6)
@@ -11572,7 +11572,7 @@ sources:
     - file: lint-http-rules/src/rules/content_disposition_parameter_valid.rs
       line: 343
     - file: lint-http-rules/src/rules/expect_header_valid.rs
-      line: 598
+      line: 601
     - file: lint-http-rules/src/violations/parameter.rs
       line: 77
     - file: lint-http-rules/src/violations/parameter.rs

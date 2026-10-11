@@ -393,7 +393,9 @@ impl Rule for ConditionalHeadersConsistent {
             }
             out.extend(if_range_value_defect(
                 &line,
-                &crate::helpers::validator::tags_handed(history),
+                // An echo is of what reached the client: an answer to a
+                // request that left after this one handed it nothing.
+                &crate::helpers::validator::tags_handed(&history.departed_by(tx.departed())),
                 ctx,
             ));
         }
