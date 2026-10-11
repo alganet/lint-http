@@ -1014,6 +1014,70 @@ pub fn build_cookie_store(
         .collect()
 }
 
+/// Whether a user agent may hold `value` for the cookie `name` when a request
+/// leaves at `at`: an answer handed it, in a `Set-Cookie` of a cookie
+/// `applies` says the request carries, and no answer is known to have
+/// replaced it by then.
+///
+/// **A user agent stores a cookie when the header section carrying it
+/// arrives, and a record does not say when that was.** It says the interval:
+/// after the request [departed](crate::http_transaction::HttpTransaction::departed),
+/// and by the stamp, which is the body's end. [`build_cookie_store`] orders
+/// answers by their stamps and holds only those complete by `at`, and both
+/// readings read the interval's far end as the instant. A page's subresources
+/// leave together and come back together; where every answer re-sets a
+/// cookie, the user agent holds whichever header section it read last, and
+/// the client sent a value the store had ordered behind another, or one an
+/// answer still streaming had already handed it, and was reported for a
+/// stale value it was handed in the same instant.
+///
+/// So an answer may have handed its value before `at` if its request had
+/// left by then, and it was replaced for certain only by an answer to a
+/// request that left after its stamp and completed by `at`. Two answers
+/// whose intervals overlap are ordered by neither. A value held this way is
+/// the exchange's, whatever [`build_cookie_store`] holds.
+// cite(draft-ietf-httpbis-rfc6265bis § 4.1.2): "When the user agent receives a Set-Cookie header field, the user agent stores the cookie together with its attributes."
+// cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the cookie store contains a cookie with the same name, domain, host-only-flag, and path as the newly-created cookie:"
+pub fn may_hold(
+    history: &crate::transaction_history::TransactionHistory,
+    at: chrono::DateTime<chrono::Utc>,
+    name: &str,
+    value: &str,
+    applies: impl Fn(&Cookie) -> bool,
+) -> bool {
+    // Each cookie set before `at` could have arrived, beside the interval
+    // its header section arrived in.
+    let set: Vec<_> = history
+        .responses()
+        .filter(|(past, _)| past.departed() <= at)
+        .flat_map(|(past, resp)| {
+            crate::helpers::headers::field_lines_as_written(&resp.headers, "set-cookie")
+                .into_iter()
+                .filter_map(move |line| {
+                    parse_set_cookie(
+                        &line,
+                        &past.request.uri,
+                        &past.request.headers,
+                        past.timestamp,
+                    )
+                })
+                .map(move |cookie| (cookie, past.departed(), past.timestamp))
+        })
+        .filter(|(cookie, _, _)| cookie.name == name && applies(cookie))
+        .collect();
+    set.iter().any(|(held, _, arrived_by)| {
+        held.value == value
+            && !held.is_expired_at(at)
+            && !set.iter().any(|(later, left, stamped)| {
+                later.domain == held.domain
+                    && later.host_only == held.host_only
+                    && later.path == held.path
+                    && left > arrived_by
+                    && *stamped <= at
+            })
+    })
+}
+
 /// Whether `tx`'s request left without the cookies its client's store held
 /// for it: no `Cookie` field, where the store as the request departed held a
 /// cookie § 5.4 puts on it whatever the site the request came from.

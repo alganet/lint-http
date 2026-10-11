@@ -2363,7 +2363,7 @@ enabled = "true"
         // this document's names for them. What it exports besides those
         // splitters is a predicate, a lookup, a sentence, or one whole cookie
         // assembled out of a walk that has already happened.
-        const NOT_A_MEMBER_WALK: [&str; 39] = [
+        const NOT_A_MEMBER_WALK: [&str; 40] = [
             "quoting_is_balanced",
             "channel_allows",
             // Which channel a request travelled, asked of its target and host.
@@ -2387,6 +2387,9 @@ enabled = "true"
             "storage_refusals",
             "find_invalid_cookie_octet",
             "build_cookie_store",
+            // Whether a client may hold one value of one cookie: a question
+            // about the answers that set it, not a walk of a field.
+            "may_hold",
             // The cookie-pair of every `Set-Cookie` line a history carried:
             // the pair `split_set_cookie` already cut, and none of the
             // attributes that are that line's repetition.

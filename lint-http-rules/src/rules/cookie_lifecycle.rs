@@ -302,9 +302,18 @@ impl Rule for CookieLifecycle {
         // computed, so neither the store nor the walk asking what was ever
         // set reads one. Expiry is judged at the same instant -- a cookie
         // whose lifetime ran out mid-flight was live when it was sent.
+        // An answer still streaming may have handed its value already, and
+        // two whose lifetimes overlapped have no order a record states; a
+        // value either could have left the client holding is not one it
+        // should have dropped, which is `may_hold`'s question, asked of every
+        // answer and not only the complete ones.
         let departed = tx.departed();
+        let handed = history;
         let history = &history.complete_by(departed);
         let live = crate::helpers::cookie::build_cookie_store(history, departed);
+        let may_hold = |name: &str, value: &str| {
+            crate::helpers::cookie::may_hold(handed, departed, name, value, |c| request.applies(c))
+        };
 
         // The pair is the unit, not the request. § 4.2.1 writes the field as
         // `cookie-pair *( ";" SP cookie-pair )`, so the pairs share a line and
@@ -341,7 +350,7 @@ impl Rule for CookieLifecycle {
                 .collect();
 
             if !applicable.is_empty() {
-                if applicable.iter().all(|c| c.value != value) {
+                if applicable.iter().all(|c| c.value != value) && !may_hold(&name, &value) {
                     // A stable sort, so equally specific cookies keep the
                     // order the store was built in.
                     applicable.sort_by_key(|c| std::cmp::Reverse((c.path.len(), c.domain.len())));
@@ -367,7 +376,11 @@ impl Rule for CookieLifecycle {
                 continue;
             }
 
-            // Nothing live by that name. Why not?
+            // Nothing live by that name. Why not? Not because an answer that
+            // overlapped the one deleting it had set it again.
+            if may_hold(&name, &value) {
+                continue;
+            }
             match previously_set(history, &name, &request) {
                 // It was live once and is not now, so the client is holding
                 // a store the user agent was required to have emptied.
@@ -661,6 +674,48 @@ mod tests {
         let mut tx = make_tx_with_req("https://example.com/", Some("a=1"));
         tx.timestamp = ts + chrono::Duration::seconds(20);
         tx.timing.duration_ms = duration_s * 1000;
+        let history =
+            crate::transaction_history::TransactionHistory::from_transactions(vec![prev2, prev1]);
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_lifecycle"]);
+        let found = crate::test_helpers::run_rule_all(&CookieLifecycle, &tx, &history, &cfg);
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, expected);
+    }
+
+    /// **Answers whose lifetimes overlapped have no order.** A user agent
+    /// stores a cookie when the header section arrives, which happened after
+    /// the request left and by the stamp; two answers stamped ten seconds
+    /// apart whose requests left fifteen seconds before each overlap, and
+    /// either one's value may be the one the client read last. An answer
+    /// whose request left before this one may have handed its value while
+    /// its body was still streaming. Each control orders the same answers: the
+    /// second request leaves after the first answer's stamp, or after the
+    /// request being judged.
+    #[rstest::rstest]
+    #[case::rotated_concurrently("a=2; Path=/", (15, 15, 0), "a=1", &[])]
+    #[case::rotated_in_order("a=2; Path=/", (0, 0, 0), "a=1", &["cookie_value_conflicting"])]
+    #[case::rotated_mid_stream("a=2; Path=/", (0, 15, 15), "a=2", &[])]
+    #[case::rotated_after_departure("a=2; Path=/", (0, 4, 15), "a=2", &["cookie_value_conflicting"])]
+    #[case::deleted_concurrently("a=; Max-Age=0; Path=/", (15, 15, 0), "a=1", &[])]
+    #[case::deleted_in_order("a=; Max-Age=0; Path=/", (0, 0, 0), "a=1", &["cookie_scope_ignored"])]
+    fn answers_whose_lifetimes_overlapped_have_no_order(
+        #[case] second: &str,
+        #[case] durations_s: (u64, u64, u64),
+        #[case] sent: &str,
+        #[case] expected: &[&str],
+    ) {
+        let ts = Utc::now();
+        let mut prev1 = make_resp_tx("https://example.com/", Some("a=1; Path=/"), Some(ts));
+        prev1.timing.duration_ms = durations_s.0 * 1000;
+        let mut prev2 = make_resp_tx(
+            "https://example.com/",
+            Some(second),
+            Some(ts + chrono::Duration::seconds(10)),
+        );
+        prev2.timing.duration_ms = durations_s.1 * 1000;
+        let mut tx = make_tx_with_req("https://example.com/", Some(sent));
+        tx.timestamp = ts + chrono::Duration::seconds(20);
+        tx.timing.duration_ms = durations_s.2 * 1000;
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![prev2, prev1]);
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_lifecycle"]);
