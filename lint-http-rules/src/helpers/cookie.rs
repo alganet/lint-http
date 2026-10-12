@@ -968,6 +968,14 @@ pub fn build_cookie_store(
         .collect()
 }
 
+/// A cookie the store no longer holds, beside the instant its answer arrived
+/// and the instant the answer replacing or deleting it did.
+type Removed = (
+    Cookie,
+    chrono::DateTime<chrono::Utc>,
+    chrono::DateTime<chrono::Utc>,
+);
+
 /// [`build_cookie_store`]'s walk: the store at `at`, each cookie beside the
 /// instant its answer arrived, and the exchanges whose answers it did not
 /// store from because their requests left without it.
@@ -983,10 +991,16 @@ fn walk_the_store(
     // Each cookie beside the instant its answer arrived, which is what
     // `left_without_the_store` asks of the store a request left with.
     let mut live_cookies: Vec<(Cookie, chrono::DateTime<chrono::Utc>)> = Vec::new();
+    // Each cookie an answer replaced or deleted, beside the instant it arrived
+    // and the instant that answer did. The walk reaches a request at its
+    // stamp, and an answer stamped between its departure and its stamp has
+    // already been applied: the cookie it removed was still held when the
+    // request left, and is the store's evidence about that request.
+    let mut removed: Vec<Removed> = Vec::new();
     let mut not_stored_from = Vec::new();
 
     for prev in history_items.iter().rev() {
-        if left_without_the_store(prev, &live_cookies) {
+        if left_without_the_store(prev, &live_cookies, &removed) {
             not_stored_from.push(prev.id);
             continue;
         }
@@ -1012,12 +1026,19 @@ fn walk_the_store(
                     // first, and a client sending both was reported for one
                     // of them being stale.
                     // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the cookie store contains a cookie with the same name, domain, host-only-flag, and path as the newly-created cookie:"
-                    live_cookies.retain(|(c, _)| {
-                        !(c.name == cookie.name
-                            && c.domain == cookie.domain
-                            && c.host_only == cookie.host_only
-                            && c.path == cookie.path)
-                    });
+                    let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut live_cookies)
+                        .into_iter()
+                        .partition(|(c, _)| {
+                            c.name == cookie.name
+                                && c.domain == cookie.domain
+                                && c.host_only == cookie.host_only
+                                && c.path == cookie.path
+                        });
+                    live_cookies = kept;
+                    removed.extend(
+                        gone.into_iter()
+                            .map(|(c, arrived)| (c, arrived, prev.timestamp)),
+                    );
 
                     if !cookie.is_expired_at(prev.timestamp) {
                         live_cookies.push((cookie, prev.timestamp));
@@ -1141,6 +1162,15 @@ pub fn may_hold(
 /// each credentialed request after the first: the first preflight's value
 /// displaced the held one, and every later preflight then left with nothing
 /// held to show it was one.
+///
+/// **The store a request left with holds what an answer stamped after the
+/// departure removed.** The walk reaches a request at its stamp, by which
+/// time an answer that arrived while it was on the wire has been applied, so
+/// `removed` keeps each cookie a replacement or deletion took out, and a
+/// cookie removed after the departure is one the request left beside. Read
+/// from the walked store alone, a request leaving without credentials after a
+/// held cookie arrived, and before the answer replacing it did, looked like
+/// one that left with nothing to carry, and its answer was stored.
 // cite(Fetch § 4.7): "If includeCredentials is true, then the user agent should parse and store response `Set-Cookie` headers given request and response."
 // cite(Fetch § 3.3.2): "A CORS-preflight request is a CORS request that checks to see if the CORS protocol is understood. It uses `OPTIONS` as method and includes the following header:"
 // cite(Fetch § 3.3.5): "Note that even so, a CORS-preflight request never includes credentials."
@@ -1151,6 +1181,7 @@ pub fn may_hold(
 fn left_without_the_store(
     tx: &crate::http_transaction::HttpTransaction,
     store: &[(Cookie, chrono::DateTime<chrono::Utc>)],
+    removed: &[Removed],
 ) -> bool {
     if tx.request.headers.contains_key("cookie") {
         return false;
@@ -1178,7 +1209,13 @@ fn left_without_the_store(
         tx.request.method.as_str(),
         "GET" | "HEAD" | "OPTIONS" | "TRACE"
     );
-    store.iter().any(|(c, arrived)| {
+    let mut held_then = store.iter().map(|(c, arrived)| (c, arrived)).chain(
+        removed
+            .iter()
+            .filter(|(_, _, gone)| *gone > departed)
+            .map(|(c, arrived, _)| (c, arrived)),
+    );
+    held_then.any(|(c, arrived)| {
         *arrived <= departed
             && !c.is_expired_at(departed)
             && match c.same_site {
@@ -2257,6 +2294,58 @@ mod tests {
             .map(|c| c.value)
             .collect();
         assert_eq!(values, [held_value]);
+    }
+
+    /// **The store a request left with holds what a later answer removed.**
+    /// `k=1` (`SameSite=None`) arrives at 0 ms; a request without credentials
+    /// that left at -3 ms sets `k=2` at 2 ms, and with nothing held when it
+    /// left it is stored; a second leaves at 1 ms with no `Cookie` field, when
+    /// `k=1` was held and `k=2` had not arrived, and its `k=3` is not stored.
+    /// Carrying the cookie, or leaving after `k=2` arrived and `k=2` being
+    /// `Strict` and same-site, its answer replaces `k=2`.
+    #[rstest]
+    #[case::left_beside_the_removed_cookie(None, 2, "SameSite=None", "2")]
+    #[case::carried_the_cookie(Some("k=1"), 2, "SameSite=None", "3")]
+    #[case::left_after_a_strict_replacement(None, 0, "SameSite=Strict", "3")]
+    fn the_store_a_request_left_with_holds_what_a_later_answer_removed(
+        #[case] cookie_field: Option<&str>,
+        #[case] second_ms: u64,
+        #[case] replacement_same_site: &str,
+        #[case] stored: &str,
+    ) {
+        let ts = chrono::Utc::now();
+        let at = |ms: i64| ts + chrono::Duration::milliseconds(ms);
+        let held = set_cookie_tx(
+            "https://a.example.com/",
+            "k=1; Domain=example.com; Path=/; Secure; SameSite=None",
+            at(0),
+        );
+        let mut first = set_cookie_tx(
+            "https://b.example.com/x",
+            &format!("k=2; Domain=example.com; Path=/; Secure; {replacement_same_site}"),
+            at(2),
+        );
+        first.timing.duration_ms = 5;
+        let mut second = set_cookie_tx(
+            "https://b.example.com/y",
+            "k=3; Domain=example.com; Path=/; Secure; SameSite=None",
+            at(3),
+        );
+        second.timing.duration_ms = second_ms;
+        if let Some(value) = cookie_field {
+            second.request.headers.insert(
+                "cookie",
+                hyper::header::HeaderValue::from_str(value).unwrap(),
+            );
+        }
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
+            second, first, held,
+        ]);
+        let values: Vec<_> = build_cookie_store(&history, at(4))
+            .into_iter()
+            .map(|c| c.value)
+            .collect();
+        assert_eq!(values, [stored]);
     }
 
     /// A `Secure` cookie is not sent over `http`, so a request there carrying
