@@ -802,6 +802,46 @@ mod tests {
         assert_eq!(ids, expected);
     }
 
+    /// **An answer whose request may have left first may have handed the
+    /// value.** Its record's duration names an instant half a millisecond
+    /// after the judged request's, inside a millisecond that began before it;
+    /// the control's begins a full millisecond after.
+    #[rstest::rstest]
+    #[case::left_in_the_same_millisecond(500, &[])]
+    #[case::left_a_millisecond_after(1000, &["cookie_value_conflicting"])]
+    fn an_answer_whose_request_may_have_left_first_may_have_handed_the_value(
+        #[case] left_after_us: i64,
+        #[case] expected: &[&str],
+    ) {
+        let ts = Utc::now();
+        let prev1 = make_resp_tx("https://example.com/", Some("a=1; Path=/"), Some(ts));
+        let mut tx = make_tx_with_req("https://example.com/", Some("a=2"));
+        tx.timing.duration_ms = 5;
+        tx.timestamp = ts + chrono::Duration::seconds(10);
+        // Its request leaves after the judged one's record says that one
+        // did, and its answer completes two milliseconds later, while the
+        // judged request is still on the wire.
+        let mut prev2 = sending(
+            make_resp_tx(
+                "https://example.com/",
+                Some("a=2; Path=/"),
+                Some(
+                    tx.departed()
+                        + chrono::Duration::microseconds(left_after_us)
+                        + chrono::Duration::milliseconds(2),
+                ),
+            ),
+            "a=1",
+        );
+        prev2.timing.duration_ms = 2;
+        let history =
+            crate::transaction_history::TransactionHistory::from_transactions(vec![prev2, prev1]);
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_lifecycle"]);
+        let found = crate::test_helpers::run_rule_all(&CookieLifecycle, &tx, &history, &cfg);
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, expected);
+    }
+
     /// **Answers whose lifetimes overlapped have no order.** A user agent
     /// stores a cookie when the header section arrives, which happened after
     /// the request left and by the stamp; two answers stamped ten seconds
