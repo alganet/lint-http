@@ -2,7 +2,6 @@
 //
 // SPDX-License-Identifier: ISC
 
-use crate::helpers::field_placement::is_nominated_by_connection;
 use crate::helpers::headers::{combined_field_value_as_written, field_lines_as_written, trim_ows};
 use crate::helpers::list::sender_list_members;
 use crate::helpers::shown::{describe_octet, shown_in_finding};
@@ -28,7 +27,7 @@ use crate::violations::token::{
     token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN,
     TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
 };
-use crate::violations::upgrade::{RFC_9110_7_8, UPGRADE_CONNECTION_OPTION_MISSING};
+use crate::violations::upgrade::RFC_9110_7_8;
 use crate::violations::ViolationDef;
 
 pub struct SecWebsocketHeadersConsistent;
@@ -57,12 +56,14 @@ pub struct SecWebsocketHeadersConsistent;
 /// [`sec_websocket_protocol`](crate::violations::sec_websocket_protocol)
 /// subject's — the field's own entry beside the productions it is spelled in.
 ///
-/// **`Connection` is the one entry here that RFC 6455 did not have to write.**
-/// The option that keeps `Upgrade` from being forwarded is owed by any sender of
-/// that field, and § 7.8 is where HTTP says so; § 4.1's *MUST include the
-/// "Upgrade" token* is the same requirement restated for this handshake, so the
-/// finding takes [`upgrade`](crate::violations::upgrade)'s entry rather than
-/// spelling a second id for one protocol's copy of it.
+/// **`Connection` is not read here.** The option that keeps `Upgrade` from
+/// being forwarded is owed by any sender of that field, and § 7.8 is where HTTP
+/// says so; § 4.1's *MUST include the "Upgrade" token* is the same requirement
+/// restated for this handshake. This rule reported it under
+/// [`upgrade`](crate::violations::upgrade)'s entry, and
+/// `upgrade_and_connection_consistent` reads every message carrying `Upgrade`
+/// for the same sentence, which every handshake this rule judges does: a
+/// handshake missing the option drew the entry twice. That rule keeps it.
 ///
 /// **The version is the same shape of borrow one level lower.** § 4.2.1 asks
 /// for *an HTTP/1.1 or higher GET request*, which is a floor on a value that
@@ -83,7 +84,6 @@ static DECLARED: &[&ViolationDef] = &[
     &SEC_WEBSOCKET_VERSION_MISSING,
     &SEC_WEBSOCKET_VERSION_INVALID,
     &SEC_WEBSOCKET_PROTOCOL_DUPLICATED,
-    &UPGRADE_CONNECTION_OPTION_MISSING,
     &LIST_MEMBER_MISSING,
     &TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
     &TOKEN_CHARACTER_FORBIDDEN,
@@ -110,45 +110,6 @@ impl Defect {
 }
 
 impl SecWebsocketHeadersConsistent {
-    /// The `Connection` half of the handshake: the field has to be there and it has
-    /// to name `Upgrade`.
-    ///
-    /// The nomination question is `Connection`'s own, asked here of the one field
-    /// name every `Upgrade` request has to name; the shared predicate is what knows
-    /// that a `connection-option` is a field name and therefore compared without
-    /// case. The lines are joined before it looks, because `Connection` is one list
-    /// however many lines carry it.
-    ///
-    /// **This document restates a requirement HTTP already makes**, and the entry is
-    /// the one HTTP's sentence owns: a sender of `Upgrade` owes the option whatever
-    /// protocol it is upgrading to, so a handshake missing it is not a different
-    /// defect from `Upgrade: h2c` missing it. The two sentences below are what this
-    /// rule reads — the second is the same requirement written from the server's
-    /// side of the same handshake — and `upgrade_and_connection_consistent` reports
-    /// the same entry from the general sentence.
-    // cite(RFC 6455 § 4.1): "The request MUST contain a |Connection| header field whose value MUST include the "Upgrade" token."
-    // cite(RFC 6455 § 4.2.1): "A |Connection| header field that includes the token "Upgrade", treated as an ASCII case-insensitive value."
-    fn connection_defect(headers: &hyper::HeaderMap) -> Option<Defect> {
-        let Some(value) = combined_field_value_as_written(headers, "connection") else {
-            return Some(Defect::named(
-                &UPGRADE_CONNECTION_OPTION_MISSING,
-                "the request carries no Connection header field, so it names no connection-option \
-                 at all"
-                    .into(),
-            ));
-        };
-        if is_nominated_by_connection("upgrade", Some(&value)) {
-            return None;
-        }
-        Some(Defect::named(
-            &UPGRADE_CONNECTION_OPTION_MISSING,
-            format!(
-                "its Connection header field is `{}`, which does not include the Upgrade token",
-                shown_in_finding(&value)
-            ),
-        ))
-    }
-
     /// The `Sec-WebSocket-Version` half.
     ///
     /// Two questions in one place because the second only makes sense after the
@@ -376,7 +337,7 @@ impl RuleMeta for SecWebsocketHeadersConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Measures a WebSocket opening handshake — a `GET` whose `Upgrade` field names `websocket` — against the requirements RFC 6455 § 4.1 lists for it:\n\n- The request's HTTP version is at least `1.1`.\n- `Connection` names the `Upgrade` connection-option.\n- `Sec-WebSocket-Version` derives from the `version` production and names version `13`. A value that derives from the production but names another version is RFC 6455 § 4.4's version advertisement: it is reported as a handshake for a protocol this document does not define, and the answer it asks a server for is a `400` listing the versions the server speaks — which `sec_websocket_version_advertised` is the rule that reads.\n- `Sec-WebSocket-Key` is a base64-encoded sixteen-octet nonce. Whether that nonce was *chosen* randomly, which the same sentence also requires, is not something one captured message states.\n- `Sec-WebSocket-Protocol`, when present, is a list of at least one subprotocol name, each a non-empty `token`, and no name written twice. The list is written in RFC 2616's notation, which §4.3 imports by name, and its `#rule` allows null elements: `chat, , superchat` names two subprotocols and is not reported, while a value of nothing but commas names none and is.\n\nOnly HTTP/1.x messages are measured. Over HTTP/2 and HTTP/3 the opening handshake is an extended CONNECT carrying a `:protocol` pseudo-header field (RFC 8441, RFC 9220), the `Connection` and `Upgrade` fields this rule reads are forbidden outright, and `Sec-WebSocket-Key` is not processed — so demanding them there would be advice a sender must not follow.\n\n`Host` is asked for by the same list and reported by `host_header`; the server's half of the handshake is `websocket_handshake_valid`'s. RFC 6455 § 4.1 also requires an `Origin` field from a browser client, and nothing in a capture says whether a client is one — § 4.2.1 says as much, telling a server not to read a missing `Origin` as evidence either way — so no rule here reports its absence."
+        "Measures a WebSocket opening handshake — a `GET` whose `Upgrade` field names `websocket` — against the requirements RFC 6455 § 4.1 lists for it:\n\n- The request's HTTP version is at least `1.1`.\n- `Sec-WebSocket-Version` derives from the `version` production and names version `13`. A value that derives from the production but names another version is RFC 6455 § 4.4's version advertisement: it is reported as a handshake for a protocol this document does not define, and the answer it asks a server for is a `400` listing the versions the server speaks — which `sec_websocket_version_advertised` is the rule that reads.\n- `Sec-WebSocket-Key` is a base64-encoded sixteen-octet nonce. Whether that nonce was *chosen* randomly, which the same sentence also requires, is not something one captured message states.\n- `Sec-WebSocket-Protocol`, when present, is a list of at least one subprotocol name, each a non-empty `token`, and no name written twice. The list is written in RFC 2616's notation, which §4.3 imports by name, and its `#rule` allows null elements: `chat, , superchat` names two subprotocols and is not reported, while a value of nothing but commas names none and is.\n\nOnly HTTP/1.x messages are measured. Over HTTP/2 and HTTP/3 the opening handshake is an extended CONNECT carrying a `:protocol` pseudo-header field (RFC 8441, RFC 9220), the `Connection` and `Upgrade` fields this rule reads are forbidden outright, and `Sec-WebSocket-Key` is not processed — so demanding them there would be advice a sender must not follow.\n\n`Host` is asked for by the same list and reported by `host_header`; the server's half of the handshake is `websocket_handshake_valid`'s. RFC 6455 § 4.1 also requires an `Origin` field from a browser client, and nothing in a capture says whether a client is one — § 4.2.1 says as much, telling a server not to read a missing `Origin` as evidence either way — so no rule here reports its absence.\n\n§ 4.1 also requires `Connection` to name the `Upgrade` connection-option, which is RFC 9110 §7.8's requirement of any `Upgrade` sender restated; `upgrade_and_connection_consistent` reports it, for this handshake as for any other upgrade."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -476,13 +437,14 @@ impl Rule for SecWebsocketHeadersConsistent {
                 ));
             }
 
-            // The four remaining requirements, in the order § 4.1's list states them --
-            // items 6, 7, 9 and 10, with the `Origin` of item 8 declined above. One
+            // The three remaining requirements, in the order § 4.1's list states them --
+            // items 7, 9 and 10, with the `Origin` of item 8 declined above and item
+            // 6's `Connection` read by `upgrade_and_connection_consistent`, whose
+            // sentence it restates. One
             // message carries one finding, so the first defect is the one reported, and
             // taking the document's order rather than a convenient one means the finding
             // an operator sees first is the one the list reaches first.
             let defect = [
-                Self::connection_defect(&req.headers),
                 Self::key_defect(&req.headers),
                 Self::version_defect(&req.headers),
                 Self::subprotocol_defect(&req.headers),
@@ -566,11 +528,13 @@ mod tests {
         ("sec-websocket-version", "8"),
         ("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==")
     ], true)]
-    #[case(vec![ // missing Connection header
+    // Missing Connection header: `upgrade_and_connection_consistent`'s finding,
+    // asserted beside the other two `Connection` shapes below.
+    #[case(vec![
         ("upgrade", "websocket"),
         ("sec-websocket-version", "13"),
         ("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==")
-    ], true)]
+    ], false)]
     fn websocket_handshake_cases(
         #[case] headers: Vec<(&str, &str)>,
         #[case] expect_violation: bool,
@@ -592,19 +556,48 @@ mod tests {
         assert!(run(&tx).is_none());
     }
 
-    #[test]
-    fn connection_without_upgrade_token_reports_violation() {
-        let tx = make_ws_request(vec![
-            ("upgrade", "websocket"),
-            ("connection", "keep-alive"),
-            ("sec-websocket-version", "13"),
-            ("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ=="),
-        ]);
-        let v = run(&tx).expect("a Connection naming no Upgrade option is a finding");
-        assert!(v.message.contains("Upgrade token"));
-        // HTTP's entry, not this document's: the option is owed by any sender of
-        // `Upgrade`, and § 4.1 restates that for one protocol.
-        assert_eq!(v.violation, "upgrade_connection_option_missing");
+    /// **A handshake whose `Connection` names no `Upgrade` option is one
+    /// finding, and it is `upgrade_and_connection_consistent`'s.** § 4.1
+    /// restates RFC 9110 § 7.8's requirement of any `Upgrade` sender, and this
+    /// rule reported it under the same entry that rule reports: one defect,
+    /// drawn twice. Asserted both ways, including the member padded with an
+    /// octet that renders like a space, which is not the option either.
+    #[rstest::rstest]
+    #[case::other_option(Some(&b"keep-alive"[..]))]
+    #[case::obs_text_padding(Some(&b"\xa0Upgrade"[..]))]
+    #[case::absent(None)]
+    fn a_connection_naming_no_upgrade_option_is_the_upgrade_rules_finding(
+        #[case] connection: Option<&[u8]>,
+    ) {
+        let mut tx = make_ws_request(conforming());
+        match connection {
+            Some(value) => {
+                tx.request.headers.insert(
+                    "connection",
+                    HeaderValue::from_bytes(value).expect("a field line"),
+                );
+            }
+            None => {
+                tx.request.headers.remove("connection");
+            }
+        }
+        assert!(run(&tx).is_none(), "{connection:?}: {:?}", run(&tx));
+        let upgrade =
+            crate::rules::upgrade_and_connection_consistent::UpgradeAndConnectionConsistent;
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &upgrade,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[upgrade.id()]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(
+            found,
+            ["upgrade_connection_option_missing"],
+            "{connection:?}"
+        );
     }
 
     #[test]
@@ -840,22 +833,6 @@ mod tests {
         tx.request.headers = hm;
         let v = run(&tx).expect("one name on two lines is one name twice");
         assert!(v.message.contains("more than once"), "{}", v.message);
-    }
-
-    /// A `Connection` member padded with an octet that renders like a space is not
-    /// the `Upgrade` connection-option, and the walk that trims `OWS` is what keeps
-    /// that visible.
-    #[test]
-    fn an_obs_text_padded_connection_member_does_not_name_the_option() {
-        let mut tx = make_ws_request(conforming());
-        let mut hm = tx.request.headers.clone();
-        hm.insert(
-            "connection",
-            HeaderValue::from_bytes(b"\xa0Upgrade").unwrap(),
-        );
-        tx.request.headers = hm;
-        let v = run(&tx).expect("a member that is not the token is not the token");
-        assert!(v.message.contains("Upgrade token"), "{}", v.message);
     }
 
     #[test]
