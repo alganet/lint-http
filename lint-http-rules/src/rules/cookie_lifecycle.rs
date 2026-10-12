@@ -204,7 +204,7 @@ impl RuleMeta for CookieLifecycle {
     }
 
     fn description(&self) -> &'static str {
-        "Cookies sent by servers via the `Set-Cookie` header establish state that a client is expected to retain and present on subsequent requests. This rule reconstructs a simplistic cookie store from every response the client received and verifies that outgoing requests are consistent with that store.  It flags three broad classes of client misbehaviour:\n\n* Sending cookies after they have clearly expired or been removed.\n* Continuing to send an old value after a newer cookie with the same name/domain/path has been observed. Two cookies of one name at two paths, or at a host and its parent domain, are both sent (RFC 6265 §5.4), so a value either of them holds is not an old one.\n* Transmitting a cookie marked `Secure` over an insecure (HTTP) transport.  The rule only flags this if the actual name/value pair sent corresponds to a known secure cookie, which avoids false positives when a non‑secure cookie with the same name is used.  A request to the user agent's own machine — `localhost`, a name under it, or a loopback address — is not one: RFC 6265 §5.4 leaves a secure protocol \"as defined by the user agent\", and RFC 6265bis §5.8.3 says user agents count a connection secure \"if the host is trusted\", naming \"localhost\".\n\nThe store is the client's, not one origin's: a cookie is scoped by host and path and crosses schemes and ports (RFC 6265 §8.5), so a `Secure` cookie set over https and sent over http is seen whole, and the store's own domain, path and channel tests decide which cookies a request may carry. The check relies solely on the captured traffic for a given client; if a cookie appears in a request but the linter has never seen it set in the past, the rule assumes it pre‑dates the capture and does not complain. A cookie is the name *and* value sent: a value no `Set-Cookie` wrote is one a script wrote, or the client held from before, and a deletion of its name — which removes only the cookie of that name, domain and path — is not shown to have covered it.\n\n**The store is the one the request left with.** A browser has many requests in flight at once, and a response rotating or deleting a cookie reaches the store after the cookie-strings of requests already on the wire were computed (RFC 6265 §5.4 computes one \"from a cookie store and a request-uri\" as the request is made). An exchange is recorded once its response is in, and its duration runs from the request's departure, so the store a request is judged against holds only the answers that had arrived when it left, and a cookie's expiry is judged at that instant too: the old value in a request sent before the new one arrived is not a stale one.\n\n**An answer to a request sent without credentials is not in the store.** Fetch stores a response's `Set-Cookie` only when its request included credentials, so a `fetch` omitting them, or a script loaded `crossorigin=\"anonymous\"`, re-sets nothing the user agent holds. The capture keeps one trace of that: a request with no `Cookie` field although the store held a `SameSite=None` cookie it would have carried from any site. A CORS-preflight request — `OPTIONS` carrying `Access-Control-Request-Method` — never includes credentials, so it is one whatever the store held. Such a request's answer is left out of the store, and the value the client goes on sending is not reported as stale."
+        "Cookies sent by servers via the `Set-Cookie` header establish state that a client is expected to retain and present on subsequent requests. This rule reconstructs a simplistic cookie store from every response the client received and verifies that outgoing requests are consistent with that store.  It flags three broad classes of client misbehaviour:\n\n* Sending cookies after they have clearly expired or been removed.\n* Continuing to send an old value after a newer cookie with the same name/domain/path has been observed. Two cookies of one name at two paths, or at a host and its parent domain, are both sent (RFC 6265 §5.4), so a value either of them holds is not an old one.\n* Transmitting a cookie marked `Secure` over an insecure (HTTP) transport.  The rule only flags this if the actual name/value pair sent corresponds to a known secure cookie, which avoids false positives when a non‑secure cookie with the same name is used.  A request to the user agent's own machine — `localhost`, a name under it, or a loopback address — is not one: RFC 6265 §5.4 leaves a secure protocol \"as defined by the user agent\", and RFC 6265bis §5.8.3 says user agents count a connection secure \"if the host is trusted\", naming \"localhost\".\n\nThe store is the client's, not one origin's: a cookie is scoped by host and path and crosses schemes and ports (RFC 6265 §8.5), so a `Secure` cookie set over https and sent over http is seen whole, and the store's own domain, path and channel tests decide which cookies a request may carry. The check relies solely on the captured traffic for a given client; if a cookie appears in a request but the linter has never seen it set in the past, the rule assumes it pre‑dates the capture and does not complain. A cookie is the name *and* value sent: a value no `Set-Cookie` wrote is one a script wrote, or the client held from before, and a deletion of its name — which removes only the cookie of that name, domain and path — is not shown to have covered it.\n\n**The store is the one the request left with.** A browser has many requests in flight at once, and a response rotating or deleting a cookie reaches the store after the cookie-strings of requests already on the wire were computed (RFC 6265 §5.4 computes one \"from a cookie store and a request-uri\" as the request is made). An exchange is recorded once its response is in, and its duration runs from the request's departure, so the store a request is judged against holds only the answers that had arrived when it left, and a cookie's expiry is judged at that instant too: the old value in a request sent before the new one arrived is not a stale one. The duration is a whole number of milliseconds, truncated, so the departure is known to the millisecond: the store is the one at that millisecond's start, and an answer stamped inside it may have completed after the request left.\n\n**An answer to a request sent without credentials is not in the store.** Fetch stores a response's `Set-Cookie` only when its request included credentials, so a `fetch` omitting them, or a script loaded `crossorigin=\"anonymous\"`, re-sets nothing the user agent holds. The capture keeps one trace of that: a request with no `Cookie` field although the store held a `SameSite=None` cookie it would have carried from any site. A CORS-preflight request — `OPTIONS` carrying `Access-Control-Request-Method` — never includes credentials, so it is one whatever the store held. Such a request's answer is left out of the store, and the value the client goes on sending is not reported as stale."
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -359,12 +359,14 @@ impl Rule for CookieLifecycle {
         // value either could have left the client holding is not one it
         // should have dropped, which is `may_hold`'s question, asked of every
         // answer and not only the complete ones.
-        let departed = tx.departed();
+        // The record puts the departure in a millisecond, and what the
+        // request certainly left with is what had arrived by its start.
+        let left = tx.departed_earliest();
         let handed = history;
-        let history = &history.complete_by(departed);
-        let live = crate::helpers::cookie::build_cookie_store(history, departed);
+        let history = &history.complete_by(left);
+        let live = crate::helpers::cookie::build_cookie_store(history, left);
         let may_hold = |name: &str, value: &str| {
-            crate::helpers::cookie::may_hold(handed, departed, name, value, |c| request.applies(c))
+            crate::helpers::cookie::may_hold(handed, tx, name, value, |c| request.applies(c))
         };
 
         // The pair is the unit, not the request. § 4.2.1 writes the field as
@@ -755,6 +757,43 @@ mod tests {
         let mut tx = make_tx_with_req("https://example.com/", Some("a=1"));
         tx.timestamp = ts + chrono::Duration::seconds(20);
         tx.timing.duration_ms = duration_s * 1000;
+        let history =
+            crate::transaction_history::TransactionHistory::from_transactions(vec![prev2, prev1]);
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_lifecycle"]);
+        let found = crate::test_helpers::run_rule_all(&CookieLifecycle, &tx, &history, &cfg);
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, expected);
+    }
+
+    /// **A departure is a millisecond, not an instant.** A record states its
+    /// duration in whole milliseconds, truncated, so the request left within
+    /// the millisecond before its stamp less the duration. An answer stamped
+    /// inside that millisecond may have completed after the request left,
+    /// and the old value it carried was the one held; each control's answer
+    /// completed a millisecond before the departure could have begun.
+    #[rstest::rstest]
+    #[case::replaced_at_the_departure("a=2; Path=/", 0, &[])]
+    #[case::replaced_inside_the_millisecond("a=2; Path=/", 500, &[])]
+    #[case::replaced_a_millisecond_before("a=2; Path=/", 1000, &["cookie_value_conflicting"])]
+    #[case::deleted_inside_the_millisecond("a=; Max-Age=0; Path=/", 500, &[])]
+    #[case::deleted_a_millisecond_before("a=; Max-Age=0; Path=/", 1000, &["cookie_scope_ignored"])]
+    fn an_answer_stamped_inside_the_departures_millisecond_is_not_certainly_held(
+        #[case] second: &str,
+        #[case] departed_after_us: i64,
+        #[case] expected: &[&str],
+    ) {
+        let ts = Utc::now();
+        let prev1 = make_resp_tx("https://example.com/", Some("a=1; Path=/"), Some(ts));
+        let replaced = ts + chrono::Duration::seconds(10);
+        let prev2 = sending(
+            make_resp_tx("https://example.com/", Some(second), Some(replaced)),
+            "a=1",
+        );
+        let mut tx = make_tx_with_req("https://example.com/", Some("a=1"));
+        tx.timing.duration_ms = 5;
+        tx.timestamp = replaced
+            + chrono::Duration::microseconds(departed_after_us)
+            + chrono::Duration::milliseconds(5);
         let history =
             crate::transaction_history::TransactionHistory::from_transactions(vec![prev2, prev1]);
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_lifecycle"]);

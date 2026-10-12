@@ -273,6 +273,22 @@ impl HttpTransaction {
             .checked_sub_signed(chrono::Duration::milliseconds(duration))
             .unwrap_or(DateTime::<Utc>::MIN_UTC)
     }
+
+    /// The earliest instant this request may have left.
+    ///
+    /// A record states its duration in whole milliseconds, and the proxy
+    /// writes the elapsed time truncated, so the request left within the
+    /// millisecond before [`Self::departed`] and not at it: `departed` is the
+    /// latest instant the record allows. A reading asking what may have
+    /// happened by the time the request left asks `departed`; one asking what
+    /// had certainly happened asks this, or an answer stamped inside that
+    /// millisecond is read as one the client had, though the request may have
+    /// left before it completed.
+    pub fn departed_earliest(&self) -> DateTime<Utc> {
+        self.departed()
+            .checked_sub_signed(chrono::Duration::milliseconds(1))
+            .unwrap_or(DateTime::<Utc>::MIN_UTC)
+    }
 }
 
 #[cfg(test)]
@@ -292,6 +308,23 @@ mod tests {
             tx.departed(),
             tx.timestamp - chrono::Duration::milliseconds(earlier_ms)
         );
+    }
+
+    /// A duration in whole milliseconds puts the departure in the millisecond
+    /// before `departed`, whose start is the earliest instant there is when
+    /// nothing earlier exists.
+    #[rstest]
+    #[case(0)]
+    #[case(1500)]
+    fn the_earliest_departure_is_a_millisecond_before_the_latest(#[case] duration_ms: u64) {
+        let mut tx = make_test_transaction();
+        tx.timing.duration_ms = duration_ms;
+        assert_eq!(
+            tx.departed_earliest(),
+            tx.departed() - chrono::Duration::milliseconds(1)
+        );
+        tx.timing.duration_ms = u64::MAX;
+        assert_eq!(tx.departed_earliest(), DateTime::<Utc>::MIN_UTC);
     }
 
     #[test]

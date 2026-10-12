@@ -157,7 +157,8 @@ impl Rule for CookieSameSiteEnforced {
             };
 
             // The store as it stood when this request left.
-            let live_cookies = crate::helpers::cookie::build_cookie_store(history, tx.departed());
+            let live_cookies =
+                crate::helpers::cookie::build_cookie_store(history, tx.departed_earliest());
 
             // parse sent cookies into pairs
             let sent_pairs = crate::helpers::cookie::pairs_sent(&tx.request.headers);
