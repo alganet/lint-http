@@ -1050,8 +1050,8 @@ fn walk_the_store(
     (live_cookies, not_stored_from)
 }
 
-/// Whether a user agent may hold `value` for the cookie `name` when a request
-/// leaves at `at`: an answer handed it, in a `Set-Cookie` of a cookie
+/// Whether a user agent may hold `value` for the cookie `name` when `request`
+/// leaves: an answer handed it, in a `Set-Cookie` of a cookie
 /// `applies` says the request carries, and no answer is known to have
 /// replaced it by then.
 ///
@@ -1067,11 +1067,14 @@ fn walk_the_store(
 /// answer still streaming had already handed it, and was reported for a
 /// stale value it was handed in the same instant.
 ///
-/// So an answer may have handed its value before `at` if its request had
-/// left by then, and it was replaced for certain only by an answer to a
-/// request that left after its stamp and completed by `at`. Two answers
-/// whose intervals overlap are ordered by neither. A value held this way is
-/// the exchange's, whatever [`build_cookie_store`] holds.
+/// So an answer may have handed its value before the request left if its own
+/// request had left by then, and it was replaced for certain only by an
+/// answer to a request that left after its stamp and completed before the
+/// request did. Two answers whose intervals overlap are ordered by neither. A
+/// value held this way is the exchange's, whatever [`build_cookie_store`]
+/// holds. Each departure is itself a millisecond the record states, so
+/// "left by" reads its latest instant and "left after" and "before" its
+/// earliest ([`HttpTransaction::departed_earliest`](crate::http_transaction::HttpTransaction::departed_earliest)).
 ///
 /// **A replacement is an answer the store took.** One to a request that left
 /// without the store's cookies is one [`build_cookie_store`] does not store
@@ -1081,15 +1084,16 @@ fn walk_the_store(
 // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the cookie store contains a cookie with the same name, domain, host-only-flag, and path as the newly-created cookie:"
 pub fn may_hold(
     history: &crate::transaction_history::TransactionHistory,
-    at: chrono::DateTime<chrono::Utc>,
+    request: &crate::http_transaction::HttpTransaction,
     name: &str,
     value: &str,
     applies: impl Fn(&Cookie) -> bool,
 ) -> bool {
+    let at = request.departed_earliest();
     let not_stored_from = walk_the_store(history, at).1;
-    // Each cookie set before `at` could have arrived, beside the interval
-    // its header section arrived in.
-    let history = history.departed_by(at);
+    // Each cookie set before the request may have left could have arrived,
+    // beside the interval its header section arrived in.
+    let history = history.departed_by(request.departed());
     let set: Vec<_> = history
         .responses()
         .flat_map(|(past, resp)| {
@@ -1103,7 +1107,7 @@ pub fn may_hold(
                         past.timestamp,
                     )
                 })
-                .map(move |cookie| (cookie, past.id, past.departed(), past.timestamp))
+                .map(move |cookie| (cookie, past.id, past.departed_earliest(), past.timestamp))
         })
         .filter(|(cookie, _, _, _)| cookie.name == name && applies(cookie))
         .collect();
@@ -1114,7 +1118,7 @@ pub fn may_hold(
                 later.domain == held.domain
                     && later.host_only == held.host_only
                     && later.path == held.path
-                    && left > arrived_by
+                    && left >= arrived_by
                     && *stamped <= at
                     && !not_stored_from.contains(by)
             })
@@ -1203,7 +1207,9 @@ fn left_without_the_store(
     );
     let path = crate::helpers::request_target::extract_path_from_request_target(&tx.request.uri)
         .unwrap_or_else(|| "/".into());
-    let departed = tx.departed();
+    // Held for certain as the request left: arrived by the earliest instant
+    // the record allows for the departure, and removed after the latest.
+    let (earliest, departed) = (tx.departed_earliest(), tx.departed());
     // cite(RFC 9110 § 9.2.1): "Of the request methods defined by this specification, the GET, HEAD, OPTIONS, and TRACE methods are defined to be safe."
     let safe = matches!(
         tx.request.method.as_str(),
@@ -1216,7 +1222,7 @@ fn left_without_the_store(
             .map(|(c, arrived, _)| (c, arrived)),
     );
     held_then.any(|(c, arrived)| {
-        *arrived <= departed
+        *arrived <= earliest
             && !c.is_expired_at(departed)
             && match c.same_site {
                 SameSite::None => true,
@@ -2236,7 +2242,10 @@ mod tests {
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
             third, second, first,
         ]);
-        assert_eq!(may_hold(&history, at(3), "r", "1", |_| true), held);
+        let mut asked = crate::test_helpers::make_test_transaction();
+        asked.timestamp = at(3);
+        asked.timing.duration_ms = 0;
+        assert_eq!(may_hold(&history, &asked, "r", "1", |_| true), held);
     }
 
     /// **A CORS-preflight request leaves without credentials whatever the

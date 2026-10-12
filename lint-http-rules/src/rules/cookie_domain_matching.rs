@@ -149,8 +149,9 @@ impl Rule for CookieDomainMatching {
             if runs_script(tx, handed) {
                 return Vec::new();
             }
-            let history = &history.complete_by(tx.departed());
-            let live_cookies = crate::helpers::cookie::build_cookie_store(history, tx.departed());
+            let history = &history.complete_by(tx.departed_earliest());
+            let live_cookies =
+                crate::helpers::cookie::build_cookie_store(history, tx.departed_earliest());
 
             // parse Cookie headers into name/value pairs
             let sent_pairs = crate::helpers::cookie::pairs_sent(&tx.request.headers);
