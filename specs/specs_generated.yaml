@@ -4572,11 +4572,17 @@ sources:
     - file: lint-http-rules/src/violations/cookie.rs
       line: 308
   - label: cookie_domain_matching
+    section: § 5.3
+    snippet: If the cookie was received from a "non-HTTP" API and the cookie's http-only-flag is set, abort these steps and ignore the cookie entirely.
+    cited_by:
+    - file: lint-http-rules/src/rules/cookie_domain_matching.rs
+      line: 148
+  - label: cookie_domain_matching (2)
     section: § 5.4
     snippet: 'Let cookie-list be the set of cookies from the cookie store that meets all of the following requirements:'
     cited_by:
     - file: lint-http-rules/src/rules/cookie_domain_matching.rs
-      line: 176
+      line: 194
     - file: lint-http-rules/src/rules/cookie_lifecycle.rs
       line: 392
   - label: cookie_domain_valid
