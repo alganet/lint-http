@@ -100,10 +100,11 @@ impl TransactionHistory {
     /// A history holds every exchange recorded before the one being linted,
     /// and an exchange is recorded when it completes -- so an answer that
     /// arrived while that one's request was on the wire is in it too. Asked
-    /// with the request's [`HttpTransaction::departed`], this is what the
-    /// sender could have read before it wrote the request: a claim about what
-    /// the request ignored, or should have carried, is a claim about this.
-    /// An exchange completing at the very instant counts as complete.
+    /// with the request's [`HttpTransaction::departed_earliest`], this is
+    /// what the sender had certainly read before it wrote the request: a
+    /// claim about what the request ignored, or should have carried, is a
+    /// claim about this. An exchange completing at the very instant counts as
+    /// complete.
     pub fn complete_by(&self, at: chrono::DateTime<chrono::Utc>) -> Self {
         Self {
             entries: self
@@ -126,12 +127,19 @@ impl TransactionHistory {
     /// `Location` -- so a claim that a request did something nobody handed it
     /// asks this one: an answer still streaming its body when the request
     /// left may already have handed it.
+    ///
+    /// **Each entry's departure is a millisecond**, the one its record's
+    /// whole-millisecond duration states, so an entry whose millisecond began
+    /// before `at` may have left by then, though [`HttpTransaction::departed`]
+    /// names an instant after it. Read as that instant, an answer whose
+    /// request left in the same millisecond as the one asking was left out,
+    /// and the value it may have handed was called one nobody had.
     pub fn departed_by(&self, at: chrono::DateTime<chrono::Utc>) -> Self {
         Self {
             entries: self
                 .entries
                 .iter()
-                .filter(|tx| tx.departed() <= at)
+                .filter(|tx| tx.departed_earliest() < at)
                 .cloned()
                 .collect(),
         }
@@ -208,7 +216,8 @@ mod tests {
 
     /// An exchange whose request left after the instant asked about is left
     /// out, one leaving at it is kept, one that left before it is kept though
-    /// its answer completed after every other, and the order is unchanged.
+    /// its answer completed after every other, one whose millisecond began
+    /// before it is kept, and the order is unchanged.
     #[test]
     fn departed_by_keeps_what_had_left() {
         let at = chrono::Utc::now();
@@ -222,13 +231,21 @@ mod tests {
         };
         let (after, exactly, streaming, earliest) =
             (left(1, 0), left(0, 0), left(-1, 9), left(-2, 0));
+        // Its record names an instant half a millisecond after `at`, inside
+        // a millisecond that began before it.
+        let mut same_millisecond = left(0, 0);
+        same_millisecond.timestamp += chrono::Duration::microseconds(500);
         let h = TransactionHistory::from_transactions(vec![
             streaming.clone(),
             after,
+            same_millisecond.clone(),
             exactly.clone(),
             earliest.clone(),
         ]);
         let kept: Vec<_> = h.departed_by(at).iter().map(|tx| tx.id).collect();
-        assert_eq!(kept, vec![streaming.id, exactly.id, earliest.id]);
+        assert_eq!(
+            kept,
+            vec![streaming.id, same_millisecond.id, exactly.id, earliest.id]
+        );
     }
 }
