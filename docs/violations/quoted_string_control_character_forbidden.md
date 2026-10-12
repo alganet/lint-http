@@ -36,7 +36,6 @@ severity = "error"
 - [accept_patch_header_valid](../rules/accept_patch_header_valid.md)
 - [alt_svc_header_syntax](../rules/alt_svc_header_syntax.md)
 - [authorization_credentials_valid](../rules/authorization_credentials_valid.md)
-- [cache_control_directive_valid](../rules/cache_control_directive_valid.md)
 - [cache_control_token_valid](../rules/cache_control_token_valid.md)
 - [content_disposition_parameter_valid](../rules/content_disposition_parameter_valid.md)
 - [content_type_valid](../rules/content_type_valid.md)

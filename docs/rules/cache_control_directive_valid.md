@@ -11,11 +11,10 @@ SPDX-License-Identifier: ISC
 Validate `Cache-Control` directive names and argument formats for common correctness issues. This rule enforces directive-specific semantics such as:
 
 - `max-age`, `s-maxage`, `max-stale`, `min-fresh`, `stale-while-revalidate` and `stale-if-error` must have non-negative integer values (delta-seconds), and RFC 9111 has a sender write that argument in the token form: `max-age="60"` is a well-formed `quoted-string` every recipient reads, and a form the directive's own section says a sender MUST NOT generate.
-- `private` and `no-cache` when carrying a field-name-list must provide a comma-separated list of field-names (tokens) either as an unquoted list or inside a quoted-string.
-- Unquoted directive values must follow the `token` grammar and quoted values must be valid `quoted-string`s.
+- `private` and `no-cache` when carrying a field-name-list must name one or more field-names, each a `token`, inside the quoted-string RFC 9111 has a sender write.
 - A directive carries an argument only where its own subsection defines one. RFC 9111 § 5.2 allows none otherwise, so `no-store=1` is reported; and where a subsection defines an argument without saying what the bare directive means — `max-age`, `min-fresh`, `s-maxage` — the directive written alone is reported too. `max-stale`, and a response `no-cache` or `private`, each define their unqualified form and are conforming bare. Directives this document does not define state their arity elsewhere and are not judged.
 
-This rule complements `cache_control_token_valid` which enforces general token/quoted-string syntax.
+A member whose `cache-directive` grammar fails — a name that is no `token`, an argument that is neither a `token` nor a `quoted-string`, an empty list member — is `cache_control_token_valid`'s finding, and this rule reads past it.
 
 ## Violations
 
@@ -27,12 +26,7 @@ This rule complements `cache_control_token_valid` which enforces general token/q
 - [cache_control_private_argument_empty](../violations/cache_control_private_argument_empty.md) — Cache-Control private is qualified by no field name
 - [delta_seconds_character_forbidden](../violations/delta_seconds_character_forbidden.md) — A time in seconds holds an octet DIGIT does not admit
 - [list_member_empty](../violations/list_member_empty.md) — List holds an empty element
-- [quoted_pair_malformed](../violations/quoted_pair_malformed.md) — Escape is not a quoted-pair
-- [quoted_string_control_character_forbidden](../violations/quoted_string_control_character_forbidden.md) — Quoted-string holds a control character
-- [quoted_string_delimiter_missing](../violations/quoted_string_delimiter_missing.md) — Quoted-string is missing one of its DQUOTEs
-- [quoted_string_quote_escape_missing](../violations/quoted_string_quote_escape_missing.md) — Quoted-string holds an unescaped DQUOTE
 - [token_character_forbidden](../violations/token_character_forbidden.md) — Token holds a character outside tchar
-- [token_empty](../violations/token_empty.md) — Token is written with no characters in it
 - [token_whitespace_or_control_forbidden](../violations/token_whitespace_or_control_forbidden.md) — Token holds whitespace or a control character
 
 ## Specifications
@@ -77,7 +71,6 @@ Cache-Control: max-age=abc     # non-numeric max-age
 Cache-Control: max-age=-1      # negative values not allowed
 Cache-Control: s-maxage=1.5    # fractional values invalid
 Cache-Control: max-age="60"    # the quoted-string form a sender must not generate
-Cache-Control: private=Set Cookie  # space in token
 Cache-Control: private="Set Cookie" # quoted content contains space-separated token
 ```
 

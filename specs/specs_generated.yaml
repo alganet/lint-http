@@ -8814,7 +8814,7 @@ sources:
     snippet: A field name labels the corresponding field value as having the semantics defined by that name.
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 523
+      line: 486
   - label: cache_validation_chain
     section: § 13.1.2
     snippet: The "If-None-Match" header field makes the request method conditional on a recipient cache or origin server either not having any current representation of the target resource, when the field value is "*"
@@ -10806,7 +10806,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 169
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 638
+      line: 562
   - label: lint-http-rules/src/helpers/cache_control.rs (3)
     section: § 7.6.3
     snippet: A proxy MUST send an appropriate Via header field, as described below, in each message that it forwards.
@@ -14195,7 +14195,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_directive_registered.rs
       line: 230
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 270
+      line: 251
     - file: lint-http-rules/src/rules/cache_control_token_valid.rs
       line: 169
   - label: cache_control_directive_registered (3)
@@ -14209,7 +14209,7 @@ sources:
     snippet: For the cache directives defined below, no argument is defined (nor allowed) unless stated otherwise.
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 417
+      line: 380
     - file: lint-http-rules/src/rules/cdn_cache_control_valid.rs
       line: 39
     - file: lint-http-rules/src/violations/cache_control.rs
@@ -14219,7 +14219,7 @@ sources:
     snippet: 'This directive uses the token form of the argument syntax: e.g., ''max-age=5'' not ''max-age="5"''. A sender MUST NOT generate the quoted-string form.'
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 541
+      line: 508
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 388
   - label: cache_control_directive_valid (3)
@@ -14227,7 +14227,7 @@ sources:
     snippet: This directive uses the quoted-string form of the argument syntax. A sender SHOULD NOT generate the token form (even if quoting appears not to be needed for single-entry lists).
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 693
+      line: 617
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 429
   - label: private argument syntax
@@ -14235,13 +14235,13 @@ sources:
     snippet: This directive uses the quoted-string form of the argument syntax.
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 522
+      line: 485
   - label: cache_control_directive_valid (4)
     section: § 5.2.2.7
     snippet: This directive uses the quoted-string form of the argument syntax. A sender SHOULD NOT generate the token form (even if quoting appears not to be needed for single-entry lists).
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 694
+      line: 618
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 430
   - label: cache_control_directive_valid (5)
@@ -14249,7 +14249,7 @@ sources:
     snippet: When the directive does not take an argument, what it means when an argument is present
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 419
+      line: 382
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 527
   - label: cache_control_directive_valid (6)
@@ -14257,7 +14257,7 @@ sources:
     snippet: When the directive requires an argument, what it means when it is missing
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 418
+      line: 381
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 469
   - label: cache_control_present
@@ -14463,7 +14463,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 646
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 570
+      line: 511
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
       line: 745
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
@@ -14587,7 +14587,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 92
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 540
+      line: 507
   - label: lint-http-rules/src/helpers/cache_control.rs (16)
     section: § 5.2
     snippet: cache-directive  = token [ "=" ( token / quoted-string ) ]
@@ -14603,9 +14603,9 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_directive_registered.rs
       line: 86
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 290
+      line: 276
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 539
+      line: 506
     - file: lint-http-rules/src/rules/cache_control_token_valid.rs
       line: 189
     - file: lint-http-rules/src/violations/cache_control.rs
