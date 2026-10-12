@@ -27,9 +27,12 @@ pub struct AcceptRangesValuesValid;
 /// § 14.3 makes a contradiction about the resource rather than about the value.
 /// It is advice — nothing forbids the combination — so it was always the
 /// finding here that least deserved to share a level with an octet no `token`
-/// admits, and it no longer does. **The entry is not this rule's**:
-/// `accept_ranges_and_206_consistent` reaches the same claim from the status
-/// code instead of from the value, and one defect with one fix is one id.
+/// admits, and it no longer does. **The entry is shared, and the value is
+/// this rule's**: `accept_ranges_and_206_consistent` reaches the same claim
+/// from the status code — `none` on a response that fulfilled a range — and
+/// one defect with one fix is one id. Where the value already contradicts
+/// itself, `none` beside another unit, that rule leaves it here, so a 206
+/// carrying `bytes, none` is reported once.
 ///
 /// The value is read as octets, so an octet outside visible US-ASCII is one of
 /// these two ids rather than a sentence of its own: a range unit name is a
