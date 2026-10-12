@@ -17,7 +17,7 @@ use crate::violations::cookie::{
     COOKIE_PATH_MISSING_WORDING, COOKIE_PREFIX_CONFLICTING, COOKIE_SAME_SITE_INVALID,
     COOKIE_SAME_SITE_MISSING, COOKIE_SECURE_CONFLICTING, COOKIE_SECURE_MISSING,
     COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1, RFC_6265_4_1_1, RFC_6265_5_1_1, RFC_6265_5_2,
-    RFC_6265_5_2_2, RFC_6265_5_2_3, RFC_6265_5_2_4,
+    RFC_6265_5_2_2, RFC_6265_5_2_3, RFC_6265_5_2_4, SET_COOKIE_EMPTY,
 };
 use crate::violations::domain::{DOMAIN_NAME_WHITESPACE_OR_CONTROL_FORBIDDEN, RFC_1035_2_3_1};
 use crate::violations::http_date::{HTTP_DATE_DAY_NAME_CONFLICTING, RFC_5322_3_3, RFC_9110_5_6_7};
@@ -59,6 +59,7 @@ pub struct CookieAttributeConsistent;
 /// RFC 6265 left out.
 static DECLARED: &[&ViolationDef] = &[
     &HTTP_DATE_DAY_NAME_CONFLICTING,
+    &SET_COOKIE_EMPTY,
     &COOKIE_PAIR_MISSING,
     &COOKIE_PAIR_EQUALS_MISSING,
     &COOKIE_VALUE_CHARACTER_FORBIDDEN,
@@ -130,6 +131,12 @@ impl CookieAttributeConsistent {
         line: &str,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
+        // A line with nothing on it names no cookie, so no reading below has
+        // a cookie to be about: not the pair's, whose entry argues for a
+        // cookie its server believed it set, and no attribute's.
+        if line.trim_matches([' ', '\t']).is_empty() {
+            return vec![ctx.report(&SET_COOKIE_EMPTY)];
+        }
         let (pair, attributes) = crate::helpers::cookie::split_set_cookie(line);
         // Which cookie every sentence below is about. A response sets many,
         // and until each finding said which one it was for, two of them read
@@ -755,6 +762,11 @@ impl RuleMeta for CookieAttributeConsistent {
                     "— every user agent strips the whitespace, and § 4.1.1 still writes '; ' before each attribute",
                 ),
                 snippet: "Set-Cookie: SID=1;Path=/;Secure",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— a line with nothing on it sets no cookie"),
+                snippet: "Set-Cookie:",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -1398,6 +1410,21 @@ mod tests {
     /// value is a JSON document carries DQUOTE and comma, and the hyphenated
     /// `Expires` behind it was read by nothing.
     ///
+    /// **An empty line names no cookie.** It draws `set_cookie_empty` and
+    /// nothing else, written as nothing or as whitespace; a line holding only
+    /// a `;`, or attributes from the start, still describes a cookie with no
+    /// pair, which is `cookie_pair_missing`.
+    #[rstest]
+    #[case::nothing("", "set_cookie_empty")]
+    #[case::whitespace(" \t ", "set_cookie_empty")]
+    #[case::a_separator_alone(";", "cookie_pair_missing")]
+    #[case::attributes_from_the_start("; Path=/", "cookie_pair_missing")]
+    fn an_empty_line_names_no_cookie(#[case] line: &str, #[case] id: &str) {
+        let found = all_set_cookie(line);
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, [id]);
+    }
+
     /// The sixth row is the control. Without it, five green rows would be
     /// consistent with the attributes being unreportable for some other
     /// reason.

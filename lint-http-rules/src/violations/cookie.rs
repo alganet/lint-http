@@ -505,6 +505,8 @@ defects! {
     /// first `;`, or a line that is attributes from the start. The line sets no
     /// cookie — the pair is the cookie, and the attributes only describe one —
     /// so a server that wrote this believes it stored state and stored none.
+    /// A line with nothing on it at all describes no cookie, and is
+    /// [`SET_COOKIE_EMPTY`].
     ///
     /// `error`, with the pairing entry below and for the same reason: what is
     /// lost is the whole cookie rather than one of its attributes.
@@ -523,6 +525,31 @@ defects! {
             not an attribute but the cookie: a server that wrote this believes \
             it stored state and stored none, and no reading of the line \
             recovers what the pair would have said.",
+    }
+
+    /// A `Set-Cookie` field line with nothing on it: no cookie-pair and no
+    /// attribute. A user agent's parse finds an empty name and ignores the
+    /// line, so it sets nothing, and nothing on it says a cookie was meant.
+    ///
+    /// Separated from [`COOKIE_PAIR_MISSING`] because that entry's departure
+    /// does not reach it. A line of attributes describes a cookie its server
+    /// believed it set, and losing that cookie is what puts the entry at
+    /// `error`; an empty line describes none, and what it costs is a field
+    /// line every recipient reads and discards.
+    ///
+    /// `warn`, from § 4.1.1's SHOULD NOT: `set-cookie-string` begins with a
+    /// `cookie-pair`, which no empty value derives.
+    ///
+    // cite(RFC 6265 § 4.1.1, label: set-cookie-string): "set-cookie-header = "Set-Cookie:" SP set-cookie-string set-cookie-string = cookie-pair *( ";" SP cookie-av )"
+    // cite(RFC 6265 § 4.1.1): "Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:"
+    // cite(RFC 6265 § 5.2): "If the name string is empty, ignore the set-cookie-string entirely."
+    SET_COOKIE_EMPTY = {
+        id: "set_cookie_empty",
+        title: "Set-Cookie is written with no value on it",
+        message: "Set-Cookie is written with no value: the line sets no cookie, and every recipient discards it",
+        default_severity: Severity::Warn,
+        spec: &[RFC_6265_4_1_1],
+        strength: Strength::Should,
     }
 
     /// A `cookie-pair` with no `=` anywhere in it, in either field that

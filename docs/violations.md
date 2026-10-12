@@ -489,6 +489,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [server_timing_param_equals_missing](violations/server_timing_param_equals_missing.md) — Server-Timing parameter has no '=' and no value
 - [server_timing_param_value_empty](violations/server_timing_param_value_empty.md) — Server-Timing parameter is written with no value after its '='
 - [server_timing_param_value_malformed](violations/server_timing_param_value_malformed.md) — Server-Timing parameter value carries content past the alternative it derives from
+- [set_cookie_empty](violations/set_cookie_empty.md) — Set-Cookie is written with no value on it
 - [status_101_forbidden](violations/status_101_forbidden.md) — A 101 completes a WebSocket handshake the server had to refuse
 - [status_101_ignored](violations/status_101_ignored.md) — HTTP continues on a connection a 101 handed off
 - [status_101_protocol_forbidden](violations/status_101_protocol_forbidden.md) — A 101 switches to a protocol the client did not indicate

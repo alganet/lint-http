@@ -55,6 +55,7 @@ It also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 def
 - [cookie_value_character_forbidden](../violations/cookie_value_character_forbidden.md) — Cookie value holds a character outside cookie-octet
 - [domain_name_whitespace_or_control_forbidden](../violations/domain_name_whitespace_or_control_forbidden.md) — Domain name holds whitespace or a control character
 - [http_date_day_name_conflicting](../violations/http_date_day_name_conflicting.md) — Timestamp names a weekday its own date does not fall on
+- [set_cookie_empty](../violations/set_cookie_empty.md) — Set-Cookie is written with no value on it
 
 ## Specifications
 
@@ -95,6 +96,12 @@ Set-Cookie: sid=abcd; Path=/login; HttpOnly
 
 ```http
 Set-Cookie: SID=1;Path=/;Secure
+```
+
+### ❌ Bad — a line with nothing on it sets no cookie
+
+```http
+Set-Cookie:
 ```
 
 ### ❌ Bad — SameSite=None must be Secure
