@@ -621,7 +621,6 @@ mod tests {
             "location_header_uri_valid",
             "max_forwards_numeric",
             "origin_isolated_header_valid",
-            "origin_matching_for_cors",
             "referer_uri_valid",
             "refresh_header_syntax",
             "retry_after_date_or_delay",

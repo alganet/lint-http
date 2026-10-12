@@ -32,5 +32,4 @@ severity = "error"
 ## Reported By
 
 - [origin_matching_for_cors](../rules/origin_matching_for_cors.md)
-- [request_origin_header_present_for_cors](../rules/request_origin_header_present_for_cors.md)
 - [timing_allow_origin_valid](../rules/timing_allow_origin_valid.md)

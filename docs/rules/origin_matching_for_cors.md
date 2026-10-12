@@ -22,10 +22,10 @@ beside `Access-Control-Allow-Credentials: true` it leaves that `true` turning no
 on, which `access_control_allow_credentials_when_origin` reports.
 
 This rule looks at transactions where the client supplied an `Origin` header
-and the server returned an `Access-Control-Allow-Origin` header.  It
-validates that the header set is semantically consistent with the request
-origin.  If the request's `Origin` value is syntactically invalid the rule
-also raises a violation.
+and the server returned an `Access-Control-Allow-Origin` header, and asks
+whether the pair is consistent. It is also the rule that reads the `Origin`
+value's grammar, on every request carrying one, answered or not. The response
+field's own grammar — one line, one value — is `access_control_allow_origin_valid`'s.
 
 **The comparison is asymmetric, because Fetch §4.10 names two different things on its two sides.** The check compares *the result of byte-serializing the request's origin* against the response field's value as it arrived. The left-hand side is an algorithm run over an origin triple — RFC 6454 §6.2, whose port step is conditional on the port differing from the scheme's default, over a triple §4 has already lower-cased — and the right-hand side is not normalised at all. So the request's `Origin` is serialized before it is compared and the response's value is not, and the two directions are genuinely different findings: `Origin: https://a.example:443` answered with `Access-Control-Allow-Origin: https://a.example` is *correct* and draws nothing, because 443 is the `https` default port and no user agent would have serialized it; the same pair the other way round — a canonical `Origin` answered by a value that writes the port out — fails the check in every user agent and is reported.
 
@@ -38,8 +38,6 @@ This check applies to server responses.
 ## Violations
 
 - [access_control_allow_origin_conflicting](../violations/access_control_allow_origin_conflicting.md) — Access-Control-Allow-Origin names the origin that asked in a spelling the CORS check does not match
-- [access_control_allow_origin_malformed](../violations/access_control_allow_origin_malformed.md) — Access-Control-Allow-Origin states a value that is none of `*`, `null` and a serialized origin
-- [field_line_duplicated](../violations/field_line_duplicated.md) — A field is written on more lines than its definition allows
 - [origin_malformed](../violations/origin_malformed.md) — An Origin derives from neither null nor a serialized origin
 - [origin_path_forbidden](../violations/origin_path_forbidden.md) — An Origin names a path the production has no component for
 - [origin_port_invalid](../violations/origin_port_invalid.md) — A serialized origin names a port no URL has
@@ -61,7 +59,6 @@ This check applies to server responses.
 - [MDN Access-Control-Allow-Origin](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Origin): Access-Control-Allow-Origin
 - [RFC 3986 §2](https://www.rfc-editor.org/rfc/rfc3986.html#section-2): Characters — the limited set a URI is composed from, every other octet being percent-encoded before the reference is formed
 - [RFC 3986 §3.1](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.1): Scheme — `scheme = ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )`, the name before the first colon
-- [RFC 9110 §5.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.3): Field Order — a sender MUST NOT write multiple field lines of one name, in the headers or the trailers, unless at least one alternative of the field's definition allows the lines to be recombined as a comma-separated list
 - [Fetch](https://fetch.spec.whatwg.org/#cors-protocol-and-http-caches): CORS protocol and HTTP caches (informative) — where Access-Control-Allow-Origin depends on the request's Origin, Vary is to be used, or a cached non-CORS response is handed to a later CORS request
 
 ## Configuration
@@ -148,25 +145,4 @@ Origin: https://example.org
 
 HTTP/1.1 200 OK
 Access-Control-Allow-Origin: https://example.org:443
-```
-
-### ❌ Bad (multiple header fields or list)
-
-```http
-GET /foo HTTP/1.1
-Host: example.com
-Origin: https://example.org
-
-HTTP/1.1 200 OK
-Access-Control-Allow-Origin: https://a, https://b
-```
-
-```http
-GET /foo HTTP/1.1
-Host: example.com
-Origin: https://example.org
-
-HTTP/1.1 200 OK
-Access-Control-Allow-Origin: https://a
-Access-Control-Allow-Origin: https://b
 ```

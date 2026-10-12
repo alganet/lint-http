@@ -5,10 +5,8 @@
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::access_control_allow_origin::{
-    ACCESS_CONTROL_ALLOW_ORIGIN_CONFLICTING, ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED, FETCH_3_3_3,
-    FETCH_3_3_4, FETCH_4_10,
+    ACCESS_CONTROL_ALLOW_ORIGIN_CONFLICTING, FETCH_3_3_3, FETCH_3_3_4, FETCH_4_10,
 };
-use crate::violations::field::{FIELD_LINE_DUPLICATED, RFC_9110_5_3};
 use crate::violations::origin::{
     origin_defect, FETCH_3_2, ORIGIN_MALFORMED, ORIGIN_PATH_FORBIDDEN, ORIGIN_PORT_INVALID,
     RFC_6454_7_1, URL_4_1,
@@ -20,16 +18,26 @@ use crate::violations::uri::{
 use crate::violations::vary::FETCH_CORS_HTTP_CACHES;
 use crate::violations::ViolationDef;
 
-/// Ten, across four subjects, and the spread is the rule's subject matter: it
-/// reads an `Origin` and an `Access-Control-Allow-Origin` and asks whether they
-/// agree.
+/// Eight, across three subjects, and the spread is the rule's subject matter:
+/// it reads an `Origin` and an `Access-Control-Allow-Origin` and asks whether
+/// they agree.
 ///
 /// The two productions an `Origin` borrows are RFC 3986's — a scheme name, and
 /// the alphabet a URI is composed from — and the three verdicts left over are
 /// the field's own, on the `origin` subject that now holds them: a path where
 /// the production has no path component, a port no sixteen-bit integer holds,
-/// and a value deriving from neither alternative. The response field's two are what the CORS check refuses,
-/// and the repeated field line is § 5.3's wherever it happens.
+/// and a value deriving from neither alternative. **This is the rule that reads
+/// an `Origin`'s grammar**, on every request that carries one, with a response
+/// or without: `request_origin_header_present_for_cors` asks only whether a
+/// preflight carries the field at all.
+///
+/// The response field's one is the value the CORS check refuses because it
+/// names the requesting origin in another spelling. **The field's own grammar
+/// is not read here**: a repeated line and a value that is no origin are
+/// `access_control_allow_origin_valid`'s, which reads the field whatever the
+/// request said. This rule counted the lines and the members as well and
+/// answered with the same two ids, so each was one defect stated twice on any
+/// exchange carrying an `Origin`.
 ///
 /// **A `*` beside a credentials `true` is not among them.** It had an entry
 /// here quoting the Fetch sentence `access_control_allow_credentials_when_origin`
@@ -43,11 +51,9 @@ static DECLARED: &[&ViolationDef] = &[
     &URI_SCHEME_LEADING_LETTER_MISSING,
     &URI_SCHEME_CHARACTER_FORBIDDEN,
     &URI_CHARACTER_FORBIDDEN,
-    &FIELD_LINE_DUPLICATED,
     &ORIGIN_PATH_FORBIDDEN,
     &ORIGIN_MALFORMED,
     &ORIGIN_PORT_INVALID,
-    &ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED,
     &ACCESS_CONTROL_ALLOW_ORIGIN_CONFLICTING,
 ];
 
@@ -92,7 +98,7 @@ impl RuleMeta for OriginMatchingForCors {
     }
 
     fn description(&self) -> &'static str {
-        "When a server shares a response with the origin that asked, its `Access-Control-Allow-Origin`\nrepeats that origin or uses the wildcard `*`; a response it does not share is answered with\nanything else, and the CORS check refuses it, as configured. Fetch names a static origin as one\nof the configurations it describes, and tells a server using one to send it on every response,\nCORS requests from other origins included, so a well-formed value naming another origin draws\nnothing here. What is reported is a value naming the origin that asked in a spelling the check\ndoes not match — the default port written out, a scheme or host in upper case — because there the\nserver meant to share and the response is refused.\n\nThe wildcard matches every origin, so this rule has nothing to compare it against;\nbeside `Access-Control-Allow-Credentials: true` it leaves that `true` turning nothing\non, which `access_control_allow_credentials_when_origin` reports.\n\nThis rule looks at transactions where the client supplied an `Origin` header\nand the server returned an `Access-Control-Allow-Origin` header.  It\nvalidates that the header set is semantically consistent with the request\norigin.  If the request's `Origin` value is syntactically invalid the rule\nalso raises a violation.\n\n**The comparison is asymmetric, because Fetch §4.10 names two different things on its two sides.** The check compares *the result of byte-serializing the request's origin* against the response field's value as it arrived. The left-hand side is an algorithm run over an origin triple — RFC 6454 §6.2, whose port step is conditional on the port differing from the scheme's default, over a triple §4 has already lower-cased — and the right-hand side is not normalised at all. So the request's `Origin` is serialized before it is compared and the response's value is not, and the two directions are genuinely different findings: `Origin: https://a.example:443` answered with `Access-Control-Allow-Origin: https://a.example` is *correct* and draws nothing, because 443 is the `https` default port and no user agent would have serialized it; the same pair the other way round — a canonical `Origin` answered by a value that writes the port out — fails the check in every user agent and is reported.\n\n**Only a value that is one of the alternatives is compared.** A value deriving from none of Fetch §3.3.4's `origin-or-null / wildcard` — `(null)`, a host with no scheme, an upper-case `NULL` — matches no request's origin, and `access_control_allow_origin_valid` reports it as `access_control_allow_origin_malformed`; reporting a conflict as well would restate that finding as a disagreement with the request.\n\n**Only a response the CORS check reads is compared.** Fetch appends `Origin` to every request whose method is neither `GET` nor `HEAD`, not only to the ones the check runs for, so a same-origin `POST`, a form posted from another origin (`Sec-Fetch-Mode: navigate`) and a beacon (`no-cors`) carry it and are answered without the check: the response is shared, or kept opaque, whatever this field says. A request whose `Origin` names the target's own origin, or whose `Sec-Fetch-Mode` names a mode other than `cors`, is not compared.\n\nThis check applies to server responses."
+        "When a server shares a response with the origin that asked, its `Access-Control-Allow-Origin`\nrepeats that origin or uses the wildcard `*`; a response it does not share is answered with\nanything else, and the CORS check refuses it, as configured. Fetch names a static origin as one\nof the configurations it describes, and tells a server using one to send it on every response,\nCORS requests from other origins included, so a well-formed value naming another origin draws\nnothing here. What is reported is a value naming the origin that asked in a spelling the check\ndoes not match — the default port written out, a scheme or host in upper case — because there the\nserver meant to share and the response is refused.\n\nThe wildcard matches every origin, so this rule has nothing to compare it against;\nbeside `Access-Control-Allow-Credentials: true` it leaves that `true` turning nothing\non, which `access_control_allow_credentials_when_origin` reports.\n\nThis rule looks at transactions where the client supplied an `Origin` header\nand the server returned an `Access-Control-Allow-Origin` header, and asks\nwhether the pair is consistent. It is also the rule that reads the `Origin`\nvalue's grammar, on every request carrying one, answered or not. The response\nfield's own grammar — one line, one value — is `access_control_allow_origin_valid`'s.\n\n**The comparison is asymmetric, because Fetch §4.10 names two different things on its two sides.** The check compares *the result of byte-serializing the request's origin* against the response field's value as it arrived. The left-hand side is an algorithm run over an origin triple — RFC 6454 §6.2, whose port step is conditional on the port differing from the scheme's default, over a triple §4 has already lower-cased — and the right-hand side is not normalised at all. So the request's `Origin` is serialized before it is compared and the response's value is not, and the two directions are genuinely different findings: `Origin: https://a.example:443` answered with `Access-Control-Allow-Origin: https://a.example` is *correct* and draws nothing, because 443 is the `https` default port and no user agent would have serialized it; the same pair the other way round — a canonical `Origin` answered by a value that writes the port out — fails the check in every user agent and is reported.\n\n**Only a value that is one of the alternatives is compared.** A value deriving from none of Fetch §3.3.4's `origin-or-null / wildcard` — `(null)`, a host with no scheme, an upper-case `NULL` — matches no request's origin, and `access_control_allow_origin_valid` reports it as `access_control_allow_origin_malformed`; reporting a conflict as well would restate that finding as a disagreement with the request.\n\n**Only a response the CORS check reads is compared.** Fetch appends `Origin` to every request whose method is neither `GET` nor `HEAD`, not only to the ones the check runs for, so a same-origin `POST`, a form posted from another origin (`Sec-Fetch-Mode: navigate`) and a beacon (`no-cors`) carry it and are answered without the check: the response is shared, or kept opaque, whatever this field says. A request whose `Origin` names the target's own origin, or whose `Sec-Fetch-Mode` names a mode other than `cors`, is not compared.\n\nThis check applies to server responses."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -108,7 +114,6 @@ impl RuleMeta for OriginMatchingForCors {
             MDN_ACCESS_CONTROL_ALLOW_ORIGIN,
             RFC_3986_2,
             RFC_3986_3_1,
-            RFC_9110_5_3,
             FETCH_CORS_HTTP_CACHES,
         ]
     }
@@ -164,25 +169,15 @@ impl RuleMeta for OriginMatchingForCors {
                 label: Some("(the response writes a port the serialization does not, so the check fails)"),
                 snippet: "GET /foo HTTP/1.1\nHost: example.com\nOrigin: https://example.org\n\nHTTP/1.1 200 OK\nAccess-Control-Allow-Origin: https://example.org:443",
             },
-            Example {
-                compliance: Compliance::NonCompliant,
-                label: Some("(multiple header fields or list)"),
-                snippet: "GET /foo HTTP/1.1\nHost: example.com\nOrigin: https://example.org\n\nHTTP/1.1 200 OK\nAccess-Control-Allow-Origin: https://a, https://b",
-            },
-            Example {
-                compliance: Compliance::NonCompliant,
-                label: Some("(multiple header fields or list)"),
-                snippet: "GET /foo HTTP/1.1\nHost: example.com\nOrigin: https://example.org\n\nHTTP/1.1 200 OK\nAccess-Control-Allow-Origin: https://a\nAccess-Control-Allow-Origin: https://b",
-            },
         ]
     }
 }
 
 impl Rule for OriginMatchingForCors {
-    fn needs_response(&self) -> bool {
-        true
-    }
-
+    /// **Dispatched with no response too**, because the first thing read is
+    /// the request's `Origin`, and its grammar is a fact about the request
+    /// whether or not anything answered it. A preflight whose upstream never
+    /// answered still carried the value it carried.
     fn findings(
         &self,
         tx: &crate::http_transaction::HttpTransaction,
@@ -211,28 +206,18 @@ impl Rule for OriginMatchingForCors {
             // this field's own: a path where the production has no component for
             // one, and a value deriving from neither alternative.
             //
-            // **This `return` ends the reading of the response, and that is a
-            // decline rather than a slip.** One finding about the client's
-            // `Origin` stands in front of three the response could have earned,
-            // and they are attributed to the other peer — so `--about server`
-            // shows nothing about this exchange. What makes it safe is not the
-            // shape of the body; it is that two of the three are said
-            // somewhere else and the third cannot be computed, and
+            // **This `return` ends the reading of the response, and nothing
+            // stands behind it.** The one response-side entry this rule reports,
+            // `access_control_allow_origin_conflicting`, cannot be computed: the
+            // check compares against the *serialization* of the request's
+            // origin, and a value deriving from neither alternative of
+            // `origin-or-null` has none. Reported past this point it would be a
+            // comparison against a string no user agent would ever produce. The
+            // response field's own grammar is
+            // `access_control_allow_origin_valid`'s, read whatever the request
+            // said, and
             // [`Self::the_response_side_findings_this_decline_rests_on_are_declared_elsewhere`]
-            // asserts each of those declarations by name so the day one of them
-            // moves, this silence becomes visible instead of staying quiet:
-            //
-            // - `field_line_duplicated` and `access_control_allow_origin_
-            //   malformed` are `access_control_allow_origin_valid`'s, which
-            //   counts the lines and reads the value whatever the request said —
-            //   and says more about each than this rule does;
-            // - `access_control_allow_origin_conflicting` has no second declarer
-            //   and needs none here, because it cannot be computed: the check
-            //   compares against the *serialization* of the request's origin,
-            //   and a value deriving from neither alternative of
-            //   `origin-or-null` has none. Reported past this point it
-            //   would be a comparison against a string no user agent would ever
-            //   produce.
+            // asserts that by name.
             if let Err(defect) = crate::helpers::origin::validate_origin_value(origin) {
                 let message = format!(
                     "Invalid Origin header value '{}': {}",
@@ -256,10 +241,13 @@ impl Rule for OriginMatchingForCors {
                 return None;
             }
 
-            // Multiple header fields are not permitted; treat as violation early
+            // Two field lines carry no one value to compare, and saying so is the
+            // field's grammar rule's: `access_control_allow_origin_valid` counts
+            // the lines on every response, and reporting it here as well drew
+            // `field_line_duplicated` twice wherever an `Origin` was sent.
             // cite(Fetch § 3.3.3): "Indicates whether the response can be shared, via returning the literal value of the `Origin` request header (which can be `null`) or `*` in a response."
             if acao_values.len() > 1 {
-                return Some(ctx.by_server().report_with(&FIELD_LINE_DUPLICATED, "Multiple Access-Control-Allow-Origin header fields present; only a single value is allowed".into()));
+                return None;
             }
 
             // Now we have exactly one header field; validate its value semantics
@@ -285,15 +273,13 @@ impl Rule for OriginMatchingForCors {
             if members.is_empty() {
                 return None;
             }
+            // A second member is a value the CORS check matches against no
+            // origin, the same thing `example.com` produces, and the field's
+            // grammar rule reports it under `access_control_allow_origin_
+            // malformed` whatever the request said. There is no one value here
+            // to compare.
             if members.len() != 1 {
-                // Not a list defect: the field has no list form for a comma to
-                // break, so what a second member produces is a value the CORS
-                // check matches against no origin — the same thing
-                // `example.com` produces, and the same entry.
-                return Some(ctx.by_server().report_with(
-                    &ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED,
-                    "Access-Control-Allow-Origin must be a single value".into(),
-                ));
+                return None;
             }
 
             let acao_val = members.into_iter().next().unwrap();
@@ -474,15 +460,12 @@ mod tests {
     /// `!= 1` test that separates one member from several used to answer the
     /// empty field with the entry written for the several: "must be a single
     /// value", said of a value that is not there and is therefore not
-    /// multiple. Both directions are pinned, because renaming the finding here
-    /// would be the same defect drawn twice.
+    /// multiple. The several are the grammar rule's too, now, which
+    /// `a_repeated_or_listed_allow_origin_is_the_field_rules_finding` asserts.
     #[rstest]
     #[case("", None)]
     #[case("  ", None)]
-    #[case(
-        "https://a.example, https://b.example",
-        Some("access_control_allow_origin_malformed")
-    )]
+    #[case("https://a.example, https://b.example", None)]
     fn an_empty_allow_origin_is_not_a_value_that_is_multiple(
         #[case] acao: &str,
         #[case] expected: Option<&str>,
@@ -794,50 +777,50 @@ mod tests {
         }
     }
 
+    /// **A repeated or listed `Access-Control-Allow-Origin` is one finding,
+    /// and it is the field's own rule's.** This rule counted the lines and the
+    /// members as well and answered with the same ids, so each was drawn twice
+    /// on any exchange carrying an `Origin`. Asserted both ways.
     #[rstest]
-    fn acao_comma_list_violation() {
-        let rule = OriginMatchingForCors;
-        let mut tx = make_test_transaction_with_response(
-            200,
-            &[("access-control-allow-origin", "https://a, https://b")],
+    #[case::two_members(&["https://a.example, https://b.example"], "access_control_allow_origin_malformed")]
+    #[case::two_lines(&["https://a.example", "https://b.example"], "field_line_duplicated")]
+    fn a_repeated_or_listed_allow_origin_is_the_field_rules_finding(
+        #[case] lines: &[&str],
+        #[case] id: &str,
+    ) {
+        let mut tx = make_test_transaction_with_response(200, &[]);
+        tx.request.headers = make_headers_from_pairs(&[("origin", "https://a.example")]);
+        let mut hdrs = hyper::HeaderMap::new();
+        for line in lines {
+            hdrs.append(
+                "access-control-allow-origin",
+                hyper::header::HeaderValue::from_str(line).expect("a field line"),
+            );
+        }
+        tx.response.as_mut().unwrap().headers = hdrs;
+        let found_by = |rule: &dyn crate::rules::Rule| -> Vec<String> {
+            crate::test_helpers::run_rule_all(
+                rule,
+                &tx,
+                &crate::transaction_history::TransactionHistory::empty(),
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+            )
+            .into_iter()
+            .map(|v| v.violation)
+            .collect()
+        };
+        assert_eq!(
+            found_by(&OriginMatchingForCors),
+            Vec::<String>::new(),
+            "{lines:?}"
         );
-        tx.request.headers = make_headers_from_pairs(&[("origin", "https://a")]);
-        let v = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        )
-        .unwrap();
-        assert!(v.message.contains("single value"));
-    }
-
-    #[rstest]
-    fn multiple_header_fields_violation() {
-        let rule = OriginMatchingForCors;
-        let mut tx = make_test_transaction();
-        tx.request.headers = make_headers_from_pairs(&[("origin", "https://a")]);
-        let mut hdrs = make_headers_from_pairs(&[("access-control-allow-origin", "https://a")]);
-        hdrs.append(
-            "access-control-allow-origin",
-            hyper::header::HeaderValue::from_static("https://b"),
+        assert_eq!(
+            found_by(
+                &crate::rules::access_control_allow_origin_valid::AccessControlAllowOriginValid
+            ),
+            [id],
+            "{lines:?}"
         );
-        tx.response = Some(crate::http_transaction::ResponseInfo {
-            status: 200,
-            version: "HTTP/1.1".into(),
-            headers: hdrs,
-            body_length: None,
-            body_interrupted: false,
-            trailers: None,
-        });
-        let v = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        )
-        .unwrap();
-        assert!(v.message.contains("Multiple Access-Control-Allow-Origin"));
     }
 
     #[rstest]
@@ -1058,13 +1041,13 @@ mod tests {
     /// a decline resting on somebody else's declaration is only as good as an
     /// assertion about it.**
     ///
-    /// A client's `Origin` defect ends the reading here, so the three
-    /// response-side entries below it are not asked on that exchange — and they
-    /// are the *server's*, so the peer that could act on them is told nothing.
-    /// That is safe exactly while each is said somewhere else, which is a fact
-    /// about another rule's `violations()` and not about this file. Asserted
-    /// by name, in the direction that fails: remove one of these from its own
-    /// rule and this test goes red rather than the silence going unnoticed.
+    /// The response field's grammar is not read here at all, on any exchange:
+    /// a repeated line and a value that is no origin are the server's, and the
+    /// peer that could act on them is told only by the field's own rule. That
+    /// is safe exactly while each is said there, which is a fact about another
+    /// rule's `violations()` and not about this file. Asserted by name, in the
+    /// direction that fails: remove one of these from its own rule and this
+    /// test goes red rather than the silence going unnoticed.
     ///
     /// The third, `access_control_allow_origin_conflicting`, is deliberately
     /// not in the list. It has no second declarer and needs none: the check
@@ -1087,8 +1070,8 @@ mod tests {
         ] {
             assert!(
                 by_the_field_rule.contains(&id),
-                "{id} is no longer declared by access_control_allow_origin_valid, so this rule's \
-                 decline on a malformed Origin now loses it outright: {by_the_field_rule:?}"
+                "{id} is no longer declared by access_control_allow_origin_valid, and this rule \
+                 does not read the field's grammar, so it is now lost outright: {by_the_field_rule:?}"
             );
         }
 
@@ -1107,9 +1090,9 @@ mod tests {
     }
 
     #[test]
-    fn needs_a_response() {
+    fn needs_no_response() {
         let rule = OriginMatchingForCors;
-        assert!(rule.needs_response());
+        assert!(!rule.needs_response());
     }
 
     #[test]

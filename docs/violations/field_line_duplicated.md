@@ -48,7 +48,6 @@ severity = "error"
 - [location_header_uri_valid](../rules/location_header_uri_valid.md)
 - [max_forwards_numeric](../rules/max_forwards_numeric.md)
 - [origin_isolated_header_valid](../rules/origin_isolated_header_valid.md)
-- [origin_matching_for_cors](../rules/origin_matching_for_cors.md)
 - [referer_uri_valid](../rules/referer_uri_valid.md)
 - [refresh_header_syntax](../rules/refresh_header_syntax.md)
 - [retry_after_date_or_delay](../rules/retry_after_date_or_delay.md)
