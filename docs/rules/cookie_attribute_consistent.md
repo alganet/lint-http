@@ -12,8 +12,6 @@ Validate `Set-Cookie` attributes for syntactic correctness and common security c
 
 - Invalid cookie-name tokens.
 - Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).
-- `Path` values that don't start with `/`.
-- `Domain` values that are empty or contain spaces.
 - `SameSite` values other than `Strict`, `Lax`, or `None`.
 - `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).
 - A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.
@@ -23,6 +21,8 @@ Validate `Set-Cookie` attributes for syntactic correctness and common security c
 - One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).
 - One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.
 
+A `Path` or `Domain` value written wrong — bare, empty, a path not starting with `/`, a domain holding a space — is `cookie_path_valid`'s or `cookie_domain_valid`'s finding, and this rule reads past it.
+
 It also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both.
 
 ## Violations
@@ -31,7 +31,6 @@ It also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 def
 - [cookie_attribute_obsolete](../violations/cookie_attribute_obsolete.md) — Set-Cookie carries an attribute only RFC 2109 defined
 - [cookie_attribute_separator_space_missing](../violations/cookie_attribute_separator_space_missing.md) — Set-Cookie separates an attribute with ';' and no space
 - [cookie_domain_conflicting](../violations/cookie_domain_conflicting.md) — A cookie's Domain does not include the host that set it
-- [cookie_domain_missing](../violations/cookie_domain_missing.md) — Set-Cookie Domain attribute carries no value
 - [cookie_expires_date_malformed](../violations/cookie_expires_date_malformed.md) — Set-Cookie Expires is not a date a user agent will read
 - [cookie_expires_empty](../violations/cookie_expires_empty.md) — Set-Cookie Expires is written with no date after its '='
 - [cookie_expires_malformed](../violations/cookie_expires_malformed.md) — Set-Cookie Expires is readable but is not an rfc1123-date
@@ -44,16 +43,12 @@ It also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 def
 - [cookie_name_empty](../violations/cookie_name_empty.md) — A cookie-pair is written with an empty cookie-name
 - [cookie_pair_equals_missing](../violations/cookie_pair_equals_missing.md) — A cookie-pair is written without its '='
 - [cookie_pair_missing](../violations/cookie_pair_missing.md) — Set-Cookie carries no cookie-pair
-- [cookie_path_empty](../violations/cookie_path_empty.md) — Set-Cookie Path attribute is empty
-- [cookie_path_leading_slash_missing](../violations/cookie_path_leading_slash_missing.md) — Set-Cookie Path attribute is not rooted at `/`
-- [cookie_path_missing](../violations/cookie_path_missing.md) — Set-Cookie Path attribute carries no value
 - [cookie_prefix_conflicting](../violations/cookie_prefix_conflicting.md) — A cookie name prefix asks for attributes the cookie does not carry
 - [cookie_same_site_invalid](../violations/cookie_same_site_invalid.md) — Set-Cookie SameSite names no policy the grammar defines
 - [cookie_same_site_missing](../violations/cookie_same_site_missing.md) — Set-Cookie SameSite attribute carries no value
 - [cookie_secure_conflicting](../violations/cookie_secure_conflicting.md) — A Secure cookie is set over a connection that is not secure
 - [cookie_secure_missing](../violations/cookie_secure_missing.md) — A SameSite=None cookie is not Secure
 - [cookie_value_character_forbidden](../violations/cookie_value_character_forbidden.md) — Cookie value holds a character outside cookie-octet
-- [domain_name_whitespace_or_control_forbidden](../violations/domain_name_whitespace_or_control_forbidden.md) — Domain name holds whitespace or a control character
 - [http_date_day_name_conflicting](../violations/http_date_day_name_conflicting.md) — Timestamp names a weekday its own date does not fall on
 - [set_cookie_empty](../violations/set_cookie_empty.md) — Set-Cookie is written with no value on it
 
@@ -65,13 +60,11 @@ It also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 def
 - [RFC 6265 §5.2](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.2): The Set-Cookie Header — the algorithm a user agent MUST use to parse a set-cookie-string: it discards each attribute's leading `;` and removes leading and trailing WSP from the name and value
 - [RFC 6265 §5.2.2](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.2.2): The Max-Age attribute — ignored unless it is a `-`-or-DIGIT first character with an all-DIGIT remainder
 - [RFC 6265 §5.2.3](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.2.3): `Domain` attribute processing — an empty value is undefined (the user agent ignores it) and a leading dot is stripped; the value's *format* is § 4.1.1 and RFC 1035
-- [RFC 6265 §5.2.4](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.2.4): Path attribute — the user agent replaces an empty or non-`/` Path with the default-path (why those forms are flagged)
 - [draft-ietf-httpbis-rfc6265bis](https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-rfc6265bis): `SameSite` value grammar, the `SameSite=None` requires `Secure` rule, the `__Secure-` and `__Host-` name prefixes, and the storage model's other refusals. No section: a draft renumbers between revisions
 - [MDN Set-Cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie): SameSite cookies (SameSite=None should be Secure) — browser compatibility guidance on `SameSite` usage
 - [RFC 9110 §5.6.7](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.7): Date/Time Formats — `HTTP-date = IMF-fixdate / obs-date`, the recipient's MUST to accept all three, and the sender's MUST to generate only the first
 - [RFC 5322 §3.3](https://www.rfc-editor.org/rfc/rfc5322.html#section-3.3): Date and Time Specification — the semantics § 5.6.7 borrows, including the requirement that a date-time be semantically valid
 - [RFC 9110 §5.6.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.2): Tokens — `token = 1*tchar`, and the fifteen punctuation marks besides the digits and letters that `tchar` admits
-- [RFC 1035 §2.3.1](https://www.rfc-editor.org/rfc/rfc1035.html#section-2.3.1): Preferred name syntax — labels start with a letter, end with a letter or digit, hold only letters, digits and hyphen, and run to 63 characters
 
 ## Configuration
 

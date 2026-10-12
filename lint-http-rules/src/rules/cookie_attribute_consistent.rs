@@ -8,18 +8,15 @@ use crate::rules::{Rule, RuleMeta};
 use crate::violations::cookie::DRAFT_IETF_HTTPBIS_RFC6265BIS;
 use crate::violations::cookie::{
     COOKIE_ATTRIBUTE_DUPLICATED, COOKIE_ATTRIBUTE_OBSOLETE,
-    COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING, COOKIE_DOMAIN_CONFLICTING, COOKIE_DOMAIN_MISSING,
-    COOKIE_DOMAIN_MISSING_WORDING, COOKIE_EXPIRES_DATE_MALFORMED, COOKIE_EXPIRES_EMPTY,
-    COOKIE_EXPIRES_MALFORMED, COOKIE_EXPIRES_MISSING, COOKIE_FLAG_VALUE_FORBIDDEN,
-    COOKIE_MAX_AGE_MALFORMED, COOKIE_MAX_AGE_MISSING, COOKIE_NAME_CHARACTER_FORBIDDEN,
-    COOKIE_NAME_DUPLICATED, COOKIE_NAME_EMPTY, COOKIE_PAIR_EQUALS_MISSING, COOKIE_PAIR_MISSING,
-    COOKIE_PATH_EMPTY, COOKIE_PATH_LEADING_SLASH_MISSING, COOKIE_PATH_MISSING,
-    COOKIE_PATH_MISSING_WORDING, COOKIE_PREFIX_CONFLICTING, COOKIE_SAME_SITE_INVALID,
-    COOKIE_SAME_SITE_MISSING, COOKIE_SECURE_CONFLICTING, COOKIE_SECURE_MISSING,
-    COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1, RFC_6265_4_1_1, RFC_6265_5_1_1, RFC_6265_5_2,
-    RFC_6265_5_2_2, RFC_6265_5_2_3, RFC_6265_5_2_4, SET_COOKIE_EMPTY,
+    COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING, COOKIE_DOMAIN_CONFLICTING,
+    COOKIE_EXPIRES_DATE_MALFORMED, COOKIE_EXPIRES_EMPTY, COOKIE_EXPIRES_MALFORMED,
+    COOKIE_EXPIRES_MISSING, COOKIE_FLAG_VALUE_FORBIDDEN, COOKIE_MAX_AGE_MALFORMED,
+    COOKIE_MAX_AGE_MISSING, COOKIE_NAME_CHARACTER_FORBIDDEN, COOKIE_NAME_DUPLICATED,
+    COOKIE_NAME_EMPTY, COOKIE_PAIR_EQUALS_MISSING, COOKIE_PAIR_MISSING, COOKIE_PREFIX_CONFLICTING,
+    COOKIE_SAME_SITE_INVALID, COOKIE_SAME_SITE_MISSING, COOKIE_SECURE_CONFLICTING,
+    COOKIE_SECURE_MISSING, COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1, RFC_6265_4_1_1,
+    RFC_6265_5_1_1, RFC_6265_5_2, RFC_6265_5_2_2, RFC_6265_5_2_3, SET_COOKIE_EMPTY,
 };
-use crate::violations::domain::{DOMAIN_NAME_WHITESPACE_OR_CONTROL_FORBIDDEN, RFC_1035_2_3_1};
 use crate::violations::http_date::{HTTP_DATE_DAY_NAME_CONFLICTING, RFC_5322_3_3, RFC_9110_5_6_7};
 use crate::violations::token::RFC_9110_5_6_2;
 use crate::violations::ViolationDef;
@@ -43,10 +40,15 @@ pub struct CookieAttributeConsistent;
 /// `token` by import, but it does not report `token`'s ids: those state the
 /// MUST NOT RFC 9110 § 2.2 gives a production whose document says nothing
 /// else, and § 4.1.1 says something else — a SHOULD NOT over its whole
-/// grammar. And `Path` and `Domain` were read out by
-/// `cookie_path_valid` and `cookie_domain_valid` first: this rule asks a
-/// coarser question of the same two attributes, so it reports what they
-/// report rather than a second name for it.
+/// grammar.
+///
+/// **`Path` and `Domain` are not read for their values here.** This rule used
+/// to ask the two attributes a coarser question than `cookie_path_valid` and
+/// `cookie_domain_valid` ask — present, empty, the first character, a space —
+/// and answered with the ids those rules answer with, so `Path` written bare
+/// or `Domain=exa mple.com` was one defect stated twice. Each of those rules
+/// reads its attribute in full and keeps it; what this rule asks of `Domain`
+/// is whether it includes the host that set the cookie.
 ///
 /// What is left in the rule's own words is the shape of the field line and the
 /// attributes nothing else reads — `SameSite`, `Max-Age`, the two flags, and
@@ -82,11 +84,6 @@ static DECLARED: &[&ViolationDef] = &[
     &COOKIE_EXPIRES_EMPTY,
     &COOKIE_NAME_EMPTY,
     &COOKIE_NAME_CHARACTER_FORBIDDEN,
-    &COOKIE_PATH_MISSING,
-    &COOKIE_PATH_EMPTY,
-    &COOKIE_PATH_LEADING_SLASH_MISSING,
-    &COOKIE_DOMAIN_MISSING,
-    &DOMAIN_NAME_WHITESPACE_OR_CONTROL_FORBIDDEN,
 ];
 
 /// The specification references this rule declares, each named so a finding
@@ -603,78 +600,11 @@ impl CookieAttributeConsistent {
             });
         }
 
-        // `Path` and `Domain` are read here as far as their presence and their
-        // first character, and in full by `cookie_path_valid` and
-        // `cookie_domain_valid`. The coarser reading reports the same ids: what
-        // an operator silences is the defect, not which of the two rules noticed
-        // it first.
-        if attribute.is("Path") {
-            let Some(value) = attribute.value else {
-                return Some(
-                    ctx.report_with(&COOKIE_PATH_MISSING, about(COOKIE_PATH_MISSING_WORDING)),
-                );
-            };
-            // `Some("")` is not a value of the wrong shape. § 5.2.4 tests
-            // emptiness and the first character in one sentence, and the
-            // catalogue splits them because the sender did: `cookie_path_empty`
-            // is "`Path=` with nothing after the `=`", where `cookie_path_missing`
-            // above is the bare attribute that never wrote an `=` at all. The
-            // leading-slash entry is about a first character that is not `/`,
-            // and an empty value has no first character — so this branch was
-            // telling an operator to prefix a value that is not there.
-            // cite(RFC 6265 § 5.2.4): "If the attribute-value is empty or if the first character of the attribute-value is not %x2F ("/"):"
-            if value.is_empty() {
-                return Some(ctx.report_with(
-                    &COOKIE_PATH_EMPTY,
-                    about("Set-Cookie attribute 'Path' is written with nothing after the '='"),
-                ));
-            }
-            return (!value.starts_with('/')).then(|| {
-                ctx.report_with(
-                    &COOKIE_PATH_LEADING_SLASH_MISSING,
-                    about(&format!(
-                        "Set-Cookie attribute 'Path' should start with '/': '{}'",
-                        value
-                    )),
-                )
-            });
-        }
-
-        if attribute.is("Domain") {
-            let Some(value) = attribute.value else {
-                return Some(
-                    ctx.report_with(&COOKIE_DOMAIN_MISSING, about(COOKIE_DOMAIN_MISSING_WORDING)),
-                );
-            };
-            // The same reading as `Path` above, and the catalogue draws the
-            // line in a different place for this attribute — deliberately.
-            // `cookie_domain_missing` is defined as "`Domain` written with no
-            // value, or with one that is empty before anything reads it", which
-            // is this branch and the one above it; `cookie_domain_empty` is
-            // reserved for a value that came to nothing *through the domain
-            // reader* — `Domain=.`, empty once the tolerated leading dot comes
-            // off — and its own definition says that is "why it is not
-            // COOKIE_DOMAIN_MISSING". This rule reads the attribute and never
-            // the domain, so it cannot be the one that reaches that entry, and
-            // saying so here named a value the sender did not write.
-            // cite(RFC 6265 § 5.2.3): "If the attribute-value is empty, the behavior is undefined."
-            if value.is_empty() {
-                return Some(
-                    ctx.report_with(&COOKIE_DOMAIN_MISSING, about(COOKIE_DOMAIN_MISSING_WORDING)),
-                );
-            }
-            // A space inside a host name is the *name's* defect and not the
-            // attribute's: the same octet in a `Host`, a `Forwarded` host or a
-            // `From` mailbox reports under this id already.
-            return value.contains(' ').then(|| {
-                ctx.report_with(
-                    &DOMAIN_NAME_WHITESPACE_OR_CONTROL_FORBIDDEN,
-                    about(&format!(
-                        "Set-Cookie attribute 'Domain' must not contain spaces: '{}'",
-                        value
-                    )),
-                )
-            });
+        // `Path` and `Domain` are read for their values by `cookie_path_valid`
+        // and `cookie_domain_valid`, in full and with the ids this rule used to
+        // answer with as well; a second reading here drew each defect twice.
+        if attribute.is("Path") || attribute.is("Domain") {
+            return None;
         }
 
         // RFC 2109 gave the field six attributes and RFC 6265 kept four. The
@@ -713,7 +643,7 @@ impl RuleMeta for CookieAttributeConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Validate `Set-Cookie` attributes for syntactic correctness and common security consistency rules. This rule parses `Set-Cookie` header values and flags:\n\n- Invalid cookie-name tokens.\n- Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).\n- `Path` values that don't start with `/`.\n- `Domain` values that are empty or contain spaces.\n- `SameSite` values other than `Strict`, `Lax`, or `None`.\n- `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).\n- A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.\n- A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust.\n- A `Domain` the request host does not domain-match; a host that is an IP address matches only itself. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.\n- `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).\n- One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).\n- One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.\n\nIt also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both."
+        "Validate `Set-Cookie` attributes for syntactic correctness and common security consistency rules. This rule parses `Set-Cookie` header values and flags:\n\n- Invalid cookie-name tokens.\n- Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).\n- `SameSite` values other than `Strict`, `Lax`, or `None`.\n- `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).\n- A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.\n- A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust.\n- A `Domain` the request host does not domain-match; a host that is an IP address matches only itself. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.\n- `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).\n- One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).\n- One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.\n\nA `Path` or `Domain` value written wrong — bare, empty, a path not starting with `/`, a domain holding a space — is `cookie_path_valid`'s or `cookie_domain_valid`'s finding, and this rule reads past it.\n\nIt also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -724,13 +654,11 @@ impl RuleMeta for CookieAttributeConsistent {
             RFC_6265_5_2,
             RFC_6265_5_2_2,
             RFC_6265_5_2_3,
-            RFC_6265_5_2_4,
             DRAFT_IETF_HTTPBIS_RFC6265BIS,
             MDN_SET_COOKIE,
             RFC_9110_5_6_7,
             RFC_5322_3_3,
             RFC_9110_5_6_2,
-            RFC_1035_2_3_1,
         ]
     }
 
@@ -1505,10 +1433,7 @@ mod tests {
     #[case("SID=1; Max-Age=0060", false)]
     #[case("SID=1; Expires=NotADate", true)]
     #[case("SID=1; Expires=Wed, 21 Oct 2015 07:28:00 GMT", false)]
-    #[case("SID=1; Path=login", true)]
-    #[case("SID=1; Path", true)]
     #[case("SID=1; Domain=bad host", true)]
-    #[case("SID=1; Domain", true)]
     #[case("SID=1; Secure=1", true)]
     #[case("SID=1; HttpOnly=1", true)]
     #[case("SID=1; SameSite", true)]
@@ -1649,11 +1574,14 @@ mod tests {
         }
     }
 
-    /// The five attributes that take a value, each written as a bare name with
-    /// no `=` behind it — the shape § 5.2 gives an empty attribute-value, and
+    /// The three attributes this rule reads that take a value, each written as
+    /// a bare name with no `=` behind it — the shape § 5.2 gives an empty attribute-value, and
     /// the sender gets none of what they asked for.
     ///
-    /// One row per attribute because they are five independent branches and
+    /// `Path` and `Domain` written bare are their own rules' findings, asserted
+    /// beside the empty values below.
+    ///
+    /// One row per attribute because they are independent branches and
     /// were not equally written: `Path`, `Domain` and `SameSite` had a case
     /// apiece asserting only that *something* was reported, and `Expires` and
     /// `Max-Age` had none at all — their only coverage of an absent value was a
@@ -1665,8 +1593,6 @@ mod tests {
     #[case("SID=1; Expires", "cookie_expires_missing")]
     #[case("SID=1; Max-Age", "cookie_max_age_missing")]
     #[case("SID=1; SameSite", "cookie_same_site_missing")]
-    #[case("SID=1; Path", "cookie_path_missing")]
-    #[case("SID=1; Domain", "cookie_domain_missing")]
     fn an_attribute_written_with_no_value_says_which_one(
         #[case] value: &str,
         #[case] expected: &str,
@@ -1905,30 +1831,66 @@ mod tests {
         assert!(msg.contains("missing cookie-pair"));
     }
 
-    /// An attribute written with an empty value is not an attribute whose
-    /// value has the wrong shape, and the catalogue splits the two per
-    /// attribute rather than in general — so each half is pinned by the id it
-    /// draws and not by a word in its sentence.
+    /// **A `Path` or `Domain` value is one finding, and it is its own rule's.**
+    /// This rule used to read both attributes as far as their presence, their
+    /// emptiness, their first character and a space, and answered with the ids
+    /// `cookie_path_valid` and `cookie_domain_valid` answer with: every value
+    /// below drew one entry twice. Those rules read the attribute in full and
+    /// keep it, so this one is asserted silent on each value under any of
+    /// those ids, and the neighbour asserted to draw it.
     ///
+    /// The ids themselves are the split the catalogue makes per attribute:
     /// `Domain=` is `cookie_domain_missing`, whose definition covers a value
-    /// "empty before anything reads it"; `cookie_domain_empty` belongs to
-    /// `Domain=.`, which only the domain reader can see and which this rule
-    /// does not run. `Path=` is `cookie_path_empty`, which the catalogue keeps
-    /// apart from the bare `Path` above it because the operator's fix differs;
-    /// the leading-slash entry is about a first character, and an empty value
-    /// has none.
+    /// "empty before anything reads it"; `Path=` is `cookie_path_empty`, kept
+    /// apart from the bare `Path` because the operator's fix differs; the
+    /// leading-slash entry is about a first character, which an empty value
+    /// does not have.
     #[rstest]
     #[case("SID=1; Domain=", "cookie_domain_missing")]
     #[case("SID=1; Domain", "cookie_domain_missing")]
+    #[case(
+        "SID=1; Domain=exa mple.com",
+        "domain_name_whitespace_or_control_forbidden"
+    )]
     #[case("SID=1; Path=", "cookie_path_empty")]
     #[case("SID=1; Path", "cookie_path_missing")]
+    #[case("SID=1; PATH", "cookie_path_missing")]
     #[case("SID=1; Path=x", "cookie_path_leading_slash_missing")]
-    fn an_empty_attribute_value_draws_the_entry_written_for_it(
+    fn a_path_or_domain_value_is_its_own_rules_finding(
         #[case] value: &str,
         #[case] expected: &str,
     ) {
-        let v = check_set_cookie(value).expect("a finding");
-        assert_eq!(v.violation, expected, "{value}: {}", v.message);
+        const THEIRS: &[&str] = &[
+            "cookie_path_missing",
+            "cookie_path_empty",
+            "cookie_path_leading_slash_missing",
+            "cookie_domain_missing",
+            "domain_name_whitespace_or_control_forbidden",
+        ];
+        let here: Vec<_> = all_set_cookie(value)
+            .into_iter()
+            .map(|v| v.violation)
+            .filter(|id| THEIRS.contains(&id.as_str()))
+            .collect();
+        assert!(here.is_empty(), "{value}: {here:?}");
+
+        let owner: &dyn crate::rules::Rule = if value.to_ascii_lowercase().contains("path") {
+            &crate::rules::cookie_path_valid::CookiePathValid
+        } else {
+            &crate::rules::cookie_domain_valid::CookieDomainValid
+        };
+        let tx =
+            crate::test_helpers::make_test_transaction_with_response(200, &[("set-cookie", value)]);
+        let theirs: Vec<_> = crate::test_helpers::run_rule_all(
+            owner,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[owner.id()]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(theirs, [expected], "{value}");
     }
 
     /// The two entries this rule may not reach, stated as the negative so a

@@ -176,11 +176,10 @@ pub const RFC_6265_4_2_1: SpecRef = SpecRef {
 /// A def holding its own message is reported through `ctx.report`, which emits
 /// that message and nothing else. These two cannot be: a response sets many
 /// cookies, so a finding about one of them has to say which, and naming the
-/// cookie means formatting the message at the site. Two rules report each of
-/// these ids — `cookie_path_valid` and `cookie_domain_valid` read the value in
-/// full, `cookie_attribute_consistent` reads its presence — and a wording
-/// written out at both sites is a wording that agrees only until someone edits
-/// one. It is written here, beside the def whose sentence it is.
+/// cookie means formatting the message at the site. `cookie_path_valid` and
+/// `cookie_domain_valid` report them; a second rule once read the same
+/// attributes' presence and wrote the same sentence, which is why the wording
+/// lives here, beside the def whose sentence it is, rather than at a site.
 pub const COOKIE_PATH_MISSING_WORDING: &str = "Set-Cookie attribute 'Path' requires a value";
 
 /// The wording [`COOKIE_DOMAIN_MISSING`] carries. See
