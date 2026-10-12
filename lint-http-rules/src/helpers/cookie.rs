@@ -1103,7 +1103,8 @@ pub fn may_hold(
 /// Whether `tx`'s request left without the cookies its client's store held
 /// for it: no `Cookie` field, where the store as the request departed held a
 /// cookie that, had it been withheld by the user agent's same-site policy,
-/// leaves the answer's cookies unstored too.
+/// leaves the answer's cookies unstored too; or a CORS-preflight request with
+/// no `Cookie` field, whatever the store held.
 ///
 /// **Such a request's answer reaches no store.** Fetch processes `Set-Cookie`
 /// only when the request includes credentials, and RFC 6265 § 5.3 lets a user
@@ -1129,7 +1130,20 @@ pub fn may_hold(
 ///   whose answer is stored, as is a `Lax` cookie from one with an unsafe
 ///   method, so neither absence says anything, and the answer is stored as
 ///   before.
+///
+/// **A CORS-preflight request is one without credentials whatever the store
+/// held.** Fetch never sends them on a preflight, and the request says what
+/// it is: `OPTIONS` carrying `Access-Control-Request-Method`. Read through
+/// the store alone, a preflight leaving before the cookie it would have
+/// carried arrived, or while that cookie was `Strict`, was no evidence, and
+/// its answer's `Set-Cookie` replaced the cookie the user agent went on
+/// sending. A bot-management cookie re-set on every preflight did this to
+/// each credentialed request after the first: the first preflight's value
+/// displaced the held one, and every later preflight then left with nothing
+/// held to show it was one.
 // cite(Fetch § 4.7): "If includeCredentials is true, then the user agent should parse and store response `Set-Cookie` headers given request and response."
+// cite(Fetch § 3.3.2): "A CORS-preflight request is a CORS request that checks to see if the CORS protocol is understood. It uses `OPTIONS` as method and includes the following header:"
+// cite(Fetch § 3.3.5): "Note that even so, a CORS-preflight request never includes credentials."
 // cite(RFC 6265 § 5.3): "A user agent MAY ignore a received cookie in its entirety."
 // cite(RFC 6265 § 5.4): "The user agent MUST use an algorithm equivalent to the following algorithm to compute the "cookie-string" from a cookie store and a request-uri:"
 // cite(draft-ietf-httpbis-rfc6265bis § 5.8.3): "If the cookie's same-site-flag is not "None" and the retrieval's same-site status is "cross-site", then exclude the cookie unless all of the following conditions are met:"
@@ -1140,6 +1154,14 @@ fn left_without_the_store(
 ) -> bool {
     if tx.request.headers.contains_key("cookie") {
         return false;
+    }
+    if tx.request.method == "OPTIONS"
+        && tx
+            .request
+            .headers
+            .contains_key("access-control-request-method")
+    {
+        return true;
     }
     let Some(host) = target_uri_host(&tx.request.uri, &tx.request.headers) else {
         return false;
@@ -2178,6 +2200,63 @@ mod tests {
             third, second, first,
         ]);
         assert_eq!(may_hold(&history, at(3), "r", "1", |_| true), held);
+    }
+
+    /// **A CORS-preflight request leaves without credentials whatever the
+    /// store held.** A `Strict` cookie held for a same-site preflight, or a
+    /// `SameSite=None` one that had not arrived when it left, is no evidence
+    /// the store could read, and the preflight's `k=2` is still never stored.
+    /// An `OPTIONS` with no `Access-Control-Request-Method` is no preflight,
+    /// and one carrying a `Cookie` field was sent with the store; both answers
+    /// replace the cookie.
+    #[rstest]
+    #[case::preflight_beside_a_strict_cookie(true, None, "SameSite=Strict", 0, "1")]
+    #[case::preflight_before_the_cookie_arrived(true, None, "SameSite=None", 5, "1")]
+    #[case::options_that_is_no_preflight(false, None, "SameSite=Strict", 0, "2")]
+    #[case::preflight_carrying_a_cookie(true, Some("k=1"), "SameSite=Strict", 0, "2")]
+    fn an_answer_to_a_preflight_is_not_stored(
+        #[case] preflight: bool,
+        #[case] cookie_field: Option<&str>,
+        #[case] same_site: &str,
+        #[case] in_flight_s: u64,
+        #[case] held_value: &str,
+    ) {
+        let ts = chrono::Utc::now();
+        let held = set_cookie_tx(
+            "https://api.example.com/",
+            &format!("k=1; Domain=example.com; Path=/; Secure; {same_site}"),
+            ts - chrono::Duration::seconds(2),
+        );
+        let mut answer = set_cookie_tx(
+            "https://api.example.com/x",
+            &format!("k=2; Domain=example.com; Path=/; Secure; {same_site}"),
+            ts - chrono::Duration::seconds(1),
+        );
+        answer.request.method = "OPTIONS".to_string();
+        answer.timing.duration_ms = in_flight_s * 1000;
+        answer.request.headers.insert(
+            "origin",
+            hyper::header::HeaderValue::from_static("https://www.example.com"),
+        );
+        if preflight {
+            answer.request.headers.insert(
+                "access-control-request-method",
+                hyper::header::HeaderValue::from_static("PUT"),
+            );
+        }
+        if let Some(value) = cookie_field {
+            answer.request.headers.insert(
+                "cookie",
+                hyper::header::HeaderValue::from_str(value).unwrap(),
+            );
+        }
+        let history =
+            crate::transaction_history::TransactionHistory::from_transactions(vec![answer, held]);
+        let values: Vec<_> = build_cookie_store(&history, ts)
+            .into_iter()
+            .map(|c| c.value)
+            .collect();
+        assert_eq!(values, [held_value]);
     }
 
     /// A `Secure` cookie is not sent over `http`, so a request there carrying
