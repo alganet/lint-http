@@ -9,14 +9,14 @@ use crate::violations::content_coding::{
     CONTENT_CODING_WILDCARD_FORBIDDEN, RFC_9110_12_5_3, RFC_9110_8_4, RFC_9110_8_4_1,
 };
 use crate::violations::token::{
-    token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN, TOKEN_EMPTY,
+    token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN,
     TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
 };
 use crate::violations::ViolationDef;
 
 pub struct ContentEncodingRegistered;
 
-/// `content-coding = token`, and the three defects a `token` has.
+/// `content-coding = token`, and the two defects a `token` has.
 ///
 /// RFC 9110 § 8.4.1 writes the production and adds no character to it, so an
 /// octet outside `tchar` in a coding name is the same defect it is in a field
@@ -27,7 +27,7 @@ pub struct ContentEncodingRegistered;
 /// **This rule owns the coding vocabulary, so a `Content-Encoding` member's
 /// `token` is read here and nowhere else**, on both sides of the exchange:
 /// `content_encoding_and_type_consistent` read the same members for the same
-/// three defects and reported them under the same ids, so one coding name
+/// defects and reported them under the same ids, so one coding name
 /// written wrong was one defect stated twice. An `Accept-Encoding` member is
 /// the other way round: `accept_encoding_parameter_valid` reads that field's
 /// grammar, weights and all, and a member it refuses is passed over here.
@@ -39,7 +39,6 @@ pub struct ContentEncodingRegistered;
 static DECLARED: &[&ViolationDef] = &[
     &TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
     &TOKEN_CHARACTER_FORBIDDEN,
-    &TOKEN_EMPTY,
     &CONTENT_CODING_WILDCARD_FORBIDDEN,
     &CONTENT_CODING_IDENTITY_FORBIDDEN,
     &CONTENT_CODING_UNREGISTERED,
@@ -161,10 +160,19 @@ impl Rule for ContentEncodingRegistered {
                 // correct, and a walk that returned at the first named one.
                 let mut found = Vec::new();
                 for part in crate::helpers::list::list_members(val) {
-                    // Split off any parameters (e.g., gzip;q=0.8). `OWS` is all
-                    // the trim may take: `str::trim` also took %xA0 and %x85, so
-                    // a member that was one of them asked about a coding ''.
-                    let token = crate::helpers::headers::trim_ows(part.split(';').next().unwrap());
+                    // `Accept-Encoding = #( codings [ weight ] )`, so a member there
+                    // is cut at its `;` and the weight is that field's grammar.
+                    // `Content-Encoding = #content-coding` gives a member nothing
+                    // after the name, so the whole member is the name: `gzip;q=1`
+                    // is a coding no `tchar` admits, where cutting it read `gzip`
+                    // and reported nothing. `OWS` is all the trim may take:
+                    // `str::trim` also took %xA0 and %x85, so a member that was one
+                    // of them asked about a coding ''.
+                    let token = if is_accept {
+                        crate::helpers::headers::trim_ows(part.split(';').next().unwrap())
+                    } else {
+                        crate::helpers::headers::trim_ows(part)
+                    };
                     // An `Accept-Encoding` member whose coding is no `token` is
                     // that field's grammar, and `accept_encoding_parameter_valid`
                     // reads it with the weight beside it. Asking it against the
@@ -174,22 +182,6 @@ impl Rule for ContentEncodingRegistered {
                         && (token.is_empty()
                             || crate::helpers::token::find_invalid_token_char(token).is_some())
                     {
-                        continue;
-                    }
-                    // A `Content-Encoding` member that names no coding: `;q=1`.
-                    // `1*tchar` has a floor, so the name that is not there is
-                    // the token's defect, and it is not one the list could hold.
-                    if token.is_empty() {
-                        found.push(ctx.by(party).report_with(
-                            &TOKEN_EMPTY,
-                            format!(
-                                "{} member '{}' names no content-coding",
-                                hdr_name,
-                                crate::helpers::shown::shown_in_finding(
-                                    crate::helpers::headers::trim_ows(part)
-                                )
-                            ),
-                        ));
                         continue;
                     }
                     if token == "*" {
@@ -360,6 +352,40 @@ mod tests {
         );
     }
 
+    /// `Content-Encoding = #content-coding` puts nothing after a coding's name,
+    /// so `gzip;q=1` there is one name no `tchar` admits, on either side; the
+    /// rule cut the member at its `;` and read `gzip`. In `Accept-Encoding` the
+    /// same text is a coding and its weight, and draws nothing.
+    #[rstest]
+    #[case::response_coding("content-encoding", false, "gzip;q=1", &["token_character_forbidden"])]
+    #[case::request_coding("content-encoding", true, "gzip;q=1", &["token_character_forbidden"])]
+    #[case::no_name_before_it("content-encoding", false, ";q=1", &["token_character_forbidden"])]
+    #[case::a_weight("accept-encoding", true, "gzip;q=1", &[])]
+    fn a_parameter_is_no_part_of_a_content_coding(
+        #[case] field: &str,
+        #[case] on_request: bool,
+        #[case] value: &str,
+        #[case] ids: &[&str],
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        let section = crate::test_helpers::make_headers_from_pairs(&[(field, value)]);
+        if on_request {
+            tx.request.headers = section;
+        } else {
+            tx.response.as_mut().unwrap().headers = section;
+        }
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &ContentEncodingRegistered,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(found, ids, "{field}: {value}");
+    }
+
     fn make_cfg() -> crate::config::Config {
         let mut cfg = crate::config::Config::default();
         cfg.rules.insert(
@@ -459,7 +485,7 @@ mod tests {
     #[case(Some("gZiP"), false)]
     #[case(Some("x-custom"), true)]
     #[case(Some("gzip, x-custom"), true)]
-    #[case(Some("gzip;q=0.8"), false)]
+    #[case(Some("gzip;q=0.8"), true)]
     // `*` and `identity` belong to Accept-Encoding, not Content-Encoding.
     #[case(Some("*"), true)]
     #[case(Some("identity"), true)]
@@ -945,8 +971,12 @@ mod tests {
         Ok(())
     }
 
+    /// `content-coding = token`, and the field gives a coding nothing after
+    /// its name: the `;` is the first octet of `gzip; param=1` no `tchar`
+    /// admits. This test used to assert the value was "supported", which was
+    /// the reader cutting the member at its `;` and not a reading of § 8.4.
     #[test]
-    fn content_encoding_with_parameters_is_supported() -> anyhow::Result<()> {
+    fn content_encoding_with_parameters_is_no_coding_name() -> anyhow::Result<()> {
         let rule = ContentEncodingRegistered;
         let cfg = make_cfg();
 
@@ -959,8 +989,9 @@ mod tests {
             &tx,
             &crate::transaction_history::TransactionHistory::empty(),
             &cfg,
-        );
-        assert!(v.is_none());
+        )
+        .expect("a finding");
+        assert_eq!(v.violation, "token_character_forbidden");
         Ok(())
     }
 

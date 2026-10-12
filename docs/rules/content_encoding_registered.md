@@ -24,7 +24,6 @@ The two headers do not share a vocabulary. `Accept-Encoding` additionally admits
 - [content_coding_unregistered](../violations/content_coding_unregistered.md) — Content coding is not one the deployment recognises
 - [content_coding_wildcard_forbidden](../violations/content_coding_wildcard_forbidden.md) — The Accept-Encoding wildcard is written where a coding belongs
 - [token_character_forbidden](../violations/token_character_forbidden.md) — Token holds a character outside tchar
-- [token_empty](../violations/token_empty.md) — Token is written with no characters in it
 - [token_whitespace_or_control_forbidden](../violations/token_whitespace_or_control_forbidden.md) — Token holds whitespace or a control character
 
 ## Specifications
