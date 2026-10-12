@@ -12,30 +12,32 @@ use crate::violations::cache_control::{
     RFC_9111_5_2_2_10, RFC_9111_5_2_2_4, RFC_9111_5_2_2_7, RFC_9111_5_2_3,
 };
 use crate::violations::delta_seconds::{DELTA_SECONDS_CHARACTER_FORBIDDEN, RFC_9111_1_2_2};
-use crate::violations::list::{cache_directive_member, LIST_MEMBER_EMPTY, RFC_9110_5_6_1_1};
-use crate::violations::quoted_pair::QUOTED_PAIR_MALFORMED;
-use crate::violations::quoted_string::{
-    quoted_string_defect, QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
-    QUOTED_STRING_DELIMITER_MISSING, QUOTED_STRING_QUOTE_ESCAPE_MISSING, RFC_9110_5_6_4,
-};
+use crate::violations::list::{LIST_MEMBER_EMPTY, RFC_9110_5_6_1_1};
+use crate::violations::quoted_string::RFC_9110_5_6_4;
 use crate::violations::token::{
-    token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN, TOKEN_EMPTY,
+    token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN,
     TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
 };
 use crate::violations::ViolationDef;
 
 pub struct CacheControlDirectiveValid;
 
-/// The eight defects `cache_control_token_valid` declares, declared here for a
-/// second time and by a rule that reads a *different* question of the same
-/// members — plus the one this rule reaches on its own.
+/// **The member's own grammar is not here.** `cache-directive = token [ "="
+/// ( token / quoted-string ) ]` is `cache_control_token_valid`'s whole subject:
+/// the list around the directives, the name, and which of the two forms the
+/// argument takes. This rule read the same members with the same shared reader
+/// and reported the same defects under the same ids, so every malformed member
+/// was one defect stated twice. It now reads only a member whose
+/// `cache-directive` holds, and asks what the named directive's own subsection
+/// says of it.
 ///
-/// § 1.2.1 is why the first eight transfer with nothing to decide: RFC 9111
-/// imports `token`, `quoted-string` and `field-name` from RFC 9110 by reference
-/// and takes the `#` list construct from § 5.6.1, so every production this rule
-/// measures is one another field already reports through.
+/// What is left of the borrowed productions is the list *inside* a qualified
+/// argument. `private="Set Cookie"` is a well-formed `quoted-string` — nothing
+/// the token rule reads is wrong with it — and the names it holds are
+/// `field-name`s, which § 1.2.1 imports from RFC 9110 as `token`s. Those three
+/// entries are this rule's because no other reading opens the quotes.
 ///
-/// The ninth is the one this rule is *named* for and it is a production too,
+/// The next is the one this rule is *named* for and it is a production too,
 /// which took a second reading to see. A `max-age` argument that is a
 /// well-formed `token` and not a number breaks nothing about the
 /// `cache-directive` — but § 5.2.2.1 gives that directive's argument the syntax
@@ -66,13 +68,8 @@ pub struct CacheControlDirectiveValid;
 /// an origin and a finding written by a client.
 static DECLARED: &[&ViolationDef] = &[
     &LIST_MEMBER_EMPTY,
-    &TOKEN_EMPTY,
     &TOKEN_CHARACTER_FORBIDDEN,
     &TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
-    &QUOTED_STRING_DELIMITER_MISSING,
-    &QUOTED_PAIR_MALFORMED,
-    &QUOTED_STRING_QUOTE_ESCAPE_MISSING,
-    &QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
     &DELTA_SECONDS_CHARACTER_FORBIDDEN,
     &CACHE_CONTROL_NO_CACHE_ARGUMENT_EMPTY,
     &CACHE_CONTROL_PRIVATE_ARGUMENT_EMPTY,
@@ -130,9 +127,9 @@ impl CacheControlDirectiveValid {
     /// which on this field is the masking with the widest reach in the
     /// catalogue: most `Cache-Control` values name several directives.
     ///
-    /// **The empty member is the list's defect and not a member's**, so it is
-    /// stated once however many gaps the value carries — the same reading
-    /// `cache_control_token_valid` makes of the same list beside this one.
+    /// **The empty member is the list's defect and not a directive's**, and the
+    /// list is `cache_control_token_valid`'s: it is passed over here, as a
+    /// member whose name or argument form the grammar refuses is.
     fn defect(
         &self,
         headers: &hyper::HeaderMap,
@@ -141,13 +138,8 @@ impl CacheControlDirectiveValid {
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
         let mut out = Vec::new();
-        let mut saw_an_empty_member = false;
         for value in crate::helpers::headers::list_values_as_written(headers, "cache-control") {
             for member in crate::helpers::cache_control::members_of(&value) {
-                if member.is_empty() {
-                    saw_an_empty_member = true;
-                    continue;
-                }
                 for defect in member_defect(member, side) {
                     let message = format!(
                         "Invalid Cache-Control header in {}: {}",
@@ -156,17 +148,6 @@ impl CacheControlDirectiveValid {
                     out.push(ctx.by(party).report_with(defect.def, message));
                 }
             }
-        }
-        if saw_an_empty_member {
-            let empty = crate::helpers::cache_control::MemberDefect::Empty;
-            out.push(ctx.by(party).report_with(
-                cache_directive_member(empty),
-                format!(
-                    "Invalid Cache-Control header in {}: {}",
-                    side,
-                    empty.message()
-                ),
-            ));
         }
         out
     }
@@ -183,7 +164,7 @@ impl RuleMeta for CacheControlDirectiveValid {
     }
 
     fn description(&self) -> &'static str {
-        "Validate `Cache-Control` directive names and argument formats for common correctness issues. This rule enforces directive-specific semantics such as:\n\n- `max-age`, `s-maxage`, `max-stale`, `min-fresh`, `stale-while-revalidate` and `stale-if-error` must have non-negative integer values (delta-seconds), and RFC 9111 has a sender write that argument in the token form: `max-age=\"60\"` is a well-formed `quoted-string` every recipient reads, and a form the directive's own section says a sender MUST NOT generate.\n- `private` and `no-cache` when carrying a field-name-list must provide a comma-separated list of field-names (tokens) either as an unquoted list or inside a quoted-string.\n- Unquoted directive values must follow the `token` grammar and quoted values must be valid `quoted-string`s.\n- A directive carries an argument only where its own subsection defines one. RFC 9111 § 5.2 allows none otherwise, so `no-store=1` is reported; and where a subsection defines an argument without saying what the bare directive means — `max-age`, `min-fresh`, `s-maxage` — the directive written alone is reported too. `max-stale`, and a response `no-cache` or `private`, each define their unqualified form and are conforming bare. Directives this document does not define state their arity elsewhere and are not judged.\n\nThis rule complements `cache_control_token_valid` which enforces general token/quoted-string syntax."
+        "Validate `Cache-Control` directive names and argument formats for common correctness issues. This rule enforces directive-specific semantics such as:\n\n- `max-age`, `s-maxage`, `max-stale`, `min-fresh`, `stale-while-revalidate` and `stale-if-error` must have non-negative integer values (delta-seconds), and RFC 9111 has a sender write that argument in the token form: `max-age=\"60\"` is a well-formed `quoted-string` every recipient reads, and a form the directive's own section says a sender MUST NOT generate.\n- `private` and `no-cache` when carrying a field-name-list must name one or more field-names, each a `token`, inside the quoted-string RFC 9111 has a sender write.\n- A directive carries an argument only where its own subsection defines one. RFC 9111 § 5.2 allows none otherwise, so `no-store=1` is reported; and where a subsection defines an argument without saying what the bare directive means — `max-age`, `min-fresh`, `s-maxage` — the directive written alone is reported too. `max-stale`, and a response `no-cache` or `private`, each define their unqualified form and are conforming bare. Directives this document does not define state their arity elsewhere and are not judged.\n\nA member whose `cache-directive` grammar fails — a name that is no `token`, an argument that is neither a `token` nor a `quoted-string`, an empty list member — is `cache_control_token_valid`'s finding, and this rule reads past it."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -230,7 +211,7 @@ impl RuleMeta for CacheControlDirectiveValid {
             Example {
                 compliance: Compliance::NonCompliant,
                 label: None,
-                snippet: "Cache-Control: max-age=abc     # non-numeric max-age\nCache-Control: max-age=-1      # negative values not allowed\nCache-Control: s-maxage=1.5    # fractional values invalid\nCache-Control: max-age=\"60\"    # the quoted-string form a sender must not generate\nCache-Control: private=Set Cookie  # space in token\nCache-Control: private=\"Set Cookie\" # quoted content contains space-separated token",
+                snippet: "Cache-Control: max-age=abc     # non-numeric max-age\nCache-Control: max-age=-1      # negative values not allowed\nCache-Control: s-maxage=1.5    # fractional values invalid\nCache-Control: max-age=\"60\"    # the quoted-string form a sender must not generate\nCache-Control: private=\"Set Cookie\" # quoted content contains space-separated token",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -284,23 +265,18 @@ impl Rule for CacheControlDirectiveValid {
 
 /// What is wrong with one `cache-directive`, if anything.
 ///
-/// The name is read by the shared strict reader, which owns the three defects
-/// the two Cache-Control syntax rules report identically. What this rule adds is
-/// the part that is its own: what each *named* directive's argument may say.
+/// **A member the grammar refuses is not read here at all.** Its name, the list
+/// around it and which of the two forms its argument takes are the
+/// `cache-directive` production, and `cache_control_token_valid` reads exactly
+/// that and reports it. This rule used to read the same member with the same
+/// shared reader and report the same defect under the same id, so `no-store
+/// no-transform`, `max-age=6@0` and `foo="open` each drew one finding twice.
+/// What stays is the part that is this rule's own: what each *named*
+/// directive's subsection says its argument may be.
 // cite(RFC 9111 § 5.2): "cache-directive = token [ "=" ( token / quoted-string ) ]"
 fn member_defect(member: &str, side: &str) -> Vec<Defect> {
-    let directive = match crate::helpers::cache_control::read_member(member) {
-        Ok(directive) => directive,
-        // The three defects the reader names are the list's and the token's,
-        // and both rules reading this field now answer with the same ids for
-        // them. Their *sentences* were already one, because the reader words
-        // them; what could not be shared until now is which defect they are.
-        Err(defect) => {
-            return vec![Defect::named(
-                cache_directive_member(defect),
-                defect.message(),
-            )]
-        }
+    let Ok(directive) = crate::helpers::cache_control::read_member(member) else {
+        return Vec::new();
     };
     let name = directive.name;
     // **Whether the directive may carry an argument at all is asked before what
@@ -310,6 +286,12 @@ fn member_defect(member: &str, side: &str) -> Vec<Defect> {
     // one `Option::filter` used to send both down the same silent path: an
     // argument this rule could not measure and an argument the directive was
     // owed were indistinguishable from a directive read and found correct.
+    //
+    // It is also asked before the argument's form, and is not a second report
+    // of it: `no-store=b@d` writes an argument § 5.2 allows the directive none
+    // of, and writes it out of an octet no `token` admits. Deleting the
+    // argument is the repair the first sentence asks for and the second does
+    // not.
     if let Some(defect) = arity_defect(&directive, side) {
         return vec![defect];
     }
@@ -327,6 +309,12 @@ fn member_defect(member: &str, side: &str) -> Vec<Defect> {
     let Some(argument) = directive.argument.filter(|a| !a.is_empty()) else {
         return Vec::new();
     };
+    // The same holds of an argument in neither form: a value that is no `token`
+    // and no `quoted-string` is the token rule's finding, and there is no
+    // content behind it for a directive's sentence to read.
+    let Ok(content) = crate::helpers::word::token_or_quoted_string(argument) else {
+        return Vec::new();
+    };
 
     match name.to_ascii_lowercase().as_str() {
         // Every directive whose subsection gives the argument the syntax
@@ -339,7 +327,7 @@ fn member_defect(member: &str, side: &str) -> Vec<Defect> {
         | "max-stale"
         | "min-fresh"
         | "stale-while-revalidate"
-        | "stale-if-error" => delta_seconds_defect(name, argument, side)
+        | "stale-if-error" => delta_seconds_defect(name, argument, &content, side)
             .into_iter()
             .collect(),
         // **`private` on either side, `no-cache` only where the `#field-name`
@@ -350,36 +338,11 @@ fn member_defect(member: &str, side: &str) -> Vec<Defect> {
         // asking the qualified form's sentence of it as well would report a
         // request against a paragraph about a response. `private` is defined
         // once, in § 5.2.2.7, and keeps that definition wherever it is written.
-        "private" => field_name_list_defect(name, argument, side),
-        "no-cache" if side != "request" => field_name_list_defect(name, argument, side),
-        _ => {
-            // For other directives, accept token or quoted-string and ensure token syntax if unquoted
-            if argument.starts_with('"') {
-                if let Err(defect) = crate::helpers::quoted_string::check_quoted_string(argument) {
-                    return vec![Defect::named(
-                        quoted_string_defect(defect),
-                        format!(
-                            "Invalid quoted-string in directive {} value: {}",
-                            name,
-                            defect.message(argument)
-                        ),
-                    )];
-                }
-                return Vec::new();
-            }
-            crate::helpers::token::find_invalid_token_char(argument)
-                .map(|c| {
-                    Defect::named(
-                        token_character(c),
-                        format!(
-                            "Directive {} value contains invalid character: '{}'",
-                            name, c
-                        ),
-                    )
-                })
-                .into_iter()
-                .collect()
-        }
+        "private" => field_name_list_defect(name, argument, &content, side),
+        "no-cache" if side != "request" => field_name_list_defect(name, argument, &content, side),
+        // Any other directive's argument is asked nothing past its form, which
+        // the token rule has read: this document states no syntax for it.
+        _ => Vec::new(),
     }
 }
 
@@ -536,37 +499,15 @@ fn arity_defect(
 /// first.** `max-age="abc"` is unreadable however it is spelled, and the
 /// production it fails is the one that matters to every cache; the form is
 /// what is left to say about an argument that *does* read.
+///
+/// `argument` is the argument as written and `digits` what its form carries,
+/// which the caller read with the grammar's own reader: an argument in neither
+/// form never reaches here.
 // cite(RFC 9111 § 5.2): "cache-directive = token [ "=" ( token / quoted-string ) ]"
 // cite(RFC 9111 § 5.2): "For the directives defined below that define arguments, recipients ought to accept both forms, even if a specific form is required for generation."
 // cite(RFC 9111 § 5.2.2.1): "This directive uses the token form of the argument syntax: e.g., 'max-age=5' not 'max-age="5"'. A sender MUST NOT generate the quoted-string form."
-fn delta_seconds_defect(name: &str, argument: &str, side: &str) -> Option<Defect> {
-    let unquoted: String;
-    let (digits, quoted): (&str, bool) = if argument.starts_with('"') {
-        match crate::helpers::quoted_string::unescape_quoted_string(argument) {
-            Ok(inner) => {
-                unquoted = inner;
-                (unquoted.as_str(), true)
-            }
-            Err(defect) => {
-                return Some(Defect::named(
-                    quoted_string_defect(defect),
-                    format!(
-                        "Invalid quoted-string in {} value: {}",
-                        name,
-                        defect.message(argument)
-                    ),
-                ))
-            }
-        }
-    } else {
-        if let Some(c) = crate::helpers::token::find_invalid_token_char(argument) {
-            return Some(Defect::named(
-                token_character(c),
-                format!("{} value contains invalid character: '{}'", name, c),
-            ));
-        }
-        (argument, false)
-    };
+fn delta_seconds_defect(name: &str, argument: &str, digits: &str, side: &str) -> Option<Defect> {
+    let quoted = argument.starts_with('"');
     // cite(RFC 9111 § 1.2.2, label: delta-seconds): "delta-seconds  = 1*DIGIT"
     if let Some(c) = digits.chars().find(|ch| !ch.is_ascii_digit()) {
         return Some(Defect::named(
@@ -605,29 +546,12 @@ fn delta_seconds_defect(name: &str, argument: &str, side: &str) -> Option<Defect
     ))
 }
 
-fn field_name_list_defect(name: &str, argument: &str, side: &str) -> Vec<Defect> {
-    let list = if argument.starts_with('"') {
-        match crate::helpers::quoted_string::unescape_quoted_string(argument) {
-            Ok(inner) => inner,
-            // The quoting is what says where the list is, so a value that is
-            // not a `quoted-string` holds no members to walk. This one still
-            // ends the reading.
-            Err(defect) => {
-                return vec![Defect::named(
-                    quoted_string_defect(defect),
-                    format!(
-                        "Invalid quoted-string in {} value: {}",
-                        name,
-                        defect.message(argument)
-                    ),
-                )]
-            }
-        }
-    } else {
-        // unquoted: allow single token or comma-separated tokens
-        argument.to_string()
-    };
-
+/// The names a qualified `private` or `no-cache` lists, read from `list`, what
+/// the argument's form carries. `argument` is as written, for the sentence that
+/// spells its other form. An unquoted argument is one `token` by the time it
+/// reaches here, so only the quoted form can hold a name that is not one, or a
+/// hole between two commas.
+fn field_name_list_defect(name: &str, argument: &str, list: &str, side: &str) -> Vec<Defect> {
     // The empty list and the empty element reach the same line below and are
     // not the same statement. `#field-name` is a plain `#`, so an argument of
     // nothing is a zero-element list the production generates — what is wrong
@@ -640,7 +564,7 @@ fn field_name_list_defect(name: &str, argument: &str, side: &str) -> Vec<Defect>
     // Both trims below take `OWS` and nothing else. The line is read as
     // written, and `str::trim` also took %xA0 and %x85: `private="<%xA0>"` read
     // as listing nothing, and `no-cache="<%xA0>Foo"` as naming `Foo`.
-    let lists_no_field = crate::helpers::headers::trim_ows(&list).is_empty();
+    let lists_no_field = crate::helpers::headers::trim_ows(list).is_empty();
 
     // Each name in this list is a field the sender chose to qualify the
     // directive with, and each is corrected on its own, so the walk answers
@@ -788,13 +712,8 @@ mod tests {
     #[case("min-fresh=\"5\"", true)]
     #[case("max-age=\"\"", true)]
     #[case("max-age=1!", true)]
-    #[case("private=Set Cookie", true)]
     #[case("private=\"Set Cookie\"", true)]
-    #[case("private=bad@val", true)]
-    #[case("private=,", true)]
     #[case("private=\",\"", true)]
-    #[case("ma x=1", true)]
-    #[case("custom=\"unterminated", true)]
     fn request_cases(#[case] value: &str, #[case] expect_violation: bool) -> anyhow::Result<()> {
         let rule = CacheControlDirectiveValid;
         let tx = make_req(value);
@@ -828,11 +747,7 @@ mod tests {
     #[case("stale-while-revalidate=soon", true)]
     #[case("max-age=\"3600\"", true)]
     #[case("s-maxage=\"60\"", true)]
-    #[case("max-age=\"abc", true)]
-    #[case("custom=\"unterminated", true)]
     #[case("max-age=1!", true)]
-    #[case("private=,", true)]
-    #[case("ma x=1", true)]
     fn response_cases(#[case] value: &str, #[case] expect_violation: bool) -> anyhow::Result<()> {
         let rule = CacheControlDirectiveValid;
         let tx = make_resp(value);
@@ -880,36 +795,12 @@ mod tests {
         #[case] name: &str,
         #[case] argument: &str,
     ) {
-        let ids: Vec<_> = field_name_list_defect(name, argument, "response")
+        let list = crate::helpers::word::token_or_quoted_string(argument).expect("a quoted-string");
+        let ids: Vec<_> = field_name_list_defect(name, argument, &list, "response")
             .iter()
             .map(|d| d.def.id)
             .collect();
         assert_eq!(ids, ["token_character_forbidden"], "{name}={argument:?}");
-    }
-
-    #[test]
-    fn an_obs_text_octet_in_a_directive_name_is_a_token_defect() -> anyhow::Result<()> {
-        use hyper::header::HeaderValue;
-        let rule = CacheControlDirectiveValid;
-        let mut tx = crate::test_helpers::make_test_transaction();
-        let bad = HeaderValue::from_bytes(&[0xff]).expect("should construct non-utf8 header");
-        let mut hm = hyper::HeaderMap::new();
-        hm.insert("cache-control", bad);
-        tx.request.headers = hm;
-        let v = one_finding(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        let v = v.expect("a finding");
-        assert_eq!(v.violation, "token_character_forbidden");
-        assert_eq!(
-            v.message,
-            "Invalid Cache-Control header in request: Cache-Control member '\u{ff}' has a \
-             directive name containing an invalid character: 0xFF"
-        );
-        Ok(())
     }
 
     #[test]
@@ -950,42 +841,9 @@ mod tests {
     }
 
     #[test]
-    fn private_unterminated_quoted_reports_violation() -> anyhow::Result<()> {
-        let rule = CacheControlDirectiveValid;
-        let tx = make_req("private=\"unterminated");
-        let v = one_finding(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        assert!(
-            v.is_some(),
-            "unterminated quoted-string in private value should be a violation"
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn empty_member_is_violation() -> anyhow::Result<()> {
-        let rule = CacheControlDirectiveValid;
-        let mut tx = crate::test_helpers::make_test_transaction();
-        tx.request.headers =
-            crate::test_helpers::make_headers_from_pairs(&[("cache-control", ",max-age=1")]);
-        let v = one_finding(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        assert!(v.is_some());
-        Ok(())
-    }
-
-    #[test]
     fn empty_whole_value_is_allowed_request() -> anyhow::Result<()> {
         // A wholly empty `Cache-Control:` is a legal zero-element list, unlike the
-        // empty *element* in `empty_member_is_violation`.
+        // empty *element*, which `cache_control_token_valid` reports.
         let rule = CacheControlDirectiveValid;
         let tx = make_req("");
         let v = one_finding(
@@ -1062,20 +920,6 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn directive_value_invalid_token() -> anyhow::Result<()> {
-        let rule = CacheControlDirectiveValid;
-        let tx = make_req("foo=bad@val");
-        let v = one_finding(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        assert!(v.is_some());
-        Ok(())
-    }
-
     /// `delta-seconds = 1*DIGIT` sets no upper bound, and §1.2.2 tells a cache that
     /// receives an unrepresentable value to clamp it to 2147483648 rather than treat
     /// it as an error — so an oversized digit run is valid syntax, not a violation.
@@ -1092,20 +936,6 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
         assert!(v.is_none(), "unexpected violation for '{}': {:?}", value, v);
-        Ok(())
-    }
-
-    #[test]
-    fn empty_directive_name_is_violation() -> anyhow::Result<()> {
-        let rule = CacheControlDirectiveValid;
-        let tx = make_req("=bar");
-        let v = one_finding(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        assert!(v.is_some());
         Ok(())
     }
 
@@ -1138,39 +968,6 @@ mod tests {
     }
 
     #[test]
-    fn a_responses_obs_text_octet_is_the_same_token_defect() -> anyhow::Result<()> {
-        use hyper::header::HeaderValue;
-        let rule = CacheControlDirectiveValid;
-        let mut tx = crate::test_helpers::make_test_transaction();
-        let bad = HeaderValue::from_bytes(&[0xff]).expect("should construct non-utf8 header");
-        let mut hm = hyper::HeaderMap::new();
-        hm.insert("cache-control", bad);
-        tx.response = Some(crate::http_transaction::ResponseInfo {
-            status: 200,
-            version: "HTTP/1.1".into(),
-            headers: hm,
-
-            body_length: None,
-            body_interrupted: false,
-            trailers: None,
-        });
-        let v = one_finding(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        let v = v.expect("a finding");
-        assert_eq!(v.violation, "token_character_forbidden");
-        assert_eq!(
-            v.message,
-            "Invalid Cache-Control header in response: Cache-Control member '\u{ff}' has a \
-             directive name containing an invalid character: 0xFF"
-        );
-        Ok(())
-    }
-
-    #[test]
     fn whitespace_around_name_value_accepted() -> anyhow::Result<()> {
         let rule = CacheControlDirectiveValid;
         let tx = make_req(" max-age = 3600 ");
@@ -1184,38 +981,15 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn quoted_string_with_extra_chars_reports_violation() -> anyhow::Result<()> {
-        let rule = CacheControlDirectiveValid;
-        let tx = make_req("foo=\"bar\"x");
-        let v = one_finding(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        assert!(v.is_some());
-        Ok(())
-    }
-
     /// Every finding whose defect belongs to a production RFC 9111 imports,
-    /// with the id it now carries. The rows are the whole of this rule's
-    /// borrowed half: the list construct around the directives, the list
-    /// construct *inside* a qualified argument, the `token` a directive name, a
-    /// directive value and a `field-name` all have to be, and the
-    /// `quoted-string` either of the two argument forms may use.
+    /// with the id it carries. What is left of this rule's borrowed half is the
+    /// list *inside* a qualified argument and the `field-name`s it holds: a
+    /// well-formed `quoted-string` the member's own grammar has nothing to say
+    /// about, opened by no reading but this one.
     #[rstest]
-    #[case(",max-age=1", "list_member_empty")]
     #[case("private=\"field1,,field3\"", "list_member_empty")]
-    #[case("=bar", "token_empty")]
-    #[case("ma x=1", "token_whitespace_or_control_forbidden")]
-    #[case("ma@x=1", "token_character_forbidden")]
-    #[case("max-age=1@2", "token_character_forbidden")]
-    #[case("foo=bad@val", "token_character_forbidden")]
     #[case("private=\"field1,bad@field\"", "token_character_forbidden")]
     #[case("private=\"Set Cookie\"", "token_whitespace_or_control_forbidden")]
-    #[case("custom=\"unterminated", "quoted_string_delimiter_missing")]
-    #[case("private=\"unterminated", "quoted_string_delimiter_missing")]
     fn a_borrowed_production_reports_the_id_of_the_production(
         #[case] value: &str,
         #[case] id: &str,
@@ -1223,52 +997,59 @@ mod tests {
         assert_eq!(judge(value).violation, id, "{value}");
     }
 
-    /// The two rules that read this field's members answer with one id apiece
-    /// for the defects they share.
+    /// **A member the `cache-directive` grammar refuses is one finding, and it
+    /// is the token rule's.** Both rules read the members with one shared
+    /// reader, and both used to report what it refused under the same id,
+    /// mostly in the same sentence: every value below drew one entry twice,
+    /// and `no-store no-transform` is a value an origin sends. The token rule
+    /// reads exactly that production and keeps it; this one reads what each
+    /// directive's subsection says of a member the production admits.
     ///
-    /// The last column is where the sentence comes from. For the member's own
-    /// grammar the reader words the finding and both rules pass its sentence on
-    /// unchanged — prose deduplicated by sharing code, which was possible
-    /// before any of this. For the argument each rule words the finding itself,
-    /// and the two texts now agree as well: once these walks collect rather
-    /// than stop at the first defective member, a finding has to name the
-    /// directive it is about, and there is one true way to say which directive
-    /// carried the character. **Which leaves the two rules drawing one entry
-    /// with one sentence for every shape in this table**, which is what the
-    /// duplicate Q6 asks about looks like from inside.
-    #[test]
-    fn both_cache_control_syntax_rules_report_one_id_for_one_mistake() {
-        let judge_with = |rule: &dyn crate::rules::Rule, value: &str| -> Violation {
-            let mut tx = crate::test_helpers::make_test_transaction();
-            tx.request.headers =
-                crate::test_helpers::make_headers_from_pairs(&[("cache-control", value)]);
-            one_finding(
+    /// Asserted in both directions on every row, since dropping the reading
+    /// here is only right while the neighbour still makes it.
+    #[rstest]
+    #[case::empty_member("no-cache,,foo", "list_member_empty")]
+    #[case::leading_empty_member(",max-age=1", "list_member_empty")]
+    #[case::empty_name("=abc", "token_empty")]
+    #[case::space_in_a_name("ma x=1", "token_whitespace_or_control_forbidden")]
+    #[case::two_directives_without_a_comma(
+        "no-store no-transform",
+        "token_whitespace_or_control_forbidden"
+    )]
+    #[case::octet_in_a_name("ma@x=1", "token_character_forbidden")]
+    #[case::obs_text_name("\u{ff}", "token_character_forbidden")]
+    #[case::extension_argument("foo=bad@value", "token_character_forbidden")]
+    #[case::delta_seconds_argument("max-age=6@0", "token_character_forbidden")]
+    #[case::bare_field_names("private=Set Cookie", "token_whitespace_or_control_forbidden")]
+    #[case::bare_field_name_octet("private=bad@val", "token_character_forbidden")]
+    #[case::unclosed_extension_argument("foo=\"unterminated", "quoted_string_delimiter_missing")]
+    #[case::unclosed_delta_seconds("max-age=\"abc", "quoted_string_delimiter_missing")]
+    #[case::unclosed_field_names("private=\"unterminated", "quoted_string_delimiter_missing")]
+    #[case::text_after_the_quote("foo=\"bar\"x", "quoted_string_delimiter_missing")]
+    fn a_member_the_grammar_refuses_is_the_token_rules_finding(
+        #[case] value: &str,
+        #[case] id: &str,
+    ) {
+        let found_by = |rule: &dyn crate::rules::Rule,
+                        tx: &crate::http_transaction::HttpTransaction| {
+            crate::test_helpers::run_rule_all(
                 rule,
-                &tx,
+                tx,
                 &crate::transaction_history::TransactionHistory::empty(),
                 &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
             )
-            .unwrap_or_else(|| panic!("{}: {value}", rule.id()))
+            .into_iter()
+            .map(|v| v.violation)
+            .collect::<Vec<_>>()
         };
-
-        for (value, id, one_sentence) in [
-            ("no-cache,,foo", "list_member_empty", true),
-            ("=abc", "token_empty", true),
-            ("foo=bad@value", "token_character_forbidden", true),
-            (
-                "foo=\"unterminated",
-                "quoted_string_delimiter_missing",
-                true,
-            ),
-        ] {
-            let directive = judge_with(&CacheControlDirectiveValid, value);
-            let token = judge_with(
-                &crate::rules::cache_control_token_valid::CacheControlTokenValid,
-                value,
+        let token = crate::rules::cache_control_token_valid::CacheControlTokenValid;
+        for tx in [make_req(value), make_resp(value)] {
+            assert_eq!(found_by(&token, &tx), [id], "{value:?}");
+            assert_eq!(
+                found_by(&CacheControlDirectiveValid, &tx),
+                Vec::<String>::new(),
+                "{value:?}"
             );
-            assert_eq!(directive.violation, id, "{value}");
-            assert_eq!(token.violation, id, "{value}");
-            assert_eq!(directive.message == token.message, one_sentence, "{value}");
         }
     }
 
@@ -1533,10 +1314,10 @@ mod tests {
         assert_eq!(ids, vec!["list_member_empty"], "{found:?}");
     }
 
-    /// The same reading of the same list its neighbour makes: however many gaps
-    /// the value carries, the list is empty-membered once.
+    /// The gaps are the list's and its neighbour's to state; the directives
+    /// either side of them are still read, each on its own.
     #[test]
-    fn a_value_written_with_gaps_states_its_emptiness_once() {
+    fn a_value_written_with_gaps_still_reads_its_directives() {
         let rule = CacheControlDirectiveValid;
         let tx = make_resp("max-age=abc, , , no-cache=\"\"");
         let found = crate::test_helpers::run_rule_all(
@@ -1550,8 +1331,7 @@ mod tests {
             ids,
             vec![
                 "delta_seconds_character_forbidden",
-                "cache_control_no_cache_argument_empty",
-                "list_member_empty"
+                "cache_control_no_cache_argument_empty"
             ],
             "{:?}",
             found.iter().map(|v| &v.message).collect::<Vec<_>>()

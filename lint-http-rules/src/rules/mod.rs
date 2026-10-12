@@ -4278,7 +4278,7 @@ enabled = "true"
     /// join.
     #[rstest::rstest]
     #[case(
-        "cache_control_directive_valid",
+        "cache_control_token_valid",
         false,
         "cache-control",
         "max-age=60, foo=\"a",
