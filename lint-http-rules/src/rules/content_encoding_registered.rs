@@ -9,20 +9,28 @@ use crate::violations::content_coding::{
     CONTENT_CODING_WILDCARD_FORBIDDEN, RFC_9110_12_5_3, RFC_9110_8_4, RFC_9110_8_4_1,
 };
 use crate::violations::token::{
-    token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN,
+    token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN, TOKEN_EMPTY,
     TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
 };
 use crate::violations::ViolationDef;
 
 pub struct ContentEncodingRegistered;
 
-/// `content-coding = token`, and the two defects a `token` has.
+/// `content-coding = token`, and the three defects a `token` has.
 ///
 /// RFC 9110 § 8.4.1 writes the production and adds no character to it, so an
 /// octet outside `tchar` in a coding name is the same defect it is in a field
 /// name, a method or a subtype. The rule reads two fields with it —
 /// `Content-Encoding` and `Accept-Encoding` — and the mirror rule reads
 /// `Transfer-Encoding` and `TE` off the same production.
+///
+/// **This rule owns the coding vocabulary, so a `Content-Encoding` member's
+/// `token` is read here and nowhere else**, on both sides of the exchange:
+/// `content_encoding_and_type_consistent` read the same members for the same
+/// three defects and reported them under the same ids, so one coding name
+/// written wrong was one defect stated twice. An `Accept-Encoding` member is
+/// the other way round: `accept_encoding_parameter_valid` reads that field's
+/// grammar, weights and all, and a member it refuses is passed over here.
 ///
 /// What stays is everything the rule is named for: a coding the operator's list
 /// does not hold, and `identity` written where it is reserved away. Both are
@@ -31,6 +39,7 @@ pub struct ContentEncodingRegistered;
 static DECLARED: &[&ViolationDef] = &[
     &TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
     &TOKEN_CHARACTER_FORBIDDEN,
+    &TOKEN_EMPTY,
     &CONTENT_CODING_WILDCARD_FORBIDDEN,
     &CONTENT_CODING_IDENTITY_FORBIDDEN,
     &CONTENT_CODING_UNREGISTERED,
@@ -75,7 +84,7 @@ allowed = ["aes128gcm", "br", "compress", "dcb", "dcz", "deflate", "exi", "gzip"
     }
 
     fn description(&self) -> &'static str {
-        "Validate `Content-Encoding` and `Accept-Encoding` header values: each content-coding must be a valid `token` and must appear in the `allowed` array you configure.\n\n**It does not consult the IANA registry**, despite the rule's name. RFC 9110 says content codings *ought to* be registered, which is the motivation, but a coding is recognised here exactly when your `allowed` array covers it. Comparisons are case-insensitive.\n\nThe two headers do not share a vocabulary. `Accept-Encoding` additionally admits `*` (matching any coding not listed) and `identity` (meaning no encoding); both are preference vocabulary and neither is a content-coding, so in `Content-Encoding` they are flagged — `identity` explicitly so, since RFC 9110 §8.4 reserves it for its Accept-Encoding role and says it SHOULD NOT be included.\n\n**Both fields are read as octets and over the whole field section.** A coding name holding an octet outside visible US-ASCII is not a `token` and is reported as that; the reader this replaces refused such a value outright, so the field went unread and unreported. It also took only the first field line, where `#content-coding` makes every line of a section one list.\n\n**An empty list element is not reported here.** §5.6.1.1 forbids a sender to generate one and it is a defect of both fields in both directions, but this rule reads only the response's `Content-Encoding` and the request's `Accept-Encoding` — so answering from here would leave the other half of each field silent. `content_encoding_and_type_consistent` walks `Content-Encoding` in both directions and reports it; `accept_encoding_parameter_valid` owns `Accept-Encoding`'s."
+        "Validate `Content-Encoding` and `Accept-Encoding` header values: each content-coding must appear in the `allowed` array you configure, and in `Content-Encoding`, on a request or a response, it must be a `token`. A malformed `Accept-Encoding` member is `accept_encoding_parameter_valid`'s finding, and this rule reads past it.\n\n**It does not consult the IANA registry**, despite the rule's name. RFC 9110 says content codings *ought to* be registered, which is the motivation, but a coding is recognised here exactly when your `allowed` array covers it. Comparisons are case-insensitive.\n\nThe two headers do not share a vocabulary. `Accept-Encoding` additionally admits `*` (matching any coding not listed) and `identity` (meaning no encoding); both are preference vocabulary and neither is a content-coding, so in `Content-Encoding` they are flagged — `identity` explicitly so, since RFC 9110 §8.4 reserves it for its Accept-Encoding role and says it SHOULD NOT be included.\n\n**Both fields are read as octets and over the whole field section.** A coding name holding an octet outside visible US-ASCII is not a `token` and is reported as that; the reader this replaces refused such a value outright, so the field went unread and unreported. It also took only the first field line, where `#content-coding` makes every line of a section one list.\n\n**An empty list element is not reported here.** §5.6.1.1 forbids a sender to generate one, and it is the list's defect rather than a coding's: `content_encoding_and_type_consistent` reports it in `Content-Encoding` and `accept_encoding_parameter_valid` in `Accept-Encoding`."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -92,11 +101,10 @@ allowed = ["aes128gcm", "br", "compress", "dcb", "dcz", "deflate", "exi", "gzip"
         DECLARED
     }
 
-    /// **Two fields, one vocabulary, two writers.** The `Content-Encoding` this
-    /// reads is the response's and states what the origin applied; the
-    /// `Accept-Encoding` beside it is the request's and states what the client
-    /// will take. The `is_accept` flag that already tells the two grammars apart
-    /// is the same fork the party follows.
+    /// **Two fields, one vocabulary, two writers each way.** A `Content-Encoding`
+    /// states what its sender applied to the content it sent, and either peer
+    /// may send content; the request's `Accept-Encoding` states what the client
+    /// will take. Whichever peer wrote the field is the one a finding is about.
     fn party(&self) -> crate::rules::RuleParty {
         crate::rules::RuleParty::PerSite
     }
@@ -112,7 +120,7 @@ allowed = ["aes128gcm", "br", "compress", "dcb", "dcz", "deflate", "exi", "gzip"
             Example {
                 compliance: Compliance::NonCompliant,
                 label: None,
-                snippet: "Content-Encoding: x-custom\nAccept-Encoding: x-custom;q=0.5\nAccept-Encoding: x!bad  # invalid token character '!'",
+                snippet: "Content-Encoding: x-custom\nAccept-Encoding: x-custom;q=0.5\nContent-Encoding: g@zip  # '@' is no `tchar`",
             },
         ]
     }
@@ -157,6 +165,33 @@ impl Rule for ContentEncodingRegistered {
                     // the trim may take: `str::trim` also took %xA0 and %x85, so
                     // a member that was one of them asked about a coding ''.
                     let token = crate::helpers::headers::trim_ows(part.split(';').next().unwrap());
+                    // An `Accept-Encoding` member whose coding is no `token` is
+                    // that field's grammar, and `accept_encoding_parameter_valid`
+                    // reads it with the weight beside it. Asking it against the
+                    // list as well called a missing name an unlisted one:
+                    // `;q=0.5` drew "Unrecognized content-coding ''".
+                    if is_accept
+                        && (token.is_empty()
+                            || crate::helpers::token::find_invalid_token_char(token).is_some())
+                    {
+                        continue;
+                    }
+                    // A `Content-Encoding` member that names no coding: `;q=1`.
+                    // `1*tchar` has a floor, so the name that is not there is
+                    // the token's defect, and it is not one the list could hold.
+                    if token.is_empty() {
+                        found.push(ctx.by(party).report_with(
+                            &TOKEN_EMPTY,
+                            format!(
+                                "{} member '{}' names no content-coding",
+                                hdr_name,
+                                crate::helpers::shown::shown_in_finding(
+                                    crate::helpers::headers::trim_ows(part)
+                                )
+                            ),
+                        ));
+                        continue;
+                    }
                     if token == "*" {
                         // A wildcard is a preference, so it means something only where
                         // preferences are expressed. In Content-Encoding there is
@@ -217,14 +252,10 @@ impl Rule for ContentEncodingRegistered {
                 found
             };
 
-            // **The empty list element is not reported here**, and the reason
-            // is which halves of the field each rule reads. This rule reads the
-            // response's `Content-Encoding` and the request's `Accept-Encoding`;
-            // a stray comma is a defect of either half of either field, so
-            // answering it from here would answer it for a response and leave a
-            // request silent. `content_encoding_and_type_consistent` walks
-            // `Content-Encoding` in both directions and reports it, and
-            // `accept_encoding_parameter_valid` owns `Accept-Encoding`'s.
+            // **The empty list element is not reported here.** It is the list's
+            // defect and not a coding's: `content_encoding_and_type_consistent`
+            // reports it in `Content-Encoding`, and
+            // `accept_encoding_parameter_valid` in `Accept-Encoding`.
             // cite(RFC 9110 § 5.6.1.1): "In any production that uses the list construct, a sender MUST NOT generate empty list elements."
 
             // Both fields are read as octets and over the whole section. The
@@ -234,9 +265,20 @@ impl Rule for ContentEncodingRegistered {
             // stopped existing for this rule -- and a second field line was
             // never looked at, though `#content-coding` makes the lines one
             // list.
-            if let Some(resp) = &tx.response {
+            //
+            // `Content-Encoding` on both sides: a request that encloses content
+            // states its codings in the same field, under the same vocabulary,
+            // and `identity` names no coding applied to it any more than to a
+            // response's.
+            // cite(RFC 9110 § 8.4): "The "Content-Encoding" header field indicates what content codings have been applied to the representation, beyond those inherent in the media type, and thus what decoding mechanisms have to be applied in order to obtain data in the media type referenced by the Content-Type header field."
+            let request = Some((&tx.request.headers, crate::lint::Party::Client));
+            let response = tx
+                .response
+                .as_ref()
+                .map(|resp| (&resp.headers, crate::lint::Party::Server));
+            for (headers, party) in [request, response].into_iter().flatten() {
                 if let Some(val) = crate::helpers::headers::combined_field_value_as_written(
-                    &resp.headers,
+                    headers,
                     "content-encoding",
                 ) {
                     out.extend(check_value(
@@ -244,7 +286,7 @@ impl Rule for ContentEncodingRegistered {
                         &val,
                         &config.allowed,
                         false,
-                        crate::lint::Party::Server,
+                        party,
                     ));
                 }
             }
@@ -680,6 +722,11 @@ mod tests {
     /// a token defect where it holds %xFF. Read as U+00A0 and U+0085, both were
     /// taken by `str::trim`: alone they left a coding '' that no `allowed` list
     /// names, and before a name they left the name.
+    ///
+    /// In `Accept-Encoding` the defect is the field grammar's, which
+    /// `accept_encoding_parameter_valid` reads, and this rule passes the member
+    /// over: asserted both ways, since the silence here is only right while
+    /// that rule still says it.
     #[rstest]
     #[case::content_alone("content-encoding", b"\xa0")]
     #[case::content_head("content-encoding", b"\x85gzip")]
@@ -696,14 +743,31 @@ mod tests {
         } else {
             tx.response.as_mut().unwrap().headers = headers;
         }
-        let found = crate::test_helpers::run_rule_all(
-            &ContentEncodingRegistered,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &make_cfg(),
-        );
-        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
-        assert_eq!(ids, ["token_character_forbidden"], "{field}: {value:?}");
+        let ids = |rule: &dyn crate::rules::Rule, cfg: &crate::config::Config| -> Vec<String> {
+            crate::test_helpers::run_rule_all(
+                rule,
+                &tx,
+                &crate::transaction_history::TransactionHistory::empty(),
+                cfg,
+            )
+            .into_iter()
+            .map(|v| v.violation)
+            .collect()
+        };
+        let here = ids(&ContentEncodingRegistered, &make_cfg());
+        if field == "accept-encoding" {
+            assert!(here.is_empty(), "{field}: {value:?} drew {here:?}");
+            let grammar =
+                crate::rules::accept_encoding_parameter_valid::AcceptEncodingParameterValid;
+            let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[grammar.id()]);
+            assert_eq!(
+                ids(&grammar, &cfg),
+                ["token_character_forbidden"],
+                "{field}: {value:?}"
+            );
+        } else {
+            assert_eq!(here, ["token_character_forbidden"], "{field}: {value:?}");
+        }
     }
 
     /// This used to assert the opposite -- that a value outside visible
@@ -737,9 +801,14 @@ mod tests {
             "Invalid token 0xFF in member 'ÿ' of the Content-Encoding header"
         );
 
+        // The request's own `Content-Encoding` is the same vocabulary, read
+        // the same way.
         let mut tx2 = crate::test_helpers::make_test_transaction();
         let mut hm2 = hyper::HeaderMap::new();
-        hm2.insert("accept-encoding", HeaderValue::from_bytes(b"\xff").unwrap());
+        hm2.insert(
+            "content-encoding",
+            HeaderValue::from_bytes(b"\xff").unwrap(),
+        );
         tx2.request.headers = hm2;
         let v2 = crate::test_helpers::run_rule(
             &rule,
@@ -749,9 +818,10 @@ mod tests {
         )
         .expect("a finding");
         assert_eq!(v2.violation, "token_character_forbidden");
+        assert_eq!(v2.party, Some(crate::lint::Party::Client));
         assert_eq!(
             v2.message,
-            "Invalid token 0xFF in member 'ÿ' of the Accept-Encoding header"
+            "Invalid token 0xFF in member 'ÿ' of the Content-Encoding header"
         );
     }
     #[test]

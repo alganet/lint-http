@@ -43,7 +43,6 @@ severity = "error"
 - [connection_header_tokens_valid](../rules/connection_header_tokens_valid.md)
 - [content_disposition_parameter_valid](../rules/content_disposition_parameter_valid.md)
 - [content_disposition_token_valid](../rules/content_disposition_token_valid.md)
-- [content_encoding_and_type_consistent](../rules/content_encoding_and_type_consistent.md)
 - [content_encoding_registered](../rules/content_encoding_registered.md)
 - [content_type_valid](../rules/content_type_valid.md)
 - [cors_request_header_syntax](../rules/cors_request_header_syntax.md)

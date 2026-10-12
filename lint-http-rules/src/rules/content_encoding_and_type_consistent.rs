@@ -4,33 +4,24 @@
 
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
-use crate::violations::content_coding::{
-    CONTENT_CODING_REDUNDANT, CONTENT_CODING_WILDCARD_FORBIDDEN, RFC_9110_12_5_3, RFC_9110_8_4,
-};
+use crate::violations::content_coding::{CONTENT_CODING_REDUNDANT, RFC_9110_8_4};
 use crate::violations::list::{LIST_MEMBER_EMPTY, RFC_9110_5_6_1_1};
 use crate::violations::status::STATUS_METADATA_REDUNDANT;
-use crate::violations::token::{
-    token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN, TOKEN_EMPTY,
-    TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
-};
 use crate::violations::ViolationDef;
 
 pub struct ContentEncodingAndTypeConsistent;
 
-/// The `token` pair, and it is the same field
-/// [`content_encoding_registered`](crate::rules::content_encoding_registered)
-/// reads, asked a different question.
+/// **What a coding name is, is not asked here.** This rule reads the same
+/// field [`content_encoding_registered`](crate::rules::content_encoding_registered)
+/// reads, and it used to ask each member the same three `token` questions and
+/// whether it was `*`, reporting each under the same id in the same words: one
+/// coding written wrong was one defect stated twice. That rule owns the coding
+/// vocabulary and reads `Content-Encoding` on both sides, so those answers are
+/// its alone, and a member that names no coding is passed over here.
 ///
-/// That rule takes `Content-Encoding` and `Accept-Encoding` for which coding
-/// *names* exist; this takes them for which were applied twice, and the octet
-/// no `tchar` admits comes out with the same id from both. The two even say it
-/// in the same words — one message written twice in two files that share no
-/// code — so here the id retires a duplication the prose still carries.
-///
-/// **Nothing this rule is named for changed.** A coding repeated, a `*` where
-/// none is defined and a member whose coding half is missing are all statements
-/// about what a *well-formed* list means, and they keep the rule's severity
-/// because no production is broken by any of them.
+/// What is left is what this rule is named for: a coding repeated, which is a
+/// statement about what a *well-formed* list means, and the empty list element,
+/// which is the list's defect rather than any coding's.
 ///
 /// **The field on a response with no content is not this field's defect at
 /// all.** The claim is about the status code — a coding header is unremarkable
@@ -49,10 +40,6 @@ pub struct ContentEncodingAndTypeConsistent;
 /// carrying two of them.
 static DECLARED: &[&ViolationDef] = &[
     &LIST_MEMBER_EMPTY,
-    &TOKEN_CHARACTER_FORBIDDEN,
-    &TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
-    &TOKEN_EMPTY,
-    &CONTENT_CODING_WILDCARD_FORBIDDEN,
     &CONTENT_CODING_REDUNDANT,
     &STATUS_METADATA_REDUNDANT,
 ];
@@ -79,19 +66,13 @@ impl RuleMeta for ContentEncodingAndTypeConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Validate `Content-Encoding` header members for common correctness issues: members must be valid `token`s, a wildcard `*` is rejected (it belongs to `Accept-Encoding`), and a coding repeated within the field is flagged.\n\nA 1xx or 204 that carries `Content-Encoding` is flagged for sending it at all, and the finding answers to nothing: no sentence says it, and §15.3.5 leans the other way — a 204's metadata \"refer to the target resource and its selected representation after the requested action was applied\", which makes describing a representation the client is not receiving a defensible thing to do. The inference is kept because in traffic it is far more often a proxy adding a coding header to a response it never encoded, and it is a violation id of its own so that an operator who disagrees can silence it alone.
+        "Validate `Content-Encoding` header members for common correctness issues: a coding repeated within the field is flagged, and so is an empty list element. Whether each member is a coding name at all — a `token`, and not `*` — is `content_encoding_registered`'s finding, and this rule reads past a member that is not.\n\nA 1xx or 204 that carries `Content-Encoding` is flagged for sending it at all, and the finding answers to nothing: no sentence says it, and §15.3.5 leans the other way — a 204's metadata \"refer to the target resource and its selected representation after the requested action was applied\", which makes describing a representation the client is not receiving a defensible thing to do. The inference is kept because in traffic it is far more often a proxy adding a coding header to a response it never encoded, and it is a violation id of its own so that an operator who disagrees can silence it alone.
 
-**A 304 is in that status set and draws nothing here.** §15.4.5's SHOULD NOT is written against *representation metadata* — a class §8.2 defines and §8.3 to §8.7 enumerate — so this rule could only ever answer for one member of it. `status_304_representation_metadata` reads the class and owns the entry; the field is still skipped by the grammar checks here, because the advice both rules give is to take it off the message.\n\nRepeating a coding is likewise a judgement call rather than a conformance failure — `gzip, gzip` legitimately expresses gzip applied twice — but in practice it usually means two layers each added the header.\n\n**Note:** despite the rule's name, no `Content-Type` consistency check is performed; the rule inspects `Content-Encoding` only.\n\n**The value is read as octets and over the whole field section.** Every character of a `token` is visible US-ASCII, so an `obs-text` octet in a coding name is reported for what it is — a character the production does not admit, named as the byte it is — rather than as a verdict about the field's encoding. It used to be the second: a value the string reader refused was reported as *not valid UTF-8*, which is a claim about the whole value where the defect is one character of one member. The lines of a section are joined first, because `#content-coding` makes them one list."
+**A 304 is in that status set and draws nothing here.** §15.4.5's SHOULD NOT is written against *representation metadata* — a class §8.2 defines and §8.3 to §8.7 enumerate — so this rule could only ever answer for one member of it. `status_304_representation_metadata` reads the class and owns the entry; the field is still skipped by the checks here, because the advice both rules give is to take it off the message.\n\nRepeating a coding is likewise a judgement call rather than a conformance failure — `gzip, gzip` legitimately expresses gzip applied twice — but in practice it usually means two layers each added the header.\n\n**Note:** despite the rule's name, no `Content-Type` consistency check is performed; the rule inspects `Content-Encoding` only.\n\n**The value is read as octets and over the whole field section.** A value the string reader refused used to be reported as *not valid UTF-8*, a claim about the whole value where the defect is one character of one member; read as octets, that member is simply one this rule passes over. The lines of a section are joined first, because `#content-coding` makes them one list, so a coding repeated across two lines is a repeat."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[
-            RFC_9110_8_4,
-            RFC_9110_12_5_3,
-            RFC_9110_15_3_5,
-            RFC_9110_5_6_2,
-            RFC_9110_5_6_1_1,
-        ]
+        &[RFC_9110_8_4, RFC_9110_15_3_5, RFC_9110_5_6_1_1]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -164,48 +145,14 @@ impl Rule for ContentEncodingAndTypeConsistent {
                     // forgiving), and `OWS` only: `str::trim` also took %xA0 and
                     // %x85, and a member that was one of them read as empty.
                     let token = crate::helpers::headers::trim_ows(part.split(';').next().unwrap());
-                    // **Not `list_member_empty`, though the message says
-                    // "member".** The walk above drops the list's empty members
-                    // before this sees them, so what reaches here is a member
-                    // that is *present* and whose coding half is missing --
-                    // `;q=1` and the like. `content-coding = token` and `1*tchar`
-                    // has a floor, so the name that is not there is the token's
-                    // own defect: the mirror rule on `Transfer-Encoding` reached
-                    // the same id from the same member shape.
-                    //
-                    // The member this walk drops is reported before the walk
-                    // runs, by `empty_member` below. That is a change of
-                    // ownership rather than of this branch: the two shapes were
-                    // always two defects, and only one of them had a reporter.
-                    if token.is_empty() {
-                        found.push(ctx.by(party).report_with(
-                            &TOKEN_EMPTY,
-                            format!("{} header contains empty member", hdr_name),
-                        ));
-                        continue;
-                    }
-                    if token == "*" && hdr_name.eq_ignore_ascii_case("Content-Encoding") {
-                        found.push(ctx.by(party).report_with(
-                            &CONTENT_CODING_WILDCARD_FORBIDDEN,
-                            format!("Wildcard '*' is not valid in {} header", hdr_name),
-                        ));
-                        continue;
-                    }
-                    if let Some(c) = crate::helpers::token::find_invalid_token_char(token) {
-                        // Rendered rather than written through: the value is
-                        // read as octets, so what stopped the scan may be an
-                        // `obs-text` byte a recipient is told to treat as
-                        // opaque -- and `0xE9` is what that byte is, where `é`
-                        // is a reading of it.
-                        found.push(ctx.by(party).report_with(
-                            token_character(c),
-                            format!(
-                                "Invalid token {} in member '{}' of the {} header",
-                                crate::helpers::shown::describe_char(c),
-                                crate::helpers::shown::shown_in_finding(token),
-                                hdr_name
-                            ),
-                        ));
+                    // A member that names no coding -- `;q=1`, `*`, a name no
+                    // `token` admits -- is `content_encoding_registered`'s
+                    // finding, which reads every `Content-Encoding` member for
+                    // exactly that. It is no coding for a repeat to be of.
+                    if token.is_empty()
+                        || token == "*"
+                        || crate::helpers::token::find_invalid_token_char(token).is_some()
+                    {
                         continue;
                     }
                     // Repeating a coding is not forbidden anywhere: §8.4 has the sender list
@@ -394,9 +341,9 @@ mod tests {
     use hyper::header::HeaderValue;
     use rstest::rstest;
 
-    /// **Every coding the response named is answered, and the gap beside them
-    /// is its own finding.** A comma the sender may not have written is the
-    /// list's defect; a coding the recipient cannot act on is the member's.
+    /// **Every coding the response repeated is answered, and the gap beside
+    /// them is its own finding.** A comma the sender may not have written is
+    /// the list's defect; a coding written twice is the member's.
     /// Reporting the gap used to end the reading before any member was seen.
     #[test]
     fn every_defective_coding_is_reported_beside_the_gap() {
@@ -416,38 +363,37 @@ mod tests {
         );
         let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
         assert!(ids.contains(&"list_member_empty"), "{ids:?}");
+        assert!(ids.contains(&"content_coding_redundant"), "{ids:?}");
+        // The `*` is no coding for a repeat to be of, and naming it is the
+        // registry rule's finding.
         assert!(
-            ids.contains(&"content_coding_wildcard_forbidden"),
+            !ids.contains(&"content_coding_wildcard_forbidden"),
             "{ids:?}"
         );
-        assert!(ids.contains(&"content_coding_redundant"), "{ids:?}");
     }
 
-    /// The six fields spelling `content-coding = token` now answer for it with
-    /// one pair of ids, and the last two arrive from the rules that ask the
-    /// fields a *different* question. Asserted against the registry rule, which
-    /// reads the same field for which names exist and shares no code with this
-    /// one.
-    #[test]
-    fn a_coding_name_is_a_token_whatever_the_rule_is_asking() {
-        let judge = |rule: &dyn crate::rules::Rule,
-                     cfg: &crate::config::Config,
-                     value: &str|
-         -> Violation {
-            let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
-            tx.response.as_mut().unwrap().headers =
-                crate::test_helpers::make_headers_from_pairs(&[("content-encoding", value)]);
-            crate::test_helpers::run_rule(
-                rule,
-                &tx,
-                &crate::transaction_history::TransactionHistory::empty(),
-                cfg,
-            )
-            .unwrap_or_else(|| panic!("{}: {value}", rule.id()))
-        };
-
-        // The neighbour reads an operator's list of names, so it needs one; the
-        // octet below is refused before any name is looked up.
+    /// **A member that names no coding is one finding, and it is the registry
+    /// rule's.** Both rules read every `Content-Encoding` member and both used
+    /// to ask it the `token` questions and whether it was `*`, reporting each
+    /// under the same id: `gzip br` and `g@zip` drew one entry twice. The
+    /// registry rule owns the coding vocabulary and keeps them, on both sides
+    /// of the exchange; this rule passes such a member over.
+    ///
+    /// Asserted in both directions on every row, since the silence here is
+    /// only right while the neighbour still makes the reading.
+    #[rstest]
+    #[case::wildcard(b"*", "content_coding_wildcard_forbidden")]
+    #[case::no_coding(b"gzip, ;q=1", "token_empty")]
+    #[case::only_a_parameter(b"gzip,;,br", "token_empty")]
+    #[case::bad_octet(b"x@bad", "token_character_forbidden")]
+    #[case::two_codings_without_a_comma(b"gzip br", "token_whitespace_or_control_forbidden")]
+    #[case::obs_text(b"\xff", "token_character_forbidden")]
+    #[case::obs_text_str_trim_took(b"\xa0", "token_character_forbidden")]
+    #[case::obs_text_beside_a_parameter(b"gzip, \x85;q=1", "token_character_forbidden")]
+    fn a_member_naming_no_coding_is_the_registry_rules_finding(
+        #[case] value: &[u8],
+        #[case] id: &str,
+    ) {
         let mut registered_cfg = crate::config::Config::default();
         registered_cfg.rules.insert(
             "content_encoding_registered".into(),
@@ -456,46 +402,65 @@ mod tests {
                 t.insert("enabled".into(), toml::Value::Boolean(true));
                 t.insert(
                     "allowed".into(),
-                    toml::Value::Array(vec![toml::Value::String("gzip".into())]),
+                    toml::Value::Array(vec![
+                        toml::Value::String("gzip".into()),
+                        toml::Value::String("br".into()),
+                    ]),
                 );
                 t
             }),
         );
-
-        let here = judge(
-            &ContentEncodingAndTypeConsistent,
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[
-                "content_encoding_and_type_consistent",
-            ]),
-            "x@bad",
-        );
-        let registered = judge(
-            &crate::rules::content_encoding_registered::ContentEncodingRegistered,
-            &registered_cfg,
-            "x@bad",
-        );
-        assert_eq!(here.violation, "token_character_forbidden");
-        assert_eq!(registered.violation, "token_character_forbidden");
-        // And the sentence is *the same one*, written twice in two files that
-        // share no code -- retired by the id and left as two strings for a
-        // later dedup pass to collapse.
-        assert_eq!(here.message, registered.message);
+        let here_cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[
+            "content_encoding_and_type_consistent",
+        ]);
+        let found_by = |rule: &dyn crate::rules::Rule,
+                        cfg: &crate::config::Config,
+                        tx: &crate::http_transaction::HttpTransaction| {
+            crate::test_helpers::run_rule_all(
+                rule,
+                tx,
+                &crate::transaction_history::TransactionHistory::empty(),
+                cfg,
+            )
+            .into_iter()
+            .map(|v| (v.violation, v.party))
+            .collect::<Vec<_>>()
+        };
+        for on_request in [true, false] {
+            let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+            let section =
+                crate::test_helpers::make_headers_from_octet_pairs(&[("content-encoding", value)]);
+            let party = if on_request {
+                tx.request.headers = section;
+                crate::lint::Party::Client
+            } else {
+                tx.response.as_mut().unwrap().headers = section;
+                crate::lint::Party::Server
+            };
+            assert_eq!(
+                found_by(
+                    &crate::rules::content_encoding_registered::ContentEncodingRegistered,
+                    &registered_cfg,
+                    &tx
+                ),
+                [(id.to_string(), Some(party))],
+                "{value:?}, request: {on_request}"
+            );
+            assert_eq!(
+                found_by(&ContentEncodingAndTypeConsistent, &here_cfg, &tx),
+                [],
+                "{value:?}, request: {on_request}"
+            );
+        }
     }
 
-    /// Every finding here names the production the failing part is written in.
-    /// A coding repeated and a wildcard where none is defined are both
-    /// well-formed tokens in a well-formed list, so their ids are the
-    /// `content_coding` subject's rather than this field's — and a member that
-    /// is nothing but a parameter has no name at all, which is the `token`
-    /// floor and the id the mirror rule reaches from the same shape.
+    /// A coding repeated is a well-formed token in a well-formed list, so its
+    /// id is the `content_coding` subject's rather than this field's, whatever
+    /// name the repeat is written under.
     #[rstest]
     #[case::duplicate("gzip, gzip", "content_coding_redundant")]
     #[case::duplicate_by_alias("gzip, x-gzip", "content_coding_redundant")]
     #[case::duplicate_alias_first("x-compress, compress", "content_coding_redundant")]
-    #[case::wildcard("*", "content_coding_wildcard_forbidden")]
-    #[case::no_coding("gzip, ;q=1", "token_empty")]
-    #[case::bad_octet("x@bad", "token_character_forbidden")]
-    #[case::space_inside("g zip", "token_whitespace_or_control_forbidden")]
     fn the_grammars_defects_are_the_grammars(#[case] value: &str, #[case] violation: &str) {
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
         tx.response.as_mut().unwrap().headers =
@@ -517,7 +482,7 @@ mod tests {
     #[case(Some("gzip, br"), 200, false)]
     #[case(Some("gzip, gzip"), 200, true)]
     #[case(Some("x-gzip, br"), 200, false)]
-    #[case(Some("x@bad"), 200, true)]
+    #[case(Some("x@bad"), 200, false)]
     #[case(Some("gzip"), 204, true)]
     // A trailing comma is an element the sender left blank, not whitespace: the
     // walk that made this look clean was the recipient's, which drops it.
@@ -552,7 +517,7 @@ mod tests {
 
     #[rstest]
     #[case(Some("gzip, gzip"), true)]
-    #[case(Some("x@bad"), true)]
+    #[case(Some("x@bad"), false)]
     #[case(Some("gzip"), false)]
     #[case(None, false)]
     fn request_cases(
@@ -581,59 +546,6 @@ mod tests {
         Ok(())
     }
 
-    /// A member that is %xA0 or %x85 holds an octet, so it is not the empty
-    /// coding `token_empty` describes. Read as U+00A0 and U+0085, `str::trim`
-    /// took it and the member was called empty.
-    #[rstest]
-    #[case::alone(b"\xa0")]
-    #[case::after_a_coding(b"gzip, \x85;q=1")]
-    fn a_member_that_is_one_obs_text_octet_is_not_empty(#[case] value: &[u8]) {
-        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
-        tx.response.as_mut().unwrap().headers =
-            crate::test_helpers::make_headers_from_octet_pairs(&[("content-encoding", value)]);
-        let found = crate::test_helpers::run_rule_all(
-            &ContentEncodingAndTypeConsistent,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[
-                "content_encoding_and_type_consistent",
-            ]),
-        );
-        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
-        assert_eq!(ids, ["token_character_forbidden"], "{value:?}");
-    }
-
-    #[test]
-    fn an_obs_text_octet_is_a_token_defect_not_an_encoding_verdict() {
-        let rule = ContentEncodingAndTypeConsistent;
-        let mut tx = crate::test_helpers::make_test_transaction();
-        tx.response = Some(crate::http_transaction::ResponseInfo {
-            status: 200,
-            version: "HTTP/1.1".into(),
-            headers: crate::test_helpers::make_headers_from_pairs(&[]),
-
-            body_length: None,
-            body_interrupted: false,
-            trailers: None,
-        });
-        tx.response.as_mut().unwrap().headers.append(
-            "content-encoding",
-            HeaderValue::from_bytes(&[0xff]).unwrap(),
-        );
-
-        let violation = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        let v = violation.expect("a finding");
-        assert_eq!(v.violation, "token_character_forbidden");
-        assert_eq!(
-            v.message,
-            "Invalid token 0xFF in member 'ÿ' of the Content-Encoding header"
-        );
-    }
     /// `Content-Encoding = #content-coding`, so an empty field value is a list
     /// with no element in it and a comma with nothing beside it is an element
     /// the sender left blank. This test used to say the trailing comma was
@@ -642,8 +554,7 @@ mod tests {
     /// prescribes to the peer *reading* the value, where §5.6.1.1 forbids the
     /// sender to write one.
     ///
-    /// Both directions, because both halves may carry the field and the
-    /// registry rule beside this one reads only the response. Two field lines
+    /// Both directions, because both halves may carry the field. Two field lines
     /// each holding a coding are one list and no finding: the empty element is
     /// looked for inside a line, never across the join.
     #[rstest]
@@ -695,37 +606,6 @@ mod tests {
         }
     }
     #[test]
-    fn content_encoding_wildcard_reports_violation() -> anyhow::Result<()> {
-        let rule = ContentEncodingAndTypeConsistent;
-
-        // request header with '*'
-        let mut tx1 = crate::test_helpers::make_test_transaction();
-        tx1.request.headers =
-            crate::test_helpers::make_headers_from_pairs(&[("content-encoding", "*")]);
-        let v1 = crate::test_helpers::run_rule(
-            &rule,
-            &tx1,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        assert!(v1.is_some());
-
-        // response header with '*'
-        let mut tx2 = crate::test_helpers::make_test_transaction_with_response(200, &[]);
-        tx2.response.as_mut().unwrap().headers =
-            crate::test_helpers::make_headers_from_pairs(&[("content-encoding", "*")]);
-        let v2 = crate::test_helpers::run_rule(
-            &rule,
-            &tx2,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        assert!(v2.is_some());
-
-        Ok(())
-    }
-
-    #[test]
     fn duplicate_across_multiple_header_fields_reports_violation_response() -> anyhow::Result<()> {
         let rule = ContentEncodingAndTypeConsistent;
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
@@ -775,48 +655,6 @@ mod tests {
     fn needs_no_response() {
         let rule = ContentEncodingAndTypeConsistent;
         assert!(!rule.needs_response());
-    }
-
-    #[test]
-    fn empty_list_member_reports_violation() -> anyhow::Result<()> {
-        let rule = ContentEncodingAndTypeConsistent;
-        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
-        // include a semicolon-only member (";") between commas which will leave a non-empty
-        // part but its token before the ';' is empty -> triggers the rule
-        tx.response.as_mut().unwrap().headers =
-            crate::test_helpers::make_headers_from_pairs(&[("content-encoding", "gzip,;,br")]);
-        let v = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        assert!(v.is_some());
-        Ok(())
-    }
-
-    #[test]
-    fn a_requests_obs_text_octet_is_the_same_token_defect() -> anyhow::Result<()> {
-        let rule = ContentEncodingAndTypeConsistent;
-        let mut tx = crate::test_helpers::make_test_transaction();
-        use hyper::header::HeaderValue;
-        tx.request
-            .headers
-            .append("content-encoding", HeaderValue::from_bytes(&[0xff])?);
-
-        let v = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        let v = v.expect("a finding");
-        assert_eq!(v.violation, "token_character_forbidden");
-        assert_eq!(
-            v.message,
-            "Invalid token 0xFF in member 'ÿ' of the Content-Encoding header"
-        );
-        Ok(())
     }
 
     /// The status code is the subject, and the inference this rule keeps names

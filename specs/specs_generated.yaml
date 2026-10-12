@@ -9270,19 +9270,19 @@ sources:
     snippet: Metadata in the response header fields refer to the target resource and its selected representation after the requested action was applied.
     cited_by:
     - file: lint-http-rules/src/rules/content_encoding_and_type_consistent.rs
-      line: 333
+      line: 280
   - label: content_encoding_registered
     section: § 12.5.3
     snippet: codings = content-coding / "identity" / "*"
     cited_by:
     - file: lint-http-rules/src/rules/content_encoding_registered.rs
-      line: 142
+      line: 150
   - label: content_encoding_registered (2)
     section: § 8.4.1
     snippet: content-coding = token
     cited_by:
     - file: lint-http-rules/src/rules/content_encoding_registered.rs
-      line: 184
+      line: 219
   - label: content_length_valid
     section: § 8.6
     snippet: The "Content-Length" header field indicates the associated representation's data length as a decimal non-negative integer number of octets.
@@ -10018,7 +10018,7 @@ sources:
     - file: lint-http-rules/src/rules/compression_and_transfer_encoding_consistent.rs
       line: 238
     - file: lint-http-rules/src/rules/content_encoding_and_type_consistent.rs
-      line: 263
+      line: 210
     - file: lint-http-rules/src/rules/host_header.rs
       line: 224
     - file: lint-http-rules/src/rules/language_tag_syntax.rs
@@ -10546,7 +10546,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 383
     - file: lint-http-rules/src/rules/content_encoding_and_type_consistent.rs
-      line: 261
+      line: 208
     - file: lint-http-rules/src/rules/language_tag_syntax.rs
       line: 239
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
@@ -10606,9 +10606,9 @@ sources:
     - file: lint-http-rules/src/rules/connection_header_tokens_valid.rs
       line: 93
     - file: lint-http-rules/src/rules/content_encoding_and_type_consistent.rs
-      line: 262
+      line: 209
     - file: lint-http-rules/src/rules/content_encoding_registered.rs
-      line: 228
+      line: 259
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
       line: 559
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
@@ -10856,9 +10856,9 @@ sources:
     - file: lint-http-rules/src/rules/compression_and_transfer_encoding_consistent.rs
       line: 183
     - file: lint-http-rules/src/rules/content_encoding_and_type_consistent.rs
-      line: 161
+      line: 142
     - file: lint-http-rules/src/rules/content_encoding_registered.rs
-      line: 141
+      line: 149
   - label: lint-http-rules/src/helpers/content_coding.rs (2)
     section: § 8.4
     snippet: If one or more encodings have been applied to a representation, the sender that applied the encodings MUST generate a Content-Encoding header field that lists the content codings in the order in which they were applied.
@@ -10881,6 +10881,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/content_coding.rs
       line: 65
+    - file: lint-http-rules/src/rules/content_encoding_registered.rs
+      line: 273
   - label: lint-http-rules/src/helpers/content_coding.rs (5)
     section: § 8.4.1
     snippet: All content codings are case-insensitive and ought to be registered within the "HTTP Content Coding Registry",

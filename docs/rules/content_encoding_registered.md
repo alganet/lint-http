@@ -8,7 +8,7 @@ SPDX-License-Identifier: ISC
 
 ## Description
 
-Validate `Content-Encoding` and `Accept-Encoding` header values: each content-coding must be a valid `token` and must appear in the `allowed` array you configure.
+Validate `Content-Encoding` and `Accept-Encoding` header values: each content-coding must appear in the `allowed` array you configure, and in `Content-Encoding`, on a request or a response, it must be a `token`. A malformed `Accept-Encoding` member is `accept_encoding_parameter_valid`'s finding, and this rule reads past it.
 
 **It does not consult the IANA registry**, despite the rule's name. RFC 9110 says content codings *ought to* be registered, which is the motivation, but a coding is recognised here exactly when your `allowed` array covers it. Comparisons are case-insensitive.
 
@@ -16,7 +16,7 @@ The two headers do not share a vocabulary. `Accept-Encoding` additionally admits
 
 **Both fields are read as octets and over the whole field section.** A coding name holding an octet outside visible US-ASCII is not a `token` and is reported as that; the reader this replaces refused such a value outright, so the field went unread and unreported. It also took only the first field line, where `#content-coding` makes every line of a section one list.
 
-**An empty list element is not reported here.** §5.6.1.1 forbids a sender to generate one and it is a defect of both fields in both directions, but this rule reads only the response's `Content-Encoding` and the request's `Accept-Encoding` — so answering from here would leave the other half of each field silent. `content_encoding_and_type_consistent` walks `Content-Encoding` in both directions and reports it; `accept_encoding_parameter_valid` owns `Accept-Encoding`'s.
+**An empty list element is not reported here.** §5.6.1.1 forbids a sender to generate one, and it is the list's defect rather than a coding's: `content_encoding_and_type_consistent` reports it in `Content-Encoding` and `accept_encoding_parameter_valid` in `Accept-Encoding`.
 
 ## Violations
 
@@ -24,6 +24,7 @@ The two headers do not share a vocabulary. `Accept-Encoding` additionally admits
 - [content_coding_unregistered](../violations/content_coding_unregistered.md) — Content coding is not one the deployment recognises
 - [content_coding_wildcard_forbidden](../violations/content_coding_wildcard_forbidden.md) — The Accept-Encoding wildcard is written where a coding belongs
 - [token_character_forbidden](../violations/token_character_forbidden.md) — Token holds a character outside tchar
+- [token_empty](../violations/token_empty.md) — Token is written with no characters in it
 - [token_whitespace_or_control_forbidden](../violations/token_whitespace_or_control_forbidden.md) — Token holds whitespace or a control character
 
 ## Specifications
@@ -58,5 +59,5 @@ Accept-Encoding: *
 ```http
 Content-Encoding: x-custom
 Accept-Encoding: x-custom;q=0.5
-Accept-Encoding: x!bad  # invalid token character '!'
+Content-Encoding: g@zip  # '@' is no `tchar`
 ```
