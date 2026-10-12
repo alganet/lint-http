@@ -186,9 +186,10 @@ enabled = true
 < HTTP/1.1 200 OK
 < Set-Cookie: session=abc; Max-Age=1
 
+# five minutes later, the cookie long expired:
 > GET /bar HTTP/1.1
 > Host: example.com
-> Cookie: session=abc        # sent five minutes later despite expiration
+> Cookie: session=abc
 ```
 
 ### ❌ Bad — stale value

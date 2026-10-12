@@ -269,6 +269,15 @@ fn header_name_of(l: &str) -> String {
         .to_ascii_lowercase()
 }
 
+/// The inline `  # note` after a value, if the line carries one, as the
+/// comment it is.
+fn note_after_value(v: &str) -> Option<&str> {
+    match v.find(" #") {
+        Some(i) if v[..i].ends_with(' ') || v[i + 2..].starts_with(' ') => Some(&v[i + 1..]),
+        _ => None,
+    }
+}
+
 /// The value without the inline `  # note` a snippet may put after it.
 fn value_without_note(v: &str) -> &str {
     let v = match v.find(" #") {
@@ -1307,6 +1316,43 @@ mod tests {
         );
         // The version is last, so a reason phrase carrying one is not a target.
         assert!(!is_request_line("HTTP/1.1 404 Not Found"));
+    }
+
+    /// **A delay belongs to a comment line of its own.** An inline note is
+    /// documentation and is stripped from the value, so a delay named there
+    /// spaces nothing: `Cookie: session=abc  # sent five minutes later` was
+    /// judged a second after a one-second lifetime, and its finding depended
+    /// on the request leaving at the very end of its record's millisecond.
+    #[test]
+    fn no_example_names_a_delay_in_an_inline_note() {
+        let names_one = |snippet: &str| {
+            snippet.lines().any(|raw| {
+                let line = strip_trace(raw.trim_end_matches('\r'));
+                !line.starts_with('#')
+                    && !line.starts_with("//")
+                    && note_after_value(line).is_some_and(|note| delay_in_comment(note).is_some())
+            })
+        };
+        assert!(names_one(
+            "> GET /bar HTTP/1.1\n> Cookie: session=abc        # sent five minutes later"
+        ));
+        assert!(!names_one(
+            "# five minutes later:\n> GET /bar HTTP/1.1\n> Cookie: a=1  # stale"
+        ));
+        let offenders: Vec<String> = crate::rules::REGISTERED_RULES
+            .iter()
+            .flat_map(|rule| {
+                rule.examples()
+                    .iter()
+                    .filter(|ex| names_one(ex.snippet))
+                    .map(|ex| format!("{} {}", rule.id(), ex.label.unwrap_or("")))
+            })
+            .collect();
+        assert!(
+            offenders.is_empty(),
+            "a delay in an inline note spaces nothing; write it as a comment line before the message:\n  {}",
+            offenders.join("\n  ")
+        );
     }
 
     #[test]
