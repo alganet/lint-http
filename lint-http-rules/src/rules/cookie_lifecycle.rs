@@ -288,10 +288,15 @@ impl RuleMeta for CookieLifecycle {
                 label: Some("— a value a script wrote after the server's deletion"),
                 snippet: "> GET https://www.example.com/ HTTP/1.1\n> Host: www.example.com\n> Cookie: _ga=1.1.17\n\n< HTTP/1.1 200 OK\n< Set-Cookie: _ga=; Domain=example.com; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT\n\n> GET https://www.example.com/app.js HTTP/1.1\n> Host: www.example.com\n> Cookie: _ga=1.1.18          # written by the page's script, not by an answer",
             },
+            // **The delay is a comment line of its own, before the request.**
+            // Written at the end of the `Cookie` line it named no delay the
+            // example was judged with: the request came a second after a
+            // one-second lifetime, and was expired only because the record's
+            // departure was read as an instant.
             Example {
                 compliance: Compliance::NonCompliant,
                 label: Some("— expired cookie sent"),
-                snippet: "> GET /foo HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: session=abc; Max-Age=1\n\n> GET /bar HTTP/1.1\n> Host: example.com\n> Cookie: session=abc        # sent five minutes later despite expiration",
+                snippet: "> GET /foo HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: session=abc; Max-Age=1\n\n# five minutes later, the cookie long expired:\n> GET /bar HTTP/1.1\n> Host: example.com\n> Cookie: session=abc",
             },
             Example {
                 compliance: Compliance::NonCompliant,
