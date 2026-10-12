@@ -31,5 +31,4 @@ severity = "error"
 
 ## Reported By
 
-- [sec_websocket_headers_consistent](../rules/sec_websocket_headers_consistent.md)
 - [upgrade_and_connection_consistent](../rules/upgrade_and_connection_consistent.md)

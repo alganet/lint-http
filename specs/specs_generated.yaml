@@ -2921,7 +2921,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_websocket_extensions_syntax.rs
       line: 344
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 285
+      line: 246
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
       line: 90
     - file: lint-http-rules/src/violations/sec_websocket_extensions.rs
@@ -2937,7 +2937,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_websocket_extensions_syntax.rs
       line: 343
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 298
+      line: 259
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
       line: 63
   - label: expires_and_cache_control_consistent
@@ -5250,6 +5250,12 @@ sources:
     cited_by:
     - file: lint-http/src/proxy/websocket/frame.rs
       line: 234
+  - label: lint-http/src/proxy/websocket/mod.rs
+    section: § 4.1
+    snippet: The request MUST contain a |Connection| header field whose value MUST include the "Upgrade" token.
+    cited_by:
+    - file: lint-http/src/proxy/websocket/mod.rs
+      line: 48
   - label: sec_websocket_extensions
     section: § 4.2.2
     snippet: Extensions not listed by the client MUST NOT be listed.
@@ -5313,59 +5319,45 @@ sources:
     snippet: The ABNF for the value of this header field is 1#token, where the definitions of constructs and rules are as given in [RFC2616].
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 268
+      line: 229
   - label: sec_websocket_headers_consistent (2)
     section: § 4.1
     snippet: The elements that comprise this value MUST be non-empty strings with characters in the range U+0021 to U+007E not including separator characters as defined in [RFC2616] and MUST all be unique strings.
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 267
+      line: 228
     - file: lint-http-rules/src/violations/sec_websocket_protocol.rs
       line: 74
   - label: sec_websocket_headers_consistent (3)
     section: § 4.1
-    snippet: The request MUST contain a |Connection| header field whose value MUST include the "Upgrade" token.
-    cited_by:
-    - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 129
-    - file: lint-http/src/proxy/websocket/mod.rs
-      line: 48
-  - label: sec_websocket_headers_consistent (4)
-    section: § 4.1
     snippet: The request MUST include a header field with the name |Sec-WebSocket-Key|.
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 228
+      line: 189
     - file: lint-http-rules/src/violations/sec_websocket_key.rs
       line: 64
-  - label: sec_websocket_headers_consistent (5)
+  - label: sec_websocket_headers_consistent (4)
     section: § 4.1
     snippet: The request MUST include a header field with the name |Sec-WebSocket-Version|.  The value of this header field MUST be 13.
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 157
+      line: 118
     - file: lint-http-rules/src/violations/sec_websocket_version.rs
       line: 122
     - file: lint-http-rules/src/violations/sec_websocket_version.rs
       line: 156
-  - label: sec_websocket_headers_consistent (6)
-    section: § 4.2.1
-    snippet: A |Connection| header field that includes the token "Upgrade", treated as an ASCII case-insensitive value.
-    cited_by:
-    - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 130
-  - label: sec_websocket_headers_consistent (7)
+  - label: sec_websocket_headers_consistent (5)
     section: § 4.2.1
     snippet: An HTTP/1.1 or higher GET request
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 467
-  - label: sec_websocket_headers_consistent (8)
+      line: 428
+  - label: sec_websocket_headers_consistent (6)
     section: § 4.2.1
     snippet: the server MUST stop processing the client's handshake and return an HTTP response with an appropriate error code (such as 400 Bad Request)
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 468
+      line: 429
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
       line: 151
     - file: lint-http-rules/src/violations/status.rs
@@ -5375,39 +5367,39 @@ sources:
     snippet: Sec-WebSocket-Protocol-Client = 1#token
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 273
+      line: 234
   - label: Sec-WebSocket-Version-Server
     section: § 4.3
     snippet: Sec-WebSocket-Version-Server = 1#version
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 166
+      line: 127
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
       line: 78
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 77
-  - label: sec_websocket_headers_consistent (9)
+  - label: sec_websocket_headers_consistent (7)
     section: § 4.3
     snippet: This section is using ABNF syntax/rules from Section 2.1 of [RFC2616], including the "implied *LWS rule".
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 275
+      line: 236
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
       line: 62
-  - label: sec_websocket_headers_consistent (10)
+  - label: sec_websocket_headers_consistent (8)
     section: § 4.4
     snippet: If the server doesn't support the requested version, it MUST respond with a |Sec-WebSocket-Version| header field (or multiple |Sec-WebSocket-Version| header fields) containing all versions it is willing to use.
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 205
+      line: 166
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
       line: 79
-  - label: sec_websocket_headers_consistent (11)
+  - label: sec_websocket_headers_consistent (9)
     section: § 4.4
     snippet: a client can initially request the version of the WebSocket Protocol that it prefers (which doesn't necessarily have to be the latest supported by the client)
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 204
+      line: 165
   - label: sec_websocket_key
     section: § 4.1
     snippet: The value of this header field MUST be a nonce consisting of a randomly selected 16-byte value that has been base64-encoded (see Section 4 of [RFC4648]).
@@ -10316,7 +10308,7 @@ sources:
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
       line: 276
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 284
+      line: 245
   - label: lint-http-rules/src/helpers/answered_challenge.rs
     section: § 11.5
     snippet: Note that a response can have multiple challenges with the same auth-scheme but with different realms.
@@ -11178,7 +11170,7 @@ sources:
     - file: lint-http-rules/src/rules/no_connection_specific_fields.rs
       line: 50
     - file: lint-http-rules/src/rules/upgrade_and_connection_consistent.rs
-      line: 76
+      line: 77
     - file: lint-http/src/proxy/hop_by_hop.rs
       line: 22
   - label: lint-http-rules/src/helpers/field_placement.rs (9)
@@ -12098,7 +12090,7 @@ sources:
     - file: lint-http-rules/src/rules/pragma_token_valid.rs
       line: 206
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
-      line: 274
+      line: 235
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
       line: 555
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
@@ -12742,7 +12734,7 @@ sources:
     - file: lint-http-rules/src/rules/te_header_valid.rs
       line: 253
     - file: lint-http-rules/src/rules/upgrade_and_connection_consistent.rs
-      line: 75
+      line: 76
   - label: range_and_content_range_consistent
     section: § 13.1.5
     snippet: If the HTTP-date validator provided exactly matches the Last-Modified field value for the selected representation, the condition is true.
@@ -13824,7 +13816,7 @@ sources:
     - file: lint-http-rules/src/rules/trailer_fields_valid.rs
       line: 281
     - file: lint-http-rules/src/rules/upgrade_and_connection_consistent.rs
-      line: 54
+      line: 55
   - label: trailer_header_valid
     section: § 6.5.2
     snippet: The "Trailer" header field (Section 6.6.2) can be sent to indicate fields likely to be sent in the trailer section, which allows recipients to prepare for their receipt before processing the content.
@@ -13870,13 +13862,13 @@ sources:
     snippet: In contrast, a connection-specific field received without a corresponding connection option usually indicates that the field has been improperly forwarded by an intermediary and ought to be ignored by the recipient.
     cited_by:
     - file: lint-http-rules/src/rules/upgrade_and_connection_consistent.rs
-      line: 109
+      line: 110
   - label: Upgrade grammar, sender-expanded
     section: § A
     snippet: Upgrade = [ protocol *( OWS "," OWS protocol ) ]
     cited_by:
     - file: lint-http-rules/src/rules/upgrade_and_connection_consistent.rs
-      line: 55
+      line: 56
     - file: lint-http-rules/src/rules/upgrade_header_syntax.rs
       line: 200
   - label: upgrade_header_syntax
@@ -15961,7 +15953,7 @@ sources:
     - file: lint-http-rules/src/rules/no_connection_specific_fields.rs
       line: 49
     - file: lint-http-rules/src/rules/upgrade_and_connection_consistent.rs
-      line: 78
+      line: 79
   - label: lint-http/src/proxy/hop_by_hop.rs
     section: § 8.3.2
     snippet: HTTP/2 responses implicitly have a protocol version of "2.0".
@@ -15981,7 +15973,7 @@ sources:
     - file: lint-http-rules/src/rules/te_header_valid.rs
       line: 254
     - file: lint-http-rules/src/rules/upgrade_and_connection_consistent.rs
-      line: 77
+      line: 78
     - file: lint-http-rules/src/violations/field.rs
       line: 185
   - label: no_connection_specific_fields
@@ -16444,7 +16436,7 @@ sources:
     - file: lint-http-rules/src/rules/te_header_valid.rs
       line: 256
     - file: lint-http-rules/src/rules/upgrade_and_connection_consistent.rs
-      line: 79
+      line: 80
     - file: lint-http-rules/src/violations/field.rs
       line: 187
 - label: RFC 9126
