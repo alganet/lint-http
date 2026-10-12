@@ -30,5 +30,4 @@ severity = "warn"
 
 ## Reported By
 
-- [content_encoding_and_type_consistent](../rules/content_encoding_and_type_consistent.md)
 - [content_encoding_registered](../rules/content_encoding_registered.md)
