@@ -146,7 +146,8 @@ impl Rule for ContentEncodingAndTypeConsistent {
                     // %x85, and a member that was one of them read as empty.
                     let token = crate::helpers::headers::trim_ows(part.split(';').next().unwrap());
                     // A member that names no coding -- `;q=1`, `*`, a name no
-                    // `token` admits -- is `content_encoding_registered`'s
+                    // `token` admits, a parameter the field has no room for -- is
+                    // `content_encoding_registered`'s
                     // finding, which reads every `Content-Encoding` member for
                     // exactly that. It is no coding for a repeat to be of.
                     if token.is_empty()
@@ -383,8 +384,9 @@ mod tests {
     /// only right while the neighbour still makes the reading.
     #[rstest]
     #[case::wildcard(b"*", "content_coding_wildcard_forbidden")]
-    #[case::no_coding(b"gzip, ;q=1", "token_empty")]
-    #[case::only_a_parameter(b"gzip,;,br", "token_empty")]
+    #[case::no_coding(b"gzip, ;q=1", "token_character_forbidden")]
+    #[case::only_a_parameter(b"gzip,;,br", "token_character_forbidden")]
+    #[case::a_parameter_on_a_coding(b"gzip;q=1", "token_character_forbidden")]
     #[case::bad_octet(b"x@bad", "token_character_forbidden")]
     #[case::two_codings_without_a_comma(b"gzip br", "token_whitespace_or_control_forbidden")]
     #[case::obs_text(b"\xff", "token_character_forbidden")]
