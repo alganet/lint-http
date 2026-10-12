@@ -4,32 +4,18 @@
 
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
-use crate::violations::origin::{
-    origin_defect, FETCH_3_2, ORIGIN_MALFORMED, ORIGIN_MISSING, ORIGIN_PATH_FORBIDDEN,
-    ORIGIN_PORT_INVALID, RFC_6454_7_1, URL_4_1,
-};
-use crate::violations::uri::{
-    RFC_3986_2, RFC_3986_3_1, URI_CHARACTER_FORBIDDEN, URI_SCHEME_CHARACTER_FORBIDDEN,
-    URI_SCHEME_EMPTY, URI_SCHEME_LEADING_LETTER_MISSING,
-};
+use crate::violations::origin::{FETCH_3_2, ORIGIN_MISSING, RFC_6454_7_1};
 use crate::violations::ViolationDef;
 
-/// Eight, read from the other side of the exchange from
-/// `origin_matching_for_cors`: one rule asks whether the response echoed the
-/// `Origin`, the other whether the request carried one at all. Seven of them
-/// are the shared value's — four from two RFC 3986 productions and the field's
-/// own three — and the eighth is this rule's whole subject, the request that had to say where it
-/// came from and did not.
-static DECLARED: &[&ViolationDef] = &[
-    &URI_SCHEME_EMPTY,
-    &URI_SCHEME_LEADING_LETTER_MISSING,
-    &URI_SCHEME_CHARACTER_FORBIDDEN,
-    &URI_CHARACTER_FORBIDDEN,
-    &ORIGIN_PATH_FORBIDDEN,
-    &ORIGIN_MALFORMED,
-    &ORIGIN_PORT_INVALID,
-    &ORIGIN_MISSING,
-];
+/// One: the request that had to say where it came from and did not.
+///
+/// **The value's grammar is not read here.** This rule used to read a
+/// preflight's `Origin` with the shared origin reader and report its seven
+/// verdicts, and `origin_matching_for_cors` reads the same value with the same
+/// reader on every request that carries one, so each defect on a preflight was
+/// stated twice. That rule keeps the grammar, with a response or without; this
+/// one asks only whether the field is there.
+static DECLARED: &[&ViolationDef] = &[&ORIGIN_MISSING];
 
 pub struct RequestOriginHeaderPresentForCors;
 
@@ -58,18 +44,11 @@ impl RuleMeta for RequestOriginHeaderPresentForCors {
     }
 
     fn description(&self) -> &'static str {
-        "This rule enforces that a CORS preflight request includes an `Origin` header: an `OPTIONS` request with `Access-Control-Request-Method` or `Access-Control-Request-Headers` MUST include one, and its value must be syntactically plausible (a serialized origin such as `https://example.com` or the literal `null`). This rule applies to client requests.\n\n**A `Host` that disagrees with the request-target is not a cross-origin request.** `Origin` names where a fetch was initiated — the origin of the document or worker that made it — and nothing about the request's own target and `Host` can say what that was. This rule used to treat an absolute-form target whose authority differs from `Host` as cross-origin and ask for an `Origin` header, which is a requirement no specification states and a repair that fixes nothing: the two fields naming different authorities is its own defect, RFC 9112 §3.2's over HTTP/1.1 and RFC 9113 §8.3.1's and RFC 9114 §4.3.1's over the later versions, and `host_and_authority_consistent` reports it for all three."
+        "This rule enforces that a CORS preflight request includes an `Origin` header: an `OPTIONS` request with `Access-Control-Request-Method` or `Access-Control-Request-Headers` MUST include one. This rule applies to client requests. Whether the value is a serialized origin such as `https://example.com` or the literal `null` is `origin_matching_for_cors`'s finding, which reads every request's `Origin`.\n\n**A `Host` that disagrees with the request-target is not a cross-origin request.** `Origin` names where a fetch was initiated — the origin of the document or worker that made it — and nothing about the request's own target and `Host` can say what that was. This rule used to treat an absolute-form target whose authority differs from `Host` as cross-origin and ask for an `Origin` header, which is a requirement no specification states and a repair that fixes nothing: the two fields naming different authorities is its own defect, RFC 9112 §3.2's over HTTP/1.1 and RFC 9113 §8.3.1's and RFC 9114 §4.3.1's over the later versions, and `host_and_authority_consistent` reports it for all three."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[
-            RFC_6454_7_1,
-            URL_4_1,
-            FETCH_3_2,
-            MDN_ORIGIN,
-            RFC_3986_2,
-            RFC_3986_3_1,
-        ]
+        &[RFC_6454_7_1, FETCH_3_2, MDN_ORIGIN]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -116,36 +95,23 @@ impl Rule for RequestOriginHeaderPresentForCors {
             let headers = &req.headers;
 
             // If this looks like a CORS preflight (OPTIONS with Access-Control-Request-Method)
-            // then Origin header MUST be present and syntactically valid. A preflight is an
+            // then Origin header MUST be present. A preflight is an
             // `OPTIONS` — neither GET nor HEAD — so it falls in the sentence below twice over.
             // cite(Fetch § 3.2): "It is used for all HTTP fetches whose request’s response tainting is "cors", as well as those where request’s method is neither `GET` nor `HEAD`."
             if req.method == "OPTIONS"
                 && (headers.get("access-control-request-method").is_some()
                     || headers.get("access-control-request-headers").is_some())
             {
-                // Origin must be present. Presence is `get_all`, not a successful
-                // decode: a field line carrying an octet outside visible US-ASCII
-                // is a header the sender wrote, and calling it *missing* named the
-                // one defect this rule can be certain is not there. The syntax
-                // check below is what the value answers to.
-                match crate::helpers::headers::field_lines_as_written(headers, "origin")
-                    .into_iter()
-                    .next()
-                {
-                    Some(origin_val) => {
-                        if let Err(defect) = crate::helpers::origin::validate_origin_value(
-                            crate::helpers::headers::trim_ows(&origin_val),
-                        ) {
-                            let message = format!("Origin header invalid: {}", defect.message());
-                            return Some(ctx.report_with(origin_defect(defect), message));
-                        }
-                    }
-                    None => {
-                        return Some(ctx.report_with(
-                            &ORIGIN_MISSING,
-                            "CORS preflight request missing Origin header".into(),
-                        ))
-                    }
+                // Origin must be present. Presence is a field line written, not a
+                // successful decode: a line carrying an octet outside visible
+                // US-ASCII is a header the sender wrote, and calling it *missing*
+                // named the one defect this rule can be certain is not there.
+                // What the value is, is `origin_matching_for_cors`'s to read.
+                if crate::helpers::headers::field_lines_as_written(headers, "origin").is_empty() {
+                    return Some(ctx.report_with(
+                        &ORIGIN_MISSING,
+                        "CORS preflight request missing Origin header".into(),
+                    ));
                 }
             }
 
@@ -172,30 +138,61 @@ mod tests {
 
     use crate::test_helpers::{make_headers_from_pairs, make_test_transaction};
 
-    #[test]
-    fn a_preflight_origin_holding_an_octet_is_present_and_invalid() {
+    /// **A preflight's malformed `Origin` is one finding, and it is
+    /// `origin_matching_for_cors`'s.** This rule read the value with the shared
+    /// origin reader and reported its verdicts, and that rule reads the same
+    /// value with the same reader on every request carrying it, so each defect
+    /// drew one entry twice. Asserted both ways, with and without a response:
+    /// the silence here is only right while that rule reads a preflight its
+    /// upstream never answered.
+    #[rstest]
+    #[case::octet(b"https://exa\xffmple.com" as &[u8], "uri_character_forbidden")]
+    #[case::two_origins(b"https://a.example https://b.example", "uri_character_forbidden")]
+    #[case::empty_authority(b"http:///bad", "origin_path_forbidden")]
+    #[case::path(b"https://a.example/p", "origin_path_forbidden")]
+    #[case::port(b"https://a.example:99999", "origin_port_invalid")]
+    #[case::no_scheme(b"a.example", "origin_malformed")]
+    #[case::digit_scheme(b"1https://a.example", "uri_scheme_leading_letter_missing")]
+    fn a_preflights_malformed_origin_is_the_matching_rules_finding(
+        #[case] origin: &[u8],
+        #[case] id: &str,
+    ) {
         use hyper::header::HeaderValue;
+        for answered in [false, true] {
+            let mut tx = make_test_transaction();
+            if answered {
+                tx = crate::test_helpers::make_test_transaction_with_response(204, &[]);
+            }
+            tx.request.method = "OPTIONS".into();
+            let mut hdrs = make_headers_from_pairs(&[("access-control-request-method", "POST")]);
+            hdrs.insert(
+                "origin",
+                HeaderValue::from_bytes(origin).expect("a field line"),
+            );
+            tx.request.headers = hdrs;
 
-        let rule = RequestOriginHeaderPresentForCors;
-        let mut tx = make_test_transaction();
-        tx.request.method = "OPTIONS".into();
-        let mut hdrs = make_headers_from_pairs(&[("access-control-request-method", "POST")]);
-        hdrs.insert(
-            "origin",
-            HeaderValue::from_bytes(b"https://exa\xffmple.com").expect("a field line"),
-        );
-        tx.request.headers = hdrs;
-
-        let v = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        // The sender wrote the header, so "missing" was the one thing it was
-        // not: the value answers to the origin syntax instead.
-        let msg = v.expect("a finding").message;
-        assert!(msg.starts_with("Origin header invalid: "), "{msg}");
+            let found_by = |rule: &dyn crate::rules::Rule| -> Vec<String> {
+                crate::test_helpers::run_rule_all(
+                    rule,
+                    &tx,
+                    &crate::transaction_history::TransactionHistory::empty(),
+                    &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+                )
+                .into_iter()
+                .map(|v| v.violation)
+                .collect()
+            };
+            assert_eq!(
+                found_by(&RequestOriginHeaderPresentForCors),
+                Vec::<String>::new(),
+                "{origin:?}, answered: {answered}"
+            );
+            assert_eq!(
+                found_by(&crate::rules::origin_matching_for_cors::OriginMatchingForCors),
+                [id],
+                "{origin:?}, answered: {answered}"
+            );
+        }
     }
 
     #[rstest]
@@ -232,26 +229,6 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
         assert!(v.is_none());
-    }
-
-    #[rstest]
-    fn preflight_with_invalid_origin_is_violation() {
-        let rule = RequestOriginHeaderPresentForCors;
-        let mut tx = make_test_transaction();
-        tx.request.method = "OPTIONS".into();
-        tx.request.headers = make_headers_from_pairs(&[
-            ("access-control-request-method", "POST"),
-            ("origin", "http:///bad"),
-        ]);
-
-        let v = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        assert!(v.is_some());
-        assert!(v.unwrap().message.contains("Origin header invalid"));
     }
 
     /// No request-target and `Host` makes a request cross-origin, so none of

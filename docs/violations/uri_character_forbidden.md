@@ -35,6 +35,5 @@ severity = "warn"
 - [location_header_uri_valid](../rules/location_header_uri_valid.md)
 - [origin_matching_for_cors](../rules/origin_matching_for_cors.md)
 - [referer_uri_valid](../rules/referer_uri_valid.md)
-- [request_origin_header_present_for_cors](../rules/request_origin_header_present_for_cors.md)
 - [request_uri_percent_encoding_valid](../rules/request_uri_percent_encoding_valid.md)
 - [timing_allow_origin_valid](../rules/timing_allow_origin_valid.md)
