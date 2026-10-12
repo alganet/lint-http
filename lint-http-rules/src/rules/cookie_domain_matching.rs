@@ -54,7 +54,7 @@ impl RuleMeta for CookieDomainMatching {
     }
 
     fn description(&self) -> &'static str {
-        "A client should only send a cookie back to a server when the request URI satisfies the cookie's domain and path constraints.  Browsers build the `Cookie` header with the cookie-list algorithm of [RFC 6265 §5.4](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.4), which sends only cookies meeting the domain-match ([§5.1.3](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.1.3)) and path-match ([§5.1.4](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.1.4)) requirements; this rule flags instances where the observed `Cookie` header contains a name/value pair that corresponds to a previously set cookie whose attributes would *not* allow it to be sent for the current host/path.\n\nTo avoid spurious warnings the check only considers cookies that have been seen in the capture history and matches on the exact value.  Unknown cookies are assumed to pre‑date the capture and are ignored. A value is not an identity, though: two sites setting `lang=en` hold one pair between them, so a pair the request's own host set itself, and has since replaced or deleted, is that host's stale cookie (which `cookie_lifecycle` reports) and not the other host's. The store read is the one the request left with.  The related `cookie_lifecycle` rule already handles path‑mismatch diagnostics and secure‑cookie checks; this rule is primarily intended to catch domain mismatches that the other rule overlooks."
+        "A client should only send a cookie back to a server when the request URI satisfies the cookie's domain and path constraints.  Browsers build the `Cookie` header with the cookie-list algorithm of [RFC 6265 §5.4](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.4), which sends only cookies meeting the domain-match ([§5.1.3](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.1.3)) and path-match ([§5.1.4](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.1.4)) requirements; this rule flags instances where the observed `Cookie` header contains a name/value pair that corresponds to a previously set cookie whose attributes would *not* allow it to be sent for the current host/path.\n\nTo avoid spurious warnings the check only considers cookies that have been seen in the capture history and matches on the exact value.  Unknown cookies are assumed to pre‑date the capture and are ignored. A value is not an identity, though: two sites setting `lang=en` hold one pair between them, so a pair the request's own host set itself, and has since replaced or deleted, is that host's stale cookie (which `cookie_lifecycle` reports) and not the other host's. The store read is the one the request left with. A user agent that runs script is not judged at all: it stores cookies its scripts write for the page's own site, which no record shows, and an ID-sync script writes the very value a third party set for its own domain, so the client holds two cookies of one name and value and the pair cannot say which one a request carried. A request carrying Fetch metadata (`Sec-Fetch-*`), or one from a client whose history holds a navigation, is such a user agent's.  The related `cookie_lifecycle` rule already handles path‑mismatch diagnostics and secure‑cookie checks; this rule is primarily intended to catch domain mismatches that the other rule overlooks."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -81,6 +81,11 @@ impl RuleMeta for CookieDomainMatching {
                 compliance: Compliance::NonCompliant,
                 label: Some("— domain mismatch"),
                 snippet: "> GET / HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Set-Cookie: sid=123; Domain=example.com\n\n> GET / HTTP/1.1\n> Host: other.com\n> Cookie: sid=123               # invalid; domain does not match",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("— a value a page's script copied to its own site"),
+                snippet: "> GET https://sync.example/id HTTP/1.1\n> Host: sync.example\n\n< HTTP/1.1 200 OK\n< Set-Cookie: uid=753e; Domain=sync.example; Secure; SameSite=None\n\n> GET https://news.example/img HTTP/1.1\n> Host: news.example\n> Sec-Fetch-Site: same-origin\n> Cookie: uid=753e               # the page's own copy, written by its script",
             },
         ]
     }
@@ -131,6 +136,19 @@ impl Rule for CookieDomainMatching {
             // Whether this host set the pair asks every answer whose request
             // had left: one still streaming its body may have handed it.
             let handed = &history.departed_by(tx.departed());
+            // **A value a script copied is not the cookie it was copied
+            // from.** A user agent also stores cookies its scripts write, for
+            // their own document's site, and no record shows those. An
+            // ID-sync script writes the very value a third party set for its
+            // own domain as a cookie of the page's, and the client then holds
+            // two cookies of one name and value, each sent only where it
+            // domain-matches. The pair alone cannot say which of the two a
+            // request carried, so a client that runs script is not reported
+            // for sending the other one; this rule reports nothing else.
+            // cite(RFC 6265 § 5.3): "If the cookie was received from a "non-HTTP" API and the cookie's http-only-flag is set, abort these steps and ignore the cookie entirely."
+            if runs_script(tx, handed) {
+                return Vec::new();
+            }
             let history = &history.complete_by(tx.departed());
             let live_cookies = crate::helpers::cookie::build_cookie_store(history, tx.departed());
 
@@ -210,6 +228,32 @@ impl Rule for CookieDomainMatching {
         };
         findings()
     }
+}
+
+/// Whether the client is a user agent that runs script, and so stores cookies
+/// through an API no record shows: the request carries Fetch metadata, which
+/// a user agent implementing Fetch sends, or a request it sent before was a
+/// navigation, which loads a document. Fetch metadata goes only to a
+/// potentially trustworthy URL, so an `http` request from a browser carries
+/// none, and its history says what it is.
+fn runs_script(
+    tx: &crate::http_transaction::HttpTransaction,
+    history: &crate::transaction_history::TransactionHistory,
+) -> bool {
+    const FETCH_METADATA: [&str; 4] = [
+        "sec-fetch-dest",
+        "sec-fetch-mode",
+        "sec-fetch-site",
+        "sec-fetch-user",
+    ];
+    FETCH_METADATA
+        .iter()
+        .any(|name| tx.request.headers.contains_key(*name))
+        || history.iter().any(|past| {
+            crate::helpers::headers::field_lines_as_written(&past.request.headers, "sec-fetch-mode")
+                .iter()
+                .any(|mode| crate::helpers::headers::trim_ows(mode) == "navigate")
+        })
 }
 
 /// Whether a response put this exact pair in the store for `host` -- a
@@ -706,6 +750,56 @@ mod tests {
             &CookieDomainMatching,
             &tx,
             &crate::transaction_history::TransactionHistory::from_transactions(vec![here, there]),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_domain_matching"]),
+        );
+        assert_eq!(!found.is_empty(), reported, "{found:?}");
+    }
+
+    /// **A value a script copied is not the cookie it was copied from.** A
+    /// third party sets `uid` for its own domain and the page's host is sent
+    /// the same value: by a client that sends Fetch metadata, or one that
+    /// navigated before, that is the page's own copy, which a script wrote.
+    /// A client nothing says runs script is still reported.
+    #[rstest::rstest]
+    #[case::fetch_metadata(Some(("sec-fetch-site", "same-origin")), None, false)]
+    #[case::fetch_metadata_dest(Some(("sec-fetch-dest", "image")), None, false)]
+    #[case::navigated_before(None, Some("navigate"), false)]
+    #[case::a_subresource_before(None, Some("no-cors"), true)]
+    #[case::no_script(None, None, true)]
+    fn a_value_a_script_copied_is_not_the_other_domains_cookie(
+        #[case] metadata: Option<(&'static str, &str)>,
+        #[case] earlier_mode: Option<&str>,
+        #[case] reported: bool,
+    ) {
+        let ts = Utc::now();
+        let mut history = vec![make_resp_tx(
+            "https://sync.example/id",
+            Some("uid=753e; Domain=sync.example; Path=/; Secure; SameSite=None"),
+            Some(ts),
+        )];
+        if let Some(mode) = earlier_mode {
+            let mut page = make_resp_tx(
+                "https://news.example/",
+                None,
+                Some(ts - chrono::Duration::seconds(1)),
+            );
+            page.request.headers.insert(
+                "sec-fetch-mode",
+                hyper::header::HeaderValue::from_str(mode).unwrap(),
+            );
+            history.push(page);
+        }
+        let mut tx = make_tx_with_req("https://news.example/img", Some("uid=753e"));
+        if let Some((name, value)) = metadata {
+            tx.request
+                .headers
+                .insert(name, hyper::header::HeaderValue::from_str(value).unwrap());
+        }
+        tx.timestamp = ts + chrono::Duration::seconds(1);
+        let found = crate::test_helpers::run_rule_all(
+            &CookieDomainMatching,
+            &tx,
+            &crate::transaction_history::TransactionHistory::from_transactions(history),
             &crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_domain_matching"]),
         );
         assert_eq!(!found.is_empty(), reported, "{found:?}");
