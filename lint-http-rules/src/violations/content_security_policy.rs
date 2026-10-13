@@ -272,6 +272,40 @@ defects! {
         spec: &[CSP3_2_3_1],
     }
 
+    /// A source expression in a source list that no alternative of
+    /// `source-expression` derives: a quoted word that is no keyword, nonce or
+    /// hash (`'wasm-eval'`, `'slef'`), or an unquoted one
+    /// that is no host or scheme (`exa'mple.com`, `a!b.example`, `x'self'`).
+    ///
+    /// **A user agent matches nothing against it.** CSP3's matching algorithms
+    /// walk the alternatives and end in "Does Not Match", so the source allows
+    /// nothing, and what its sender wrote it to allow is blocked unless another
+    /// source in the list allows it. `'wasm-eval'` is the name a violation
+    /// report gives a blocked WebAssembly compilation, never a keyword: a
+    /// policy wanting compilation allowed writes `'wasm-unsafe-eval'`.
+    ///
+    /// Read only in the directives whose value is a `serialized-source-list`.
+    /// `report-uri`'s values are URI references, `sandbox`'s tokens, and
+    /// `require-trusted-types-for 'script'` and `trusted-types
+    /// 'allow-duplicates'` are quoted words of their own grammars.
+    ///
+    // cite(CSP3 § 2.3.1, label: source-expression alternatives): "source-expression      = scheme-source / host-source / keyword-source / nonce-source / hash-source"
+    // cite(CSP3 § 2.3.1, label: keyword-source): "keyword-source = "'self'" / "'unsafe-inline'" / "'unsafe-eval'""
+    CONTENT_SECURITY_POLICY_SOURCE_MALFORMED = {
+        id: "content_security_policy_source_malformed",
+        title: "A source expression derives from no alternative of source-expression",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[CSP3_2_3_1],
+        strength: Strength::Grammar,
+        departure: "`keyword-source` is a list other documents extend: CSP3's own editor's \
+                    draft has added four keywords since its candidate recommendation, and the \
+                    Speculation Rules draft adds `'inline-speculation-rules'`, so a quoted word \
+                    this list lacks may be a keyword a newer document defines. And a source no \
+                    alternative derives allows nothing, which narrows a policy and never opens \
+                    it: `warn`, where the grammar convention says `error`.",
+    }
+
     /// A quoted source expression with nothing between the quotes: `''`.
     ///
     /// Every quoted form the grammar has puts something inside the quotes — a

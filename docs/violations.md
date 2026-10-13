@@ -162,6 +162,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [content_security_policy_report_to_malformed](violations/content_security_policy_report_to_malformed.md) — A report-to directive names no endpoint group, so violation reports go nowhere
 - [content_security_policy_source_delimiter_missing](violations/content_security_policy_source_delimiter_missing.md) — A nonce or hash source is written without its single quotes
 - [content_security_policy_source_empty](violations/content_security_policy_source_empty.md) — A quoted source expression is written with nothing in it
+- [content_security_policy_source_malformed](violations/content_security_policy_source_malformed.md) — A source expression derives from no alternative of source-expression
 - [content_security_policy_source_trailing_character_forbidden](violations/content_security_policy_source_trailing_character_forbidden.md) — A single-quoted source is followed by something after its closing quote
 - [content_transfer_encoding_forbidden](violations/content_transfer_encoding_forbidden.md) — A MIME field HTTP does not use survived into an HTTP message
 - [content_transfer_encoding_redundant](violations/content_transfer_encoding_redundant.md) — A MIME field HTTP does not use names the identity transformation

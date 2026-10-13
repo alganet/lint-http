@@ -2146,9 +2146,14 @@ mod tests {
     ///
     /// Read what the assertion prints. A further departure wants the argument
     /// written on its entry, not this constant bumped.
+    ///
+    /// Six since `content_security_policy_source_malformed`: the first
+    /// departure that is not RFC 6265's own SHOULD NOT, and it argues from the
+    /// grammar's shape — a `keyword-source` list other documents extend, read
+    /// where an unknown word narrows a policy and cannot open it.
     #[test]
     fn few_defects_depart_from_their_strength() {
-        const CEILING: usize = 5;
+        const CEILING: usize = 6;
         let departures: Vec<&str> = VIOLATIONS
             .iter()
             .filter(|d| d.departure.is_some())
