@@ -284,7 +284,11 @@ defects! {
     /// report gives a blocked WebAssembly compilation, never a keyword: a
     /// policy wanting compilation allowed writes `'wasm-unsafe-eval'`.
     ///
-    /// Read only in the directives whose value is a `serialized-source-list`.
+    /// In `frame-ancestors` the list is `ancestor-source`'s, whose one quoted
+    /// source is `'self'`, so a nonce, a hash or `'unsafe-inline'` there
+    /// matches no ancestor.
+    ///
+    /// Read only in the directives whose value is a source list.
     /// `report-uri`'s values are URI references, `sandbox`'s tokens, and
     /// `require-trusted-types-for 'script'` and `trusted-types
     /// 'allow-duplicates'` are quoted words of their own grammars.

@@ -107,6 +107,11 @@ const SOURCE_LIST_DIRECTIVES: [&str; 19] = [
     "frame-ancestors",
 ];
 
+/// The quoted sources `frame-ancestors` takes: `ancestor-source`'s one, and
+/// the `'none'` an `ancestor-source-list` may be.
+// cite(CSP3 § 6.4.2): "ancestor-source-list = ( ancestor-source *( required-ascii-whitespace ancestor-source) ) / "'none'" ancestor-source = scheme-source / host-source / "'self'""
+const ANCESTOR_KEYWORDS: [&str; 2] = ["'self'", "'none'"];
+
 /// Whether `directive` takes a source list, its name matched as § 2.2.1
 /// matches every one, without regard to case.
 fn takes_source_list(directive: &str) -> bool {
@@ -374,10 +379,33 @@ impl ContentSecurityPolicyValid {
                         ),
                     ));
                 }
+            }
+            if !takes_source_list(directive) {
                 return None;
             }
+            // `frame-ancestors` takes the narrower `ancestor-source`, whose one
+            // quoted source is `'self'`: a nonce, a hash or `'unsafe-inline'`
+            // there matches no ancestor.
+            if directive.eq_ignore_ascii_case("frame-ancestors") {
+                if ANCESTOR_KEYWORDS
+                    .iter()
+                    .any(|keyword| keyword.eq_ignore_ascii_case(source))
+                {
+                    return None;
+                }
+                return Some(ctx.report_with(
+                    &CONTENT_SECURITY_POLICY_SOURCE_MALFORMED,
+                    format!(
+                        "'{}' in {shown} directive '{directive}' is no ancestor-source, whose one \
+                         quoted source is 'self', so a user agent matches no ancestor against it",
+                        crate::helpers::shown::shown_in_finding(inner)
+                    ),
+                ));
+            }
             if strip_prefix_ignore_ascii_case(inner, "nonce-").is_some()
-                || !takes_source_list(directive)
+                || HASH_PREFIXES
+                    .iter()
+                    .any(|prefix| strip_prefix_ignore_ascii_case(inner, prefix).is_some())
                 || KEYWORD_SOURCES
                     .iter()
                     .any(|keyword| keyword.eq_ignore_ascii_case(source))
@@ -1343,6 +1371,15 @@ mod tests {
     #[case("img-src https://", "content_security_policy_source_malformed")]
     #[case("img-src /images", "content_security_policy_source_malformed")]
     #[case("frame-ancestors 'any'", "content_security_policy_source_malformed")]
+    // `ancestor-source`'s one quoted source is `'self'`.
+    #[case(
+        "frame-ancestors 'unsafe-inline'",
+        "content_security_policy_source_malformed"
+    )]
+    #[case(
+        "frame-ancestors 'nonce-abc'",
+        "content_security_policy_source_malformed"
+    )]
     fn the_source_expression_findings_name_their_entries(#[case] policy: &str, #[case] id: &str) {
         let rule = ContentSecurityPolicyValid;
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
