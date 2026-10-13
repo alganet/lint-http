@@ -153,15 +153,32 @@ impl Rule for DigestChallengeValid {
                     let quoted = value.starts_with('"');
                     let name = name.as_str();
                     if MUST_QUOTE.contains(&name) && !quoted {
-                        // The value is a `token` on this branch, so wrapping it
-                        // in DQUOTEs is always the repair and the message can
-                        // say so outright.
+                        // **Unquoted is not the same as a `token`.** Every
+                        // value that does not open with a DQUOTE takes this
+                        // branch, `x"a"` and `a\b` among them, and wrapping
+                        // those in DQUOTEs writes `"x"a""`, which is no
+                        // `quoted-string` either. So the repair is named where
+                        // the value is a `token`, the only case where the
+                        // DQUOTEs alone make it one, as the branch below names
+                        // its own only where removing them leaves one; the
+                        // characters that keep any other value from being a
+                        // `token` are the framework reader's finding.
+                        let shown = crate::helpers::shown::shown_in_finding(value);
+                        let (spelled, repair) = if !value.is_empty()
+                            && crate::helpers::token::find_invalid_token_char(value).is_none()
+                        {
+                            (
+                                format!("as the token '{shown}'"),
+                                format!(" \u{2014} write {name}=\"{shown}\" instead"),
+                            )
+                        } else {
+                            (format!("unquoted, as '{shown}'"), String::new())
+                        };
                         out.push(ctx.by_server().report_with(
                             &DIGEST_CHALLENGE_QUOTING_INVALID,
                             format!(
-                                "{} writes the Digest challenge parameter '{name}' as the token '{shown}', and RFC 7616 \u{a7}3.3 admits only the quoted string syntax for it (\"a sender MUST only generate the quoted string syntax values for the following parameters: realm, domain, nonce, opaque, and qop\") \u{2014} write {name}=\"{shown}\" instead",
+                                "{} writes the Digest challenge parameter '{name}' {spelled}, and RFC 7616 \u{a7}3.3 admits only the quoted string syntax for it (\"a sender MUST only generate the quoted string syntax values for the following parameters: realm, domain, nonce, opaque, and qop\"){repair}",
                                 field.shown,
-                                shown = crate::helpers::shown::shown_in_finding(value)
                             ),
                         ));
                     } else if MUST_NOT_QUOTE.contains(&name) && quoted {
@@ -299,5 +316,35 @@ mod tests {
         assert!(m.contains("holding 'true'"), "{m}");
         assert!(!m.contains('\\'), "{m}");
         assert!(m.contains("write stale=true instead"), "{m}");
+    }
+
+    /// **The repair is named only where the DQUOTEs alone make the value one.**
+    /// A `token` wrapped in DQUOTEs is a `quoted-string`; `x"a"` wrapped in
+    /// them is `"x"a""`, which is not, and a finding that said "write
+    /// realm="x"a"" instead" handed its sender a second malformed value. That
+    /// one says it is unquoted and stops, and calls it no `token`.
+    #[test]
+    fn an_unquoted_value_is_given_a_repair_only_when_quoting_is_the_repair() {
+        let v = judge(401, "www-authenticate", r#"Digest realm=abc, nonce="n""#);
+        let m = &v[0].message;
+        assert!(m.contains("as the token 'abc'"), "{m}");
+        assert!(m.contains(r#"write realm="abc" instead"#), "{m}");
+
+        for realm in [r#"x"a""#, r"a\b"] {
+            let v = judge(
+                401,
+                "www-authenticate",
+                &format!(r#"Digest realm={realm}, nonce="n""#),
+            );
+            let quoting: Vec<_> = v
+                .iter()
+                .filter(|f| f.violation == "digest_challenge_quoting_invalid")
+                .collect();
+            assert_eq!(quoting.len(), 1, "{realm}: {v:?}");
+            let m = &quoting[0].message;
+            assert!(m.contains("'realm' unquoted, as"), "{realm}: {m}");
+            assert!(!m.contains("the token"), "{realm}: {m}");
+            assert!(!m.contains("instead"), "{realm}: {m}");
+        }
     }
 }
