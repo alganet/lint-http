@@ -23,7 +23,8 @@ use crate::violations::parameter::{
 use crate::violations::quoted_pair::QUOTED_PAIR_MALFORMED;
 use crate::violations::quoted_string::{
     quoted_string_defect, QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
-    QUOTED_STRING_DELIMITER_MISSING, QUOTED_STRING_QUOTE_ESCAPE_MISSING, RFC_9110_5_6_4,
+    QUOTED_STRING_DELIMITER_MISSING, QUOTED_STRING_QUOTE_ESCAPE_MISSING,
+    QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN, RFC_9110_5_6_4,
 };
 use crate::violations::token::{
     token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN, TOKEN_EMPTY,
@@ -72,6 +73,7 @@ static DECLARED: &[&ViolationDef] = &[
     &PARAMETER_EQUALS_MISSING,
     &PARAMETER_VALUE_EMPTY,
     &QUOTED_STRING_DELIMITER_MISSING,
+    &QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN,
     &QUOTED_PAIR_MALFORMED,
     &QUOTED_STRING_QUOTE_ESCAPE_MISSING,
     &QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
@@ -857,7 +859,7 @@ mod tests {
     )]
     #[case(
         b"attachment; filename=\"a.txt\"\xa0",
-        Some("quoted_string_delimiter_missing"),
+        Some("quoted_string_trailing_character_forbidden"),
         None
     )]
     #[case(

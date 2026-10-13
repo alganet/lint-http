@@ -432,6 +432,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [quoted_string_control_character_forbidden](violations/quoted_string_control_character_forbidden.md) — Quoted-string holds a control character
 - [quoted_string_delimiter_missing](violations/quoted_string_delimiter_missing.md) — Quoted-string is missing one of its DQUOTEs
 - [quoted_string_quote_escape_missing](violations/quoted_string_quote_escape_missing.md) — Quoted-string holds an unescaped DQUOTE
+- [quoted_string_trailing_character_forbidden](violations/quoted_string_trailing_character_forbidden.md) — Quoted-string is followed by something after its closing DQUOTE
 - [qvalue_malformed](violations/qvalue_malformed.md) — Weight is not a qvalue
 - [range_equals_missing](violations/range_equals_missing.md) — Range value is written without its '='
 - [range_position_malformed](violations/range_position_malformed.md) — Range position is not 1*DIGIT

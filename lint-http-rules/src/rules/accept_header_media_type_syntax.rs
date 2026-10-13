@@ -21,7 +21,8 @@ use crate::violations::parameter::{
 use crate::violations::quoted_pair::QUOTED_PAIR_MALFORMED;
 use crate::violations::quoted_string::{
     quoted_string_defect, QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
-    QUOTED_STRING_DELIMITER_MISSING, QUOTED_STRING_QUOTE_ESCAPE_MISSING, RFC_9110_5_6_4,
+    QUOTED_STRING_DELIMITER_MISSING, QUOTED_STRING_QUOTE_ESCAPE_MISSING,
+    QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN, RFC_9110_5_6_4,
 };
 use crate::violations::qvalue::{
     QVALUE_MALFORMED, RFC_9110_12_4_2, WEIGHT_DUPLICATED, WEIGHT_EQUALS_WHITESPACE_FORBIDDEN,
@@ -68,6 +69,7 @@ static DECLARED: &[&ViolationDef] = &[
     &PARAMETER_EQUALS_WHITESPACE_FORBIDDEN,
     &PARAMETER_VALUE_EMPTY,
     &QUOTED_STRING_DELIMITER_MISSING,
+    &QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN,
     &QUOTED_PAIR_MALFORMED,
     &QUOTED_STRING_QUOTE_ESCAPE_MISSING,
     &QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
@@ -776,7 +778,7 @@ mod tests {
     #[case::after_a_weight(b"text/html;q=0.9\xa0", "qvalue_malformed", "weight_duplicated")]
     #[case::after_a_quoted_string(
         b"text/html;level=\"1\"\xa0",
-        "quoted_string_delimiter_missing",
+        "quoted_string_trailing_character_forbidden",
         "weight_duplicated"
     )]
     fn an_obs_text_octet_beside_a_parameter_is_part_of_it(

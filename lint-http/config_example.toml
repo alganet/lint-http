@@ -2965,6 +2965,11 @@ severity = "error"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.quoted_string_trailing_character_forbidden]
+# Quoted-string is followed by something after its closing DQUOTE
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.qvalue_malformed]
 # Weight is not a qvalue
 # GRAMMAR obliges the sender, so this defaults to error.

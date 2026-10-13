@@ -1025,7 +1025,7 @@ mod tests {
     #[case::unclosed_extension_argument("foo=\"unterminated", "quoted_string_delimiter_missing")]
     #[case::unclosed_delta_seconds("max-age=\"abc", "quoted_string_delimiter_missing")]
     #[case::unclosed_field_names("private=\"unterminated", "quoted_string_delimiter_missing")]
-    #[case::text_after_the_quote("foo=\"bar\"x", "quoted_string_delimiter_missing")]
+    #[case::text_after_the_quote("foo=\"bar\"x", "quoted_string_trailing_character_forbidden")]
     fn a_member_the_grammar_refuses_is_the_token_rules_finding(
         #[case] value: &str,
         #[case] id: &str,
