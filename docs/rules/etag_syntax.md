@@ -16,6 +16,7 @@ Both field sections are read. RFC 9110 §8.8.3 lets a sender put `ETag` in the t
 
 - [etag_character_forbidden](../violations/etag_character_forbidden.md) — Entity-tag holds a character etagc does not admit
 - [etag_delimiter_missing](../violations/etag_delimiter_missing.md) — Entity-tag is not quoted
+- [etag_trailing_character_forbidden](../violations/etag_trailing_character_forbidden.md) — Entity-tag is followed by something after its closing quote
 - [etag_weak_indicator_invalid](../violations/etag_weak_indicator_invalid.md) — Weakness indicator is not written W/
 - [etag_wildcard_forbidden](../violations/etag_wildcard_forbidden.md) — An ETag carries the wildcard the conditional fields take
 - [field_line_duplicated](../violations/field_line_duplicated.md) — A field is written on more lines than its definition allows
@@ -60,6 +61,13 @@ ETag: *
 ```http
 HTTP/1.1 200 OK
 ETag: abc
+```
+
+### ❌ Bad (text after the closing quote)
+
+```http
+HTTP/1.1 200 OK
+ETag: "6acbdd08-5ebe6"/640
 ```
 
 ### ❌ Bad (multiple header fields)

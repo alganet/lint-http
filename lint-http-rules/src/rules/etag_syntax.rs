@@ -6,17 +6,18 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::etag::{
     entity_tag_defect, ETAG_CHARACTER_FORBIDDEN, ETAG_DELIMITER_MISSING,
-    ETAG_WEAK_INDICATOR_INVALID, ETAG_WILDCARD_FORBIDDEN, RFC_9110_8_8_3,
+    ETAG_TRAILING_CHARACTER_FORBIDDEN, ETAG_WEAK_INDICATOR_INVALID, ETAG_WILDCARD_FORBIDDEN,
+    RFC_9110_8_8_3,
 };
 use crate::violations::field::{FIELD_LINE_DUPLICATED, RFC_9110_5_3};
 use crate::violations::ViolationDef;
 
-/// The production's three defects, which is everything this rule says about a
+/// The production's four defects, which is everything this rule says about a
 /// value that is not an entity-tag.
 ///
 /// `ETag = entity-tag` and § 8.8.3 adds nothing to the production, so the ids
 /// are the production's and the two conditional-field rules answer with the
-/// same three. What stays this rule's own is what an `ETag` *field* may be: a
+/// same four. What stays this rule's own is what an `ETag` *field* may be: a
 /// `*` is not a tag but is the shape a server copies from the conditional
 /// fields, and more than one field line is a statement about the message.
 static DECLARED: &[&ViolationDef] = &[
@@ -24,6 +25,7 @@ static DECLARED: &[&ViolationDef] = &[
     &ETAG_WEAK_INDICATOR_INVALID,
     &ETAG_DELIMITER_MISSING,
     &ETAG_CHARACTER_FORBIDDEN,
+    &ETAG_TRAILING_CHARACTER_FORBIDDEN,
     &ETAG_WILDCARD_FORBIDDEN,
 ];
 
@@ -88,6 +90,11 @@ impl RuleMeta for EtagSyntax {
                 compliance: Compliance::NonCompliant,
                 label: Some("(missing quotes)"),
                 snippet: "HTTP/1.1 200 OK\nETag: abc",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(text after the closing quote)"),
+                snippet: "HTTP/1.1 200 OK\nETag: \"6acbdd08-5ebe6\"/640",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -277,7 +284,12 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&["etag_syntax"]),
         )
         .expect("an opaque-tag followed by an octet is no entity-tag");
-        assert_eq!(found.violation, "etag_delimiter_missing");
+        assert_eq!(found.violation, "etag_trailing_character_forbidden");
+        assert!(
+            found.message.contains("follows the double quote"),
+            "{}",
+            found.message
+        );
 
         // The `OWS` a field value may carry is still outside it.
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
@@ -296,6 +308,9 @@ mod tests {
     #[case("abc", "etag_delimiter_missing")]
     #[case("w/\"abc\"", "etag_weak_indicator_invalid")]
     #[case("\"a\"b\"", "etag_character_forbidden")]
+    // Quoted, and closed before the value ends: the quotes are not what is
+    // missing, so the delimiter entry's sentence would be untrue of it.
+    #[case("\"6acbdd08-5ebe6\"/640", "etag_trailing_character_forbidden")]
     fn a_validator_is_the_same_defect_in_both_directions(#[case] value: &str, #[case] id: &str) {
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
         tx.response.as_mut().expect("a response").headers =

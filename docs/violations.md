@@ -242,6 +242,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [etag_character_forbidden](violations/etag_character_forbidden.md) — Entity-tag holds a character etagc does not admit
 - [etag_conflicting](violations/etag_conflicting.md) — One strong entity tag names two content codings
 - [etag_delimiter_missing](violations/etag_delimiter_missing.md) — Entity-tag is not quoted
+- [etag_trailing_character_forbidden](violations/etag_trailing_character_forbidden.md) — Entity-tag is followed by something after its closing quote
 - [etag_weak_indicator_invalid](violations/etag_weak_indicator_invalid.md) — Weakness indicator is not written W/
 - [etag_wildcard_forbidden](violations/etag_wildcard_forbidden.md) — An ETag carries the wildcard the conditional fields take
 - [expect_100_continue_forbidden](violations/expect_100_continue_forbidden.md) — A 100-continue expectation is sent in a request with no content

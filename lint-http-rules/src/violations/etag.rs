@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-//! `entity-tag` defects — the three ways a validator is not one.
+//! `entity-tag` defects — the four ways a validator is not one.
 //!
 //! One production, three fields: an `ETag` a response sends, and the
 //! `If-Match` and `If-None-Match` lists a request sends back. RFC 9110 § 8.8.3
@@ -18,6 +18,12 @@
 //! inside an opaque-tag, so `"a\"` is a tag ending in a backslash and `"a\"b"`
 //! is a tag that closed early with `b"` left over. The quoted-string reader
 //! answered the opposite on both.
+//!
+//! **A value that ends in its DQUOTE is read with that DQUOTE closing it**, so
+//! `"a\"b"` is a tag holding a DQUOTE ([`ETAG_CHARACTER_FORBIDDEN`]), and one
+//! that does not is a tag closed before the end with text after it
+//! ([`ETAG_TRAILING_CHARACTER_FORBIDDEN`]): one reading of where the tag ends,
+//! taken from the octet a sender most plausibly meant as its last.
 //!
 //! **One entry is not about the production.** A strong tag is a claim about
 //! the octets it names — that no other representation of the resource carries
@@ -108,6 +114,32 @@ defects! {
         strength: Strength::Grammar,
     }
 
+    /// A whole `opaque-tag`, closed before the value ends, with text after it.
+    ///
+    /// **Both delimiters are there**, so the defect is not
+    /// [`ETAG_DELIMITER_MISSING`], which was reported here and told the sender
+    /// of `"6acbdd08-5ebe6"/640` that its tag must sit between two double
+    /// quotes — which it does. An image service writing the variant after the
+    /// tag, `/640` for a width, is the shape: one validator per rendition was
+    /// meant, and the place for the rendition is inside the quotes. The
+    /// finding names the first character after the close, the way
+    /// `mailbox_trailing_character_forbidden` names what follows a complete
+    /// `addr-spec`.
+    ///
+    /// `error` with the family: one sender writing one value the production
+    /// does not generate, and a recipient comparing tags character by
+    /// character (§ 8.8.3.2) has no rule for which part of it is the tag.
+    ///
+    // cite(RFC 9110 § 8.8.3, label: opaque-tag ends the production): "entity-tag = [ weak ] opaque-tag weak = %s"W/" opaque-tag = DQUOTE *etagc DQUOTE"
+    ETAG_TRAILING_CHARACTER_FORBIDDEN = {
+        id: "etag_trailing_character_forbidden",
+        title: "Entity-tag is followed by something after its closing quote",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9110_8_8_3],
+        strength: Strength::Grammar,
+    }
+
     /// An `ETag` whose whole value is `*`.
     ///
     /// **Worth an id of its own although [`ETAG_DELIMITER_MISSING`] would
@@ -178,6 +210,7 @@ pub fn entity_tag_defect(defect: EntityTagDefect) -> &'static ViolationDef {
         EntityTagDefect::WeakIndicatorInvalid => &ETAG_WEAK_INDICATOR_INVALID,
         EntityTagDefect::DelimiterMissing => &ETAG_DELIMITER_MISSING,
         EntityTagDefect::BadCharacter(_) => &ETAG_CHARACTER_FORBIDDEN,
+        EntityTagDefect::TrailingCharacter(_) => &ETAG_TRAILING_CHARACTER_FORBIDDEN,
     }
 }
 
@@ -185,7 +218,8 @@ pub fn entity_tag_defect(defect: EntityTagDefect) -> &'static ViolationDef {
 mod tests {
     use super::*;
 
-    /// Three variants, three ids: the prefix, the delimiters, the class.
+    /// Four variants, four ids: the prefix, the delimiters, the class, and
+    /// what follows the close.
     #[test]
     fn each_entity_tag_defect_maps_to_its_own_id() {
         for (defect, id) in [
@@ -198,6 +232,10 @@ mod tests {
                 EntityTagDefect::BadCharacter('"'),
                 "etag_character_forbidden",
             ),
+            (
+                EntityTagDefect::TrailingCharacter('/'),
+                "etag_trailing_character_forbidden",
+            ),
         ] {
             assert_eq!(entity_tag_defect(defect).id, id);
         }
@@ -206,14 +244,15 @@ mod tests {
     /// The severities came out flat, and that is a finding rather than an
     /// omission: nothing here is invisible (a control octet cannot reach a
     /// field value), nothing parses into something impossible, and every one of
-    /// the three is one sender writing one value the production does not
+    /// the four is one sender writing one value the production does not
     /// generate.
     #[test]
-    fn the_three_defects_rank_together() {
+    fn the_four_defects_rank_together() {
         for def in [
             &ETAG_WEAK_INDICATOR_INVALID,
             &ETAG_DELIMITER_MISSING,
             &ETAG_CHARACTER_FORBIDDEN,
+            &ETAG_TRAILING_CHARACTER_FORBIDDEN,
         ] {
             assert_eq!(def.default_severity, Severity::Error);
         }
