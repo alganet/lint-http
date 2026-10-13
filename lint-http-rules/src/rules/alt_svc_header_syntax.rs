@@ -12,9 +12,10 @@ use crate::rules::{Rule, RuleMeta};
 use crate::violations::alt_svc::{
     ALT_SVC_ALTERNATIVE_EQUALS_MISSING, ALT_SVC_AUTHORITY_CHARACTER_FORBIDDEN,
     ALT_SVC_CLEAR_CONFLICTING, ALT_SVC_EQUALS_WHITESPACE_FORBIDDEN, ALT_SVC_MA_INVALID,
-    ALT_SVC_PARAMETER_EMPTY, ALT_SVC_PARAMETER_EQUALS_MISSING, ALT_SVC_PARAMETER_VALUE_EMPTY,
-    ALT_SVC_PERSIST_INVALID, ALT_SVC_PORT_EMPTY, ALT_SVC_PORT_INVALID, ALT_SVC_PORT_MISSING,
-    ALT_SVC_PROTOCOL_ID_INVALID, RFC_7838_3, RFC_7838_3_1, RFC_7838_8,
+    ALT_SVC_PARAMETER_DUPLICATED, ALT_SVC_PARAMETER_EMPTY, ALT_SVC_PARAMETER_EQUALS_MISSING,
+    ALT_SVC_PARAMETER_VALUE_EMPTY, ALT_SVC_PERSIST_INVALID, ALT_SVC_PORT_EMPTY,
+    ALT_SVC_PORT_INVALID, ALT_SVC_PORT_MISSING, ALT_SVC_PROTOCOL_ID_INVALID, RFC_7838_3,
+    RFC_7838_3_1, RFC_7838_8,
 };
 use crate::violations::delta_seconds::{
     DELTA_SECONDS_CHARACTER_FORBIDDEN, DELTA_SECONDS_EMPTY, RFC_9111_1_2_2,
@@ -41,12 +42,12 @@ use crate::violations::uri::{
 };
 use crate::violations::ViolationDef;
 
-/// Thirty-two defects over six subjects, and RFC 7838 defines thirteen of them.
+/// Thirty-three defects over six subjects, and RFC 7838 defines fourteen of them.
 ///
-/// The thirteen are the field's own: the alternation at the top of it, the two `=`
+/// The fourteen are the field's own: the alternation at the top of it, the two `=`
 /// delimiters it prints, the whitespace it prints nowhere near them, the two
 /// halves a parameter can be written without, the one parameter this document
-/// gives a value to, the lifetime another states in seconds, the single
+/// gives a value to, either of its two parameters written twice, the lifetime another states in seconds, the single
 /// spelling it allows an ALPN protocol name, the three ways an `alt-authority`
 /// can name no port, and the octet § 8 tells a sender to write as an A-label. Everything else here is imported, and the
 /// paragraph below is where each import comes from.
@@ -95,6 +96,7 @@ static DECLARED: &[&ViolationDef] = &[
     &ALT_SVC_ALTERNATIVE_EQUALS_MISSING,
     &ALT_SVC_PARAMETER_EQUALS_MISSING,
     &ALT_SVC_PARAMETER_EMPTY,
+    &ALT_SVC_PARAMETER_DUPLICATED,
     &ALT_SVC_PARAMETER_VALUE_EMPTY,
     &ALT_SVC_EQUALS_WHITESPACE_FORBIDDEN,
     &ALT_SVC_PERSIST_INVALID,
@@ -481,7 +483,7 @@ fn check_alt_authority(shown: &str, authority: &str) -> Option<Defect> {
 // cite(RFC 7838 § 3): "parameter     = token "=" ( token / quoted-string )"
 // cite(RFC 7838 § 3): "Each "alt-value" is followed by an OPTIONAL semicolon-separated list of additional parameters, each such "parameter" comprising a name and a value."
 // cite(RFC 7838 § 3): "Unknown parameters MUST be ignored."
-fn check_parameter(shown: &str, parameter: &str) -> Option<Defect> {
+fn check_parameter(shown: &str, parameter: &str, kept: bool) -> Option<Defect> {
     // `*( OWS ";" OWS parameter )` repeats a group holding one parameter,
     // so two adjacent semicolons produce a repetition with nothing in it.
     // The brackets § 5.6.6 puts around its own `[ parameter ]` are what makes
@@ -592,6 +594,12 @@ fn check_parameter(shown: &str, parameter: &str) -> Option<Defect> {
     // entry at `info`, since being ignored leaves the alternative exactly as
     // persistent as one that never asked.
     // cite(RFC 7838 § 3.1): "Alternative services that are intended to be longer lived (such as those that are not specific to the client access network) can carry the "persist" parameter with a value "1" as a hint that the service is potentially useful beyond a network configuration change."
+    // An earlier `persist` or `ma` that a later one overrides states nothing a
+    // client keeps, so its value is not judged; the caller reports the
+    // repetition.
+    if !kept {
+        return None;
+    }
     if name == PERSIST && unquoted != "1" {
         return Some(Defect::named(
             &ALT_SVC_PERSIST_INVALID,
@@ -720,7 +728,29 @@ fn check_alt_value(member: &str) -> Vec<Defect> {
     let mut found = Vec::new();
     found.extend(check_alt_authority(&shown, authority));
     let mut saw_an_empty_parameter = false;
-    for parameter in parameters {
+    // § 3.1's names, as written: neither is folded. A recipient keeps the last
+    // of each (see `ALT_SVC_PARAMETER_DUPLICATED`), so an earlier one is read
+    // against the grammar and not for what it states.
+    fn name_of(parameter: &str) -> Option<&str> {
+        parameter.split_once('=').map(|(name, _)| name)
+    }
+    for defined in [MA, PERSIST] {
+        let written: Vec<&&str> = parameters
+            .iter()
+            .filter(|p| name_of(p) == Some(defined))
+            .collect();
+        if let [_, .., last] = written.as_slice() {
+            found.push(Defect::named(
+                &ALT_SVC_PARAMETER_DUPLICATED,
+                format!(
+                    "Alt-Svc alt-value '{shown}' writes '{defined}' {} times. Neither RFC 7838 nor RFC 9110 says which a recipient keeps; Chromium and Firefox keep the last, '{}', and so does this reading",
+                    written.len(),
+                    shown_in_finding(last)
+                ),
+            ));
+        }
+    }
+    for (i, parameter) in parameters.iter().enumerate() {
         // `*( OWS ";" OWS parameter )` repeats a group holding one parameter,
         // so two adjacent semicolons produce a repetition with nothing in it.
         // Stated once per member for the same reason the empty list element is
@@ -734,7 +764,11 @@ fn check_alt_value(member: &str) -> Vec<Defect> {
             saw_an_empty_parameter = true;
             continue;
         }
-        found.extend(check_parameter(&shown, parameter));
+        let overridden = name_of(parameter).is_some_and(|name| {
+            [MA, PERSIST].contains(&name)
+                && parameters[i + 1..].iter().any(|p| name_of(p) == Some(name))
+        });
+        found.extend(check_parameter(&shown, parameter, !overridden));
     }
     if saw_an_empty_parameter {
         found.push(Defect::named(
@@ -928,7 +962,7 @@ impl RuleMeta for AltSvcHeaderSyntax {
             Example {
                 compliance: Compliance::NonCompliant,
                 label: None,
-                snippet: "Alt-Svc: h2=example.com:443       # alt-authority is a quoted-string\nAlt-Svc: h2=\"example.com\"         # the colon and the port are not optional\nAlt-Svc: h2=\"example.com:\"        # the delimiter and no port number\nAlt-Svc: h2=\"example.com:notaport\" # port is *DIGIT\nAlt-Svc: h2=\"exämple.com:443\"      # the authority is US-ASCII; an IDN is A-labels\nAlt-Svc: h2=\"2001:db8::1:443\"      # an IPv6 literal is bracketed\nAlt-Svc: h2=\":99999\"              # a port registry is sixteen bits wide\nAlt-Svc: h2example.com:443        # no '=' in the alternative\nAlt-Svc: h@=\":443\"                # '@' is no tchar\nAlt-Svc: x%3dy=\":443\"             # hex digits are uppercase\nAlt-Svc: %68%32=\":443\"            # a tchar is not percent-encoded\nAlt-Svc: clear, h2=\":443\"         # clear beside an alternative\nAlt-Svc: clear; ma=0              # the keyword takes no parameters\nAlt-Svc: h2 = \":443\"              # no OWS beside the '='\nAlt-Svc: h2=\":443\";;ma=3600       # a repetition with no parameter in it\nAlt-Svc: h2=\":443\"; ma            # a parameter is a name, an '=' and a value\nAlt-Svc: h2=\":443\"; persist=2     # persist's only value is \"1\"\nAlt-Svc: h2=\":443\"; ma=0          # fresh for zero seconds\nAlt-Svc: h2=\":443\"; ma=+5         # 1*DIGIT writes no sign\nAlt-Svc: h2=\":443\"; ma=\"\"         # a quoted-string stating no lifetime\nAlt-Svc: ,                        # empty list element",
+                snippet: "Alt-Svc: h2=example.com:443       # alt-authority is a quoted-string\nAlt-Svc: h2=\"example.com\"         # the colon and the port are not optional\nAlt-Svc: h2=\"example.com:\"        # the delimiter and no port number\nAlt-Svc: h2=\"example.com:notaport\" # port is *DIGIT\nAlt-Svc: h2=\"exämple.com:443\"      # the authority is US-ASCII; an IDN is A-labels\nAlt-Svc: h2=\"2001:db8::1:443\"      # an IPv6 literal is bracketed\nAlt-Svc: h2=\":99999\"              # a port registry is sixteen bits wide\nAlt-Svc: h2example.com:443        # no '=' in the alternative\nAlt-Svc: h@=\":443\"                # '@' is no tchar\nAlt-Svc: x%3dy=\":443\"             # hex digits are uppercase\nAlt-Svc: %68%32=\":443\"            # a tchar is not percent-encoded\nAlt-Svc: clear, h2=\":443\"         # clear beside an alternative\nAlt-Svc: clear; ma=0              # the keyword takes no parameters\nAlt-Svc: h2 = \":443\"              # no OWS beside the '='\nAlt-Svc: h2=\":443\";;ma=3600       # a repetition with no parameter in it\nAlt-Svc: h2=\":443\"; ma            # a parameter is a name, an '=' and a value\nAlt-Svc: h2=\":443\"; persist=2     # persist's only value is \"1\"\nAlt-Svc: h2=\":443\"; ma=0          # fresh for zero seconds\nAlt-Svc: h2=\":443\"; ma=+5         # 1*DIGIT writes no sign\nAlt-Svc: h2=\":443\"; ma=\"\"         # a quoted-string stating no lifetime\nAlt-Svc: h3=\":443\"; ma=0; ma=86400 # two lifetimes; a client keeps the last\nAlt-Svc: ,                        # empty list element",
             },
         ]
     }
@@ -1167,6 +1201,35 @@ mod tests {
     #[case("h3=\":443\"; ma=86400, h2=\":443\"; ma=86400")]
     fn conforming_values_draw_nothing(#[case] header: &str) {
         assert!(run(&[("alt-svc", header)]).is_none(), "for {header:?}");
+    }
+
+    /// A recipient keeps the last `ma` and the last `persist` (Chromium and
+    /// Firefox overwrite), so the earlier ones state nothing a client acts on
+    /// and are not judged for it; the repetition is reported once per name.
+    /// `MA` is an unknown parameter, ignored however often it is written.
+    #[rstest]
+    #[case("h3=\":443\"; ma=0; ma=86400", &["alt_svc_parameter_duplicated"])]
+    #[case(
+        "h3=\":443\"; ma=86400; ma=0",
+        &["alt_svc_parameter_duplicated", "alt_svc_ma_invalid"]
+    )]
+    #[case("h3=\":443\"; ma=+5; ma=60", &["alt_svc_parameter_duplicated"])]
+    #[case("h3=\":443\"; persist=2; persist=1", &["alt_svc_parameter_duplicated"])]
+    #[case(
+        "h3=\":443\"; ma=1; ma=2; persist=1; persist=1",
+        &["alt_svc_parameter_duplicated", "alt_svc_parameter_duplicated"]
+    )]
+    #[case("h3=\":443\"; MA=0; ma=60", &[])]
+    #[case("h3=\":443\"; ma=60", &[])]
+    fn a_repeated_parameter_keeps_the_last(#[case] header: &str, #[case] expected: &[&str]) {
+        let mut found: Vec<String> = run_all(&[("alt-svc", header)])
+            .into_iter()
+            .map(|v| v.violation)
+            .collect();
+        found.sort();
+        let mut expected: Vec<&str> = expected.to_vec();
+        expected.sort();
+        assert_eq!(found, expected, "{header}");
     }
 
     #[test]

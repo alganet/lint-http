@@ -1137,6 +1137,10 @@ severity = "error"
 # Alt-Svc states a freshness lifetime that cannot be what was meant
 severity = "warn"
 
+[violations.alt_svc_parameter_duplicated]
+# Alt-Svc alternative writes ma or persist more than once
+severity = "warn"
+
 [violations.alt_svc_parameter_empty]
 # Alt-Svc writes a semicolon with no parameter behind it
 # GRAMMAR obliges the sender, so this defaults to error.
