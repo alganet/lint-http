@@ -8,7 +8,7 @@ SPDX-License-Identifier: ISC
 
 ## Description
 
-This rule checks the `Cross-Origin-Opener-Policy` response header value and ensures it is one of the allowed tokens: **`same-origin`**, **`same-origin-allow-popups`**, **`noopener-allow-popups`**, or **`unsafe-none`**. The value is a structured-field token, compared as written — a browser reading `Same-Origin` ignores the header — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `same-origin-plus-COEP` is an opener policy value, but the HTML Standard states it cannot be set directly through this header — it results from combining `same-origin` with a compatible `Cross-Origin-Embedder-Policy` — so a response carrying it is flagged. This header is response-only; the rule applies to server responses.
+This rule checks the `Cross-Origin-Opener-Policy` response header value and ensures it is one of the allowed tokens: **`same-origin`**, **`same-origin-allow-popups`**, **`noopener-allow-popups`**, or **`unsafe-none`**. The value is a structured-field token, compared as written — a browser reading `Same-Origin` ignores the header — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `same-origin-plus-COEP` is an opener policy value, but the HTML Standard states it cannot be set directly through this header — it results from combining `same-origin` with a compatible `Cross-Origin-Embedder-Policy` — so a response carrying it is flagged. This header is response-only; the rule applies to server responses. The policy is a Document's, so on a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a manifest or a `fetch()` call (`empty`) — no browser reads the header at all; a value it could not read is still reported there, and the message says the header has no reader instead of naming what the document gets.
 
 ## Violations
 
@@ -57,6 +57,18 @@ Cross-Origin-Opener-Policy: SAME-ORIGIN-ALLOW-POPUPS
 ```http
 HTTP/1.1 200 OK
 Cross-Origin-Opener-Policy: other
+```
+
+### ❌ Bad (on a fetch() call's answer, which becomes no Document, so no browser reads it there)
+
+```http
+GET /api/user HTTP/1.1
+Host: example.com
+Sec-Fetch-Dest: empty
+
+HTTP/1.1 200 OK
+Content-Type: application/json
+Cross-Origin-Opener-Policy: restrict-properties
 ```
 
 ### ❌ Bad (comma-separated list)

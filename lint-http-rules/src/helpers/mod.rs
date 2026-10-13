@@ -96,6 +96,7 @@ pub mod content_length;
 pub mod content_range;
 pub mod cookie;
 pub mod domain;
+pub mod fetch_destination;
 pub mod field_placement;
 pub mod forwarded_node;
 pub mod framing;

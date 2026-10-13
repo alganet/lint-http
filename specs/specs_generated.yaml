@@ -103,6 +103,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 1178
+  - label: lint-http-rules/src/helpers/fetch_destination.rs
+    section: § 2.2.5
+    snippet: A subresource request is a request whose destination is "audio", "audioworklet", "font", "image", "json", "manifest", "paintworklet", "script", "style", "text", "track", "video", "xslt", or the empty string.
+    cited_by:
+    - file: lint-http-rules/src/helpers/fetch_destination.rs
+      line: 22
   - label: lint-http-rules/src/helpers/origin.rs
     section: § 3.2
     snippet: The origin serialization defined here is more constrained than [RFC3986]’s grammar in two substantial ways.
@@ -378,7 +384,7 @@ sources:
     snippet: An embedder policy value is one of three strings that controls the fetching of cross-origin resources without explicit permission from resource owners.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 199
+      line: 221
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 140
   - label: cross_origin_embedder_policy_valid (2)
@@ -386,49 +392,61 @@ sources:
     snippet: If environment is a non-secure context, then return policy.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 216
+      line: 240
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 171
   - label: cross_origin_embedder_policy_valid (3)
     section: § 7.1.4.1
+    snippet: The `Cross-Origin-Embedder-Policy` and `Cross-Origin-Embedder-Policy-Report-Only` HTTP response headers allow a server to declare an embedder policy for an environment settings object.
+    cited_by:
+    - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
+      line: 187
+  - label: cross_origin_embedder_policy_valid (4)
+    section: § 7.1.4.1
     snippet: The processing model fails open (by defaulting to "unsafe-none") in the presence of a header that cannot be parsed as a token.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 175
+      line: 180
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 139
-  - label: cross_origin_embedder_policy_valid (4)
+  - label: cross_origin_embedder_policy_valid (5)
     section: § 7.1.4.1
     snippet: The token may also have attached parameters; of these, the "report-to" parameter can have a string value that is the name of an appropriate endpoint.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 174
+      line: 179
   - label: cross_origin_opener_policy_valid
+    section: § 7.1.3.1
+    snippet: A Document's cross-origin opener policy is derived from the `Cross-Origin-Opener-Policy` and `Cross-Origin-Opener-Policy-Report-Only` HTTP response headers.
+    cited_by:
+    - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
+      line: 184
+  - label: cross_origin_opener_policy_valid (2)
     section: § 7.1.3.1
     snippet: Let parsedItem be the result of getting a structured field value given `Cross-Origin-Opener-Policy` and "item" from response's header list.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
-      line: 196
+      line: 217
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 106
-  - label: cross_origin_opener_policy_valid (2)
+  - label: cross_origin_opener_policy_valid (3)
     section: § 7.1.3.1
     snippet: Likewise, user agents will ignore this header if the value cannot be parsed as a token.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
-      line: 173
-  - label: cross_origin_opener_policy_valid (3)
+      line: 178
+  - label: cross_origin_opener_policy_valid (4)
     section: § 7.1.3.1
     snippet: Per the processing model described below, user agents will ignore this header if it contains an invalid value.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
-      line: 197
-  - label: cross_origin_opener_policy_valid (4)
+      line: 218
+  - label: cross_origin_opener_policy_valid (5)
     section: § 7.1.3.1
     snippet: The token may also have attached parameters; of these, the "report-to" parameter can have a string value that is the name of an appropriate endpoint.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
-      line: 172
+      line: 177
   - label: Origin-Agent-Cluster is a boolean
     section: § 7.1.2
     snippet: This header is a structured header whose value must be a boolean.
@@ -1280,6 +1298,20 @@ sources:
   url: https://www.w3.org/TR/fetch-metadata/
   type: text/html
   fragments:
+  - label: lint-http-rules/src/helpers/fetch_destination.rs
+    section: § 2.1
+    snippet: HTTP request header exposes a request’s destination to a server
+    cited_by:
+    - file: lint-http-rules/src/helpers/fetch_destination.rs
+      line: 20
+    - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
+      line: 120
+  - label: lint-http-rules/src/helpers/fetch_destination.rs (2)
+    section: § 2.1
+    snippet: If r’s destination is the empty string, set header’s value to the string "empty".
+    cited_by:
+    - file: lint-http-rules/src/helpers/fetch_destination.rs
+      line: 21
   - label: lint-http-rules/src/helpers/response_tainting.rs
     section: § 2.2
     snippet: HTTP request header exposes a request’s mode to a server
@@ -1300,17 +1332,11 @@ sources:
       line: 162
   - label: sec_fetch_dest_value_valid
     section: § 2.1
-    snippet: HTTP request header exposes a request’s destination to a server
-    cited_by:
-    - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 120
-  - label: sec_fetch_dest_value_valid (2)
-    section: § 2.1
     snippet: If r’s destination is the empty string, set header’s value to the string "empty"
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
       line: 207
-  - label: sec_fetch_dest_value_valid (3)
+  - label: sec_fetch_dest_value_valid (2)
     section: § 2.1
     snippet: In order to support forward-compatibility with as-yet-unknown request types, servers SHOULD ignore this header if it contains an invalid value.
     cited_by:
@@ -1320,7 +1346,7 @@ sources:
       line: 191
     - file: lint-http-rules/src/rules/sec_fetch_site_value_valid.rs
       line: 192
-  - label: sec_fetch_dest_value_valid (4)
+  - label: sec_fetch_dest_value_valid (3)
     section: § 2.1
     snippet: It is a Structured Field whose value MUST be a token.
     cited_by:
@@ -1332,13 +1358,13 @@ sources:
       line: 143
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
       line: 167
-  - label: sec_fetch_dest_value_valid (5)
+  - label: sec_fetch_dest_value_valid (4)
     section: § 2.1
     snippet: Otherwise, set header’s value to r’s destination.
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
       line: 214
-  - label: sec_fetch_dest_value_valid (6)
+  - label: sec_fetch_dest_value_valid (5)
     section: § 2.1
     snippet: Valid Sec-Fetch-Dest values include the set of valid request destinations defined by [Fetch].
     cited_by:

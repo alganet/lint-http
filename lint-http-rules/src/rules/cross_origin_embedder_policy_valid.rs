@@ -47,7 +47,7 @@ impl RuleMeta for CrossOriginEmbedderPolicyValid {
     }
 
     fn description(&self) -> &'static str {
-        "This rule checks the `Cross-Origin-Embedder-Policy` response header value and ensures it uses one of the secure tokens that enable cross-origin isolation: **`require-corp`** or **`credentialless`**. The value is a structured-field token, compared as written — a browser reading `Require-Corp` isolates nothing — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `unsafe-none` is a valid COEP token per the specification, but it does not enable cross-origin isolation; this rule rejects it intentionally to encourage more secure configurations. That preference is not asked of a response to a plain `http` target on a host other than this machine: a user agent obtains no embedder policy for a non-secure context, so `require-corp` there isolates nothing either. The rule applies to server responses."
+        "This rule checks the `Cross-Origin-Embedder-Policy` response header value and ensures it uses one of the secure tokens that enable cross-origin isolation: **`require-corp`** or **`credentialless`**. The value is a structured-field token, compared as written — a browser reading `Require-Corp` isolates nothing — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `unsafe-none` is a valid COEP token per the specification, but it does not enable cross-origin isolation; this rule rejects it intentionally to encourage more secure configurations. That preference is not asked of a response to a plain `http` target on a host other than this machine: a user agent obtains no embedder policy for a non-secure context, so `require-corp` there isolates nothing either. Nor is it asked of a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a stylesheet or a `fetch()` call (`empty`) — which becomes no Document and no worker, so no browser reads the header on it; a value no browser could read is still reported there, and the message says the header has no reader instead of naming what the document gets. The rule applies to server responses."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -89,6 +89,11 @@ impl RuleMeta for CrossOriginEmbedderPolicyValid {
                 compliance: Compliance::Compliant,
                 label: Some("(the same value over plain http: no value of the header isolates a non-secure context)"),
                 snippet: "> GET http://example.com/ HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Cross-Origin-Embedder-Policy: unsafe-none",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("(the same value on an image's answer: no Document or worker is made from it, so no browser reads the header)"),
+                snippet: "> GET https://example.com/logo.png HTTP/1.1\n> Host: example.com\n> Sec-Fetch-Dest: image\n\n< HTTP/1.1 200 OK\n< Content-Type: image/png\n< Cross-Origin-Embedder-Policy: unsafe-none",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -173,13 +178,30 @@ impl Rule for CrossOriginEmbedderPolicyValid {
             // parse fails open: the document gets `unsafe-none`.
             // cite(HTML § 7.1.4.1): "The token may also have attached parameters; of these, the "report-to" parameter can have a string value that is the name of an appropriate endpoint."
             // cite(HTML § 7.1.4.1): "The processing model fails open (by defaulting to "unsafe-none") in the presence of a header that cannot be parsed as a token."
+            //
+            // What a browser does with the value is said only of a response it
+            // reads the header on. The policy is an environment's, a Document's
+            // or a worker's, so a response to a subresource request, which
+            // becomes neither, has no reader for it at all, and the finding
+            // says so instead.
+            // cite(HTML § 7.1.4.1): "The `Cross-Origin-Embedder-Policy` and `Cross-Origin-Embedder-Policy-Report-Only` HTTP response headers allow a server to declare an embedder policy for an environment settings object."
+            let subresource = crate::helpers::fetch_destination::subresource(&tx.request.headers);
+            let consequence = |otherwise: &str| {
+                match &subresource {
+                Some(dest) => format!(
+                    "; it answers a subresource request (Sec-Fetch-Dest: {dest}), which becomes no Document or worker, so no browser reads the header here"
+                ),
+                None => otherwise.to_string(),
+            }
+            };
             if let Some(defect) = crate::helpers::structured_fields::parse_item(val) {
                 return Some(ctx.report_with(
                     &CROSS_ORIGIN_EMBEDDER_POLICY_INVALID,
                     format!(
-                        "Cross-Origin-Embedder-Policy '{}' does not parse as a structured-field item ({}), so a browser ignores it and the document gets 'unsafe-none' (use 'require-corp' or 'credentialless')",
+                        "Cross-Origin-Embedder-Policy '{}' does not parse as a structured-field item ({}){}",
                         crate::helpers::shown::shown_in_finding(val),
-                        defect.message
+                        defect.message,
+                        consequence(", so a browser ignores it and the document gets 'unsafe-none' (use 'require-corp' or 'credentialless')")
                     ),
                 ));
             }
@@ -212,9 +234,14 @@ impl Rule for CrossOriginEmbedderPolicyValid {
             // nothing: a user agent obtaining the policy for a non-secure
             // context returns `unsafe-none` before it reads the header, so the
             // repair this finding names changes nothing there. An origin-form
-            // target states no scheme and is still asked.
+            // target states no scheme and is still asked. Nor do they buy
+            // anything on a response to a subresource request, which no
+            // environment is made from.
             // cite(HTML § 7.1.4.1): "If environment is a non-secure context, then return policy."
             if token == "unsafe-none" {
+                if subresource.is_some() {
+                    return None;
+                }
                 let host = crate::helpers::request_target::target_uri_host(
                     &tx.request.uri,
                     &tx.request.headers,
@@ -232,8 +259,9 @@ impl Rule for CrossOriginEmbedderPolicyValid {
             }
 
             Some(ctx.report_with(&CROSS_ORIGIN_EMBEDDER_POLICY_INVALID, format!(
-                    "Cross-Origin-Embedder-Policy token '{}' is none of the three embedder policy strings (compared as written), so it enables no cross-origin isolation (use 'require-corp' or 'credentialless')",
-                    crate::helpers::shown::shown_in_finding(token)
+                    "Cross-Origin-Embedder-Policy token '{}' is none of the three embedder policy strings (compared as written){}",
+                    crate::helpers::shown::shown_in_finding(token),
+                    consequence(", so it enables no cross-origin isolation (use 'require-corp' or 'credentialless')")
                 )))
         };
         Vec::from_iter(finding())
@@ -248,6 +276,78 @@ static REGISTRATION: &dyn crate::rules::Rule = &CrossOriginEmbedderPolicyValid;
 mod tests {
     use super::*;
     use rstest::rstest;
+
+    /// A response to a subresource request becomes no Document and no worker,
+    /// so the finding on a value no browser could read says the header has no
+    /// reader there, and the preference for an isolating value is not asked
+    /// at all: as over a non-secure target, the repair it names changes
+    /// nothing. A navigation, a worker script and a request that does not say
+    /// what it is keep the sentences about the document.
+    #[rstest]
+    #[case::fetch_call(
+        Some("empty"),
+        "require_corp",
+        Some("(Sec-Fetch-Dest: empty), which becomes no Document or worker")
+    )]
+    #[case::unparsable_script(
+        Some("script"),
+        "require-corp;",
+        Some("(Sec-Fetch-Dest: script), which becomes no Document or worker")
+    )]
+    #[case::unsafe_none_on_an_image(Some("image"), "unsafe-none", None)]
+    #[case::navigation(
+        Some("document"),
+        "require_corp",
+        Some("enables no cross-origin isolation")
+    )]
+    #[case::worker(
+        Some("worker"),
+        "require_corp",
+        Some("enables no cross-origin isolation")
+    )]
+    #[case::unstated(None, "require-corp;", Some("the document gets 'unsafe-none'"))]
+    #[case::unsafe_none_on_a_navigation(
+        Some("document"),
+        "unsafe-none",
+        Some("valid and does not enable cross-origin isolation")
+    )]
+    fn the_sentence_names_an_environment_only_where_one_is_made(
+        #[case] dest: Option<&str>,
+        #[case] value: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let rule = CrossOriginEmbedderPolicyValid;
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("cross-origin-embedder-policy", value)],
+        );
+        // A trustworthy target, so the non-secure decline is not the one asked.
+        tx.request.uri = "https://example.com/".into();
+        if let Some(dest) = dest {
+            tx.request
+                .headers
+                .insert("sec-fetch-dest", dest.parse().unwrap());
+        }
+        let v = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        );
+        match expected {
+            None => assert!(v.is_none(), "{dest:?} {value:?}: {v:?}"),
+            Some(expected) => {
+                let v = v.expect("a finding");
+                assert!(v.message.contains(expected), "{dest:?}: {}", v.message);
+                assert_eq!(
+                    v.message.contains("no browser reads the header here"),
+                    expected.contains("becomes no Document"),
+                    "{dest:?}: {}",
+                    v.message
+                );
+            }
+        }
+    }
 
     use crate::test_helpers::make_test_transaction;
 
