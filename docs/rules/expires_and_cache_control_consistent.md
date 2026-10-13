@@ -25,6 +25,10 @@ at or before `Date` as `no-cache`. Beside `Vary`, which those caches cannot read
 it is what keeps them from serving one variant to every request. That an `Expires` names
 no instant is reported separately.
 
+A response no cache keeps is not asked. A method that defines no caching semantics, such as a
+CORS preflight's `OPTIONS`, and a `POST` answered without a `Content-Location` naming its target
+leave nothing for either kind of cache to reuse, so the two fields have nothing to disagree about.
+
 A `no-store` written beside `must-understand` is not read as one: RFC 9111 §5.2.2.3 has a
 cache that implements `must-understand` ignore it when it understands the status code, and
 keep the response for the lifetime `Expires` states.

@@ -276,6 +276,23 @@ pub fn response_is_storable(
     matches!(method, "GET" | "HEAD") && storage_allowed(request, status, response)
 }
 
+/// Whether the method alone, with the one field § 9.3.3 adds for `POST`, keeps
+/// the response out of every cache — the other direction from
+/// [`response_is_storable`], for a caller that goes silent or changes its
+/// sentence only where no cache can be holding the response.
+///
+/// A method that defines no caching semantics is never cached, and a `POST`
+/// response is cached only beside a `Content-Location` naming the target, so
+/// one carrying none is kept by no cache. A `POST` response that carries one is
+/// answered `false` without comparing the URI with the target, which errs
+/// toward a cache that may hold it.
+// cite(RFC 9110 § 9.2.3): "For a cache to store and use a response, the associated method needs to explicitly allow caching and to detail under what conditions a response can be used to satisfy subsequent requests; a method definition that does not do so cannot be cached."
+// cite(RFC 9110 § 9.3.3): "Responses to POST requests are only cacheable when they include explicit freshness information (see Section 4.2.1 of [CACHING]) and a Content-Location header field that has the same value as the POST's target URI (Section 8.7)."
+pub fn method_keeps_it_from_every_cache(method: &str, response: &hyper::HeaderMap) -> bool {
+    !defines_caching_semantics(method)
+        || (method == "POST" && !response.contains_key("content-location"))
+}
+
 /// Whether either message of an exchange carried `no-store` — § 3's one term
 /// that is also a claim in its own right.
 ///

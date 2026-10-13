@@ -225,19 +225,24 @@ impl Rule for ExpiresDateSyntax {
                             None
                         };
                     let message =
-                        if !crate::helpers::stored_response::defines_caching_semantics(method) {
-                            format!(
-                                "Expires '{value}' derives from no HTTP-date; no cache stores a \
-                             response to {method}, so no cache reads the field (RFC 9110 §9.2.3)"
-                            )
-                        } else if method == "POST" && !resp.headers.contains_key("content-location")
-                        {
-                            format!(
-                                "Expires '{value}' derives from no HTTP-date; a cache stores a \
-                             response to POST only beside a Content-Location naming its target, \
-                             and this one carries none, so no cache reads the field \
-                             (RFC 9110 §9.3.3)"
-                            )
+                        if crate::helpers::stored_response::method_keeps_it_from_every_cache(
+                            method,
+                            &resp.headers,
+                        ) {
+                            if method == "POST" {
+                                format!(
+                                    "Expires '{value}' derives from no HTTP-date; a cache stores a \
+                                     response to POST only beside a Content-Location naming its \
+                                     target, and this one carries none, so no cache reads the \
+                                     field (RFC 9110 §9.3.3)"
+                                )
+                            } else {
+                                format!(
+                                    "Expires '{value}' derives from no HTTP-date; no cache stores \
+                                     a response to {method}, so no cache reads the field \
+                                     (RFC 9110 §9.2.3)"
+                                )
+                            }
                         } else if crate::helpers::cache_control::has(&resp.headers, "max-age") {
                             format!(
                             "Expires '{value}' derives from no HTTP-date; the response carries \
