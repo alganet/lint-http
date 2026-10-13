@@ -1714,6 +1714,12 @@ severity = "error"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.content_security_policy_source_malformed]
+# A source expression derives from no alternative of source-expression
+# GRAMMAR obliges the sender, so this defaults to error.
+# Departs from that: `keyword-source` is a list other documents extend: CSP3's own editor's draft has added four keywords since its candidate recommendation, and the Speculation Rules draft adds `'inline-speculation-rules'`, so a quoted word this list lacks may be a keyword a newer document defines. And a source no alternative derives allows nothing, which narrows a policy and never opens it: `warn`, where the grammar convention says `error`.
+severity = "warn"
+
 [violations.content_security_policy_source_trailing_character_forbidden]
 # A single-quoted source is followed by something after its closing quote
 # GRAMMAR obliges the sender, so this defaults to error.
