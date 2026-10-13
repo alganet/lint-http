@@ -89,7 +89,7 @@ impl RuleMeta for ExpiresAndCacheControlConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "If a response includes both an `Expires` header and a `Cache-Control` freshness directive\n(such as `max-age`/`s-maxage`), `Cache-Control` takes precedence for every cache that\nimplements it, and `Expires` is read only by caches that do not (RFC 9111 §5.3). This rule\nflags an `Expires` that tells those caches the response is fresh for longer than the\ndirectives tell every other one: a future `Expires` beside `no-cache`, `no-store` or a\n`max-age` already spent, or an `Expires` later than `Date` plus `max-age`. Those caches\nthen keep reusing a response the sender has told everyone else to stop reusing.\n\nThe other direction is not flagged. An `Expires` already past, naming no instant (the\ncommon `Expires: 0` or `-1`), or earlier than `Date` plus `max-age` gives the older\ncaches a shorter lifetime than the newer ones, and that is what the precedence was\nwritten for: RFC 2616 §14.9.3 introduced it so that an origin server could give an\nHTTP/1.1 cache a longer lifetime than an HTTP/1.0 cache, many of which read an `Expires`\nat or before `Date` as `no-cache`. Beside `Vary`, which those caches cannot read either,\nit is what keeps them from serving one variant to every request. That an `Expires` names\nno instant is reported separately.\n\nA `no-store` written beside `must-understand` is not read as one: RFC 9111 §5.2.2.3 has a\ncache that implements `must-understand` ignore it when it understands the status code, and\nkeep the response for the lifetime `Expires` states.\n\nThe comparison is made against the instant the sender wrote, not the one a recipient\ncan read: a value refused only for its spelling — a zone token of `UTC`, a weekday that\nis not the day its own date falls on — still names its instant, and naming the same\ninstant `Date` plus `max-age` names is agreement however it is spelled.\n\nThe lifetime a directive advertises is compared after the age the response arrived\nwith is taken off it. A response served out of a cache has spent part of its\n`max-age` already, and an origin behind such a cache commonly writes `Expires` as\nthe instant the lifetime actually runs out — `Date` plus `max-age` minus `Age` —\nwhich is agreement, not contradiction. A `max-age` the `Age` has consumed entirely\nis a response stale on arrival, exactly as `max-age=0` is.\n\nBeside `private`, the line falls at `Date`. The caches `Expires` is written for cannot\nread `private` either, so to them the response is shareable: an already-expired date is\nwhat keeps a shared one among them from storing a response meant for one user, and any\nfuture `Expires` that is not the directive's own instant is flagged, with a message\nasking for one at or before `Date` rather than for agreement."
+        "If a response includes both an `Expires` header and a `Cache-Control` freshness directive\n(such as `max-age`/`s-maxage`), `Cache-Control` takes precedence for every cache that\nimplements it, and `Expires` is read only by caches that do not (RFC 9111 §5.3). This rule\nflags an `Expires` that tells those caches the response is fresh for longer than the\ndirectives tell every other one: a future `Expires` beside `no-cache`, `no-store` or a\n`max-age` already spent, or an `Expires` later than `Date` plus `max-age`. Those caches\nthen keep reusing a response the sender has told everyone else to stop reusing.\n\nThe other direction is not flagged. An `Expires` already past, naming no instant (the\ncommon `Expires: 0` or `-1`), or earlier than `Date` plus `max-age` gives the older\ncaches a shorter lifetime than the newer ones, and that is what the precedence was\nwritten for: RFC 2616 §14.9.3 introduced it so that an origin server could give an\nHTTP/1.1 cache a longer lifetime than an HTTP/1.0 cache, many of which read an `Expires`\nat or before `Date` as `no-cache`. Beside `Vary`, which those caches cannot read either,\nit is what keeps them from serving one variant to every request. That an `Expires` names\nno instant is reported separately.\n\nA response no cache keeps is not asked. A method that defines no caching semantics, such as a\nCORS preflight's `OPTIONS`, and a `POST` answered without a `Content-Location` naming its target\nleave nothing for either kind of cache to reuse, so the two fields have nothing to disagree about.\n\nA `no-store` written beside `must-understand` is not read as one: RFC 9111 §5.2.2.3 has a\ncache that implements `must-understand` ignore it when it understands the status code, and\nkeep the response for the lifetime `Expires` states.\n\nThe comparison is made against the instant the sender wrote, not the one a recipient\ncan read: a value refused only for its spelling — a zone token of `UTC`, a weekday that\nis not the day its own date falls on — still names its instant, and naming the same\ninstant `Date` plus `max-age` names is agreement however it is spelled.\n\nThe lifetime a directive advertises is compared after the age the response arrived\nwith is taken off it. A response served out of a cache has spent part of its\n`max-age` already, and an origin behind such a cache commonly writes `Expires` as\nthe instant the lifetime actually runs out — `Date` plus `max-age` minus `Age` —\nwhich is agreement, not contradiction. A `max-age` the `Age` has consumed entirely\nis a response stale on arrival, exactly as `max-age=0` is.\n\nBeside `private`, the line falls at `Date`. The caches `Expires` is written for cannot\nread `private` either, so to them the response is shareable: an already-expired date is\nwhat keeps a shared one among them from storing a response meant for one user, and any\nfuture `Expires` that is not the directive's own instant is flagged, with a message\nasking for one at or before `Date` rather than for agreement."
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -172,6 +172,18 @@ impl Rule for ExpiresAndCacheControlConsistent {
         // one finding (or none) becomes the vector.
         let finding = || -> Option<Violation> {
             let resp = tx.response.as_ref()?;
+
+            // What the two fields disagree about is how long caches go on
+            // reusing the response, so a response no cache keeps has nothing to
+            // disagree about: the caches that read only `Expires` reuse it no
+            // more than the ones that read the directive. The method decides
+            // that for every cache, a CORS preflight's `OPTIONS` among them.
+            if crate::helpers::stored_response::method_keeps_it_from_every_cache(
+                tx.request.method.as_str(),
+                &resp.headers,
+            ) {
+                return None;
+            }
 
             // Expires is an HTTP-date; the recipient parser owns the grammar.
             // cite(RFC 9111 § 5.3): "The Expires field value is an HTTP-date timestamp, as defined in Section 5.6.7 of [HTTP]."
@@ -904,6 +916,47 @@ mod tests {
         );
         assert!(v.is_some());
         Ok(())
+    }
+
+    /// The disagreement is over how long caches reuse the response, so where
+    /// the method keeps it from every cache there is none: an `OPTIONS` or a
+    /// `DELETE`, and a `POST` answered without a `Content-Location`. A `POST`
+    /// answered with one may be kept, and a `GET` is.
+    #[rstest]
+    #[case("OPTIONS", None, false)]
+    #[case("DELETE", None, false)]
+    #[case("POST", None, false)]
+    #[case("POST", Some("/created"), true)]
+    #[case("GET", None, true)]
+    #[case("HEAD", None, true)]
+    fn a_response_no_cache_keeps_has_no_lifetime_to_disagree_over(
+        #[case] method: &str,
+        #[case] content_location: Option<&str>,
+        #[case] reported: bool,
+    ) {
+        let mut fields = vec![
+            ("cache-control", "max-age=3600"),
+            ("date", "Wed, 21 Oct 2015 07:28:00 GMT"),
+            ("expires", "Wed, 22 Oct 2015 07:28:00 GMT"),
+        ];
+        if let Some(location) = content_location {
+            fields.push(("content-location", location));
+        }
+        let mut tx = make_test_transaction_with_response(200, &fields);
+        tx.request.method = method.to_string();
+        let v = crate::test_helpers::run_rule(
+            &ExpiresAndCacheControlConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "expires_and_cache_control_consistent",
+            ]),
+        );
+        assert_eq!(
+            v.is_some(),
+            reported,
+            "{method} {content_location:?}: {v:?}"
+        );
     }
 
     #[test]
