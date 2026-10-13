@@ -61,7 +61,7 @@ impl RuleMeta for ExpiresDateSyntax {
     }
 
     fn description(&self) -> &'static str {
-        "Verifies that the `Expires` response header field (when present) derives from `HTTP-date`, and that a sender generated it in the IMF-fixdate format the specification confines senders to. A value no format parses is not silently ignored by a cache: RFC 9111 §5.3 requires a cache to read it as a time already past, so the response the field was meant to keep fresh is stale on arrival. Which caches read it depends on the rest of the response, and the message says which: beside `max-age` only a cache that does not implement `Cache-Control` reads `Expires` at all, and beside `s-maxage` a shared cache that does implement it ignores the field too."
+        "Verifies that the `Expires` response header field (when present) derives from `HTTP-date`, and that a sender generated it in the IMF-fixdate format the specification confines senders to. A value no format parses is not silently ignored by a cache: RFC 9111 §5.3 requires a cache to read it as a time already past, so the response the field was meant to keep fresh is stale on arrival. Which caches read it depends on the rest of the response, and the message says which: beside `max-age` only a cache that does not implement `Cache-Control` reads `Expires` at all, beside `no-store` a cache that does implement it never stores the response, and beside `s-maxage` a shared cache that does implement it ignores the field too. A response no cache stores whatever its fields say — one to a method that defines no caching semantics, such as a CORS preflight's `OPTIONS`, or to a `POST` with no `Content-Location` — is read by no cache, and the message says that instead; the value still breaks the format a sender is held to."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -98,6 +98,16 @@ impl RuleMeta for ExpiresDateSyntax {
                 compliance: Compliance::NonCompliant,
                 label: Some("— beside max-age only a cache that does not implement Cache-Control reads this, and it reads it as already expired"),
                 snippet: "HTTP/1.1 200 OK\nDate: Wed, 21 Oct 2015 07:28:00 GMT\nCache-Control: max-age=600\nExpires: Wed, 21 Oct 2015 07:38:00 UTC\n\nHello",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— beside no-store a cache that implements Cache-Control never stores the response, and one that does not reads it as already expired"),
+                snippet: "HTTP/1.1 200 OK\nDate: Wed, 21 Oct 2015 07:28:00 GMT\nCache-Control: no-store\nExpires: 0\n\nHello",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— no cache stores a response to OPTIONS, so no cache reads this, and it is still no HTTP-date"),
+                snippet: "OPTIONS /api HTTP/1.1\nHost: example.com\nOrigin: https://www.example.org\nAccess-Control-Request-Method: GET\n\nHTTP/1.1 204 No Content\nAccess-Control-Allow-Origin: https://www.example.org\nExpires: 0",
             },
         ]
     }
@@ -177,29 +187,84 @@ impl Rule for ExpiresDateSyntax {
                 //
                 // cite(RFC 9111 § 5.3): "If a response includes a Cache-Control header field with the max-age directive (Section 5.2.2.1), a recipient MUST ignore the Expires header field."
                 // cite(RFC 9111 § 5.3): "Likewise, if a response includes the s-maxage directive (Section 5.2.2.10), a shared cache recipient MUST ignore the Expires header field."
+                //
+                // Ahead of both, whether any cache keeps the response at all,
+                // since a cache that never stores it never reads its lifetime.
+                // The method decides it for every cache: § 9.2.3 lets only a
+                // method that defines caching semantics be cached, and a POST
+                // response is kept only beside a `Content-Location`, so a POST
+                // carrying none is one no cache holds. A `Content-Location`
+                // naming some other URI is not compared, and that response is
+                // read as one a cache may keep.
+                //
+                // `no-store` decides it for the caches that implement
+                // `Cache-Control`, which is the same split `max-age` makes, so
+                // it is asked after `max-age`: beside both, either sentence is
+                // true. A `must-understand` beside it lets a cache that knows
+                // the status store the response anyway (§ 5.2.2.3), so that
+                // `no-store` is read here as though it were absent.
+                //
+                // cite(RFC 9110 § 9.2.3): "For a cache to store and use a response, the associated method needs to explicitly allow caching and to detail under what conditions a response can be used to satisfy subsequent requests; a method definition that does not do so cannot be cached."
+                // cite(RFC 9110 § 9.3.3): "Responses to POST requests are only cacheable when they include explicit freshness information (see Section 4.2.1 of [CACHING]) and a Content-Location header field that has the same value as the POST's target URI (Section 8.7)."
+                // cite(RFC 9111 § 3): "the no-store cache directive is not present in the response"
+                // cite(RFC 9111 § 5.2.1.5): "The no-store request directive indicates that a cache MUST NOT store any part of either this request or any response to it."
                 HttpDateDefect::Unparsable
                 | HttpDateDefect::SurroundingWhitespace
                 | HttpDateDefect::Empty => {
-                    let message = if crate::helpers::cache_control::has(&resp.headers, "max-age") {
-                        format!(
+                    let method = tx.request.method.as_str();
+                    let no_store =
+                        if crate::helpers::cache_control::no_store_binds_every_cache(&resp.headers)
+                        {
+                            Some("response")
+                        } else if crate::helpers::cache_control::has_unqualified(
+                            &tx.request.headers,
+                            "no-store",
+                        ) {
+                            Some("request")
+                        } else {
+                            None
+                        };
+                    let message =
+                        if !crate::helpers::stored_response::defines_caching_semantics(method) {
+                            format!(
+                                "Expires '{value}' derives from no HTTP-date; no cache stores a \
+                             response to {method}, so no cache reads the field (RFC 9110 §9.2.3)"
+                            )
+                        } else if method == "POST" && !resp.headers.contains_key("content-location")
+                        {
+                            format!(
+                                "Expires '{value}' derives from no HTTP-date; a cache stores a \
+                             response to POST only beside a Content-Location naming its target, \
+                             and this one carries none, so no cache reads the field \
+                             (RFC 9110 §9.3.3)"
+                            )
+                        } else if crate::helpers::cache_control::has(&resp.headers, "max-age") {
+                            format!(
                             "Expires '{value}' derives from no HTTP-date; the response carries \
                              max-age, so a cache that implements Cache-Control ignores the field \
                              and one that does not reads the response as already expired \
                              (RFC 9111 §5.3)"
                         )
-                    } else if crate::helpers::cache_control::has(&resp.headers, "s-maxage") {
-                        format!(
+                        } else if let Some(side) = no_store {
+                            format!(
+                                "Expires '{value}' derives from no HTTP-date; the {side} carries \
+                             no-store, so a cache that implements Cache-Control does not store \
+                             the response, and one that does not reads it as already expired \
+                             (RFC 9111 §5.3)"
+                            )
+                        } else if crate::helpers::cache_control::has(&resp.headers, "s-maxage") {
+                            format!(
                             "Expires '{value}' derives from no HTTP-date; the response carries \
                              s-maxage, so a shared cache that implements Cache-Control ignores \
                              the field, and a private cache or one that does not implement \
                              Cache-Control reads the response as already expired (RFC 9111 §5.3)"
                         )
-                    } else {
-                        format!(
+                        } else {
+                            format!(
                             "Expires '{value}' derives from no HTTP-date, so every cache reads \
                              the response as already expired (RFC 9111 §5.3)"
                         )
-                    };
+                        };
                     (&EXPIRES_MALFORMED, message)
                 }
             };
@@ -315,6 +380,13 @@ mod tests {
     #[case("public, s-maxage=600", "carries s-maxage")]
     #[case("no-cache", "every cache reads")]
     #[case("public", "every cache reads")]
+    // A cache implementing `Cache-Control` stores nothing beside `no-store`,
+    // the anti-caching idiom's usual company; beside `max-age` too, the
+    // `max-age` sentence is as true and is the one written.
+    #[case("no-store", "response carries no-store")]
+    #[case("no-cache, no-store, must-revalidate", "response carries no-store")]
+    #[case("max-age=0, no-store", "carries max-age")]
+    #[case("s-maxage=60, no-store", "response carries no-store")]
     fn the_message_names_the_caches_that_read_the_field(
         #[case] cache_control: &str,
         #[case] expected: &str,
@@ -335,6 +407,56 @@ mod tests {
                 finding.message
             );
         }
+    }
+
+    /// Whether a cache keeps the response at all comes before which caches
+    /// read the field. A response to a method that defines no caching
+    /// semantics, the CORS preflight's `OPTIONS` among them, is kept by none,
+    /// and so is a `POST` response with no `Content-Location`, whatever its
+    /// `Cache-Control` says; a `POST` answered with one is read as a response
+    /// a cache may keep. A request's `no-store` binds every cache that
+    /// implements the directive, as the response's does.
+    #[rstest]
+    #[case("OPTIONS", &[], &[("cache-control", "max-age=600")], "no cache stores a response to OPTIONS")]
+    #[case("TRACE", &[], &[("cache-control", "no-store")], "no cache stores a response to TRACE")]
+    #[case("DELETE", &[], &[], "no cache stores a response to DELETE")]
+    #[case("POST", &[], &[("cache-control", "max-age=600")], "only beside a Content-Location")]
+    #[case("POST", &[], &[("cache-control", "no-store")], "only beside a Content-Location")]
+    #[case("POST", &[], &[("content-location", "/p")], "every cache reads")]
+    #[case("GET", &[("cache-control", "no-store")], &[], "request carries no-store")]
+    #[case("HEAD", &[], &[("cache-control", "no-store")], "response carries no-store")]
+    fn the_message_says_when_no_cache_keeps_the_response(
+        #[case] method: &str,
+        #[case] request: &[(&str, &str)],
+        #[case] response: &[(&str, &str)],
+        #[case] expected: &str,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.request.method = method.to_string();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(request);
+        let mut fields = response.to_vec();
+        fields.push(("expires", "0"));
+        tx.response.as_mut().expect("a response").headers =
+            crate::test_helpers::make_headers_from_pairs(&fields);
+        let finding = crate::test_helpers::run_rule(
+            &ExpiresDateSyntax,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["expires_date_syntax"]),
+        )
+        .expect("a finding");
+        assert_eq!(finding.violation, "expires_malformed");
+        assert!(
+            finding.message.contains(expected),
+            "{method} {response:?}: {}",
+            finding.message
+        );
+        assert_eq!(
+            finding.message.contains("no cache reads the field"),
+            expected.starts_with("no cache") || expected.starts_with("only beside"),
+            "{method} {response:?}: {}",
+            finding.message
+        );
     }
 
     /// An `Expires` a sender may generate is silent, and so is a response
