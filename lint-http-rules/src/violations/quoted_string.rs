@@ -95,6 +95,35 @@ defects! {
         strength: Strength::Grammar,
     }
 
+    /// A whole `quoted-string` with text written before its opening DQUOTE:
+    /// `x"t"` where a `Warning`'s warn-text must be one, `h":443"` where an
+    /// `Alt-Svc` alt-authority must.
+    ///
+    /// **Both delimiters are there**, so the defect is not
+    /// [`QUOTED_STRING_DELIMITER_MISSING`], which was reported here and told
+    /// the sender a DQUOTE was missing from a value carrying both. It is the
+    /// mirror of [`QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN`], and the
+    /// finding names the first character, as `etag_leading_character_forbidden`
+    /// does for an `opaque-tag`.
+    ///
+    /// **Reported only where the grammar admits the `quoted-string` alone.**
+    /// A field writing `( token / quoted-string )` reads a value that does not
+    /// open with a DQUOTE as the `token`, and the DQUOTE inside it is the
+    /// token's finding, which names it.
+    ///
+    /// `error` with the family: one sender writing one value the production
+    /// does not generate.
+    ///
+    // cite(RFC 9110 § 5.6.4, label: the opening DQUOTE starts the production): "quoted-string  = DQUOTE *( qdtext / quoted-pair ) DQUOTE"
+    QUOTED_STRING_LEADING_CHARACTER_FORBIDDEN = {
+        id: "quoted_string_leading_character_forbidden",
+        title: "Quoted-string has something before its opening DQUOTE",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9110_5_6_4],
+        strength: Strength::Grammar,
+    }
+
     /// A DQUOTE inside the interior that no backslash introduced. The interior
     /// runs between the production's two delimiters, so a third one closes the
     /// value early and everything after it derives from nothing — which is why

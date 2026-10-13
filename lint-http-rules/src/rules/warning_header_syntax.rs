@@ -6,7 +6,7 @@ use crate::helpers::authority::validate_host_and_optional_port;
 use crate::helpers::headers::{list_values_as_written, trim_ows};
 use crate::helpers::list::list_members_as_written;
 use crate::helpers::quoted_string::{
-    check_quoted_string, quoted_string_end, unescape_quoted_string,
+    check_quoted_string, quoted_string_end, quoted_string_opened_late, unescape_quoted_string,
 };
 use crate::helpers::shown::{describe_char, shown_in_finding};
 use crate::helpers::token::find_invalid_token_char;
@@ -22,7 +22,8 @@ use crate::violations::list::{
 use crate::violations::quoted_pair::QUOTED_PAIR_MALFORMED;
 use crate::violations::quoted_string::{
     quoted_string_defect, QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
-    QUOTED_STRING_DELIMITER_MISSING, QUOTED_STRING_QUOTE_ESCAPE_MISSING, RFC_9110_5_6_4,
+    QUOTED_STRING_DELIMITER_MISSING, QUOTED_STRING_LEADING_CHARACTER_FORBIDDEN,
+    QUOTED_STRING_QUOTE_ESCAPE_MISSING, RFC_9110_5_6_4,
 };
 use crate::violations::token::{
     token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN,
@@ -71,6 +72,7 @@ static DECLARED: &[&ViolationDef] = &[
     &LIST_MEMBER_EMPTY,
     &LIST_MEMBER_MISSING,
     &QUOTED_STRING_DELIMITER_MISSING,
+    &QUOTED_STRING_LEADING_CHARACTER_FORBIDDEN,
     &QUOTED_PAIR_MALFORMED,
     &QUOTED_STRING_QUOTE_ESCAPE_MISSING,
     &QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
@@ -609,9 +611,19 @@ fn validate_warning_value(member: &str) -> Result<(), Defect> {
 
     // cite(RFC 7234 § 5.5): "warn-text = quoted-string"
     // The production is its two DQUOTEs and what they enclose, so a value with
-    // neither is a `quoted-string` missing a delimiter rather than a badly
+    // no whole one is a `quoted-string` missing a delimiter rather than a badly
     // written `warn-text` -- the answer an unquoted `alt-authority` gets, one
-    // field over.
+    // field over. With a whole one written after something, the string opened
+    // late and the something is the defect.
+    if let Some(first) = quoted_string_opened_late(after) {
+        return Err(Defect::named(
+            &QUOTED_STRING_LEADING_CHARACTER_FORBIDDEN,
+            format!(
+                "has a warn-text beginning {}, before the DQUOTE that opens its quoted-string",
+                describe_char(first)
+            ),
+        ));
+    }
     if !after.starts_with('"') {
         return Err(Defect::named(
             &QUOTED_STRING_DELIMITER_MISSING,
@@ -665,7 +677,17 @@ fn validate_warning_value(member: &str) -> Result<(), Defect> {
     };
     // The same borrowing as the `warn-text`'s: the wrapper is a
     // `quoted-string`, and a value that does not open with a DQUOTE is missing
-    // the delimiter rather than holding a bad date.
+    // the delimiter rather than holding a bad date -- unless it carries a
+    // whole one after something, which opened late.
+    if let Some(first) = quoted_string_opened_late(date) {
+        return Err(Defect::named(
+            &QUOTED_STRING_LEADING_CHARACTER_FORBIDDEN,
+            format!(
+                "has a warn-date beginning {}, before the DQUOTE that opens the quoted-string around its HTTP-date",
+                describe_char(first)
+            ),
+        ));
+    }
     if !date.starts_with('"') {
         return Err(Defect::named(
             &QUOTED_STRING_DELIMITER_MISSING,
@@ -1199,6 +1221,14 @@ mod tests {
     // a value that does not open with a DQUOTE is missing the delimiter.
     #[case("214 host text", "quoted_string_delimiter_missing")]
     #[case("214 host \"x\" nodate", "quoted_string_delimiter_missing")]
+    // Both DQUOTEs, with something before the first: the string opened
+    // late, and is not missing either of them.
+    #[case("214 host x\"t\"", "quoted_string_leading_character_forbidden")]
+    #[case("214 host  \"t\"", "quoted_string_leading_character_forbidden")]
+    #[case(
+        "214 host \"x\" x\"Wed, 21 Oct 2015 07:28:00 GMT\"",
+        "quoted_string_leading_character_forbidden"
+    )]
     // Borrowed: an alternation owns no defect, and the `warn-agent` reading
     // commits to the host where a colon or a bracket says host, and to the
     // pseudonym everywhere else.
