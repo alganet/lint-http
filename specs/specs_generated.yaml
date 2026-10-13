@@ -8996,7 +8996,7 @@ sources:
     snippet: 'If-Match = "*" / #entity-tag'
     cited_by:
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
-      line: 207
+      line: 209
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 667
   - label: conditional_headers_consistent
@@ -9004,9 +9004,9 @@ sources:
     snippet: A recipient MUST ignore the If-Modified-Since header field if the received field value is not a valid HTTP-date, the field value has more than one member, or if the request method is neither GET nor HEAD.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 187
+      line: 189
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 223
+      line: 225
     - file: lint-http-rules/src/violations/conditional.rs
       line: 82
   - label: conditional_headers_consistent (2)
@@ -9014,7 +9014,7 @@ sources:
     snippet: the condition in If-None-Match is considered to be a more accurate replacement for the condition in If-Modified-Since, and the two are only combined for the sake of interoperating with older intermediaries that might not implement If-None-Match.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 222
+      line: 224
     - file: lint-http-rules/src/violations/conditional.rs
       line: 27
   - label: conditional_headers_consistent (3)
@@ -9022,19 +9022,19 @@ sources:
     snippet: A recipient MUST ignore the If-Unmodified-Since header field if the received field value is not a valid HTTP-date (including when the field value appears to be a list of dates).
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 188
+      line: 190
   - label: conditional_headers_consistent (4)
     section: § 13.1.4
     snippet: the condition in If-Match is considered to be a more accurate replacement for the condition in If-Unmodified-Since, and the two are only combined for the sake of interoperating with older intermediaries that might not implement If-Match.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 383
+      line: 385
   - label: conditional_headers_consistent (5)
     section: § 13.1.5
     snippet: A client MUST NOT generate an If-Range header field containing an entity tag that is marked as weak.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 263
+      line: 265
     - file: lint-http-rules/src/violations/if_range.rs
       line: 89
   - label: conditional_headers_consistent (6)
@@ -9042,7 +9042,7 @@ sources:
     snippet: A client MUST NOT generate an If-Range header field in a request that does not contain a Range header field.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 391
+      line: 393
     - file: lint-http-rules/src/rules/status_206_required_fields.rs
       line: 65
     - file: lint-http-rules/src/violations/if_range.rs
@@ -9052,7 +9052,7 @@ sources:
     snippet: A valid entity-tag can be distinguished from a valid HTTP-date by examining the first three characters for a DQUOTE.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 278
+      line: 280
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 632
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
@@ -9062,7 +9062,7 @@ sources:
     snippet: If-Range = entity-tag / HTTP-date
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 277
+      line: 279
     - file: lint-http-rules/src/rules/no_store_enforced.rs
       line: 288
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
@@ -9220,7 +9220,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 335
     - file: lint-http-rules/src/violations/etag.rs
-      line: 69
+      line: 72
   - label: conditional_request_handling (21)
     section: § 8.8.3.2
     snippet: two entity tags are equivalent if their opaque-tags match character-by-character, regardless of either or both being tagged as
@@ -9642,13 +9642,13 @@ sources:
     snippet: if the origin server sends the same validator for a representation with a gzip content coding applied as it does for a representation with no content coding, then that validator is weak.
     cited_by:
     - file: lint-http-rules/src/violations/etag.rs
-      line: 195
+      line: 224
   - label: etag (2)
     section: § 8.8.3.3
     snippet: Content codings are a property of the representation data, so a strong entity tag for a content-encoded representation has to be distinct from the entity tag of an unencoded representation to prevent potential conflicts during cache updates and range requests.
     cited_by:
     - file: lint-http-rules/src/violations/etag.rs
-      line: 196
+      line: 225
   - label: etag_or_last_modified_present
     section: § 3.2
     snippet: This "selected representation" provides the data and metadata for evaluating conditional requests (Section 13)
@@ -9682,7 +9682,7 @@ sources:
     snippet: The "ETag" field in a response provides the current entity tag for the selected representation, as determined at the conclusion of handling the request.
     cited_by:
     - file: lint-http-rules/src/rules/etag_syntax.rs
-      line: 124
+      line: 130
   - label: expect_header_valid
     section: § 10.1.1
     snippet: A "100-continue" expectation informs recipients that the client is about to send (presumably large) content in this request
@@ -10624,7 +10624,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 1108
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
-      line: 261
+      line: 263
     - file: lint-http-rules/src/rules/connection_header_tokens_valid.rs
       line: 93
     - file: lint-http-rules/src/rules/content_encoding_and_type_consistent.rs
@@ -10804,7 +10804,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 392
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
-      line: 174
+      line: 176
     - file: lint-http-rules/src/rules/expect_ct_field_obsolete.rs
       line: 110
     - file: lint-http-rules/src/rules/max_forwards_numeric.rs
@@ -11228,7 +11228,7 @@ sources:
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
       line: 152
     - file: lint-http-rules/src/rules/etag_syntax.rs
-      line: 132
+      line: 138
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 636
     - file: lint-http-rules/src/rules/trailer_fields_valid.rs
@@ -11276,7 +11276,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_used_valid.rs
       line: 149
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 184
+      line: 186
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
       line: 288
     - file: lint-http-rules/src/rules/content_type_valid.rs
@@ -11284,7 +11284,7 @@ sources:
     - file: lint-http-rules/src/rules/deprecation_header_syntax.rs
       line: 117
     - file: lint-http-rules/src/rules/etag_syntax.rs
-      line: 202
+      line: 208
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 325
     - file: lint-http-rules/src/rules/host_header.rs
@@ -11480,15 +11480,15 @@ sources:
     - file: lint-http-rules/src/helpers/list.rs
       line: 224
     - file: lint-http-rules/src/helpers/validator.rs
-      line: 240
-    - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
       line: 256
+    - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
+      line: 258
     - file: lint-http-rules/src/rules/no_store_enforced.rs
       line: 192
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
       line: 195
     - file: lint-http-rules/src/violations/etag.rs
-      line: 107
+      line: 110
   - label: opaque-tag
     section: § 8.8.3
     snippet: opaque-tag = DQUOTE *etagc DQUOTE
@@ -11496,7 +11496,7 @@ sources:
     - file: lint-http-rules/src/helpers/list.rs
       line: 223
     - file: lint-http-rules/src/violations/etag.rs
-      line: 86
+      line: 89
   - label: lint-http-rules/src/helpers/mailbox.rs
     section: § 10.1.2
     snippet: mailbox = <mailbox, see [RFC5322], Section 3.4>
@@ -11888,7 +11888,7 @@ sources:
     - file: lint-http-rules/src/rules/cached_validators_reused.rs
       line: 124
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 236
+      line: 238
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 110
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
@@ -12164,7 +12164,7 @@ sources:
     - file: lint-http-rules/src/helpers/validator.rs
       line: 36
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
-      line: 208
+      line: 210
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 324
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
@@ -12176,11 +12176,11 @@ sources:
     - file: lint-http-rules/src/helpers/validator.rs
       line: 170
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
-      line: 209
+      line: 211
     - file: lint-http-rules/src/rules/etag_syntax.rs
-      line: 164
+      line: 170
     - file: lint-http-rules/src/violations/etag.rs
-      line: 157
+      line: 186
   - label: entity-tag grammar
     section: § 8.8.3
     snippet: entity-tag = [ weak ] opaque-tag weak = %s"W/" opaque-tag = DQUOTE *etagc DQUOTE
@@ -12188,7 +12188,9 @@ sources:
     - file: lint-http-rules/src/helpers/validator.rs
       line: 172
     - file: lint-http-rules/src/violations/etag.rs
-      line: 133
+      line: 136
+    - file: lint-http-rules/src/violations/etag.rs
+      line: 162
   - label: lint-http-rules/src/helpers/validator.rs (3)
     section: § 8.8.3.2
     snippet: two entity tags are equivalent if both are not weak and their opaque-tags match character-by-character.
@@ -12196,7 +12198,7 @@ sources:
     - file: lint-http-rules/src/helpers/validator.rs
       line: 148
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 294
+      line: 296
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 345
     - file: lint-http-rules/src/rules/etag_and_content_encoding_consistent.rs

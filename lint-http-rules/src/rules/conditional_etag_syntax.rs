@@ -7,12 +7,13 @@ use crate::rules::{Rule, RuleMeta};
 use crate::violations::conditional::CONDITIONAL_EMPTY;
 use crate::violations::etag::{
     entity_tag_defect, ETAG_CHARACTER_FORBIDDEN, ETAG_DELIMITER_MISSING,
-    ETAG_TRAILING_CHARACTER_FORBIDDEN, ETAG_WEAK_INDICATOR_INVALID, RFC_9110_8_8_3,
+    ETAG_LEADING_CHARACTER_FORBIDDEN, ETAG_TRAILING_CHARACTER_FORBIDDEN,
+    ETAG_WEAK_INDICATOR_INVALID, RFC_9110_8_8_3,
 };
 use crate::violations::list::{LIST_MEMBER_EMPTY, RFC_9110_5_6_1_1};
 use crate::violations::ViolationDef;
 
-/// The production's four defects, borrowed whole.
+/// The production's five defects, borrowed whole.
 ///
 /// Each field is `"*" / #entity-tag`: the `*` is the other alternative and the
 /// members are § 8.8.3's production, restated nowhere. So a member that is not
@@ -25,6 +26,7 @@ static DECLARED: &[&ViolationDef] = &[
     &ETAG_DELIMITER_MISSING,
     &ETAG_CHARACTER_FORBIDDEN,
     &ETAG_TRAILING_CHARACTER_FORBIDDEN,
+    &ETAG_LEADING_CHARACTER_FORBIDDEN,
     &CONDITIONAL_EMPTY,
     &LIST_MEMBER_EMPTY,
 ];
@@ -343,6 +345,13 @@ mod tests {
         "\"abc\"",
         "abc",
         Some("etag_delimiter_missing")
+    )]
+    #[case::leading_octet("if-none-match", "x\"a\"", "x\"a\"", None)]
+    #[case::opened_late_beside_the_echo(
+        "if-none-match",
+        "\"a\"",
+        "\"a\", W/ \"b\"",
+        Some("etag_leading_character_forbidden")
     )]
     fn a_tag_the_server_handed_is_not_the_clients(
         #[case] field: &str,

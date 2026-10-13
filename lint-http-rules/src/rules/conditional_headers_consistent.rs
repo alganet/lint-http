@@ -7,7 +7,8 @@ use crate::rules::{Rule, RuleMeta};
 use crate::violations::conditional::{CONDITIONAL_DATE_IGNORED, RFC_9110_13_1_3, RFC_9110_13_1_4};
 use crate::violations::etag::{
     entity_tag_defect, ETAG_CHARACTER_FORBIDDEN, ETAG_DELIMITER_MISSING,
-    ETAG_TRAILING_CHARACTER_FORBIDDEN, ETAG_WEAK_INDICATOR_INVALID, RFC_9110_8_8_3,
+    ETAG_LEADING_CHARACTER_FORBIDDEN, ETAG_TRAILING_CHARACTER_FORBIDDEN,
+    ETAG_WEAK_INDICATOR_INVALID, RFC_9110_8_8_3,
 };
 use crate::violations::field::{FIELD_LINE_DUPLICATED, RFC_9110_5_3};
 use crate::violations::http_date::{
@@ -48,6 +49,7 @@ static DECLARED: &[&ViolationDef] = &[
     &ETAG_DELIMITER_MISSING,
     &ETAG_CHARACTER_FORBIDDEN,
     &ETAG_TRAILING_CHARACTER_FORBIDDEN,
+    &ETAG_LEADING_CHARACTER_FORBIDDEN,
     &HTTP_DATE_MALFORMED,
     &HTTP_DATE_OBSOLETE,
     &HTTP_DATE_DAY_NAME_CONFLICTING,
@@ -428,6 +430,8 @@ mod tests {
         Some("if_range_validator_weak_forbidden")
     )]
     #[case::not_the_spelling_handed("\"a\"", "\"a\"x", Some("etag_trailing_character_forbidden"))]
+    #[case::leading_octet("x\"a\"", "x\"a\"", None)]
+    #[case::opened_late_and_not_handed("\"a\"", "x\"a\"", Some("etag_leading_character_forbidden"))]
     fn an_if_range_tag_the_server_handed_is_not_the_clients(
         #[case] handed: &str,
         #[case] sent: &str,

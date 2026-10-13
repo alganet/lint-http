@@ -6,18 +6,18 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::etag::{
     entity_tag_defect, ETAG_CHARACTER_FORBIDDEN, ETAG_DELIMITER_MISSING,
-    ETAG_TRAILING_CHARACTER_FORBIDDEN, ETAG_WEAK_INDICATOR_INVALID, ETAG_WILDCARD_FORBIDDEN,
-    RFC_9110_8_8_3,
+    ETAG_LEADING_CHARACTER_FORBIDDEN, ETAG_TRAILING_CHARACTER_FORBIDDEN,
+    ETAG_WEAK_INDICATOR_INVALID, ETAG_WILDCARD_FORBIDDEN, RFC_9110_8_8_3,
 };
 use crate::violations::field::{FIELD_LINE_DUPLICATED, RFC_9110_5_3};
 use crate::violations::ViolationDef;
 
-/// The production's four defects, which is everything this rule says about a
+/// The production's five defects, which is everything this rule says about a
 /// value that is not an entity-tag.
 ///
 /// `ETag = entity-tag` and § 8.8.3 adds nothing to the production, so the ids
 /// are the production's and the two conditional-field rules answer with the
-/// same four. What stays this rule's own is what an `ETag` *field* may be: a
+/// same five. What stays this rule's own is what an `ETag` *field* may be: a
 /// `*` is not a tag but is the shape a server copies from the conditional
 /// fields, and more than one field line is a statement about the message.
 static DECLARED: &[&ViolationDef] = &[
@@ -26,6 +26,7 @@ static DECLARED: &[&ViolationDef] = &[
     &ETAG_DELIMITER_MISSING,
     &ETAG_CHARACTER_FORBIDDEN,
     &ETAG_TRAILING_CHARACTER_FORBIDDEN,
+    &ETAG_LEADING_CHARACTER_FORBIDDEN,
     &ETAG_WILDCARD_FORBIDDEN,
 ];
 
@@ -95,6 +96,11 @@ impl RuleMeta for EtagSyntax {
                 compliance: Compliance::NonCompliant,
                 label: Some("(text after the closing quote)"),
                 snippet: "HTTP/1.1 200 OK\nETag: \"6acbdd08-5ebe6\"/640",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(a space between W/ and the opening quote)"),
+                snippet: "HTTP/1.1 200 OK\nETag: W/ \"67ab43\"",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -311,6 +317,9 @@ mod tests {
     // Quoted, and closed before the value ends: the quotes are not what is
     // missing, so the delimiter entry's sentence would be untrue of it.
     #[case("\"6acbdd08-5ebe6\"/640", "etag_trailing_character_forbidden")]
+    // Quoted, and opened late: the same, from the other end.
+    #[case("W/ \"67ab43\"", "etag_leading_character_forbidden")]
+    #[case("x\"abc\"", "etag_leading_character_forbidden")]
     fn a_validator_is_the_same_defect_in_both_directions(#[case] value: &str, #[case] id: &str) {
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
         tx.response.as_mut().expect("a response").headers =
