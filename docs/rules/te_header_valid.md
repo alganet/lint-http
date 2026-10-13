@@ -30,6 +30,7 @@ Scope: this rule reads a request's header section, and a response's only to repo
 - [quoted_string_control_character_forbidden](../violations/quoted_string_control_character_forbidden.md) — Quoted-string holds a control character
 - [quoted_string_delimiter_missing](../violations/quoted_string_delimiter_missing.md) — Quoted-string is missing one of its DQUOTEs
 - [quoted_string_quote_escape_missing](../violations/quoted_string_quote_escape_missing.md) — Quoted-string holds an unescaped DQUOTE
+- [quoted_string_trailing_character_forbidden](../violations/quoted_string_trailing_character_forbidden.md) — Quoted-string is followed by something after its closing DQUOTE
 - [qvalue_malformed](../violations/qvalue_malformed.md) — Weight is not a qvalue
 - [te_connection_option_missing](../violations/te_connection_option_missing.md) — TE is sent without a TE connection option beside it
 - [te_trailers_parameter_forbidden](../violations/te_trailers_parameter_forbidden.md) — TE hangs a parameter or a weight off the trailers keyword

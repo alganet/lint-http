@@ -65,6 +65,36 @@ defects! {
         strength: Strength::Grammar,
     }
 
+    /// A whole `quoted-string`, closed before the value ends, with text after
+    /// it: `realm="x"y`, `charset="utf-8"x`.
+    ///
+    /// **Both delimiters are there**, so the defect is not
+    /// [`QUOTED_STRING_DELIMITER_MISSING`], which was reported here and told
+    /// the sender a DQUOTE was missing from a value carrying both. The finding
+    /// names the first character after the close, as
+    /// `etag_trailing_character_forbidden` does for an `opaque-tag`, the
+    /// production with the same two delimiters.
+    ///
+    /// **Here and not on each field**, though what derives from nothing is the
+    /// field's `( token / quoted-string )` with content after one alternative
+    /// finished: the reader is handed the value as the field cut it and asked
+    /// whether it is a `quoted-string`, and the answer it can give is what
+    /// follows the one it found. `Server-Timing` reads its values before
+    /// asking and keeps its own entry, `server_timing_param_value_malformed`.
+    ///
+    /// `error` with the family: one sender writing one value the production
+    /// does not generate.
+    ///
+    // cite(RFC 9110 § 5.6.4, label: the closing DQUOTE ends the production): "quoted-string  = DQUOTE *( qdtext / quoted-pair ) DQUOTE"
+    QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN = {
+        id: "quoted_string_trailing_character_forbidden",
+        title: "Quoted-string is followed by something after its closing DQUOTE",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9110_5_6_4],
+        strength: Strength::Grammar,
+    }
+
     /// A DQUOTE inside the interior that no backslash introduced. The interior
     /// runs between the production's two delimiters, so a third one closes the
     /// value early and everything after it derives from nothing — which is why
@@ -112,6 +142,7 @@ pub fn quoted_string_defect(defect: QuotedStringDefect) -> &'static ViolationDef
         }
         QuotedStringDefect::UnescapedQuote => &QUOTED_STRING_QUOTE_ESCAPE_MISSING,
         QuotedStringDefect::ControlCharacter => &QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
+        QuotedStringDefect::TrailingCharacter(_) => &QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN,
     }
 }
 
@@ -137,6 +168,10 @@ mod tests {
             (
                 QuotedStringDefect::ControlCharacter,
                 "quoted_string_control_character_forbidden",
+            ),
+            (
+                QuotedStringDefect::TrailingCharacter('x'),
+                "quoted_string_trailing_character_forbidden",
             ),
         ] {
             assert_eq!(quoted_string_defect(defect).id, id);

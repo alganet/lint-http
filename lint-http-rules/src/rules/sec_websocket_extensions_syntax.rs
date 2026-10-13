@@ -4,7 +4,7 @@
 
 use crate::helpers::headers::{combined_field_value_as_written, first_line_left_open, trim_ows};
 use crate::helpers::list::{split_commas_respecting_quotes, split_semicolons_respecting_quotes};
-use crate::helpers::quoted_string::{quoted_string_interior, unescape_quoted_string};
+use crate::helpers::quoted_string::{unescape_quoted_string, QuotedStringDefect};
 use crate::helpers::shown::shown_in_finding;
 use crate::helpers::token::find_invalid_token_char;
 use crate::lint::Violation;
@@ -12,7 +12,8 @@ use crate::rules::{Rule, RuleMeta};
 use crate::violations::quoted_pair::QUOTED_PAIR_MALFORMED;
 use crate::violations::quoted_string::{
     quoted_string_defect, QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
-    QUOTED_STRING_DELIMITER_MISSING, QUOTED_STRING_QUOTE_ESCAPE_MISSING, RFC_9110_5_6_4,
+    QUOTED_STRING_DELIMITER_MISSING, QUOTED_STRING_QUOTE_ESCAPE_MISSING,
+    QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN, RFC_9110_5_6_4,
 };
 use crate::violations::sec_websocket_extensions::{
     RFC_2616_2_1, RFC_6455_9_1, SEC_WEBSOCKET_EXTENSIONS_EMPTY,
@@ -55,6 +56,7 @@ static DECLARED: &[&ViolationDef] = &[
     &TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
     &TOKEN_CHARACTER_FORBIDDEN,
     &QUOTED_STRING_DELIMITER_MISSING,
+    &QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN,
     &QUOTED_PAIR_MALFORMED,
     &QUOTED_STRING_QUOTE_ESCAPE_MISSING,
     &QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
@@ -220,7 +222,7 @@ fn extension_defect(member: &str) -> Vec<Defect> {
             // cite(RFC 6455 § 9.1, label: quoted-string parameter note): ";When using the quoted-string syntax variant, the value ;after quoted-string unescaping MUST conform to the ;'token' ABNF."
             let unescaped = match unescape_quoted_string(value) {
                 Ok(unescaped) => unescaped,
-                Err(_) if quoted_string_interior(value).is_none() => {
+                Err(QuotedStringDefect::NotQuoted) => {
                     found.push(Defect::named(
                         &QUOTED_STRING_DELIMITER_MISSING,
                         format!(
@@ -674,6 +676,11 @@ mod tests {
     #[case(b"foo; bar=\"a b\"", "unescapes to 'a b', holding ' '")]
     #[case(b"foo; bar=\"\"", "unescapes to nothing")]
     #[case(b"foo; bar=\"a", "never closes")]
+    // Closed, and followed by something: the quote did close.
+    #[case(
+        b"foo; bar=\"10\"x",
+        "'x' follows the DQUOTE that closes the quoted-string"
+    )]
     fn a_member_deriving_from_no_extension_is_reported_against_the_part_that_stopped(
         #[case] value: &[u8],
         #[case] expected: &str,
@@ -685,6 +692,19 @@ mod tests {
     /// The quoted-string requirement is about the value *after* unescaping, so
     /// an escaped character that is a token character conforms and one that is
     /// not does not — which the octets as written cannot tell apart.
+    /// Both delimiters are there, so the id is the one for what follows the
+    /// second and the sentence does not say the quote never closed.
+    #[test]
+    fn a_quoted_value_closed_before_its_end_is_not_unclosed() {
+        let v = extensions(
+            Section::Response,
+            &[b"permessage-deflate; client_max_window_bits=\"10\"x"],
+        )
+        .expect("violation");
+        assert_eq!(v.violation, "quoted_string_trailing_character_forbidden");
+        assert!(!v.message.contains("never closes"), "{}", v.message);
+    }
+
     #[test]
     fn the_quoted_string_requirement_is_read_after_unescaping() {
         assert!(extensions(Section::Request, &[b"foo; bar=\"a\\bc\""]).is_none());

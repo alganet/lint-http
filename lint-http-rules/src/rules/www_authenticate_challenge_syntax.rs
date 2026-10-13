@@ -18,7 +18,7 @@ use crate::violations::challenge::{
 use crate::violations::quoted_pair::QUOTED_PAIR_MALFORMED;
 use crate::violations::quoted_string::{
     QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN, QUOTED_STRING_DELIMITER_MISSING,
-    QUOTED_STRING_QUOTE_ESCAPE_MISSING, RFC_9110_5_6_4,
+    QUOTED_STRING_QUOTE_ESCAPE_MISSING, QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN, RFC_9110_5_6_4,
 };
 use crate::violations::token68::{
     TOKEN68_CHARACTER_FORBIDDEN, TOKEN68_PADDING_MALFORMED, TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN,
@@ -52,6 +52,7 @@ static DECLARED: &[&ViolationDef] = &[
     &BWS_FORBIDDEN,
     &CHALLENGE_PARAMETER_DUPLICATED,
     &QUOTED_STRING_DELIMITER_MISSING,
+    &QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN,
     &QUOTED_PAIR_MALFORMED,
     &QUOTED_STRING_QUOTE_ESCAPE_MISSING,
     &QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
@@ -122,6 +123,11 @@ impl RuleMeta for WwwAuthenticateChallengeSyntax {
                 compliance: Compliance::NonCompliant,
                 label: None,
                 snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Basic realm=\"unfinished",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(text after the closing quote)"),
+                snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Basic realm=\"example\"x",
             },
             Example {
                 compliance: Compliance::NonCompliant,

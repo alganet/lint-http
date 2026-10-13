@@ -11,7 +11,7 @@
 //! three to that agreement, because they were once three walks.
 //!
 //! [`QuotedStringDefect`] is why the walk reports rather than returns a bool:
-//! five distinct ways the production fails, each carrying the sentence that
+//! six distinct ways the production fails, each carrying the sentence that
 //! makes it one, and a `message` that renders the finding. It is the model the
 //! other typed defect enums in this tree follow, and
 //! [`check_quoted_string`]/[`validate_quoted_string`] are that model's two
@@ -134,6 +134,10 @@ pub enum QuotedStringDefect {
     ControlCharacter,
     /// A backslash with nothing after it. `quoted-pair` is two octets.
     TrailingEscape,
+    /// A whole `quoted-string`, closed before the value ends, with this
+    /// character after its closing DQUOTE. Both delimiters are there, so it is
+    /// not [`NotQuoted`](Self::NotQuoted).
+    TrailingCharacter(char),
 }
 
 impl QuotedStringDefect {
@@ -158,6 +162,11 @@ impl QuotedStringDefect {
             Self::TrailingEscape => {
                 format!("Quoted-string ends with escape character: '{}'", shown)
             }
+            Self::TrailingCharacter(c) => format!(
+                "{} follows the DQUOTE that closes the quoted-string: '{}'",
+                crate::helpers::shown::describe_char(c),
+                shown
+            ),
         }
     }
 }
@@ -281,7 +290,7 @@ pub fn validate_quoted_string(val: &str) -> Result<(), String> {
 /// splice.
 pub fn check_quoted_string(val: &str) -> Result<(), QuotedStringDefect> {
     let Some(inner) = quoted_string_interior(val) else {
-        return Err(QuotedStringDefect::NotQuoted);
+        return Err(no_interior(val));
     };
     for step in quoted_string_interior_chars(inner) {
         step?;
@@ -344,13 +353,42 @@ pub fn quoted_string_inner_trimmed_is_empty(val: &str) -> Result<bool, QuotedStr
 /// value failed to be quoted.
 pub fn unescape_quoted_string(val: &str) -> Result<String, QuotedStringDefect> {
     let Some(inner) = quoted_string_interior(val) else {
-        return Err(QuotedStringDefect::NotQuoted);
+        return Err(no_interior(val));
     };
     let mut out = String::with_capacity(inner.len());
     for step in quoted_string_interior_chars(inner) {
         out.push(step?);
     }
     Ok(out)
+}
+
+/// Why a value [`quoted_string_interior`] found no interior in is not a
+/// `quoted-string`.
+///
+/// **A DQUOTE before the end can have closed it.** `"x"y` is a whole
+/// `quoted-string` with `y` after it, and answering
+/// [`NotQuoted`](QuotedStringDefect::NotQuoted) told its sender that a
+/// delimiter was missing from a value carrying both. So the end is found the
+/// way [`quoted_string_end`] finds it, escapes and all, and what follows it is
+/// the defect; a defect inside the string comes earlier in the value and is
+/// answered first. With no closing DQUOTE at all, or no DQUOTE to open one,
+/// nothing closed and the value is `NotQuoted`.
+///
+/// A value that does end in an unescaped DQUOTE never reaches this: that
+/// DQUOTE is read as the closing one, so a DQUOTE before it is inside the
+/// string and the walk names it
+/// [`UnescapedQuote`](QuotedStringDefect::UnescapedQuote).
+fn no_interior(val: &str) -> QuotedStringDefect {
+    let Some(end) = quoted_string_end(val) else {
+        return QuotedStringDefect::NotQuoted;
+    };
+    if let Some(Err(defect)) = quoted_string_interior_chars(&val[1..end]).find(Result::is_err) {
+        return defect;
+    }
+    match val[end + 1..].chars().next() {
+        Some(c) => QuotedStringDefect::TrailingCharacter(c),
+        None => QuotedStringDefect::NotQuoted,
+    }
 }
 
 /// `value` spelled so that RFC 9110's escape reads every backslash inside a
@@ -497,6 +535,8 @@ mod tests {
             .contains("Quoted-string not properly quoted"));
     }
 
+    /// Both delimiters are there, so the sentence names what follows the
+    /// second one and not a missing DQUOTE.
     #[test]
     fn validate_quoted_string_extra_chars_reports_violation() {
         let s = "\"abc\"x";
@@ -504,7 +544,7 @@ mod tests {
         assert!(res.is_err());
         assert!(res
             .unwrap_err()
-            .contains("Quoted-string not properly quoted"));
+            .contains("'x' follows the DQUOTE that closes the quoted-string"));
     }
 
     #[test]
@@ -636,7 +676,16 @@ mod tests {
             ("\"unterminated", Some(QuotedStringDefect::NotQuoted)),
             ("no quotes", Some(QuotedStringDefect::NotQuoted)),
             ("\"", Some(QuotedStringDefect::NotQuoted)),
-            ("\"a\"x", Some(QuotedStringDefect::NotQuoted)),
+            // Closed before the value ends: both delimiters are there.
+            ("\"a\"x", Some(QuotedStringDefect::TrailingCharacter('x'))),
+            ("\"a\" ", Some(QuotedStringDefect::TrailingCharacter(' '))),
+            // An escaped DQUOTE closes nothing, so the close is the later one.
+            (
+                "\"a\\\"b\"c",
+                Some(QuotedStringDefect::TrailingCharacter('c')),
+            ),
+            // A defect inside comes first in the value and is answered first.
+            ("\"a\u{1}\"x", Some(QuotedStringDefect::ControlCharacter)),
             ("\"a\"b\"", Some(QuotedStringDefect::UnescapedQuote)),
             ("\"a\u{1}\"", Some(QuotedStringDefect::ControlCharacter)),
             // The final DQUOTE is escaped by the backslash before it, so the

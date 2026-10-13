@@ -29,6 +29,7 @@ Scope: this rule reads header sections — a request's and a response's — and 
 - [quoted_string_control_character_forbidden](../violations/quoted_string_control_character_forbidden.md) — Quoted-string holds a control character
 - [quoted_string_delimiter_missing](../violations/quoted_string_delimiter_missing.md) — Quoted-string is missing one of its DQUOTEs
 - [quoted_string_quote_escape_missing](../violations/quoted_string_quote_escape_missing.md) — Quoted-string holds an unescaped DQUOTE
+- [quoted_string_trailing_character_forbidden](../violations/quoted_string_trailing_character_forbidden.md) — Quoted-string is followed by something after its closing DQUOTE
 - [sec_websocket_extensions_empty](../violations/sec_websocket_extensions_empty.md) — Sec-WebSocket-Extensions names no extension
 - [sec_websocket_extensions_parameter_missing](../violations/sec_websocket_extensions_parameter_missing.md) — Sec-WebSocket-Extensions writes a ';' with no parameter after it
 - [sec_websocket_extensions_parameter_value_empty](../violations/sec_websocket_extensions_parameter_value_empty.md) — Sec-WebSocket-Extensions writes a parameter '=' with no value after it

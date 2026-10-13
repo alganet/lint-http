@@ -37,6 +37,7 @@ This rule validates that each challenge:
 - [quoted_string_control_character_forbidden](../violations/quoted_string_control_character_forbidden.md) — Quoted-string holds a control character
 - [quoted_string_delimiter_missing](../violations/quoted_string_delimiter_missing.md) — Quoted-string is missing one of its DQUOTEs
 - [quoted_string_quote_escape_missing](../violations/quoted_string_quote_escape_missing.md) — Quoted-string holds an unescaped DQUOTE
+- [quoted_string_trailing_character_forbidden](../violations/quoted_string_trailing_character_forbidden.md) — Quoted-string is followed by something after its closing DQUOTE
 - [token68_character_forbidden](../violations/token68_character_forbidden.md) — token68 holds a character outside its alphabet
 - [token68_padding_malformed](../violations/token68_padding_malformed.md) — token68 padding holds something other than '='
 - [token68_whitespace_or_control_forbidden](../violations/token68_whitespace_or_control_forbidden.md) — token68 holds whitespace or a control character
@@ -91,6 +92,13 @@ WWW-Authenticate: Basic realm
 ```http
 HTTP/1.1 401 Unauthorized
 WWW-Authenticate: Basic realm="unfinished
+```
+
+### ❌ Bad (text after the closing quote)
+
+```http
+HTTP/1.1 401 Unauthorized
+WWW-Authenticate: Basic realm="example"x
 ```
 
 ### ❌ Bad (the realm derives from `auth-param`, and § 11.5 admits one spelling of it)
