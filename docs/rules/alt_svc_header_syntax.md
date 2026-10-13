@@ -45,6 +45,7 @@ parameter     = token "=" ( token / quoted-string )
 - [alt_svc_clear_conflicting](../violations/alt_svc_clear_conflicting.md) — Alt-Svc carries the clear keyword beside an alternative service
 - [alt_svc_equals_whitespace_forbidden](../violations/alt_svc_equals_whitespace_forbidden.md) — Alt-Svc writes whitespace beside an '=' its grammar prints bare
 - [alt_svc_ma_invalid](../violations/alt_svc_ma_invalid.md) — Alt-Svc states a freshness lifetime that cannot be what was meant
+- [alt_svc_parameter_duplicated](../violations/alt_svc_parameter_duplicated.md) — Alt-Svc alternative writes ma or persist more than once
 - [alt_svc_parameter_empty](../violations/alt_svc_parameter_empty.md) — Alt-Svc writes a semicolon with no parameter behind it
 - [alt_svc_parameter_equals_missing](../violations/alt_svc_parameter_equals_missing.md) — Alt-Svc parameter has no '=' and no value
 - [alt_svc_parameter_value_empty](../violations/alt_svc_parameter_value_empty.md) — Alt-Svc parameter is written with no value after its '='
@@ -137,5 +138,6 @@ Alt-Svc: h2=":443"; persist=2     # persist's only value is "1"
 Alt-Svc: h2=":443"; ma=0          # fresh for zero seconds
 Alt-Svc: h2=":443"; ma=+5         # 1*DIGIT writes no sign
 Alt-Svc: h2=":443"; ma=""         # a quoted-string stating no lifetime
+Alt-Svc: h3=":443"; ma=0; ma=86400 # two lifetimes; a client keeps the last
 Alt-Svc: ,                        # empty list element
 ```

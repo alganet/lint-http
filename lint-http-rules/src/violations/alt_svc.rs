@@ -531,6 +531,36 @@ defects! {
         default_severity: Severity::Warn,
         spec: &[],
     }
+
+    /// One of § 3.1's two parameters written twice on one alternative:
+    /// `h3=":443"; ma=0; ma=86400`.
+    ///
+    /// **Neither document says which a recipient keeps.** RFC 7838 § 3 takes
+    /// its parameters from a generic `*( OWS ";" OWS parameter )` and § 3.1
+    /// gives `ma` and `persist` a meaning each, once; Chromium's and Firefox's
+    /// parsers both overwrite, so the advertisement they cache is the last
+    /// one's. The rule reads the last for the same reason, and the earlier
+    /// ones are judged against the grammar and not for what they state: a
+    /// lifetime no client keeps is not stale on arrival.
+    ///
+    /// **Only the two names this rule reads.** An unknown parameter is
+    /// ignored however often it is written (§ 3), so its repetition costs
+    /// nothing.
+    ///
+    /// `warn` and `Unstated`: no sentence forbids it, and the level is the
+    /// consequence — two lifetimes for one advertisement, of which the one a
+    /// client acts on is an implementation's choice, and a sender who wrote
+    /// both meant one.
+    ///
+    // cite(RFC 7838 § 3.1): "The delta-seconds value indicates the number of seconds since the response was generated for which the alternative service is considered fresh."
+    ALT_SVC_PARAMETER_DUPLICATED = {
+        id: "alt_svc_parameter_duplicated",
+        title: "Alt-Svc alternative writes ma or persist more than once",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_7838_3_1],
+        strength: Strength::Unstated,
+    }
 }
 
 #[cfg(test)]
