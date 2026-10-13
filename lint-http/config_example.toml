@@ -3632,6 +3632,11 @@ severity = "warn"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.uri_host_trailing_character_forbidden]
+# Host carries something after the bracket that closes its IP literal
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.uri_port_character_forbidden]
 # Port holds a character that is not a digit
 severity = "warn"

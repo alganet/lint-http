@@ -259,13 +259,24 @@ pub fn empty_host_scheme(value: &str) -> Option<&str> {
 pub fn validate_uri_host(host: &str) -> Result<(), UriHostDefect<'_>> {
     if let Some(rest) = host.strip_prefix('[') {
         // cite(RFC 3986 § 3.2.2): "IP-literal = "[" ( IPv6address / IPvFuture  ) "]""
-        let Some(inner) = rest.strip_suffix(']') else {
-            return Err(UriHostDefect::UnclosedBracket(host));
+        // A `]` before the end closed the literal, and what follows it is
+        // the defect: `[::1]x` carries both brackets, and reading it as one
+        // that never closed named the bracket it has. The literal is read
+        // first, since what it holds comes earlier in the value.
+        let (inner, after) = match rest.strip_suffix(']') {
+            Some(inner) => (inner, None),
+            None => match rest.split_once(']') {
+                Some((inner, after)) => (inner, after.chars().next()),
+                None => return Err(UriHostDefect::UnclosedBracket(host)),
+            },
         };
-        if inner.parse::<std::net::Ipv6Addr>().is_ok() || is_ipvfuture(inner) {
-            return Ok(());
+        if !(inner.parse::<std::net::Ipv6Addr>().is_ok() || is_ipvfuture(inner)) {
+            return Err(UriHostDefect::NotAnIpLiteral(inner));
         }
-        return Err(UriHostDefect::NotAnIpLiteral(inner));
+        return match after {
+            Some(character) => Err(UriHostDefect::TrailingCharacter { character, host }),
+            None => Ok(()),
+        };
     }
 
     if host.contains([']', '[']) {
@@ -323,6 +334,14 @@ pub enum UriHostDefect<'a> {
         /// The host it was found in.
         host: &'a str,
     },
+    /// An IP literal whose `]` closed it before the host ends, and the first
+    /// character after that `]`.
+    TrailingCharacter {
+        /// The character.
+        character: char,
+        /// The host it was found in.
+        host: &'a str,
+    },
 }
 
 impl UriHostDefect<'_> {
@@ -339,6 +358,11 @@ impl UriHostDefect<'_> {
             Self::BadCharacter { character, host } => {
                 format!("invalid character '{}' in host '{}'", character, host)
             }
+            Self::TrailingCharacter { character, host } => format!(
+                "{} follows the ']' that closes IP literal '{}'",
+                crate::helpers::shown::describe_char(character),
+                host
+            ),
         }
     }
 }
@@ -914,9 +938,19 @@ mod tests {
             validate_uri_host("[::1"),
             Err(UriHostDefect::UnclosedBracket("[::1"))
         );
+        // Closed before the host ends: both brackets are there, and what
+        // follows the second is the defect.
         assert_eq!(
             validate_uri_host("[::1]extra"),
-            Err(UriHostDefect::UnclosedBracket("[::1]extra"))
+            Err(UriHostDefect::TrailingCharacter {
+                character: 'e',
+                host: "[::1]extra"
+            })
+        );
+        // What the brackets hold comes first in the value.
+        assert_eq!(
+            validate_uri_host("[zz]x"),
+            Err(UriHostDefect::NotAnIpLiteral("zz"))
         );
         assert_eq!(
             validate_uri_host("2001:db8::1]"),
