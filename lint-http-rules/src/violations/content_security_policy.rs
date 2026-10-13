@@ -216,6 +216,34 @@ defects! {
         strength: Strength::Grammar,
     }
 
+    /// A single-quoted source closed before the source ends: `'self'x`,
+    /// `'nonce-abc'x`, and `'self''unsafe-inline'`, two sources with no
+    /// whitespace between them.
+    ///
+    /// **Both quotes are there**, so the defect is not
+    /// [`CONTENT_SECURITY_POLICY_SOURCE_DELIMITER_MISSING`], which was
+    /// reported for the first two and said the source was unterminated; the
+    /// third drew nothing, read as one quoted keyword. No keyword, `nonce-`
+    /// value or digest holds a `'`, so the second one closes the source, and
+    /// the finding names what follows it, as the other
+    /// `_trailing_character_forbidden` entries do for their productions'
+    /// closing delimiters.
+    ///
+    /// `error` with the source-expression entries: what is left derives from
+    /// no source expression, and a browser parsing the list ignores a source
+    /// it cannot read.
+    ///
+    // cite(CSP3 § 2.3.1, label: one source-expression per position): "source-expression      = scheme-source / host-source / keyword-source / nonce-source / hash-source"
+    // cite(CSP3 § 2.3.1, label: nonce-source ends at its quote): "nonce-source  = "'nonce-" base64-value "'""
+    CONTENT_SECURITY_POLICY_SOURCE_TRAILING_CHARACTER_FORBIDDEN = {
+        id: "content_security_policy_source_trailing_character_forbidden",
+        title: "A single-quoted source is followed by something after its closing quote",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[CSP3_2_3_1],
+        strength: Strength::Grammar,
+    }
+
     /// A `host-source` spelled like a nonce or hash source with its single
     /// quotes left off: `nonce-abc123`, `sha256-abc`, `nonce-`.
     ///

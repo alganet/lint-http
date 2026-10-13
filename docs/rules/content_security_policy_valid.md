@@ -24,6 +24,7 @@ This rule is intentionally conservative: it is not a full CSP grammar validator,
 - [content_security_policy_host_source_ambiguous](../violations/content_security_policy_host_source_ambiguous.md) — A host-source is spelled like a nonce or hash source missing its quotes
 - [content_security_policy_source_delimiter_missing](../violations/content_security_policy_source_delimiter_missing.md) — A nonce or hash source is written without its single quotes
 - [content_security_policy_source_empty](../violations/content_security_policy_source_empty.md) — A quoted source expression is written with nothing in it
+- [content_security_policy_source_trailing_character_forbidden](../violations/content_security_policy_source_trailing_character_forbidden.md) — A single-quoted source is followed by something after its closing quote
 - [list_member_empty](../violations/list_member_empty.md) — List holds an empty element
 - [uri_userinfo_forbidden](../violations/uri_userinfo_forbidden.md) — An http or https reference carries a userinfo
 
@@ -92,6 +93,13 @@ Content-Security-Policy: default-src 'self', script-src 'none'
 ```http
 HTTP/1.1 200 OK
 Content-Security-Policy: default-src 'self
+```
+
+### ❌ Bad (something after a source's closing quote)
+
+```http
+HTTP/1.1 200 OK
+Content-Security-Policy: script-src 'self''unsafe-inline'
 ```
 
 ### ❌ Bad (the other field § 3 delivers a policy in, where nothing breaking is the point)

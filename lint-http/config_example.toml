@@ -1710,6 +1710,11 @@ severity = "error"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.content_security_policy_source_trailing_character_forbidden]
+# A single-quoted source is followed by something after its closing quote
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.content_transfer_encoding_forbidden]
 # A MIME field HTTP does not use survived into an HTTP message
 severity = "warn"
