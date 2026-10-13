@@ -2072,6 +2072,11 @@ severity = "warn"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.etag_trailing_character_forbidden]
+# Entity-tag is followed by something after its closing quote
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.etag_weak_indicator_invalid]
 # Weakness indicator is not written W/
 # GRAMMAR obliges the sender, so this defaults to error.

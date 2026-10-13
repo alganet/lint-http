@@ -17,6 +17,7 @@ SPDX-License-Identifier: ISC
 - [conditional_empty](../violations/conditional_empty.md) — A precondition is written with no validator in it
 - [etag_character_forbidden](../violations/etag_character_forbidden.md) — Entity-tag holds a character etagc does not admit
 - [etag_delimiter_missing](../violations/etag_delimiter_missing.md) — Entity-tag is not quoted
+- [etag_trailing_character_forbidden](../violations/etag_trailing_character_forbidden.md) — Entity-tag is followed by something after its closing quote
 - [etag_weak_indicator_invalid](../violations/etag_weak_indicator_invalid.md) — Weakness indicator is not written W/
 - [list_member_empty](../violations/list_member_empty.md) — List holds an empty element
 

@@ -192,16 +192,41 @@ pub fn check_entity_tag(val: &str) -> Result<(), EntityTagDefect> {
     // escape. Reading one with the quoted-string reader — which this did —
     // reported `"a\"` for a trailing escape the production generates, and
     // accepted `"a\"b"` as an escaped DQUOTE the production cannot hold.
-    let Some(inner) = rest
-        .strip_prefix('"')
-        .and_then(|open| open.strip_suffix('"'))
-    else {
+    let Some(open) = rest.strip_prefix('"') else {
         return Err(EntityTagDefect::DelimiterMissing);
+    };
+    let Some(inner) = open.strip_suffix('"') else {
+        return closed_early(open);
     };
 
     match inner.chars().find(|&c| !is_etagc(c)) {
         Some(c) => Err(EntityTagDefect::BadCharacter(c)),
         None => Ok(()),
+    }
+}
+
+/// An opened tag whose value does not end in a DQUOTE.
+///
+/// **A DQUOTE before the end closed the tag, and both delimiters are there.**
+/// `"6acbdd08-5ebe6"/640` is a whole `opaque-tag` with `/640` after it, and
+/// reporting that as a missing delimiter told its sender to quote a tag that
+/// was quoted. The first character after the close is the finding, the way
+/// the mailbox reader names what follows a complete `addr-spec`; an interior
+/// character `etagc` refuses comes before it in the value and is reported
+/// first. With no DQUOTE after the opening one, nothing closed it.
+///
+/// A value that does end in a DQUOTE never reaches this: its last octet is
+/// read as the closing delimiter, so a DQUOTE before it is inside the tag.
+fn closed_early(open: &str) -> Result<(), EntityTagDefect> {
+    let Some((inner, after)) = open.split_once('"') else {
+        return Err(EntityTagDefect::DelimiterMissing);
+    };
+    if let Some(c) = inner.chars().find(|&c| !is_etagc(c)) {
+        return Err(EntityTagDefect::BadCharacter(c));
+    }
+    match after.chars().next() {
+        Some(c) => Err(EntityTagDefect::TrailingCharacter(c)),
+        None => Err(EntityTagDefect::DelimiterMissing),
     }
 }
 
@@ -218,8 +243,9 @@ fn is_etagc(c: char) -> bool {
 
 /// Why a value is not an `entity-tag`.
 ///
-/// Three defects and no fourth: the production is a two-character prefix, two
-/// delimiters and a character class, and there is nothing else in it to fail.
+/// Four defects: the production is a two-character prefix, two delimiters and
+/// a character class, and the fourth is what the production has no room for
+/// once those three are whole — anything after the closing DQUOTE.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EntityTagDefect {
     /// A weakness indicator in any spelling but `W/`.
@@ -229,6 +255,8 @@ pub enum EntityTagDefect {
     /// A character `etagc` does not admit — a DQUOTE inside the tag, a control
     /// octet, DEL.
     BadCharacter(char),
+    /// A complete `opaque-tag` with this character after its closing DQUOTE.
+    TrailingCharacter(char),
 }
 
 impl EntityTagDefect {
@@ -244,6 +272,10 @@ impl EntityTagDefect {
             }
             Self::BadCharacter(c) => format!(
                 "entity-tag holds {}, which no etagc admits",
+                crate::helpers::shown::describe_char(c)
+            ),
+            Self::TrailingCharacter(c) => format!(
+                "{} follows the double quote that closes the opaque-tag",
                 crate::helpers::shown::describe_char(c)
             ),
         }
@@ -378,6 +410,20 @@ mod tests {
     #[case("\"a b\"", Err(EntityTagDefect::BadCharacter(' ')))]
     #[case("\"a\tb\"", Err(EntityTagDefect::BadCharacter('\t')))]
     #[case("\"", Err(EntityTagDefect::DelimiterMissing))]
+    // Closed before the value ends: both delimiters are there, and what
+    // follows the second is the defect.
+    #[case("\"6acbdd08-5ebe6\"/640", Err(EntityTagDefect::TrailingCharacter('/')))]
+    #[case(
+        "W/\"6acbdd08-5ebe6\"/640",
+        Err(EntityTagDefect::TrailingCharacter('/'))
+    )]
+    #[case("\"a\"x", Err(EntityTagDefect::TrailingCharacter('x')))]
+    #[case("\"a\" \"b", Err(EntityTagDefect::TrailingCharacter(' ')))]
+    #[case("\"abc\"\u{a0}", Err(EntityTagDefect::TrailingCharacter('\u{a0}')))]
+    // An interior defect comes first in the value and is the one reported.
+    #[case("\"a b\"x", Err(EntityTagDefect::BadCharacter(' ')))]
+    // Never closed: no DQUOTE after the opening one.
+    #[case("\"abc", Err(EntityTagDefect::DelimiterMissing))]
     fn an_opaque_tag_is_not_a_quoted_string(
         #[case] value: &str,
         #[case] expected: Result<(), EntityTagDefect>,

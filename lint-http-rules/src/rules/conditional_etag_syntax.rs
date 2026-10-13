@@ -7,12 +7,12 @@ use crate::rules::{Rule, RuleMeta};
 use crate::violations::conditional::CONDITIONAL_EMPTY;
 use crate::violations::etag::{
     entity_tag_defect, ETAG_CHARACTER_FORBIDDEN, ETAG_DELIMITER_MISSING,
-    ETAG_WEAK_INDICATOR_INVALID, RFC_9110_8_8_3,
+    ETAG_TRAILING_CHARACTER_FORBIDDEN, ETAG_WEAK_INDICATOR_INVALID, RFC_9110_8_8_3,
 };
 use crate::violations::list::{LIST_MEMBER_EMPTY, RFC_9110_5_6_1_1};
 use crate::violations::ViolationDef;
 
-/// The production's three defects, borrowed whole.
+/// The production's four defects, borrowed whole.
 ///
 /// Each field is `"*" / #entity-tag`: the `*` is the other alternative and the
 /// members are § 8.8.3's production, restated nowhere. So a member that is not
@@ -24,6 +24,7 @@ static DECLARED: &[&ViolationDef] = &[
     &ETAG_WEAK_INDICATOR_INVALID,
     &ETAG_DELIMITER_MISSING,
     &ETAG_CHARACTER_FORBIDDEN,
+    &ETAG_TRAILING_CHARACTER_FORBIDDEN,
     &CONDITIONAL_EMPTY,
     &LIST_MEMBER_EMPTY,
 ];
@@ -321,18 +322,33 @@ mod tests {
     /// client wrote itself — a member beside the echo, or a different spelling
     /// of the tag it was handed — is still its own.
     #[rstest]
-    #[case::unquoted_in_if_none_match("if-none-match", "0x8DD2F82FA585D1E", "0x8DD2F82FA585D1E", 0)]
-    #[case::unquoted_in_if_match("if-match", "abc", "abc", 0)]
-    #[case::trailing_octet("if-none-match", "\"a\"x", "\"a\"x", 0)]
+    #[case::unquoted_in_if_none_match(
+        "if-none-match",
+        "0x8DD2F82FA585D1E",
+        "0x8DD2F82FA585D1E",
+        None
+    )]
+    #[case::unquoted_in_if_match("if-match", "abc", "abc", None)]
+    #[case::trailing_octet("if-none-match", "\"a\"x", "\"a\"x", None)]
     // One tag carrying the comma the member walk splits on, sent back whole.
-    #[case::comma_inside_an_unquoted_tag("if-none-match", "a,b", "a,b", 0)]
-    #[case::beside_a_member_of_its_own("if-none-match", "abc", "abc, \"d\"e", 1)]
-    #[case::not_the_spelling_handed("if-none-match", "\"abc\"", "abc", 1)]
+    #[case::comma_inside_an_unquoted_tag("if-none-match", "a,b", "a,b", None)]
+    #[case::beside_a_member_of_its_own(
+        "if-none-match",
+        "abc",
+        "abc, \"d\"e",
+        Some("etag_trailing_character_forbidden")
+    )]
+    #[case::not_the_spelling_handed(
+        "if-none-match",
+        "\"abc\"",
+        "abc",
+        Some("etag_delimiter_missing")
+    )]
     fn a_tag_the_server_handed_is_not_the_clients(
         #[case] field: &str,
         #[case] handed: &str,
         #[case] sent: &str,
-        #[case] expected: usize,
+        #[case] expected: Option<&str>,
     ) {
         let handing =
             crate::test_helpers::make_test_transaction_with_response(200, &[("etag", handed)]);
@@ -345,15 +361,12 @@ mod tests {
         );
         let seen: Vec<&str> = found.iter().map(|v| v.message.as_str()).collect();
         assert_eq!(
-            found.len(),
-            expected,
-            "{field}: {sent} after ETag: {handed}: {seen:?}"
-        );
-        assert!(
             found
                 .iter()
-                .all(|v| v.violation == "etag_delimiter_missing"),
-            "{seen:?}"
+                .map(|v| v.violation.as_str())
+                .collect::<Vec<_>>(),
+            expected.into_iter().collect::<Vec<_>>(),
+            "{field}: {sent} after ETag: {handed}: {seen:?}"
         );
     }
 
@@ -378,7 +391,10 @@ mod tests {
             &cfg,
         );
         let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
-        assert!(ids.contains(&"etag_delimiter_missing"), "{ids:?}");
+        assert!(
+            ids.contains(&"etag_trailing_character_forbidden"),
+            "{ids:?}"
+        );
         assert!(ids.contains(&"etag_weak_indicator_invalid"), "{ids:?}");
         assert_eq!(
             ids.iter().filter(|i| **i == "list_member_empty").count(),
