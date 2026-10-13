@@ -8954,7 +8954,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_date_syntax.rs
       line: 192
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
-      line: 135
+      line: 145
     - file: lint-http-rules/src/rules/last_modified_rfc1123_syntax.rs
       line: 127
   - label: conditional_etag_syntax
@@ -10096,7 +10096,7 @@ sources:
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
       line: 247
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
-      line: 136
+      line: 146
     - file: lint-http-rules/src/rules/last_modified_rfc1123_syntax.rs
       line: 129
     - file: lint-http-rules/src/rules/retry_after_date_or_delay.rs
@@ -12043,6 +12043,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 267
+    - file: lint-http-rules/src/rules/expires_date_syntax.rs
+      line: 207
   - label: lint-http-rules/src/helpers/stored_response.rs (3)
     section: § 9.2.3
     snippet: This specification defines caching semantics for GET, HEAD, and POST
@@ -12061,6 +12063,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 269
+    - file: lint-http-rules/src/rules/expires_date_syntax.rs
+      line: 208
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
       line: 179
   - label: lint-http-rules/src/helpers/stored_response.rs (6)
@@ -14385,7 +14389,7 @@ sources:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
       line: 298
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
-      line: 178
+      line: 188
     - file: lint-http-rules/src/violations/expires.rs
       line: 111
   - label: expires_and_cache_control_consistent (4)
@@ -14401,7 +14405,7 @@ sources:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
       line: 177
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
-      line: 134
+      line: 144
     - file: lint-http-rules/src/violations/expires.rs
       line: 173
   - label: expires_date_syntax
@@ -14409,7 +14413,7 @@ sources:
     snippet: Likewise, if a response includes the s-maxage directive (Section 5.2.2.10), a shared cache recipient MUST ignore the Expires header field.
     cited_by:
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
-      line: 179
+      line: 189
   - label: immutable_cache_never_stale
     section: § 4
     snippet: When more than one suitable response is stored, a cache MUST use the most recent one (as determined by the Date header field).
@@ -14726,6 +14730,8 @@ sources:
       line: 197
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 289
+    - file: lint-http-rules/src/rules/expires_date_syntax.rs
+      line: 209
     - file: lint-http-rules/src/rules/prefer_header_and_preference_applied.rs
       line: 288
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
@@ -14866,6 +14872,8 @@ sources:
       line: 198
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 290
+    - file: lint-http-rules/src/rules/expires_date_syntax.rs
+      line: 210
   - label: lint-http-rules/src/helpers/stored_response.rs (25)
     section: § 5.3
     snippet: A cache recipient MUST interpret invalid date formats, especially the value "0", as representing a time in the past (i.e., "already expired").
@@ -14877,7 +14885,7 @@ sources:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
       line: 273
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
-      line: 143
+      line: 153
     - file: lint-http-rules/src/violations/expires.rs
       line: 175
   - label: lint-http-rules/src/helpers/stored_response.rs (26)
