@@ -10,7 +10,8 @@ use crate::violations::content_security_policy::{
     CONTENT_SECURITY_POLICY_DIRECTIVE_NAME_CHARACTER_FORBIDDEN, CONTENT_SECURITY_POLICY_EMPTY,
     CONTENT_SECURITY_POLICY_HOST_SOURCE_AMBIGUOUS,
     CONTENT_SECURITY_POLICY_SOURCE_DELIMITER_MISSING, CONTENT_SECURITY_POLICY_SOURCE_EMPTY,
-    CSP3_2_2, CSP3_2_3, CSP3_2_3_1, CSP3_3_2,
+    CONTENT_SECURITY_POLICY_SOURCE_TRAILING_CHARACTER_FORBIDDEN, CSP3_2_2, CSP3_2_3, CSP3_2_3_1,
+    CSP3_3_2,
 };
 use crate::violations::list::{LIST_MEMBER_EMPTY, RFC_9110_5_6_1_1};
 use crate::violations::uri::{RFC_9110_4_2_4, URI_USERINFO_FORBIDDEN};
@@ -36,6 +37,7 @@ static DECLARED: &[&ViolationDef] = &[
     &CONTENT_SECURITY_POLICY_DIRECTIVE_EMPTY,
     &CONTENT_SECURITY_POLICY_DIRECTIVE_NAME_CHARACTER_FORBIDDEN,
     &CONTENT_SECURITY_POLICY_SOURCE_DELIMITER_MISSING,
+    &CONTENT_SECURITY_POLICY_SOURCE_TRAILING_CHARACTER_FORBIDDEN,
     &CONTENT_SECURITY_POLICY_SOURCE_EMPTY,
     &CONTENT_SECURITY_POLICY_BASE64_VALUE_EMPTY,
     &CONTENT_SECURITY_POLICY_BASE64_VALUE_MALFORMED,
@@ -208,11 +210,11 @@ impl ContentSecurityPolicyValid {
         directive: &str,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Option<Violation> {
-        if source.starts_with('\'') {
+        if let Some(opened) = source.strip_prefix('\'') {
             // An opening quote and no closing one: the same defect as writing
             // no quotes at all, since `nonce-source` and `hash-source` print
             // both of them inside the production.
-            if !source.ends_with('\'') || source.len() < 2 {
+            let Some(close) = opened.find('\'') else {
                 return Some(ctx.report_with(
                     &CONTENT_SECURITY_POLICY_SOURCE_DELIMITER_MISSING,
                     format!(
@@ -220,8 +222,23 @@ impl ContentSecurityPolicyValid {
                         source, directive
                     ),
                 ));
+            };
+            // A quote before the end closed it, since no keyword, `nonce-`
+            // value or digest holds one: `'self'x` and `'self''unsafe-inline'`
+            // are a whole quoted source with something after it, and what
+            // follows is the defect rather than a quote that is not there.
+            if let Some(after) = opened[close + 1..].chars().next() {
+                return Some(ctx.report_with(
+                    &CONTENT_SECURITY_POLICY_SOURCE_TRAILING_CHARACTER_FORBIDDEN,
+                    format!(
+                        "Single-quoted source expression '{}' in {shown} directive '{}' closes at its second quote, and {} follows it",
+                        source,
+                        directive,
+                        crate::helpers::shown::describe_char(after)
+                    ),
+                ));
             }
-            let inner = &source[1..source.len() - 1];
+            let inner = &opened[..close];
             if inner.is_empty() {
                 return Some(ctx.report_with(
                     &CONTENT_SECURITY_POLICY_SOURCE_EMPTY,
@@ -463,6 +480,11 @@ impl RuleMeta for ContentSecurityPolicyValid {
                 compliance: Compliance::NonCompliant,
                 label: None,
                 snippet: "HTTP/1.1 200 OK\nContent-Security-Policy: default-src 'self",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(something after a source's closing quote)"),
+                snippet: "HTTP/1.1 200 OK\nContent-Security-Policy: script-src 'self''unsafe-inline'",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -822,6 +844,36 @@ mod tests {
             .collect();
             assert_eq!(found, Vec::from_iter(expected), "{key}: {line:?}");
         }
+    }
+
+    /// A quoted source that closed before it ended carries both quotes, so
+    /// what follows the second is the finding; one that never closed is still
+    /// the delimiter's.
+    #[rstest]
+    #[case::closed_then_text(
+        "script-src 'nonce-abc'x",
+        "content_security_policy_source_trailing_character_forbidden"
+    )]
+    #[case::two_sources_unseparated(
+        "script-src 'self''unsafe-inline'",
+        "content_security_policy_source_trailing_character_forbidden"
+    )]
+    #[case::never_closed("script-src 'self", "content_security_policy_source_delimiter_missing")]
+    fn a_quoted_source_closed_before_it_ends_is_not_unterminated(
+        #[case] policy: &str,
+        #[case] expected: &str,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().unwrap().headers =
+            crate::test_helpers::make_headers_from_pairs(&[("content-security-policy", policy)]);
+        let found = crate::test_helpers::run_rule_all(
+            &ContentSecurityPolicyValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        );
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, [expected], "{policy:?}");
     }
 
     /// A stray comma is an empty element of `1#serialized-policy`, which a
