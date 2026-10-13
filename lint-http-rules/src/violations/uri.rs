@@ -225,6 +225,28 @@ defects! {
         strength: Strength::Grammar,
     }
 
+    /// An IP literal whose `]` closed it before the host ends: `[::1]x`.
+    ///
+    /// **Both brackets are there**, so the defect is not
+    /// [`URI_HOST_CLOSING_BRACKET_MISSING`], which was reported here and said
+    /// the literal was missing the `]` it carries. The finding names the first
+    /// character after the close, as `etag_trailing_character_forbidden` and
+    /// `quoted_string_trailing_character_forbidden` do for their productions'
+    /// closing delimiters.
+    ///
+    /// `error` with the IP literal's other two entries: the `[` chose that
+    /// alternative, and a value it does not generate is no host.
+    ///
+    // cite(RFC 3986 § 3.2.2, label: the closing bracket ends the literal): "IP-literal = "[" ( IPv6address / IPvFuture  ) "]""
+    URI_HOST_TRAILING_CHARACTER_FORBIDDEN = {
+        id: "uri_host_trailing_character_forbidden",
+        title: "Host carries something after the bracket that closes its IP literal",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_3986_3_2_2],
+        strength: Strength::Grammar,
+    }
+
     /// Brackets around something that is neither an `IPv6address` nor an
     /// `IPvFuture`. Both alternatives are read, unlikely as the second is: the
     /// production generates it, and a finding against what a grammar admits is
@@ -438,6 +460,7 @@ pub fn uri_host(defect: UriHostDefect<'_>) -> &'static ViolationDef {
         UriHostDefect::Bracket(_) => &URI_HOST_BRACKET_FORBIDDEN,
         UriHostDefect::PercentEncoding(defect) => percent_encoding(defect),
         UriHostDefect::BadCharacter { .. } => &URI_HOST_CHARACTER_FORBIDDEN,
+        UriHostDefect::TrailingCharacter { .. } => &URI_HOST_TRAILING_CHARACTER_FORBIDDEN,
     }
 }
 
@@ -480,7 +503,7 @@ mod tests {
         }
     }
 
-    /// Five variants, four ids of this subject's own and one borrowed: the
+    /// Six variants, five ids of this subject's own and one borrowed: the
     /// malformed triplet inside a host is the percent-encoding's defect and
     /// says so, which is the pair of ids `cookie_path` had to be corrected to.
     #[test]
@@ -489,6 +512,13 @@ mod tests {
             (
                 UriHostDefect::UnclosedBracket("[::1"),
                 "uri_host_closing_bracket_missing",
+            ),
+            (
+                UriHostDefect::TrailingCharacter {
+                    character: 'x',
+                    host: "[::1]x",
+                },
+                "uri_host_trailing_character_forbidden",
             ),
             (
                 UriHostDefect::NotAnIpLiteral("nope"),

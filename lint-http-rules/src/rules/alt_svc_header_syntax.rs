@@ -37,7 +37,7 @@ use crate::violations::uri::{
     RFC_3986_2_1, RFC_3986_3_2_2, RFC_3986_3_2_3, URI_HOST_BRACKET_FORBIDDEN,
     URI_HOST_CHARACTER_FORBIDDEN, URI_HOST_CLOSING_BRACKET_MISSING,
     URI_HOST_IP_LITERAL_DELIMITER_MISSING, URI_HOST_IP_LITERAL_MALFORMED,
-    URI_PORT_CHARACTER_FORBIDDEN,
+    URI_HOST_TRAILING_CHARACTER_FORBIDDEN, URI_PORT_CHARACTER_FORBIDDEN,
 };
 use crate::violations::ViolationDef;
 
@@ -117,6 +117,7 @@ static DECLARED: &[&ViolationDef] = &[
     &PERCENT_ENCODING_DIGITS_MISSING,
     &PERCENT_ENCODING_MALFORMED,
     &URI_HOST_CLOSING_BRACKET_MISSING,
+    &URI_HOST_TRAILING_CHARACTER_FORBIDDEN,
     &URI_HOST_IP_LITERAL_MALFORMED,
     &URI_HOST_IP_LITERAL_DELIMITER_MISSING,
     &URI_HOST_BRACKET_FORBIDDEN,
@@ -1217,14 +1218,14 @@ mod tests {
         "uri_host_character_forbidden"
     )]
     // Two ways a bracketed host fails, and both are the host's rather than the
-    // port's. `[abc]x` closes its literal somewhere other than where the host
-    // ends; `[::1:443` never closes it at all, so the split that looks for a
-    // port *past* the `]` finds none -- and that used to be reported as a
-    // missing colon, of a value spelling one.
+    // port's. `[::1]x` closes its literal somewhere other than where the host
+    // ends, and the `x` is what is wrong; `[::1:443` never closes it at all,
+    // so the split that looks for a port *past* the `]` finds none -- and that
+    // used to be reported as a missing colon, of a value spelling one.
     #[case(
-        "h2=\"[abc]x:443\"",
-        "is not a `uri-host`",
-        "uri_host_closing_bracket_missing"
+        "h2=\"[::1]x:443\"",
+        "'x' follows the ']'",
+        "uri_host_trailing_character_forbidden"
     )]
     #[case(
         "h2=\"[::1:443\"",
