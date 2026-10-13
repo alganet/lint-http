@@ -2974,6 +2974,11 @@ severity = "error"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.quoted_string_leading_character_forbidden]
+# Quoted-string has something before its opening DQUOTE
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.quoted_string_quote_escape_missing]
 # Quoted-string holds an unescaped DQUOTE
 # GRAMMAR obliges the sender, so this defaults to error.

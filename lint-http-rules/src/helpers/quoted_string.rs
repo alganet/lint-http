@@ -66,6 +66,26 @@ pub fn quoted_string_end(s: &str) -> Option<usize> {
     None
 }
 
+/// The first character of a value that opens a whole `quoted-string` later
+/// than its start, or `None` when it opens one at once or holds none.
+///
+/// **A value that does not begin with a DQUOTE can still carry a whole
+/// `quoted-string`.** `x"t"` and `h":443"` carry both delimiters and what
+/// they enclose with something written before them, and a reader whose
+/// grammar admits only the `quoted-string` there answered both as missing a
+/// DQUOTE. What derives from nothing is the text before the opening one, so
+/// the finding is its first character, the mirror of a `quoted-string` closed
+/// before the value ends. The `quoted-string` is found the way
+/// [`quoted_string_end`] finds one, escapes and all; a DQUOTE nothing closes
+/// encloses nothing, and the value is missing its delimiter after all.
+// cite(RFC 9110 § 5.6.4): "quoted-string  = DQUOTE *( qdtext / quoted-pair ) DQUOTE"
+pub fn quoted_string_opened_late(s: &str) -> Option<char> {
+    let first = s.chars().next().filter(|&c| c != '"')?;
+    let open = s.find('"')?;
+    quoted_string_end(&s[open..])?;
+    Some(first)
+}
+
 /// The `*( qdtext / quoted-pair )` between a `quoted-string`'s two DQUOTEs,
 /// with nothing inside it examined.
 ///
@@ -820,5 +840,25 @@ mod tests {
         assert!(validate_quoted_string("\"a\x01b\"").is_err());
         // ends with escape char
         assert!(validate_quoted_string("\"abc\\\"").is_err());
+    }
+
+    /// Something before a whole `quoted-string` is named by its first
+    /// character; a value that opens with the DQUOTE, holds none, or holds one
+    /// nothing closes is not opened late.
+    #[test]
+    fn a_quoted_string_opened_late_names_what_precedes_it() {
+        for (value, expected) in [
+            ("x\"t\"", Some('x')),
+            (" \"t\"", Some(' ')),
+            ("h\":443\"", Some('h')),
+            ("x\"a\\\"b\"", Some('x')),
+            ("\"t\"", None),
+            ("gunzipped", None),
+            ("x\"t", None),
+            ("x\"t\\\"", None),
+            ("", None),
+        ] {
+            assert_eq!(quoted_string_opened_late(value), expected, "{value}");
+        }
     }
 }

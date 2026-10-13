@@ -1131,6 +1131,7 @@ const WITHOUT_EXAMPLE: &[&str] = &[
     "problem_details_empty",
     "quoted_pair_malformed",
     "quoted_string_control_character_forbidden",
+    "quoted_string_leading_character_forbidden",
     "quoted_string_quote_escape_missing",
     "range_equals_missing",
     "range_position_malformed",

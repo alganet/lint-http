@@ -4,7 +4,7 @@
 
 use crate::helpers::headers::{combined_field_value_as_written, first_line_left_open, trim_ows};
 use crate::helpers::list::{list_members_as_written, split_semicolons_respecting_quotes};
-use crate::helpers::quoted_string::unescape_quoted_string;
+use crate::helpers::quoted_string::{quoted_string_opened_late, unescape_quoted_string};
 use crate::helpers::shown::{describe_char, shown_in_finding};
 use crate::helpers::word::{token_or_quoted_string, WordDefect};
 use crate::lint::Violation;
@@ -26,8 +26,8 @@ use crate::violations::list::{
 use crate::violations::quoted_pair::QUOTED_PAIR_MALFORMED;
 use crate::violations::quoted_string::{
     quoted_string_defect, QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
-    QUOTED_STRING_DELIMITER_MISSING, QUOTED_STRING_QUOTE_ESCAPE_MISSING,
-    QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN, RFC_9110_5_6_4,
+    QUOTED_STRING_DELIMITER_MISSING, QUOTED_STRING_LEADING_CHARACTER_FORBIDDEN,
+    QUOTED_STRING_QUOTE_ESCAPE_MISSING, QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN, RFC_9110_5_6_4,
 };
 use crate::violations::token::{
     token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN, TOKEN_EMPTY,
@@ -113,6 +113,7 @@ static DECLARED: &[&ViolationDef] = &[
     &TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
     &QUOTED_STRING_DELIMITER_MISSING,
     &QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN,
+    &QUOTED_STRING_LEADING_CHARACTER_FORBIDDEN,
     &QUOTED_PAIR_MALFORMED,
     &QUOTED_STRING_QUOTE_ESCAPE_MISSING,
     &QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
@@ -295,9 +296,20 @@ pub struct AltSvcHeaderSyntax;
 // cite(RFC 7838 § 3): "Note that the "quoted-string" syntax needs to be used because ":" is not an allowed character in "token"."
 // cite(RFC 9110 § 5.6.4): "quoted-string  = DQUOTE *( qdtext / quoted-pair ) DQUOTE"
 fn check_alt_authority(shown: &str, authority: &str) -> Option<Defect> {
+    // Both DQUOTEs, written after something: the string opened late, and
+    // what precedes it is the defect rather than a delimiter it carries.
+    if let Some(first) = quoted_string_opened_late(authority) {
+        return Some(Defect::named(
+            &QUOTED_STRING_LEADING_CHARACTER_FORBIDDEN,
+            format!(
+                "Alt-Svc alternative '{shown}' writes {} before the DQUOTE that opens its alt-authority, and `alt-authority` is a `quoted-string` from its first character",
+                describe_char(first)
+            ),
+        ));
+    }
     if !authority.starts_with('"') {
         // The production is its two DQUOTEs and what they enclose, so a value
-        // with neither is not a badly-written `alt-authority` but a
+        // with no whole one is not a badly-written `alt-authority` but a
         // `quoted-string` missing a delimiter -- which is the def's own
         // sentence, and the reason this rule and six others report it alike.
         return Some(Defect::named(
@@ -1258,6 +1270,11 @@ mod tests {
         "h2=example.com:443",
         "unquoted alt-authority",
         "quoted_string_delimiter_missing"
+    )]
+    #[case(
+        "h2=x\":443\"",
+        "'x' before the DQUOTE that opens its alt-authority",
+        "quoted_string_leading_character_forbidden"
     )]
     #[case("h2=\"example.com\"", "no \':\' in it", "alt_svc_port_missing")]
     #[case(
