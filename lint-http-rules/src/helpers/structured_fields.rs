@@ -662,10 +662,42 @@ pub(crate) fn parse_member_value(head: &str) -> Option<SfDefect> {
     None
 }
 
+/// The first character after the `)` that closes an Inner List, when the
+/// member goes on past it.
+///
+/// **A `)` before the end closed the list, and § 4.2.1.2 returned there.**
+/// `(a)x` is a whole Inner List with `x` after it, and what fails is the
+/// member's caller: § 4.2.1 discards OWS after a member and fails on anything
+/// but a comma, the sentence `a x` already fails. Reporting it as a list that
+/// never closed named the one delimiter it has. A `)` inside a String is
+/// data, so the close is found outside quotes; the whitespace § 4.2.1
+/// discards is skipped, so the character named is the one that failed.
+// cite(RFC 9651 § 4.2.1.2): "If the first character of input_string is ")":"
+// cite(RFC 9651 § 4.2.1): "Consume the first character of input_string; if it is not ",", fail parsing."
+fn after_inner_list_close(head: &str) -> Option<char> {
+    let mut scan = QuoteScan::default();
+    let close = head
+        .char_indices()
+        .skip(1)
+        .find(|&(_, c)| scan.outside(c) && c == ')')?
+        .0;
+    trim_ows(&head[close + 1..]).chars().next()
+}
+
 /// § 4.2.1.2 -- space-separated Items between parentheses.
 pub(crate) fn parse_inner_list(head: &str) -> Option<SfDefect> {
     // cite(RFC 9651 § 4.2.1.2): "The end of the Inner List was not found; fail parsing."
     if head.len() < 2 || !head.ends_with(')') {
+        if let Some(c) = after_inner_list_close(head) {
+            return Some(SfDefect::at(
+                SfDefectKind::ValueMalformed,
+                format!(
+                    "{} follows the ')' that closes the inner list '{}'",
+                    crate::helpers::shown::describe_char(c),
+                    head
+                ),
+            ));
+        }
         return Some(SfDefect::at(
             SfDefectKind::InnerListMalformed,
             format!("unterminated inner list '{}'", head),
@@ -811,6 +843,32 @@ pub(crate) fn parse_parameters(parts: &[&str]) -> Option<SfDefect> {
 mod tests {
     use super::*;
     use rstest::rstest;
+
+    /// A list closed before the member ends goes on past its `)`, which is the
+    /// comma § 4.2.1 wants and not the parenthesis § 4.2.1.2 does; a `)` inside
+    /// a String is data and closes nothing. One that never closes is still the
+    /// Inner List's own defect.
+    #[rstest]
+    #[case("(a)x", Some((SfDefectKind::ValueMalformed, "'x' follows the ')'")))]
+    #[case("(a) x", Some((SfDefectKind::ValueMalformed, "'x' follows the ')'")))]
+    #[case("(\"a)\")x", Some((SfDefectKind::ValueMalformed, "'x' follows the ')'")))]
+    #[case("(a", Some((SfDefectKind::InnerListMalformed, "unterminated inner list")))]
+    #[case("(\"a)\"", Some((SfDefectKind::InnerListMalformed, "unterminated inner list")))]
+    #[case("(a b)", None)]
+    fn an_inner_list_closed_before_its_member_ends_is_not_unterminated(
+        #[case] head: &str,
+        #[case] expected: Option<(SfDefectKind, &str)>,
+    ) {
+        let found = parse_inner_list(head);
+        match (found, expected) {
+            (None, None) => {}
+            (Some(d), Some((kind, said))) => {
+                assert_eq!(d.kind, kind, "{head:?}: {}", d.message);
+                assert!(d.message.contains(said), "{head:?}: {}", d.message);
+            }
+            (found, _) => panic!("{head:?}: {:?}", found.map(|d| d.message)),
+        }
+    }
 
     /// An Item's bare item is the text before its first `;` outside a String,
     /// as written: a trailing %xA0, read as U+00A0, is an octet the sender put
