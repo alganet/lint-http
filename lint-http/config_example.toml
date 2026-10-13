@@ -2081,6 +2081,11 @@ severity = "warn"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.etag_leading_character_forbidden]
+# Entity-tag has something before its opening quote
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.etag_trailing_character_forbidden]
 # Entity-tag is followed by something after its closing quote
 # GRAMMAR obliges the sender, so this defaults to error.

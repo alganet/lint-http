@@ -193,7 +193,7 @@ pub fn check_entity_tag(val: &str) -> Result<(), EntityTagDefect> {
     // reported `"a\"` for a trailing escape the production generates, and
     // accepted `"a\"b"` as an escaped DQUOTE the production cannot hold.
     let Some(open) = rest.strip_prefix('"') else {
-        return Err(EntityTagDefect::DelimiterMissing);
+        return Err(opened_late(rest));
     };
     let Some(inner) = open.strip_suffix('"') else {
         return closed_early(open);
@@ -230,6 +230,22 @@ fn closed_early(open: &str) -> Result<(), EntityTagDefect> {
     }
 }
 
+/// A value that does not open with a DQUOTE where the tag must.
+///
+/// **Two DQUOTEs later in the value are a tag with something before it.**
+/// `x"abc"` and `W/ "abc"` carry both delimiters, and reporting either as a
+/// missing delimiter told its sender to quote a tag that was quoted. The first
+/// character is the finding, the mirror of [`closed_early`]: the production
+/// has no room for anything between the weakness indicator, or the start of
+/// the value, and the opening DQUOTE. With fewer than two DQUOTEs, nothing
+/// encloses a tag and the delimiter is what is missing.
+fn opened_late(rest: &str) -> EntityTagDefect {
+    match rest.chars().next() {
+        Some(c) if rest.matches('"').count() >= 2 => EntityTagDefect::LeadingCharacter(c),
+        _ => EntityTagDefect::DelimiterMissing,
+    }
+}
+
 /// `etagc`, over a single character.
 ///
 /// The class is the visible US-ASCII minus the DQUOTE that delimits the tag,
@@ -243,9 +259,10 @@ fn is_etagc(c: char) -> bool {
 
 /// Why a value is not an `entity-tag`.
 ///
-/// Four defects: the production is a two-character prefix, two delimiters and
-/// a character class, and the fourth is what the production has no room for
-/// once those three are whole — anything after the closing DQUOTE.
+/// Five defects: the production is a two-character prefix, two delimiters and
+/// a character class, and the last two are what the production has no room
+/// for once those three are whole — anything before the opening DQUOTE, and
+/// anything after the closing one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EntityTagDefect {
     /// A weakness indicator in any spelling but `W/`.
@@ -257,6 +274,9 @@ pub enum EntityTagDefect {
     BadCharacter(char),
     /// A complete `opaque-tag` with this character after its closing DQUOTE.
     TrailingCharacter(char),
+    /// A value whose `opaque-tag` opens later than it may, with this
+    /// character first: before the opening DQUOTE, or between `W/` and it.
+    LeadingCharacter(char),
 }
 
 impl EntityTagDefect {
@@ -276,6 +296,10 @@ impl EntityTagDefect {
             ),
             Self::TrailingCharacter(c) => format!(
                 "{} follows the double quote that closes the opaque-tag",
+                crate::helpers::shown::describe_char(c)
+            ),
+            Self::LeadingCharacter(c) => format!(
+                "{} precedes the double quote that opens the opaque-tag",
                 crate::helpers::shown::describe_char(c)
             ),
         }
@@ -403,7 +427,18 @@ mod tests {
     #[case("\"a\\\"", Ok(()))]
     #[case("\"a\\\"b\"", Err(EntityTagDefect::BadCharacter('"')))]
     #[case("w/\"abc\"", Err(EntityTagDefect::WeakIndicatorInvalid))]
-    #[case("W\"abc\"", Err(EntityTagDefect::DelimiterMissing))]
+    // Opened late: both delimiters are there, and what comes before the
+    // first is the defect -- a weakness indicator missing its slash, a space
+    // after the indicator, any text before the tag.
+    #[case("W\"abc\"", Err(EntityTagDefect::LeadingCharacter('W')))]
+    #[case("W/ \"abc\"", Err(EntityTagDefect::LeadingCharacter(' ')))]
+    #[case("x\"abc\"", Err(EntityTagDefect::LeadingCharacter('x')))]
+    #[case("640/\"6acbdd08-5ebe6\"", Err(EntityTagDefect::LeadingCharacter('6')))]
+    #[case("x\"a\"y", Err(EntityTagDefect::LeadingCharacter('x')))]
+    // Fewer than two DQUOTEs enclose nothing: the delimiter is what is missing.
+    #[case("x\"abc", Err(EntityTagDefect::DelimiterMissing))]
+    #[case("abc\"", Err(EntityTagDefect::DelimiterMissing))]
+    #[case("W/abc", Err(EntityTagDefect::DelimiterMissing))]
     #[case("\"\"", Ok(()))]
     // Neither is `etagc`, and both enter a `HeaderValue`, so both reach the
     // entry the class maps to.

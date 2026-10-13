@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-//! `entity-tag` defects — the four ways a validator is not one.
+//! `entity-tag` defects — the five ways a validator is not one.
 //!
 //! One production, three fields: an `ETag` a response sends, and the
 //! `If-Match` and `If-None-Match` lists a request sends back. RFC 9110 § 8.8.3
@@ -23,7 +23,10 @@
 //! `"a\"b"` is a tag holding a DQUOTE ([`ETAG_CHARACTER_FORBIDDEN`]), and one
 //! that does not is a tag closed before the end with text after it
 //! ([`ETAG_TRAILING_CHARACTER_FORBIDDEN`]): one reading of where the tag ends,
-//! taken from the octet a sender most plausibly meant as its last.
+//! taken from the octet a sender most plausibly meant as its last. The start
+//! is read the same way from the other side: a value with two DQUOTEs that
+//! does not open with one is a tag with something before it
+//! ([`ETAG_LEADING_CHARACTER_FORBIDDEN`]), and not one missing a delimiter.
 //!
 //! **One entry is not about the production.** A strong tag is a claim about
 //! the octets it names — that no other representation of the resource carries
@@ -140,6 +143,32 @@ defects! {
         strength: Strength::Grammar,
     }
 
+    /// A whole `opaque-tag` with something written before its opening DQUOTE.
+    ///
+    /// **Both delimiters are there**, so this is not [`ETAG_DELIMITER_MISSING`]
+    /// either, which was reported here and told the sender of `x"abc"` that
+    /// its tag must sit between two double quotes — which it does. It is the
+    /// mirror of [`ETAG_TRAILING_CHARACTER_FORBIDDEN`]: the production is
+    /// `[ weak ] opaque-tag` with nothing between the two parts and nothing
+    /// before the first, so a space after `W/`, a `W` that lost its slash and
+    /// a prefix written outside the quotes are all text where the tag must
+    /// open. The finding names the first character, which is where the value
+    /// stops being the production.
+    ///
+    /// `error` with the family: one sender writing one value the production
+    /// does not generate, and a recipient comparing tags character by
+    /// character (§ 8.8.3.2) has no rule for which part of it is the tag.
+    ///
+    // cite(RFC 9110 § 8.8.3, label: opaque-tag opens the production): "entity-tag = [ weak ] opaque-tag weak = %s"W/" opaque-tag = DQUOTE *etagc DQUOTE"
+    ETAG_LEADING_CHARACTER_FORBIDDEN = {
+        id: "etag_leading_character_forbidden",
+        title: "Entity-tag has something before its opening quote",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9110_8_8_3],
+        strength: Strength::Grammar,
+    }
+
     /// An `ETag` whose whole value is `*`.
     ///
     /// **Worth an id of its own although [`ETAG_DELIMITER_MISSING`] would
@@ -211,6 +240,7 @@ pub fn entity_tag_defect(defect: EntityTagDefect) -> &'static ViolationDef {
         EntityTagDefect::DelimiterMissing => &ETAG_DELIMITER_MISSING,
         EntityTagDefect::BadCharacter(_) => &ETAG_CHARACTER_FORBIDDEN,
         EntityTagDefect::TrailingCharacter(_) => &ETAG_TRAILING_CHARACTER_FORBIDDEN,
+        EntityTagDefect::LeadingCharacter(_) => &ETAG_LEADING_CHARACTER_FORBIDDEN,
     }
 }
 
@@ -218,8 +248,8 @@ pub fn entity_tag_defect(defect: EntityTagDefect) -> &'static ViolationDef {
 mod tests {
     use super::*;
 
-    /// Four variants, four ids: the prefix, the delimiters, the class, and
-    /// what follows the close.
+    /// Five variants, five ids: the prefix, the delimiters, the class, what
+    /// follows the close, and what comes before the open.
     #[test]
     fn each_entity_tag_defect_maps_to_its_own_id() {
         for (defect, id) in [
@@ -236,6 +266,10 @@ mod tests {
                 EntityTagDefect::TrailingCharacter('/'),
                 "etag_trailing_character_forbidden",
             ),
+            (
+                EntityTagDefect::LeadingCharacter('x'),
+                "etag_leading_character_forbidden",
+            ),
         ] {
             assert_eq!(entity_tag_defect(defect).id, id);
         }
@@ -244,15 +278,16 @@ mod tests {
     /// The severities came out flat, and that is a finding rather than an
     /// omission: nothing here is invisible (a control octet cannot reach a
     /// field value), nothing parses into something impossible, and every one of
-    /// the four is one sender writing one value the production does not
+    /// the five is one sender writing one value the production does not
     /// generate.
     #[test]
-    fn the_four_defects_rank_together() {
+    fn the_five_defects_rank_together() {
         for def in [
             &ETAG_WEAK_INDICATOR_INVALID,
             &ETAG_DELIMITER_MISSING,
             &ETAG_CHARACTER_FORBIDDEN,
             &ETAG_TRAILING_CHARACTER_FORBIDDEN,
+            &ETAG_LEADING_CHARACTER_FORBIDDEN,
         ] {
             assert_eq!(def.default_severity, Severity::Error);
         }
