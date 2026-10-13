@@ -46,7 +46,7 @@ impl RuleMeta for CrossOriginOpenerPolicyValid {
     }
 
     fn description(&self) -> &'static str {
-        "This rule checks the `Cross-Origin-Opener-Policy` response header value and ensures it is one of the allowed tokens: **`same-origin`**, **`same-origin-allow-popups`**, **`noopener-allow-popups`**, or **`unsafe-none`**. The value is a structured-field token, compared as written — a browser reading `Same-Origin` ignores the header — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `same-origin-plus-COEP` is an opener policy value, but the HTML Standard states it cannot be set directly through this header — it results from combining `same-origin` with a compatible `Cross-Origin-Embedder-Policy` — so a response carrying it is flagged. This header is response-only; the rule applies to server responses."
+        "This rule checks the `Cross-Origin-Opener-Policy` response header value and ensures it is one of the allowed tokens: **`same-origin`**, **`same-origin-allow-popups`**, **`noopener-allow-popups`**, or **`unsafe-none`**. The value is a structured-field token, compared as written — a browser reading `Same-Origin` ignores the header — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `same-origin-plus-COEP` is an opener policy value, but the HTML Standard states it cannot be set directly through this header — it results from combining `same-origin` with a compatible `Cross-Origin-Embedder-Policy` — so a response carrying it is flagged. This header is response-only; the rule applies to server responses. The policy is a Document's, so on a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a manifest or a `fetch()` call (`empty`) — no browser reads the header at all; a value it could not read is still reported there, and the message says the header has no reader instead of naming what the document gets."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -88,6 +88,11 @@ impl RuleMeta for CrossOriginOpenerPolicyValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(unsupported value)"),
                 snippet: "HTTP/1.1 200 OK\nCross-Origin-Opener-Policy: other",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(on a fetch() call's answer, which becomes no Document, so no browser reads it there)"),
+                snippet: "GET /api/user HTTP/1.1\nHost: example.com\nSec-Fetch-Dest: empty\n\nHTTP/1.1 200 OK\nContent-Type: application/json\nCross-Origin-Opener-Policy: restrict-properties",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -171,13 +176,29 @@ impl Rule for CrossOriginOpenerPolicyValid {
             // to leave.
             // cite(HTML § 7.1.3.1): "The token may also have attached parameters; of these, the "report-to" parameter can have a string value that is the name of an appropriate endpoint."
             // cite(HTML § 7.1.3.1): "Likewise, user agents will ignore this header if the value cannot be parsed as a token."
+            //
+            // What a browser does with the value is said only of a response it
+            // reads the header on. The policy is a Document's, so a response
+            // to a subresource request, which becomes no Document, has no
+            // reader for it at all, and the finding says so instead.
+            // cite(HTML § 7.1.3.1): "A Document's cross-origin opener policy is derived from the `Cross-Origin-Opener-Policy` and `Cross-Origin-Opener-Policy-Report-Only` HTTP response headers."
+            let subresource = crate::helpers::fetch_destination::subresource(&tx.request.headers);
+            let consequence = |otherwise: &str| {
+                match &subresource {
+                Some(dest) => format!(
+                    "; it answers a subresource request (Sec-Fetch-Dest: {dest}), which becomes no Document, so no browser reads the header here"
+                ),
+                None => otherwise.to_string(),
+            }
+            };
             if let Some(defect) = crate::helpers::structured_fields::parse_item(val) {
                 return Some(ctx.report_with(
                     &CROSS_ORIGIN_OPENER_POLICY_INVALID,
                     format!(
-                        "Cross-Origin-Opener-Policy '{}' does not parse as a structured-field item ({}), so a browser ignores it and the document gets 'unsafe-none'",
+                        "Cross-Origin-Opener-Policy '{}' does not parse as a structured-field item ({}){}",
                         crate::helpers::shown::shown_in_finding(val),
-                        defect.message
+                        defect.message,
+                        consequence(", so a browser ignores it and the document gets 'unsafe-none'")
                     ),
                 ));
             }
@@ -208,8 +229,9 @@ impl Rule for CrossOriginOpenerPolicyValid {
             Some(ctx.report_with(
                 &CROSS_ORIGIN_OPENER_POLICY_INVALID,
                 format!(
-                    "Cross-Origin-Opener-Policy token '{}' is none of the four a browser acts on ('same-origin', 'same-origin-allow-popups', 'noopener-allow-popups', 'unsafe-none', compared as written), so the header is ignored and the document gets 'unsafe-none'",
-                    crate::helpers::shown::shown_in_finding(token)
+                    "Cross-Origin-Opener-Policy token '{}' is none of the four a browser acts on ('same-origin', 'same-origin-allow-popups', 'noopener-allow-popups', 'unsafe-none', compared as written){}",
+                    crate::helpers::shown::shown_in_finding(token),
+                    consequence(", so the header is ignored and the document gets 'unsafe-none'")
                 ),
             ))
         };
@@ -227,6 +249,70 @@ mod tests {
     use rstest::rstest;
 
     use crate::test_helpers::make_test_transaction;
+
+    /// What a browser does with the value is said of a response it reads the
+    /// header on. A response to a subresource request becomes no Document,
+    /// so the finding says the header has no reader there; a navigation, and a
+    /// request that does not say what it is, keep the sentence about the
+    /// document. The finding itself is the same on every one.
+    #[rstest]
+    #[case::fetch_call(
+        Some("empty"),
+        "restrict-properties",
+        "(Sec-Fetch-Dest: empty), which becomes no Document"
+    )]
+    #[case::manifest(
+        Some("manifest"),
+        "restrict-properties",
+        "(Sec-Fetch-Dest: manifest), which becomes no Document"
+    )]
+    #[case::unparsable_image(
+        Some("image"),
+        "same-origin;",
+        "(Sec-Fetch-Dest: image), which becomes no Document"
+    )]
+    #[case::navigation(
+        Some("document"),
+        "restrict-properties",
+        "the document gets 'unsafe-none'"
+    )]
+    #[case::iframe(
+        Some("iframe"),
+        "restrict-properties",
+        "the document gets 'unsafe-none'"
+    )]
+    #[case::unstated(None, "restrict-properties", "the document gets 'unsafe-none'")]
+    fn the_sentence_names_a_document_only_where_one_is_made(
+        #[case] dest: Option<&str>,
+        #[case] value: &str,
+        #[case] expected: &str,
+    ) {
+        let rule = CrossOriginOpenerPolicyValid;
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("cross-origin-opener-policy", value)],
+        );
+        if let Some(dest) = dest {
+            tx.request
+                .headers
+                .insert("sec-fetch-dest", dest.parse().unwrap());
+        }
+        let v = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        )
+        .expect("a finding");
+        assert_eq!(v.violation, "cross_origin_opener_policy_invalid");
+        assert!(v.message.contains(expected), "{dest:?}: {}", v.message);
+        assert_eq!(
+            v.message.contains("no browser reads the header here"),
+            !expected.contains("the document gets"),
+            "{dest:?}: {}",
+            v.message
+        );
+    }
 
     #[rstest]
     #[case(Some("same-origin"), false)]
