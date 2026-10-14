@@ -75,21 +75,33 @@ pub fn find_non_uri_char(s: &str) -> Option<char> {
 // cite(RFC 3986 § 3.5, label: fragment): "fragment    = *( pchar / "/" / "?" )"
 // cite(RFC 3986 § 3.2): "The authority component is preceded by a double slash ("//") and is terminated by the next slash ("/"), question mark ("?"), or number sign ("#") character, or by the end of the URI."
 pub fn find_bracket_outside_authority(reference: &str) -> Option<char> {
-    let rest = match super::scheme::scheme_prefix(reference) {
-        Some(scheme) if super::scheme::validate_scheme_name(scheme).is_ok() => {
-            &reference[scheme.len() + 1..]
-        }
-        _ => reference,
+    let authority = authority_span(reference).unwrap_or(0..0);
+    reference
+        .char_indices()
+        .find(|&(i, c)| matches!(c, '[' | ']') && !authority.contains(&i))
+        .map(|(_, c)| c)
+}
+
+/// The byte range of the authority a reference writes after its `//`, or
+/// `None` when it writes none.
+///
+/// The span [`find_bracket_outside_authority`] reads the brackets around, and
+/// public because the WHATWG URL Standard draws the same line for a URL string:
+/// its host is the one place it admits them too, and its path, query and
+/// fragment strings are URL units, which neither bracket is.
+pub fn authority_span(reference: &str) -> Option<std::ops::Range<usize>> {
+    let start = match super::scheme::scheme_prefix(reference) {
+        Some(scheme) if super::scheme::validate_scheme_name(scheme).is_ok() => scheme.len() + 1,
+        _ => 0,
     };
-    let rest = match rest.strip_prefix("//") {
-        Some(authority_on) => {
-            &authority_on[authority_on
+    let from = start + 2;
+    let authority_on = reference[start..].strip_prefix("//")?;
+    Some(
+        from..from
+            + authority_on
                 .find(['/', '?', '#'])
-                .unwrap_or(authority_on.len())..]
-        }
-        None => rest,
-    };
-    find_bracket(rest)
+                .unwrap_or(authority_on.len()),
+    )
 }
 
 /// The first `[` or `]` in `s`, which a caller has already cut down to the

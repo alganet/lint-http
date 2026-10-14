@@ -285,11 +285,12 @@ impl Rule for RequestUriPercentEncodingValid {
                 return Some(ctx.report_with(
                     &URI_BRACKET_FORBIDDEN,
                     format!(
-                        "Request target '{shown}' holds '{ch}' in its path or query. A square \
+                        "Request target '{shown}' holds {} in its path or query. A square \
                          bracket is a URI character only around an IP-literal host, which is the \
                          one place the URI syntax allows it; written anywhere after the authority \
                          it is data, and data a component does not list is percent-encoded, as \
                          '%{:02X}'",
+                        crate::helpers::shown::describe_char(ch),
                         ch as u32
                     ),
                 ));

@@ -963,8 +963,9 @@ fn link_uri_reference_defect(what: &str, target: &str) -> Option<Defect> {
         return Some(Defect::named(
             &URI_BRACKET_FORBIDDEN,
             format!(
-                "{what} '{}' holds '{c}' in its path, query or fragment, where a square bracket is data: the URI syntax allows one only around an IP-literal host, so anywhere else it is percent-encoded, as '%{:02X}'",
+                "{what} '{}' holds {} in its path, query or fragment, where a square bracket is data: the URI syntax allows one only around an IP-literal host, so anywhere else it is percent-encoded, as '%{:02X}'",
                 shown_in_finding(target),
+                describe_char(c),
                 c as u32
             ),
         ));
@@ -1758,8 +1759,9 @@ fn relation_type_defect(t: &str) -> Result<(), Defect> {
         return Err(Defect::named(
             &URI_BRACKET_FORBIDDEN,
             format!(
-                "names the extension relation type '{}', which holds '{c}' past its host, where the URI syntax has no place for a square bracket, and so is not a URI",
-                shown_in_finding(t)
+                "names the extension relation type '{}', which holds {} past its host, where the URI syntax has no place for a square bracket, and so is not a URI",
+                shown_in_finding(t),
+                describe_char(c)
             ),
         ));
     }
