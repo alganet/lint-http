@@ -6,14 +6,14 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::uri::{
     PERCENT_ENCODING_DIGITS_MISSING, PERCENT_ENCODING_MALFORMED, RFC_3986_2, RFC_3986_2_1,
-    URI_CHARACTER_FORBIDDEN,
+    RFC_3986_3_2_2, URI_BRACKET_FORBIDDEN, URI_CHARACTER_FORBIDDEN,
 };
 use crate::violations::ViolationDef;
 
 pub struct RequestUriPercentEncodingValid;
 
-/// The alphabet and the triplet, which between them are the whole of what this
-/// rule reads out of the request target.
+/// The alphabet, the triplet and the brackets, which between them are the whole
+/// of what this rule reads out of the request target.
 ///
 /// Both are RFC 3986's and every field carrying a URI reference measures them
 /// the same way — a `Referer`, a `Location` and a `Content-Location` draw these
@@ -24,11 +24,13 @@ pub struct RequestUriPercentEncodingValid;
 /// The two are kept apart because they answer different questions of the same
 /// octet: `%` is a URI character, so it passes the alphabet and fails the
 /// triplet, and every other refused octet fails the alphabet before any
-/// component rule is reached.
+/// component rule is reached. The brackets are the third answer: URI
+/// characters that pass the alphabet and that only the host admits.
 static DECLARED: &[&ViolationDef] = &[
     &URI_CHARACTER_FORBIDDEN,
     &PERCENT_ENCODING_DIGITS_MISSING,
     &PERCENT_ENCODING_MALFORMED,
+    &URI_BRACKET_FORBIDDEN,
 ];
 
 /// The specification references this rule declares, each named so a finding
@@ -80,7 +82,7 @@ impl RuleMeta for RequestUriPercentEncodingValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads the characters of the request target and asks whether it is properly percent-encoded — percent-encoding being the one mechanism a URI has for carrying an octet whose character is outside the set a URI may be written with (RFC 3986 §2.1).\n\n**Every `%` opens a triplet.** `pct-encoded = \"%\" HEXDIG HEXDIG`, and the percent character has no second role: it is *\"the indicator for percent-encoded octets\"*, so one meant as data is written `%25` (RFC 3986 §2.4). A `%` at the end of the value, or one followed by anything that is not two hexadecimal digits, therefore derives from no production. The two are reported as themselves — a run that stops short and a run with a non-hex character are different mistakes — and both matter to the recipient rather than only to the sender: *\"Once produced, a URI is always in its percent-encoded form\"*, so what follows a `%` is read as an encoding whatever was meant by it, and §2.4 warns that octets decoded before their components are separated can be taken for delimiters.\n\n**Every other character has to be one a URI is composed from.** A URI is written with *\"digits, letters, and a few graphic symbols\"* (RFC 3986 §2), and the notation's terminals are US-ASCII codepoints — so `{`, `}`, `|`, `\\`, `^`, `` ` ``, `<`, `>`, `\"`, a space and every non-ASCII character are outside the alphabet, whatever component they sit in. Each is an octet §2.1 asks to be percent-encoded, and writing it raw is the same defect as a malformed triplet seen from the other side: `/caf\u{e9}/` is reported and `/caf%C3%A9/` is not. Both branches rest on RFC 9110 §2.2's *\"A sender MUST NOT generate protocol elements that do not match the grammar defined by the corresponding ABNF rules\"*, which reaches a URI production because §4.1 adopts the generic syntax's rules by name for the HTTP elements that carry one.\n\n**The rule is not version-gated.** An HTTP/1.x capture records the request-target from the request-line; HTTP/2 and HTTP/3 send no request-line, and what is recorded is the target URI their transport reassembled from pseudo-header fields, whose `:path` is the path and query parts of that same target URI (RFC 9113 §8.3.1, RFC 9114 §4.3.1). The characters are the same productions' characters either way, and RFC 9110 §7.1's *\"request target\"* is the name that covers all three.\n\n**Hexadecimal case is not part of the check, and that is a decision.** RFC 3986 §2.1 recommends uppercase — *\"For consistency, URI producers and normalizers should use uppercase hexadecimal digits for all percent-encodings\"* — and the sentence immediately before it is why the recommendation is not a finding: the digits are *\"equivalent\"*, and two URIs differing only in that case are the same URI. The notation says it from the other direction, a quoted string in an ABNF rule being case-insensitive (RFC 5234 §2.3), so `%2f` derives from `HEXDIG` exactly as `%2F` does. RFC 3986 states no BCP 14 requirement anywhere in the document; reporting a lowercase digit would be enforcing a preference as a rule.\n\n**What this rule can and cannot see.** A malformed triplet survives the proxy's own capture path intact — the URI parser it builds `tx.request.uri` with accepts `%`, `%2`, `%2G` and `%zz` without complaint — so these findings are reachable on live traffic, unlike a fragment, which that same parser removes before a transaction exists. The character half is reachable in part: `{`, `}`, `|`, `\\`, `^`, `\"` and non-ASCII characters all reach a capture, while `<`, `>`, `` ` `` and a space are refused before one is written and arrive only in a capture recorded elsewhere and read back through the `lint-captures` subcommand. A test pins that boundary.\n\n**What this rule does not decide.** Whether a character sits in a component that admits it. The alphabet measured is the union of every component's, and the generic syntax writes several: `pchar` admits `:` and `@`, `query` adds `/` and `?`, `reg-name` has neither (RFC 3986 §3.3, §3.4, §3.2.2). A `[` is in the union — the host productions use it for an IP-literal — and derives from none of those three, so `/a[b]c` is not reported here, because splitting the target into its components is not something this rule does. What it reports is a character that no component admits, which is a finding wherever it sits. Which of the four forms an HTTP/1.x request-target derives from, and whether the method may use that form, is `request_target_form_valid` — which also reports whitespace in a request-line's target on a sentence of its own (RFC 9112 §3.2 excludes whitespace from the request-target by name and asks a recipient not to autocorrect it), so a space in an HTTP/1.x target draws two findings saying two different things about it. Whether the target carries a fragment is `request_target_no_fragment`. Whether an encoded octet *should* have been left decoded — RFC 3986 §6.2.2.2's normalization of a percent-encoded unreserved character — is nobody's finding: the two spellings identify the same resource.\n\n**A target a redirect handed is the server's.** RFC 9110 §15.4 has a user agent redirect to the URI a `Location` references, and a browser's URL parser leaves a `%` that opens no triplet, or a `{`, where it found them, so the target it sends is the server's reference as written. That defect is reported on the `Location`. A target that is the reference a 3xx whose request left before this one did may have handed it is not read here, since a user agent follows a `Location` when the header section arrives and does not wait for the body: resolved against the request it answered, its path and query compared after RFC 3986 §6.2.2's normalization and its authority in RFC 9110 §4.2.3's normal form, since a user agent drops a default port. One that differs in anything else is the client's own."
+        "Reads the characters of the request target and asks whether it is properly percent-encoded — percent-encoding being the one mechanism a URI has for carrying an octet whose character is outside the set a URI may be written with (RFC 3986 §2.1).\n\n**Every `%` opens a triplet.** `pct-encoded = \"%\" HEXDIG HEXDIG`, and the percent character has no second role: it is *\"the indicator for percent-encoded octets\"*, so one meant as data is written `%25` (RFC 3986 §2.4). A `%` at the end of the value, or one followed by anything that is not two hexadecimal digits, therefore derives from no production. The two are reported as themselves — a run that stops short and a run with a non-hex character are different mistakes — and both matter to the recipient rather than only to the sender: *\"Once produced, a URI is always in its percent-encoded form\"*, so what follows a `%` is read as an encoding whatever was meant by it, and §2.4 warns that octets decoded before their components are separated can be taken for delimiters.\n\n**Every other character has to be one a URI is composed from.** A URI is written with *\"digits, letters, and a few graphic symbols\"* (RFC 3986 §2), and the notation's terminals are US-ASCII codepoints — so `{`, `}`, `|`, `\\`, `^`, `` ` ``, `<`, `>`, `\"`, a space and every non-ASCII character are outside the alphabet, whatever component they sit in. Each is an octet §2.1 asks to be percent-encoded, and writing it raw is the same defect as a malformed triplet seen from the other side: `/caf\u{e9}/` is reported and `/caf%C3%A9/` is not. Both branches rest on RFC 9110 §2.2's *\"A sender MUST NOT generate protocol elements that do not match the grammar defined by the corresponding ABNF rules\"*, which reaches a URI production because §4.1 adopts the generic syntax's rules by name for the HTTP elements that carry one.\n\n**The rule is not version-gated.** An HTTP/1.x capture records the request-target from the request-line; HTTP/2 and HTTP/3 send no request-line, and what is recorded is the target URI their transport reassembled from pseudo-header fields, whose `:path` is the path and query parts of that same target URI (RFC 9113 §8.3.1, RFC 9114 §4.3.1). The characters are the same productions' characters either way, and RFC 9110 §7.1's *\"request target\"* is the name that covers all three.\n\n**Hexadecimal case is not part of the check, and that is a decision.** RFC 3986 §2.1 recommends uppercase — *\"For consistency, URI producers and normalizers should use uppercase hexadecimal digits for all percent-encodings\"* — and the sentence immediately before it is why the recommendation is not a finding: the digits are *\"equivalent\"*, and two URIs differing only in that case are the same URI. The notation says it from the other direction, a quoted string in an ABNF rule being case-insensitive (RFC 5234 §2.3), so `%2f` derives from `HEXDIG` exactly as `%2F` does. RFC 3986 states no BCP 14 requirement anywhere in the document; reporting a lowercase digit would be enforcing a preference as a rule.\n\n**What this rule can and cannot see.** A malformed triplet survives the proxy's own capture path intact — the URI parser it builds `tx.request.uri` with accepts `%`, `%2`, `%2G` and `%zz` without complaint — so these findings are reachable on live traffic, unlike a fragment, which that same parser removes before a transaction exists. The character half is reachable in part: `{`, `}`, `|`, `\\`, `^`, `\"` and non-ASCII characters all reach a capture, while `<`, `>`, `` ` `` and a space are refused before one is written and arrive only in a capture recorded elsewhere and read back through the `lint-captures` subcommand. A test pins that boundary.\n\n**A square bracket is read by where it sits.** The alphabet measured is the union of every component's, and `[` and `]` are in it because the host productions use them for an IP-literal — *\"the only place where square bracket characters are allowed in the URI syntax\"* (RFC 3986 §3.2.2). In the path and the query of an origin-form or absolute-form target, which `pchar` and `query` write without either, they are reported as `uri_bracket_forbidden`: `/a[b]c` and `/?gpp=[GPP]` are data that `%5B` and `%5D` carry, and a browser sends them raw because the URL Standard encodes neither. An authority-form target is all host, so `CONNECT [2001:db8::1]:443` is not read for them.\n\n**What this rule does not decide.** Whether any other character sits in a component that admits it. The generic syntax writes several alphabets: `pchar` admits `:` and `@`, `query` adds `/` and `?`, `reg-name` has neither (RFC 3986 §3.3, §3.4, §3.2.2), and this rule does not split the target any further than the brackets need. What it reports is a character that no component admits, which is a finding wherever it sits. Which of the four forms an HTTP/1.x request-target derives from, and whether the method may use that form, is `request_target_form_valid` — which also reports whitespace in a request-line's target on a sentence of its own (RFC 9112 §3.2 excludes whitespace from the request-target by name and asks a recipient not to autocorrect it), so a space in an HTTP/1.x target draws two findings saying two different things about it. Whether the target carries a fragment is `request_target_no_fragment`. Whether an encoded octet *should* have been left decoded — RFC 3986 §6.2.2.2's normalization of a percent-encoded unreserved character — is nobody's finding: the two spellings identify the same resource.\n\n**A target a redirect handed is the server's.** RFC 9110 §15.4 has a user agent redirect to the URI a `Location` references, and a browser's URL parser leaves a `%` that opens no triplet, or a `{`, where it found them, so the target it sends is the server's reference as written. That defect is reported on the `Location`. A target that is the reference a 3xx whose request left before this one did may have handed it is not read here, since a user agent follows a `Location` when the header section arrives and does not wait for the body: resolved against the request it answered, its path and query compared after RFC 3986 §6.2.2's normalization and its authority in RFC 9110 §4.2.3's normal form, since a user agent drops a default port. One that differs in anything else is the client's own."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -88,6 +90,7 @@ impl RuleMeta for RequestUriPercentEncodingValid {
             RFC_3986_2_1,
             RFC_3986_2,
             RFC_3986_2_4,
+            RFC_3986_3_2_2,
             RFC_9110_4_1,
             RFC_9110_2_2,
             RFC_9110_7_1,
@@ -139,6 +142,16 @@ impl RuleMeta for RequestUriPercentEncodingValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(characters no URI is composed from, written raw)"),
                 snippet: "GET /caf\u{e9}/menu HTTP/1.1\nGET /path/{id} HTTP/1.1\nGET /a|b HTTP/1.1",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(a square bracket past the host, where it is data)"),
+                snippet: "GET /pixel?gpp=[GPP] HTTP/1.1\nGET /a[b]c HTTP/1.1",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("(a square bracket around an IP-literal host, the one place it belongs)"),
+                snippet: "GET http://[2001:db8::1]/pixel?gpp=%5BGPP%5D HTTP/1.1\nHost: [2001:db8::1]",
             },
         ]
     }
@@ -226,11 +239,10 @@ impl Rule for RequestUriPercentEncodingValid {
             // The alphabet measured is the *union* of every component's, and that is
             // the rule's floor rather than its ceiling: the generic syntax writes
             // several alphabets, and a character can be inside the union and outside
-            // the component it was written in -- '[' derives from none of the three
-            // productions below, and this rule reports it in none of them, because it
-            // does not split the target into components. What it reports is a
-            // character no component admits, which is a finding whichever component
-            // it sits in. `description()` publishes the half that is left.
+            // the component it was written in. What it reports is a character no
+            // component admits, which is a finding whichever component it sits in;
+            // the brackets, which only the host admits, are read after it, and
+            // `description()` publishes the half that is left.
             // cite(RFC 3986 § 3.3, label: pchar): "pchar         = unreserved / pct-encoded / sub-delims / ":" / "@""
             // cite(RFC 3986 § 3.4, label: query): "query       = *( pchar / "/" / "?" )"
             // cite(RFC 3986 § 3.2.2, label: reg-name): "reg-name    = *( unreserved / pct-encoded / sub-delims )"
@@ -250,6 +262,34 @@ impl Rule for RequestUriPercentEncodingValid {
                          symbols, the notation's terminals being US-ASCII codepoints. An octet whose \
                          character is outside that set is carried by percent-encoding it, and this one \
                          was written raw, so no component's production derives this target",
+                        ch as u32
+                    ),
+                ));
+            }
+
+            // `[` and `]` passed the alphabet because the host is written with
+            // them, and the host is the one place they are. Past the authority
+            // they are data, and data a component does not list is percent-encoded.
+            // The target's form decides where that is: an authority-form target is
+            // all host and carries no path, and the helper answers `None` for it
+            // and for `*`.
+            // cite(RFC 3986 § 3.2.2): "This is the only place where square bracket characters are allowed in the URI syntax."
+            // cite(RFC 9112 § 3.2, label: request-target forms): "request-target = origin-form / absolute-form / authority-form / asterisk-form"
+            if let Some(ch) =
+                crate::helpers::request_target::extract_path_and_query_from_request_target(target)
+                    .as_deref()
+                    .and_then(crate::helpers::uri::find_bracket)
+            {
+                let shown = crate::helpers::shown::shown_in_finding(target);
+
+                return Some(ctx.report_with(
+                    &URI_BRACKET_FORBIDDEN,
+                    format!(
+                        "Request target '{shown}' holds '{ch}' in its path or query. A square \
+                         bracket is a URI character only around an IP-literal host, which is the \
+                         one place the URI syntax allows it; written anywhere after the authority \
+                         it is data, and data a component does not list is percent-encoded, as \
+                         '%{:02X}'",
                         ch as u32
                     ),
                 ));
@@ -301,6 +341,10 @@ mod tests {
     // characters that looks visible and is not a URI character.
     #[case("/a<b", "uri_character_forbidden")]
     #[case("/a b", "uri_character_forbidden")]
+    // A square bracket is inside that set and outside every component past
+    // the authority, and all four read it there the same way.
+    #[case("/a[b]c", "uri_bracket_forbidden")]
+    #[case("/x?gpp=[GPP]", "uri_bracket_forbidden")]
     fn four_fields_carrying_a_uri_report_one_id(#[case] value: &str, #[case] id: &str) {
         let mut request = crate::test_helpers::make_test_transaction();
         request.request.uri = format!("http://example.com{value}");
@@ -412,12 +456,49 @@ mod tests {
     /// built from them is clean however unusual it looks -- and so are the two
     /// method-specific forms, which are `request_target_form_valid`'s
     /// question and not this one's.
-    /// The union is the floor and not the ceiling: `[` derives from neither
-    /// `pchar` nor `query` nor `reg-name`, and is not reported, because the
-    /// target is never split into the components those productions belong to.
-    #[test]
-    fn a_character_in_the_wrong_component_is_not_this_rules_finding() {
-        assert_eq!(judge("/a[b]c", "HTTP/1.1"), None);
+    /// The union is the floor and not the ceiling: `[` and `]` are in it for an
+    /// IP-literal host, and derive from neither `pchar` nor `query`, so they are
+    /// read for where they sit. An authority-form target is all host, and an IP
+    /// literal in an absolute-form one is the place they belong.
+    #[rstest]
+    #[case("/a[b]c", Some('['))]
+    #[case("/x?gpp=[GPP]", Some('['))]
+    #[case("/x?f]=1", Some(']'))]
+    #[case("http://example.com?f[x]=1", Some('['))]
+    #[case("https://example.com/x?f[x]=1", Some('['))]
+    #[case("http://[2001:db8::1]/x", None)]
+    #[case("http://[2001:db8::1]:8080/x?gpp=%5BGPP%5D", None)]
+    #[case("[2001:db8::1]:443", None)]
+    #[case("*", None)]
+    fn a_square_bracket_is_read_for_where_it_sits(
+        #[case] uri: &str,
+        #[case] bracket: Option<char>,
+        #[values("HTTP/1.1", "HTTP/2.0")] version: &str,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.uri = uri.to_string();
+        tx.request.version = version.to_string();
+        let found = crate::test_helpers::run_rule(
+            &RequestUriPercentEncodingValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "request_uri_percent_encoding_valid",
+            ]),
+        );
+        match bracket {
+            Some(ch) => {
+                let v = found.expect("a finding");
+                assert_eq!(v.violation, "uri_bracket_forbidden", "{uri}");
+                assert!(v.message.contains(&format!("'{ch}'")), "{}", v.message);
+                assert!(
+                    v.message.contains(&format!("'%{:02X}'", ch as u32)),
+                    "{}",
+                    v.message
+                );
+            }
+            None => assert!(found.is_none(), "{uri}: {found:?}"),
+        }
     }
 
     #[rstest]

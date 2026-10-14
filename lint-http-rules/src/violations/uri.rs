@@ -129,7 +129,8 @@ defects! {
     /// them, so a character outside the union is refused by every component at
     /// once and there is nothing for a per-component id to say. Whether a
     /// character sits where *its* component allows it is the component's
-    /// question and a different defect.
+    /// question and a different defect — a square bracket past the authority
+    /// is `uri_bracket_forbidden`, a bracket inside it the host's own.
     ///
     /// One entry, not a whitespace/control pair. The other subjects that split
     /// that way have two sentences doing the refusing; here § 2 draws one line
@@ -301,6 +302,40 @@ defects! {
     URI_HOST_BRACKET_FORBIDDEN = {
         id: "uri_host_bracket_forbidden",
         title: "Host holds a square bracket outside an IP literal",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_3986_3_2_2],
+    }
+
+    /// A bracket past the authority — in the path, the query or the fragment,
+    /// where none of `pchar`, `query` and `fragment` lists either. The host's
+    /// sibling above is a bracket inside the authority; this one is a bracket
+    /// that never was in it, and both are the same sentence read from either
+    /// side.
+    ///
+    /// Kept apart from `uri_character_forbidden` because the octet is a URI
+    /// character: `[` and `]` are `gen-delims`, inside the alphabet that entry
+    /// measures, so a sentence saying no URI is composed from them would be
+    /// untrue. What is wrong is where they sit, and the fix is the same as for
+    /// any reserved character used as data — `%5B` and `%5D`. The usual source
+    /// is a template whose macro was never filled (`?gpp=[GPP]`), which a
+    /// browser sends as written because the URL Standard encodes neither
+    /// bracket.
+    ///
+    /// `warn`, and at its siblings' level for their reason. The sentence below
+    /// states no keyword; the requirement is RFC 9110 § 2.2's sender MUST NOT,
+    /// which § 4.1 carries onto the generic syntax's productions, and it
+    /// reaches a raw `{` (`uri_character_forbidden`) and a bracket inside the
+    /// host (`uri_host_bracket_forbidden`) by exactly the same route. Both
+    /// stand at `warn`. A bracket past the authority is no more broken than a
+    /// brace in the same place, so the three move together or not at all; the
+    /// productions it is read against are quoted where they are read, in
+    /// `helpers::uri`.
+    ///
+    // cite(RFC 3986 § 3.2.2): "This is the only place where square bracket characters are allowed in the URI syntax."
+    URI_BRACKET_FORBIDDEN = {
+        id: "uri_bracket_forbidden",
+        title: "Path, query or fragment holds a square bracket",
         message: "",
         default_severity: Severity::Warn,
         spec: &[RFC_3986_3_2_2],
