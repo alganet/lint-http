@@ -441,7 +441,14 @@ pub fn split_set_cookie(line: &str) -> (&str, impl Iterator<Item = Attribute<'_>
 /// § 4.1.1 prints after each `;` is exactly what the trim removes.
 // cite(RFC 6265 § 4.1.1): "set-cookie-string = cookie-pair *( ";" SP cookie-av )"
 pub fn set_cookie_segments_as_written(line: &str) -> impl Iterator<Item = &str> {
-    line.split(';').skip(1)
+    set_cookie_parts_as_written(line).skip(1)
+}
+
+/// [`set_cookie_segments_as_written`] with the `cookie-pair` in front: every
+/// part of the line between its `;`s, untrimmed, for the question of what
+/// stands beside each one, which the pair answers as well as an attribute.
+pub fn set_cookie_parts_as_written(line: &str) -> impl Iterator<Item = &str> {
+    line.split(';')
 }
 
 /// The host the request was sent to, which a cookie with no `Domain` is bound

@@ -927,6 +927,47 @@ defects! {
             from the grammar, and no reader can be affected by it.",
     }
 
+    /// Whitespace beside an attribute that § 4.1.1's grammar does not print:
+    /// before a `;`, past the one `SP` after it, or on either side of an
+    /// attribute's `=`. `SameSite=None ; Secure` and `Partitioned;  Max-Age=60`
+    /// are two an origin sends.
+    ///
+    /// **Read by the production each attribute is.** The grammar prints the
+    /// `cookie-pair` and every attribute of a fixed form — `Expires=`,
+    /// `Max-Age=`, `Domain=`, `SameSite=`, `Secure`, `HttpOnly` — with nothing
+    /// between their parts, and an attribute is read as the one its name
+    /// says, as § 5.2 reads it and as `Max-Age=abc` is read as a malformed
+    /// `Max-Age` and not as an `extension-av`. A `Path` value and an attribute
+    /// no production names are any `CHAR` but the CTLs, so an `SP` there is
+    /// theirs and only a tab is outside them.
+    ///
+    /// **Beside [`COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING`], not inside it.**
+    /// That entry is the `SP` the separator prints and the line left out, and
+    /// a tab standing where it belongs is still its finding; this one is
+    /// whitespace the line put where the grammar has none.
+    ///
+    /// `info`, on that entry's footing: the SHOULD NOT is the sender's, and
+    /// § 5.2 strips the whitespace around every part, so no user agent reads
+    /// the line differently. Reported once per line, naming each place.
+    ///
+    // cite(RFC 6265 § 4.1.1, label: set-cookie-string): "set-cookie-header = "Set-Cookie:" SP set-cookie-string set-cookie-string = cookie-pair *( ";" SP cookie-av )"
+    // cite(RFC 6265 § 4.1.1): "Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:"
+    // cite(RFC 6265 § 4.1.1): "extension-av      = <any CHAR except CTLs or ";">"
+    // cite(RFC 6265 § 5.2): "Remove any leading or trailing WSP characters from the attribute-name string and the attribute-value string."
+    COOKIE_ATTRIBUTE_WHITESPACE_FORBIDDEN = {
+        id: "cookie_attribute_whitespace_forbidden",
+        title: "Set-Cookie writes whitespace beside an attribute where its grammar has none",
+        message: "",
+        default_severity: Severity::Info,
+        spec: &[RFC_6265_4_1_1, RFC_6265_5_2],
+        strength: Strength::Should,
+        departure: "The SHOULD NOT is § 4.1.1's, and the sibling entries that quote it \
+            report at `warn` on the strength of it. This one cannot: § 5.2 is a MUST on \
+            the recipient, and it strips whitespace from around every name and value, so \
+            the whitespace changes nothing any conforming user agent does. The bracket \
+            `cookie_attribute_separator_space_missing` stands in, for the same separator.",
+    }
+
     /// An `Expires` a user agent reads without difficulty and § 4.1.1's
     /// grammar does not admit.
     ///
