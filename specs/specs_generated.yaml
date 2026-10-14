@@ -4662,7 +4662,7 @@ sources:
     snippet: Change the status of [RFC2109] to Historic (it has already been obsoleted by [RFC2965]).
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 725
+      line: 730
     - file: lint-http-rules/src/violations/cookie.rs
       line: 400
   - label: cookie_attribute_consistent (2)
@@ -4670,7 +4670,7 @@ sources:
     snippet: Servers SHOULD NOT include more than one Set-Cookie header field in the same response with the same cookie-name.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 350
+      line: 348
     - file: lint-http-rules/src/violations/cookie.rs
       line: 754
   - label: cookie_attribute_consistent (3)
@@ -4678,7 +4678,7 @@ sources:
     snippet: To avoid compatibility issues, servers SHOULD use the rfc1123-date format, which requires a four-digit year.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 620
+      line: 625
   - label: cookie_attribute_consistent (4)
     section: § 4.1.1
     snippet: To maximize compatibility with user agents, servers SHOULD NOT produce two attributes with the same name in the same set-cookie-string.
@@ -4692,7 +4692,7 @@ sources:
     snippet: expires-av        = "Expires=" sane-cookie-date
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 588
+      line: 593
     - file: lint-http-rules/src/violations/cookie.rs
       line: 878
     - file: lint-http-rules/src/violations/cookie.rs
@@ -4708,7 +4708,7 @@ sources:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
       line: 276
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 470
+      line: 475
     - file: lint-http-rules/src/violations/cookie.rs
       line: 955
   - label: cookie_attribute_consistent (6)
@@ -4716,7 +4716,7 @@ sources:
     snippet: httponly-av       = "HttpOnly"
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 481
+      line: 486
   - label: cookie_attribute_consistent (7)
     section: § 4.1.1
     snippet: path-value        = <any CHAR except CTLs or ";">
@@ -4730,25 +4730,25 @@ sources:
     snippet: secure-av         = "Secure"
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 480
+      line: 485
   - label: cookie_attribute_consistent (9)
     section: § 5.1.1
     snippet: the second-value is greater than 59.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 599
+      line: 604
   - label: cookie_attribute_consistent (10)
     section: § 5.1.1
     snippet: the year-value is less than 1601,
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 621
+      line: 626
   - label: cookie_attribute_consistent (11)
     section: § 5.2
     snippet: (Notice that attributes with unrecognized attribute-names are ignored.)
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 726
+      line: 731
     - file: lint-http-rules/src/violations/cookie.rs
       line: 401
   - label: cookie_domain_matching
@@ -4822,7 +4822,7 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 152
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 598
+      line: 603
   - label: lint-http-rules/src/helpers/cookie.rs
     section: § 4.1.1
     snippet: 'Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:'
@@ -4830,7 +4830,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 161
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 589
+      line: 594
     - file: lint-http-rules/src/violations/cookie.rs
       line: 233
     - file: lint-http-rules/src/violations/cookie.rs
@@ -4882,7 +4882,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 365
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 417
+      line: 415
     - file: lint-http-rules/src/rules/cookie_pair_valid.rs
       line: 184
     - file: lint-http-rules/src/violations/cookie.rs
@@ -5041,6 +5041,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 412
+    - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
+      line: 456
   - label: lint-http-rules/src/helpers/cookie.rs (24)
     section: § 5.2.1
     snippet: If the attribute-name case-insensitively matches the string "Expires", the user agent MUST process the cookie-av as follows.
@@ -5054,7 +5056,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 785
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 529
+      line: 534
   - label: lint-http-rules/src/helpers/cookie.rs (26)
     section: § 5.2.2
     snippet: If the remainder of attribute-value contains a non-DIGIT character, ignore the cookie-av.

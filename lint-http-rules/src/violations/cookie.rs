@@ -929,7 +929,7 @@ defects! {
 
     /// Whitespace beside an attribute that § 4.1.1's grammar does not print:
     /// before a `;`, past the one `SP` after it, or on either side of an
-    /// attribute's `=`. `SameSite=None ; Secure` and `Partitioned;  Max-Age=60`
+    /// attribute's `=` or the `cookie-pair`'s. `SameSite=None ; Secure` and `Partitioned;  Max-Age=60`
     /// are two an origin sends.
     ///
     /// **Read by the production each attribute is.** The grammar prints the

@@ -323,10 +323,8 @@ impl CookieAttributeConsistent {
                 if refused(before_eq, extension) {
                     places.push(format!("before the '=' in '{shown}'"));
                 }
-                // The pair's value is `cookie-value`'s, read by the pair's own
-                // reading, which names a whitespace octet there already.
                 let after_eq = &value[..leading(value)];
-                if !pair && refused(after_eq, path || extension) {
+                if refused(after_eq, path || extension) {
                     places.push(format!("after the '=' in '{shown}'"));
                 }
             }
@@ -450,6 +448,13 @@ impl CookieAttributeConsistent {
         // semicolon in the value is already the caller's own `pair`, cut by
         // `split_set_cookie` before this point -- it reports above, on the
         // segment it starts, as a pair with no `=`.
+        //
+        // Read without the whitespace at its edges, as the name is: § 5.2
+        // strips both, so an SP after the `=` is whitespace beside the pair,
+        // which `cookie_attribute_whitespace_forbidden` names at its level,
+        // and not an octet the cookie carries.
+        // cite(RFC 6265 § 5.2): "Remove any leading or trailing WSP characters from the name string and the value string."
+        let value = crate::helpers::headers::trim_ows(value);
         find_invalid_cookie_octet(value).map(|c| {
             ctx.report_with(
                 &COOKIE_VALUE_CHARACTER_FORBIDDEN,
@@ -754,7 +759,7 @@ impl RuleMeta for CookieAttributeConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Validate `Set-Cookie` attributes for syntactic correctness and common security consistency rules. This rule parses `Set-Cookie` header values and flags:\n\n- Invalid cookie-name tokens.\n- Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).\n- `SameSite` values other than `Strict`, `Lax`, or `None`.\n- `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).\n- A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.\n- A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust.\n- A `Domain` the request host does not domain-match; a host that is an IP address matches only itself. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.\n- `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).\n- One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).\n- One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.\n\nA `Path` or `Domain` value written wrong — bare, empty, a path not starting with `/`, a domain holding a space — is `cookie_path_valid`'s or `cookie_domain_valid`'s finding, and this rule reads past it.\n\nIt also reports, at `info`, whitespace § 4.1.1's grammar does not print beside an attribute (before a `;`, past the one space after it, around an attribute's `=`), which every user agent strips; and the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both."
+        "Validate `Set-Cookie` attributes for syntactic correctness and common security consistency rules. This rule parses `Set-Cookie` header values and flags:\n\n- Invalid cookie-name tokens.\n- Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).\n- `SameSite` values other than `Strict`, `Lax`, or `None`.\n- `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).\n- A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.\n- A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust.\n- A `Domain` the request host does not domain-match; a host that is an IP address matches only itself. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.\n- `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).\n- One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).\n- One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.\n\nA `Path` or `Domain` value written wrong — bare, empty, a path not starting with `/`, a domain holding a space — is `cookie_path_valid`'s or `cookie_domain_valid`'s finding, and this rule reads past it.\n\nIt also reports, at `info`, whitespace § 4.1.1's grammar does not print beside an attribute (before a `;`, past the one space after it, around an attribute's or the cookie-pair's `=`), which every user agent strips; and the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -1280,6 +1285,7 @@ mod tests {
     #[case::a_tab_opening_a_path("a=1; Path=\t/x", Some("after the '=' in 'Path=\\t/x'"))]
     #[case::the_pair_before_the_separator("a=1 ; Path=/", Some("before the ';' after 'a=1'"))]
     #[case::the_pair_before_its_equals("a =1; Path=/", Some("before the '=' in 'a =1'"))]
+    #[case::the_pair_after_its_equals("a= 1; Path=/", Some("after the '=' in 'a= 1'"))]
     #[case::a_tab_in_an_extension("a=1; Foo=\tbar", Some("after the '=' in 'Foo=\\tbar'"))]
     // `path-value` and `extension-av` are any CHAR but the CTLs, and SP is one.
     #[case::a_space_ending_a_path("a=1; Path=/x ; Secure", None)]
@@ -1311,6 +1317,32 @@ mod tests {
             }
             None => assert!(found.is_empty(), "{value:?}: {found:?}"),
         }
+    }
+
+    /// The whitespace at a cookie-value's edges is § 5.2's to strip, so it is
+    /// whitespace beside the pair and not an octet of the value; one inside
+    /// the value is the value's, and every user agent keeps it.
+    #[rstest]
+    #[case::after_the_equals("a= 1", None)]
+    #[case::a_tab_after_the_equals("a=\t1", None)]
+    #[case::inside_the_value(
+        "a=1 2",
+        Some("Set-Cookie value '1 2' holds ' ', which is outside cookie-octet (cookie 'a')")
+    )]
+    fn a_cookie_value_is_read_without_its_edges(
+        #[case] value: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let found: Vec<String> = all_set_cookie(value)
+            .into_iter()
+            .filter(|v| v.violation == "cookie_value_character_forbidden")
+            .map(|v| v.message)
+            .collect();
+        assert_eq!(
+            found,
+            Vec::from_iter(expected.map(str::to_string)),
+            "{value:?}"
+        );
     }
 
     /// Every place on one line is named in one finding: the sender made the
