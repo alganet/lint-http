@@ -164,7 +164,7 @@ allowed = [
     }
 
     fn description(&self) -> &'static str {
-        "Read each `Cache-Control` directive name and ask whether it identifies a directive any cache implements.\n\n**A cache MUST ignore what it does not recognise**, which is what makes this worth reporting rather than tolerating. RFC 9111 §5.2.3 says *\"A cache MUST ignore unrecognized cache directives\"*, so an unregistered name is not a weaker instruction — it is no instruction at all, and every cache on the path behaves as though the sender had written nothing. `Cache-Control: public, max-age=300, s-max-age=150` asks shared caches for 150 seconds and gets 300, because `s-maxage` is the registered name and `s-max-age` is one hyphen away from it.\n\n**The list ships complete, and stays configuration anyway.** RFC 9111 §5.2.4 puts the *\"Hypertext Transfer Protocol (HTTP) Cache Directive Registry\"* under IETF Review, so a new directive arrives with an RFC rather than between two of them — which is why the default is the whole registry, where `alt_svc_protocol_registered` next door can only ask an operator what its deployment serves. A deployment running a private extension its own caches implement adds the name, and that addition is exactly the claim the finding rests on.\n\n**The comparison folds case and nothing else.** §5.2 says directives are *\"identified by a token, to be compared case-insensitively\"*, so `NO-STORE` is `no-store` here as it is in every cache. The argument is not read at all: whether `max-age` carries digits is the directive's own syntax and `cache_control_directive_valid`'s question.\n\n**What this rule declines.** Everything that is the field's grammar rather than its namespace: an empty list element, a directive name that is no `token`, a name holding whitespace or a control character. `cache_control_directive_valid` and `cache_control_token_valid` read the same list under the same scope and report all three, so a member this rule cannot name a directive from is passed over rather than reported twice. Both sides of the exchange are read, because §5.2 lists directives for caches along the request/response chain and a client writing `only-if-cachd` has made the same mistake an origin does."
+        "Read each `Cache-Control` directive name and ask whether it identifies a directive any cache implements.\n\n**A cache MUST ignore what it does not recognise**, which is what makes this worth reporting rather than tolerating. RFC 9111 §5.2.3 says *\"A cache MUST ignore unrecognized cache directives\"*, so an unregistered name is not a weaker instruction — it is no instruction at all, and every cache on the path behaves as though the sender had not written that name: the directives beside it are read as before. `Cache-Control: public, max-age=300, s-max-age=150` asks shared caches for 150 seconds and gets 300, because `s-maxage` is the registered name and `s-max-age` is one hyphen away from it.\n\n**The list ships complete, and stays configuration anyway.** RFC 9111 §5.2.4 puts the *\"Hypertext Transfer Protocol (HTTP) Cache Directive Registry\"* under IETF Review, so a new directive arrives with an RFC rather than between two of them — which is why the default is the whole registry, where `alt_svc_protocol_registered` next door can only ask an operator what its deployment serves. A deployment running a private extension its own caches implement adds the name, and that addition is exactly the claim the finding rests on.\n\n**The comparison folds case and nothing else.** §5.2 says directives are *\"identified by a token, to be compared case-insensitively\"*, so `NO-STORE` is `no-store` here as it is in every cache. The argument is not read at all: whether `max-age` carries digits is the directive's own syntax and `cache_control_directive_valid`'s question.\n\n**What this rule declines.** Everything that is the field's grammar rather than its namespace: an empty list element, a directive name that is no `token`, a name holding whitespace or a control character. `cache_control_directive_valid` and `cache_control_token_valid` read the same list under the same scope and report all three, so a member this rule cannot name a directive from is passed over rather than reported twice. Both sides of the exchange are read, because §5.2 lists directives for caches along the request/response chain and a client writing `only-if-cachd` has made the same mistake an origin does."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -293,9 +293,10 @@ impl CacheControlDirectiveRegistered {
             out.push(ctx.by(party).report_with(
                 &CACHE_CONTROL_DIRECTIVE_UNREGISTERED,
                 format!(
-                    "Cache-Control directive '{}' in {} is in no cache's vocabulary: it names nothing in the HTTP Cache Directive Registry and nothing this deployment lists as implemented, so every cache on the path reads the field as though it had not been written",
+                    "Cache-Control directive '{}' in {} is in no cache's vocabulary: it names nothing in the HTTP Cache Directive Registry and nothing this deployment lists as implemented, so every cache on the path reads the field as though '{}' had not been written",
                     crate::helpers::shown::shown_in_finding(directive.name),
-                    side
+                    side,
+                    crate::helpers::shown::shown_in_finding(directive.name),
                 ),
             ));
         }
@@ -482,6 +483,24 @@ mod tests {
             found[1].message
         );
         assert_ne!(found[0].message, found[1].message);
+    }
+
+    /// The directive is what a cache ignores, not the field: beside
+    /// `no-store`, an unknown `post-check` leaves the response unstored. A
+    /// sentence ending "reads the field as though it had not been written"
+    /// read, to an operator, as saying the whole line was ignored, which was
+    /// untrue of every value where a registered directive stood beside the
+    /// unknown one, `!no-store, max-age=31536000, public` among them.
+    #[rstest]
+    #[case(
+        "no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "post-check"
+    )]
+    #[case("!no-store, max-age=31536000, public", "!no-store")]
+    fn the_sentence_names_what_is_ignored(#[case] value: &str, #[case] name: &str) {
+        let found = findings_for(&[("cache-control", value)], true);
+        let ending = format!("reads the field as though '{name}' had not been written");
+        assert!(found[0].message.ends_with(&ending), "{}", found[0].message);
     }
 
     /// Both halves of the exchange, and the finding says which. A request
