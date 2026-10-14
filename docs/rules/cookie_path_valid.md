@@ -80,6 +80,13 @@ HTTP/1.1 200 OK
 Set-Cookie: SID=abcd; Path=/caf%C3%A9
 ```
 
+### ❌ Bad (a tab, which the URL parser removes from every request path)
+
+```http
+HTTP/1.1 200 OK
+Set-Cookie: SID=abcd; Path=/my	app
+```
+
 ### ❌ Bad (a '%' no URI path holds, so no URI path-matches the cookie)
 
 ```http

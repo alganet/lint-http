@@ -315,12 +315,13 @@ Two gates hold this, and the split between them is the point:
   is what every defect in a `Set-Cookie` inherits from one sentence — and each
   argues what the reading does to the cookie: `cookie_pair_missing` departs
   upward because what is lost is the cookie rather than an attribute, and the
-  entries a user agent reads through depart downward. The departure this key was written for is
-  `cookie_path_control_character_forbidden`: RFC 6265 §4.1.1 writes its own
-  grammar as "Servers SHOULD NOT send Set-Cookie headers that fail to conform",
-  weakly and for historical reasons, and a control character in a cookie `Path`
-  is a hazard regardless. `few_defects_depart_from_their_strength` caps how many
-  may exist, in the shape `few_defects_blame_the_instrument` established.
+  entries a user agent reads through depart downward. A departure is only as
+  good as its argument: `cookie_path_control_character_forbidden` once departed
+  to `error` because a control octet smuggles a header boundary, and the one
+  control octet that reaches a cookie `Path` is HTAB, which splits no header, so
+  it stands at the grammar's `warn` with its non-ASCII sibling.
+  `few_defects_depart_from_their_strength` caps how many may exist, in the shape
+  `few_defects_blame_the_instrument` established.
 - `a_stated_strength_quotes_the_keyword_it_claims` reads the `// cite` comments
   in `src/violations/*.rs`, attaches each to the entry below it, and checks that
   an entry claiming a keyword quotes one. **It is one-directional on purpose.**
