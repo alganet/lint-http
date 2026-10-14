@@ -3056,7 +3056,7 @@ severity = "error"
 
 [violations.refresh_url_empty]
 # A Refresh value writes URL= with no URL
-severity = "warn"
+severity = "info"
 
 [violations.refresh_url_malformed]
 # A Refresh URL is not a valid URL string

@@ -200,7 +200,12 @@ fn refresh_value_error(s: &str) -> Option<(&'static ViolationDef, String)> {
 
     let url: String = it.collect();
     if url.is_empty() {
-        return Some((&REFRESH_URL_EMPTY, "`URL=` carries no URL".into()));
+        return Some((
+            &REFRESH_URL_EMPTY,
+            "`URL=` names the empty URL, which is valid and refreshes this document, as the \
+             delay alone would; a target the sender meant to write is not in the value"
+                .into(),
+        ));
     }
     // cite(HTML Semantics § 4.2.5.3): "that does not start with a literal U+0027 APOSTROPHE (') or U+0022 QUOTATION MARK"
     // The rest of the second form's sentence, above. A quoted URL is not a
@@ -312,7 +317,7 @@ impl RuleMeta for RefreshHeaderSyntax {
     }
 
     fn description(&self) -> &'static str {
-        "Validate the syntax of the `Refresh` response header. Long treated as non-standard, it is now specified by the HTML Standard (§ 7.8), which says it is the HTTP equivalent of a `meta` element with `http-equiv=\"refresh\"` and *takes the same value*. That value has exactly two conforming forms: a delay in seconds on its own, or a delay followed by `;`, one or more spaces, `URL=` (in any case), and a valid URL string that does not begin with a quote. This rule reports a value matching neither.\n\nWhere the verdicts come from, since § 7.8 states no requirement of its own: the `must` is the authoring conformance requirement written for the `meta` pragma's content attribute, and \"takes the same value\" is the sentence that carries it to the field. The URL is judged against the WHATWG URL Standard's alphabet — its *URL units* — rather than RFC 3986's, so a non-ASCII octet is a URL code point here, and a relative reference such as `1http://x` is a conforming URL rather than a malformed scheme.\n\nOnly the URL's alphabet is checked. Whether its components are in a legal order, and whether its host parses, are the URL parser's questions and are not asked.\n\n**An `http` or `https` URL may not carry a userinfo.** RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in such a reference sent as a field value, and tells a recipient to treat one as an error, since it is likely there to obscure where the refresh navigates. The URL is the one HTML's processing model navigates to, so a value the authoring requirement refuses — `0;url=…`, a quoted URL — is still read, and a network-path URL takes the document's scheme. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1).\n\nMore than one `Refresh` field line is reported on its own terms: HTML records that it has no specification for that case, so the finding is an interoperability report rather than a violation of a stated requirement, and nothing further is measured — the string a recipient parses is the combination of the lines, not any one of them. The userinfo is the exception, read on each line: §4.2.4 is about the reference the sender generated, and each line holds one."
+        "Validate the syntax of the `Refresh` response header. Long treated as non-standard, it is now specified by the HTML Standard (§ 7.8), which says it is the HTTP equivalent of a `meta` element with `http-equiv=\"refresh\"` and *takes the same value*. That value has exactly two conforming forms: a delay in seconds on its own, or a delay followed by `;`, one or more spaces, `URL=` (in any case), and a valid URL string that does not begin with a quote. This rule reports a value matching neither, and, at `info`, a `URL=` with nothing after it: the empty string is a valid URL string and refreshes the document itself, so the value conforms and only the target it may have meant is missing.\n\nWhere the verdicts come from, since § 7.8 states no requirement of its own: the `must` is the authoring conformance requirement written for the `meta` pragma's content attribute, and \"takes the same value\" is the sentence that carries it to the field. The URL is judged against the WHATWG URL Standard's alphabet — its *URL units* — rather than RFC 3986's, so a non-ASCII octet is a URL code point here, and a relative reference such as `1http://x` is a conforming URL rather than a malformed scheme.\n\nOnly the URL's alphabet is checked. Whether its components are in a legal order, and whether its host parses, are the URL parser's questions and are not asked.\n\n**An `http` or `https` URL may not carry a userinfo.** RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in such a reference sent as a field value, and tells a recipient to treat one as an error, since it is likely there to obscure where the refresh navigates. The URL is the one HTML's processing model navigates to, so a value the authoring requirement refuses — `0;url=…`, a quoted URL — is still read, and a network-path URL takes the document's scheme. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1).\n\nMore than one `Refresh` field line is reported on its own terms: HTML records that it has no specification for that case, so the finding is an interoperability report rather than a violation of a stated requirement, and nothing further is measured — the string a recipient parses is the combination of the lines, not any one of them. The userinfo is the exception, read on each line: §4.2.4 is about the reference the sender generated, and each line holds one."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -576,7 +581,6 @@ mod tests {
     #[case(b"5; foo=bar", "is not a `URL=` parameter")]
     #[case(b"5; url =/new", "is not a `URL=` parameter")]
     #[case(b"5; url= /new", "is not a URL unit")]
-    #[case(b"5; url=", "carries no URL")]
     // "a valid URL string that does not start with a literal U+0027 … or U+0022".
     #[case(b"5; url=\"/new\"", "starts with a quote")]
     #[case(b"5; url='/new'", "starts with a quote")]
@@ -594,6 +598,24 @@ mod tests {
             )
         });
         assert!(v.message.contains(expected), "{}", v.message);
+    }
+
+    /// `URL=` with nothing after it is the second form with the empty URL,
+    /// which is a valid URL string, so the finding says the value conforms and
+    /// what it does, and stands at `info`.
+    #[rstest]
+    #[case(b"5; url=")]
+    #[case(b"0; URL=")]
+    fn an_empty_url_is_valid_and_reported_as_the_target_left_out(#[case] value: &[u8]) {
+        let v = judge(&make_tx_with_refresh(&[value])).expect("a finding");
+        assert_eq!(v.violation, "refresh_url_empty");
+        assert_eq!(v.severity, crate::lint::Severity::Info);
+        assert!(v.message.contains("which is valid"), "{}", v.message);
+        assert!(
+            v.message.contains("refreshes this document"),
+            "{}",
+            v.message
+        );
     }
 
     /// Which entry answers for which failure — the structure of the value, the
