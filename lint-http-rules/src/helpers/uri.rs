@@ -52,6 +52,52 @@ pub fn find_non_uri_char(s: &str) -> Option<char> {
     s.chars().find(|&c| !is_uri_char(c))
 }
 
+/// The first `[` or `]` a `URI-reference` writes past its authority, where no
+/// component admits either.
+///
+/// The one question [`find_non_uri_char`]'s union cannot answer for these two:
+/// both are `gen-delims`, so they pass the alphabet, and the host is the one
+/// component that takes them. Everything after the authority — or the whole
+/// reference, when it has none — is a path, a query or a fragment, and
+/// `pchar`, `query` and `fragment` list neither. What sits inside the authority
+/// is the host readers' to judge, a bracket outside an IP literal included.
+///
+/// A scheme is recognised only where it is one: a first segment holding a colon
+/// is not a relative-path reference either, but that is the scheme's finding,
+/// and reading it as no scheme keeps the brackets after it in view.
+///
+/// A request target is not a `URI-reference`: its authority-form is all host,
+/// so a caller reading one asks [`find_bracket`] of the path and query its
+/// form carries instead.
+// cite(RFC 3986 § 3.2.2): "This is the only place where square bracket characters are allowed in the URI syntax."
+// cite(RFC 3986 § 3.3, label: pchar): "pchar         = unreserved / pct-encoded / sub-delims / ":" / "@""
+// cite(RFC 3986 § 3.4, label: query): "query       = *( pchar / "/" / "?" )"
+// cite(RFC 3986 § 3.5, label: fragment): "fragment    = *( pchar / "/" / "?" )"
+// cite(RFC 3986 § 3.2): "The authority component is preceded by a double slash ("//") and is terminated by the next slash ("/"), question mark ("?"), or number sign ("#") character, or by the end of the URI."
+pub fn find_bracket_outside_authority(reference: &str) -> Option<char> {
+    let rest = match super::scheme::scheme_prefix(reference) {
+        Some(scheme) if super::scheme::validate_scheme_name(scheme).is_ok() => {
+            &reference[scheme.len() + 1..]
+        }
+        _ => reference,
+    };
+    let rest = match rest.strip_prefix("//") {
+        Some(authority_on) => {
+            &authority_on[authority_on
+                .find(['/', '?', '#'])
+                .unwrap_or(authority_on.len())..]
+        }
+        None => rest,
+    };
+    find_bracket(rest)
+}
+
+/// The first `[` or `]` in `s`, which a caller has already cut down to the
+/// components after the authority.
+pub fn find_bracket(s: &str) -> Option<char> {
+    s.chars().find(|c| matches!(c, '[' | ']'))
+}
+
 /// Whether `c` is in RFC 3986's `unreserved` set.
 ///
 /// One of the two character sets RFC 3986 builds its general component
@@ -205,5 +251,36 @@ mod tests {
                 "for {c:?}"
             );
         }
+    }
+
+    /// A bracket is found in every component but the authority, in every form
+    /// a reference takes; inside the authority it is the host readers' finding,
+    /// whether it encloses a literal or not.
+    #[rstest::rstest]
+    #[case("/a[b]c", Some('['))]
+    #[case("/a]b", Some(']'))]
+    #[case("/x?gpp=[GPP]", Some('['))]
+    #[case("/x#a[1]", Some('['))]
+    #[case("https://example.com/x?f[x]=1", Some('['))]
+    #[case("https://example.com?f]=1", Some(']'))]
+    #[case("//example.com/a[b]", Some('['))]
+    #[case("a[b]/c", Some('['))]
+    #[case("[2001:db8::1]/x", Some('['))]
+    #[case("mailto:a[b]@example.com", Some('['))]
+    #[case("https://[2001:db8::1]/x", None)]
+    #[case("https://[2001:db8::1]:8443/x?y=1#z", None)]
+    #[case("//[2001:db8::1]", None)]
+    #[case("https://a]b.example/x", None)]
+    #[case("https://example.com/%5BGPP%5D", None)]
+    #[case("", None)]
+    fn a_bracket_is_found_past_the_authority_only(
+        #[case] reference: &str,
+        #[case] expected: Option<char>,
+    ) {
+        assert_eq!(
+            find_bracket_outside_authority(reference),
+            expected,
+            "{reference}"
+        );
     }
 }

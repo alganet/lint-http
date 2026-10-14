@@ -39,12 +39,12 @@ use crate::violations::token::{
 use crate::violations::uri::{
     host_and_port as host_and_port_defect, scheme_name, PERCENT_ENCODING_DIGITS_MISSING,
     PERCENT_ENCODING_MALFORMED, RFC_3986_2, RFC_3986_2_1, RFC_3986_3_1, RFC_3986_3_2_2,
-    RFC_3986_3_2_3, RFC_9110_4_2_1, RFC_9110_4_2_2, RFC_9110_4_2_4, URI_CHARACTER_FORBIDDEN,
-    URI_HOST_BRACKET_FORBIDDEN, URI_HOST_CHARACTER_FORBIDDEN, URI_HOST_CLOSING_BRACKET_MISSING,
-    URI_HOST_EMPTY, URI_HOST_IP_LITERAL_DELIMITER_MISSING, URI_HOST_IP_LITERAL_MALFORMED,
-    URI_HOST_TRAILING_CHARACTER_FORBIDDEN, URI_PORT_CHARACTER_FORBIDDEN,
-    URI_SCHEME_CHARACTER_FORBIDDEN, URI_SCHEME_EMPTY, URI_SCHEME_LEADING_LETTER_MISSING,
-    URI_USERINFO_FORBIDDEN,
+    RFC_3986_3_2_3, RFC_9110_4_2_1, RFC_9110_4_2_2, RFC_9110_4_2_4, URI_BRACKET_FORBIDDEN,
+    URI_CHARACTER_FORBIDDEN, URI_HOST_BRACKET_FORBIDDEN, URI_HOST_CHARACTER_FORBIDDEN,
+    URI_HOST_CLOSING_BRACKET_MISSING, URI_HOST_EMPTY, URI_HOST_IP_LITERAL_DELIMITER_MISSING,
+    URI_HOST_IP_LITERAL_MALFORMED, URI_HOST_TRAILING_CHARACTER_FORBIDDEN,
+    URI_PORT_CHARACTER_FORBIDDEN, URI_SCHEME_CHARACTER_FORBIDDEN, URI_SCHEME_EMPTY,
+    URI_SCHEME_LEADING_LETTER_MISSING, URI_USERINFO_FORBIDDEN,
 };
 use crate::violations::ViolationDef;
 
@@ -128,6 +128,7 @@ static DECLARED: &[&ViolationDef] = &[
     &URI_CHARACTER_FORBIDDEN,
     &PERCENT_ENCODING_DIGITS_MISSING,
     &PERCENT_ENCODING_MALFORMED,
+    &URI_BRACKET_FORBIDDEN,
     &URI_SCHEME_EMPTY,
     &URI_SCHEME_LEADING_LETTER_MISSING,
     &URI_SCHEME_CHARACTER_FORBIDDEN,
@@ -953,6 +954,22 @@ fn link_uri_reference_defect(what: &str, target: &str) -> Option<Defect> {
         ));
     }
 
+    // The brackets passed the alphabet because a host is written with them,
+    // and the host is the only place they are. Past the authority they are
+    // data, and an IRI converted to a URI percent-encodes data its component
+    // does not list; inside the authority they are the host readers' below.
+    // cite(RFC 3986 § 3.2.2): "This is the only place where square bracket characters are allowed in the URI syntax."
+    if let Some(c) = crate::helpers::uri::find_bracket_outside_authority(target) {
+        return Some(Defect::named(
+            &URI_BRACKET_FORBIDDEN,
+            format!(
+                "{what} '{}' holds '{c}' in its path, query or fragment, where a square bracket is data: the URI syntax allows one only around an IP-literal host, so anywhere else it is percent-encoded, as '%{:02X}'",
+                shown_in_finding(target),
+                c as u32
+            ),
+        ));
+    }
+
     // Only the `URI` alternative has a scheme; the helper is a no-op on a
     // `relative-ref`, which is why nothing here gates on which alternative the
     // value took. The three defects are RFC 3986 § 3.1's and the ids are the
@@ -1736,6 +1753,17 @@ fn relation_type_defect(t: &str) -> Result<(), Defect> {
         ));
     }
 
+    // cite(RFC 3986 § 3.2.2): "This is the only place where square bracket characters are allowed in the URI syntax."
+    if let Some(c) = crate::helpers::uri::find_bracket_outside_authority(t) {
+        return Err(Defect::named(
+            &URI_BRACKET_FORBIDDEN,
+            format!(
+                "names the extension relation type '{}', which holds '{c}' past its host, where the URI syntax has no place for a square bracket, and so is not a URI",
+                shown_in_finding(t)
+            ),
+        ));
+    }
+
     Ok(())
 }
 
@@ -2152,6 +2180,12 @@ mod tests {
     #[case(b"</a>; rel = next", "bws_forbidden")]
     #[case(b"</a\xe9>; rel=next", "uri_character_forbidden")]
     #[case(b"</a>; rel=\"http://a\xe9/b\"", "uri_character_forbidden")]
+    // A square bracket is a URI character, and the host is its one place: past
+    // the authority it is data in the target, the anchor and a relation type.
+    #[case(b"</a[b]>; rel=next", "uri_bracket_forbidden")]
+    #[case(b"<https://example.com/x?f[x]=1>; rel=next", "uri_bracket_forbidden")]
+    #[case(b"</x>; rel=next; anchor=\"/a]b\"", "uri_bracket_forbidden")]
+    #[case(b"</a>; rel=\"http://example.com/rel/a[b]\"", "uri_bracket_forbidden")]
     #[case(b"</a>; rel=\":/b\"", "uri_scheme_empty")]
     #[case(b"</a>; rel=\"9x:/b\"", "uri_scheme_leading_letter_missing")]
     #[case(b"</a>; rel=\"h*p:/b\"", "uri_scheme_character_forbidden")]

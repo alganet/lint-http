@@ -11,12 +11,12 @@ use crate::violations::location::LOCATION_EMPTY;
 use crate::violations::uri::{
     host_and_port as host_and_port_defect, scheme_name, PERCENT_ENCODING_DIGITS_MISSING,
     PERCENT_ENCODING_MALFORMED, RFC_3986_2, RFC_3986_2_1, RFC_3986_3_1, RFC_3986_3_2_2,
-    RFC_3986_3_2_3, RFC_9110_4_2_1, RFC_9110_4_2_2, RFC_9110_4_2_4, URI_CHARACTER_FORBIDDEN,
-    URI_HOST_BRACKET_FORBIDDEN, URI_HOST_CHARACTER_FORBIDDEN, URI_HOST_CLOSING_BRACKET_MISSING,
-    URI_HOST_EMPTY, URI_HOST_IP_LITERAL_DELIMITER_MISSING, URI_HOST_IP_LITERAL_MALFORMED,
-    URI_HOST_TRAILING_CHARACTER_FORBIDDEN, URI_PORT_CHARACTER_FORBIDDEN,
-    URI_SCHEME_CHARACTER_FORBIDDEN, URI_SCHEME_EMPTY, URI_SCHEME_LEADING_LETTER_MISSING,
-    URI_USERINFO_FORBIDDEN,
+    RFC_3986_3_2_3, RFC_9110_4_2_1, RFC_9110_4_2_2, RFC_9110_4_2_4, URI_BRACKET_FORBIDDEN,
+    URI_CHARACTER_FORBIDDEN, URI_HOST_BRACKET_FORBIDDEN, URI_HOST_CHARACTER_FORBIDDEN,
+    URI_HOST_CLOSING_BRACKET_MISSING, URI_HOST_EMPTY, URI_HOST_IP_LITERAL_DELIMITER_MISSING,
+    URI_HOST_IP_LITERAL_MALFORMED, URI_HOST_TRAILING_CHARACTER_FORBIDDEN,
+    URI_PORT_CHARACTER_FORBIDDEN, URI_SCHEME_CHARACTER_FORBIDDEN, URI_SCHEME_EMPTY,
+    URI_SCHEME_LEADING_LETTER_MISSING, URI_USERINFO_FORBIDDEN,
 };
 use crate::violations::ViolationDef;
 
@@ -61,6 +61,7 @@ static DECLARED: &[&ViolationDef] = &[
     &URI_CHARACTER_FORBIDDEN,
     &PERCENT_ENCODING_DIGITS_MISSING,
     &PERCENT_ENCODING_MALFORMED,
+    &URI_BRACKET_FORBIDDEN,
     &URI_SCHEME_EMPTY,
     &URI_SCHEME_LEADING_LETTER_MISSING,
     &URI_SCHEME_CHARACTER_FORBIDDEN,
@@ -337,6 +338,23 @@ impl Rule for LocationHeaderUriValid {
                 return Some(ctx.report_with(
                     crate::violations::uri::percent_encoding(defect),
                     defect.message(),
+                ));
+            }
+
+            // `[` and `]` passed the alphabet because a host is written with them,
+            // and the host is the only place they are. What sits inside the
+            // authority is the host checks' below; past it, a bracket is data the
+            // path, query and fragment do not list, and a user agent following
+            // this redirect sends it as written.
+            // cite(RFC 3986 § 3.2.2): "This is the only place where square bracket characters are allowed in the URI syntax."
+            if let Some(ch) = crate::helpers::uri::find_bracket_outside_authority(value) {
+                return Some(ctx.report_with(
+                    &URI_BRACKET_FORBIDDEN,
+                    format!(
+                        "Location value '{}' holds '{ch}' in its path, query or fragment, where a square bracket is data: the URI syntax allows one only around an IP-literal host, so anywhere else it is percent-encoded, as '%{:02X}'",
+                        shown_in_finding(value),
+                        ch as u32
+                    ),
                 ));
             }
 
@@ -663,6 +681,22 @@ mod tests {
             .filter(|v| v.violation != "uri_userinfo_forbidden")
             .collect();
         assert!(v.is_empty(), "{:?}: {v:?}", loc);
+    }
+
+    /// A square bracket is read by which side of the authority it is on: past
+    /// it, in a path, a query or a fragment, it is data; inside it, outside a
+    /// literal, it is the host's finding and stays the host's.
+    #[rstest]
+    #[case(b"/a]b", "uri_bracket_forbidden")]
+    #[case(b"/next#a[1]", "uri_bracket_forbidden")]
+    #[case(b"https://example.com/next?coppa=[COPPA]", "uri_bracket_forbidden")]
+    #[case(b"https://a]b.example/next", "uri_host_bracket_forbidden")]
+    fn a_square_bracket_is_read_by_its_side_of_the_authority(#[case] loc: &[u8], #[case] id: &str) {
+        let ids: Vec<_> = judge_all(&make_tx_with_locs(&[loc]))
+            .into_iter()
+            .map(|v| v.violation)
+            .collect();
+        assert_eq!(ids, [id], "{:?}", String::from_utf8_lossy(loc));
     }
 
     /// The scheme's three defects are RFC 3986 § 3.1's, so the id is the
