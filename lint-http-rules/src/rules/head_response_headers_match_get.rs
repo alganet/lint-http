@@ -147,28 +147,65 @@ fn content_length_evidence(
         .map(ContentLengthEvidence::Delivered)
 }
 
-/// Whether the two responses name one representation, rather than merely
-/// failing to contradict each other.
+/// What ties the two responses to one representation's octets, rather than
+/// merely failing to contradict each other.
 ///
 /// [`selected_representation_changed`] answers the opposite question and is
 /// right to: a validator on one response alone is no reason to stop looking.
-/// But its `false` covers two unlike cases -- the validators agree, and there
-/// are no validators at all -- and only the first is evidence. § 8.6 compares
+/// But its `false` covers unlike cases -- the validators agree, and there are
+/// no validators at all -- and only the first is evidence. § 8.6 compares
 /// against the `GET` this same request would have drawn, which no observer
 /// holds, so a neighbouring `GET` stands in for it only where something ties
 /// the two to one representation.
-fn representation_confirmed(prev: &hyper::HeaderMap, cur: &hyper::HeaderMap) -> bool {
-    let agrees = |name: &str, normalize: fn(&str) -> String| {
-        let a = crate::helpers::headers::combined_field_value_as_written(prev, name);
-        let b = crate::helpers::headers::combined_field_value_as_written(cur, name);
-        match (a, b) {
-            (Some(a), Some(b)) => normalize(&a) == normalize(&b),
-            _ => false,
-        }
+///
+/// **And § 8.6 counts octets, so only a strong validator ties them.** A strong
+/// entity tag changes with every change to the data; a weak one need not, and
+/// `Last-Modified` is weak unless one of § 8.8.2.2's parties can deduce
+/// otherwise, which an observer of two responses is not. A page rendered on
+/// every request is the case the definition names: its owner groups the
+/// renderings under one `Last-Modified`, and a wiki page did so while
+/// delivering 271066, 270881 and 271088 octets, the `HEAD` among them
+/// declaring the 270881 its cache was serving.
+// cite(RFC 9110 § 8.8.1): "In contrast, a "weak validator" is representation metadata that might not change for every change to the representation data."
+// cite(RFC 9110 § 8.8.1): "or a desire of the resource owner to group representations by some self-determined set of equivalency rather than unique sequences of data."
+// cite(RFC 9110 § 8.8.2.2): "A Last-Modified time, when used as a validator in a request, is implicitly weak unless it is possible to deduce that it is strong"
+// cite(RFC 9110 § 8.8.3.2): "two entity tags are equivalent if both are not weak and their opaque-tags match character-by-character."
+enum RepresentationTie {
+    /// One strong entity tag on both responses.
+    Strong,
+    /// Only a weak validator agrees: the words naming it, for the sentence.
+    Weak(String),
+    /// Nothing on either response ties them.
+    Absent,
+}
+
+fn representation_tie(prev: &hyper::HeaderMap, cur: &hyper::HeaderMap) -> RepresentationTie {
+    let both = |name: &str| {
+        let a = crate::helpers::headers::combined_field_value_as_written(prev, name)?;
+        let b = crate::helpers::headers::combined_field_value_as_written(cur, name)?;
+        Some((
+            crate::helpers::headers::trim_ows(&a).to_string(),
+            crate::helpers::headers::trim_ows(&b).to_string(),
+        ))
     };
 
-    agrees("etag", crate::helpers::validator::normalize_etag)
-        || agrees("last-modified", str::to_string)
+    if let Some((a, b)) = both("etag") {
+        if a == b && !a.starts_with("W/") {
+            return RepresentationTie::Strong;
+        }
+        let normalize = crate::helpers::validator::normalize_etag;
+        if normalize(&a) == normalize(&b) {
+            return RepresentationTie::Weak(if a == b {
+                format!("the weak entity tag {}", b)
+            } else {
+                format!("the weak comparison of the entity tags {} and {}", a, b)
+            });
+        }
+    }
+    match both("last-modified") {
+        Some((a, b)) if a == b => RepresentationTie::Weak(format!("Last-Modified '{}'", b)),
+        _ => RepresentationTie::Absent,
+    }
 }
 
 /// The entry the evidence supports, and the sentence to report it with: the
@@ -181,7 +218,7 @@ fn representation_confirmed(prev: &hyper::HeaderMap, cur: &hyper::HeaderMap) -> 
 /// one difference that needs no stable representation to read: whatever the
 /// resource became between the two exchanges, the `HEAD` answered that there is
 /// nothing to fetch and there was something to fetch. Every other difference is
-/// § 8.6's only where the representation held still.
+/// § 8.6's only where a strong validator says the octets held still.
 fn content_length_finding(
     prev_resp: &crate::http_transaction::ResponseInfo,
     resp: &crate::http_transaction::ResponseInfo,
@@ -204,16 +241,22 @@ fn content_length_finding(
     };
 
     let content_was_there = cur_len == 0 && evidence.octets() > 0;
-    if content_was_there || representation_confirmed(&prev_resp.headers, &resp.headers) {
+    let tie = representation_tie(&prev_resp.headers, &resp.headers);
+    if content_was_there || matches!(tie, RepresentationTie::Strong) {
         return Some((&METHOD_HEAD_CONTENT_LENGTH_CONFLICTING, message));
     }
 
+    let why = match tie {
+        RepresentationTie::Weak(validator) => format!(
+            "only {} ties the two to one representation: a weak validator, which can stand still while the octets change",
+            validator
+        ),
+        _ => "neither response carries a validator tying the two to one representation"
+            .to_string(),
+    };
     Some((
         &METHOD_HEAD_CONTENT_LENGTH_AMBIGUOUS,
-        format!(
-            "{}, and neither response carries a validator tying the two to one representation",
-            message
-        ),
+        format!("{}, and {}", message, why),
     ))
 }
 
@@ -349,7 +392,7 @@ headers = ["etag", "content-type", "content-length"]
     }
 
     fn description(&self) -> &'static str {
-        "Ensure responses to `HEAD` carry the header fields the server would have sent for a `GET` on the same resource. RFC 9110 §9.3.2 asks this with a SHOULD, and the configured `headers` array names the fields to compare; `Content-Length` is the exception, governed by §8.6's MUST NOT unless its value equals the octet count a `GET` would have delivered.\n\n**The comparison is evidence, not the sentence.** §9.3.2 is about the response the server *would have sent* for a `GET` at that moment, and what this rule has is the `GET`s it observed earlier. It reads all of them, and a `GET` counts only where it describes the same thing the `HEAD` does — the same status code, no `ETag` or `Last-Modified` that moved, and a request that selects the same representation under the response's `Vary` (RFC 9111 §4.1) — and then, field by field, only where every `GET` that counts gives the same answer. Two `GET`s that already disagree about a length are a resource that is not holding still, and a `HEAD` matching either of them or neither shows nothing about the server, so that field is not reported. What the rule cannot see is a representation that changed with no validator to show it and no second `GET` to disagree. For the fields §9.3.2 governs, that assumption stands behind every finding. For `Content-Length` it is not assumed but reported: where neither response carries an `ETag` or a `Last-Modified`, a misstated length and a resource that changed are the same observation, and the difference is named as undetermined rather than as §8.6's MUST NOT. The one difference that needs no stable representation is a `HEAD` declaring zero octets for a resource a `GET` was seen to deliver content for, which stays §8.6's whatever the resource became. Where the `GET`'s own reading did not reach the end of its body, the octets it was counted for measure the reading and not the representation, and the `Content-Length` comparison declines rather than convict the later `HEAD` of an earlier client's disconnect.\n\n**The exceptions are an open class.** §9.3.2 permits a server to omit any header field whose value is determined only while generating the content, and no field announces its membership — so the rule can only excuse the ones a specification names: `Content-Length` (§8.6), `Vary` (§9.3.2's own example), `ETag` (§8.8.1 names a hash of the representation data as a tag a server has only once the data is available, and a HEAD generates none; a tag present on both and different still says the representation changed) and `Transfer-Encoding` (RFC 9112 §6.1, which also makes its value incomparable). A field outside that set which the server legitimately omitted is still reported; configure `headers` accordingly."
+        "Ensure responses to `HEAD` carry the header fields the server would have sent for a `GET` on the same resource. RFC 9110 §9.3.2 asks this with a SHOULD, and the configured `headers` array names the fields to compare; `Content-Length` is the exception, governed by §8.6's MUST NOT unless its value equals the octet count a `GET` would have delivered.\n\n**The comparison is evidence, not the sentence.** §9.3.2 is about the response the server *would have sent* for a `GET` at that moment, and what this rule has is the `GET`s it observed earlier. It reads all of them, and a `GET` counts only where it describes the same thing the `HEAD` does — the same status code, no `ETag` or `Last-Modified` that moved, and a request that selects the same representation under the response's `Vary` (RFC 9111 §4.1) — and then, field by field, only where every `GET` that counts gives the same answer. Two `GET`s that already disagree about a length are a resource that is not holding still, and a `HEAD` matching either of them or neither shows nothing about the server, so that field is not reported. What the rule cannot see is a representation that changed with no validator to show it and no second `GET` to disagree. For the fields §9.3.2 governs, that assumption stands behind every finding. For `Content-Length` it is not assumed but reported, because §8.6 counts octets and only a strong validator says the octets held still: where no strong `ETag` is on both responses, a misstated length and a resource that changed are the same observation, and the difference is named as undetermined rather than as §8.6's MUST NOT. A `Last-Modified` or a weak tag agreeing is not enough (RFC 9110 §8.8.1, §8.8.2.2): a page rendered on every request keeps one while its length moves. The one difference that needs no stable representation is a `HEAD` declaring zero octets for a resource a `GET` was seen to deliver content for, which stays §8.6's whatever the resource became. Where the `GET`'s own reading did not reach the end of its body, the octets it was counted for measure the reading and not the representation, and the `Content-Length` comparison declines rather than convict the later `HEAD` of an earlier client's disconnect.\n\n**The exceptions are an open class.** §9.3.2 permits a server to omit any header field whose value is determined only while generating the content, and no field announces its membership — so the rule can only excuse the ones a specification names: `Content-Length` (§8.6), `Vary` (§9.3.2's own example), `ETag` (§8.8.1 names a hash of the representation data as a tag a server has only once the data is available, and a HEAD generates none; a tag present on both and different still says the representation changed) and `Transfer-Encoding` (RFC 9112 §6.1, which also makes its value incomparable). A field outside that set which the server legitimately omitted is still reported; configure `headers` accordingly."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -443,6 +486,13 @@ headers = ["etag", "content-type", "content-length"]
                     "(the counts differ and neither response carries a validator, so a misstated length and a resource that changed are the same observation)",
                 ),
                 snippet: "GET /resource HTTP/1.1\nHost: example.com\n\nHTTP/1.1 200 OK\nContent-Type: text/html\nContent-Length: 1004101\n\nHEAD /resource HTTP/1.1\nHost: example.com\n\nHTTP/1.1 200 OK\nContent-Type: text/html\nContent-Length: 1004024",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some(
+                    "(the counts differ and only a Last-Modified ties the two, a weak validator a page rendered on every request keeps while its length moves, so this too is undetermined)",
+                ),
+                snippet: "GET /wiki/HTTP HTTP/1.1\nHost: example.com\n\nHTTP/1.1 200 OK\nContent-Type: text/html\nLast-Modified: Sun, 04 Oct 2026 02:37:51 GMT\nContent-Length: 271066\n\nHEAD /wiki/HTTP HTTP/1.1\nHost: example.com\n\nHTTP/1.1 200 OK\nContent-Type: text/html\nLast-Modified: Sun, 04 Oct 2026 02:37:51 GMT\nContent-Length: 270881",
             },
         ]
     }
@@ -990,6 +1040,32 @@ mod tests {
         assert_eq!(found.violation, "method_head_content_length_conflicting");
         assert_eq!(found.severity, crate::lint::Severity::Error);
         assert!(found.message.contains("Content-Length"));
+    }
+
+    /// § 8.6 counts octets, and only a strong entity tag says they held still.
+    /// A `Last-Modified` or a weak tag agreeing is the undetermined case: a wiki
+    /// page re-rendered on every request kept one `Last-Modified` while its
+    /// `GET`s delivered 271066, 270881 and 271088 octets, and its `HEAD`
+    /// declared the 270881 its cache was serving.
+    #[rstest]
+    #[case::one_strong_tag(&[("etag", "\"v1\"")], &[("etag", "\"v1\"")], "method_head_content_length_conflicting", "differs from GET (271066)")]
+    #[case::one_last_modified(&[("last-modified", "Sun, 04 Oct 2026 02:37:51 GMT")], &[("last-modified", "Sun, 04 Oct 2026 02:37:51 GMT")], "method_head_content_length_ambiguous", "only Last-Modified 'Sun, 04 Oct 2026 02:37:51 GMT' ties the two")]
+    #[case::one_weak_tag(&[("etag", "W/\"v1\"")], &[("etag", "W/\"v1\"")], "method_head_content_length_ambiguous", "only the weak entity tag W/\"v1\" ties the two")]
+    #[case::a_strong_tag_and_its_weak_twin(&[("etag", "\"v1\"")], &[("etag", "W/\"v1\"")], "method_head_content_length_ambiguous", "only the weak comparison of the entity tags \"v1\" and W/\"v1\" ties the two")]
+    #[case::a_strong_tag_beside_the_date(&[("etag", "\"v1\""), ("last-modified", "Sun, 04 Oct 2026 02:37:51 GMT")], &[("etag", "\"v1\""), ("last-modified", "Sun, 04 Oct 2026 02:37:51 GMT")], "method_head_content_length_conflicting", "differs from GET (271066)")]
+    #[case::a_weak_tag_beside_the_date(&[("etag", "W/\"v1\""), ("last-modified", "Sun, 04 Oct 2026 02:37:51 GMT")], &[("etag", "W/\"v1\""), ("last-modified", "Sun, 04 Oct 2026 02:37:51 GMT")], "method_head_content_length_ambiguous", "a weak validator, which can stand still while the octets change")]
+    fn only_a_strong_validator_ties_the_octets(
+        #[case] on_get: &[(&str, &str)],
+        #[case] on_head: &[(&str, &str)],
+        #[case] entry: &str,
+        #[case] said: &str,
+    ) {
+        let get = make_prev_with_headers(&[on_get, &[("content-length", "271066")]].concat());
+        let head = make_head_with_headers(&[on_head, &[("content-length", "270881")]].concat());
+
+        let found = after(vec![get], &head, vec!["content-length"]).expect("a finding");
+        assert_eq!(found.violation, entry);
+        assert!(found.message.contains(said), "{}", found.message);
     }
 
     /// Neither response carries a validator, so the difference is as much a
