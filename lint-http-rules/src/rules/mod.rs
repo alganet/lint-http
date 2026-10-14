@@ -2156,12 +2156,20 @@ enabled = "true"
     /// had were names rather than shapes: a helper's result put in a local
     /// before the loop, and a splitter the file defines for itself. Both are
     /// collected here so the loop headers can be read for either.
+    ///
+    /// **Each with where it can be seen.** A splitter the file defines is
+    /// callable from every function in it, so its name carries no scope; a
+    /// local is visible in the function that binds it and nowhere else, so its
+    /// name carries that function's line ([`enclosing_fn`]). Read file-wide, a
+    /// `v` one function bound from a walk made `for c in v.chars()` in
+    /// another, over a cookie path's own octets, read as a walk over members.
     fn member_walk_names(
         lines: &[&str],
         walks: &[&str],
         statement: &dyn Fn(usize, char) -> (String, usize),
-    ) -> Vec<String> {
-        let mut local_walks: Vec<String> = Vec::new();
+    ) -> Vec<(String, Option<usize>)> {
+        let mut local_walks: Vec<(String, Option<usize>)> = Vec::new();
+        let scope = enclosing_fn(lines);
         for (i, line) in lines.iter().enumerate() {
             let trimmed = line.trim();
             // `fn members(value: &str) -> impl Iterator<Item = &str>` and
@@ -2193,11 +2201,12 @@ enabled = "true"
                 .iter()
                 .any(|shape| signature.contains(shape));
                 if yields_parts {
-                    local_walks.push(
+                    local_walks.push((
                         rest.chars()
                             .take_while(|c| c.is_alphanumeric() || *c == '_')
                             .collect(),
-                    );
+                        None,
+                    ));
                 }
                 continue;
             }
@@ -2221,7 +2230,9 @@ enabled = "true"
                         .any(|t| t == needle)
                 };
                 let names_a_walk = walks.iter().any(|w| assignment.contains(w))
-                    || local_walks.iter().any(|w| !w.is_empty() && mentions(w));
+                    || local_walks.iter().any(|(w, seen)| {
+                        !w.is_empty() && (seen.is_none() || *seen == scope[i]) && mentions(w)
+                    });
                 if names_a_walk {
                     // Every name the binding introduces, not the first.
                     // `let (name, params) = segments.split_first()` puts the
@@ -2244,13 +2255,94 @@ enabled = "true"
                             .take_while(|c| c.is_alphanumeric() || *c == '_')
                             .collect();
                         if !name.is_empty() && name != "_" {
-                            local_walks.push(name);
+                            local_walks.push((name, scope[i]));
                         }
                     }
                 }
             }
         }
         local_walks
+    }
+
+    /// A local is a walk where it was bound: the same name in the next
+    /// function over is another variable, and a splitter the file defines is
+    /// a walk in every function that calls it.
+    #[test]
+    fn a_walk_bound_to_a_local_is_seen_in_its_own_function() {
+        let lines = [
+            "fn members(value: &str) -> Vec<&str> {",
+            "    value.split(',').collect()",
+            "}",
+            "fn reads(x: &str) {",
+            "    let v = list_members(x);",
+            "    for m in v {",
+            "    }",
+            "}",
+            "fn other(v: &str) {",
+            "    for c in v.chars() {",
+            "    }",
+            "    for m in members(v) {",
+            "    }",
+            "}",
+            "fn one_line() {}",
+        ];
+        let statement = |i: usize, _stop: char| (lines[i].to_string(), i);
+        let names = member_walk_names(&lines, &["list_members("], &statement);
+        let scope = enclosing_fn(&lines);
+        assert_eq!(scope[5], Some(3));
+        assert_eq!(scope[9], Some(8));
+        assert_eq!(scope[14], Some(14));
+        assert!(names.contains(&("members".to_string(), None)), "{names:?}");
+        assert!(names.contains(&("v".to_string(), Some(3))), "{names:?}");
+        let seen = |name: &str, at: usize| {
+            names
+                .iter()
+                .any(|(w, s)| w == name && (s.is_none() || *s == scope[at]))
+        };
+        assert!(seen("v", 5), "the local, in the function that bound it");
+        assert!(
+            !seen("v", 9),
+            "another function's parameter of the same name"
+        );
+        assert!(
+            seen("members", 11),
+            "the file's own splitter, from anywhere"
+        );
+    }
+
+    /// The line of the function each line sits in, `None` outside every one.
+    /// A rustfmt-formatted body closes on a `}` at its `fn`'s own indentation,
+    /// and a `fn` written on one line, or declared without a body, closes on
+    /// the line that opens it.
+    fn enclosing_fn(lines: &[&str]) -> Vec<Option<usize>> {
+        let indent = |l: &str| l.len() - l.trim_start().len();
+        let mut open: Vec<(usize, usize)> = Vec::new();
+        let mut out = Vec::with_capacity(lines.len());
+        for (i, line) in lines.iter().enumerate() {
+            let t = line.trim();
+            let opens_fn = [
+                "fn ",
+                "pub fn ",
+                "pub(crate) fn ",
+                "const fn ",
+                "pub const fn ",
+            ]
+            .iter()
+            .any(|p| t.starts_with(p));
+            if opens_fn {
+                open.push((i, indent(line)));
+            }
+            out.push(open.last().map(|&(at, _)| at));
+            let closes = if opens_fn {
+                t.ends_with('}') || t.ends_with(';')
+            } else {
+                t.starts_with('}') && open.last().is_some_and(|&(_, at)| at == indent(line))
+            };
+            if closes {
+                open.pop();
+            }
+        }
+        out
     }
 
     #[test]
@@ -2517,6 +2609,7 @@ enabled = "true"
             };
 
             let local_walks = member_walk_names(&lines, &WALKS, &statement);
+            let scope = enclosing_fn(&lines);
 
             // The splitters a rule writes inline, where the iterated
             // expression is the split itself and names no reader at all.
@@ -2546,8 +2639,9 @@ enabled = "true"
                 };
                 let walks_a_list = WALKS.iter().any(|w| iterated.contains(w))
                     || INLINE_SPLITTERS.iter().any(|s| iterated.contains(s))
-                    || local_walks.iter().any(|w| {
+                    || local_walks.iter().any(|(w, seen)| {
                         !w.is_empty()
+                            && (seen.is_none() || *seen == scope[i])
                             && (iterated.contains(&format!("{w}("))
                                 || iterated
                                     .split(|c: char| !c.is_alphanumeric() && c != '_')
