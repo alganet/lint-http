@@ -240,27 +240,35 @@ defects! {
         strength: Strength::Should,
     }
 
-    /// A `CTL`, which `path-value` excludes by name. The most serious of the seven
-    /// by default: the class it belongs to is the one a header value is split
-    /// with, and nothing legitimate puts one in a path.
+    /// A `CTL`, which `path-value` excludes by name.
+    ///
+    /// **HTAB is the one that arrives.** It is the only control octet a field
+    /// value admits, so it is the only one a parser or a capture file hands a
+    /// rule; every other is refused before there is a transaction. It splits
+    /// nothing, and RFC 6265bis keeps it where it rejects every other control
+    /// octet. What it costs is § 5.1.4's path-match: a user agent stores the
+    /// path as written, tab included, and the URL parser removes every tab from
+    /// a URL before there is a request path to match, so no request
+    /// path-matches the cookie and it is never sent.
+    ///
+    /// `warn`, from § 4.1.1's SHOULD NOT, as
+    /// [`COOKIE_PATH_NON_ASCII_CHARACTER_FORBIDDEN`] is: the same production
+    /// and the same sentence. The entry once departed to `error` on the
+    /// argument that a control octet smuggles a header boundary past a parser
+    /// that splits on one, and the one octet that reaches it is not one any
+    /// parser splits a header on.
     ///
     // cite(RFC 6265 § 4.1.1): "Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:"
+    // cite(RFC 9110 § 5.5): "field-content  = field-vchar [ 1*( SP / HTAB / field-vchar ) field-vchar ]"
+    // cite(draft-ietf-httpbis-rfc6265bis § 5.6): "Horizontal tab (%x09) is excluded from the CTL characters that lead to set-cookie-string rejection, as it is considered whitespace, which is handled separately."
+    // cite(URL § 4.4): "Remove all ASCII tab or newline from input."
     COOKIE_PATH_CONTROL_CHARACTER_FORBIDDEN = {
         id: "cookie_path_control_character_forbidden",
         title: "Set-Cookie Path attribute holds a control character",
         message: "",
-        default_severity: Severity::Error,
+        default_severity: Severity::Warn,
         spec: &[RFC_6265_4_1_1],
         strength: Strength::Should,
-        departure: "RFC 6265 states its own grammar as a SHOULD NOT for historical reasons, and \
-            says in the same section that it is stricter than what a user agent \
-            will accept. A control octet in a `Path` is a hazard whatever the \
-            keyword: it is what smuggles a header boundary past a parser that \
-            splits on one, and no deployment wants it at `warn`.",
-        unreachable: "the octet this names is a control octet, and no route carries one to \
-                      the rules: on the wire the parser refuses the message before there is \
-                      a transaction, and from a capture file `HeaderValue` refuses the \
-                      record -- 0x7f with the rest of the class",
     }
 
     /// A space, which `CHAR` admits and this crate refuses anyway — the one defect

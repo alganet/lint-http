@@ -121,6 +121,11 @@ impl RuleMeta for CookiePathValid {
             },
             Example {
                 compliance: Compliance::NonCompliant,
+                label: Some("(a tab, which the URL parser removes from every request path)"),
+                snippet: "HTTP/1.1 200 OK\nSet-Cookie: SID=abcd; Path=/my\tapp",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
                 label: Some("(a '%' no URI path holds, so no URI path-matches the cookie)"),
                 snippet: "HTTP/1.1 200 OK\nSet-Cookie: SID=abcd; Path=/100%",
             },
@@ -363,11 +368,11 @@ mod tests {
         assert_eq!(rule.id(), "cookie_path_valid");
     }
 
-    /// One rule, one message shape, three different things said — which is
-    /// what the catalogue buys. A control character in a cookie path is an
-    /// error, a path the user agent will silently replace is a warning, and
-    /// the whitespace this crate refuses past the grammar is information.
-    /// None of the three was expressible while `severity` was the rule's.
+    /// One rule, one message shape, different things said — which is what
+    /// the catalogue buys. A path the user agent will silently replace is a
+    /// warning, so is an octet the grammar refuses, and the whitespace this
+    /// crate refuses past the grammar is information. None of it was
+    /// expressible while `severity` was the rule's.
     #[test]
     fn each_defect_reports_under_its_own_name_and_severity() {
         for (path, violation, severity) in [
@@ -383,11 +388,13 @@ mod tests {
             ),
             // HTAB is a `CTL`, not this rule's stricter-than-grammar
             // whitespace — the helper's variants say so and the two defects
-            // report at different levels because of it.
+            // report at different levels because of it. It is the grammar's
+            // `warn`, as a raw non-ASCII octet is: the one control octet a
+            // field value carries splits no header.
             (
                 "/has\ttab",
                 "cookie_path_control_character_forbidden",
-                crate::lint::Severity::Error,
+                crate::lint::Severity::Warn,
             ),
             // `path-value` derives a `%` wherever it stands, and RFC 3986's
             // `pct-encoded` is a URI's: the cookie's own profile, at `info`.
@@ -587,10 +594,19 @@ mod tests {
         assert!(v.is_none());
     }
 
-    #[test]
-    fn path_with_tab_reports() {
-        let v = check_set_cookie("SID=1; Path=/has\tTab");
-        assert!(v.is_some());
+    /// A tab inside the path is the one control octet that reaches this rule,
+    /// and § 4.1.1's grammar excludes it. One ending the line is not the
+    /// path's: a field value carries no trailing whitespace.
+    // cite(RFC 9110 § 5.5): "A field value does not include leading or trailing whitespace."
+    #[rstest::rstest]
+    #[case::inside(
+        "SID=1; Path=/has\tTab",
+        Some("cookie_path_control_character_forbidden")
+    )]
+    #[case::ending_the_line("SID=1; Path=/x\t", None)]
+    fn a_tab_is_read_where_it_stands(#[case] line: &str, #[case] expected: Option<&str>) {
+        let found = check_set_cookie(line).map(|v| v.violation);
+        assert_eq!(found.as_deref(), expected, "{line:?}");
     }
 
     #[test]

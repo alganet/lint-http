@@ -1065,7 +1065,6 @@ const WITHOUT_EXAMPLE: &[&str] = &[
     "cookie_flag_value_forbidden",
     "cookie_max_age_missing",
     "cookie_pair_missing",
-    "cookie_path_control_character_forbidden",
     "cookie_path_empty",
     "cookie_path_missing",
     "cookie_same_site_missing",

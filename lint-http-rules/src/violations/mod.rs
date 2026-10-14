@@ -299,11 +299,11 @@ pub struct ViolationDef {
     /// nobody opens. `a_stated_strength_sets_the_default_severity` prints it
     /// when it fails, so the argument is what a maintainer sees first.
     ///
-    /// The archetype is `cookie_path_control_character_forbidden`: RFC 6265
-    /// § 4.1.1 states its own grammar as "Servers SHOULD NOT send Set-Cookie
-    /// headers that fail to conform to the following grammar", weakly and for
-    /// historical reasons, and a control character in a cookie `Path` is a
-    /// hazard regardless. The mapping says `warn`; the entry says `error` and
+    /// The archetype is `cookie_pair_missing`: RFC 6265 § 4.1.1 states its own
+    /// grammar as "Servers SHOULD NOT send Set-Cookie headers that fail to
+    /// conform to the following grammar", so every defect in a `Set-Cookie`
+    /// inherits `warn`, and a line with no cookie-pair loses the cookie rather
+    /// than an attribute. The mapping says `warn`; the entry says `error` and
     /// says why.
     ///
     /// **Capped, not merely available.** `few_defects_depart_from_their_strength`
@@ -607,16 +607,18 @@ mod tests {
     /// a reader stops at it. A fifth entry arrives in a commit that argues the
     /// route is closed, not behind a bumped constant.
     ///
-    /// Five is where it stands because the five say the *same* thing: a control
-    /// octet in a field value, and the two doors it would have to come through.
-    /// The fifth, `quoted_pair_malformed`, joined when a comment ending
-    /// mid-escape stopped being its route: what `quoted-pair` refuses after
-    /// that is the control octets and nothing else. Five entries behind one
-    /// demonstrated route is one fact, and it is the marker spreading to a
-    /// second reason that would be the thing to stop.
+    /// Four is where it stands because the four say the *same* thing: a control
+    /// octet in a field value other than HTAB, and the two doors it would have
+    /// to come through. The fourth, `quoted_pair_malformed`, joined when a
+    /// comment ending mid-escape stopped being its route: what `quoted-pair`
+    /// refuses after that is the control octets and nothing else. A cookie
+    /// `Path` was a fifth until it was read against HTAB, the one control
+    /// octet a field value admits and `path-value` does not. Four entries
+    /// behind one demonstrated route is one fact, and it is the marker
+    /// spreading to a second reason that would be the thing to stop.
     #[test]
     fn few_defects_are_unreachable() {
-        const CEILING: usize = 5;
+        const CEILING: usize = 4;
         let unreachable: Vec<&str> = VIOLATIONS
             .iter()
             .filter(|d| d.unreachable.is_some())
@@ -2150,10 +2152,12 @@ mod tests {
     /// Six since `content_security_policy_source_malformed`: the first
     /// departure that is not RFC 6265's own SHOULD NOT, and it argues from the
     /// grammar's shape — a `keyword-source` list other documents extend, read
-    /// where an unknown word narrows a policy and cannot open it.
+    /// where an unknown word narrows a policy and cannot open it. Five since
+    /// `cookie_path_control_character_forbidden` lost its own: it argued from a
+    /// header boundary the one octet that reaches it does not make.
     #[test]
     fn few_defects_depart_from_their_strength() {
-        const CEILING: usize = 6;
+        const CEILING: usize = 5;
         let departures: Vec<&str> = VIOLATIONS
             .iter()
             .filter(|d| d.departure.is_some())
