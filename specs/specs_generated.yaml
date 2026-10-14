@@ -2119,7 +2119,7 @@ sources:
     - file: lint-http-rules/src/rules/cookie_same_site_enforced.rs
       line: 216
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1155
+      line: 1163
   - label: cookie_same_site_enforced (2)
     section: § 4.1.2.7
     snippet: If the "SameSite" attribute's value is something other than these three known keywords, the attribute's value will be subject to a default enforcement mode that is equivalent to "Lax".
@@ -3078,6 +3078,18 @@ sources:
       line: 286
     - file: lint-http-rules/src/violations/expires.rs
       line: 110
+  - label: lint-http-core/src/http_date.rs
+    section: § 3.3.1
+    snippet: ; 00:00:00 - 23:59:59
+    cited_by:
+    - file: lint-http-core/src/http_date.rs
+      line: 154
+  - label: lint-http-core/src/http_date.rs (2)
+    section: § 3.3.1
+    snippet: date1        = 2DIGIT SP month SP 4DIGIT
+    cited_by:
+    - file: lint-http-core/src/http_date.rs
+      line: 153
   - label: lint-http-rules/src/helpers/quoted_string.rs
     section: § 2.2
     snippet: TEXT           = <any OCTET except CTLs, but including LWS>
@@ -3959,13 +3971,15 @@ sources:
     snippet: The year is any numeric year 1900 or later.
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 152
+      line: 173
+    - file: lint-http-core/src/http_date.rs
+      line: 595
   - label: lint-http-core/src/http_date.rs (2)
     section: § 3.3
     snippet: the time-of-day MUST be in the range 00:00:00 through 23:59:60
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 153
+      line: 174
   - label: lint-http-rules/src/helpers/mailbox.rs
     section: § 3.2.1
     snippet: quoted-pair = ("\" (VCHAR / WSP)) / obs-qp
@@ -4598,9 +4612,9 @@ sources:
     snippet: If the attribute-value failed to parse as a cookie date, ignore the cookie-av.
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1005
+      line: 1013
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1027
+      line: 1035
   - label: cookie (15)
     section: § 5.2.3
     snippet: If the attribute-value is empty, the behavior is undefined.
@@ -4620,13 +4634,13 @@ sources:
     snippet: The request-uri's path path-matches the cookie's path.
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1096
+      line: 1104
   - label: cookie_attribute_consistent
     section: § 1
     snippet: Change the status of [RFC2109] to Historic (it has already been obsoleted by [RFC2965]).
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 614
+      line: 641
     - file: lint-http-rules/src/violations/cookie.rs
       line: 392
   - label: cookie_attribute_consistent (2)
@@ -4638,6 +4652,12 @@ sources:
     - file: lint-http-rules/src/violations/cookie.rs
       line: 746
   - label: cookie_attribute_consistent (3)
+    section: § 4.1.1
+    snippet: To avoid compatibility issues, servers SHOULD use the rfc1123-date format, which requires a four-digit year.
+    cited_by:
+    - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
+      line: 536
+  - label: cookie_attribute_consistent (4)
     section: § 4.1.1
     snippet: To maximize compatibility with user agents, servers SHOULD NOT produce two attributes with the same name in the same set-cookie-string.
     cited_by:
@@ -4656,27 +4676,21 @@ sources:
     - file: lint-http-rules/src/violations/cookie.rs
       line: 963
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1003
+      line: 1011
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1025
-  - label: cookie_attribute_consistent (4)
+      line: 1033
+  - label: cookie_attribute_consistent (5)
     section: § 4.1.1
     snippet: extension-av      = <any CHAR except CTLs or ";">
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
       line: 386
-  - label: cookie_attribute_consistent (5)
+  - label: cookie_attribute_consistent (6)
     section: § 4.1.1
     snippet: httponly-av       = "HttpOnly"
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
       line: 397
-  - label: cookie_attribute_consistent (6)
-    section: § 4.1.1
-    snippet: sane-cookie-date  = <rfc1123-date, defined in [RFC2616], Section 3.3.1>
-    cited_by:
-    - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 514
   - label: cookie_attribute_consistent (7)
     section: § 4.1.1
     snippet: secure-av         = "Secure"
@@ -4690,11 +4704,17 @@ sources:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
       line: 515
   - label: cookie_attribute_consistent (9)
+    section: § 5.1.1
+    snippet: the year-value is less than 1601,
+    cited_by:
+    - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
+      line: 537
+  - label: cookie_attribute_consistent (10)
     section: § 5.2
     snippet: (Notice that attributes with unrecognized attribute-names are ignored.)
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 615
+      line: 642
     - file: lint-http-rules/src/violations/cookie.rs
       line: 393
   - label: cookie_domain_matching
@@ -4748,7 +4768,7 @@ sources:
     - file: lint-http-rules/src/rules/cookie_lifecycle.rs
       line: 449
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1095
+      line: 1103
   - label: cookie_lifecycle (4)
     section: § 5.4
     snippet: Cookies with longer paths are listed before cookies with shorter paths.
@@ -4761,6 +4781,14 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/cookie_path_valid.rs
       line: 187
+  - label: lint-http-core/src/http_date.rs
+    section: § 4.1.1
+    snippet: sane-cookie-date  = <rfc1123-date, defined in [RFC2616], Section 3.3.1>
+    cited_by:
+    - file: lint-http-core/src/http_date.rs
+      line: 152
+    - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
+      line: 514
   - label: lint-http-rules/src/helpers/cookie.rs
     section: § 4.1.1
     snippet: 'Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:'
@@ -4802,9 +4830,9 @@ sources:
     - file: lint-http-rules/src/violations/cookie.rs
       line: 964
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1004
+      line: 1012
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1026
+      line: 1034
   - label: lint-http-rules/src/helpers/cookie.rs (2)
     section: § 4.1.1
     snippet: cookie-av         = expires-av / max-age-av / domain-av / path-av / secure-av / httponly-av / extension-av
@@ -5050,7 +5078,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 272
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1058
+      line: 1066
   - label: lint-http-rules/src/helpers/cookie.rs (31)
     section: § 5.4
     snippet: Output the cookie's name, the %x3D ("=") character, and the cookie's value.
@@ -10118,7 +10146,7 @@ sources:
     snippet: OWS            = *( SP / HTAB )
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 373
+      line: 400
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1278
     - file: lint-http-rules/src/helpers/headers.rs
@@ -10184,7 +10212,7 @@ sources:
     snippet: 00:00:00 - 23:59:60 (leap second)
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 151
+      line: 172
   - label: lint-http-core/src/http_date.rs (2)
     section: § 5.6.7
     snippet: A recipient that parses a timestamp value in an HTTP field MUST accept all three HTTP-date formats.
@@ -10192,13 +10220,13 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 30
     - file: lint-http-core/src/http_date.rs
-      line: 256
+      line: 283
   - label: lint-http-core/src/http_date.rs (3)
     section: § 5.6.7
     snippet: A sender MUST NOT generate additional whitespace in an HTTP-date beyond that specifically included as SP in the grammar
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 302
+      line: 329
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 838
     - file: lint-http-rules/src/violations/http_date.rs
@@ -10220,19 +10248,19 @@ sources:
     snippet: IMF-fixdate  = day-name "," SP date1 SP time-of-day SP GMT
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 180
+      line: 204
     - file: lint-http-core/src/http_date.rs
-      line: 301
+      line: 328
   - label: lint-http-core/src/http_date.rs (6)
     section: § 5.6.7
     snippet: The semantics of day-name, day, month, year, and time-of-day are the same as those defined for the Internet Message Format constructs with the corresponding name ([RFC5322], Section 3.3).
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 150
+      line: 171
     - file: lint-http-core/src/http_date.rs
-      line: 463
+      line: 490
     - file: lint-http-core/src/http_date.rs
-      line: 537
+      line: 564
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 856
     - file: lint-http-rules/src/violations/http_date.rs
@@ -10242,7 +10270,7 @@ sources:
     snippet: When a sender generates a field that contains one or more timestamps defined as HTTP-date, the sender MUST generate those timestamps in the IMF-fixdate format.
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 524
+      line: 551
     - file: lint-http-rules/src/rules/conditional_date_syntax.rs
       line: 194
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
@@ -10264,7 +10292,7 @@ sources:
     snippet: obs-date = rfc850-date / asctime-date
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 525
+      line: 552
   - label: lint-http-core/src/http_transaction.rs
     section: § 15
     snippet: 'A single request can have multiple associated responses: zero or more "interim" (non-final) responses with status codes in the "informational" (1xx) range, followed by exactly one "final" response with a status code in one of the other ranges.'
