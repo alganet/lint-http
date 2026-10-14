@@ -23,7 +23,7 @@ Validate `Set-Cookie` attributes for syntactic correctness and common security c
 
 A `Path` or `Domain` value written wrong — bare, empty, a path not starting with `/`, a domain holding a space — is `cookie_path_valid`'s or `cookie_domain_valid`'s finding, and this rule reads past it.
 
-It also reports, at `info`, whitespace § 4.1.1's grammar does not print beside an attribute (before a `;`, past the one space after it, around an attribute's `=`), which every user agent strips; and the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both.
+It also reports, at `info`, whitespace § 4.1.1's grammar does not print beside an attribute (before a `;`, past the one space after it, around an attribute's or the cookie-pair's `=`), which every user agent strips; and the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both.
 
 ## Violations
 
