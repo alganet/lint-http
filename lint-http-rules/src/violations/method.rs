@@ -451,12 +451,12 @@ defects! {
     /// **The comparison is only as good as the sameness behind it.** § 8.6
     /// states a counterfactual — the number a `GET` *would have* delivered for
     /// this same request — and an observer has no such GET, only a neighbouring
-    /// one. Where the two responses name one representation, or where the
-    /// `HEAD` declares zero octets for a resource a `GET` was seen to deliver
-    /// content for, the difference is the server's and this entry reports it.
-    /// Where neither response carries a validator and the counts merely differ,
-    /// nothing separates a misstated length from a resource that changed
-    /// between the two exchanges, and
+    /// one. Where one strong entity tag names both responses' representation,
+    /// or where the `HEAD` declares zero octets for a resource a `GET` was seen
+    /// to deliver content for, the difference is the server's and this entry
+    /// reports it. Where nothing that strong ties them and the counts merely
+    /// differ, nothing separates a misstated length from a resource that
+    /// changed between the two exchanges, and
     /// [`METHOD_HEAD_CONTENT_LENGTH_AMBIGUOUS`] says so instead.
     ///
     // cite(RFC 9110 § 8.6): "A server MAY send a Content-Length header field in a response to a HEAD request (Section 9.3.2); a server MUST NOT send Content-Length in such a response unless its field value equals the decimal number of octets that would have been sent in the content of a response if the same request had used the GET method."
@@ -475,11 +475,21 @@ defects! {
     /// **`_ambiguous`, because the defect is undetermined rather than
     /// absent.** A `HEAD` said one number and a neighbouring `GET` another.
     /// Either the server misstated the length § 8.6 binds it to, or the
-    /// representation changed between the two exchanges — and where neither
-    /// response carries an entity-tag or a `Last-Modified`, no evidence
-    /// available to an observer chooses between them. The sibling entry treats
-    /// the absence of a validator on both sides as though it were agreement;
-    /// this one is what that case actually supports.
+    /// representation changed between the two exchanges — and where no strong
+    /// entity tag is on both responses, no evidence available to an observer
+    /// chooses between them. The sibling entry treated the absence of a
+    /// validator on both sides as though it were agreement; this one is what
+    /// that case actually supports.
+    ///
+    /// **A weak validator agreeing is the same case.** § 8.6 counts octets, and
+    /// a weak validator is one that need not change when they do: a `W/` tag by
+    /// its prefix, and a `Last-Modified` unless a party § 8.8.2.2 names can
+    /// deduce otherwise. A wiki page re-rendered on every request kept one
+    /// `Last-Modified` over three lengths, and its `HEAD` declared the one its
+    /// cache was serving.
+    ///
+    // cite(RFC 9110 § 8.8.1): "In contrast, a "weak validator" is representation metadata that might not change for every change to the representation data."
+    // cite(RFC 9110 § 8.8.2.2): "A Last-Modified time, when used as a validator in a request, is implicitly weak unless it is possible to deduce that it is strong"
     ///
     /// **`warn` and [`Strength::Unstated`], because § 8.6 binds the sender and
     /// this entry does not claim the sender broke it.** The MUST NOT is quoted
