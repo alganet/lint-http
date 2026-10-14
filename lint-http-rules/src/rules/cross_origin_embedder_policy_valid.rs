@@ -6,7 +6,7 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::cross_origin::{
     CROSS_ORIGIN_EMBEDDER_POLICY_INVALID, CROSS_ORIGIN_EMBEDDER_POLICY_ISOLATION_MISSING,
-    HTML_7_1_4,
+    CROSS_ORIGIN_EMBEDDER_POLICY_REPORT_TO_MALFORMED, HTML_7_1_4,
 };
 use crate::violations::field::{FIELD_LINE_DUPLICATED, RFC_9110_5_3};
 use crate::violations::ViolationDef;
@@ -18,6 +18,7 @@ static DECLARED: &[&ViolationDef] = &[
     &FIELD_LINE_DUPLICATED,
     &CROSS_ORIGIN_EMBEDDER_POLICY_INVALID,
     &CROSS_ORIGIN_EMBEDDER_POLICY_ISOLATION_MISSING,
+    &CROSS_ORIGIN_EMBEDDER_POLICY_REPORT_TO_MALFORMED,
 ];
 
 pub struct CrossOriginEmbedderPolicyValid;
@@ -47,7 +48,7 @@ impl RuleMeta for CrossOriginEmbedderPolicyValid {
     }
 
     fn description(&self) -> &'static str {
-        "This rule checks the `Cross-Origin-Embedder-Policy` response header value and ensures it uses one of the secure tokens that enable cross-origin isolation: **`require-corp`** or **`credentialless`**. The value is a structured-field token, compared as written — a browser reading `Require-Corp` isolates nothing — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `unsafe-none` is a valid COEP token per the specification, but it does not enable cross-origin isolation; this rule rejects it intentionally to encourage more secure configurations. That preference is not asked of a response to a plain `http` target on a host other than this machine: a user agent obtains no embedder policy for a non-secure context, so `require-corp` there isolates nothing either. Nor is it asked of a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a stylesheet or a `fetch()` call (`empty`) — which becomes no Document and no worker, so no browser reads the header on it; a value no browser could read is still reported there, and the message says the header has no reader instead of naming what the document gets. The rule applies to server responses."
+        "This rule checks the `Cross-Origin-Embedder-Policy` response header value and ensures it uses one of the secure tokens that enable cross-origin isolation: **`require-corp`** or **`credentialless`**. `Cross-Origin-Embedder-Policy-Report-Only` is read the same way under the same entries, each finding naming its field. The value is a structured-field token, compared as written — a browser reading `Require-Corp` isolates nothing — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. A browser takes that endpoint only from a String, so `report-to=coep` beside a value that isolates loses the reports: on the enforcing header the policy still holds and its violations go unreported, and on the report-only header, whose reports are all it does, the header does nothing at all. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `unsafe-none` is a valid COEP token per the specification, but it does not enable cross-origin isolation; this rule rejects it intentionally to encourage more secure configurations. That preference is not asked of a response to a plain `http` target on a host other than this machine: a user agent obtains no embedder policy for a non-secure context, so `require-corp` there isolates nothing either. Nor is it asked of a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a stylesheet or a `fetch()` call (`empty`) — which becomes no Document and no worker, so no browser reads the header on it; a value no browser could read is still reported there, and the message says the header has no reader instead of naming what the document gets. The rule applies to server responses."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -74,6 +75,16 @@ impl RuleMeta for CrossOriginEmbedderPolicyValid {
                 compliance: Compliance::Compliant,
                 label: Some("(with a reporting endpoint, and surrounding whitespace tolerated)"),
                 snippet: "HTTP/1.1 200 OK\nCross-Origin-Embedder-Policy:  credentialless; report-to=\"coep\"  ",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("(the report-only header, watching a policy before it is enforced)"),
+                snippet: "HTTP/1.1 200 OK\nCross-Origin-Embedder-Policy-Report-Only: require-corp; report-to=\"coep\"",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(the endpoint is a Token, and a browser takes it only from a String: the report-only header then does nothing at all)"),
+                snippet: "HTTP/1.1 200 OK\nCross-Origin-Embedder-Policy-Report-Only: require-corp; report-to=coep",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -120,151 +131,222 @@ impl Rule for CrossOriginEmbedderPolicyValid {
         _history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
-        // Single-finding body behind an Option: `?` ends it early, and the
-        // one finding (or none) becomes the vector.
-        let finding = || -> Option<Violation> {
-            // COEP is a response-only header per spec; ignore requests
-            let resp = if let Some(resp) = &tx.response {
-                resp
-            } else {
-                return None;
-            };
-            let headers = &resp.headers;
-
-            let count = headers
-                .get_all("cross-origin-embedder-policy")
-                .iter()
-                .count();
-            if count == 0 {
-                return None;
-            }
-
-            if count > 1 {
-                return Some(ctx.report_with(
-                    &FIELD_LINE_DUPLICATED,
-                    "Multiple Cross-Origin-Embedder-Policy header fields present".into(),
-                ));
-            }
-
-            // Read as the octets the sender wrote. The value is a structured-field
-            // item whose three policy tokens are all inside visible US-ASCII, so
-            // a value the string reader refuses is a value none of them spell —
-            // which is what the finding below says, with the value in hand.
-            let hv = headers
-                .get_all("cross-origin-embedder-policy")
-                .iter()
-                .next()
-                .expect("a field line, since the count above is one");
-            let line = crate::helpers::headers::field_line_as_written(hv);
-            let val = crate::helpers::headers::trim_ows(&line);
-
-            // Must not be a comma-separated list. The split respects quotes
-            // because a parameter's String may hold a comma: `report-to="a,b"`
-            // is one Item.
-            if crate::helpers::structured_fields::split_commas_outside_quotes(val).len() != 1 {
-                // A comma yields none of the three embedder policy strings, so
-                // it is the same finding a typo makes rather than a list defect
-                // in a field that has no list.
-                return Some(ctx.report_with(
-                    &CROSS_ORIGIN_EMBEDDER_POLICY_INVALID,
-                    "Cross-Origin-Embedder-Policy must be a single value".into(),
-                ));
-            }
-
-            // The value is an Item: a token, and parameters after it. HTML
-            // names one of them — `report-to`, the endpoint violations are sent
-            // to — and the algorithm reads it, so `require-corp;
-            // report-to="coep"` is the header as deployed. An Item that does not
-            // parse fails open: the document gets `unsafe-none`.
-            // cite(HTML § 7.1.4.1): "The token may also have attached parameters; of these, the "report-to" parameter can have a string value that is the name of an appropriate endpoint."
-            // cite(HTML § 7.1.4.1): "The processing model fails open (by defaulting to "unsafe-none") in the presence of a header that cannot be parsed as a token."
-            //
-            // What a browser does with the value is said only of a response it
-            // reads the header on. The policy is an environment's, a Document's
-            // or a worker's, so a response to a subresource request, which
-            // becomes neither, has no reader for it at all, and the finding
-            // says so instead.
-            // cite(HTML § 7.1.4.1): "The `Cross-Origin-Embedder-Policy` and `Cross-Origin-Embedder-Policy-Report-Only` HTTP response headers allow a server to declare an embedder policy for an environment settings object."
-            let subresource = crate::helpers::fetch_destination::subresource(&tx.request.headers);
-            let consequence = |otherwise: &str| {
-                match &subresource {
-                Some(dest) => format!(
-                    "; it answers a subresource request (Sec-Fetch-Dest: {dest}), which becomes no Document or worker, so no browser reads the header here"
-                ),
-                None => otherwise.to_string(),
-            }
-            };
-            if let Some(defect) = crate::helpers::structured_fields::parse_item(val) {
-                return Some(ctx.report_with(
-                    &CROSS_ORIGIN_EMBEDDER_POLICY_INVALID,
-                    format!(
-                        "Cross-Origin-Embedder-Policy '{}' does not parse as a structured-field item ({}){}",
-                        crate::helpers::shown::shown_in_finding(val),
-                        defect.message,
-                        consequence(", so a browser ignores it and the document gets 'unsafe-none' (use 'require-corp' or 'credentialless')")
-                    ),
-                ));
-            }
-            let token = crate::helpers::headers::trim_ows(
-                crate::helpers::structured_fields::split_semicolons_outside_quotes(val)[0],
-            );
-
-            // Acceptable values for our correctness check: require-corp or
-            // credentialless, compared as written. The processing model asks
-            // whether the token *is* one of the policy strings, and a Structured
-            // Field token keeps the case it was written in, so `Require-Corp`
-            // parses and isolates nothing. `unsafe-none` is rejected on purpose,
-            // and the quote below is why: it is a *valid* value, and it is the
-            // one that turns the protection off. This rule is stricter than the
-            // grammar by choice, which is a thing a linter may be — as long as
-            // it says so, which is what this cite makes it do.
-            // cite(HTML § 7.1.4): "An embedder policy value is one of three strings that controls the fetching of cross-origin resources without explicit permission from resource owners."
-            if matches!(token, "require-corp" | "credentialless") {
-                return None;
-            }
-
-            // The one value the document defines and this rule would rather not
-            // see is reported apart from the values the document does not define
-            // at all. They are two things to silence: a deployment that chose
-            // `unsafe-none` made a decision, and a deployment that wrote
-            // `require_corp` made a typo.
-            //
-            // The preference is for what the other two values would buy, and
-            // over a target that is not potentially trustworthy they buy
-            // nothing: a user agent obtaining the policy for a non-secure
-            // context returns `unsafe-none` before it reads the header, so the
-            // repair this finding names changes nothing there. An origin-form
-            // target states no scheme and is still asked. Nor do they buy
-            // anything on a response to a subresource request, which no
-            // environment is made from.
-            // cite(HTML § 7.1.4.1): "If environment is a non-secure context, then return policy."
-            if token == "unsafe-none" {
-                if subresource.is_some() {
-                    return None;
-                }
-                let host = crate::helpers::request_target::target_uri_host(
-                    &tx.request.uri,
-                    &tx.request.headers,
-                )
-                .unwrap_or_default();
-                if crate::helpers::request_target::target_uri_trustworthiness(
-                    &tx.request.uri,
-                    &host,
-                )
-                .is_known_insecure()
-                {
-                    return None;
-                }
-                return Some(ctx.report(&CROSS_ORIGIN_EMBEDDER_POLICY_ISOLATION_MISSING));
-            }
-
-            Some(ctx.report_with(&CROSS_ORIGIN_EMBEDDER_POLICY_INVALID, format!(
-                    "Cross-Origin-Embedder-Policy token '{}' is none of the three embedder policy strings (compared as written){}",
-                    crate::helpers::shown::shown_in_finding(token),
-                    consequence(", so it enables no cross-origin isolation (use 'require-corp' or 'credentialless')")
-                )))
+        // COEP is a response-only header per spec; ignore requests
+        let Some(resp) = &tx.response else {
+            return Vec::new();
         };
-        Vec::from_iter(finding())
+        // What a browser does with the value is said only of a response it
+        // reads the header on. The policy is an environment's, a Document's
+        // or a worker's, so a response to a subresource request, which
+        // becomes neither, has no reader for it at all, and the finding
+        // says so instead.
+        // cite(HTML § 7.1.4.1): "The `Cross-Origin-Embedder-Policy` and `Cross-Origin-Embedder-Policy-Report-Only` HTTP response headers allow a server to declare an embedder policy for an environment settings object."
+        let subresource = crate::helpers::fetch_destination::subresource(&tx.request.headers);
+        // A user agent obtaining the policy for a non-secure context returns
+        // `unsafe-none` before it reads either header, so over a target that
+        // is not potentially trustworthy no value of them does anything. An
+        // origin-form target states no scheme and is still asked.
+        // cite(HTML § 7.1.4.1): "If environment is a non-secure context, then return policy."
+        let insecure = crate::helpers::request_target::target_is_known_insecure(
+            &tx.request.uri,
+            &tx.request.headers,
+        );
+        [ENFORCED, REPORT_ONLY]
+            .iter()
+            .filter_map(|field| field.finding(&resp.headers, subresource.as_deref(), insecure, ctx))
+            .collect()
+    }
+}
+
+/// One of the two fields the embedder policy is obtained from. Each is read
+/// the same way and under the same entries, and each finding names its field;
+/// what differs is what a value the processing model does not take leaves the
+/// document with, and what a `report-to` that is not a String costs.
+struct Field {
+    name: &'static str,
+    shown: &'static str,
+    /// What the document is left with when this field does not parse.
+    dropped: &'static str,
+    /// What the document is left with when this field names no policy.
+    ignored: &'static str,
+    /// What `unsafe-none` on this field is.
+    unsafe_none: &'static str,
+    /// What a `report-to` that is not a String costs on this field.
+    unreported: &'static str,
+}
+
+// cite(HTML § 7.1.4.1): "Let parsedItem be the result of getting a structured field value with `Cross-Origin-Embedder-Policy` and "item" from response's header list."
+const ENFORCED: Field = Field {
+    name: "cross-origin-embedder-policy",
+    shown: "Cross-Origin-Embedder-Policy",
+    dropped: "the document gets 'unsafe-none'",
+    ignored: "it enables no cross-origin isolation",
+    unsafe_none: "does not enable cross-origin isolation",
+    unreported: "the policy is enforced and none of its violations is reported",
+};
+
+// cite(HTML § 7.1.4.1): "Set parsedItem to the result of getting a structured field value with `Cross-Origin-Embedder-Policy-Report-Only` and "item" from response's header list."
+const REPORT_ONLY: Field = Field {
+    name: "cross-origin-embedder-policy-report-only",
+    shown: "Cross-Origin-Embedder-Policy-Report-Only",
+    dropped: "the report-only policy watches for nothing",
+    ignored: "the report-only policy watches for nothing",
+    unsafe_none: "watches for nothing, since the report-only policy is set only from a value that would isolate",
+    unreported: "the header enforces nothing by design and now reports nothing, so it does nothing at all",
+};
+
+impl Field {
+    fn finding(
+        &self,
+        headers: &hyper::HeaderMap,
+        subresource: Option<&str>,
+        insecure: bool,
+        ctx: &crate::rules::RuleContext<'_>,
+    ) -> Option<Violation> {
+        let shown = self.shown;
+        let count = headers.get_all(self.name).iter().count();
+        if count == 0 {
+            return None;
+        }
+
+        if count > 1 {
+            return Some(ctx.report_with(
+                &FIELD_LINE_DUPLICATED,
+                format!("Multiple {shown} header fields present"),
+            ));
+        }
+
+        // Read as the octets the sender wrote. The value is a structured-field
+        // item whose three policy tokens are all inside visible US-ASCII, so
+        // a value the string reader refuses is a value none of them spell —
+        // which is what the finding below says, with the value in hand.
+        let hv = headers
+            .get_all(self.name)
+            .iter()
+            .next()
+            .expect("a field line, since the count above is one");
+        let line = crate::helpers::headers::field_line_as_written(hv);
+        let val = crate::helpers::headers::trim_ows(&line);
+
+        // Must not be a comma-separated list. The split respects quotes
+        // because a parameter's String may hold a comma: `report-to="a,b"`
+        // is one Item.
+        if crate::helpers::structured_fields::split_commas_outside_quotes(val).len() != 1 {
+            // A comma yields none of the three embedder policy strings, so
+            // it is the same finding a typo makes rather than a list defect
+            // in a field that has no list.
+            return Some(ctx.report_with(
+                &CROSS_ORIGIN_EMBEDDER_POLICY_INVALID,
+                format!("{shown} must be a single value"),
+            ));
+        }
+
+        let consequence = |otherwise: &str| {
+            match subresource {
+            Some(dest) => format!(
+                "; it answers a subresource request (Sec-Fetch-Dest: {dest}), which becomes no Document or worker, so no browser reads the header here"
+            ),
+            None => otherwise.to_string(),
+        }
+        };
+
+        // The value is an Item: a token, and parameters after it. HTML
+        // names one of them — `report-to`, the endpoint violations are sent
+        // to — and the algorithm reads it, so `require-corp;
+        // report-to="coep"` is the header as deployed. An Item that does not
+        // parse fails open: the document gets `unsafe-none`.
+        // cite(HTML § 7.1.4.1): "The token may also have attached parameters; of these, the "report-to" parameter can have a string value that is the name of an appropriate endpoint."
+        // cite(HTML § 7.1.4.1): "The processing model fails open (by defaulting to "unsafe-none") in the presence of a header that cannot be parsed as a token."
+        if let Some(defect) = crate::helpers::structured_fields::parse_item(val) {
+            return Some(ctx.report_with(
+                &CROSS_ORIGIN_EMBEDDER_POLICY_INVALID,
+                format!(
+                    "{shown} '{}' does not parse as a structured-field item ({}){}",
+                    crate::helpers::shown::shown_in_finding(val),
+                    defect.message,
+                    consequence(&format!(
+                        ", so a browser ignores it and {} (use 'require-corp' or 'credentialless')",
+                        self.dropped
+                    ))
+                ),
+            ));
+        }
+        let token = crate::helpers::headers::trim_ows(
+            crate::helpers::structured_fields::split_semicolons_outside_quotes(val)[0],
+        );
+
+        // Acceptable values for our correctness check: require-corp or
+        // credentialless, compared as written. The processing model asks
+        // whether the token *is* one of the policy strings, and a Structured
+        // Field token keeps the case it was written in, so `Require-Corp`
+        // parses and isolates nothing. `unsafe-none` is rejected on purpose,
+        // and the quote below is why: it is a *valid* value, and it is the
+        // one that turns the protection off. This rule is stricter than the
+        // grammar by choice, which is a thing a linter may be — as long as
+        // it says so, which is what this cite makes it do.
+        // cite(HTML § 7.1.4): "An embedder policy value is one of three strings that controls the fetching of cross-origin resources without explicit permission from resource owners."
+        if matches!(token, "require-corp" | "credentialless") {
+            // The endpoint is read only from a String, on either field, and
+            // only beside a value that isolates. Over a target that is not
+            // potentially trustworthy no policy is obtained at all, so quoting
+            // the name there changes nothing and is not asked.
+            // cite(HTML § 7.1.4.1): "If parsedItem[1]["report-to"] exists and it is a string, then set policy's reporting endpoint to parsedItem[1]["report-to"]."
+            // cite(HTML § 7.1.4.1): "If parsedItem[1]["report-to"] exists and it is a string, then set policy's report-only reporting endpoint to parsedItem[1]["report-to"]."
+            let endpoint = crate::helpers::structured_fields::item_parameter(val, "report-to")?;
+            let written = crate::helpers::structured_fields::bare_item_type(endpoint)?;
+            if written == "String" || insecure {
+                return None;
+            }
+            return Some(ctx.report_with(
+                &CROSS_ORIGIN_EMBEDDER_POLICY_REPORT_TO_MALFORMED,
+                format!(
+                    "{shown}'s report-to is the {written} {}, and a browser takes the reporting endpoint only from a String, so {}{}{}",
+                    crate::helpers::shown::shown_in_finding(endpoint),
+                    self.unreported,
+                    if written == "Token" {
+                        format!("; write report-to=\"{endpoint}\"")
+                    } else {
+                        "; name the endpoint as a String".to_string()
+                    },
+                    consequence("")
+                ),
+            ));
+        }
+
+        // The one value the document defines and this rule would rather not
+        // see is reported apart from the values the document does not define
+        // at all. They are two things to silence: a deployment that chose
+        // `unsafe-none` made a decision, and a deployment that wrote
+        // `require_corp` made a typo.
+        //
+        // The preference is for what the other two values would buy, and
+        // over a target that is not potentially trustworthy they buy
+        // nothing, nor on a response to a subresource request, which no
+        // environment is made from.
+        if token == "unsafe-none" {
+            if subresource.is_some() || insecure {
+                return None;
+            }
+            return Some(ctx.report_with(
+                &CROSS_ORIGIN_EMBEDDER_POLICY_ISOLATION_MISSING,
+                format!(
+                    "{shown} is 'unsafe-none', which is valid and {} (use 'require-corp' or 'credentialless')",
+                    self.unsafe_none
+                ),
+            ));
+        }
+
+        Some(ctx.report_with(
+            &CROSS_ORIGIN_EMBEDDER_POLICY_INVALID,
+            format!(
+                "{shown} token '{}' is none of the three embedder policy strings (compared as written){}",
+                crate::helpers::shown::shown_in_finding(token),
+                consequence(&format!(
+                    ", so {} (use 'require-corp' or 'credentialless')",
+                    self.ignored
+                ))
+            ),
+        ))
     }
 }
 
@@ -671,5 +753,77 @@ mod tests {
         );
 
         Ok(())
+    }
+
+    /// Both fields are read under the same entries, each finding naming its
+    /// field, and a `report-to` that is not a String is read beside a value
+    /// that isolates, with what it costs on each field.
+    #[rstest]
+    #[case::report_only_token_endpoint(
+        "https://example.com/",
+        &[("cross-origin-embedder-policy-report-only", "require-corp;report-to=coep")],
+        &[("cross_origin_embedder_policy_report_to_malformed", "Cross-Origin-Embedder-Policy-Report-Only's report-to is the Token coep, and a browser takes the reporting endpoint only from a String, so the header enforces nothing by design and now reports nothing, so it does nothing at all; write report-to=\"coep\"")]
+    )]
+    #[case::enforced_boolean_endpoint(
+        "https://example.com/",
+        &[("cross-origin-embedder-policy", "credentialless; report-to")],
+        &[("cross_origin_embedder_policy_report_to_malformed", "is the Boolean ?1, and a browser takes the reporting endpoint only from a String, so the policy is enforced and none of its violations is reported; name the endpoint as a String")]
+    )]
+    #[case::string_endpoint(
+        "https://example.com/",
+        &[("cross-origin-embedder-policy-report-only", "require-corp; report-to=\"coep\"")],
+        &[]
+    )]
+    #[case::non_secure_target(
+        "http://example.com/",
+        &[("cross-origin-embedder-policy", "require-corp; report-to=coep")],
+        &[]
+    )]
+    #[case::report_only_unsafe_none(
+        "https://example.com/",
+        &[("cross-origin-embedder-policy-report-only", "unsafe-none")],
+        &[("cross_origin_embedder_policy_isolation_missing", "Cross-Origin-Embedder-Policy-Report-Only is 'unsafe-none', which is valid and watches for nothing")]
+    )]
+    #[case::enforced_unsafe_none(
+        "https://example.com/",
+        &[("cross-origin-embedder-policy", "unsafe-none")],
+        &[("cross_origin_embedder_policy_isolation_missing", "Cross-Origin-Embedder-Policy is 'unsafe-none', which is valid and does not enable cross-origin isolation (use 'require-corp' or 'credentialless')")]
+    )]
+    #[case::report_only_typo(
+        "https://example.com/",
+        &[("cross-origin-embedder-policy-report-only", "require_corp")],
+        &[("cross_origin_embedder_policy_invalid", "Cross-Origin-Embedder-Policy-Report-Only token 'require_corp' is none of the three embedder policy strings (compared as written), so the report-only policy watches for nothing")]
+    )]
+    #[case::both_fields(
+        "https://example.com/",
+        &[("cross-origin-embedder-policy", "require-corp; report-to=a"), ("cross-origin-embedder-policy-report-only", "Require-Corp")],
+        &[("cross_origin_embedder_policy_report_to_malformed", "Cross-Origin-Embedder-Policy's report-to"), ("cross_origin_embedder_policy_invalid", "Cross-Origin-Embedder-Policy-Report-Only token 'Require-Corp'")]
+    )]
+    fn both_fields_are_read_and_name_themselves(
+        #[case] uri: &str,
+        #[case] lines: &[(&str, &str)],
+        #[case] expected: &[(&str, &str)],
+    ) {
+        let rule = CrossOriginEmbedderPolicyValid;
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.request.uri = uri.into();
+        let headers = &mut tx.response.as_mut().unwrap().headers;
+        for (name, value) in lines {
+            headers.append(
+                hyper::header::HeaderName::from_bytes(name.as_bytes()).unwrap(),
+                value.parse().unwrap(),
+            );
+        }
+        let found = crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        );
+        assert_eq!(found.len(), expected.len(), "{found:?}");
+        for (v, (id, text)) in found.iter().zip(expected) {
+            assert_eq!(v.violation, *id, "{v:?}");
+            assert!(v.message.contains(text), "{:?} lacks {text:?}", v.message);
+        }
     }
 }

@@ -8,11 +8,12 @@ SPDX-License-Identifier: ISC
 
 ## Description
 
-This rule checks the `Cross-Origin-Opener-Policy` response header value and ensures it is one of the allowed tokens: **`same-origin`**, **`same-origin-allow-popups`**, **`noopener-allow-popups`**, or **`unsafe-none`**. The value is a structured-field token, compared as written — a browser reading `Same-Origin` ignores the header — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `same-origin-plus-COEP` is an opener policy value, but the HTML Standard states it cannot be set directly through this header — it results from combining `same-origin` with a compatible `Cross-Origin-Embedder-Policy` — so a response carrying it is flagged. This header is response-only; the rule applies to server responses. The policy is a Document's, so on a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a manifest or a `fetch()` call (`empty`) — no browser reads the header at all; a value it could not read is still reported there, and the message says the header has no reader instead of naming what the document gets.
+This rule checks the `Cross-Origin-Opener-Policy` response header value and ensures it is one of the allowed tokens: **`same-origin`**, **`same-origin-allow-popups`**, **`noopener-allow-popups`**, or **`unsafe-none`**. `Cross-Origin-Opener-Policy-Report-Only` is read the same way under the same entries, each finding naming its field; its branch of the processing model acts on `same-origin` and `same-origin-allow-popups` only, so `noopener-allow-popups` there watches for nothing. The value is a structured-field token, compared as written — a browser reading `Same-Origin` ignores the header — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. A browser takes that endpoint only from a String, so `report-to=coop` loses the reports: on the enforcing header the policy still holds and its violations go unreported, and on the report-only header, whose reports are all it does, the header does nothing at all. That is not asked over a plain `http` target on a host other than this machine, where no opener policy is obtained. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `same-origin-plus-COEP` is an opener policy value, but the HTML Standard states it cannot be set directly through this header — it results from combining `same-origin` with a compatible `Cross-Origin-Embedder-Policy` — so a response carrying it is flagged. This header is response-only; the rule applies to server responses. The policy is a Document's, so on a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a manifest or a `fetch()` call (`empty`) — no browser reads the header at all; a value it could not read is still reported there, and the message says the header has no reader instead of naming what the document gets.
 
 ## Violations
 
 - [cross_origin_opener_policy_invalid](../violations/cross_origin_opener_policy_invalid.md) — Cross-Origin-Opener-Policy names no opener policy
+- [cross_origin_opener_policy_report_to_malformed](../violations/cross_origin_opener_policy_report_to_malformed.md) — An opener policy's report-to is not a String, so it reports nowhere
 - [field_line_duplicated](../violations/field_line_duplicated.md) — A field is written on more lines than its definition allows
 
 ## Specifications
@@ -43,6 +44,20 @@ Cross-Origin-Opener-Policy: same-origin
 ```http
 HTTP/1.1 200 OK
 Cross-Origin-Opener-Policy:  same-origin-allow-popups; report-to="coop"  
+```
+
+### ✅ Good (the report-only header, watching a policy before it is enforced)
+
+```http
+HTTP/1.1 200 OK
+Cross-Origin-Opener-Policy-Report-Only: same-origin; report-to="coop"
+```
+
+### ❌ Bad (the endpoint is a Token, and a browser takes it only from a String: the report-only header then does nothing at all)
+
+```http
+HTTP/1.1 200 OK
+Cross-Origin-Opener-Policy-Report-Only: same-origin; report-to=coop
 ```
 
 ### ❌ Bad (a token is compared as written, and a browser ignores this one)

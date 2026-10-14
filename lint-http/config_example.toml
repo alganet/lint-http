@@ -1939,9 +1939,17 @@ severity = "error"
 # A Cross-Origin-Embedder-Policy is set to the value that does not isolate
 severity = "info"
 
+[violations.cross_origin_embedder_policy_report_to_malformed]
+# An embedder policy's report-to is not a String, so it reports nowhere
+severity = "warn"
+
 [violations.cross_origin_opener_policy_invalid]
 # Cross-Origin-Opener-Policy names no opener policy
 severity = "error"
+
+[violations.cross_origin_opener_policy_report_to_malformed]
+# An opener policy's report-to is not a String, so it reports nowhere
+severity = "warn"
 
 [violations.cross_origin_resource_policy_invalid]
 # Cross-Origin-Resource-Policy names no resource policy

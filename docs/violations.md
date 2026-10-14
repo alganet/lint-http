@@ -211,7 +211,9 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [credentials_missing](violations/credentials_missing.md) — Credentials are absent after the scheme
 - [cross_origin_embedder_policy_invalid](violations/cross_origin_embedder_policy_invalid.md) — Cross-Origin-Embedder-Policy names no embedder policy
 - [cross_origin_embedder_policy_isolation_missing](violations/cross_origin_embedder_policy_isolation_missing.md) — A Cross-Origin-Embedder-Policy is set to the value that does not isolate
+- [cross_origin_embedder_policy_report_to_malformed](violations/cross_origin_embedder_policy_report_to_malformed.md) — An embedder policy's report-to is not a String, so it reports nowhere
 - [cross_origin_opener_policy_invalid](violations/cross_origin_opener_policy_invalid.md) — Cross-Origin-Opener-Policy names no opener policy
+- [cross_origin_opener_policy_report_to_malformed](violations/cross_origin_opener_policy_report_to_malformed.md) — An opener policy's report-to is not a String, so it reports nowhere
 - [cross_origin_resource_policy_invalid](violations/cross_origin_resource_policy_invalid.md) — Cross-Origin-Resource-Policy names no resource policy
 - [date_missing](violations/date_missing.md) — A response does not say when it was written
 - [delta_seconds_character_forbidden](violations/delta_seconds_character_forbidden.md) — A time in seconds holds an octet DIGIT does not admit

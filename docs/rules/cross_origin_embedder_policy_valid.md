@@ -8,12 +8,13 @@ SPDX-License-Identifier: ISC
 
 ## Description
 
-This rule checks the `Cross-Origin-Embedder-Policy` response header value and ensures it uses one of the secure tokens that enable cross-origin isolation: **`require-corp`** or **`credentialless`**. The value is a structured-field token, compared as written — a browser reading `Require-Corp` isolates nothing — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `unsafe-none` is a valid COEP token per the specification, but it does not enable cross-origin isolation; this rule rejects it intentionally to encourage more secure configurations. That preference is not asked of a response to a plain `http` target on a host other than this machine: a user agent obtains no embedder policy for a non-secure context, so `require-corp` there isolates nothing either. Nor is it asked of a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a stylesheet or a `fetch()` call (`empty`) — which becomes no Document and no worker, so no browser reads the header on it; a value no browser could read is still reported there, and the message says the header has no reader instead of naming what the document gets. The rule applies to server responses.
+This rule checks the `Cross-Origin-Embedder-Policy` response header value and ensures it uses one of the secure tokens that enable cross-origin isolation: **`require-corp`** or **`credentialless`**. `Cross-Origin-Embedder-Policy-Report-Only` is read the same way under the same entries, each finding naming its field. The value is a structured-field token, compared as written — a browser reading `Require-Corp` isolates nothing — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. A browser takes that endpoint only from a String, so `report-to=coep` beside a value that isolates loses the reports: on the enforcing header the policy still holds and its violations go unreported, and on the report-only header, whose reports are all it does, the header does nothing at all. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `unsafe-none` is a valid COEP token per the specification, but it does not enable cross-origin isolation; this rule rejects it intentionally to encourage more secure configurations. That preference is not asked of a response to a plain `http` target on a host other than this machine: a user agent obtains no embedder policy for a non-secure context, so `require-corp` there isolates nothing either. Nor is it asked of a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a stylesheet or a `fetch()` call (`empty`) — which becomes no Document and no worker, so no browser reads the header on it; a value no browser could read is still reported there, and the message says the header has no reader instead of naming what the document gets. The rule applies to server responses.
 
 ## Violations
 
 - [cross_origin_embedder_policy_invalid](../violations/cross_origin_embedder_policy_invalid.md) — Cross-Origin-Embedder-Policy names no embedder policy
 - [cross_origin_embedder_policy_isolation_missing](../violations/cross_origin_embedder_policy_isolation_missing.md) — A Cross-Origin-Embedder-Policy is set to the value that does not isolate
+- [cross_origin_embedder_policy_report_to_malformed](../violations/cross_origin_embedder_policy_report_to_malformed.md) — An embedder policy's report-to is not a String, so it reports nowhere
 - [field_line_duplicated](../violations/field_line_duplicated.md) — A field is written on more lines than its definition allows
 
 ## Specifications
@@ -43,6 +44,20 @@ Cross-Origin-Embedder-Policy: require-corp
 ```http
 HTTP/1.1 200 OK
 Cross-Origin-Embedder-Policy:  credentialless; report-to="coep"  
+```
+
+### ✅ Good (the report-only header, watching a policy before it is enforced)
+
+```http
+HTTP/1.1 200 OK
+Cross-Origin-Embedder-Policy-Report-Only: require-corp; report-to="coep"
+```
+
+### ❌ Bad (the endpoint is a Token, and a browser takes it only from a String: the report-only header then does nothing at all)
+
+```http
+HTTP/1.1 200 OK
+Cross-Origin-Embedder-Policy-Report-Only: require-corp; report-to=coep
 ```
 
 ### ❌ Bad (a token is compared as written, and a browser ignores this one)

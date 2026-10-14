@@ -10,7 +10,7 @@ A Cross-Origin-Embedder-Policy is set to the value that does not isolate
 
 ## Message
 
-Cross-Origin-Embedder-Policy is 'unsafe-none', which is valid and does not enable cross-origin isolation (use 'require-corp' or 'credentialless')
+_Written where it is reported: this defect's message names the value that caused it, so it is not fixed text._
 
 ## Obligation
 

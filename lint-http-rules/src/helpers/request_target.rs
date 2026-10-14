@@ -359,6 +359,20 @@ pub fn target_uri_trustworthiness(request_target: &str, request_host: &str) -> C
     }
 }
 
+/// Whether the request is known to have gone to a URL that is not
+/// potentially trustworthy: a plain `http` target to a host other than this
+/// machine. An origin-form target states no scheme, so it is not known
+/// either way and answers `false`, as does a target naming no host.
+///
+/// The question a response header asks when the policy it declares is
+/// obtained only for a secure context: over such a target, no value of it
+/// does anything, so a finding that names a repair names one that changes
+/// nothing.
+pub fn target_is_known_insecure(request_target: &str, request_headers: &hyper::HeaderMap) -> bool {
+    let host = target_uri_host(request_target, request_headers).unwrap_or_default();
+    target_uri_trustworthiness(request_target, &host).is_known_insecure()
+}
+
 /// `localhost`, a name under it, or an address of the loopback interface.
 fn is_loopback_host(host: &str) -> bool {
     let host = host.strip_suffix('.').unwrap_or(host);
