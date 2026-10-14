@@ -53,15 +53,21 @@ pub enum CookiePathDefect<'a> {
     /// production, and carried typed so the message can name the octets. The
     /// grammar derives it; what it costs is a cookie no URI path-matches.
     PercentEncoding(crate::helpers::percent_encoding::PercentEncodingDefect<'a>),
-    /// A byte at or above %x80. `path-value` is built on `CHAR` = %x01-7F, so
-    /// non-ASCII derives from nothing and has to be percent-encoded.
-    NonAscii(usize),
+    /// An octet at or above %x80. `path-value` is built on `CHAR` = %x01-7F,
+    /// so non-ASCII derives from nothing and has to be percent-encoded.
+    ///
+    /// Each character variant carries the path it stands in (trimmed, as the
+    /// walk read it) and the octet itself, so the finding names both: an
+    /// operator looks for a value in the response, and a byte offset into a
+    /// value it was not shown is not one it can find.
+    NonAscii(&'a str, char),
     /// A `CTL`, which `path-value` excludes by name. HTAB is one of these, not
-    /// a [`Whitespace`](Self::Whitespace).
-    ControlCharacter(usize),
+    /// a [`Whitespace`](Self::Whitespace), and the only one a field value
+    /// carries.
+    ControlCharacter(&'a str, char),
     /// SP, which `CHAR` admits and this profile does not. Stricter than the
     /// grammar on purpose.
-    Whitespace(usize),
+    Whitespace(&'a str),
 }
 
 impl CookiePathDefect<'_> {
@@ -90,9 +96,32 @@ impl CookiePathDefect<'_> {
                      and no URI does"
                 )
             }
-            Self::NonAscii(at) => format!("Path contains non-ASCII character at byte {at}"),
-            Self::ControlCharacter(at) => format!("Path contains control character at byte {at}"),
-            Self::Whitespace(at) => format!("Path contains whitespace character at byte {at}"),
+            Self::NonAscii(path, c) => format!(
+                "Path '{}' holds {}, an octet outside US-ASCII, which `path-value` does not \
+                 admit; percent-encode it",
+                crate::helpers::shown::shown_in_finding(path),
+                crate::helpers::shown::describe_char(*c)
+            ),
+            // The tab is named as a tab, with its cost: it is the one control
+            // octet a field value carries, and the URL parser removes every
+            // tab from a URL, so no request path ever holds the one written
+            // here.
+            // cite(URL § 4.4): "Remove all ASCII tab or newline from input."
+            Self::ControlCharacter(path, '\t') => format!(
+                "Path '{}' holds a tab (0x09), a control octet `path-value` excludes; a URL \
+                 never carries one, so no request path-matches the cookie",
+                crate::helpers::shown::shown_in_finding(path)
+            ),
+            Self::ControlCharacter(path, c) => format!(
+                "Path '{}' holds {}, a control octet `path-value` excludes",
+                crate::helpers::shown::shown_in_finding(path),
+                crate::helpers::shown::describe_char(*c)
+            ),
+            Self::Whitespace(path) => format!(
+                "Path '{}' holds an unencoded space, which `path-value` admits and this \
+                 profile asks to be written '%20'",
+                crate::helpers::shown::shown_in_finding(path)
+            ),
         }
     }
 }
@@ -106,7 +135,7 @@ impl CookiePathDefect<'_> {
 /// - Must not contain literal whitespace characters (space, tab)
 /// - Percent-encodings ("%" followed by two hex digits) are accepted
 ///
-/// The byte offsets in the character defects count into the **trimmed** value,
+/// The character defects carry the **trimmed** value, the one the walk read,
 /// while [`CookiePathDefect::NotAbsolute`] carries the value as written. That
 /// asymmetry was already here when the errors were strings; naming the variants
 /// is what made it visible enough to write down.
@@ -134,27 +163,22 @@ pub fn validate_cookie_path(s: &str) -> Result<(), CookiePathDefect<'_>> {
     // The space is remembered rather than returned: it is the profile, at
     // `info`, and returned where it stood it answered for a raw non-ASCII
     // octet after it, which the grammar does not derive.
-    let bytes = v.as_bytes();
-    let mut space = None;
-    let mut i = 0usize;
-    while i < bytes.len() {
-        let b = bytes[i];
-        // Reject non-ASCII bytes (require percent-encoding for non-ASCII)
-        if b >= 0x80 {
-            return Err(CookiePathDefect::NonAscii(i));
+    //
+    // A `char` at a time, because the value arrives one `char` per octet: the
+    // `char` is the octet a finding names.
+    let mut space = false;
+    for c in v.chars() {
+        if !c.is_ascii() {
+            return Err(CookiePathDefect::NonAscii(v, c));
         }
-        // Reject control chars and DEL
-        if b <= 0x1f || b == 0x7f {
-            return Err(CookiePathDefect::ControlCharacter(i));
+        // The CTLs and DEL. HTAB is among them, so the space below is SP alone.
+        if c.is_ascii_control() {
+            return Err(CookiePathDefect::ControlCharacter(v, c));
         }
-        // Reject ASCII space and horizontal tab explicitly
-        if (b == b' ' || b == b'\t') && space.is_none() {
-            space = Some(i);
-        }
-        i += 1;
+        space |= c == ' ';
     }
-    if let Some(at) = space {
-        return Err(CookiePathDefect::Whitespace(at));
+    if space {
+        return Err(CookiePathDefect::Whitespace(v));
     }
 
     // After the walk, because the grammar derives a `%` wherever it stands and

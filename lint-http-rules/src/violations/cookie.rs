@@ -1209,8 +1209,8 @@ pub fn path_defect(defect: &CookiePathDefect<'_>) -> &'static ViolationDef {
         CookiePathDefect::Empty => &COOKIE_PATH_EMPTY,
         CookiePathDefect::NotAbsolute(_) => &COOKIE_PATH_LEADING_SLASH_MISSING,
         CookiePathDefect::PercentEncoding(_) => &COOKIE_PATH_PERCENT_ENCODING_INVALID,
-        CookiePathDefect::NonAscii(_) => &COOKIE_PATH_NON_ASCII_CHARACTER_FORBIDDEN,
-        CookiePathDefect::ControlCharacter(_) => &COOKIE_PATH_CONTROL_CHARACTER_FORBIDDEN,
+        CookiePathDefect::NonAscii(..) => &COOKIE_PATH_NON_ASCII_CHARACTER_FORBIDDEN,
+        CookiePathDefect::ControlCharacter(..) => &COOKIE_PATH_CONTROL_CHARACTER_FORBIDDEN,
         CookiePathDefect::Whitespace(_) => &COOKIE_PATH_WHITESPACE_INVALID,
     }
 }
@@ -1252,9 +1252,9 @@ mod tests {
             CookiePathDefect::PercentEncoding(
                 crate::helpers::percent_encoding::PercentEncodingDefect::NotHexDigits("%ZZ"),
             ),
-            CookiePathDefect::NonAscii(3),
-            CookiePathDefect::ControlCharacter(3),
-            CookiePathDefect::Whitespace(3),
+            CookiePathDefect::NonAscii("/caf\u{e9}", '\u{e9}'),
+            CookiePathDefect::ControlCharacter("/a\tb", '\t'),
+            CookiePathDefect::Whitespace("/a b"),
         ];
         let mut ids: Vec<&str> = defects.iter().map(|d| path_defect(d).id).collect();
         ids.sort_unstable();
@@ -1316,9 +1316,9 @@ mod tests {
             CookiePathDefect::PercentEncoding(
                 crate::helpers::percent_encoding::PercentEncodingDefect::NotHexDigits("%ZZ"),
             ),
-            CookiePathDefect::NonAscii(3),
-            CookiePathDefect::ControlCharacter(3),
-            CookiePathDefect::Whitespace(3),
+            CookiePathDefect::NonAscii("/caf\u{e9}", '\u{e9}'),
+            CookiePathDefect::ControlCharacter("/a\tb", '\t'),
+            CookiePathDefect::Whitespace("/a b"),
         ] {
             let def = path_defect(&defect);
             assert!(def.message.is_empty(), "{} holds a message", def.id);
