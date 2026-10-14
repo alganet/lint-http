@@ -8,14 +8,14 @@ use crate::rules::{Rule, RuleMeta};
 use crate::violations::cookie::DRAFT_IETF_HTTPBIS_RFC6265BIS;
 use crate::violations::cookie::{
     COOKIE_ATTRIBUTE_DUPLICATED, COOKIE_ATTRIBUTE_OBSOLETE,
-    COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING, COOKIE_DOMAIN_CONFLICTING,
-    COOKIE_EXPIRES_DATE_MALFORMED, COOKIE_EXPIRES_EMPTY, COOKIE_EXPIRES_MALFORMED,
-    COOKIE_EXPIRES_MISSING, COOKIE_FLAG_VALUE_FORBIDDEN, COOKIE_MAX_AGE_MALFORMED,
-    COOKIE_MAX_AGE_MISSING, COOKIE_NAME_CHARACTER_FORBIDDEN, COOKIE_NAME_DUPLICATED,
-    COOKIE_NAME_EMPTY, COOKIE_PAIR_EQUALS_MISSING, COOKIE_PAIR_MISSING, COOKIE_PREFIX_CONFLICTING,
-    COOKIE_SAME_SITE_INVALID, COOKIE_SAME_SITE_MISSING, COOKIE_SECURE_CONFLICTING,
-    COOKIE_SECURE_MISSING, COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1, RFC_6265_4_1_1,
-    RFC_6265_5_1_1, RFC_6265_5_2, RFC_6265_5_2_2, RFC_6265_5_2_3, SET_COOKIE_EMPTY,
+    COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING, COOKIE_ATTRIBUTE_WHITESPACE_FORBIDDEN,
+    COOKIE_DOMAIN_CONFLICTING, COOKIE_EXPIRES_DATE_MALFORMED, COOKIE_EXPIRES_EMPTY,
+    COOKIE_EXPIRES_MALFORMED, COOKIE_EXPIRES_MISSING, COOKIE_FLAG_VALUE_FORBIDDEN,
+    COOKIE_MAX_AGE_MALFORMED, COOKIE_MAX_AGE_MISSING, COOKIE_NAME_CHARACTER_FORBIDDEN,
+    COOKIE_NAME_DUPLICATED, COOKIE_NAME_EMPTY, COOKIE_PAIR_EQUALS_MISSING, COOKIE_PAIR_MISSING,
+    COOKIE_PREFIX_CONFLICTING, COOKIE_SAME_SITE_INVALID, COOKIE_SAME_SITE_MISSING,
+    COOKIE_SECURE_CONFLICTING, COOKIE_SECURE_MISSING, COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1,
+    RFC_6265_4_1_1, RFC_6265_5_1_1, RFC_6265_5_2, RFC_6265_5_2_2, RFC_6265_5_2_3, SET_COOKIE_EMPTY,
 };
 use crate::violations::http_date::{HTTP_DATE_DAY_NAME_CONFLICTING, RFC_5322_3_3, RFC_9110_5_6_7};
 use crate::violations::token::RFC_9110_5_6_2;
@@ -68,6 +68,7 @@ static DECLARED: &[&ViolationDef] = &[
     &COOKIE_FLAG_VALUE_FORBIDDEN,
     &COOKIE_ATTRIBUTE_DUPLICATED,
     &COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING,
+    &COOKIE_ATTRIBUTE_WHITESPACE_FORBIDDEN,
     &COOKIE_ATTRIBUTE_OBSOLETE,
     &COOKIE_NAME_DUPLICATED,
     &COOKIE_SECURE_MISSING,
@@ -198,6 +199,10 @@ impl CookieAttributeConsistent {
             Self::separator_space_missing(line)
                 .map(|m| ctx.report_with(&COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING, about(&m))),
         );
+        out.extend(
+            Self::whitespace_beside_attributes(line)
+                .map(|m| ctx.report_with(&COOKIE_ATTRIBUTE_WHITESPACE_FORBIDDEN, about(&m))),
+        );
 
         // One finding per name written more than once, quoting each
         // occurrence: whether they agree is what the operator needs to know,
@@ -252,6 +257,85 @@ impl CookieAttributeConsistent {
                 "Set-Cookie writes {} of its {total} attributes with no space after the ';' before it: {}; RFC 6265 § 4.1.1 separates each with '; '",
                 unspaced.len(),
                 unspaced.join(", ")
+            )
+        })
+    }
+
+    /// The sentence for a line carrying whitespace § 4.1.1's grammar does not
+    /// print beside an attribute, naming each place, or `None`.
+    ///
+    /// Read off the segments as written, for the reason
+    /// [`Self::separator_space_missing`] is. Which whitespace a segment may
+    /// carry at its edges is its production's: none for the `cookie-pair` and
+    /// the attributes of a fixed form, and an `SP` for a `Path` value and an
+    /// attribute nothing names, which are any `CHAR` but the CTLs. A tab is a
+    /// CTL and is no production's. The line's own trailing whitespace is the
+    /// field value's, and a segment with nothing in it is an empty `cookie-av`,
+    /// which is not this.
+    // cite(RFC 6265 § 4.1.1): "path-value        = <any CHAR except CTLs or ";">"
+    // cite(RFC 6265 § 4.1.1): "extension-av      = <any CHAR except CTLs or ";">"
+    fn whitespace_beside_attributes(line: &str) -> Option<String> {
+        const FIXED: [&str; 6] = [
+            "Expires", "Max-Age", "Domain", "SameSite", "Secure", "HttpOnly",
+        ];
+        let is_ws = |c: char| c == ' ' || c == '\t';
+        let leading = |s: &str| s.len() - s.trim_start_matches(is_ws).len();
+        let trailing = |s: &str| s.len() - s.trim_end_matches(is_ws).len();
+        let segments: Vec<&str> =
+            crate::helpers::cookie::set_cookie_parts_as_written(line).collect();
+        let last = segments.len() - 1;
+        let mut places = Vec::new();
+        for (i, segment) in segments.iter().enumerate() {
+            let written = segment.trim_matches(is_ws);
+            if written.is_empty() {
+                continue;
+            }
+            let shown = crate::helpers::shown::shown_in_finding(written);
+            let (name, value) = match written.split_once('=') {
+                Some((name, value)) => (name, Some(value)),
+                None => (written, None),
+            };
+            let name = name.trim_end_matches(is_ws);
+            let pair = i == 0;
+            let path = !pair && name.eq_ignore_ascii_case("Path");
+            let extension = !pair && !path && !FIXED.iter().any(|f| name.eq_ignore_ascii_case(f));
+            // Whether a run of whitespace is outside the production at this
+            // edge: a tab always, and an `SP` where the production has none.
+            let refused = |run: &str, sp_admitted: bool| {
+                run.contains('\t') || (!sp_admitted && !run.is_empty())
+            };
+            // Past the one `SP` the separator prints. A segment not opening
+            // with it is `separator_space_missing`'s, tab included.
+            if !pair && segment.starts_with(' ') {
+                let past = &segment[1..1 + leading(&segment[1..])];
+                if refused(past, extension) {
+                    places.push(format!("past the one SP before '{shown}'"));
+                }
+            }
+            if i < last {
+                let run = &segment[segment.len() - trailing(segment)..];
+                if refused(run, path || extension) {
+                    places.push(format!("before the ';' after '{shown}'"));
+                }
+            }
+            if let Some(value) = value {
+                let before_eq = &written[name.len()..written.len() - value.len() - 1];
+                if refused(before_eq, extension) {
+                    places.push(format!("before the '=' in '{shown}'"));
+                }
+                // The pair's value is `cookie-value`'s, read by the pair's own
+                // reading, which names a whitespace octet there already.
+                let after_eq = &value[..leading(value)];
+                if !pair && refused(after_eq, path || extension) {
+                    places.push(format!("after the '=' in '{shown}'"));
+                }
+            }
+        }
+        (!places.is_empty()).then(|| {
+            format!(
+                "Set-Cookie writes whitespace RFC 6265 § 4.1.1's grammar does not print: {}; \
+                 § 5.2 strips it, so a user agent reads the line as though it were not there",
+                places.join(", ")
             )
         })
     }
@@ -670,7 +754,7 @@ impl RuleMeta for CookieAttributeConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Validate `Set-Cookie` attributes for syntactic correctness and common security consistency rules. This rule parses `Set-Cookie` header values and flags:\n\n- Invalid cookie-name tokens.\n- Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).\n- `SameSite` values other than `Strict`, `Lax`, or `None`.\n- `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).\n- A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.\n- A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust.\n- A `Domain` the request host does not domain-match; a host that is an IP address matches only itself. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.\n- `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).\n- One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).\n- One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.\n\nA `Path` or `Domain` value written wrong — bare, empty, a path not starting with `/`, a domain holding a space — is `cookie_path_valid`'s or `cookie_domain_valid`'s finding, and this rule reads past it.\n\nIt also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both."
+        "Validate `Set-Cookie` attributes for syntactic correctness and common security consistency rules. This rule parses `Set-Cookie` header values and flags:\n\n- Invalid cookie-name tokens.\n- Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).\n- `SameSite` values other than `Strict`, `Lax`, or `None`.\n- `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).\n- A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.\n- A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust.\n- A `Domain` the request host does not domain-match; a host that is an IP address matches only itself. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.\n- `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).\n- One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).\n- One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.\n\nA `Path` or `Domain` value written wrong — bare, empty, a path not starting with `/`, a domain holding a space — is `cookie_path_valid`'s or `cookie_domain_valid`'s finding, and this rule reads past it.\n\nIt also reports, at `info`, whitespace § 4.1.1's grammar does not print beside an attribute (before a `;`, past the one space after it, around an attribute's `=`), which every user agent strips; and the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -717,6 +801,13 @@ impl RuleMeta for CookieAttributeConsistent {
                     "— every user agent strips the whitespace, and § 4.1.1 still writes '; ' before each attribute",
                 ),
                 snippet: "Set-Cookie: SID=1;Path=/;Secure",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some(
+                    "— every user agent strips it, and § 4.1.1 prints no space before a ';'",
+                ),
+                snippet: "Set-Cookie: SID=1; SameSite=Lax ; Secure",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -1165,6 +1256,83 @@ mod tests {
             .map(|v| v.message)
             .collect();
         assert_eq!(found, Vec::from_iter(expected.map(str::to_string)));
+    }
+
+    /// Whitespace the grammar does not print beside an attribute, read by
+    /// the production the attribute is: none at the edges of the pair and of
+    /// a fixed form, an `SP` admitted in a `Path` value and in an attribute
+    /// nothing names, a tab nowhere. The first two are counted values.
+    #[rstest]
+    #[case::before_the_separator(
+        "a=1; SameSite=None ; Secure",
+        Some("before the ';' after 'SameSite=None'")
+    )]
+    #[case::past_the_one_space(
+        "a=1; Secure; Partitioned;  Max-Age=60",
+        Some("past the one SP before 'Max-Age=60'")
+    )]
+    #[case::before_the_equals("a=1; Max-Age =60", Some("before the '=' in 'Max-Age =60'"))]
+    #[case::after_the_equals(
+        "a=1; Domain=\texample.com",
+        Some("after the '=' in 'Domain=\\texample.com'")
+    )]
+    #[case::a_tab_ending_a_path("a=1; Path=/x\t; Secure", Some("before the ';' after 'Path=/x'"))]
+    #[case::a_tab_opening_a_path("a=1; Path=\t/x", Some("after the '=' in 'Path=\\t/x'"))]
+    #[case::the_pair_before_the_separator("a=1 ; Path=/", Some("before the ';' after 'a=1'"))]
+    #[case::the_pair_before_its_equals("a =1; Path=/", Some("before the '=' in 'a =1'"))]
+    #[case::a_tab_in_an_extension("a=1; Foo=\tbar", Some("after the '=' in 'Foo=\\tbar'"))]
+    // `path-value` and `extension-av` are any CHAR but the CTLs, and SP is one.
+    #[case::a_space_ending_a_path("a=1; Path=/x ; Secure", None)]
+    #[case::a_space_opening_a_path("a=1; Path= /x", None)]
+    #[case::spaces_in_an_extension("a=1; Foo =bar ; Secure", None)]
+    #[case::an_extension_opening_with_a_space("a=1;  Foo=bar", None)]
+    // The date's spaces are `rfc1123-date`'s own.
+    #[case::a_date("a=1; Expires=Wed, 13 Oct 2027 08:00:54 GMT", None)]
+    // The line's trailing whitespace is the field value's, a tab where the
+    // separator's SP belongs is that entry's, and `;;` an empty cookie-av.
+    #[case::ending_the_line("a=1; Secure ", None)]
+    #[case::a_tab_for_the_space("a=1;\tSecure", None)]
+    #[case::an_empty_attribute("a=1; ; Secure", None)]
+    #[case::conforming("a=1; Path=/; Secure; HttpOnly; SameSite=Lax", None)]
+    fn whitespace_is_read_by_the_production_beside_it(
+        #[case] value: &str,
+        #[case] place: Option<&str>,
+    ) {
+        let found: Vec<String> = all_set_cookie(value)
+            .into_iter()
+            .filter(|v| v.violation == "cookie_attribute_whitespace_forbidden")
+            .map(|v| v.message)
+            .collect();
+        match place {
+            Some(place) => {
+                assert_eq!(found.len(), 1, "{value:?}: {found:?}");
+                assert!(found[0].contains(place), "{place:?} not in {}", found[0]);
+                assert!(found[0].ends_with("(cookie 'a')"), "{}", found[0]);
+            }
+            None => assert!(found.is_empty(), "{value:?}: {found:?}"),
+        }
+    }
+
+    /// Every place on one line is named in one finding: the sender made the
+    /// line, and the line is what it changes.
+    #[test]
+    fn whitespace_in_several_places_is_one_finding_naming_each() {
+        let found: Vec<Violation> = all_set_cookie("a=1 ; Max-Age =60 ; Secure")
+            .into_iter()
+            .filter(|v| v.violation == "cookie_attribute_whitespace_forbidden")
+            .collect();
+        assert_eq!(found.len(), 1, "{found:?}");
+        for place in [
+            "before the ';' after 'a=1'",
+            "before the '=' in 'Max-Age =60'",
+            "before the ';' after 'Max-Age =60'",
+        ] {
+            assert!(
+                found[0].message.contains(place),
+                "{place:?} not in {}",
+                found[0].message
+            );
+        }
     }
 
     /// A tab where the space belongs is not the space, and the sentence shows

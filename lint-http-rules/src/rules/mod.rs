@@ -2408,7 +2408,7 @@ enabled = "true"
         // without deciding which — the previous form was an allowlist nobody
         // was obliged to keep current, and `cache_control::members_of` walked
         // the most repeated list on the web without appearing in it.
-        const WALKS: [&str; 15] = [
+        const WALKS: [&str; 16] = [
             "list_members(",
             "sender_list_members(",
             "list_members_as_written(",
@@ -2437,6 +2437,8 @@ enabled = "true"
             // The same attributes untrimmed, for the one question about how
             // they were separated.
             "set_cookie_segments_as_written(",
+            // And with the pair in front, for what stands beside each part.
+            "set_cookie_parts_as_written(",
             // The request field's own pairs: `cookie-string = cookie-pair
             // *( ";" SP cookie-pair )`, which is the same repetition on the
             // other side of the exchange.

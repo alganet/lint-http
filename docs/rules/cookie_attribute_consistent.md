@@ -23,13 +23,14 @@ Validate `Set-Cookie` attributes for syntactic correctness and common security c
 
 A `Path` or `Domain` value written wrong — bare, empty, a path not starting with `/`, a domain holding a space — is `cookie_path_valid`'s or `cookie_domain_valid`'s finding, and this rule reads past it.
 
-It also reports, at `info`, the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both.
+It also reports, at `info`, whitespace § 4.1.1's grammar does not print beside an attribute (before a `;`, past the one space after it, around an attribute's `=`), which every user agent strips; and the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both.
 
 ## Violations
 
 - [cookie_attribute_duplicated](../violations/cookie_attribute_duplicated.md) — Set-Cookie writes one attribute name more than once
 - [cookie_attribute_obsolete](../violations/cookie_attribute_obsolete.md) — Set-Cookie carries an attribute only RFC 2109 defined
 - [cookie_attribute_separator_space_missing](../violations/cookie_attribute_separator_space_missing.md) — Set-Cookie separates an attribute with ';' and no space
+- [cookie_attribute_whitespace_forbidden](../violations/cookie_attribute_whitespace_forbidden.md) — Set-Cookie writes whitespace beside an attribute where its grammar has none
 - [cookie_domain_conflicting](../violations/cookie_domain_conflicting.md) — A cookie's Domain does not include the host that set it
 - [cookie_expires_date_malformed](../violations/cookie_expires_date_malformed.md) — Set-Cookie Expires is not a date a user agent will read
 - [cookie_expires_empty](../violations/cookie_expires_empty.md) — Set-Cookie Expires is written with no date after its '='
@@ -89,6 +90,12 @@ Set-Cookie: sid=abcd; Path=/login; HttpOnly
 
 ```http
 Set-Cookie: SID=1;Path=/;Secure
+```
+
+### ❌ Bad — every user agent strips it, and § 4.1.1 prints no space before a ';'
+
+```http
+Set-Cookie: SID=1; SameSite=Lax ; Secure
 ```
 
 ### ❌ Bad — a line with nothing on it sets no cookie

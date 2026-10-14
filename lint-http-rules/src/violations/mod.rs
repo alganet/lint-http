@@ -2152,12 +2152,14 @@ mod tests {
     /// Six since `content_security_policy_source_malformed`: the first
     /// departure that is not RFC 6265's own SHOULD NOT, and it argues from the
     /// grammar's shape — a `keyword-source` list other documents extend, read
-    /// where an unknown word narrows a policy and cannot open it. Five since
+    /// where an unknown word narrows a policy and cannot open it. Five when
     /// `cookie_path_control_character_forbidden` lost its own: it argued from a
-    /// header boundary the one octet that reaches it does not make.
+    /// header boundary the one octet that reaches it does not make. Six again
+    /// with `cookie_attribute_whitespace_forbidden`, whose argument is its
+    /// separator sibling's word for word: § 5.2 strips what the sender added.
     #[test]
     fn few_defects_depart_from_their_strength() {
-        const CEILING: usize = 5;
+        const CEILING: usize = 6;
         let departures: Vec<&str> = VIOLATIONS
             .iter()
             .filter(|d| d.departure.is_some())
