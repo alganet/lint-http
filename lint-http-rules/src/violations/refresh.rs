@@ -75,22 +75,28 @@ defects! {
 
     /// `URL=` with nothing after it.
     ///
-    /// The structure derived — a delay, a `;`, whitespace and the one parameter
-    /// name the form admits — and then the slot the whole second form exists
-    /// for was left blank. `_empty` against
-    /// [`REFRESH_VALUE_MALFORMED`]'s `_malformed` for the reason this catalogue
-    /// always splits the two: a sender that wrote the thing and put nothing in
-    /// it is not the sender that wrote it wrong.
+    /// **The value conforms.** The empty string is a valid URL string — a
+    /// path-relative URL string is zero or more segments — and the processing
+    /// model parses it against the document, so the refresh navigates to the
+    /// document itself, as the delay alone would. Nothing the value says is
+    /// lost and nothing in it is malformed; this entry once stood beside
+    /// [`REFRESH_VALUE_MALFORMED`] as though the slot left blank broke the
+    /// authoring requirement, and every finding it drew said so untruly.
     ///
-    /// `warn`, with the rest.
+    /// What is left is the sender's: it wrote the one parameter the second
+    /// form exists for and put no target in it, which is what a template does
+    /// when its URL came back empty. That is worth a line, and only a line.
     ///
-    // cite(HTML Semantics § 4.2.5.3): "For meta elements with an http-equiv attribute in the Refresh state, the content attribute must have a value consisting either of:"
+    /// `info`, stating no strength: no sentence is broken.
+    ///
+    // cite(URL § 4.3): "A path-relative-URL string must be zero or more URL-path-segment strings, separated from each other by U+002F (/), and not start with U+002F (/)."
+    // cite(HTML Semantics § 4.2.5.3): "Set urlRecord to the result of encoding-parsing a URL given urlString, relative to document."
     REFRESH_URL_EMPTY = {
         id: "refresh_url_empty",
         title: "A Refresh value writes URL= with no URL",
         message: "",
-        default_severity: Severity::Warn,
-        spec: &[HTML_SEMANTICS_4_2_5_3],
+        default_severity: Severity::Info,
+        spec: &[HTML_SEMANTICS_4_2_5_3, URL_4_3],
     }
 
     /// A URL after `URL=` that is not a valid URL string: one opening with an
@@ -109,7 +115,7 @@ defects! {
     /// conforming and nothing here asks for a scheme: `1http://example/` names
     /// no scheme and is an ordinary relative path.
     ///
-    /// `warn`, with the rest of the subject.
+    /// `warn`, with [`REFRESH_VALUE_MALFORMED`]: a value the sender wrote wrong.
     ///
     // cite(URL § 4.3): "A valid URL string must be either a relative-URL-with-fragment string or an absolute-URL-with-fragment string."
     REFRESH_URL_MALFORMED = {

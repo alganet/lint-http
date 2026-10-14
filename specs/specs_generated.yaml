@@ -22,7 +22,7 @@ sources:
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
       line: 172
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 379
+      line: 384
   - label: the value the production generates
     section: § 3.3.4
     snippet: Access-Control-Allow-Credentials = %s"true" ; case-sensitive
@@ -642,7 +642,7 @@ sources:
     snippet: It takes the same value and works largely the same.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 411
+      line: 416
     - file: lint-http-rules/src/violations/refresh.rs
       line: 25
   - label: refresh_header_syntax (2)
@@ -650,7 +650,7 @@ sources:
     snippet: The `Refresh` HTTP response header is the HTTP-equivalent to a meta element with an http-equiv attribute in the Refresh state.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 357
+      line: 362
   - label: sec_fetch_dest_value_valid
     section: § 7.6.3
     snippet: Let request be a new request whose URL is url, destination is "speculationrules", and mode is "cors".
@@ -737,6 +737,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1542
+  - label: refresh
+    section: § 4.2.5.3
+    snippet: Set urlRecord to the result of encoding-parsing a URL given urlString, relative to document.
+    cited_by:
+    - file: lint-http-rules/src/violations/refresh.rs
+      line: 93
   - label: refresh_header_syntax
     section: § 4.2.5.3
     snippet: 'For meta elements with an http-equiv attribute in the Refresh state, the content attribute must have a value consisting either of:'
@@ -745,34 +751,32 @@ sources:
       line: 138
     - file: lint-http-rules/src/violations/refresh.rs
       line: 67
-    - file: lint-http-rules/src/violations/refresh.rs
-      line: 87
   - label: refresh_header_syntax (2)
     section: § 4.2.5.3
     snippet: If quote is not the empty string, and there is a code point in urlString equal to quote, then truncate urlString at that code point, so that it and all subsequent code points are removed.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 210
+      line: 215
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 267
+      line: 272
   - label: refresh_header_syntax (3)
     section: § 4.2.5.3
     snippet: If the code point in input pointed to by position is U+003D (=), then advance position to the next code point. Otherwise, jump to the step labeled parse.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 233
+      line: 238
   - label: refresh_header_syntax (4)
     section: § 4.2.5.3
     snippet: If the code point in input pointed to by position is U+0055 (U) or U+0075 (u), then advance position to the next code point. Otherwise, jump to the step labeled skip quotes.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 232
+      line: 237
   - label: refresh_header_syntax (5)
     section: § 4.2.5.3
     snippet: If the code point in input pointed to by position is not U+003B (;), U+002C (,), or ASCII whitespace, then return.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 231
+      line: 236
   - label: refresh_header_syntax (6)
     section: § 4.2.5.3
     snippet: a valid non-negative integer, followed by a U+003B SEMICOLON character (;), followed by one or more ASCII whitespace, followed by a substring that is an ASCII case-insensitive match for the string "URL", followed by a U+003D EQUALS SIGN character (=), followed by a valid URL string
@@ -790,7 +794,7 @@ sources:
     snippet: that does not start with a literal U+0027 APOSTROPHE (') or U+0022 QUOTATION MARK
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 205
+      line: 210
 - label: HTML Common Microsyntaxes
   url: https://html.spec.whatwg.org/multipage/common-microsyntaxes.html
   type: text/html
@@ -834,13 +838,13 @@ sources:
     snippet: Let value be the isomorphic decoding of the value of the header.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 397
+      line: 402
   - label: refresh_header_syntax (2)
     section: § 7.5.1
     snippet: We do not currently have a spec for how to handle multiple `Refresh` headers.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 378
+      line: 383
 - label: HTML Server-Sent Events
   url: https://html.spec.whatwg.org/multipage/server-sent-events.html
   type: text/html
@@ -925,6 +929,12 @@ sources:
       line: 402
     - file: lint-http-rules/src/violations/origin.rs
       line: 157
+  - label: refresh
+    section: § 4.3
+    snippet: A path-relative-URL string must be zero or more URL-path-segment strings, separated from each other by U+002F (/), and not start with U+002F (/).
+    cited_by:
+    - file: lint-http-rules/src/violations/refresh.rs
+      line: 92
   - label: refresh_header_syntax
     section: § 1.1
     snippet: A code point is found that is not a URL unit.
@@ -942,9 +952,9 @@ sources:
     snippet: A valid URL string must be either a relative-URL-with-fragment string or an absolute-URL-with-fragment string.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 217
+      line: 222
     - file: lint-http-rules/src/violations/refresh.rs
-      line: 114
+      line: 120
   - label: refresh_header_syntax (4)
     section: § 4.3
     snippet: An absolute-URL-with-fragment string must be an absolute-URL string, optionally followed by U+0023 (#) and a URL-fragment string.
@@ -978,7 +988,7 @@ sources:
     snippet: To isomorphic decode a byte sequence input, return a string whose code point length is equal to input’s length and whose code points have the same values as the values of input’s bytes, in the same order.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 398
+      line: 403
   - label: refresh_header_syntax (2)
     section: § 4.6
     snippet: ASCII whitespace is U+0009 TAB, U+000A LF, U+000C FF, U+000D CR, or U+0020 SPACE.
@@ -10928,7 +10938,7 @@ sources:
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
       line: 409
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 425
+      line: 430
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
       line: 251
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
@@ -11270,7 +11280,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 729
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 405
+      line: 410
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
       line: 488
     - file: lint-http-rules/src/rules/trace_method_echo.rs
