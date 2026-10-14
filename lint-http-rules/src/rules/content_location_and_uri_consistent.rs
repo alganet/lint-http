@@ -402,8 +402,9 @@ fn syntax_finding(
         // cite(RFC 3986 § 3.2.2): "This is the only place where square bracket characters are allowed in the URI syntax."
         if let Some(ch) = crate::helpers::uri::find_bracket_outside_authority(s) {
             return Some(ctx.by(party).report_with(&URI_BRACKET_FORBIDDEN, format!(
-                "Content-Location value '{}' holds '{ch}' in its path, query or fragment, where a square bracket is data: the URI syntax allows one only around an IP-literal host, so anywhere else it is percent-encoded, as '%{:02X}'",
+                "Content-Location value '{}' holds {} in its path, query or fragment, where a square bracket is data: the URI syntax allows one only around an IP-literal host, so anywhere else it is percent-encoded, as '%{:02X}'",
                 crate::helpers::shown::shown_in_finding(s),
+                crate::helpers::shown::describe_char(ch),
                 ch as u32
             )));
         }

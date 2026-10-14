@@ -87,8 +87,11 @@ fn is_url_code_point(c: char) -> bool {
 /// Three ASCII code points that are not URL code points are still admitted,
 /// because the grammar spends them as delimiters rather than as data. The two
 /// sentences that name them are cited at the exclusion below; no other code
-/// point outside the set has one.
+/// point outside the set has one. The brackets are admitted only where that
+/// sentence puts them, inside the host: `/a[b]` and `?x=[1]` are a path segment
+/// and a query, which are URL units and nothing else.
 fn find_invalid_url_unit(s: &str) -> Option<String> {
+    let host = crate::helpers::uri::authority_span(s).unwrap_or(0..0);
     for (i, c) in s.char_indices() {
         if c == '%' {
             // cite(URL § 4.3): "URL units are URL code points and percent-encoded bytes."
@@ -107,8 +110,12 @@ fn find_invalid_url_unit(s: &str) -> Option<String> {
         }
         // cite(URL § 4.3): "An absolute-URL-with-fragment string must be an absolute-URL string, optionally followed by U+0023 (#) and a URL-fragment string."
         // cite(URL § 3.4): "A valid host string must be a valid domain string, a valid IPv4-address string, or: U+005B ([), followed by a valid IPv6-address string, followed by U+005D (])."
-        // `#`, `[` and `]` are named by the grammar as the delimiters they are.
-        if is_url_code_point(c) || matches!(c, '#' | '[' | ']') {
+        // `#`, `[` and `]` are named by the grammar as the delimiters they are,
+        // and the brackets only around a host.
+        // cite(URL § 4.3): "A URL-path-segment string must be one of the following: zero or more URL units excluding U+002F (/) and U+003F (?), that together are not a single-dot URL path segment or a double-dot URL path segment."
+        // cite(URL § 4.3): "A URL-query string must be zero or more URL units."
+        // cite(URL § 4.3): "A URL-fragment string must be zero or more URL units."
+        if is_url_code_point(c) || c == '#' || (matches!(c, '[' | ']') && host.contains(&i)) {
             continue;
         }
         // cite(URL § 1.1): "A code point is found that is not a URL unit."
@@ -559,6 +566,9 @@ mod tests {
     #[case(b"5; url=1http://example/")]
     // `%xE9` is a URL code point. `to_str()` refused the whole field for this.
     #[case(b"5; url=/caf\xe9")]
+    // A host is the one place a bracket belongs: around an IPv6 address.
+    #[case(b"0; url=http://[2001:db8::1]/a")]
+    #[case(b"0; url=//[2001:db8::1]:8443/a?x=%5B1%5D")]
     fn conforming_values_are_not_reported(#[case] value: &[u8]) {
         let v = judge(&make_tx_with_refresh(&[value]));
         assert!(v.is_none(), "{:?}: {v:?}", String::from_utf8_lossy(value));
@@ -586,6 +596,11 @@ mod tests {
     #[case(b"5; url='/new'", "starts with a quote")]
     #[case(b"5; url=/in valid", "is not a URL unit")]
     #[case(b"5; url=/x<y>", "is not a URL unit")]
+    // A bracket outside the host is in a path segment, a query or a fragment,
+    // and each of those is URL units, which `[` and `]` are not.
+    #[case(b"0; url=/a[b]", "'[', which is not a URL unit")]
+    #[case(b"0; url=/a?x=1]", "']', which is not a URL unit")]
+    #[case(b"0; url=https://example.com/#a[1]", "'[', which is not a URL unit")]
     // `%x85` is `obs-text` and is not a URL code point; `%xE9` (above) is.
     #[case(b"5; url=/x\x85", "is not a URL unit")]
     #[case(b"5; url=/x%G1", "not followed by two hex digits")]

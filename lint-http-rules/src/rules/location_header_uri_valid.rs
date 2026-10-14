@@ -351,8 +351,9 @@ impl Rule for LocationHeaderUriValid {
                 return Some(ctx.report_with(
                     &URI_BRACKET_FORBIDDEN,
                     format!(
-                        "Location value '{}' holds '{ch}' in its path, query or fragment, where a square bracket is data: the URI syntax allows one only around an IP-literal host, so anywhere else it is percent-encoded, as '%{:02X}'",
+                        "Location value '{}' holds {} in its path, query or fragment, where a square bracket is data: the URI syntax allows one only around an IP-literal host, so anywhere else it is percent-encoded, as '%{:02X}'",
                         shown_in_finding(value),
+                        crate::helpers::shown::describe_char(ch),
                         ch as u32
                     ),
                 ));
