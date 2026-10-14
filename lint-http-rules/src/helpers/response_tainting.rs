@@ -39,6 +39,7 @@
 
 use crate::helpers::headers::{field_lines_as_written, trim_ows};
 use crate::helpers::request_target::TargetOrigin;
+use crate::helpers::structured_fields::item_bare;
 use crate::http_transaction::RequestInfo;
 
 /// Whether the response to `request` may be put through the CORS check.
@@ -60,7 +61,7 @@ pub fn cors_check_may_read(request: &RequestInfo) -> bool {
         .next();
     if mode
         .as_deref()
-        .map(trim_ows)
+        .and_then(item_bare)
         .is_some_and(|mode| matches!(mode, "navigate" | "no-cors" | "same-origin" | "websocket"))
     {
         return false;
@@ -92,6 +93,11 @@ mod tests {
     #[case("https://api.example/data", &[("origin", "https://app.example"), ("sec-fetch-mode", "no-cors")], false)]
     #[case("https://api.example/data", &[("origin", "https://app.example"), ("sec-fetch-mode", "websocket")], false)]
     #[case("https://api.example/data", &[("origin", "https://app.example"), ("sec-fetch-mode", "same-origin")], false)]
+    // The mode is the Item's bare item, and a parameter after it is the
+    // Item's (RFC 9651 § 2.3); one that does not parse fails the field.
+    #[case("https://api.example/data", &[("origin", "https://app.example"), ("sec-fetch-mode", "navigate;x=1")], false)]
+    #[case("https://api.example/data", &[("origin", "https://app.example"), ("sec-fetch-mode", "no-cors;x=\"a, b\"")], false)]
+    #[case("https://api.example/data", &[("origin", "https://app.example"), ("sec-fetch-mode", "navigate;X=1")], true)]
     // A value Fetch Metadata does not list states nothing.
     #[case("https://api.example/data", &[("origin", "https://app.example"), ("sec-fetch-mode", "CORS")], true)]
     // Same-origin, in each spelling of the target and of the `Origin`.

@@ -136,7 +136,9 @@ impl Rule for CookieSameSiteEnforced {
             let is_cross = match crate::helpers::headers::get_header_str(
                 &tx.request.headers,
                 "sec-fetch-site",
-            ) {
+            )
+            .and_then(crate::helpers::structured_fields::item_bare)
+            {
                 Some("same-origin") | Some("same-site") => false,
                 Some("cross-site") => true,
                 // `none` means there is no initiator site (e.g., user‑initiated
@@ -150,7 +152,8 @@ impl Rule for CookieSameSiteEnforced {
             let allow_lax = {
                 let method = tx.request.method.as_str();
                 let fetch_mode =
-                    crate::helpers::headers::get_header_str(&tx.request.headers, "sec-fetch-mode");
+                    crate::helpers::headers::get_header_str(&tx.request.headers, "sec-fetch-mode")
+                        .and_then(crate::helpers::structured_fields::item_bare);
                 // RFC draft allows GET/HEAD navigation requests
                 let safe_method = matches!(method, "GET" | "HEAD");
                 safe_method && fetch_mode == Some("navigate")
@@ -567,6 +570,48 @@ mod tests {
             ]),
         )
         .is_none());
+    }
+
+    /// The site and the mode are each an Item's bare item, and a parameter
+    /// after the token is the Item's (RFC 9651 § 2.3): a Lax cookie on a
+    /// cross-site navigation is allowed and a Strict one is not, whatever
+    /// follows the token. A parameter that does not parse fails the field,
+    /// and a site nothing states is not judged.
+    #[rstest::rstest]
+    #[case::lax_navigation("SameSite=Lax", "cross-site", "navigate;x=\"a, b\"", false)]
+    #[case::strict_cross_site("SameSite=Strict", "cross-site;x=1", "navigate", true)]
+    #[case::site_failed("SameSite=Strict", "cross-site;X=1", "navigate", false)]
+    #[case::mode_failed("SameSite=Lax", "cross-site", "navigate;X=1", true)]
+    fn a_fetch_metadata_parameter_is_the_items(
+        #[case] attribute: &str,
+        #[case] site: &str,
+        #[case] mode: &str,
+        #[case] reported: bool,
+    ) {
+        let rule = CookieSameSiteEnforced;
+        let ts = Utc::now() - chrono::Duration::seconds(1);
+        let history =
+            crate::transaction_history::TransactionHistory::from_transactions(vec![make_resp_tx(
+                "https://example.com/",
+                Some(&format!("a=1; {attribute}")),
+                Some(ts),
+            )]);
+        let mut tx = make_tx_with_req("https://example.com/", Some("a=1"));
+        tx.request
+            .headers
+            .append("sec-fetch-site", HeaderValue::from_str(site).unwrap());
+        tx.request
+            .headers
+            .append("sec-fetch-mode", HeaderValue::from_str(mode).unwrap());
+        let found = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "cookie_same_site_enforced",
+            ]),
+        );
+        assert_eq!(found.is_some(), reported, "{found:?}");
     }
 
     #[test]
