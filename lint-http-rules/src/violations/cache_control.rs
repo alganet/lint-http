@@ -208,7 +208,7 @@ pub const RFC_9110_15_1: SpecRef = SpecRef {
 
 defects! {
     /// A directive name that is in no cache's vocabulary, so every cache reads
-    /// the field as though it had not been written.
+    /// the field as though that name had not been written.
     ///
     /// **This is not the grammar's finding and not the arity table's.**
     /// `cache-directive = token [ "=" ( token / quoted-string ) ]` derives
@@ -222,8 +222,8 @@ defects! {
     /// **What the finding rests on is the sentence that makes the name inert.**
     /// A cache MUST ignore what it does not recognise, so an unregistered
     /// directive is not a weaker instruction to a cache — it is no instruction
-    /// at all, and every cache behaves as though the sender had written
-    /// nothing. `Cache-Control: public, max-age=300, s-max-age=150` asks shared
+    /// at all, and every cache behaves as though the sender had not written
+    /// that name. `Cache-Control: public, max-age=300, s-max-age=150` asks shared
     /// caches for 150 seconds and gets 300, because `s-maxage` is the name and
     /// `s-max-age` is not.
     ///
