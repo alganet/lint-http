@@ -78,7 +78,7 @@ sources:
     - file: lint-http-rules/src/rules/cross_origin_resource_policy_valid.rs
       line: 153
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 190
+      line: 265
   - label: cross_origin_resource_policy_valid (2)
     section: § 3.7
     snippet: If policy is neither `same-origin`, `same-site`, nor `cross-origin`, then set policy to null.
@@ -360,93 +360,159 @@ sources:
     snippet: The valid token values are the opener policy values.
     cited_by:
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 104
+      line: 116
   - label: cross_origin (2)
     section: § 7.1.3.1
     snippet: These headers are structured headers whose value must be a token.
     cited_by:
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 103
+      line: 115
   - label: cross_origin (3)
     section: § 7.1.4.1
     snippet: The valid token values are the embedder policy values.
     cited_by:
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 138
+      line: 150
   - label: cross_origin (4)
     section: § 7.1.4.1
     snippet: These headers are structured headers whose values must be a token.
     cited_by:
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 137
+      line: 149
   - label: cross_origin_embedder_policy_valid
     section: § 7.1.4
     snippet: An embedder policy value is one of three strings that controls the fetching of cross-origin resources without explicit permission from resource owners.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 221
+      line: 287
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 140
+      line: 152
   - label: cross_origin_embedder_policy_valid (2)
     section: § 7.1.4.1
     snippet: If environment is a non-secure context, then return policy.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 240
+      line: 149
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 171
+      line: 183
   - label: cross_origin_embedder_policy_valid (3)
+    section: § 7.1.4.1
+    snippet: If parsedItem[1]["report-to"] exists and it is a string, then set policy's report-only reporting endpoint to parsedItem[1]["report-to"].
+    cited_by:
+    - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
+      line: 294
+    - file: lint-http-rules/src/violations/cross_origin.rs
+      line: 246
+  - label: cross_origin_embedder_policy_valid (4)
+    section: § 7.1.4.1
+    snippet: If parsedItem[1]["report-to"] exists and it is a string, then set policy's reporting endpoint to parsedItem[1]["report-to"].
+    cited_by:
+    - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
+      line: 293
+    - file: lint-http-rules/src/violations/cross_origin.rs
+      line: 245
+  - label: cross_origin_embedder_policy_valid (5)
+    section: § 7.1.4.1
+    snippet: Let parsedItem be the result of getting a structured field value with `Cross-Origin-Embedder-Policy` and "item" from response's header list.
+    cited_by:
+    - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
+      line: 178
+  - label: cross_origin_embedder_policy_valid (6)
+    section: § 7.1.4.1
+    snippet: Set parsedItem to the result of getting a structured field value with `Cross-Origin-Embedder-Policy-Report-Only` and "item" from response's header list.
+    cited_by:
+    - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
+      line: 188
+  - label: cross_origin_embedder_policy_valid (7)
     section: § 7.1.4.1
     snippet: The `Cross-Origin-Embedder-Policy` and `Cross-Origin-Embedder-Policy-Report-Only` HTTP response headers allow a server to declare an embedder policy for an environment settings object.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 187
-  - label: cross_origin_embedder_policy_valid (4)
+      line: 143
+  - label: cross_origin_embedder_policy_valid (8)
     section: § 7.1.4.1
     snippet: The processing model fails open (by defaulting to "unsafe-none") in the presence of a header that cannot be parsed as a token.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 180
+      line: 259
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 139
-  - label: cross_origin_embedder_policy_valid (5)
+      line: 151
+  - label: cross_origin_embedder_policy_valid (9)
     section: § 7.1.4.1
     snippet: The token may also have attached parameters; of these, the "report-to" parameter can have a string value that is the name of an appropriate endpoint.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 179
+      line: 258
+    - file: lint-http-rules/src/violations/cross_origin.rs
+      line: 244
   - label: cross_origin_opener_policy_valid
     section: § 7.1.3.1
     snippet: A Document's cross-origin opener policy is derived from the `Cross-Origin-Opener-Policy` and `Cross-Origin-Opener-Policy-Report-Only` HTTP response headers.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
-      line: 184
+      line: 147
   - label: cross_origin_opener_policy_valid (2)
+    section: § 7.1.3.1
+    snippet: If parsedItem[0] is "same-origin-allow-popups", then set policy's report-only value to "same-origin-allow-popups".
+    cited_by:
+    - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
+      line: 194
+  - label: cross_origin_opener_policy_valid (3)
+    section: § 7.1.3.1
+    snippet: If parsedItem[1]["report-to"] exists and it is a string, then set policy's report-only reporting endpoint to parsedItem[1]["report-to"].
+    cited_by:
+    - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
+      line: 313
+    - file: lint-http-rules/src/violations/cross_origin.rs
+      line: 224
+  - label: cross_origin_opener_policy_valid (4)
+    section: § 7.1.3.1
+    snippet: If parsedItem[1]["report-to"] exists and it is a string, then set policy's reporting endpoint to parsedItem[1]["report-to"].
+    cited_by:
+    - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
+      line: 312
+    - file: lint-http-rules/src/violations/cross_origin.rs
+      line: 223
+  - label: cross_origin_opener_policy_valid (5)
+    section: § 7.1.3.1
+    snippet: If reservedEnvironment is a non-secure context, then return policy.
+    cited_by:
+    - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
+      line: 314
+  - label: cross_origin_opener_policy_valid (6)
     section: § 7.1.3.1
     snippet: Let parsedItem be the result of getting a structured field value given `Cross-Origin-Opener-Policy` and "item" from response's header list.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
-      line: 217
+      line: 175
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 106
-  - label: cross_origin_opener_policy_valid (3)
+      line: 118
+  - label: cross_origin_opener_policy_valid (7)
     section: § 7.1.3.1
     snippet: Likewise, user agents will ignore this header if the value cannot be parsed as a token.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
-      line: 178
-  - label: cross_origin_opener_policy_valid (4)
+      line: 267
+  - label: cross_origin_opener_policy_valid (8)
     section: § 7.1.3.1
     snippet: Per the processing model described below, user agents will ignore this header if it contains an invalid value.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
-      line: 218
-  - label: cross_origin_opener_policy_valid (5)
+      line: 291
+  - label: cross_origin_opener_policy_valid (9)
+    section: § 7.1.3.1
+    snippet: Set parsedItem to the result of getting a structured field value given `Cross-Origin-Opener-Policy-Report-Only` and "item" from response's header list.
+    cited_by:
+    - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
+      line: 193
+  - label: cross_origin_opener_policy_valid (10)
     section: § 7.1.3.1
     snippet: The token may also have attached parameters; of these, the "report-to" parameter can have a string value that is the name of an appropriate endpoint.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
-      line: 177
+      line: 266
+    - file: lint-http-rules/src/violations/cross_origin.rs
+      line: 222
   - label: Origin-Agent-Cluster is a boolean
     section: § 7.1.2
     snippet: This header is a structured header whose value must be a boolean.
@@ -898,7 +964,7 @@ sources:
     snippet: These keywords have equivalent meaning when written in lowercase and cannot appear in non-normative content.
     cited_by:
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 105
+      line: 117
   - label: refresh_header_syntax
     section: § 4.5
     snippet: To isomorphic decode a byte sequence input, return a string whose code point length is equal to input’s length and whose code points have the same values as the values of input’s bytes, in the same order.
@@ -3262,7 +3328,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 257
     - file: lint-http-rules/src/helpers/request_target.rs
-      line: 389
+      line: 403
   - label: reg-name
     section: § 3.2.2
     snippet: reg-name    = *( unreserved / pct-encoded / sub-delims )
@@ -3524,7 +3590,7 @@ sources:
     - file: lint-http-rules/src/helpers/request_target.rs
       line: 133
     - file: lint-http-rules/src/helpers/request_target.rs
-      line: 390
+      line: 404
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 556
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
@@ -15424,7 +15490,7 @@ sources:
     - file: lint-http-rules/src/helpers/request_target.rs
       line: 90
     - file: lint-http-rules/src/helpers/request_target.rs
-      line: 416
+      line: 430
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 86
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
@@ -17139,7 +17205,7 @@ sources:
     snippet: The keys are unique within the scope of the Parameters they occur within, and the values are bare items (i.e., they themselves cannot be parameterized; see Section 3.3).
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 817
+      line: 837
   - label: lint-http-rules/src/helpers/structured_fields.rs (4)
     section: § 3.3.2
     snippet: Decimals are numbers with an integer and a fractional component.
@@ -17359,13 +17425,13 @@ sources:
     snippet: Let bare_item be the result of running Parsing a Bare Item (Section 4.2.3.1) with input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 800
+      line: 820
   - label: lint-http-rules/src/helpers/structured_fields.rs (33)
     section: § 4.2.3
     snippet: Let parameters be the result of running Parsing Parameters (Section 4.2.3.2) with input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 807
+      line: 827
   - label: lint-http-rules/src/helpers/structured_fields.rs (34)
     section: § 4.2.3.1
     snippet: If the first character of input_string is a "-" or a DIGIT, return the result of running Parsing an Integer or Decimal (Section 4.2.4) with input_string.
@@ -17390,25 +17456,31 @@ sources:
       line: 712
   - label: lint-http-rules/src/helpers/structured_fields.rs (37)
     section: § 4.2.3.2
+    snippet: If parameters already contains a key param_key (comparing character for character), overwrite its value with param_value.
+    cited_by:
+    - file: lint-http-rules/src/helpers/structured_fields.rs
+      line: 800
+  - label: lint-http-rules/src/helpers/structured_fields.rs (38)
+    section: § 4.2.3.2
     snippet: Let param_key be the result of running Parsing a Key (Section 4.2.3.3) with input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 834
-  - label: lint-http-rules/src/helpers/structured_fields.rs (38)
+      line: 854
+  - label: lint-http-rules/src/helpers/structured_fields.rs (39)
     section: § 4.2.3.2
     snippet: Let param_value be Boolean true.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 851
-  - label: lint-http-rules/src/helpers/structured_fields.rs (39)
+      line: 871
+  - label: lint-http-rules/src/helpers/structured_fields.rs (40)
     section: § 4.2.3.2
     snippet: Let param_value be the result of running Parsing a Bare Item (Section 4.2.3.1) with input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 841
+      line: 861
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 636
-  - label: lint-http-rules/src/helpers/structured_fields.rs (40)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (41)
     section: § 4.2.3.3
     snippet: If the first character of input_string is not lcalpha or "*", fail parsing.
     cited_by:
@@ -17416,49 +17488,49 @@ sources:
       line: 238
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 589
-  - label: lint-http-rules/src/helpers/structured_fields.rs (41)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (42)
     section: § 4.2.3.3
     snippet: If the first character of input_string is not one of lcalpha, DIGIT, "_", "-", ".", or "*", return output_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 242
-  - label: lint-http-rules/src/helpers/structured_fields.rs (42)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (43)
     section: § 4.2.4
     snippet: If input_number contains more than 12 characters, fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 266
-  - label: lint-http-rules/src/helpers/structured_fields.rs (43)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (44)
     section: § 4.2.4
     snippet: If the final character of input_number is ".", fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 267
-  - label: lint-http-rules/src/helpers/structured_fields.rs (44)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (45)
     section: § 4.2.4
     snippet: If the first character of input_string is "-", consume it and set sign to -1.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 262
-  - label: lint-http-rules/src/helpers/structured_fields.rs (45)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (46)
     section: § 4.2.4
     snippet: If the first character of input_string is not a DIGIT, fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 276
-  - label: lint-http-rules/src/helpers/structured_fields.rs (46)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (47)
     section: § 4.2.4
     snippet: If the number of characters after "." in input_number is greater than three, fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 268
-  - label: lint-http-rules/src/helpers/structured_fields.rs (47)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (48)
     section: § 4.2.4
     snippet: If type is "integer" and input_number contains more than 15 characters, fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 277
-  - label: lint-http-rules/src/helpers/structured_fields.rs (48)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (49)
     section: § 4.2.5
     snippet: Else, if char is DQUOTE, return output_string.
     cited_by:
@@ -17466,67 +17538,67 @@ sources:
       line: 71
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 190
-  - label: lint-http-rules/src/helpers/structured_fields.rs (49)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (50)
     section: § 4.2.5
     snippet: Else, if char is in the range %x00-1f or %x7f-ff (i.e., it is not in VCHAR or SP), fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 192
-  - label: lint-http-rules/src/helpers/structured_fields.rs (50)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (51)
     section: § 4.2.5
     snippet: 'If char is a backslash ("\"):'
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 50
-  - label: lint-http-rules/src/helpers/structured_fields.rs (51)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (52)
     section: § 4.2.5
     snippet: If next_char is not DQUOTE or "\", fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 185
-  - label: lint-http-rules/src/helpers/structured_fields.rs (52)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (53)
     section: § 4.2.5
     snippet: If the first character of input_string is not DQUOTE, fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 176
-  - label: lint-http-rules/src/helpers/structured_fields.rs (53)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (54)
     section: § 4.2.5
     snippet: Let next_char be the result of consuming the first character of input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 51
-  - label: lint-http-rules/src/helpers/structured_fields.rs (54)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (55)
     section: § 4.2.5
     snippet: Reached the end of input_string without finding a closing DQUOTE; fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 198
-  - label: lint-http-rules/src/helpers/structured_fields.rs (55)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (56)
     section: § 4.2.6
     snippet: If the first character of input_string is not ALPHA or "*", fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 307
-  - label: lint-http-rules/src/helpers/structured_fields.rs (56)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (57)
     section: § 4.2.6
     snippet: If the first character of input_string is not in tchar, ":", or "/", return output_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 312
-  - label: lint-http-rules/src/helpers/structured_fields.rs (57)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (58)
     section: § 4.2.7
     snippet: If b64_content contains a character not included in ALPHA, DIGIT, "+", "/", and "=", fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 220
-  - label: lint-http-rules/src/helpers/structured_fields.rs (58)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (59)
     section: § 4.2.7
     snippet: If the first character of input_string is not ":", fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 204
-  - label: lint-http-rules/src/helpers/structured_fields.rs (59)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (60)
     section: § 4.2.7
     snippet: If there is not a ":" character before the end of input_string, fail parsing.
     cited_by:
@@ -17540,19 +17612,19 @@ sources:
       line: 448
     - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
       line: 199
-  - label: lint-http-rules/src/helpers/structured_fields.rs (60)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (61)
     section: § 4.2.8
     snippet: No value has matched; fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 449
-  - label: lint-http-rules/src/helpers/structured_fields.rs (61)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (62)
     section: § 4.2.9
     snippet: If output_date is a Decimal, fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 335
-  - label: lint-http-rules/src/helpers/structured_fields.rs (62)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (63)
     section: § 4.2.9
     snippet: If the first character of input_string is not "@", fail parsing.
     cited_by:

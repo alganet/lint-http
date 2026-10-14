@@ -790,6 +790,26 @@ pub(crate) fn item_bare(line: &str) -> Option<&str> {
     }
 }
 
+/// The value an Item's parameter named `key` holds, as written; `None` when no
+/// parameter has that key.
+///
+/// For an Item that parsed, cut where `split_item` cuts it. A key written
+/// twice holds its last value, and a key written bare holds the Boolean true,
+/// which is the text `?1` here: a caller asking for a parameter's type asks it
+/// of what the parse produced, not of what the line spelled.
+// cite(RFC 9651 § 4.2.3.2): "If parameters already contains a key param_key (comparing character for character), overwrite its value with param_value."
+pub(crate) fn item_parameter<'a>(item: &'a str, key: &str) -> Option<&'a str> {
+    let at = find_char_outside_quotes(item, ';')?;
+    split_semicolons_outside_quotes(&item[at..])
+        .into_iter()
+        .skip(1)
+        .rev()
+        .find_map(|parameter| match find_char_outside_quotes(parameter, '=') {
+            Some(eq) => (trim_ows(&parameter[..eq]) == key).then(|| trim_ows(&parameter[eq + 1..])),
+            None => (trim_ows(parameter) == key).then_some("?1"),
+        })
+}
+
 /// § 4.2.3 -- a bare Item and its Parameters.
 pub(crate) fn parse_item(s: &str) -> Option<SfDefect> {
     let parts = split_semicolons_outside_quotes(s);
@@ -925,6 +945,20 @@ mod tests {
     #[case("navigate\u{a0}", Some("navigate\u{a0}"))]
     fn a_consumer_reads_the_bare_item(#[case] line: &str, #[case] bare: Option<&str>) {
         assert_eq!(item_bare(line), bare, "{line:?}");
+    }
+
+    #[rstest]
+    #[case("same-origin", None)]
+    #[case("same-origin; report-to=\"coop\"", Some("\"coop\""))]
+    #[case("same-origin;report-to=coop", Some("coop"))]
+    #[case("same-origin; report-to", Some("?1"))]
+    #[case("same-origin; report-to=\"a;b=c\"; x=1", Some("\"a;b=c\""))]
+    #[case("same-origin; x=\"report-to=a\"", None)]
+    #[case("same-origin; report-to=a; report-to=\"b\"", Some("\"b\""))]
+    #[case("same-origin; report-to=\"b\"; report-to=a", Some("a"))]
+    #[case("same-origin; report-toe=1", None)]
+    fn a_parameter_holds_its_last_value(#[case] item: &str, #[case] value: Option<&str>) {
+        assert_eq!(item_parameter(item, "report-to"), value, "{item:?}");
     }
 
     /// %xA0 and %x85 beside a delimiter are octets the sender wrote, and each

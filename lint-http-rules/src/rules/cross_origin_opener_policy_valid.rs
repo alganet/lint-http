@@ -4,14 +4,21 @@
 
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
-use crate::violations::cross_origin::{CROSS_ORIGIN_OPENER_POLICY_INVALID, HTML_7_1_3_1};
+use crate::violations::cross_origin::{
+    CROSS_ORIGIN_OPENER_POLICY_INVALID, CROSS_ORIGIN_OPENER_POLICY_REPORT_TO_MALFORMED,
+    HTML_7_1_3_1,
+};
 use crate::violations::field::{FIELD_LINE_DUPLICATED, RFC_9110_5_3};
 use crate::violations::ViolationDef;
 
 /// The one entry a field with no list form always has available: its own
 /// repetition. The value on each line here is measured by the checks below;
 /// what § 5.3 forbids is there being two lines at all.
-static DECLARED: &[&ViolationDef] = &[&FIELD_LINE_DUPLICATED, &CROSS_ORIGIN_OPENER_POLICY_INVALID];
+static DECLARED: &[&ViolationDef] = &[
+    &FIELD_LINE_DUPLICATED,
+    &CROSS_ORIGIN_OPENER_POLICY_INVALID,
+    &CROSS_ORIGIN_OPENER_POLICY_REPORT_TO_MALFORMED,
+];
 
 pub struct CrossOriginOpenerPolicyValid;
 
@@ -46,7 +53,7 @@ impl RuleMeta for CrossOriginOpenerPolicyValid {
     }
 
     fn description(&self) -> &'static str {
-        "This rule checks the `Cross-Origin-Opener-Policy` response header value and ensures it is one of the allowed tokens: **`same-origin`**, **`same-origin-allow-popups`**, **`noopener-allow-popups`**, or **`unsafe-none`**. The value is a structured-field token, compared as written — a browser reading `Same-Origin` ignores the header — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `same-origin-plus-COEP` is an opener policy value, but the HTML Standard states it cannot be set directly through this header — it results from combining `same-origin` with a compatible `Cross-Origin-Embedder-Policy` — so a response carrying it is flagged. This header is response-only; the rule applies to server responses. The policy is a Document's, so on a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a manifest or a `fetch()` call (`empty`) — no browser reads the header at all; a value it could not read is still reported there, and the message says the header has no reader instead of naming what the document gets."
+        "This rule checks the `Cross-Origin-Opener-Policy` response header value and ensures it is one of the allowed tokens: **`same-origin`**, **`same-origin-allow-popups`**, **`noopener-allow-popups`**, or **`unsafe-none`**. `Cross-Origin-Opener-Policy-Report-Only` is read the same way under the same entries, each finding naming its field; its branch of the processing model acts on `same-origin` and `same-origin-allow-popups` only, so `noopener-allow-popups` there watches for nothing. The value is a structured-field token, compared as written — a browser reading `Same-Origin` ignores the header — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. A browser takes that endpoint only from a String, so `report-to=coop` loses the reports: on the enforcing header the policy still holds and its violations go unreported, and on the report-only header, whose reports are all it does, the header does nothing at all. That is not asked over a plain `http` target on a host other than this machine, where no opener policy is obtained. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `same-origin-plus-COEP` is an opener policy value, but the HTML Standard states it cannot be set directly through this header — it results from combining `same-origin` with a compatible `Cross-Origin-Embedder-Policy` — so a response carrying it is flagged. This header is response-only; the rule applies to server responses. The policy is a Document's, so on a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a manifest or a `fetch()` call (`empty`) — no browser reads the header at all; a value it could not read is still reported there, and the message says the header has no reader instead of naming what the document gets."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -78,6 +85,16 @@ impl RuleMeta for CrossOriginOpenerPolicyValid {
                 compliance: Compliance::Compliant,
                 label: Some("(with a reporting endpoint, and surrounding whitespace tolerated)"),
                 snippet: "HTTP/1.1 200 OK\nCross-Origin-Opener-Policy:  same-origin-allow-popups; report-to=\"coop\"  ",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("(the report-only header, watching a policy before it is enforced)"),
+                snippet: "HTTP/1.1 200 OK\nCross-Origin-Opener-Policy-Report-Only: same-origin; report-to=\"coop\"",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(the endpoint is a Token, and a browser takes it only from a String: the report-only header then does nothing at all)"),
+                snippet: "HTTP/1.1 200 OK\nCross-Origin-Opener-Policy-Report-Only: same-origin; report-to=coop",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -119,123 +136,201 @@ impl Rule for CrossOriginOpenerPolicyValid {
         _history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
-        // Single-finding body behind an Option: `?` ends it early, and the
-        // one finding (or none) becomes the vector.
-        let finding = || -> Option<Violation> {
-            // COOP is a response-only header per spec; ignore requests
-            let resp = if let Some(resp) = &tx.response {
-                resp
-            } else {
-                return None;
-            };
-            let headers = &resp.headers;
+        // COOP is a response-only header per spec; ignore requests
+        let Some(resp) = &tx.response else {
+            return Vec::new();
+        };
+        // What a browser does with the value is said only of a response it
+        // reads the header on. The policy is a Document's, so a response to a
+        // subresource request, which becomes no Document, has no reader for it
+        // at all, and the finding says so instead.
+        // cite(HTML § 7.1.3.1): "A Document's cross-origin opener policy is derived from the `Cross-Origin-Opener-Policy` and `Cross-Origin-Opener-Policy-Report-Only` HTTP response headers."
+        let subresource = crate::helpers::fetch_destination::subresource(&tx.request.headers);
+        let insecure = crate::helpers::request_target::target_is_known_insecure(
+            &tx.request.uri,
+            &tx.request.headers,
+        );
+        [ENFORCED, REPORT_ONLY]
+            .iter()
+            .filter_map(|field| field.finding(&resp.headers, subresource.as_deref(), insecure, ctx))
+            .collect()
+    }
+}
 
-            let count = headers.get_all("cross-origin-opener-policy").iter().count();
-            if count == 0 {
-                return None;
-            }
+/// One of the two fields the opener policy is obtained from. Each is read the
+/// same way and under the same entries, and each finding names its field; what
+/// differs is which tokens the processing model acts on and what is lost when
+/// it acts on none.
+struct Field {
+    name: &'static str,
+    shown: &'static str,
+    /// The tokens this field's branch of the processing model acts on.
+    accepted: &'static [&'static str],
+    /// What the document is left with when this field is ignored.
+    ignored: &'static str,
+    /// What a `report-to` that is not a String costs on this field.
+    unreported: &'static str,
+}
 
-            if count > 1 {
-                return Some(ctx.report_with(
-                    &FIELD_LINE_DUPLICATED,
-                    "Multiple Cross-Origin-Opener-Policy header fields present".into(),
-                ));
-            }
+// cite(HTML § 7.1.3.1): "Let parsedItem be the result of getting a structured field value given `Cross-Origin-Opener-Policy` and "item" from response's header list."
+const ENFORCED: Field = Field {
+    name: "cross-origin-opener-policy",
+    shown: "Cross-Origin-Opener-Policy",
+    accepted: &[
+        "same-origin",
+        "same-origin-allow-popups",
+        "noopener-allow-popups",
+        "unsafe-none",
+    ],
+    ignored: "the document gets 'unsafe-none'",
+    unreported: "the policy is enforced and none of its violations is reported",
+};
 
-            // Read as the octets the sender wrote. The value is a structured-field
-            // item whose four accepted tokens are all inside visible US-ASCII, so
-            // a value the string reader refuses is a value none of them spell —
-            // which is what the finding below says, with the value in hand.
-            let hv = headers
-                .get_all("cross-origin-opener-policy")
-                .iter()
-                .next()
-                .expect("a field line, since the count above is one");
-            let line = crate::helpers::headers::field_line_as_written(hv);
-            let val = crate::helpers::headers::trim_ows(&line);
+/// The report-only branch sets a value for `same-origin` and
+/// `same-origin-allow-popups` and for nothing else, so
+/// `noopener-allow-popups` there leaves the report-only value at its default,
+/// `unsafe-none`, which is still a value the field may carry.
+// cite(HTML § 7.1.3.1): "Set parsedItem to the result of getting a structured field value given `Cross-Origin-Opener-Policy-Report-Only` and "item" from response's header list."
+// cite(HTML § 7.1.3.1): "If parsedItem[0] is "same-origin-allow-popups", then set policy's report-only value to "same-origin-allow-popups"."
+const REPORT_ONLY: Field = Field {
+    name: "cross-origin-opener-policy-report-only",
+    shown: "Cross-Origin-Opener-Policy-Report-Only",
+    accepted: &["same-origin", "same-origin-allow-popups", "unsafe-none"],
+    ignored: "the document's report-only policy stays 'unsafe-none', which watches for nothing",
+    unreported:
+        "the header enforces nothing by design and now reports nothing, so it does nothing at all",
+};
 
-            // Must not be a comma-separated list. The split respects quotes
-            // because a parameter's String may hold a comma: `report-to="a,b"`
-            // is one Item.
-            if crate::helpers::structured_fields::split_commas_outside_quotes(val).len() != 1 {
-                // Not a list defect: the field has no list form, so a comma
-                // produces a value the item parse does not yield — which is the
-                // same place a typo leaves the browsing context group.
-                return Some(ctx.report_with(
-                    &CROSS_ORIGIN_OPENER_POLICY_INVALID,
-                    "Cross-Origin-Opener-Policy must be a single value".into(),
-                ));
-            }
+impl Field {
+    fn finding(
+        &self,
+        headers: &hyper::HeaderMap,
+        subresource: Option<&str>,
+        insecure: bool,
+        ctx: &crate::rules::RuleContext<'_>,
+    ) -> Option<Violation> {
+        let shown = self.shown;
+        let count = headers.get_all(self.name).iter().count();
+        if count == 0 {
+            return None;
+        }
 
-            // The value is an Item: a token, and parameters after it. HTML
-            // names one of them — `report-to`, the endpoint violations are sent
-            // to — and the algorithm reads it, so a parameterized value is the
-            // header as deployed rather than a longer spelling of a wrong one.
-            // An Item that does not parse is ignored outright, and the context
-            // gets `unsafe-none`, the policy the sender was writing the header
-            // to leave.
-            // cite(HTML § 7.1.3.1): "The token may also have attached parameters; of these, the "report-to" parameter can have a string value that is the name of an appropriate endpoint."
-            // cite(HTML § 7.1.3.1): "Likewise, user agents will ignore this header if the value cannot be parsed as a token."
-            //
-            // What a browser does with the value is said only of a response it
-            // reads the header on. The policy is a Document's, so a response
-            // to a subresource request, which becomes no Document, has no
-            // reader for it at all, and the finding says so instead.
-            // cite(HTML § 7.1.3.1): "A Document's cross-origin opener policy is derived from the `Cross-Origin-Opener-Policy` and `Cross-Origin-Opener-Policy-Report-Only` HTTP response headers."
-            let subresource = crate::helpers::fetch_destination::subresource(&tx.request.headers);
-            let consequence = |otherwise: &str| {
-                match &subresource {
-                Some(dest) => format!(
-                    "; it answers a subresource request (Sec-Fetch-Dest: {dest}), which becomes no Document, so no browser reads the header here"
-                ),
-                None => otherwise.to_string(),
-            }
-            };
-            if let Some(defect) = crate::helpers::structured_fields::parse_item(val) {
-                return Some(ctx.report_with(
-                    &CROSS_ORIGIN_OPENER_POLICY_INVALID,
-                    format!(
-                        "Cross-Origin-Opener-Policy '{}' does not parse as a structured-field item ({}){}",
-                        crate::helpers::shown::shown_in_finding(val),
-                        defect.message,
-                        consequence(", so a browser ignores it and the document gets 'unsafe-none'")
-                    ),
-                ));
-            }
-            let token = crate::helpers::headers::trim_ows(
-                crate::helpers::structured_fields::split_semicolons_outside_quotes(val)[0],
-            );
+        if count > 1 {
+            return Some(ctx.report_with(
+                &FIELD_LINE_DUPLICATED,
+                format!("Multiple {shown} header fields present"),
+            ));
+        }
 
-            // Compared byte for byte: the processing model asks whether the
-            // token *is* "same-origin", and a Structured Field token keeps the
-            // case it was written in, so `Same-Origin` parses and matches none
-            // of the branches — the same place a typo leaves the context.
-            // `same-origin-plus-COEP` is deliberately absent: the algorithm
-            // produces it only from the `same-origin` token combined with a
-            // compatible COEP, never from a token of its own, so a response
-            // literally carrying it *is* wrong.
-            // cite(HTML § 7.1.3.1): "Let parsedItem be the result of getting a structured field value given `Cross-Origin-Opener-Policy` and "item" from response's header list."
-            // cite(HTML § 7.1.3.1): "Per the processing model described below, user agents will ignore this header if it contains an invalid value."
-            if matches!(
-                token,
-                "same-origin"
-                    | "same-origin-allow-popups"
-                    | "noopener-allow-popups"
-                    | "unsafe-none"
-            ) {
-                return None;
-            }
+        // Read as the octets the sender wrote. The value is a structured-field
+        // item whose accepted tokens are all inside visible US-ASCII, so a
+        // value the string reader refuses is a value none of them spell —
+        // which is what the finding below says, with the value in hand.
+        let hv = headers
+            .get_all(self.name)
+            .iter()
+            .next()
+            .expect("a field line, since the count above is one");
+        let line = crate::helpers::headers::field_line_as_written(hv);
+        let val = crate::helpers::headers::trim_ows(&line);
 
-            Some(ctx.report_with(
+        // Must not be a comma-separated list. The split respects quotes
+        // because a parameter's String may hold a comma: `report-to="a,b"`
+        // is one Item.
+        if crate::helpers::structured_fields::split_commas_outside_quotes(val).len() != 1 {
+            // Not a list defect: the field has no list form, so a comma
+            // produces a value the item parse does not yield — which is the
+            // same place a typo leaves the browsing context group.
+            return Some(ctx.report_with(
+                &CROSS_ORIGIN_OPENER_POLICY_INVALID,
+                format!("{shown} must be a single value"),
+            ));
+        }
+
+        let consequence = |otherwise: &str| {
+            match subresource {
+            Some(dest) => format!(
+                "; it answers a subresource request (Sec-Fetch-Dest: {dest}), which becomes no Document, so no browser reads the header here"
+            ),
+            None => otherwise.to_string(),
+        }
+        };
+
+        // The value is an Item: a token, and parameters after it. HTML
+        // names one of them — `report-to`, the endpoint violations are sent
+        // to — and the algorithm reads it, so a parameterized value is the
+        // header as deployed rather than a longer spelling of a wrong one.
+        // An Item that does not parse is ignored outright, and the context
+        // gets `unsafe-none`, the policy the sender was writing the header
+        // to leave.
+        // cite(HTML § 7.1.3.1): "The token may also have attached parameters; of these, the "report-to" parameter can have a string value that is the name of an appropriate endpoint."
+        // cite(HTML § 7.1.3.1): "Likewise, user agents will ignore this header if the value cannot be parsed as a token."
+        if let Some(defect) = crate::helpers::structured_fields::parse_item(val) {
+            return Some(ctx.report_with(
                 &CROSS_ORIGIN_OPENER_POLICY_INVALID,
                 format!(
-                    "Cross-Origin-Opener-Policy token '{}' is none of the four a browser acts on ('same-origin', 'same-origin-allow-popups', 'noopener-allow-popups', 'unsafe-none', compared as written){}",
-                    crate::helpers::shown::shown_in_finding(token),
-                    consequence(", so the header is ignored and the document gets 'unsafe-none'")
+                    "{shown} '{}' does not parse as a structured-field item ({}){}",
+                    crate::helpers::shown::shown_in_finding(val),
+                    defect.message,
+                    consequence(&format!(", so a browser ignores it and {}", self.ignored))
                 ),
-            ))
-        };
-        Vec::from_iter(finding())
+            ));
+        }
+        let token = crate::helpers::headers::trim_ows(
+            crate::helpers::structured_fields::split_semicolons_outside_quotes(val)[0],
+        );
+
+        // Compared byte for byte: the processing model asks whether the
+        // token *is* "same-origin", and a Structured Field token keeps the
+        // case it was written in, so `Same-Origin` parses and matches none
+        // of the branches — the same place a typo leaves the context.
+        // `same-origin-plus-COEP` is deliberately absent: the algorithm
+        // produces it only from the `same-origin` token combined with a
+        // compatible COEP, never from a token of its own, so a response
+        // literally carrying it *is* wrong.
+        // cite(HTML § 7.1.3.1): "Per the processing model described below, user agents will ignore this header if it contains an invalid value."
+        if !self.accepted.contains(&token) {
+            return Some(ctx.report_with(
+                &CROSS_ORIGIN_OPENER_POLICY_INVALID,
+                format!(
+                    "{shown} token '{}' is none of the {} a browser acts on ({}, compared as written){}",
+                    crate::helpers::shown::shown_in_finding(token),
+                    ["", "one", "two", "three", "four"][self.accepted.len()],
+                    self.accepted
+                        .iter()
+                        .map(|t| format!("'{t}'"))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    consequence(&format!(", so the header is ignored and {}", self.ignored))
+                ),
+            ));
+        }
+
+        // The endpoint is read only from a String, on either field. Over a
+        // target that is not potentially trustworthy no policy is obtained
+        // at all, so quoting the name there changes nothing and is not asked.
+        // cite(HTML § 7.1.3.1): "If parsedItem[1]["report-to"] exists and it is a string, then set policy's reporting endpoint to parsedItem[1]["report-to"]."
+        // cite(HTML § 7.1.3.1): "If parsedItem[1]["report-to"] exists and it is a string, then set policy's report-only reporting endpoint to parsedItem[1]["report-to"]."
+        // cite(HTML § 7.1.3.1): "If reservedEnvironment is a non-secure context, then return policy."
+        let endpoint = crate::helpers::structured_fields::item_parameter(val, "report-to")?;
+        let written = crate::helpers::structured_fields::bare_item_type(endpoint)?;
+        if written == "String" || insecure {
+            return None;
+        }
+        Some(ctx.report_with(
+            &CROSS_ORIGIN_OPENER_POLICY_REPORT_TO_MALFORMED,
+            format!(
+                "{shown}'s report-to is the {written} {}, and a browser takes the reporting endpoint only from a String, so {}{}{}",
+                crate::helpers::shown::shown_in_finding(endpoint),
+                self.unreported,
+                if written == "Token" {
+                    format!("; write report-to=\"{endpoint}\"")
+                } else {
+                    "; name the endpoint as a String".to_string()
+                },
+                consequence("")
+            ),
+        ))
     }
 }
 
@@ -567,5 +662,93 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
         assert!(v.is_none());
+    }
+
+    /// Both fields are read under the same entries, each finding naming its
+    /// field. The report-only branch acts on `same-origin` and
+    /// `same-origin-allow-popups` and on nothing else, and a `report-to` that
+    /// is not a String is read on either field, with what it costs there.
+    #[rstest]
+    #[case::report_only_token_endpoint(
+        "https://example.com/",
+        &[("cross-origin-opener-policy-report-only", "same-origin; report-to=coop:1:0")],
+        &[("cross_origin_opener_policy_report_to_malformed", "Cross-Origin-Opener-Policy-Report-Only's report-to is the Token coop:1:0, and a browser takes the reporting endpoint only from a String, so the header enforces nothing by design and now reports nothing, so it does nothing at all; write report-to=\"coop:1:0\"")]
+    )]
+    #[case::enforced_token_endpoint(
+        "https://example.com/",
+        &[("cross-origin-opener-policy", "same-origin-allow-popups;report-to=coop")],
+        &[("cross_origin_opener_policy_report_to_malformed", "the policy is enforced and none of its violations is reported; write report-to=\"coop\"")]
+    )]
+    #[case::integer_endpoint(
+        "https://example.com/",
+        &[("cross-origin-opener-policy", "same-origin; report-to=5")],
+        &[("cross_origin_opener_policy_report_to_malformed", "is the Integer 5, and a browser takes the reporting endpoint only from a String, so the policy is enforced and none of its violations is reported; name the endpoint as a String")]
+    )]
+    #[case::last_endpoint_wins(
+        "https://example.com/",
+        &[("cross-origin-opener-policy", "same-origin; report-to=a; report-to=\"b\"")],
+        &[]
+    )]
+    #[case::string_endpoint(
+        "https://example.com/",
+        &[("cross-origin-opener-policy-report-only", "same-origin; report-to=\"coop\"")],
+        &[]
+    )]
+    #[case::non_secure_target(
+        "http://example.com/",
+        &[("cross-origin-opener-policy-report-only", "same-origin; report-to=coop")],
+        &[]
+    )]
+    #[case::report_only_noopener(
+        "https://example.com/",
+        &[("cross-origin-opener-policy-report-only", "noopener-allow-popups")],
+        &[("cross_origin_opener_policy_invalid", "Cross-Origin-Opener-Policy-Report-Only token 'noopener-allow-popups' is none of the three a browser acts on ('same-origin', 'same-origin-allow-popups', 'unsafe-none', compared as written), so the header is ignored and the document's report-only policy stays 'unsafe-none', which watches for nothing")]
+    )]
+    #[case::report_only_unparsable(
+        "https://example.com/",
+        &[("cross-origin-opener-policy-report-only", "same-origin;")],
+        &[("cross_origin_opener_policy_invalid", "Cross-Origin-Opener-Policy-Report-Only 'same-origin;' does not parse")]
+    )]
+    #[case::invalid_token_with_a_token_endpoint(
+        "https://example.com/",
+        &[("cross-origin-opener-policy", "restrict-properties;report-to=coop")],
+        &[("cross_origin_opener_policy_invalid", "is none of the four")]
+    )]
+    #[case::both_fields(
+        "https://example.com/",
+        &[("cross-origin-opener-policy", "Same-Origin"), ("cross-origin-opener-policy-report-only", "same-origin; report-to=coop")],
+        &[("cross_origin_opener_policy_invalid", "Cross-Origin-Opener-Policy token 'Same-Origin'"), ("cross_origin_opener_policy_report_to_malformed", "Cross-Origin-Opener-Policy-Report-Only's report-to")]
+    )]
+    #[case::report_only_twice(
+        "https://example.com/",
+        &[("cross-origin-opener-policy-report-only", "same-origin"), ("cross-origin-opener-policy-report-only", "unsafe-none")],
+        &[("field_line_duplicated", "Multiple Cross-Origin-Opener-Policy-Report-Only header fields present")]
+    )]
+    fn both_fields_are_read_and_name_themselves(
+        #[case] uri: &str,
+        #[case] lines: &[(&str, &str)],
+        #[case] expected: &[(&str, &str)],
+    ) {
+        let rule = CrossOriginOpenerPolicyValid;
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.request.uri = uri.into();
+        let headers = &mut tx.response.as_mut().unwrap().headers;
+        for (name, value) in lines {
+            headers.append(
+                hyper::header::HeaderName::from_bytes(name.as_bytes()).unwrap(),
+                value.parse().unwrap(),
+            );
+        }
+        let found = crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        );
+        assert_eq!(found.len(), expected.len(), "{found:?}");
+        for (v, (id, text)) in found.iter().zip(expected) {
+            assert_eq!(v.violation, *id, "{v:?}");
+            assert!(v.message.contains(text), "{:?} lacks {text:?}", v.message);
+        }
     }
 }

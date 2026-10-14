@@ -27,6 +27,12 @@
 //! Item that does not parse is ignored the way an unknown token is, and lands
 //! on the same entry.
 //!
+//! **Each of HTML's two is read from a report-only twin as well**, under the
+//! same entries, with the finding naming the field. The twin enforces nothing
+//! and reports what the policy would have done, so a value the twin's branch
+//! of the processing model does not take, or an endpoint it cannot read,
+//! leaves the header doing nothing at all.
+//!
 //! **One entry in this subject is not the document's judgment but this
 //! crate's**, and it says so: `unsafe-none` is a perfectly valid embedder
 //! policy and the one that turns the protection off. A linter may be stricter
@@ -68,6 +74,12 @@ defects! {
     /// A `Cross-Origin-Opener-Policy` that is none of `same-origin`,
     /// `same-origin-allow-popups`, `noopener-allow-popups` and `unsafe-none` —
     /// including a value written as a comma-separated list.
+    ///
+    /// **The report-only twin takes three of the four.** Its branch of the
+    /// processing model sets a value for `same-origin` and
+    /// `same-origin-allow-popups` only, so `noopener-allow-popups` there leaves
+    /// the report-only value at `unsafe-none`, which watches for nothing, and
+    /// is this finding on that field.
     ///
     /// **The comma is not a list defect**, because the field has no list form:
     /// § 7.1.3.1 gets a structured field value as an *item*, so a comma
@@ -172,9 +184,72 @@ defects! {
     CROSS_ORIGIN_EMBEDDER_POLICY_ISOLATION_MISSING = {
         id: "cross_origin_embedder_policy_isolation_missing",
         title: "A Cross-Origin-Embedder-Policy is set to the value that does not isolate",
-        message: "Cross-Origin-Embedder-Policy is 'unsafe-none', which is valid and does not enable cross-origin isolation (use 'require-corp' or 'credentialless')",
+        message: "",
         default_severity: Severity::Info,
         spec: &[],
+    }
+
+    /// A `report-to` parameter on `Cross-Origin-Opener-Policy` or
+    /// `Cross-Origin-Opener-Policy-Report-Only` that is not a String:
+    /// `same-origin; report-to=coop`.
+    ///
+    /// **The processing model reads the endpoint only if it is a string**, on
+    /// each of the two fields, so a Token, an Integer or any other type there is
+    /// skipped and the policy has no endpoint. Nothing in the response says so,
+    /// and nothing arrives at the endpoint to say so either.
+    ///
+    /// **What that costs depends on the field, and the sentence says which.** On
+    /// the enforcing field the policy holds as written and the reports of the
+    /// times it bites are lost — the reading
+    /// [`permissions_policy_report_to_malformed`](crate::violations::permissions_policy)
+    /// ranks `info`. On the report-only field the policy enforces nothing by
+    /// design, so the reports are the whole of what it does, and the header
+    /// then does nothing at all — the reading
+    /// [`content_security_policy_report_to_malformed`](crate::violations::content_security_policy)
+    /// ranks `error`. One entry carries one level, and it is `warn`, between
+    /// the two: the same value costs the deployment either its telemetry or
+    /// the whole header, and only the field it sits in says which.
+    ///
+    /// `_malformed`: the field's definition names the parameter's type, and a
+    /// value of another type derives from another production, as
+    /// [`priority_incremental_malformed`](crate::violations::priority) reads a
+    /// parameter defined as a Boolean.
+    ///
+    /// `Unstated`, as [`CROSS_ORIGIN_OPENER_POLICY_INVALID`] is: HTML writes
+    /// the type as what the parameter "can have", and the consequence is the
+    /// processing model's.
+    ///
+    // cite(HTML § 7.1.3.1): "The token may also have attached parameters; of these, the "report-to" parameter can have a string value that is the name of an appropriate endpoint."
+    // cite(HTML § 7.1.3.1): "If parsedItem[1]["report-to"] exists and it is a string, then set policy's reporting endpoint to parsedItem[1]["report-to"]."
+    // cite(HTML § 7.1.3.1): "If parsedItem[1]["report-to"] exists and it is a string, then set policy's report-only reporting endpoint to parsedItem[1]["report-to"]."
+    CROSS_ORIGIN_OPENER_POLICY_REPORT_TO_MALFORMED = {
+        id: "cross_origin_opener_policy_report_to_malformed",
+        title: "An opener policy's report-to is not a String, so it reports nowhere",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[HTML_7_1_3_1],
+    }
+
+    /// A `report-to` parameter on `Cross-Origin-Embedder-Policy` or
+    /// `Cross-Origin-Embedder-Policy-Report-Only` that is not a String:
+    /// `require-corp; report-to=coep`.
+    ///
+    /// The embedder policy's twin of
+    /// [`cross_origin_opener_policy_report_to_malformed`](CROSS_ORIGIN_OPENER_POLICY_REPORT_TO_MALFORMED),
+    /// with the same reading and the same level: obtaining an embedder policy
+    /// sets each of the two endpoints only from a String, so on the enforcing
+    /// field the reports are lost and on the report-only field the header does
+    /// nothing at all.
+    ///
+    // cite(HTML § 7.1.4.1): "The token may also have attached parameters; of these, the "report-to" parameter can have a string value that is the name of an appropriate endpoint."
+    // cite(HTML § 7.1.4.1): "If parsedItem[1]["report-to"] exists and it is a string, then set policy's reporting endpoint to parsedItem[1]["report-to"]."
+    // cite(HTML § 7.1.4.1): "If parsedItem[1]["report-to"] exists and it is a string, then set policy's report-only reporting endpoint to parsedItem[1]["report-to"]."
+    CROSS_ORIGIN_EMBEDDER_POLICY_REPORT_TO_MALFORMED = {
+        id: "cross_origin_embedder_policy_report_to_malformed",
+        title: "An embedder policy's report-to is not a String, so it reports nowhere",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[HTML_7_1_4],
     }
 
     /// A `Cross-Origin-Resource-Policy` that is none of `same-origin`,
@@ -222,5 +297,35 @@ mod tests {
             CROSS_ORIGIN_EMBEDDER_POLICY_ISOLATION_MISSING.default_severity
                 < CROSS_ORIGIN_EMBEDDER_POLICY_INVALID.default_severity
         );
+    }
+
+    /// A lost endpoint costs a policy its reports and leaves the policy as
+    /// written, so it ranks below a value that leaves no policy at all, and
+    /// above the preference that stands on no document. The two policies'
+    /// endpoints rank alike.
+    #[test]
+    fn a_lost_endpoint_ranks_between_a_lost_policy_and_a_preference() {
+        for (lost, invalid) in [
+            (
+                &CROSS_ORIGIN_OPENER_POLICY_REPORT_TO_MALFORMED,
+                &CROSS_ORIGIN_OPENER_POLICY_INVALID,
+            ),
+            (
+                &CROSS_ORIGIN_EMBEDDER_POLICY_REPORT_TO_MALFORMED,
+                &CROSS_ORIGIN_EMBEDDER_POLICY_INVALID,
+            ),
+        ] {
+            assert!(
+                lost.default_severity < invalid.default_severity,
+                "{}",
+                lost.id
+            );
+            assert!(
+                lost.default_severity
+                    > CROSS_ORIGIN_EMBEDDER_POLICY_ISOLATION_MISSING.default_severity,
+                "{}",
+                lost.id
+            );
+        }
     }
 }
