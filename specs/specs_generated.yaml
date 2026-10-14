@@ -1357,7 +1357,7 @@ sources:
     snippet: Valid Sec-Fetch-Mode values include "cors", "navigate", "no-cors", "same-origin", and "websocket".
     cited_by:
     - file: lint-http-rules/src/helpers/response_tainting.rs
-      line: 50
+      line: 51
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
       line: 192
     - file: lint-http-rules/src/violations/sec_fetch.rs
@@ -2051,7 +2051,7 @@ sources:
     snippet: If the "SameSite" attribute's value is "Strict", the cookie will only be sent along with "same-site" requests.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_same_site_enforced.rs
-      line: 213
+      line: 216
     - file: lint-http-rules/src/violations/cookie.rs
       line: 1155
   - label: cookie_same_site_enforced (2)
@@ -2059,13 +2059,13 @@ sources:
     snippet: If the "SameSite" attribute's value is something other than these three known keywords, the attribute's value will be subject to a default enforcement mode that is equivalent to "Lax".
     cited_by:
     - file: lint-http-rules/src/rules/cookie_same_site_enforced.rs
-      line: 205
+      line: 208
   - label: cookie_same_site_enforced (3)
     section: § 4.1.2.7
     snippet: If the value is "Lax", the cookie will be sent with same-site requests, and with "cross-site" top-level navigations, as described in Section 5.6.7.1.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_same_site_enforced.rs
-      line: 223
+      line: 226
   - label: lint-http-rules/src/helpers/cookie.rs
     section: § 4.1.1
     snippet: 'Per the grammar above, servers MUST NOT produce nameless cookies (i.e.: an empty cookie-name) as such cookies may be unpredictably serialized by UAs when sent back to the server.'
@@ -17108,6 +17108,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 759
+    - file: lint-http-rules/src/helpers/structured_fields.rs
+      line: 784
     - file: lint-http-rules/src/rules/deprecation_header_syntax.rs
       line: 142
     - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
@@ -17137,7 +17139,7 @@ sources:
     snippet: The keys are unique within the scope of the Parameters they occur within, and the values are bare items (i.e., they themselves cannot be parameterized; see Section 3.3).
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 794
+      line: 817
   - label: lint-http-rules/src/helpers/structured_fields.rs (4)
     section: § 3.3.2
     snippet: Decimals are numbers with an integer and a fractional component.
@@ -17188,41 +17190,59 @@ sources:
       line: 511
   - label: lint-http-rules/src/helpers/structured_fields.rs (10)
     section: § 4.2
+    snippet: If parsing fails, either the entire field value MUST be ignored (i.e., treated as if the field were not present in the section), or alternatively the complete HTTP message MUST be treated as malformed.
+    cited_by:
+    - file: lint-http-rules/src/helpers/structured_fields.rs
+      line: 785
+    - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
+      line: 226
+    - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
+      line: 333
+    - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
+      line: 1021
+    - file: lint-http-rules/src/rules/priority_header_syntax.rs
+      line: 344
+    - file: lint-http-rules/src/violations/structured_fields.rs
+      line: 25
+    - file: lint-http-rules/src/violations/structured_fields.rs
+      line: 245
+  - label: lint-http-rules/src/helpers/structured_fields.rs (11)
+    section: § 4.2
     snippet: The parsing algorithms for both types allow tab characters, since these might be used to combine field lines by some implementations.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 469
-  - label: lint-http-rules/src/helpers/structured_fields.rs (11)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (12)
     section: § 4.2.1
     snippet: Append the result of running Parsing an Item or Inner List (Section 4.2.1.1) with input_string to members.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 631
-  - label: lint-http-rules/src/helpers/structured_fields.rs (12)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (13)
     section: § 4.2.1
     snippet: Consume the first character of input_string; if it is not ",", fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 676
-  - label: lint-http-rules/src/helpers/structured_fields.rs (13)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (14)
     section: § 4.2.1
     snippet: Given an ASCII string as input_string, return an array of (item_or_inner_list, parameters) tuples.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 121
-  - label: lint-http-rules/src/helpers/structured_fields.rs (14)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (15)
     section: § 4.2.1
     snippet: If input_string is empty, there is a trailing comma; fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 627
-  - label: lint-http-rules/src/helpers/structured_fields.rs (15)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (16)
     section: § 4.2.1.1
     snippet: If the first character of input_string is "(", return the result of running Parsing an Inner List (Section 4.2.1.2) with input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 648
-  - label: lint-http-rules/src/helpers/structured_fields.rs (16)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (17)
     section: § 4.2.1.2
     snippet: Discard any leading SP characters from input_string.
     cited_by:
@@ -17232,19 +17252,19 @@ sources:
       line: 470
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 977
-  - label: lint-http-rules/src/helpers/structured_fields.rs (17)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (18)
     section: § 4.2.1.2
     snippet: 'If the first character of input_string is ")":'
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 675
-  - label: lint-http-rules/src/helpers/structured_fields.rs (18)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (19)
     section: § 4.2.1.2
     snippet: Let item be the result of running Parsing an Item (Section 4.2.3) with input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 733
-  - label: lint-http-rules/src/helpers/structured_fields.rs (19)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (20)
     section: § 4.2.1.2
     snippet: The end of the Inner List was not found; fail parsing.
     cited_by:
@@ -17252,37 +17272,37 @@ sources:
       line: 689
     - file: lint-http-rules/src/violations/structured_fields.rs
       line: 325
-  - label: lint-http-rules/src/helpers/structured_fields.rs (20)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (21)
     section: § 4.2.10
     snippet: If char is in the range %x00-1f or %x7f-ff (i.e., it is not in VCHAR or SP), fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 358
-  - label: lint-http-rules/src/helpers/structured_fields.rs (21)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (22)
     section: § 4.2.10
     snippet: If octet_hex contains characters outside the range %x30-39 or %x61-66 (i.e., it is not in 0-9 or lowercase a-f), fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 373
-  - label: lint-http-rules/src/helpers/structured_fields.rs (22)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (23)
     section: § 4.2.10
     snippet: If the first two characters of input_string are not "%" followed by DQUOTE, fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 349
-  - label: lint-http-rules/src/helpers/structured_fields.rs (23)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (24)
     section: § 4.2.10
     snippet: Let octet_hex be the result of consuming two characters from input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 363
-  - label: lint-http-rules/src/helpers/structured_fields.rs (24)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (25)
     section: § 4.2.10
     snippet: Let unicode_sequence be the result of decoding byte_array as a UTF-8 string (Section 3 of [UTF8]).
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 386
-  - label: lint-http-rules/src/helpers/structured_fields.rs (25)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (26)
     section: § 4.2.2
     snippet: If input_string is empty, there is a trailing comma; fail parsing.
     cited_by:
@@ -17290,19 +17310,19 @@ sources:
       line: 575
     - file: lint-http-rules/src/violations/structured_fields.rs
       line: 145
-  - label: lint-http-rules/src/helpers/structured_fields.rs (26)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (27)
     section: § 4.2.2
     snippet: 'If the first character of input_string is "=":'
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 589
-  - label: lint-http-rules/src/helpers/structured_fields.rs (27)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (28)
     section: § 4.2.2
     snippet: Let member be the result of running Parsing an Item or Inner List (Section 4.2.1.1) with input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 605
-  - label: lint-http-rules/src/helpers/structured_fields.rs (28)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (29)
     section: § 4.2.2
     snippet: Let this_key be the result of running Parsing a Key (Section 4.2.3.3) with input_string.
     cited_by:
@@ -17312,7 +17332,7 @@ sources:
       line: 324
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 995
-  - label: lint-http-rules/src/helpers/structured_fields.rs (29)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (30)
     section: § 4.2.2
     snippet: Let value be Boolean true.
     cited_by:
@@ -17322,7 +17342,7 @@ sources:
       line: 348
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
       line: 425
-  - label: lint-http-rules/src/helpers/structured_fields.rs (30)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (31)
     section: § 4.2.2
     snippet: No structured data has been found; return dictionary (which is empty).
     cited_by:
@@ -17334,25 +17354,25 @@ sources:
       line: 437
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
       line: 519
-  - label: lint-http-rules/src/helpers/structured_fields.rs (31)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (32)
     section: § 4.2.3
     snippet: Let bare_item be the result of running Parsing a Bare Item (Section 4.2.3.1) with input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 777
-  - label: lint-http-rules/src/helpers/structured_fields.rs (32)
+      line: 800
+  - label: lint-http-rules/src/helpers/structured_fields.rs (33)
     section: § 4.2.3
     snippet: Let parameters be the result of running Parsing Parameters (Section 4.2.3.2) with input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 784
-  - label: lint-http-rules/src/helpers/structured_fields.rs (33)
+      line: 807
+  - label: lint-http-rules/src/helpers/structured_fields.rs (34)
     section: § 4.2.3.1
     snippet: If the first character of input_string is a "-" or a DIGIT, return the result of running Parsing an Integer or Decimal (Section 4.2.4) with input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 421
-  - label: lint-http-rules/src/helpers/structured_fields.rs (34)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (35)
     section: § 4.2.3.1
     snippet: Otherwise, the item type is unrecognized; fail parsing.
     cited_by:
@@ -17362,33 +17382,33 @@ sources:
       line: 275
     - file: lint-http-rules/src/violations/structured_fields.rs
       line: 300
-  - label: lint-http-rules/src/helpers/structured_fields.rs (35)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (36)
     section: § 4.2.3.2
     snippet: Discard any leading SP characters from input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 712
-  - label: lint-http-rules/src/helpers/structured_fields.rs (36)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (37)
     section: § 4.2.3.2
     snippet: Let param_key be the result of running Parsing a Key (Section 4.2.3.3) with input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 811
-  - label: lint-http-rules/src/helpers/structured_fields.rs (37)
+      line: 834
+  - label: lint-http-rules/src/helpers/structured_fields.rs (38)
     section: § 4.2.3.2
     snippet: Let param_value be Boolean true.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 828
-  - label: lint-http-rules/src/helpers/structured_fields.rs (38)
+      line: 851
+  - label: lint-http-rules/src/helpers/structured_fields.rs (39)
     section: § 4.2.3.2
     snippet: Let param_value be the result of running Parsing a Bare Item (Section 4.2.3.1) with input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 818
+      line: 841
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 636
-  - label: lint-http-rules/src/helpers/structured_fields.rs (39)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (40)
     section: § 4.2.3.3
     snippet: If the first character of input_string is not lcalpha or "*", fail parsing.
     cited_by:
@@ -17396,49 +17416,49 @@ sources:
       line: 238
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 589
-  - label: lint-http-rules/src/helpers/structured_fields.rs (40)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (41)
     section: § 4.2.3.3
     snippet: If the first character of input_string is not one of lcalpha, DIGIT, "_", "-", ".", or "*", return output_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 242
-  - label: lint-http-rules/src/helpers/structured_fields.rs (41)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (42)
     section: § 4.2.4
     snippet: If input_number contains more than 12 characters, fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 266
-  - label: lint-http-rules/src/helpers/structured_fields.rs (42)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (43)
     section: § 4.2.4
     snippet: If the final character of input_number is ".", fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 267
-  - label: lint-http-rules/src/helpers/structured_fields.rs (43)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (44)
     section: § 4.2.4
     snippet: If the first character of input_string is "-", consume it and set sign to -1.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 262
-  - label: lint-http-rules/src/helpers/structured_fields.rs (44)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (45)
     section: § 4.2.4
     snippet: If the first character of input_string is not a DIGIT, fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 276
-  - label: lint-http-rules/src/helpers/structured_fields.rs (45)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (46)
     section: § 4.2.4
     snippet: If the number of characters after "." in input_number is greater than three, fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 268
-  - label: lint-http-rules/src/helpers/structured_fields.rs (46)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (47)
     section: § 4.2.4
     snippet: If type is "integer" and input_number contains more than 15 characters, fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 277
-  - label: lint-http-rules/src/helpers/structured_fields.rs (47)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (48)
     section: § 4.2.5
     snippet: Else, if char is DQUOTE, return output_string.
     cited_by:
@@ -17446,67 +17466,67 @@ sources:
       line: 71
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 190
-  - label: lint-http-rules/src/helpers/structured_fields.rs (48)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (49)
     section: § 4.2.5
     snippet: Else, if char is in the range %x00-1f or %x7f-ff (i.e., it is not in VCHAR or SP), fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 192
-  - label: lint-http-rules/src/helpers/structured_fields.rs (49)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (50)
     section: § 4.2.5
     snippet: 'If char is a backslash ("\"):'
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 50
-  - label: lint-http-rules/src/helpers/structured_fields.rs (50)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (51)
     section: § 4.2.5
     snippet: If next_char is not DQUOTE or "\", fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 185
-  - label: lint-http-rules/src/helpers/structured_fields.rs (51)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (52)
     section: § 4.2.5
     snippet: If the first character of input_string is not DQUOTE, fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 176
-  - label: lint-http-rules/src/helpers/structured_fields.rs (52)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (53)
     section: § 4.2.5
     snippet: Let next_char be the result of consuming the first character of input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 51
-  - label: lint-http-rules/src/helpers/structured_fields.rs (53)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (54)
     section: § 4.2.5
     snippet: Reached the end of input_string without finding a closing DQUOTE; fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 198
-  - label: lint-http-rules/src/helpers/structured_fields.rs (54)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (55)
     section: § 4.2.6
     snippet: If the first character of input_string is not ALPHA or "*", fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 307
-  - label: lint-http-rules/src/helpers/structured_fields.rs (55)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (56)
     section: § 4.2.6
     snippet: If the first character of input_string is not in tchar, ":", or "/", return output_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 312
-  - label: lint-http-rules/src/helpers/structured_fields.rs (56)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (57)
     section: § 4.2.7
     snippet: If b64_content contains a character not included in ALPHA, DIGIT, "+", "/", and "=", fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 220
-  - label: lint-http-rules/src/helpers/structured_fields.rs (57)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (58)
     section: § 4.2.7
     snippet: If the first character of input_string is not ":", fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 204
-  - label: lint-http-rules/src/helpers/structured_fields.rs (58)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (59)
     section: § 4.2.7
     snippet: If there is not a ":" character before the end of input_string, fail parsing.
     cited_by:
@@ -17520,19 +17540,19 @@ sources:
       line: 448
     - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
       line: 199
-  - label: lint-http-rules/src/helpers/structured_fields.rs (59)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (60)
     section: § 4.2.8
     snippet: No value has matched; fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 449
-  - label: lint-http-rules/src/helpers/structured_fields.rs (60)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (61)
     section: § 4.2.9
     snippet: If output_date is a Decimal, fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 335
-  - label: lint-http-rules/src/helpers/structured_fields.rs (61)
+  - label: lint-http-rules/src/helpers/structured_fields.rs (62)
     section: § 4.2.9
     snippet: If the first character of input_string is not "@", fail parsing.
     cited_by:
@@ -17569,22 +17589,6 @@ sources:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 667
   - label: permissions_policy_directives_valid (3)
-    section: § 4.2
-    snippet: If parsing fails, either the entire field value MUST be ignored (i.e., treated as if the field were not present in the section), or alternatively the complete HTTP message MUST be treated as malformed.
-    cited_by:
-    - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 226
-    - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 333
-    - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 1021
-    - file: lint-http-rules/src/rules/priority_header_syntax.rs
-      line: 344
-    - file: lint-http-rules/src/violations/structured_fields.rs
-      line: 25
-    - file: lint-http-rules/src/violations/structured_fields.rs
-      line: 245
-  - label: permissions_policy_directives_valid (4)
     section: § 4.2.1.2
     snippet: If the first character of input_string is not SP or ")", fail parsing.
     cited_by:

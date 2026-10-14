@@ -266,6 +266,11 @@ mod tests {
         "restrict-properties",
         "(Sec-Fetch-Dest: manifest), which becomes no Document"
     )]
+    #[case::script_with_a_parameter(
+        Some("script;x=1"),
+        "restrict-properties",
+        "(Sec-Fetch-Dest: script), which becomes no Document"
+    )]
     #[case::unparsable_image(
         Some("image"),
         "same-origin;",

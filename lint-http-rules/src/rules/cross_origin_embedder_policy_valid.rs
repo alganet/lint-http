@@ -295,6 +295,7 @@ mod tests {
         Some("(Sec-Fetch-Dest: script), which becomes no Document or worker")
     )]
     #[case::unsafe_none_on_an_image(Some("image"), "unsafe-none", None)]
+    #[case::unsafe_none_on_an_image_with_a_parameter(Some("image;x=1"), "unsafe-none", None)]
     #[case::navigation(
         Some("document"),
         "require_corp",

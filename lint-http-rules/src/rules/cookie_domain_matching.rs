@@ -253,7 +253,7 @@ fn runs_script(
         || history.iter().any(|past| {
             crate::helpers::headers::field_lines_as_written(&past.request.headers, "sec-fetch-mode")
                 .iter()
-                .any(|mode| crate::helpers::headers::trim_ows(mode) == "navigate")
+                .any(|mode| crate::helpers::structured_fields::item_bare(mode) == Some("navigate"))
         })
 }
 
@@ -765,6 +765,7 @@ mod tests {
     #[case::fetch_metadata(Some(("sec-fetch-site", "same-origin")), None, false)]
     #[case::fetch_metadata_dest(Some(("sec-fetch-dest", "image")), None, false)]
     #[case::navigated_before(None, Some("navigate"), false)]
+    #[case::navigated_before_with_a_parameter(None, Some("navigate;x=1"), false)]
     #[case::a_subresource_before(None, Some("no-cors"), true)]
     #[case::no_script(None, None, true)]
     fn a_value_a_script_copied_is_not_the_other_domains_cookie(

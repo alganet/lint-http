@@ -23,8 +23,9 @@
 
 /// The destination `Sec-Fetch-Dest` names, as written, when it is one of the
 /// subresource destinations Fetch lists; `None` when the field is absent or
-/// names anything else. The token is compared as written, since a Structured
-/// Field token keeps its case.
+/// names anything else. The token is the Item's bare item, its parameters set
+/// aside, and is compared as written, since a Structured Field token keeps its
+/// case.
 pub fn subresource(request: &hyper::HeaderMap) -> Option<String> {
     const SUBRESOURCE: [&str; 14] = [
         "audio",
@@ -43,7 +44,7 @@ pub fn subresource(request: &hyper::HeaderMap) -> Option<String> {
         "empty",
     ];
     let line = super::headers::first_field_line_as_written(request, "sec-fetch-dest")?;
-    let dest = super::headers::trim_ows(&line);
+    let dest = super::structured_fields::item_bare(&line)?;
     SUBRESOURCE.contains(&dest).then(|| dest.to_string())
 }
 
@@ -64,6 +65,11 @@ mod tests {
     #[case(Some("object"), None)]
     #[case(Some("worker"), None)]
     #[case(Some("serviceworker"), None)]
+    // The destination is the Item's bare item, and a parameter after it is
+    // the Item's; one that does not parse fails the field.
+    #[case(Some("image;x=1"), Some("image"))]
+    #[case(Some("script;x=\"a, b;c\""), Some("script"))]
+    #[case(Some("image;X=1"), None)]
     // A token Fetch does not list, and one in another case, say nothing.
     #[case(Some("Image"), None)]
     #[case(Some("speculation"), None)]

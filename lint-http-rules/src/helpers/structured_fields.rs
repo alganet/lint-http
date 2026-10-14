@@ -767,6 +767,29 @@ pub(crate) fn split_item(s: &str) -> (&str, Option<SfDefect>) {
     }
 }
 
+/// The bare item an Item field line states, for a rule that consumes the
+/// field rather than judging it; `None` when its parameters do not parse.
+///
+/// **A rule reading which token a field names, to decide something else,
+/// reads the same bare item the field's value rule does.** `Sec-Fetch-Mode:
+/// navigate;x=1` is the mode `navigate` to the rule that judges the field, and
+/// a rule comparing the whole line against `"navigate"` read it as no mode at
+/// all, so the two disagreed about one value: the CORS check was said to read
+/// a navigation's response, and a Lax cookie on a cross-site navigation was
+/// said to be sent where it may not go.
+///
+/// Parameters that do not parse fail the field (RFC 9651 § 4.2), and a field
+/// that failed is ignored, so it states no bare item at all. The value is
+/// trimmed of `OWS` first, as a field line's own reader would.
+// cite(RFC 9651 § 2.3): "Fields that erroneously defined as another type (e.g., Integer) are assumed to be Items (i.e., they allow Parameters)."
+// cite(RFC 9651 § 4.2): "If parsing fails, either the entire field value MUST be ignored (i.e., treated as if the field were not present in the section), or alternatively the complete HTTP message MUST be treated as malformed."
+pub(crate) fn item_bare(line: &str) -> Option<&str> {
+    match split_item(trim_ows(line)) {
+        (bare, None) => Some(bare),
+        (_, Some(_)) => None,
+    }
+}
+
 /// § 4.2.3 -- a bare Item and its Parameters.
 pub(crate) fn parse_item(s: &str) -> Option<SfDefect> {
     let parts = split_semicolons_outside_quotes(s);
@@ -888,6 +911,20 @@ mod tests {
     ) {
         let (item, parameters) = split_item(input);
         assert_eq!((item, parameters.is_some()), (bare, defective), "{input:?}");
+    }
+
+    /// What a consumer of the field reads: the bare item, with `OWS` off the
+    /// line and the parameters set aside, and nothing where they fail.
+    #[rstest]
+    #[case("navigate", Some("navigate"))]
+    #[case(" navigate\t", Some("navigate"))]
+    #[case("navigate;x=1", Some("navigate"))]
+    #[case("navigate;x=\"a, b;c\"", Some("navigate"))]
+    #[case("navigate ;x=1", Some("navigate "))]
+    #[case("navigate;X=1", None)]
+    #[case("navigate\u{a0}", Some("navigate\u{a0}"))]
+    fn a_consumer_reads_the_bare_item(#[case] line: &str, #[case] bare: Option<&str>) {
+        assert_eq!(item_bare(line), bare, "{line:?}");
     }
 
     /// %xA0 and %x85 beside a delimiter are octets the sender wrote, and each
