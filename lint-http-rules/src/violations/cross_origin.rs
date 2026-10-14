@@ -210,6 +210,14 @@ defects! {
     /// the two: the same value costs the deployment either its telemetry or
     /// the whole header, and only the field it sits in says which.
     ///
+    /// **Where no browser reads the header, the value is still reported and
+    /// the cost is not claimed.** On a subresource's answer, which becomes no
+    /// Document, and over a target that is not potentially trustworthy, where
+    /// no policy is obtained, the sentence says so in place of the loss and
+    /// the repair, as [`CROSS_ORIGIN_OPENER_POLICY_INVALID`]'s does. The
+    /// deployments that write a Token here send the header on beacons and
+    /// scripts as well as on documents.
+    ///
     /// `_malformed`: the field's definition names the parameter's type, and a
     /// value of another type derives from another production, as
     /// [`priority_incremental_malformed`](crate::violations::priority) reads a

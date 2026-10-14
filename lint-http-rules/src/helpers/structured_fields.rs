@@ -810,6 +810,20 @@ pub(crate) fn item_parameter<'a>(item: &'a str, key: &str) -> Option<&'a str> {
         })
 }
 
+/// The repair for a parameter `key` a definition types as a String, written
+/// as the bare-item type `written` with the text `value`: the same text
+/// quoted, when it is a Token, since every character a Token holds is one a
+/// String holds unescaped; otherwise only the type to write, since the
+/// value's text is not the String meant.
+// cite(RFC 9651 § 3.3.3): "Strings are zero or more printable ASCII [RFC0020] characters (i.e., the range %x20 to %x7E)."
+pub(crate) fn string_repair(key: &str, written: &str, value: &str) -> String {
+    if written == "Token" {
+        format!("; write {key}=\"{value}\"")
+    } else {
+        format!("; write {key} as a String")
+    }
+}
+
 /// § 4.2.3 -- a bare Item and its Parameters.
 pub(crate) fn parse_item(s: &str) -> Option<SfDefect> {
     let parts = split_semicolons_outside_quotes(s);

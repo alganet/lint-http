@@ -53,7 +53,7 @@ impl RuleMeta for CrossOriginOpenerPolicyValid {
     }
 
     fn description(&self) -> &'static str {
-        "This rule checks the `Cross-Origin-Opener-Policy` response header value and ensures it is one of the allowed tokens: **`same-origin`**, **`same-origin-allow-popups`**, **`noopener-allow-popups`**, or **`unsafe-none`**. `Cross-Origin-Opener-Policy-Report-Only` is read the same way under the same entries, each finding naming its field; its branch of the processing model acts on `same-origin` and `same-origin-allow-popups` only, so `noopener-allow-popups` there watches for nothing. The value is a structured-field token, compared as written — a browser reading `Same-Origin` ignores the header — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. A browser takes that endpoint only from a String, so `report-to=coop` loses the reports: on the enforcing header the policy still holds and its violations go unreported, and on the report-only header, whose reports are all it does, the header does nothing at all. That is not asked over a plain `http` target on a host other than this machine, where no opener policy is obtained. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `same-origin-plus-COEP` is an opener policy value, but the HTML Standard states it cannot be set directly through this header — it results from combining `same-origin` with a compatible `Cross-Origin-Embedder-Policy` — so a response carrying it is flagged. This header is response-only; the rule applies to server responses. The policy is a Document's, so on a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a manifest or a `fetch()` call (`empty`) — no browser reads the header at all; a value it could not read is still reported there, and the message says the header has no reader instead of naming what the document gets."
+        "This rule checks the `Cross-Origin-Opener-Policy` response header value and ensures it is one of the allowed tokens: **`same-origin`**, **`same-origin-allow-popups`**, **`noopener-allow-popups`**, or **`unsafe-none`**. `Cross-Origin-Opener-Policy-Report-Only` is read the same way under the same entries, each finding naming its field; its branch of the processing model acts on `same-origin` and `same-origin-allow-popups` only, so `noopener-allow-popups` there watches for nothing. The value is a structured-field token, compared as written — a browser reading `Same-Origin` ignores the header — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. A browser takes that endpoint only from a String, so `report-to=coop` loses the reports: on the enforcing header the policy still holds and its violations go unreported, and on the report-only header, whose reports are all it does, the header does nothing at all. On a subresource's answer, and over a plain `http` target on a host other than this machine, where no opener policy is obtained, the endpoint costs nothing and the finding says no browser reads the header there. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `same-origin-plus-COEP` is an opener policy value, but the HTML Standard states it cannot be set directly through this header — it results from combining `same-origin` with a compatible `Cross-Origin-Embedder-Policy` — so a response carrying it is flagged. This header is response-only; the rule applies to server responses. The policy is a Document's, so on a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a manifest or a `fetch()` call (`empty`) — no browser reads the header at all; a value it could not read is still reported there, and the message says the header has no reader instead of naming what the document gets."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -306,29 +306,34 @@ impl Field {
             ));
         }
 
-        // The endpoint is read only from a String, on either field. Over a
-        // target that is not potentially trustworthy no policy is obtained
-        // at all, so quoting the name there changes nothing and is not asked.
+        // The endpoint is read only from a String, on either field. What
+        // that costs is said only of a response a browser obtains the policy
+        // from: on a subresource's answer, or over a target that is not
+        // potentially trustworthy, no browser reads the header at all, and the
+        // finding says that instead, as the value's other findings do.
         // cite(HTML § 7.1.3.1): "If parsedItem[1]["report-to"] exists and it is a string, then set policy's reporting endpoint to parsedItem[1]["report-to"]."
         // cite(HTML § 7.1.3.1): "If parsedItem[1]["report-to"] exists and it is a string, then set policy's report-only reporting endpoint to parsedItem[1]["report-to"]."
         // cite(HTML § 7.1.3.1): "If reservedEnvironment is a non-secure context, then return policy."
         let endpoint = crate::helpers::structured_fields::item_parameter(val, "report-to")?;
         let written = crate::helpers::structured_fields::bare_item_type(endpoint)?;
-        if written == "String" || insecure {
+        if written == "String" {
             return None;
         }
+        let cost = if insecure && subresource.is_none() {
+            "; the target is not potentially trustworthy, so no browser obtains the policy here at all"
+                .to_string()
+        } else {
+            consequence(&format!(
+                ", so {}{}",
+                self.unreported,
+                crate::helpers::structured_fields::string_repair("report-to", written, endpoint)
+            ))
+        };
         Some(ctx.report_with(
             &CROSS_ORIGIN_OPENER_POLICY_REPORT_TO_MALFORMED,
             format!(
-                "{shown}'s report-to is the {written} {}, and a browser takes the reporting endpoint only from a String, so {}{}{}",
+                "{shown}'s report-to is the {written} {}, and a browser takes the reporting endpoint only from a String{cost}",
                 crate::helpers::shown::shown_in_finding(endpoint),
-                self.unreported,
-                if written == "Token" {
-                    format!("; write report-to=\"{endpoint}\"")
-                } else {
-                    "; name the endpoint as a String".to_string()
-                },
-                consequence("")
             ),
         ))
     }
@@ -682,7 +687,7 @@ mod tests {
     #[case::integer_endpoint(
         "https://example.com/",
         &[("cross-origin-opener-policy", "same-origin; report-to=5")],
-        &[("cross_origin_opener_policy_report_to_malformed", "is the Integer 5, and a browser takes the reporting endpoint only from a String, so the policy is enforced and none of its violations is reported; name the endpoint as a String")]
+        &[("cross_origin_opener_policy_report_to_malformed", "is the Integer 5, and a browser takes the reporting endpoint only from a String, so the policy is enforced and none of its violations is reported; write report-to as a String")]
     )]
     #[case::last_endpoint_wins(
         "https://example.com/",
@@ -697,7 +702,7 @@ mod tests {
     #[case::non_secure_target(
         "http://example.com/",
         &[("cross-origin-opener-policy-report-only", "same-origin; report-to=coop")],
-        &[]
+        &[("cross_origin_opener_policy_report_to_malformed", "Cross-Origin-Opener-Policy-Report-Only's report-to is the Token coop, and a browser takes the reporting endpoint only from a String; the target is not potentially trustworthy, so no browser obtains the policy here at all")]
     )]
     #[case::report_only_noopener(
         "https://example.com/",
@@ -750,5 +755,39 @@ mod tests {
             assert_eq!(v.violation, *id, "{v:?}");
             assert!(v.message.contains(text), "{:?} lacks {text:?}", v.message);
         }
+    }
+
+    /// On a subresource's answer no browser reads the header, so the endpoint
+    /// it cannot read costs nothing there, and the finding says that instead of
+    /// what is lost or how to repair it.
+    #[test]
+    fn an_endpoint_on_a_subresource_names_no_loss() {
+        let rule = CrossOriginOpenerPolicyValid;
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[(
+                "cross-origin-opener-policy-report-only",
+                "same-origin; report-to=coop",
+            )],
+        );
+        tx.request.uri = "https://example.com/gtag.js".into();
+        tx.request
+            .headers
+            .insert("sec-fetch-dest", "script".parse().unwrap());
+        let v = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        )
+        .expect("a finding");
+        assert_eq!(
+            v.violation,
+            "cross_origin_opener_policy_report_to_malformed"
+        );
+        assert_eq!(
+            v.message,
+            "Cross-Origin-Opener-Policy-Report-Only's report-to is the Token coop, and a browser takes the reporting endpoint only from a String; it answers a subresource request (Sec-Fetch-Dest: script), which becomes no Document, so no browser reads the header here"
+        );
     }
 }

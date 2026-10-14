@@ -48,7 +48,7 @@ impl RuleMeta for CrossOriginEmbedderPolicyValid {
     }
 
     fn description(&self) -> &'static str {
-        "This rule checks the `Cross-Origin-Embedder-Policy` response header value and ensures it uses one of the secure tokens that enable cross-origin isolation: **`require-corp`** or **`credentialless`**. `Cross-Origin-Embedder-Policy-Report-Only` is read the same way under the same entries, each finding naming its field. The value is a structured-field token, compared as written — a browser reading `Require-Corp` isolates nothing — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. A browser takes that endpoint only from a String, so `report-to=coep` beside a value that isolates loses the reports: on the enforcing header the policy still holds and its violations go unreported, and on the report-only header, whose reports are all it does, the header does nothing at all. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `unsafe-none` is a valid COEP token per the specification, but it does not enable cross-origin isolation; this rule rejects it intentionally to encourage more secure configurations. That preference is not asked of a response to a plain `http` target on a host other than this machine: a user agent obtains no embedder policy for a non-secure context, so `require-corp` there isolates nothing either. Nor is it asked of a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a stylesheet or a `fetch()` call (`empty`) — which becomes no Document and no worker, so no browser reads the header on it; a value no browser could read is still reported there, and the message says the header has no reader instead of naming what the document gets. The rule applies to server responses."
+        "This rule checks the `Cross-Origin-Embedder-Policy` response header value and ensures it uses one of the secure tokens that enable cross-origin isolation: **`require-corp`** or **`credentialless`**. `Cross-Origin-Embedder-Policy-Report-Only` is read the same way under the same entries, each finding naming its field. The value is a structured-field token, compared as written — a browser reading `Require-Corp` isolates nothing — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. A browser takes that endpoint only from a String, so `report-to=coep` beside a value that isolates loses the reports: on the enforcing header the policy still holds and its violations go unreported, and on the report-only header, whose reports are all it does, the header does nothing at all. On a subresource's answer, and over a plain `http` target on a host other than this machine, the endpoint costs nothing and the finding says no browser reads the header there. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `unsafe-none` is a valid COEP token per the specification, but it does not enable cross-origin isolation; this rule rejects it intentionally to encourage more secure configurations. That preference is not asked of a response to a plain `http` target on a host other than this machine: a user agent obtains no embedder policy for a non-secure context, so `require-corp` there isolates nothing either. Nor is it asked of a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a stylesheet or a `fetch()` call (`empty`) — which becomes no Document and no worker, so no browser reads the header on it; a value no browser could read is still reported there, and the message says the header has no reader instead of naming what the document gets. The rule applies to server responses."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -287,28 +287,37 @@ impl Field {
         // cite(HTML § 7.1.4): "An embedder policy value is one of three strings that controls the fetching of cross-origin resources without explicit permission from resource owners."
         if matches!(token, "require-corp" | "credentialless") {
             // The endpoint is read only from a String, on either field, and
-            // only beside a value that isolates. Over a target that is not
-            // potentially trustworthy no policy is obtained at all, so quoting
-            // the name there changes nothing and is not asked.
+            // only beside a value that isolates. What that costs is said only
+            // of a response a browser obtains the policy from: on a
+            // subresource's answer, or over a target that is not potentially
+            // trustworthy, no browser reads the header at all, and the finding
+            // says that instead, as the value's other findings do.
             // cite(HTML § 7.1.4.1): "If parsedItem[1]["report-to"] exists and it is a string, then set policy's reporting endpoint to parsedItem[1]["report-to"]."
             // cite(HTML § 7.1.4.1): "If parsedItem[1]["report-to"] exists and it is a string, then set policy's report-only reporting endpoint to parsedItem[1]["report-to"]."
             let endpoint = crate::helpers::structured_fields::item_parameter(val, "report-to")?;
             let written = crate::helpers::structured_fields::bare_item_type(endpoint)?;
-            if written == "String" || insecure {
+            if written == "String" {
                 return None;
             }
+            let cost = if insecure && subresource.is_none() {
+                "; the target is not potentially trustworthy, so no browser obtains the policy here at all"
+                    .to_string()
+            } else {
+                consequence(&format!(
+                    ", so {}{}",
+                    self.unreported,
+                    crate::helpers::structured_fields::string_repair(
+                        "report-to",
+                        written,
+                        endpoint
+                    )
+                ))
+            };
             return Some(ctx.report_with(
                 &CROSS_ORIGIN_EMBEDDER_POLICY_REPORT_TO_MALFORMED,
                 format!(
-                    "{shown}'s report-to is the {written} {}, and a browser takes the reporting endpoint only from a String, so {}{}{}",
+                    "{shown}'s report-to is the {written} {}, and a browser takes the reporting endpoint only from a String{cost}",
                     crate::helpers::shown::shown_in_finding(endpoint),
-                    self.unreported,
-                    if written == "Token" {
-                        format!("; write report-to=\"{endpoint}\"")
-                    } else {
-                        "; name the endpoint as a String".to_string()
-                    },
-                    consequence("")
                 ),
             ));
         }
@@ -375,6 +384,11 @@ mod tests {
         Some("script"),
         "require-corp;",
         Some("(Sec-Fetch-Dest: script), which becomes no Document or worker")
+    )]
+    #[case::token_endpoint_on_an_image(
+        Some("image"),
+        "require-corp; report-to=coep",
+        Some("Cross-Origin-Embedder-Policy's report-to is the Token coep, and a browser takes the reporting endpoint only from a String; it answers a subresource request (Sec-Fetch-Dest: image), which becomes no Document or worker, so no browser reads the header here")
     )]
     #[case::unsafe_none_on_an_image(Some("image"), "unsafe-none", None)]
     #[case::unsafe_none_on_an_image_with_a_parameter(Some("image;x=1"), "unsafe-none", None)]
@@ -767,7 +781,7 @@ mod tests {
     #[case::enforced_boolean_endpoint(
         "https://example.com/",
         &[("cross-origin-embedder-policy", "credentialless; report-to")],
-        &[("cross_origin_embedder_policy_report_to_malformed", "is the Boolean ?1, and a browser takes the reporting endpoint only from a String, so the policy is enforced and none of its violations is reported; name the endpoint as a String")]
+        &[("cross_origin_embedder_policy_report_to_malformed", "is the Boolean ?1, and a browser takes the reporting endpoint only from a String, so the policy is enforced and none of its violations is reported; write report-to as a String")]
     )]
     #[case::string_endpoint(
         "https://example.com/",
@@ -777,7 +791,7 @@ mod tests {
     #[case::non_secure_target(
         "http://example.com/",
         &[("cross-origin-embedder-policy", "require-corp; report-to=coep")],
-        &[]
+        &[("cross_origin_embedder_policy_report_to_malformed", "Cross-Origin-Embedder-Policy's report-to is the Token coep, and a browser takes the reporting endpoint only from a String; the target is not potentially trustworthy, so no browser obtains the policy here at all")]
     )]
     #[case::report_only_unsafe_none(
         "https://example.com/",
