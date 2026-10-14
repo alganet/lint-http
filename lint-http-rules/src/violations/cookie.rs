@@ -982,16 +982,24 @@ defects! {
     }
 
     /// An `Expires` value no user agent reads: one that derives from no date
-    /// format, names a day that does not exist (`31-Feb`), or carries the leap
-    /// second `rfc1123-date` stops short of. § 5.1.1 fails to parse each, and
-    /// § 5.2.1 then ignores the attribute, so the cookie lasts for the session
-    /// where the server wrote a lifetime.
+    /// format, names a day that does not exist (`31-Feb`), carries the leap
+    /// second `rfc1123-date` stops short of, or names a year before 1601.
+    /// § 5.1.1 fails to parse each, and § 5.2.1 then ignores the attribute, so
+    /// the cookie lasts for the session where the server wrote a lifetime.
     ///
     /// **`_date_malformed`, beside a `_malformed` that names the other half.**
     /// [`COOKIE_EXPIRES_MALFORMED`] is a value outside `sane-cookie-date` that
-    /// § 5.1.1 still reads; this one is outside it and read by nothing. Both
-    /// derive from no `rfc1123-date`, which is what the ending says, and the
+    /// § 5.1.1 still reads; this one is read by nothing. Nearly all of it
+    /// derives from no `rfc1123-date`, which is what the ending says, and the
     /// part says which question failed here: whether the value is a date.
+    ///
+    /// **One value here is the form § 4.1.1 asked for.** `rfc1123-date` takes
+    /// any four-digit year — the floor at 1900 is RFC 5322's, which RFC 2616
+    /// does not import — so `Sat, 01 Jan 1600 00:00:00 GMT` departs from no
+    /// sentence a sender is held to, and § 5.1.1's floor at 1601 still refuses
+    /// it. It is reported here for what it loses, which is this entry's
+    /// subject, and its finding says the form is right and the year is what
+    /// the algorithm refuses.
     ///
     /// **`warn`, from § 4.1.1's SHOULD NOT, level with `cookie_max_age_malformed`.**
     /// `sane-cookie-date` is a production of the grammar that sentence weakens,

@@ -85,7 +85,7 @@ enum Weekday {
 /// [`HttpDateDefect::DayNameConflicting`] rather than a value naming nothing.
 fn read_layout(b: &[u8]) -> Option<(DateTime<Utc>, Production, Weekday)> {
     let tagged = |production| move |(at, weekday)| (at, production, weekday);
-    read_imf_fixdate(b)
+    read_imf_fixdate(b, Calendar::Rfc5322)
         .map(tagged(Production::ImfFixdate))
         .or_else(|| read_rfc850_date(b).map(tagged(Production::Rfc850)))
         .or_else(|| read_asctime_date(b).map(tagged(Production::Asctime)))
@@ -136,6 +136,25 @@ fn time_of_day(b: &[u8]) -> Option<(u32, u32, u32)> {
     }
 }
 
+/// Which document's meaning a date's parts are read under.
+///
+/// The layouts are shared and the bounds are not. RFC 9110 § 5.6.7 hands the
+/// meaning of `HTTP-date`'s parts to RFC 5322 § 3.3; RFC 6265 § 4.1.1 writes a
+/// cookie's date as RFC 2616's `rfc1123-date`, which takes the same layout and
+/// no part of RFC 5322, so it has neither the floor on the year nor the leap
+/// second.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Calendar {
+    /// The year from 1900, and a time of day up to the leap second.
+    Rfc5322,
+    /// Any four-digit year, and a time of day up to `23:59:59`.
+    ///
+    /// cite(RFC 6265 § 4.1.1): "sane-cookie-date  = <rfc1123-date, defined in [RFC2616], Section 3.3.1>"
+    /// cite(RFC 2616 § 3.3.1): "date1        = 2DIGIT SP month SP 4DIGIT"
+    /// cite(RFC 2616 § 3.3.1): "; 00:00:00 - 23:59:59"
+    Rfc2616,
+}
+
 /// The instant a date's parts name, if the calendar has it, and whether the
 /// weekday written beside them is the one the date implies.
 ///
@@ -145,21 +164,26 @@ fn time_of_day(b: &[u8]) -> Option<(u32, u32, u32)> {
 /// only sixtieth second there is is the last one of a day, which names the
 /// same instant as the midnight after it. The weekday is the one bound the
 /// instant does not depend on, so it is answered beside the instant rather
-/// than by refusing it — see [`read_layout`].
+/// than by refusing it — see [`read_layout`]. Under [`Calendar::Rfc2616`] the
+/// day within its month and the weekday are the proleptic Gregorian
+/// calendar's at any year, and no second is the sixtieth.
 ///
 /// cite(RFC 9110 § 5.6.7): "The semantics of day-name, day, month, year, and time-of-day are the same as those defined for the Internet Message Format constructs with the corresponding name ([RFC5322], Section 3.3)."
 /// cite(RFC 9110 § 5.6.7): "00:00:00 - 23:59:60 (leap second)"
 /// cite(RFC 5322 § 3.3): "The year is any numeric year 1900 or later."
 /// cite(RFC 5322 § 3.3): "the time-of-day MUST be in the range 00:00:00 through 23:59:60"
 fn instant(
+    calendar: Calendar,
     written: chrono::Weekday,
     year: u32,
     month: u32,
     day: u32,
     (hour, minute, second): (u32, u32, u32),
 ) -> Option<(DateTime<Utc>, Weekday)> {
-    if year < 1900 {
-        return None;
+    match calendar {
+        Calendar::Rfc5322 if year < 1900 => return None,
+        Calendar::Rfc2616 if second > 59 => return None,
+        _ => {}
     }
     let date = NaiveDate::from_ymd_opt(i32::try_from(year).ok()?, month, day)?;
     let weekday = match date.weekday() == written {
@@ -178,7 +202,7 @@ fn instant(
 /// `Sun, 06 Nov 1994 08:49:37 GMT`
 ///
 /// cite(RFC 9110 § 5.6.7): "IMF-fixdate  = day-name "," SP date1 SP time-of-day SP GMT"
-fn read_imf_fixdate(b: &[u8]) -> Option<(DateTime<Utc>, Weekday)> {
+fn read_imf_fixdate(b: &[u8], calendar: Calendar) -> Option<(DateTime<Utc>, Weekday)> {
     let [d1, d2, d3, b',', b' ', y1, y2, b' ', m1, m2, m3, b' ', rest @ ..] = b else {
         return None;
     };
@@ -186,6 +210,7 @@ fn read_imf_fixdate(b: &[u8]) -> Option<(DateTime<Utc>, Weekday)> {
         return None;
     };
     instant(
+        calendar,
         weekday(&DAY_NAMES, &[*d1, *d2, *d3])?,
         digits(&[*a, *b_, *c, *d])?,
         month(&[*m1, *m2, *m3])?,
@@ -211,6 +236,7 @@ fn read_rfc850_date(b: &[u8]) -> Option<(DateTime<Utc>, Weekday)> {
     };
     let yy = digits(&[*y1, *y2])?;
     instant(
+        Calendar::Rfc5322,
         weekday(&DAY_NAMES_LONG, name)?,
         if yy < 70 { 2000 + yy } else { 1900 + yy },
         month(&[*m1, *m2, *m3])?,
@@ -232,6 +258,7 @@ fn read_asctime_date(b: &[u8]) -> Option<(DateTime<Utc>, Weekday)> {
         _ => digits(&[*x1, *x2])?,
     };
     instant(
+        Calendar::Rfc5322,
         weekday(&DAY_NAMES, &[*d1, *d2, *d3])?,
         digits(&[*y1, *y2, *y3, *y4])?,
         month(&[*m1, *m2, *m3])?,
@@ -547,6 +574,33 @@ pub fn check_imf_fixdate(s: &str) -> Result<(), HttpDateDefect> {
         (Production::ImfFixdate, true) => Ok(()),
         (Production::ImfFixdate, false) => Err(HttpDateDefect::SurroundingWhitespace),
         (Production::Rfc850 | Production::Asctime, _) => Err(HttpDateDefect::ObsoleteFormat),
+    }
+}
+
+/// What a value [`check_imf_fixdate`] calls [`HttpDateDefect::Unparsable`]
+/// is when it is RFC 2616's `rfc1123-date`: `None` unless it is written in
+/// that layout with a year before 1900, and otherwise whether its `day-name`
+/// is the day its date falls on, in the proleptic Gregorian calendar.
+///
+/// **The one `rfc1123-date` that is not an `IMF-fixdate`.** The two share a
+/// layout, and the floor on the year is RFC 5322's, which § 5.6.7 imports and
+/// RFC 2616 does not, so `Mon, 01 Jan 0001 00:00:00 GMT` derives from the
+/// production RFC 6265 § 4.1.1 names for a cookie's date and from none of
+/// § 5.6.7's. The converse is the leap second, which `IMF-fixdate` admits and
+/// `rfc1123-date` does not; a caller holding a cookie's date asks both.
+///
+/// The value is measured as it was handed over, as [`check_imf_fixdate`]
+/// measures it.
+///
+/// cite(RFC 5322 § 3.3): "The year is any numeric year 1900 or later."
+pub fn check_rfc1123_date_before_1900(s: &str) -> Option<Result<(), HttpDateDefect>> {
+    if !s.is_ascii() {
+        return None;
+    }
+    match read_imf_fixdate(s.as_bytes(), Calendar::Rfc2616)? {
+        (at, _) if at.year() >= 1900 => None,
+        (_, Weekday::Agrees) => Some(Ok(())),
+        (_, Weekday::Conflicts) => Some(Err(HttpDateDefect::DayNameConflicting)),
     }
 }
 
@@ -876,6 +930,36 @@ mod tests {
             at.map(str::to_string),
             "{value}",
         );
+    }
+
+    /// RFC 2616's `rfc1123-date` where it is not an `IMF-fixdate`: a year
+    /// before 1900 is answered, and everything § 5.6.7's reader already reads,
+    /// or that `rfc1123-date` does not admit either, is not.
+    #[rstest::rstest]
+    #[case::year_1899("Sun, 31 Dec 1899 23:59:59 GMT", Some(Ok(())))]
+    #[case::year_0001("Mon, 01 Jan 0001 00:00:00 GMT", Some(Ok(())))]
+    #[case::year_0000("Sat, 01 Jan 0000 00:00:00 GMT", Some(Ok(())))]
+    #[case::year_0001_wrong_weekday(
+        "Sun, 01 Jan 0001 00:00:00 GMT",
+        Some(Err(HttpDateDefect::DayNameConflicting))
+    )]
+    #[case::year_1900("Mon, 01 Jan 1900 00:00:00 GMT", None)]
+    #[case::leap_second_before_1900("Sun, 31 Dec 1899 23:59:60 GMT", None)]
+    #[case::no_such_day_before_1900("Mon, 29 Feb 1899 00:00:00 GMT", None)]
+    #[case::rfc850_before_1900("Sunday, 31-Dec-99 23:59:59 GMT", None)]
+    #[case::padded_before_1900(" Sun, 31 Dec 1899 23:59:59 GMT", None)]
+    fn a_year_before_1900_is_an_rfc1123_date(
+        #[case] value: &str,
+        #[case] verdict: Option<Result<(), HttpDateDefect>>,
+    ) {
+        assert_eq!(check_rfc1123_date_before_1900(value), verdict, "{value}");
+        if verdict.is_some() {
+            assert_eq!(
+                check_imf_fixdate(value),
+                Err(HttpDateDefect::Unparsable),
+                "{value}"
+            );
+        }
     }
 
     /// The sender's verdict on the same edges. A leap second written as an

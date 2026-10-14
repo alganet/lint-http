@@ -525,6 +525,33 @@ impl CookieAttributeConsistent {
                     )),
                 ));
             };
+            // And one `rfc1123-date` is not an IMF-fixdate: a year before 1900.
+            // RFC 5322 § 3.3's floor is the meaning § 5.6.7 imports, and RFC
+            // 2616 imports none of it, so `Mon, 01 Jan 0001 00:00:00 GMT` —
+            // the deletion a platform's earliest date writes — is the form
+            // § 4.1.1 asked for. § 5.1.1 reads a year below 100 as one in
+            // 1970-2069 and refuses one below 1601, and only the second is
+            // the attribute lost.
+            //
+            // cite(RFC 6265 § 4.1.1): "To avoid compatibility issues, servers SHOULD use the rfc1123-date format, which requires a four-digit year."
+            // cite(RFC 6265 § 5.1.1): "the year-value is less than 1601,"
+            let defect = match crate::http_date::check_rfc1123_date_before_1900(value) {
+                None => defect,
+                Some(Err(weekday)) => weekday,
+                Some(Ok(())) if crate::helpers::cookie::cookie_date_is_readable(value) => {
+                    return None;
+                }
+                Some(Ok(())) => {
+                    return Some(ctx.report_with(
+                        &COOKIE_EXPIRES_DATE_MALFORMED,
+                        about(&format!(
+                            "Set-Cookie attribute 'Expires' is an rfc1123-date whose year is \
+                             before 1601, which § 5.1.1 refuses, so a user agent ignores the \
+                             attribute and keeps the cookie for the session: '{value}'"
+                        )),
+                    ));
+                }
+            };
             return Some(match defect {
                 // An `Expires=` with nothing after the `=`. The bare attribute
                 // is `cookie_expires_missing` two branches up — § 4.1.1 prints
@@ -1550,6 +1577,21 @@ mod tests {
     // the year floor there is 1601.
     #[case("SID=1; Expires=Wed, 31 Dec 1969 23:59:59 GMT", None)]
     #[case("SID=1; Expires=Mon, 01 Jan 1900 00:00:00 GMT", None)]
+    // And before 1900, which is RFC 5322's floor and not RFC 2616's: still an
+    // `rfc1123-date`. § 5.1.1 reads 1899 as itself and 0001 as 2001.
+    #[case("SID=1; Expires=Sun, 31 Dec 1899 23:59:59 GMT", None)]
+    #[case("SID=1; Expires=Mon, 01 Jan 0001 00:00:00 GMT", None)]
+    // The first of January 0001 was a Monday, so this one names a weekday its
+    // date does not fall on, as the 1994 row above does.
+    #[case(
+        "SID=1; Expires=Sun, 01 Jan 0001 00:00:00 GMT",
+        Some("http_date_day_name_conflicting")
+    )]
+    // § 5.1.1's own floor, under a form § 4.1.1 admits: the attribute is lost.
+    #[case(
+        "SID=1; Expires=Sat, 01 Jan 1600 00:00:00 GMT",
+        Some("cookie_expires_date_malformed")
+    )]
     // The leap second is an HTTP-date and not an `rfc1123-date`, and step 5
     // refuses it, so the cookie lasts for the session.
     #[case(
@@ -1572,6 +1614,16 @@ mod tests {
                 assert_eq!(found.violation, id, "wrong id for '{value}'");
             }
         }
+    }
+
+    /// A year § 5.1.1 refuses, in the form § 4.1.1 asked for: the finding says
+    /// which of the two refused it, and not that the value is no date.
+    #[test]
+    fn a_year_before_1601_names_the_algorithm_that_refuses_it() {
+        let found =
+            check_set_cookie("SID=1; Expires=Sat, 01 Jan 1600 00:00:00 GMT").expect("a finding");
+        assert!(found.message.contains("is an rfc1123-date"), "{found:?}");
+        assert!(found.message.contains("before 1601"), "{found:?}");
     }
 
     /// The three attributes this rule reads that take a value, each written as
