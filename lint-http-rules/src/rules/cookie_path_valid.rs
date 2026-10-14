@@ -544,6 +544,9 @@ mod tests {
         // for an encoding from either position.
         let v = judge(b"SID=1; Path=/a\xffb").expect("a finding");
         assert_eq!(v.violation, "cookie_path_non_ascii_character_forbidden");
+        // The octet by its value, and the path it stands in.
+        assert!(v.message.contains("holds 0xFF"), "{}", v.message);
+        assert!(v.message.contains("Path '/a"), "{}", v.message);
         assert!(judge(b"\xff").is_none());
         Ok(())
     }
@@ -607,6 +610,31 @@ mod tests {
     fn a_tab_is_read_where_it_stands(#[case] line: &str, #[case] expected: Option<&str>) {
         let found = check_set_cookie(line).map(|v| v.violation);
         assert_eq!(found.as_deref(), expected, "{line:?}");
+    }
+
+    /// A finding names the path and the octet, and no offset: an operator
+    /// searches the response for a value, and an offset into one it was not
+    /// shown finds nothing.
+    #[rstest::rstest]
+    #[case::tab("SID=1; Path=/my\tapp", &["'/my\\tapp'", "a tab (0x09)", "no request path-matches"])]
+    #[case::space("SID=1; Path=/has space", &["'/has space'", "unencoded space"])]
+    fn a_character_finding_names_the_path_and_the_octet(#[case] line: &str, #[case] says: &[&str]) {
+        let v = check_set_cookie(line).expect("a finding");
+        for part in says {
+            assert!(v.message.contains(part), "{part:?} not in {}", v.message);
+        }
+        assert!(!v.message.contains("byte"), "{}", v.message);
+    }
+
+    /// Every other control octet is refused before a rule sees the line, so
+    /// its sentence is asked of the reader's answer directly.
+    #[test]
+    fn a_control_octet_other_than_the_tab_is_named_by_its_value() {
+        let said =
+            crate::helpers::cookie::CookiePathDefect::ControlCharacter("/a\u{7f}b", '\u{7f}')
+                .message();
+        assert!(said.contains("holds 0x7F"), "{said}");
+        assert!(!said.contains("tab"), "{said}");
     }
 
     #[test]
