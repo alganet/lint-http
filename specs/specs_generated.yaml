@@ -690,7 +690,7 @@ sources:
     snippet: If an HTML document does not start with a BOM, and its encoding is not explicitly given by Content-Type metadata, and the document is not an iframe srcdoc document, then the encoding must be specified using a meta element with a charset attribute or a meta element with an http-equiv attribute in the Encoding declaration state.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 318
+      line: 298
   - label: link_header_valid
     section: § 4.2.4
     snippet: The as attribute specifies either a preload destination or a module preload destination for a preload request for the resource given by the href attribute. It is an enumerated attribute.
@@ -854,7 +854,7 @@ sources:
     snippet: Streams must be decoded using the UTF-8 decode algorithm.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 303
+      line: 283
   - label: etag_or_last_modified_present
     section: § 9.2.2
     snippet: Set request's cache mode to "no-store".
@@ -870,7 +870,7 @@ sources:
     snippet: The charset parameter may be provided. The parameter's value must be "utf-8". This parameter serves no purpose; it is only allowed for compatibility with legacy servers.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 302
+      line: 282
   - label: etag_or_last_modified_present
     section: § 17.7
     snippet: Finite resources are not expected to be labeled with this type.
@@ -894,7 +894,7 @@ sources:
     - file: lint-http-rules/src/registries/encoding_labels.rs
       line: 14
     - file: lint-http-rules/src/violations/charset.rs
-      line: 109
+      line: 121
   - label: lint-http-rules/src/registries/mod.rs
     section: § 4.2
     snippet: If label is an ASCII case-insensitive match for any of the labels listed in the table below, then return the corresponding encoding; otherwise return failure.
@@ -902,7 +902,7 @@ sources:
     - file: lint-http-rules/src/registries/mod.rs
       line: 88
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 322
+      line: 294
   - label: lint-http-rules/src/registries/mod.rs (2)
     section: § 4.2
     snippet: Remove any leading and trailing ASCII whitespace from label.
@@ -1382,7 +1382,7 @@ sources:
     snippet: A WebVTT parser, given an input byte stream, a text track list of cues output, and a collection of CSS style sheets stylesheets, must decode the byte stream using the UTF-8 decode algorithm, and then must parse the resulting string according to the WebVTT parser algorithm below.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 305
+      line: 285
 - label: Clear-Site-Data
   url: https://www.w3.org/TR/clear-site-data/
   type: text/html
@@ -2383,7 +2383,7 @@ sources:
     snippet: Indicates the character encoding standard used. The value is case insensitive but lowercase is preferred.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 239
+      line: 249
 - label: MDN Expect-CT
   url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Expect-CT
   fragments:
@@ -5315,7 +5315,7 @@ sources:
     snippet: The charset (see [RFC3536] for internationalization terminology) for vCard is UTF-8 as defined in [RFC3629]. There is no way to override this.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 304
+      line: 284
 - label: RFC 6454
   url: https://www.rfc-editor.org/rfc/rfc6454.html
   fragments:
@@ -8484,7 +8484,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 188
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 390
+      line: 373
   - label: accept_charset_valid (4)
     section: § 12.5.2
     snippet: Charset names are defined in Section 8.3.2.
@@ -8492,7 +8492,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 262
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 391
+      line: 374
   - label: accept_charset_valid (5)
     section: § 12.5.2
     snippet: The "Accept-Charset" header field can be sent by a user agent to indicate its preferences for charsets in textual response content.
@@ -8508,7 +8508,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 242
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 411
+      line: 394
   - label: accept_encoding_parameter_valid
     section: § 12.5.3
     snippet: 'Accept-Encoding  = #( codings [ weight ] ) codings          = content-coding / "identity" / "*"'
@@ -9108,7 +9108,7 @@ sources:
     snippet: In the fields defined by this document, charset names appear either in parameters (Content-Type), or, for Accept-Encoding, in the form of a plain token.
     cited_by:
     - file: lint-http-rules/src/violations/charset.rs
-      line: 58
+      line: 67
   - label: charset_present
     section: § 8.2
     snippet: In a response to a HEAD request, the representation header fields describe the representation data that would have been enclosed in the content if the same request had been a GET.
@@ -9120,7 +9120,7 @@ sources:
     snippet: HTTP uses "charset" names to indicate or negotiate the character encoding scheme
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 200
+      line: 210
     - file: lint-http-rules/src/violations/content_type.rs
       line: 88
   - label: charset_registered
@@ -9128,7 +9128,7 @@ sources:
     snippet: 'The "Content-Type" header field indicates the media type of the associated representation: either the representation enclosed in the message content or the selected representation, as determined by the message semantics.'
     cited_by:
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 122
+      line: 125
     - file: lint-http-rules/src/rules/content_type_valid.rs
       line: 119
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
@@ -11562,7 +11562,7 @@ sources:
     - file: lint-http-rules/src/helpers/shown.rs
       line: 43
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 367
+      line: 350
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 347
     - file: lint-http-rules/src/rules/content_type_valid.rs
@@ -11797,13 +11797,21 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
       line: 430
+    - file: lint-http-rules/src/helpers/media_type.rs
+      line: 514
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 312
-    - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 237
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
       line: 266
   - label: lint-http-rules/src/helpers/media_type.rs (4)
+    section: § 5.6.6
+    snippet: The quoted and unquoted values are equivalent.
+    cited_by:
+    - file: lint-http-rules/src/helpers/media_type.rs
+      line: 515
+    - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
+      line: 290
+  - label: lint-http-rules/src/helpers/media_type.rs (5)
     section: § 5.6.6
     snippet: parameter-name  = token
     cited_by:
@@ -11831,7 +11839,7 @@ sources:
       line: 101
     - file: lint-http-rules/src/violations/parameter.rs
       line: 100
-  - label: lint-http-rules/src/helpers/media_type.rs (5)
+  - label: lint-http-rules/src/helpers/media_type.rs (6)
     section: § 5.6.6
     snippet: parameters      = *( OWS ";" OWS [ parameter ] )
     cited_by:
@@ -11847,12 +11855,14 @@ sources:
       line: 609
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
       line: 256
-  - label: lint-http-rules/src/helpers/media_type.rs (6)
+  - label: lint-http-rules/src/helpers/media_type.rs (7)
     section: § 8.3.1
     snippet: The type and subtype tokens are case-insensitive.
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
       line: 310
+    - file: lint-http-rules/src/helpers/media_type.rs
+      line: 488
     - file: lint-http-rules/src/helpers/response_content.rs
       line: 91
     - file: lint-http-rules/src/registries/mod.rs
@@ -11879,7 +11889,7 @@ sources:
       line: 156
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 149
-  - label: lint-http-rules/src/helpers/media_type.rs (7)
+  - label: lint-http-rules/src/helpers/media_type.rs (8)
     section: § 8.3.1
     snippet: The type/subtype MAY be followed by semicolon-delimited parameters (Section 5.6.6) in the form of name/value pairs.
     cited_by:
@@ -11901,7 +11911,7 @@ sources:
       line: 74
     - file: lint-http-rules/src/violations/media_type.rs
       line: 95
-  - label: lint-http-rules/src/helpers/media_type.rs (8)
+  - label: lint-http-rules/src/helpers/media_type.rs (9)
     section: § 8.3.1
     snippet: type       = token subtype    = token
     cited_by:
@@ -12500,9 +12510,9 @@ sources:
     - file: lint-http-rules/src/registries/charsets.rs
       line: 14
     - file: lint-http-rules/src/violations/charset.rs
-      line: 84
+      line: 95
     - file: lint-http-rules/src/violations/charset.rs
-      line: 108
+      line: 120
   - label: lint-http-rules/src/registries/field_statuses.rs
     section: § 16.3.1
     snippet: 'Status: "permanent", "provisional", "deprecated", or "obsoleted".'
@@ -12556,11 +12566,11 @@ sources:
     - file: lint-http-rules/src/registries/mod.rs
       line: 53
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 78
+      line: 80
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 313
+      line: 283
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 420
+      line: 403
   - label: lint-http-rules/src/registries/status_phrases.rs
     section: § 16.2
     snippet: The "Hypertext Transfer Protocol (HTTP) Status Code Registry", maintained by IANA at <https://www.iana.org/assignments/http-status-codes>, registers status code numbers.
@@ -12782,12 +12792,6 @@ sources:
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
       line: 331
   - label: multipart_boundary_syntax (3)
-    section: § 5.6.6
-    snippet: The quoted and unquoted values are equivalent.
-    cited_by:
-    - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
-      line: 290
-  - label: multipart_boundary_syntax (4)
     section: § 8.3.3
     snippet: All multipart types share a common syntax, as defined in Section 5.1.1 of [RFC2046], and include a boundary parameter as part of the media type value.
     cited_by:
@@ -16950,25 +16954,39 @@ sources:
     snippet: In order to ensure interoperability and align with widespread implementation practices, the charset parameter is optional rather than required, despite the recommendation in BCP 13 [RFC6838] for text/* types.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 267
+      line: 198
   - label: charset_present (2)
     section: § 4.1
     snippet: The charset parameter is only used when processing a Script goal source; Module goal sources MUST always be processed as UTF-8.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 268
+      line: 199
   - label: charset_present (3)
     section: § 4.2
     snippet: Else, the character encoding scheme is assumed to be UTF-8.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 269
-  - label: charset_present (4)
-    section: § 6.1.1
-    snippet: 'Deprecated alias names for this type: application/javascript, application/x-javascript, text/javascript1.0'
+      line: 200
+  - label: charset_registered
+    section: § 4.1
+    snippet: If present, the value of the charset parameter MUST be a registered charset [CHARSETS] and is considered valid if it matches the mime-charset production defined in Section 2.3 of [RFC2978].
     cited_by:
-    - file: lint-http-rules/src/rules/charset_present.rs
-      line: 270
+    - file: lint-http-rules/src/rules/charset_registered.rs
+      line: 306
+    - file: lint-http-rules/src/violations/charset.rs
+      line: 147
+  - label: lint-http-rules/src/helpers/media_type.rs
+    section: § 6.1.1
+    snippet: 'Deprecated alias names for this type: application/javascript, application/x-javascript, text/javascript1.0, text/javascript1.1, text/javascript1.2, text/javascript1.3, text/javascript1.4, text/javascript1.5, text/jscript, text/livescript'
+    cited_by:
+    - file: lint-http-rules/src/helpers/media_type.rs
+      line: 465
+  - label: lint-http-rules/src/helpers/media_type.rs (2)
+    section: § 6.2.1
+    snippet: 'Deprecated alias names for this type: application/ecmascript, application/x-ecmascript, text/x-ecmascript'
+    cited_by:
+    - file: lint-http-rules/src/helpers/media_type.rs
+      line: 466
 - label: RFC 9421
   url: https://www.rfc-editor.org/rfc/rfc9421.html
   fragments:

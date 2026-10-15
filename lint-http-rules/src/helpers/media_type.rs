@@ -454,6 +454,84 @@ pub fn extract_multipart_boundary(val: &str) -> Option<String> {
     None
 }
 
+/// The names RFC 9239 registers for JavaScript, lowercase: `text/javascript`
+/// and the historic `text/ecmascript`, and every deprecated alias name each
+/// registration template lists under it.
+///
+/// **Bounded by the registrations rather than by what a browser runs**, because
+/// every caller rests on one of RFC 9239's sentences: `text/x-javascript` is a
+/// name MIME Sniffing counts as JavaScript and RFC 9239 does not list, so
+/// nothing that document says about the `charset` parameter is said of it.
+// cite(RFC 9239 § 6.1.1): "Deprecated alias names for this type: application/javascript, application/x-javascript, text/javascript1.0, text/javascript1.1, text/javascript1.2, text/javascript1.3, text/javascript1.4, text/javascript1.5, text/jscript, text/livescript"
+// cite(RFC 9239 § 6.2.1): "Deprecated alias names for this type: application/ecmascript, application/x-ecmascript, text/x-ecmascript"
+const JAVASCRIPT_ESSENCES: &[&str] = &[
+    "text/javascript",
+    "application/javascript",
+    "application/x-javascript",
+    "text/javascript1.0",
+    "text/javascript1.1",
+    "text/javascript1.2",
+    "text/javascript1.3",
+    "text/javascript1.4",
+    "text/javascript1.5",
+    "text/jscript",
+    "text/livescript",
+    "text/ecmascript",
+    "application/ecmascript",
+    "application/x-ecmascript",
+    "text/x-ecmascript",
+];
+
+/// Whether `type_/subtype` is one of the names RFC 9239 registers for
+/// JavaScript. Compared without regard to case, which is how the two tokens
+/// compare.
+// cite(RFC 9110 § 8.3.1): "The type and subtype tokens are case-insensitive."
+pub fn is_javascript(parsed: &ParsedMediaType<'_>) -> bool {
+    JAVASCRIPT_ESSENCES.iter().any(|essence| {
+        essence.split_once('/').is_some_and(|(t, s)| {
+            parsed.type_.eq_ignore_ascii_case(t) && parsed.subtype.eq_ignore_ascii_case(s)
+        })
+    })
+}
+
+/// Every `charset` parameter a `media-type`'s parameters carry, as the name it
+/// holds: a `quoted-string` unescaped, a `token` as written.
+///
+/// **A value that is no `parameter-value` names no charset**, and is passed
+/// over rather than reported: `charset=` with nothing after it, a
+/// `quoted-string` that never closes, an unquoted value holding an octet no
+/// `tchar` admits. Each is the media type reader's finding about the same
+/// line. A `quoted-string` holding nothing is kept, as the empty name it is.
+///
+/// `token` is not the charset production, and the two sets are
+/// *incomparable*: `mime-charset` (RFC 2978 § 2.3) admits `{` and `}`, which
+/// `token` does not, and `token` admits `*`, `.` and `|`, which `mime-charset`
+/// does not. So a name read here is one the `parameter` grammar lets through,
+/// and `charset=utf.8` reaches a caller instead of being called malformed.
+///
+/// Quote-aware, because a `;` inside a quoted parameter value does not separate
+/// parameters: `boundary="x; charset=bogus"` carries no charset parameter.
+// cite(RFC 9110 § 5.6.6): "Parameter names are case-insensitive."
+// cite(RFC 9110 § 5.6.6): "The quoted and unquoted values are equivalent."
+pub fn charset_names(params: &str) -> Vec<String> {
+    parameters(params)
+        .filter_map(Result::ok)
+        .filter(|parameter| parameter.name.eq_ignore_ascii_case("charset"))
+        .filter_map(|parameter| {
+            let value = parameter.value;
+            if value.is_empty() {
+                None
+            } else if value.starts_with('"') {
+                crate::helpers::quoted_string::unescape_quoted_string(value).ok()
+            } else {
+                crate::helpers::token::find_invalid_token_char(value)
+                    .is_none()
+                    .then(|| value.to_string())
+            }
+        })
+        .collect()
+}
+
 /// Return the structured-syntax suffix part of a subtype if present (the part after the last `+`).
 /// For example, `ld+json` -> `json`. This is a small helper for rules that need to inspect
 /// subtype suffixes. Returns `None` for subtypes with no `+`.

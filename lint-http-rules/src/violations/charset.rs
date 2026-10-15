@@ -27,7 +27,7 @@
 //! name, measured against the registry it names, as [`crate::registries`]
 //! carries it.
 
-use crate::lint::Severity;
+use crate::lint::{Severity, Strength};
 use crate::rules::SpecRef;
 use crate::violations::defects;
 
@@ -47,6 +47,15 @@ pub const ENCODING_4_2: SpecRef = SpecRef {
     section: Some("4.2"),
     url: "https://encoding.spec.whatwg.org/#names-and-labels",
     note: "Names and labels — the table of encodings and the labels user agents must support, and the algorithm that gets an encoding from a label",
+};
+
+/// The JavaScript types' own rule for the parameter: a registered name, and
+/// only a classic script reads it.
+pub const RFC_9239_4_1: SpecRef = SpecRef {
+    spec: "RFC 9239",
+    section: Some("4.1"),
+    url: "https://www.rfc-editor.org/rfc/rfc9239.html#section-4.1",
+    note: "Charset Parameter: on a JavaScript type the value MUST be a registered charset, and it is read only for a Script goal source, a Module goal source being UTF-8 whatever it says",
 };
 
 defects! {
@@ -79,7 +88,9 @@ defects! {
     /// the encoding, which is a decoding risk rather than a malformed message.
     /// That holds for a name no table a recipient decodes by knows, and for
     /// any name a server reads; a name the Encoding Standard labels, in a
-    /// response a user agent decodes, is [`CHARSET_LABEL_UNREGISTERED`].
+    /// response a user agent decodes, is [`CHARSET_LABEL_UNREGISTERED`]; and
+    /// a name on a JavaScript type, whose registration binds it harder, is
+    /// [`JAVASCRIPT_CHARSET_UNREGISTERED`].
     ///
     // cite(RFC 9110 § 8.3.2): "Charset names ought to be registered in the IANA "Character Sets" registry (<https://www.iana.org/assignments/character-sets>) according to the procedures defined in Section 2 of [RFC2978]."
     CHARSET_UNREGISTERED = {
@@ -103,7 +114,8 @@ defects! {
     /// Only a response: a request's `Content-Type` and an `Accept-Charset`
     /// are read by a server, which the table does not bind. A label that gets
     /// the replacement encoding is not here either, since a user agent
-    /// decodes none of the content behind it.
+    /// decodes none of the content behind it. Nor is a JavaScript type's,
+    /// which is [`JAVASCRIPT_CHARSET_UNREGISTERED`].
     ///
     // cite(RFC 9110 § 8.3.2): "Charset names ought to be registered in the IANA "Character Sets" registry (<https://www.iana.org/assignments/character-sets>) according to the procedures defined in Section 2 of [RFC2978]."
     // cite(Encoding § 4.2): "The table below lists all encodings and their labels user agents must support."
@@ -113,6 +125,33 @@ defects! {
         message: "",
         default_severity: Severity::Info,
         spec: &[RFC_9110_8_3_2, ENCODING_4_2],
+    }
+
+    /// A JavaScript response's charset name the IANA registry does not hold:
+    /// `text/javascript; charset=utf8`.
+    ///
+    /// **RFC 9239 says more than § 8.3.2 does**, and says it of exactly these
+    /// types: where HTTP has a name that *ought to* be registered, the
+    /// JavaScript registrations make a registered name the only one the
+    /// parameter may carry. So on these types this entry stands where
+    /// [`CHARSET_UNREGISTERED`] and [`CHARSET_LABEL_UNREGISTERED`] stand on
+    /// every other, in either direction, and the one name is reported once.
+    /// The registry is read as those two read it, aliases included and the
+    /// operator's `allowed` list added to it.
+    ///
+    /// `error`, off the keyword. A label the Encoding Standard reads is still
+    /// decoded without guessing — `utf8` as UTF-8 — and the sentence says so;
+    /// what it does not do is soften the MUST, which binds whoever labelled
+    /// the script and holds whether or not a browser copes.
+    ///
+    // cite(RFC 9239 § 4.1): "If present, the value of the charset parameter MUST be a registered charset [CHARSETS] and is considered valid if it matches the mime-charset production defined in Section 2.3 of [RFC2978]."
+    JAVASCRIPT_CHARSET_UNREGISTERED = {
+        id: "javascript_charset_unregistered",
+        title: "A JavaScript type's charset is not a registered charset",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9239_4_1],
+        strength: Strength::Must,
     }
 }
 
