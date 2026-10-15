@@ -398,7 +398,7 @@ impl Rule for ConditionalHeadersConsistent {
                 &line,
                 // An echo is of what reached the client: an answer to a
                 // request that left after this one handed it nothing.
-                &crate::helpers::validator::tags_handed(&history.departed_by(tx.departed())),
+                &crate::helpers::validator::tags_handed(&history.handed_to(tx)),
                 ctx,
             ));
         }

@@ -193,6 +193,34 @@ pub(super) async fn exchange(
     let inner = resp.into_body();
     let (resp_body, done_rx) = tee_body::tee(inner, prefix_cap);
 
+    let response = ResponseFacts {
+        status,
+        version: resp_ver,
+        headers: upstream_headers,
+        // Filled in from the tee once the body has finished streaming.
+        body_length: None,
+        body_interrupted: false,
+        trailers: None,
+    };
+    // The client reads this header section as it arrives, before the body
+    // this exchange's record waits for: it stores a `Set-Cookie` and keeps an
+    // `ETag` now, and may send them on a request that completes first. The
+    // exchange is held in flight under the id its record will carry, so a
+    // reading of what the client may have been handed sees it until then.
+    let in_flight = assemble_transaction(
+        &facts,
+        ResponseFacts {
+            status: response.status,
+            version: response.version.clone(),
+            headers: response.headers.clone(),
+            body_length: None,
+            body_interrupted: false,
+            trailers: None,
+        },
+        started.elapsed().as_millis() as u64,
+    );
+    shared.state.begin_in_flight(&in_flight);
+
     // Commit once both body halves have finished streaming — the request body
     // (already sent upstream) and the response body (just read by the client) —
     // so each `body_length` reflects the real total and each captured body is a
@@ -201,15 +229,8 @@ pub(super) async fn exchange(
         shared.clone(),
         facts,
         started,
-        ResponseFacts {
-            status,
-            version: resp_ver,
-            headers: upstream_headers,
-            // Filled in from the tee once the body has finished streaming.
-            body_length: None,
-            body_interrupted: false,
-            trailers: None,
-        },
+        in_flight.id,
+        response,
         body_done,
         done_rx,
     );
@@ -290,6 +311,7 @@ fn spawn_commit(
     shared: Arc<Shared>,
     facts: RequestFacts,
     started: Instant,
+    id: uuid::Uuid,
     response: ResponseFacts,
     body_done: oneshot::Receiver<CapturedBody>,
     done_rx: oneshot::Receiver<CapturedBody>,
@@ -307,6 +329,7 @@ fn spawn_commit(
                 sequence_number = facts.sequence_number,
                 "dropped transaction: body capture never resolved"
             );
+            shared.state.abandon_in_flight(id);
             return;
         };
         let mut tx = assemble_transaction(
@@ -319,6 +342,8 @@ fn spawn_commit(
             },
             started.elapsed().as_millis() as u64,
         );
+        // The record of the exchange held in flight since its header section.
+        tx.id = id;
         tx.request.body_length = Some(req_cap.total);
         tx.request.body_interrupted = !req_cap.complete;
         tx.request.trailers = req_cap.trailers;

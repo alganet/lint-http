@@ -172,7 +172,7 @@ impl Rule for RequestUriPercentEncodingValid {
             if crate::helpers::reference::handed_by_a_redirect(
                 &tx.request.uri,
                 &tx.request.headers,
-                tx.departed(),
+                tx,
                 history,
             ) {
                 return None;

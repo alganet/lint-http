@@ -179,7 +179,11 @@ impl Rule for DigestAuthNonceHandling {
     ) -> Vec<Violation> {
         // Every claim here is about the client, so it reads only what could
         // have reached the client: an answer to a request that left after this
-        // one is neither evidence nor a reason to lift it.
+        // one is neither evidence nor a reason to lift it. The challenge a
+        // credential answers is one that may have reached it, so a `401`
+        // still streaming its body when the request left is asked too; the
+        // counts it sent before are the requests it had made.
+        let handed = &history.handed_to(tx);
         let history = &history.departed_by(tx.departed());
         // One finding per credential line, never one per request. Each line
         // is joined to *its own* exchange's challenge: RFC 7616 § 3.8 puts the
@@ -199,7 +203,7 @@ impl Rule for DigestAuthNonceHandling {
                     .iter()
                     .map(move |hv| (e, hv))
             })
-            .filter_map(|(exchange, hv)| credential_finding(exchange, hv, history, ctx))
+            .filter_map(|(exchange, hv)| credential_finding(exchange, hv, handed, history, ctx))
             .collect()
     }
 }
@@ -210,6 +214,7 @@ impl Rule for DigestAuthNonceHandling {
 fn credential_finding(
     exchange: &crate::helpers::auth::AuthExchange,
     hv: &hyper::header::HeaderValue,
+    handed: &crate::transaction_history::TransactionHistory,
     history: &crate::transaction_history::TransactionHistory,
     ctx: &crate::rules::RuleContext<'_>,
 ) -> Option<Violation> {
@@ -237,7 +242,7 @@ fn credential_finding(
     let nc_str = params.get("nc").map(|v| v.as_str());
 
     let answered =
-        crate::helpers::answered_challenge::digest_challenge_answered(history, exchange, &params);
+        crate::helpers::answered_challenge::digest_challenge_answered(handed, exchange, &params);
     let last_challenge_nonce = answered.as_ref().map(|c| &c.nonce);
     let last_challenge_opaque = answered.as_ref().and_then(|c| c.opaque.as_ref());
     let last_challenge_stale = answered.as_ref().and_then(|c| c.stale.clone());

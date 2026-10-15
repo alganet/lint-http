@@ -18,13 +18,18 @@ use crate::state::{ClientIdentifier, StateStore};
 use crate::transaction_history::TransactionHistory;
 
 /// Return the bounded history for a specific `(client, resource)` pair,
-/// newest first.
+/// newest first, beside the exchanges for that pair still in flight.
 pub fn by_resource(
     state: &StateStore,
     client: &ClientIdentifier,
     resource: &str,
 ) -> TransactionHistory {
-    TransactionHistory::new(state.get_history(client, resource))
+    let in_flight = state
+        .in_flight()
+        .into_iter()
+        .filter(|tx| &tx.client == client && tx.request.uri == resource)
+        .collect();
+    TransactionHistory::new(state.get_history(client, resource)).with_in_flight(in_flight)
 }
 
 #[cfg(test)]

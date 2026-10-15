@@ -315,15 +315,16 @@ fn resolve_reference_transform(base_path_and_query: &str, reference: &str) -> Op
 /// **A 3xx whose body was still streaming when the request left may have
 /// handed it.** A user agent follows a `Location` when the header section
 /// arrives and does not wait for the body, and the record bounds that instant
-/// by the 3xx's departure and its stamp; cut at the answers complete by
-/// `left`, a target followed off a 3xx's header section was read as the
-/// client's own octets.
+/// by the 3xx's departure and its stamp; cut at the answers complete by the
+/// time `request` left, a target followed off a 3xx's header section was read
+/// as the client's own octets. A 3xx whose record is not written yet is asked
+/// too ([`TransactionHistory::handed_to`](crate::transaction_history::TransactionHistory::handed_to)).
 // cite(RFC 9110 § 15.4): "If a Location header field (Section 10.2.2) is provided, the user agent MAY automatically redirect its request to the URI referenced by the Location field value, even if the specific status code is not understood."
 // cite(RFC 9110 § 10.2.2): "When it has the form of a relative reference ([URI], Section 4.2), the final value is computed by resolving it against the target URI ([URI], Section 5)."
 pub fn handed_by_a_redirect(
     uri: &str,
     headers: &hyper::HeaderMap,
-    left: chrono::DateTime<chrono::Utc>,
+    request: &crate::http_transaction::HttpTransaction,
     history: &crate::transaction_history::TransactionHistory,
 ) -> bool {
     use crate::helpers::authority::normal_form;
@@ -338,7 +339,7 @@ pub fn handed_by_a_redirect(
     let target = normalize_path_and_query(&path_and_query);
     let scheme = scheme_prefix(uri);
     history
-        .departed_by(left)
+        .handed_to(request)
         .responses()
         .filter(|(_, resp)| (300..400).contains(&resp.status))
         .any(|(past, resp)| {

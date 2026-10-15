@@ -24,6 +24,10 @@ use std::sync::Arc;
 #[derive(Debug, Clone)]
 pub struct TransactionHistory {
     entries: Vec<Arc<HttpTransaction>>,
+    /// Exchanges whose answer's header section may have arrived and whose
+    /// record is not written yet, newest first. Read by [`Self::handed_to`]
+    /// alone: every other reading is of the recorded exchanges.
+    in_flight: Vec<Arc<HttpTransaction>>,
 }
 
 impl TransactionHistory {
@@ -31,6 +35,7 @@ impl TransactionHistory {
     pub fn empty() -> Self {
         Self {
             entries: Vec::new(),
+            in_flight: Vec::new(),
         }
     }
 
@@ -49,7 +54,19 @@ impl TransactionHistory {
                 }
             }
         }
-        Self { entries }
+        Self {
+            entries,
+            in_flight: Vec::new(),
+        }
+    }
+
+    /// This history, with `in_flight` as the exchanges whose record is not
+    /// written yet. Ordered here, newest stamp first and then by id, so a
+    /// report does not depend on the order a store handed them out in.
+    pub fn with_in_flight(mut self, mut in_flight: Vec<Arc<HttpTransaction>>) -> Self {
+        in_flight.sort_by_key(|tx| (std::cmp::Reverse(tx.timestamp), tx.id));
+        self.in_flight = in_flight;
+        self
     }
 
     /// Build a history from owned transactions (newest-first), wrapping each in
@@ -113,11 +130,14 @@ impl TransactionHistory {
                 .filter(|tx| tx.timestamp <= at)
                 .cloned()
                 .collect(),
+            in_flight: Vec::new(),
         }
     }
 
-    /// The entries whose request had left by `at`, newest first: every answer
-    /// whose header section may have reached the sender by then.
+    /// The entries whose request had left by `at`, newest first: every
+    /// recorded answer whose header section may have reached the sender by
+    /// then. [`Self::handed_to`] adds the answers whose record is not written
+    /// yet.
     ///
     /// A record bounds when its answer's header section arrived and does not
     /// state it: after its request [departed](HttpTransaction::departed), and
@@ -142,6 +162,45 @@ impl TransactionHistory {
                 .filter(|tx| tx.departed_earliest() < at)
                 .cloned()
                 .collect(),
+            in_flight: Vec::new(),
+        }
+    }
+
+    /// Every answer whose header section may have reached `request`'s sender
+    /// before it left: what [`Self::departed_by`] keeps at its departure, and
+    /// each exchange still [in flight](Self::with_in_flight) whose request had
+    /// left by then. Newest first; `request` itself is never among them.
+    ///
+    /// **A record is written when its body ends**, so an answer still
+    /// streaming when the judged request's record is written is in no
+    /// recorded history at all, and no bound on the recorded ones reaches it.
+    /// A document whose body is still arriving has already handed its
+    /// `Set-Cookie` and its `ETag` to the user agent, which sends them on the
+    /// subresource requests the document names; those complete first, and
+    /// read against the recorded answers alone, each value was one nobody had
+    /// handed the client.
+    ///
+    /// **For a reading that excuses a value, and for no other.** A client is
+    /// not answerable for a value an answer may have handed it, so an answer
+    /// that may not have arrived is still a reason not to report it. A claim
+    /// about what the client *had* -- a response it should have reused, or a
+    /// lifetime it ignored -- rests on an answer that had finished, and one
+    /// still streaming is no evidence for it.
+    pub fn handed_to(&self, request: &HttpTransaction) -> Self {
+        let at = request.departed();
+        let mut entries: Vec<_> = self
+            .entries
+            .iter()
+            .chain(&self.in_flight)
+            .filter(|tx| tx.id != request.id && tx.departed_earliest() < at)
+            .cloned()
+            .collect();
+        // Stable, so the recorded entries keep their order and an in-flight
+        // one stamped at the same instant follows them.
+        entries.sort_by_key(|tx| std::cmp::Reverse(tx.timestamp));
+        Self {
+            entries,
+            in_flight: Vec::new(),
         }
     }
 
@@ -247,5 +306,44 @@ mod tests {
             kept,
             vec![streaming.id, same_millisecond.id, exactly.id, earliest.id]
         );
+    }
+
+    /// An exchange whose record is not written yet is handed out by
+    /// `handed_to` beside the recorded ones, where its request left before the
+    /// asking one did, newest stamp first. One whose request left after is
+    /// not, the asking request is never among them though the live proxy
+    /// holds it in flight too, and no other reading sees one.
+    #[test]
+    fn handed_to_adds_what_is_still_in_flight() {
+        let at = chrono::Utc::now();
+        let left = |offset_ms: i64, duration_ms: u64| {
+            let mut tx = crate::test_helpers::make_test_transaction();
+            tx.timing.duration_ms = duration_ms;
+            tx.timestamp = at
+                + chrono::Duration::milliseconds(offset_ms)
+                + chrono::Duration::milliseconds(duration_ms as i64);
+            tx
+        };
+        let request = left(0, 5);
+        let (recorded, streaming, late) = (left(-2, 0), left(-1, 20), left(1, 20));
+        let h = TransactionHistory::from_transactions(vec![recorded.clone()]).with_in_flight(
+            [&late, &request, &streaming]
+                .into_iter()
+                .map(|tx| Arc::new(tx.clone()))
+                .collect(),
+        );
+        let handed: Vec<_> = h.handed_to(&request).iter().map(|tx| tx.id).collect();
+        assert_eq!(handed, vec![streaming.id, recorded.id]);
+        assert_eq!(h.len(), 1);
+        let departed: Vec<_> = h
+            .departed_by(request.departed())
+            .iter()
+            .map(|tx| tx.id)
+            .collect();
+        assert_eq!(departed, vec![recorded.id]);
+        assert!(h
+            .complete_by(at + chrono::Duration::seconds(1))
+            .iter()
+            .all(|tx| tx.id == recorded.id));
     }
 }

@@ -25,11 +25,17 @@
 use crate::state::{ClientIdentifier, StateStore};
 use crate::transaction_history::TransactionHistory;
 
-/// Return every transaction this client made, newest-first by timestamp.
+/// Return every transaction this client made, newest-first by timestamp,
+/// beside the ones still in flight.
 pub fn by_client(state: &StateStore, client: &ClientIdentifier) -> TransactionHistory {
     let mut txs = state.collect_for_client(client);
     txs.sort_by_key(|tx| std::cmp::Reverse(tx.timestamp));
-    TransactionHistory::new(txs)
+    let in_flight = state
+        .in_flight()
+        .into_iter()
+        .filter(|tx| &tx.client == client)
+        .collect();
+    TransactionHistory::new(txs).with_in_flight(in_flight)
 }
 
 #[cfg(test)]

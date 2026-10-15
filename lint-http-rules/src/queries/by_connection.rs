@@ -13,13 +13,19 @@ use crate::transaction_history::TransactionHistory;
 use uuid::Uuid;
 
 /// Return all transactions recorded on the connection identified by
-/// `connection_id`, ordered newest-first by timestamp.
+/// `connection_id`, ordered newest-first by timestamp, beside the ones on it
+/// still in flight.
 pub fn by_connection(state: &StateStore, connection_id: Uuid) -> TransactionHistory {
     let mut txs = state.get_history_for_connection(connection_id);
     // Sort newest-first by timestamp to satisfy TransactionHistory invariant.
     // Rules can use sequence_number for wire-order analysis.
     txs.sort_by_key(|tx| std::cmp::Reverse(tx.timestamp));
-    TransactionHistory::new(txs)
+    let in_flight = state
+        .in_flight()
+        .into_iter()
+        .filter(|tx| tx.connection_id == Some(connection_id))
+        .collect();
+    TransactionHistory::new(txs).with_in_flight(in_flight)
 }
 
 #[cfg(test)]

@@ -1062,10 +1062,38 @@ fn lint_records(
     let mut ws_count = 0usize;
     let mut pe_count = 0usize;
     let mut removed = Removed::default();
-    for record in records {
+    // **A record is written when its answer's body ends, and the file is in
+    // that order.** An answer whose request left before a later-written one's
+    // may have handed its header section to the user agent before that
+    // request left. The live proxy saw the header section arrive and held the
+    // answer in flight from then; a record states only that it arrived after
+    // its request left, so the store holds it in flight from the first record
+    // whose request left after its own, the earliest the live proxy could
+    // have, until its own record is reached. The departures are visited in
+    // order, each record once.
+    let mut records: Vec<Option<capture::CaptureRecord>> = records.into_iter().map(Some).collect();
+    let mut departures: Vec<(chrono::DateTime<chrono::Utc>, usize)> = records
+        .iter()
+        .enumerate()
+        .filter_map(|(i, r)| match r {
+            Some(capture::CaptureRecord::HttpTransaction(tx)) => Some((tx.departed_earliest(), i)),
+            _ => None,
+        })
+        .collect();
+    departures.sort();
+    let mut departures = departures.into_iter().peekable();
+    for i in 0..records.len() {
+        let Some(record) = records[i].take() else {
+            continue;
+        };
         match record {
             capture::CaptureRecord::HttpTransaction(tx) => {
                 tx_count += 1;
+                while let Some((_, j)) = departures.next_if(|(left, _)| *left < tx.departed()) {
+                    if let Some(capture::CaptureRecord::HttpTransaction(later)) = &records[j] {
+                        state.begin_in_flight(later);
+                    }
+                }
                 let mut violations = engine.lint_transaction(&tx, &state);
                 // Record *before* gating: stateful rules must see every
                 // transaction in the file regardless of what the report includes.
@@ -3885,6 +3913,60 @@ enabled = false
             1,
             "the body is in the file, so the replay must reach the rule that reads it"
         );
+        Ok(())
+    }
+
+    /// **An answer written after a request's record may have handed it the
+    /// value it sent.** A capture is in the order answers completed, so a
+    /// document still streaming when a subresource request completed is
+    /// written after it, though its `Set-Cookie` arrived before that request
+    /// left. Replayed, the later record is held in flight from the first
+    /// request that left after its own; its request leaves before the
+    /// subresource's in the first case and after it in the control.
+    #[rstest::rstest]
+    #[case::left_before_and_still_streaming(15, 0)]
+    #[case::left_after(5, 1)]
+    #[tokio::test]
+    async fn a_later_record_may_have_handed_what_an_earlier_one_sent(
+        #[case] duration_s: u64,
+        #[case] expected: usize,
+    ) -> anyhow::Result<()> {
+        use lint_http_core::test_helpers::make_test_transaction_with_response;
+
+        let mut temp = crate::temp_files::TempFiles::new();
+        let cfg = load_validated_config(
+            write_config_enabling("cookie_lifecycle", &mut temp)
+                .await?
+                .to_str(),
+        )
+        .await?;
+        let ts = chrono::Utc::now();
+        let record = |path: &str, set: &[(&str, &str)], sent: Option<&str>, at: i64, took: u64| {
+            let mut tx = make_test_transaction_with_response(200, set);
+            tx.request.uri = format!("https://example.com{path}");
+            if let Some(cookie) = sent {
+                tx.request.headers.insert(
+                    "cookie",
+                    hyper::header::HeaderValue::from_str(cookie).unwrap(),
+                );
+            }
+            tx.timestamp = ts + chrono::Duration::seconds(at);
+            tx.timing.duration_ms = took * 1000;
+            capture::CaptureRecord::HttpTransaction(Box::new(tx))
+        };
+        let records = vec![
+            record("/", &[("set-cookie", "a=1; Path=/")], None, 0, 0),
+            record("/style.css", &[], Some("a=2"), 10, 0),
+            record(
+                "/doc",
+                &[("set-cookie", "a=2; Path=/")],
+                None,
+                20,
+                duration_s,
+            ),
+        ];
+        let replayed = lint_records(&cfg, records, lint::Severity::Info, AboutScope::all())?;
+        assert_eq!(replayed.total(), expected);
         Ok(())
     }
 

@@ -194,7 +194,7 @@ impl Rule for DigestAuthValid {
                     // the client: a 401 to a request that left after this one
                     // supplied it nothing.
                     crate::helpers::answered_challenge::digest_challenge_answered(
-                        &history.departed_by(tx.departed()),
+                        &history.handed_to(tx),
                         exchange,
                         &params,
                     )

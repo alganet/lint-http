@@ -135,7 +135,7 @@ impl Rule for CookieDomainMatching {
             // removed, so only cookies the user agent could have sent are read.
             // Whether this host set the pair asks every answer whose request
             // had left: one still streaming its body may have handed it.
-            let handed = &history.departed_by(tx.departed());
+            let handed = &history.handed_to(tx);
             // **A value a script copied is not the cookie it was copied
             // from.** A user agent also stores cookies its scripts write, for
             // their own document's site, and no record shows those. An
