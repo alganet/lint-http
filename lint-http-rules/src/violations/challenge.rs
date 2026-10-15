@@ -194,7 +194,7 @@ pub fn challenge_defect(defect: AuthDefect<'_>) -> &'static ViolationDef {
         AuthDefect::SchemeMissing | AuthDefect::ParameterAfterSchemeAlone { .. } => {
             &CHALLENGE_SCHEME_MISSING
         }
-        AuthDefect::SchemeCharacter(_) => &AUTH_SCHEME_CHARACTER_FORBIDDEN,
+        AuthDefect::SchemeCharacter { .. } => &AUTH_SCHEME_CHARACTER_FORBIDDEN,
         AuthDefect::Token68ControlCharacter => &TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN,
         AuthDefect::Token68Character { character, .. } if is_ows_or_ctl(character) => {
             &TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN
@@ -274,7 +274,10 @@ mod tests {
                 "challenge_scheme_missing",
             ),
             (
-                AuthDefect::SchemeCharacter('@'),
+                AuthDefect::SchemeCharacter {
+                    scheme: "b@d",
+                    character: '@',
+                },
                 "auth_scheme_character_forbidden",
             ),
             (

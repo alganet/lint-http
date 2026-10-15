@@ -181,7 +181,10 @@ mod tests {
         assert!(std::ptr::eq(
             credentials_defect(AuthorizationDefect::SchemeCharacter('@')),
             crate::violations::challenge::challenge_defect(
-                crate::helpers::auth::AuthDefect::SchemeCharacter('@')
+                crate::helpers::auth::AuthDefect::SchemeCharacter {
+                    scheme: "b@d",
+                    character: '@',
+                }
             ),
         ));
     }

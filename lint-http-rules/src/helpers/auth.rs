@@ -401,8 +401,15 @@ pub enum AuthDefect<'a> {
         /// The first member after it, as written.
         parameter: &'a str,
     },
-    /// A non-`token` octet in the `auth-scheme`, carrying the character.
-    SchemeCharacter(char),
+    /// A non-`token` octet in the `auth-scheme`, carrying the scheme as
+    /// written and the character. The scheme is what tells a reader which
+    /// challenge of a list it is about.
+    SchemeCharacter {
+        /// The scheme, as the sender wrote it.
+        scheme: &'a str,
+        /// The first octet `token` does not admit.
+        character: char,
+    },
     /// A control octet where a `token68` was read. `token68`'s alphabet is
     /// ALPHA / DIGIT / "-" / "." / "_" / "~" / "+" / "/" and its padding, and a
     /// control octet is in none of it.
@@ -539,9 +546,10 @@ impl AuthDefect<'_> {
                 scheme = crate::helpers::shown::shown_in_finding(scheme),
                 parameter = crate::helpers::shown::shown_in_finding(parameter),
             ),
-            Self::SchemeCharacter(c) => {
-                format!("Invalid character '{c}' in {field} auth-scheme")
-            }
+            Self::SchemeCharacter { scheme, character } => format!(
+                "Invalid character '{character}' in {field} auth-scheme '{}'",
+                crate::helpers::shown::shown_in_finding(scheme)
+            ),
             Self::Token68ControlCharacter => {
                 format!("{field} token68 contains control characters")
             }
@@ -754,8 +762,8 @@ pub fn validate_scheme_tail(
     // way and each is its own repair.
     let (scheme, tail) = split_scheme_and_tail(value);
     let mut out = Vec::new();
-    if let Some(invalid) = crate::helpers::token::find_invalid_token_char(scheme) {
-        out.push(AuthDefect::SchemeCharacter(invalid));
+    if let Some(character) = crate::helpers::token::find_invalid_token_char(scheme) {
+        out.push(AuthDefect::SchemeCharacter { scheme, character });
     }
 
     if let Some(rest) = tail {
@@ -1308,7 +1316,7 @@ pub fn validate_authorization_syntax(value: &str) -> Vec<AuthorizationDefect<'_>
         out.extend(
             validate_scheme_tail(v, Side::Credentials, MemberEmptiness::ReadHere)
                 .into_iter()
-                .filter(|defect| !matches!(defect, AuthDefect::SchemeCharacter(_)))
+                .filter(|defect| !matches!(defect, AuthDefect::SchemeCharacter { .. }))
                 .map(AuthorizationDefect::Credentials),
         );
     } else if scheme_is_a_token {
@@ -2299,7 +2307,10 @@ mod tests {
     fn validate_missing_scheme_error() {
         assert_eq!(
             one(validate_challenge_syntax(" realm=\"x\"")),
-            Err(AuthDefect::SchemeCharacter('='))
+            Err(AuthDefect::SchemeCharacter {
+                scheme: "realm=\"x\"",
+                character: '='
+            })
         );
     }
 
@@ -2307,7 +2318,10 @@ mod tests {
     fn validate_invalid_scheme_char() {
         assert_eq!(
             one(validate_challenge_syntax("B@sic realm=\"x\"")),
-            Err(AuthDefect::SchemeCharacter('@'))
+            Err(AuthDefect::SchemeCharacter {
+                scheme: "B@sic",
+                character: '@'
+            })
         );
     }
 
