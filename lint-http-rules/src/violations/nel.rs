@@ -168,8 +168,9 @@ defects! {
     /// send reports to.
     ///
     /// **Conditional on `max_age`, and the condition is the whole entry.**
-    /// § 4.2 removes any cached policy for the origin when `max_age` is 0 and
-    /// skips every remaining step, so nothing asks for `report_to` there —
+    /// § 4.2 removes any cached policy for the origin when the value of
+    /// `max_age` is 0 -- `0.0` included, since a JSON number is read by its
+    /// value -- and skips every remaining step, so nothing asks for `report_to` there —
     /// § 4.1.1 says as much in its own sentence, REQUIRED to register and
     /// OPTIONAL to remove. Asking unconditionally would report the documented
     /// way to withdraw a policy.
@@ -208,7 +209,17 @@ defects! {
     /// aborts only where the value "is not a number", which `1.5` is; § 4.1.2
     /// binds the *sender* to a non-negative integer, and it is the sender this
     /// catalogue reports. A fraction of a second of policy lifetime is a value
-    /// no user agent was promised.
+    /// no user agent was promised. The message says what § 4.2 does with such
+    /// a value -- registers it, and a negative one already expired -- rather
+    /// than the discarded policy every other member costs.
+    ///
+    /// **And it is read by value.** A JSON number has one grammar, so
+    /// `6.048e5` and a twenty-digit integer are non-negative integers, and are
+    /// not reported.
+    ///
+    /// **Beside a `max_age` of 0 a wrong member costs nothing**, since the
+    /// withdrawal skips every step that reads it; the sender still wrote a
+    /// value its section refuses, and the message says it changes nothing.
     ///
     // cite(Network Error Logging § 4.1.2): "Its value MUST be an non-negative integer; any other type will result in a parse error."
     // cite(Network Error Logging § 4.1.1): "If present, its value MUST be a string; any other type will result in a parse error."

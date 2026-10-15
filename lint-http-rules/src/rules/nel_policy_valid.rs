@@ -54,6 +54,32 @@ struct MemberDefect {
     requires: &'static str,
 }
 
+/// What a wrong member costs, which is not always the policy. § 4.2 is a
+/// sequence of aborts, so this is the usual answer.
+const DISCARDED: &str =
+    "the policy is discarded and this origin registers no network error logging";
+
+/// A `max_age` below zero is still a number, and § 4.2 aborts only on one that
+/// is not: the policy is registered with a lifetime that ended before it began.
+/// § 5.1 never chooses an expired policy, and the registration replaces the
+/// origin's cached one, so the effect is a withdrawal nobody wrote as one.
+const REGISTERED_EXPIRED: &str =
+    "§ 4.2 aborts only on a value that is not a number, so the policy is \
+     registered already expired, replacing whatever policy this origin had";
+
+/// A `max_age` with a fraction is a number too, and § 4.2 registers it for
+/// exactly that many seconds.
+const REGISTERED_AS_WRITTEN: &str =
+    "§ 4.2 aborts only on a value that is not a number, so the policy is \
+     registered for a lifetime § 4.1.2 lets no sender state";
+
+/// Beside a `max_age` of 0, § 4.2 removes the origin's policy and skips the
+/// remaining steps, so no step reads the member and its value decides nothing.
+/// The sender still wrote what the member's section refuses.
+const WITHDRAWN_FIRST: &str =
+    "the max_age of 0 beside it withdraws this origin's policy before § 4.2 \
+     reads the member, so the value changes nothing a user agent does";
+
 impl RuleMeta for NelPolicyValid {
     fn id(&self) -> &'static str {
         "nel_policy_valid"
@@ -69,7 +95,7 @@ impl RuleMeta for NelPolicyValid {
     }
 
     fn description(&self) -> &'static str {
-        "This rule reads the `NEL` response header — the network error logging policy an origin registers for itself — and reports the ways Network Error Logging §4.2 throws the whole policy away.\n\n**Every finding here costs the entire policy.** §4.2 is a sequence of *abort these steps*: one member of the wrong type and the user agent registers nothing, so the origin's error reporting is silently off and no report ever says so. That is the same harm `structured_field_malformed` states for a Structured Field a parse refuses, and the commonest real defect is the same one — JSON writes a string with DQUOTE, so a policy written `{'report_to':'default'}` is refused entire.\n\n**The syntax is not NEL's own.** §4.2 hands parsing to Section 4 of HTTP-JFV, which combines the field lines, wraps them in `[` and `]` and runs a JSON parser: the value is a *list* of objects, and a bare object — which is what every origin sends — is that list with one element.\n\n**Which element the user agent reads is a question the document answers twice**, and a finding here has to be true under both. §4.2's fourth step is \"let item be the first element of list\"; §4.1 says the user agent \"MUST process the first *valid* policy in the array and ignore any additional policies\". They disagree exactly where an early element is defective and a later one is not — §4.2 aborts, §4.1 registers the good one. So this rule is silent the moment any element reads clean, and reports the first element's defects otherwise. With the single element every real value carries, the two readings are the same reading.\n\n**`max_age: 0` is a withdrawal, not a defective policy.** §4.2 removes any cached policy for the origin at that point and skips every remaining step, so `report_to` — REQUIRED to register — is expressly optional beside it, as §4.1.1 says in its own words. A rule asking for it unconditionally would report the documented way to withdraw a policy.\n\n**`max_age` is read more strictly than a recipient reads it, on purpose.** §4.2 aborts only where the value \"is not a number\", which `1.5` is; §4.1.2 binds the *sender* to a non-negative integer, and the sender is who this catalogue reports.\n\n**Not reported:** `include_subdomains` with a value that is not a boolean. §4.1.3 says such a value simply does not enable the policy for subdomains — no step aborts and nothing is discarded, so it is not a finding however wrong it looks beside the others. Nor is a well-formed list of two policy objects, for the reason above."
+        "This rule reads the `NEL` response header — the network error logging policy an origin registers for itself — and reports the ways Network Error Logging §4.2 throws the whole policy away.\n\n**A finding here usually costs the entire policy.** §4.2 is a sequence of *abort these steps*: one member of the wrong type and the user agent registers nothing, so the origin's error reporting is silently off and no report ever says so. Two findings cost something else, and say so: a `max_age` that is a number and not a non-negative integer is registered as written, since §4.2 aborts only on a value that is not a number, and a member written wrong beside a `max_age` of 0 changes nothing, since the withdrawal skips every step that would read it. That is the same harm `structured_field_malformed` states for a Structured Field a parse refuses, and the commonest real defect is the same one — JSON writes a string with DQUOTE, so a policy written `{'report_to':'default'}` is refused entire.\n\n**The syntax is not NEL's own.** §4.2 hands parsing to Section 4 of HTTP-JFV, which combines the field lines, wraps them in `[` and `]` and runs a JSON parser: the value is a *list* of objects, and a bare object — which is what every origin sends — is that list with one element.\n\n**Which element the user agent reads is a question the document answers twice**, and a finding here has to be true under both. §4.2's fourth step is \"let item be the first element of list\"; §4.1 says the user agent \"MUST process the first *valid* policy in the array and ignore any additional policies\". They disagree exactly where an early element is defective and a later one is not — §4.2 aborts, §4.1 registers the good one. So this rule is silent the moment any element reads clean, and reports the first element's defects otherwise. With the single element every real value carries, the two readings are the same reading.\n\n**`max_age: 0` is a withdrawal, not a defective policy.** §4.2 removes any cached policy for the origin at that point and skips every remaining step, so `report_to` — REQUIRED to register — is expressly optional beside it, as §4.1.1 says in its own words. A rule asking for it unconditionally would report the documented way to withdraw a policy. The sixth step reads the member's *value*, so `0.0` withdraws as `0` does.\n\n**`max_age` is read more strictly than a recipient reads it, on purpose.** §4.2 aborts only where the value \"is not a number\", which `1.5` is; §4.1.2 binds the *sender* to a non-negative integer, and the sender is who this catalogue reports. **It is read by value, not by spelling:** a JSON number has one grammar, so `6.048e5` and an integer wider than 64 bits are non-negative integers, the reading `problem_details_structure_valid` gives a `status` of `404.0`.\n\n**Not reported:** `include_subdomains` with a value that is not a boolean. §4.1.3 says such a value simply does not enable the policy for subdomains — no step aborts and nothing is discarded, so it is not a finding however wrong it looks beside the others. Nor is a well-formed list of two policy objects, for the reason above."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -268,25 +294,32 @@ impl NelPolicyValid {
         let mut out: Vec<Violation> = Vec::new();
         // Answers with the finding rather than pushing it, so the pushes stay
         // where the steps are and `out` is borrowed once.
-        let wrong = |d: MemberDefect, got: &serde_json::Value| {
+        let wrong = |d: MemberDefect, got: &serde_json::Value, costs: &str| {
             ctx.report_with(
                 &NEL_MEMBER_INVALID,
                 format!(
-                    "NEL member '{}' is {}, and {}; the policy is discarded and this origin \
-                     registers no network error logging",
+                    "NEL member '{}' is {}, and {}; {}",
                     d.member,
                     crate::helpers::shown::shown_in_finding(&got.to_string()),
-                    d.requires
+                    d.requires,
+                    costs
                 ),
             )
         };
 
         // § 4.1.2's MUST, which is stricter than § 4.2's abort: the algorithm
         // asks only whether the value is a number, and the sentence binding the
-        // sender asks for a non-negative integer. `serde_json`'s `as_u64`
-        // answers exactly that -- it refuses a sign and a fraction alike -- so
-        // the two ways to be a number and not a non-negative integer land here
-        // together.
+        // sender asks for a non-negative integer. The two ways to be a number
+        // and not one are the sign and the fraction, and each is reported with
+        // what § 4.2 does with it, which is to register it.
+        //
+        // Read by its value, as § 4.2's sixth step reads it and as
+        // `problem_details_structure_valid` reads a `status` of `404.0`: a JSON
+        // number has one grammar, so `6.048e5` is 604800 and `0.0` is 0.
+        // `serde_json`'s `as_u64` answered by the spelling instead -- it refused
+        // both, and an integer wider than 64 bits -- so a sender who withdrew a
+        // policy with `0.0` was also told to name the endpoint group a
+        // withdrawal needs none of.
         //
         // cite(Network Error Logging § 4.2): "If item has no member named max_age, or that member's value is not a number, abort these steps."
         let max_age = match item.get("max_age") {
@@ -300,15 +333,21 @@ impl NelPolicyValid {
                     ),
                 )]
             }
-            Some(v) => match v.as_u64() {
-                Some(n) => Some(n),
-                None => {
+            Some(v) => match v.as_f64() {
+                Some(n) if n >= 0.0 && n.fract() == 0.0 => Some(n),
+                number => {
+                    let costs = match number {
+                        None => DISCARDED,
+                        Some(n) if n < 0.0 => REGISTERED_EXPIRED,
+                        Some(_) => REGISTERED_AS_WRITTEN,
+                    };
                     out.push(wrong(
                         MemberDefect {
                             member: "max_age",
                             requires: "§ 4.1.2 requires a non-negative integer number of seconds",
                         },
                         v,
+                        costs,
                     ));
                     None
                 }
@@ -322,7 +361,10 @@ impl NelPolicyValid {
         //
         // cite(Network Error Logging § 4.2): "If the value of item's max_age member is 0, then remove any NEL policy from the policy cache whose origin is"
         // cite(Network Error Logging § 4.1.1): "and OPTIONAL if the intent is to remove a previous registration – see"
-        let removing = max_age == Some(0);
+        let removing = max_age == Some(0.0);
+        // What a wrong member below costs: the policy, unless the withdrawal
+        // above already skipped every step that reads it.
+        let costs = if removing { WITHDRAWN_FIRST } else { DISCARDED };
 
         match item.get("report_to") {
             None if !removing => out.push(ctx.report_with(
@@ -341,6 +383,7 @@ impl NelPolicyValid {
                     requires: "§ 4.1.1 requires a string naming an endpoint group",
                 },
                 v,
+                costs,
             )),
             Some(_) => {}
         }
@@ -361,7 +404,7 @@ impl NelPolicyValid {
                     }
                     _ => "§ 4.1.5 requires a number between 0.0 and 1.0, inclusive",
                 };
-                out.push(wrong(MemberDefect { member, requires }, v));
+                out.push(wrong(MemberDefect { member, requires }, v, costs));
             }
         }
 
@@ -384,7 +427,7 @@ impl NelPolicyValid {
                     }
                     _ => "§ 4.1.7 requires a list of strings naming response header fields",
                 };
-                out.push(wrong(MemberDefect { member, requires }, v));
+                out.push(wrong(MemberDefect { member, requires }, v, costs));
             }
         }
 
@@ -449,6 +492,12 @@ mod tests {
     #[case(r#"{"report_to":"a","max_age":3600}, {"report_to":"b","max_age":7200}"#)]
     #[case(r#"{"report_to":"d","max_age":3600,"include_subdomains":"yes"}"#)]
     #[case(r#"{"report_to":"heroku-nel","response_headers":["Via"],"max_age":3600}"#)]
+    // A JSON number is read by its value, so each of these is a non-negative
+    // integer, and the two zeros withdraw the policy as `0` does.
+    #[case::zero_with_a_fraction(r#"{"max_age":0.0}"#)]
+    #[case::negative_zero(r#"{"max_age":-0}"#)]
+    #[case::exponent(r#"{"report_to":"d","max_age":6.048e5}"#)]
+    #[case::wider_than_64_bits(r#"{"report_to":"d","max_age":18446744073709551616}"#)]
     fn a_conforming_policy_draws_nothing(#[case] value: &str) {
         assert!(
             ids(&[value]).is_empty(),
@@ -464,6 +513,10 @@ mod tests {
     #[test]
     fn a_withdrawal_needs_no_endpoint_group() {
         assert!(ids(&[r#"{"max_age":0}"#]).is_empty());
+        assert!(
+            ids(&[r#"{"max_age":0.0}"#]).is_empty(),
+            "§ 4.2 reads the value of max_age, and 0.0 is 0"
+        );
         assert_eq!(
             ids(&[r#"{"max_age":3600}"#]),
             vec!["nel_report_to_missing"],
@@ -597,6 +650,30 @@ mod tests {
             v[0].message
         );
         assert!(v[0].message.contains("0.0 and 1.0"), "{}", v[0].message);
+    }
+
+    /// What a wrong member costs is said per value, because it is not always
+    /// the policy. § 4.2 registers a `max_age` that is a number, and a negative
+    /// one already expired; beside a `max_age` of 0, the withdrawal skips every
+    /// step that would read the member. Each message used to say the policy was
+    /// discarded.
+    #[rstest]
+    #[case::not_a_number(r#"{"report_to":"d","max_age":"3600"}"#, "the policy is discarded")]
+    #[case::negative(r#"{"report_to":"d","max_age":-1}"#, "registered already expired")]
+    #[case::fraction(r#"{"report_to":"d","max_age":1.5}"#, "registered for a lifetime")]
+    #[case::report_to_a_number(r#"{"report_to":7,"max_age":3600}"#, "the policy is discarded")]
+    #[case::report_to_beside_a_withdrawal(r#"{"report_to":7,"max_age":0}"#, "changes nothing")]
+    #[case::fraction_beside_a_withdrawal(
+        r#"{"max_age":0,"success_fraction":2}"#,
+        "changes nothing"
+    )]
+    fn a_member_finding_states_what_the_value_costs(#[case] value: &str, #[case] costs: &str) {
+        let v = findings_for(&[value]);
+        assert_eq!(v.len(), 1, "{v:?}");
+        assert!(v[0].message.contains(costs), "{}", v[0].message);
+        if costs != "the policy is discarded" {
+            assert!(!v[0].message.contains("discarded"), "{}", v[0].message);
+        }
     }
 
     /// Two wrong members are two findings: they are two edits, and stopping at
