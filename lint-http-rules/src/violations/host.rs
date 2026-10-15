@@ -61,6 +61,13 @@ defects! {
     /// requirement asks — reporting it would measure every HTTP/2 and HTTP/3
     /// request against the half of the sentence that excludes it.
     ///
+    /// **And it stands aside where the version forbids the field.** RFC 9114
+    /// § 4.3.1 tells an HTTP/3 request for a scheme with no mandatory
+    /// authority, whose target provides none, to carry neither `:authority`
+    /// nor `Host` — `file:///etc/hosts` is such a target. § 7.2 is written for
+    /// every version and that sentence for one, so on HTTP/3 a scheme other
+    /// than the two § 4.3.1 names is not asked.
+    ///
     /// Separate from
     /// [`AUTHORITY_MISSING`](crate::violations::authority::AUTHORITY_MISSING),
     /// which is the same absence stated by RFC 9114 § 4.3.1 for the version

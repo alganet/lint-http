@@ -69,6 +69,32 @@ fn sends_authority_as_control_data(tx: &crate::http_transaction::HttpTransaction
     crate::helpers::request_target::extract_authority_from_request_target(&tx.request.uri).is_some()
 }
 
+/// Whether the request is one its own version may forbid a `Host` on: an HTTP/3
+/// request whose target names a scheme other than `http` and `https`.
+///
+/// § 7.2's MUST is written for every version, and RFC 9114 § 4.3.1 writes the
+/// other direction for one of them: a scheme with no mandatory authority, in a
+/// request whose target provides none, carries neither `:authority` nor
+/// `Host`. `file:///etc/hosts` is such a target, and a finding asking for the
+/// field there asks for what the version's own document forbids. The
+/// document for the version is the more specific of the two, so it governs.
+/// Which schemes make the authority mandatory is each scheme's own definition,
+/// and § 4.3.1 names only `http` and `https`, so every other scheme on the wire
+/// is declined rather than guessed at — a silence where the scheme does make it
+/// mandatory, which is the cheaper mistake.
+fn version_may_forbid_the_field(tx: &crate::http_transaction::HttpTransaction) -> bool {
+    // cite(RFC 9114 § 4.3.1): "If the scheme does not have a mandatory authority component and none is provided in the request target, the request MUST NOT contain the :authority pseudo-header or Host header fields."
+    if crate::http_version::major(tx.request.version.as_str()) != Some(3) {
+        return false;
+    }
+    let target = tx.request.uri.as_str();
+    crate::helpers::scheme::scheme_authority_marker(target)
+        .map(|marker| &target[..marker])
+        .is_some_and(|scheme| {
+            !scheme.eq_ignore_ascii_case("http") && !scheme.eq_ignore_ascii_case("https")
+        })
+}
+
 /// The specification references this rule declares, each named so a finding
 /// site can cite the one it enforces. `specifications()` below is built from
 /// exactly these, so the docs and the citations cannot name different text.
@@ -83,7 +109,7 @@ impl RuleMeta for HostHeader {
     }
 
     fn description(&self) -> &'static str {
-        "This rule reads the request's `Host` header field: whether it is there, whether it is there once, and whether its value is what `Host = uri-host [ \":\" port ]` generates.\n\n- A request that carries no `Host` field is reported **unless it is an HTTP/2 or HTTP/3 request that sent an `:authority` pseudo-header** — RFC 9110 §7.2's MUST is written with that exception, and RFC 9112 §3.2's is written for HTTP/1.1 messages. An HTTP/1.1 request in absolute-form is not exempt: RFC 9112 §3.2.2 requires the field there too.\n- `Host` is not a list field, so two field lines of it are not one value; RFC 9110 §5.3 forbids a sender from generating them and RFC 9112 §3.2 has the recipient answer 400.\n- The value must be a `uri-host` (RFC 3986 §3.2.2) and, if a port follows the colon, a port. An IPv6 address must be inside square brackets — that is the only thing distinguishing an IP literal from a registered name.\n- A userinfo subcomponent and its `@` are reported: RFC 9112 §3.2 requires the field value to be the authority component *excluding* them.\n\nThree things this rule deliberately does **not** report:\n\n- **An empty field value.** `reg-name` is `*( unreserved / pct-encoded / sub-delims )`, so a host of no characters is one, and RFC 9112 §3.2 *requires* an empty `Host` when the target URI's authority component is missing or undefined. A server facing one reconstructs an empty authority and may reject the request (RFC 9112 §3.3), but nothing makes the client's field a syntax error.\n- **A port outside the TCP range.** The production is `port = *DIGIT` (RFC 3986 §3.2.3) — no lower bound, no upper bound, and zero digits is a port, which is why `Host: example.com:0`, `Host: example.com:99999` and `Host: example.com:` are not findings here. `Host: example.com:abc` is, because it is not `*DIGIT`.\n- **Where the field sits in the header section.** RFC 9110 §7.2 says a user agent that sends `Host` SHOULD send it as the first field, and RFC 9110 §5.3 calls it good practice; the captured transaction holds its fields in a map whose iteration order is not the order they arrived in, so no check here can decide it."
+        "This rule reads the request's `Host` header field: whether it is there, whether it is there once, and whether its value is what `Host = uri-host [ \":\" port ]` generates.\n\n- A request that carries no `Host` field is reported **unless it is an HTTP/2 or HTTP/3 request that sent an `:authority` pseudo-header** — RFC 9110 §7.2's MUST is written with that exception, and RFC 9112 §3.2's is written for HTTP/1.1 messages. An HTTP/1.1 request in absolute-form is not exempt: RFC 9112 §3.2.2 requires the field there too. **Nor is an HTTP/3 request whose target names a scheme other than `http` or `https` reported**: RFC 9114 §4.3.1 forbids both fields for a scheme with no mandatory authority and a target that provides none — `file:///etc/hosts` is one — and the version's own document is the more specific of the two.\n- `Host` is not a list field, so two field lines of it are not one value; RFC 9110 §5.3 forbids a sender from generating them and RFC 9112 §3.2 has the recipient answer 400.\n- The value must be a `uri-host` (RFC 3986 §3.2.2) and, if a port follows the colon, a port. An IPv6 address must be inside square brackets — that is the only thing distinguishing an IP literal from a registered name.\n- A userinfo subcomponent and its `@` are reported: RFC 9112 §3.2 requires the field value to be the authority component *excluding* them.\n\nThree things this rule deliberately does **not** report:\n\n- **An empty field value.** `reg-name` is `*( unreserved / pct-encoded / sub-delims )`, so a host of no characters is one, and RFC 9112 §3.2 *requires* an empty `Host` when the target URI's authority component is missing or undefined. A server facing one reconstructs an empty authority and may reject the request (RFC 9112 §3.3), but nothing makes the client's field a syntax error.\n- **A port outside the TCP range.** The production is `port = *DIGIT` (RFC 3986 §3.2.3) — no lower bound, no upper bound, and zero digits is a port, which is why `Host: example.com:0`, `Host: example.com:99999` and `Host: example.com:` are not findings here. `Host: example.com:abc` is, because it is not `*DIGIT`.\n- **Where the field sits in the header section.** RFC 9110 §7.2 says a user agent that sends `Host` SHOULD send it as the first field, and RFC 9110 §5.3 calls it good practice; the captured transaction holds its fields in a map whose iteration order is not the order they arrived in, so no check here can decide it."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -181,7 +207,7 @@ impl Rule for HostHeader {
             // cite(RFC 9110 § 7.2): "A user agent MUST generate a Host header field in a request unless it sends that information as an ":authority" pseudo-header field."
             // cite(RFC 9112 § 3.2): "A client MUST send a Host header field (Section 7.2 of [HTTP]) in all HTTP/1.1 request messages."
             if host_count == 0 {
-                if sends_authority_as_control_data(tx) {
+                if sends_authority_as_control_data(tx) || version_may_forbid_the_field(tx) {
                     return None;
                 }
                 return Some(ctx.report_with(
@@ -520,6 +546,32 @@ mod tests {
     #[case(
         "HTTP/1.0",
         "/path",
+        Some("Request carries no Host header field and no :authority pseudo-header")
+    )]
+    // RFC 9114 § 4.3.1 forbids both fields for a scheme with no mandatory
+    // authority whose target provides none, so the HTTP/3 request for
+    // `file:///etc/hosts` that carries neither did what its version asks. The
+    // same target over HTTP/2 and HTTP/1.1 is under § 7.2 alone, and a
+    // scheme-less HTTP/3 target is the transport's `http` or `https`.
+    #[case("HTTP/3.0", "file:///etc/hosts", None)]
+    #[case(
+        "HTTP/3.0",
+        "https:///path",
+        Some("Request carries no Host header field and no :authority pseudo-header")
+    )]
+    #[case(
+        "HTTP/3.0",
+        "/path",
+        Some("Request carries no Host header field and no :authority pseudo-header")
+    )]
+    #[case(
+        "HTTP/2.0",
+        "file:///etc/hosts",
+        Some("Request carries no Host header field and no :authority pseudo-header")
+    )]
+    #[case(
+        "HTTP/1.1",
+        "file:///etc/hosts",
         Some("Request carries no Host header field and no :authority pseudo-header")
     )]
     fn the_authority_pseudo_header_excepts_the_must(

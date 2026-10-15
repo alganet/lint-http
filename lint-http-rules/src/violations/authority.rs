@@ -354,14 +354,18 @@ defects! {
     /// obliged to report the same set, and where they differ the difference is
     /// the documents'.**
     ///
-    /// **The scheme is the sentence's condition and is not in the capture.** The
-    /// clause gates on a scheme with a mandatory authority component, and a
-    /// capture of a request whose target is in origin form retains no scheme —
-    /// which is exactly the shape this defect arrives in. What stands in for it
-    /// is the transport: HTTP/3 runs over QUIC with TLS, so the request is
-    /// `http` or `https` and both are named in the clause. That reading is the
-    /// rule's, recorded in its `description()`, and it is why the id names no
-    /// scheme.
+    /// **The scheme is the sentence's condition and is usually not in the
+    /// capture.** The clause gates on a scheme with a mandatory authority
+    /// component, and a capture of a request whose target is in origin form
+    /// retains no scheme — which is the shape this defect usually arrives in.
+    /// What stands in for it is the transport: HTTP/3 runs over QUIC with TLS,
+    /// so the request is `http` or `https` and both are named in the clause.
+    /// That reading is the rule's, recorded in its `description()`, and it is
+    /// why the id names no scheme. **Where the target is in absolute form the
+    /// scheme is on the wire and is read instead**, and one other than those
+    /// two is not reported: `:scheme` is not restricted to them, and for a
+    /// scheme whose authority is optional — `file:///etc/hosts` — the same
+    /// section forbids both fields rather than requiring one.
     ///
     /// Separate from [`AUTHORITY_TUNNEL_MISSING`], which is the same absence on
     /// a CONNECT: there the field is the tunnel destination and both version
@@ -406,6 +410,12 @@ defects! {
     /// `host_and_authority_consistent`'s, and an empty `Host` beside a target
     /// that does name an authority is that rule's finding rather than this one.
     /// This entry is for the request that names an authority *nowhere*.
+    ///
+    /// **Under the scheme its sibling is read under.** "These fields" are the
+    /// pair the clause before it requires of a scheme with a mandatory
+    /// authority, so an empty `Host` beside a `file:///etc/hosts` target is not
+    /// this finding: for that scheme the section's fourth sentence forbids the
+    /// field outright, empty or not, and no entry here reads that sentence.
     ///
     /// `error`, with its sibling: the consequence is the recipient's either way,
     /// and it is that the request names no origin.
