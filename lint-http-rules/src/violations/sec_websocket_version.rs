@@ -31,15 +31,20 @@
 //! reply that would let a client retry — is written for a version the server
 //! *understood* and does not speak. Neither of these is that.
 //!
-//! **The response's list has two entries of its own**, and neither is the
-//! terminal's: a `1#version` advertising nothing at all, and an advertisement
-//! that names the very version the request asked for. The first is the 1997
-//! notation's floor — the same `#rule`
+//! **The response's list has one entry of its own**, and it is not the
+//! terminal's: a `1#version` advertising nothing at all, the 1997 notation's
+//! floor — the same `#rule`
 //! [`sec_websocket_extensions`](crate::violations::sec_websocket_extensions)
-//! reads, permitting null elements and requiring one that is not — and the
-//! second is what the field is *for*: § 11.3.5 has a server send it when the
-//! version it received is not one it understood, so a list holding that version
-//! says both things about one handshake.
+//! reads, permitting null elements and requiring one that is not.
+//!
+//! **An advertisement naming the version the request asked for is not one.**
+//! § 11.3.5 says when a server sends the field and forbids it nowhere else, and
+//! § 4.4 makes the list every version the server is willing to use. A list
+//! holding the requested version therefore says the handshake was refused for
+//! some other cause, which no field records: it is what a server sends when its
+//! error answer always carries the field, and a `101` echoing it says nothing
+//! at all. An entry claiming the field meant the version was refused fired on
+//! exactly those exchanges, and was retired.
 //!
 //! **The other two entries are the field's requirement rather than its grammar**,
 //! and they are one numbered item: § 4.1 item 9 asks a request for the field and
@@ -186,47 +191,18 @@ defects! {
         spec: &[RFC_2616_2_1],
         strength: Strength::Must,
     }
-
-    /// A response advertising a list that holds the version the request asked
-    /// for.
-    ///
-    /// **Two claims about one handshake, and they disagree**: § 11.3.5 has a
-    /// server send this field *when the version received from the client does
-    /// not match a version understood by the server*, and says the field holds
-    /// the versions the server supports. Listing the requested one therefore
-    /// says both that the server does not speak it and that it does — which is
-    /// `_conflicting`'s definition and not `_invalid`'s, since no value here is
-    /// measured against anything but the other message.
-    ///
-    /// The comparison is exact. Both sides derive from `version`, which is
-    /// DIGITs, so there is no case to fold and no leading zero to normalise —
-    /// the production admits none.
-    ///
-    /// `warn`, where the subject's other entries are `error`. Everything in the
-    /// exchange is readable and the client is left with a list it can choose
-    /// from; what it cannot do is trust the choice, since one of the two claims
-    /// is wrong and the message does not say which.
-    ///
-    // cite(RFC 6455 § 11.3.5): "The |Sec-WebSocket-Version| header field is also sent from the server to the client on WebSocket handshake error, when the version received from the client does not match a version understood by the server."
-    SEC_WEBSOCKET_VERSION_CONFLICTING = {
-        id: "sec_websocket_version_conflicting",
-        title: "Sec-WebSocket-Version advertises the version the request asked for",
-        message: "",
-        default_severity: Severity::Warn,
-        spec: &[RFC_6455_11_3_5],
-    }
 }
 
 /// The field's registration: when a server sends it, and that it holds the
-/// versions the server supports — which is what a list holding the requested one
-/// contradicts.
+/// versions the server supports — a description of the field, which forbids it
+/// nowhere else.
 pub const RFC_6455_11_3_5: SpecRef = SpecRef {
     spec: "RFC 6455",
     section: Some("11.3.5"),
     url: "https://www.rfc-editor.org/rfc/rfc6455.html#section-11.3.5",
     note: "The field's registration — when a server sends it, and that it holds the \
-           versions the server supports, which is what a list holding the requested \
-           one contradicts",
+           versions the server supports, a description that forbids the field nowhere \
+           else",
 };
 
 /// The entry a [`VersionDefect`] reports as.

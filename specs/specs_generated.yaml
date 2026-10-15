@@ -3203,11 +3203,11 @@ sources:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
       line: 246
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
-      line: 90
+      line: 88
     - file: lint-http-rules/src/violations/sec_websocket_extensions.rs
       line: 108
     - file: lint-http-rules/src/violations/sec_websocket_version.rs
-      line: 180
+      line: 185
   - label: accept_patch_header_valid (2)
     section: § 2.1
     snippet: Wherever this construct is used, null elements are allowed, but do not contribute to the count of elements present.
@@ -3219,7 +3219,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
       line: 259
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
-      line: 63
+      line: 61
   - label: expires_and_cache_control_consistent
     section: § 14.9.3
     snippet: Many HTTP/1.0 cache implementations will treat an Expires value that is less than or equal to the response Date value as being equivalent to the Cache-Control response directive "no-cache".
@@ -5601,9 +5601,9 @@ sources:
     - file: lint-http-rules/src/helpers/websocket.rs
       line: 47
     - file: lint-http-rules/src/violations/sec_websocket_version.rs
-      line: 79
+      line: 84
     - file: lint-http-rules/src/violations/sec_websocket_version.rs
-      line: 104
+      line: 109
   - label: lint-http/src/proxy/websocket/frame.rs
     section: § 5.3
     snippet: Octet i of the transformed data ("transformed-octet-i") is the XOR of octet i of the original data ("original-octet-i") with octet at index i modulo 4 of the masking key
@@ -5703,9 +5703,9 @@ sources:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
       line: 118
     - file: lint-http-rules/src/violations/sec_websocket_version.rs
-      line: 122
+      line: 127
     - file: lint-http-rules/src/violations/sec_websocket_version.rs
-      line: 156
+      line: 161
   - label: sec_websocket_headers_consistent (5)
     section: § 4.2.1
     snippet: An HTTP/1.1 or higher GET request
@@ -5735,7 +5735,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
       line: 127
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
-      line: 78
+      line: 76
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 77
   - label: sec_websocket_headers_consistent (7)
@@ -5745,7 +5745,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
       line: 236
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
-      line: 62
+      line: 60
   - label: sec_websocket_headers_consistent (8)
     section: § 4.4
     snippet: If the server doesn't support the requested version, it MUST respond with a |Sec-WebSocket-Version| header field (or multiple |Sec-WebSocket-Version| header fields) containing all versions it is willing to use.
@@ -5753,7 +5753,9 @@ sources:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
       line: 166
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
-      line: 79
+      line: 77
+    - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
+      line: 130
   - label: sec_websocket_headers_consistent (9)
     section: § 4.4
     snippet: a client can initially request the version of the WebSocket Protocol that it prefers (which doesn't necessarily have to be the latest supported by the client)
@@ -5780,24 +5782,16 @@ sources:
       line: 139
   - label: sec_websocket_version_advertised
     section: § 11.3.5
-    snippet: In such a case, the header field includes the protocol version(s) supported by the server.
-    cited_by:
-    - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
-      line: 133
-  - label: sec_websocket_version_advertised (2)
-    section: § 11.3.5
     snippet: The |Sec-WebSocket-Version| header field is also sent from the server to the client on WebSocket handshake error, when the version received from the client does not match a version understood by the server.
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
-      line: 132
-    - file: lint-http-rules/src/violations/sec_websocket_version.rs
-      line: 210
-  - label: sec_websocket_version_advertised (3)
+      line: 129
+  - label: sec_websocket_version_advertised (2)
     section: § 4.3
     snippet: ABNF rules with the "-Client" suffix in the name are only used in requests sent by the client to the server; ABNF rules with the "-Server" suffix in the name are only used in responses sent by the server to the client.
     cited_by:
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
-      line: 229
+      line: 206
   - label: singleton_fields_not_repeated
     section: § 11.3.1
     snippet: The |Sec-WebSocket-Key| header field MUST NOT appear more than once in an HTTP request.

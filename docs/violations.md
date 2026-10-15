@@ -491,7 +491,6 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [sec_websocket_protocol_duplicated](violations/sec_websocket_protocol_duplicated.md) — Sec-WebSocket-Protocol names one subprotocol twice
 - [sec_websocket_protocol_empty](violations/sec_websocket_protocol_empty.md) — Sec-WebSocket-Protocol is written with no subprotocol in it
 - [sec_websocket_protocol_unsolicited](violations/sec_websocket_protocol_unsolicited.md) — Sec-WebSocket-Protocol names a subprotocol the request did not offer
-- [sec_websocket_version_conflicting](violations/sec_websocket_version_conflicting.md) — Sec-WebSocket-Version advertises the version the request asked for
 - [sec_websocket_version_empty](violations/sec_websocket_version_empty.md) — Sec-WebSocket-Version is written with no value
 - [sec_websocket_version_invalid](violations/sec_websocket_version_invalid.md) — WebSocket handshake asks for a version other than 13
 - [sec_websocket_version_list_empty](violations/sec_websocket_version_list_empty.md) — Sec-WebSocket-Version advertises no version
