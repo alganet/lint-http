@@ -7,7 +7,7 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::cookie::DRAFT_IETF_HTTPBIS_RFC6265BIS;
 use crate::violations::cookie::{
-    COOKIE_ATTRIBUTE_DUPLICATED, COOKIE_ATTRIBUTE_OBSOLETE,
+    COOKIE_ATTRIBUTE_DUPLICATED, COOKIE_ATTRIBUTE_EMPTY, COOKIE_ATTRIBUTE_OBSOLETE,
     COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING, COOKIE_ATTRIBUTE_WHITESPACE_FORBIDDEN,
     COOKIE_DOMAIN_CONFLICTING, COOKIE_EXPIRES_DATE_MALFORMED, COOKIE_EXPIRES_EMPTY,
     COOKIE_EXPIRES_MALFORMED, COOKIE_EXPIRES_MISSING, COOKIE_FLAG_VALUE_FORBIDDEN,
@@ -69,6 +69,7 @@ static DECLARED: &[&ViolationDef] = &[
     &COOKIE_ATTRIBUTE_DUPLICATED,
     &COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING,
     &COOKIE_ATTRIBUTE_WHITESPACE_FORBIDDEN,
+    &COOKIE_ATTRIBUTE_EMPTY,
     &COOKIE_ATTRIBUTE_OBSOLETE,
     &COOKIE_NAME_DUPLICATED,
     &COOKIE_SECURE_MISSING,
@@ -203,6 +204,10 @@ impl CookieAttributeConsistent {
             Self::whitespace_beside_attributes(line)
                 .map(|m| ctx.report_with(&COOKIE_ATTRIBUTE_WHITESPACE_FORBIDDEN, about(&m))),
         );
+        out.extend(
+            Self::empty_attributes(line)
+                .map(|m| ctx.report_with(&COOKIE_ATTRIBUTE_EMPTY, about(&m))),
+        );
 
         // One finding per name written more than once, quoting each
         // occurrence: whether they agree is what the operator needs to know,
@@ -232,7 +237,8 @@ impl CookieAttributeConsistent {
     /// question here asks trims them the way § 5.2 has a user agent do, and
     /// the space is exactly what that trim removes. An empty segment is
     /// skipped: a `;` at the end of the line or before another `;` is an empty
-    /// `cookie-av`, which a space would not repair.
+    /// `cookie-av`, which a space would not repair, and
+    /// [`Self::empty_attributes`]'s.
     // cite(RFC 6265 § 4.1.1): "set-cookie-string = cookie-pair *( ";" SP cookie-av )"
     fn separator_space_missing(line: &str) -> Option<String> {
         let mut total = 0;
@@ -259,6 +265,48 @@ impl CookieAttributeConsistent {
                 unspaced.join(", ")
             )
         })
+    }
+
+    /// The sentence for a line with a `;` that no attribute follows, naming
+    /// each one, or `None`.
+    ///
+    /// Read off the parts as written, for the reason
+    /// [`Self::separator_space_missing`] is: the splitter every other question
+    /// asks drops what is empty. A part with nothing in it at all is the
+    /// empty `cookie-av`; one holding only whitespace derives as an
+    /// `extension-av`, and is not this. Each `;` is named by the part before
+    /// it, so `a=b;;` is one following `a=b` and one at the end of the line.
+    // cite(RFC 6265 § 4.1.1): "set-cookie-string = cookie-pair *( ";" SP cookie-av )"
+    fn empty_attributes(line: &str) -> Option<String> {
+        let parts: Vec<&str> = crate::helpers::cookie::set_cookie_parts_as_written(line).collect();
+        let last = parts.len() - 1;
+        let places: Vec<String> = (1..parts.len())
+            .filter(|&i| parts[i].is_empty())
+            .map(|i| {
+                if i == last {
+                    "at the end of the line".to_string()
+                } else {
+                    match crate::helpers::headers::trim_ows(parts[i - 1]) {
+                        "" => "following another ';'".to_string(),
+                        before => format!(
+                            "following '{}'",
+                            crate::helpers::shown::shown_in_finding(before)
+                        ),
+                    }
+                }
+            })
+            .collect();
+        match places.as_slice() {
+            [] => None,
+            [place] => Some(format!(
+                "Set-Cookie writes a ';' with no attribute after it, {place}; RFC 6265 § 4.1.1 follows every ';' with a cookie-av, and a user agent ignores one with nothing in it"
+            )),
+            _ => Some(format!(
+                "Set-Cookie writes {} ';' with no attribute after them: one {}; RFC 6265 § 4.1.1 follows every ';' with a cookie-av, and a user agent ignores one with nothing in it",
+                places.len(),
+                places.join(", one ")
+            )),
+        }
     }
 
     /// The sentence for a line carrying whitespace § 4.1.1's grammar does not
@@ -816,6 +864,13 @@ impl RuleMeta for CookieAttributeConsistent {
             },
             Example {
                 compliance: Compliance::NonCompliant,
+                label: Some(
+                    "— every user agent ignores the empty attribute, and § 4.1.1 writes one after every ';'",
+                ),
+                snippet: "Set-Cookie: SID=1; Path=/; Secure;",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
                 label: Some("— a line with nothing on it sets no cookie"),
                 snippet: "Set-Cookie:",
             },
@@ -1263,6 +1318,42 @@ mod tests {
         assert_eq!(found, Vec::from_iter(expected.map(str::to_string)));
     }
 
+    /// A `;` with no attribute after it, once per line and each `;` named by
+    /// what it follows. The first is a counted value's shape; a segment
+    /// holding only whitespace derives as an `extension-av`, and the line
+    /// that writes every `;` with an attribute after it draws nothing.
+    #[rstest]
+    #[case(
+        "a=b; Path=/; Secure;",
+        Some("Set-Cookie writes a ';' with no attribute after it, at the end of the line; RFC 6265 § 4.1.1 follows every ';' with a cookie-av, and a user agent ignores one with nothing in it (cookie 'a')")
+    )]
+    #[case(
+        "a=b;",
+        Some("Set-Cookie writes a ';' with no attribute after it, at the end of the line; RFC 6265 § 4.1.1 follows every ';' with a cookie-av, and a user agent ignores one with nothing in it (cookie 'a')")
+    )]
+    #[case(
+        "a=b;; Path=/",
+        Some("Set-Cookie writes a ';' with no attribute after it, following 'a=b'; RFC 6265 § 4.1.1 follows every ';' with a cookie-av, and a user agent ignores one with nothing in it (cookie 'a')")
+    )]
+    #[case(
+        "a=b; Path=/;;;",
+        Some("Set-Cookie writes 3 ';' with no attribute after them: one following 'Path=/', one following another ';', one at the end of the line; RFC 6265 § 4.1.1 follows every ';' with a cookie-av, and a user agent ignores one with nothing in it (cookie 'a')")
+    )]
+    #[case("a=b; ; Path=/", None)]
+    #[case("a=b; Path=/; Secure", None)]
+    #[case("a=b", None)]
+    fn every_semicolon_is_followed_by_an_attribute(
+        #[case] value: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let found: Vec<String> = all_set_cookie(value)
+            .into_iter()
+            .filter(|v| v.violation == "cookie_attribute_empty")
+            .map(|v| v.message)
+            .collect();
+        assert_eq!(found, Vec::from_iter(expected.map(str::to_string)));
+    }
+
     /// Whitespace the grammar does not print beside an attribute, read by
     /// the production the attribute is: none at the edges of the pair and of
     /// a fixed form, an `SP` admitted in a `Path` value and in an attribute
@@ -1568,16 +1659,17 @@ mod tests {
     /// **An empty line names no cookie.** It draws `set_cookie_empty` and
     /// nothing else, written as nothing or as whitespace; a line holding only
     /// a `;`, or attributes from the start, still describes a cookie with no
-    /// pair, which is `cookie_pair_missing`.
+    /// pair, which is `cookie_pair_missing`. The lone `;` is also one with no
+    /// attribute after it, and writing a pair in front would leave that.
     #[rstest]
-    #[case::nothing("", "set_cookie_empty")]
-    #[case::whitespace(" \t ", "set_cookie_empty")]
-    #[case::a_separator_alone(";", "cookie_pair_missing")]
-    #[case::attributes_from_the_start("; Path=/", "cookie_pair_missing")]
-    fn an_empty_line_names_no_cookie(#[case] line: &str, #[case] id: &str) {
+    #[case::nothing("", &["set_cookie_empty"])]
+    #[case::whitespace(" \t ", &["set_cookie_empty"])]
+    #[case::a_separator_alone(";", &["cookie_pair_missing", "cookie_attribute_empty"])]
+    #[case::attributes_from_the_start("; Path=/", &["cookie_pair_missing"])]
+    fn an_empty_line_names_no_cookie(#[case] line: &str, #[case] expected: &[&str]) {
         let found = all_set_cookie(line);
         let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
-        assert_eq!(ids, [id]);
+        assert_eq!(ids, expected);
     }
 
     /// The sixth row is the control. Without it, five green rows would be

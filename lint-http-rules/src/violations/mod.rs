@@ -2372,10 +2372,12 @@ mod tests {
     /// separator sibling's word for word: § 5.2 strips what the sender added.
     /// Seven with `permissions_policy_report_to_malformed`, the first a keyword
     /// in lower case brought into reach: § 5.2's must on a parameter whose only
-    /// cost is where the reports go, while the policy beside it holds.
+    /// cost is where the reports go, while the policy beside it holds. Eight
+    /// with `cookie_attribute_empty`, the third reading of § 4.1.1's `;` and
+    /// the same argument again: § 5.2 ignores the attribute the line left out.
     #[test]
     fn few_defects_depart_from_their_strength() {
-        const CEILING: usize = 7;
+        const CEILING: usize = 8;
         let departures: Vec<&str> = VIOLATIONS
             .iter()
             .filter(|d| d.departure.is_some())

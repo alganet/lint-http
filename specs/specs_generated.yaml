@@ -2226,43 +2226,49 @@ sources:
       line: 727
   - label: cookie
     section: § 4.1.1
+    snippet: extension-av      = 1*av-octet
+    cited_by:
+    - file: lint-http-rules/src/violations/cookie.rs
+      line: 997
+  - label: cookie (2)
+    section: § 4.1.1
     snippet: samesite-value = "Strict" / "Lax" / "None"
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
       line: 443
     - file: lint-http-rules/src/violations/cookie.rs
       line: 464
-  - label: cookie (2)
+  - label: cookie (3)
     section: § 4.1.2.3
     snippet: The user agent will reject cookies unless the Domain attribute specifies a scope for the cookie that would include the origin server.
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
       line: 862
-  - label: cookie (3)
+  - label: cookie (4)
     section: § 4.1.3
     snippet: To maximize compatibility with user agents servers SHOULD use prefixes as described below.
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
       line: 808
-  - label: cookie (4)
+  - label: cookie (5)
     section: § 4.1.3.1
     snippet: If a cookie's name begins with a case-sensitive match for the string __Secure-, then the cookie will have been set with a Secure attribute.
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
       line: 809
-  - label: cookie (5)
+  - label: cookie (6)
     section: § 4.1.3.2
     snippet: If a cookie's name begins with a case-sensitive match for the string __Host-, then the cookie will have been set with a Secure attribute, a Path attribute with a value of /, and no Domain attribute.
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
       line: 810
-  - label: cookie (6)
+  - label: cookie (7)
     section: § 5.1.3
     snippet: The string is a host name (i.e., not an IP address).
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
       line: 864
-  - label: cookie (7)
+  - label: cookie (8)
     section: § 5.6
     snippet: Horizontal tab (%x09) is excluded from the CTL characters that lead to set-cookie-string rejection, as it is considered whitespace, which is handled separately.
     cited_by:
@@ -2275,7 +2281,7 @@ sources:
     - file: lint-http-rules/src/rules/cookie_same_site_enforced.rs
       line: 216
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1212
+      line: 1255
   - label: cookie_same_site_enforced (2)
     section: § 4.1.2.7
     snippet: If the "SameSite" attribute's value is something other than these three known keywords, the attribute's value will be subject to a default enforcement mode that is equivalent to "Lax".
@@ -2365,7 +2371,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 667
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 190
+      line: 191
     - file: lint-http-rules/src/violations/cookie.rs
       line: 777
   - label: lint-http-rules/src/helpers/cookie.rs (13)
@@ -4725,6 +4731,8 @@ sources:
       line: 910
     - file: lint-http-rules/src/violations/cookie.rs
       line: 953
+    - file: lint-http-rules/src/violations/cookie.rs
+      line: 995
   - label: cookie (3)
     section: § 4.1.2.3
     snippet: Note that a leading %x2E ("."), if present, is ignored even though that character is not permitted
@@ -4736,7 +4744,7 @@ sources:
     snippet: The user agent MUST use an algorithm equivalent to
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1014
+      line: 1057
   - label: cookie (5)
     section: § 5.1.4
     snippet: The cookie-path and the request-path are identical.
@@ -4771,39 +4779,45 @@ sources:
       line: 606
   - label: cookie (10)
     section: § 5.2
+    snippet: Process the attribute-name and attribute-value according to the requirements in the following subsections.  (Notice that attributes with unrecognized attribute-names are ignored.)
+    cited_by:
+    - file: lint-http-rules/src/violations/cookie.rs
+      line: 998
+  - label: cookie (11)
+    section: § 5.2
     snippet: Remove any leading or trailing WSP characters from the attribute-name string and the attribute-value string.
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
       line: 914
     - file: lint-http-rules/src/violations/cookie.rs
       line: 956
-  - label: cookie (11)
+  - label: cookie (12)
     section: § 5.2
     snippet: The (possibly empty) name string consists of the characters up to, but not including, the first %x3D ("=") character
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
       line: 637
-  - label: cookie (12)
+  - label: cookie (13)
     section: § 5.2
     snippet: the (possibly empty) value string consists of the characters after the first %x3D ("=") character
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
       line: 670
-  - label: cookie (13)
+  - label: cookie (14)
     section: § 5.2.1
     snippet: If the attribute-value failed to parse as a cookie date, ignore the cookie-av.
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1062
+      line: 1105
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1084
-  - label: cookie (14)
+      line: 1127
+  - label: cookie (15)
     section: § 5.2.3
     snippet: If the attribute-value is empty, the behavior is undefined.
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
       line: 315
-  - label: cookie (15)
+  - label: cookie (16)
     section: § 5.2.3
     snippet: Let cookie-domain be the attribute-value without the leading %x2E (".") character.
     cited_by:
@@ -4811,18 +4825,18 @@ sources:
       line: 330
     - file: lint-http-rules/src/violations/cookie.rs
       line: 361
-  - label: cookie (16)
+  - label: cookie (17)
     section: § 5.4
     snippet: The request-uri's path path-matches the cookie's path.
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1153
+      line: 1196
   - label: cookie_attribute_consistent
     section: § 1
     snippet: Change the status of [RFC2109] to Historic (it has already been obsoleted by [RFC2965]).
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 730
+      line: 778
     - file: lint-http-rules/src/violations/cookie.rs
       line: 400
   - label: cookie_attribute_consistent (2)
@@ -4830,7 +4844,7 @@ sources:
     snippet: Servers SHOULD NOT include more than one Set-Cookie header field in the same response with the same cookie-name.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 348
+      line: 396
     - file: lint-http-rules/src/violations/cookie.rs
       line: 754
   - label: cookie_attribute_consistent (3)
@@ -4838,13 +4852,13 @@ sources:
     snippet: To avoid compatibility issues, servers SHOULD use the rfc1123-date format, which requires a four-digit year.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 625
+      line: 673
   - label: cookie_attribute_consistent (4)
     section: § 4.1.1
     snippet: To maximize compatibility with user agents, servers SHOULD NOT produce two attributes with the same name in the same set-cookie-string.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 210
+      line: 215
     - file: lint-http-rules/src/violations/cookie.rs
       line: 726
   - label: expires-av
@@ -4852,23 +4866,23 @@ sources:
     snippet: expires-av        = "Expires=" sane-cookie-date
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 593
+      line: 641
     - file: lint-http-rules/src/violations/cookie.rs
       line: 878
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1012
+      line: 1055
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1060
+      line: 1103
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1082
+      line: 1125
   - label: cookie_attribute_consistent (5)
     section: § 4.1.1
     snippet: extension-av      = <any CHAR except CTLs or ";">
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 276
+      line: 324
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 475
+      line: 523
     - file: lint-http-rules/src/violations/cookie.rs
       line: 955
   - label: cookie_attribute_consistent (6)
@@ -4876,13 +4890,13 @@ sources:
     snippet: httponly-av       = "HttpOnly"
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 486
+      line: 534
   - label: cookie_attribute_consistent (7)
     section: § 4.1.1
     snippet: path-value        = <any CHAR except CTLs or ";">
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 275
+      line: 323
     - file: lint-http-rules/src/violations/cookie.rs
       line: 299
   - label: cookie_attribute_consistent (8)
@@ -4890,25 +4904,25 @@ sources:
     snippet: secure-av         = "Secure"
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 485
+      line: 533
   - label: cookie_attribute_consistent (9)
     section: § 5.1.1
     snippet: the second-value is greater than 59.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 604
+      line: 652
   - label: cookie_attribute_consistent (10)
     section: § 5.1.1
     snippet: the year-value is less than 1601,
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 626
+      line: 674
   - label: cookie_attribute_consistent (11)
     section: § 5.2
     snippet: (Notice that attributes with unrecognized attribute-names are ignored.)
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 731
+      line: 779
     - file: lint-http-rules/src/violations/cookie.rs
       line: 401
   - label: cookie_domain_matching
@@ -4962,7 +4976,7 @@ sources:
     - file: lint-http-rules/src/rules/cookie_lifecycle.rs
       line: 449
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1152
+      line: 1195
   - label: cookie_lifecycle (4)
     section: § 5.4
     snippet: Cookies with longer paths are listed before cookies with shorter paths.
@@ -4982,7 +4996,7 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 152
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 603
+      line: 651
   - label: lint-http-rules/src/helpers/cookie.rs
     section: § 4.1.1
     snippet: 'Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:'
@@ -4990,7 +5004,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 161
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 594
+      line: 642
     - file: lint-http-rules/src/violations/cookie.rs
       line: 233
     - file: lint-http-rules/src/violations/cookie.rs
@@ -5024,11 +5038,13 @@ sources:
     - file: lint-http-rules/src/violations/cookie.rs
       line: 954
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1013
+      line: 996
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1061
+      line: 1056
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1083
+      line: 1104
+    - file: lint-http-rules/src/violations/cookie.rs
+      line: 1126
   - label: lint-http-rules/src/helpers/cookie.rs (2)
     section: § 4.1.1
     snippet: cookie-av         = expires-av / max-age-av / domain-av / path-av / secure-av / httponly-av / extension-av
@@ -5042,7 +5058,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 365
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 415
+      line: 463
     - file: lint-http-rules/src/rules/cookie_pair_valid.rs
       line: 184
     - file: lint-http-rules/src/violations/cookie.rs
@@ -5066,7 +5082,9 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 442
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 236
+      line: 242
+    - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
+      line: 279
   - label: no-such-date
     section: § 5.1.1
     snippet: If no such date exists, abort these steps and fail to parse the cookie-date.
@@ -5074,7 +5092,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 1438
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1015
+      line: 1058
   - label: lint-http-rules/src/helpers/cookie.rs (6)
     section: § 5.1.1
     snippet: If the year-value is greater than or equal to 70 and less than or
@@ -5202,7 +5220,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 412
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 456
+      line: 504
   - label: lint-http-rules/src/helpers/cookie.rs (24)
     section: § 5.2.1
     snippet: If the attribute-name case-insensitively matches the string "Expires", the user agent MUST process the cookie-av as follows.
@@ -5216,7 +5234,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 785
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 534
+      line: 582
   - label: lint-http-rules/src/helpers/cookie.rs (26)
     section: § 5.2.2
     snippet: If the remainder of attribute-value contains a non-DIGIT character, ignore the cookie-av.
@@ -5276,7 +5294,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 296
     - file: lint-http-rules/src/violations/cookie.rs
-      line: 1115
+      line: 1158
   - label: lint-http-rules/src/helpers/cookie.rs (31)
     section: § 5.4
     snippet: Output the cookie's name, the %x3D ("=") character, and the cookie's value.
