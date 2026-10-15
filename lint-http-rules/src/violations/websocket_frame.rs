@@ -306,10 +306,14 @@ defects! {
     ///
     /// **The permission is what makes this measurable.** A Close body is
     /// optional, so an empty payload says nothing; but a body that exists opens
-    /// with a two-byte status code, and one byte is too short to be one. The
-    /// bound holds under any extension, since the payload is Extension data
-    /// followed by Application data and a single byte leaves at most one for
-    /// either.
+    /// with a two-byte status code, and one byte is too short to be one.
+    ///
+    /// **Only where no extension was accepted.** The payload is Extension data
+    /// followed by Application data, and the body is the second: under an
+    /// accepted extension the one byte may be the extension's and the body
+    /// empty, which is the Close the permission allows. How much an extension
+    /// takes is that extension's document, so a session that accepted one is
+    /// not asked; one whose handshake is not recorded is, as it always was.
     ///
     // cite(RFC 6455 § 5.5.1): "If there is a body, the first two bytes of the body MUST be a 2-byte unsigned integer (in network byte order) representing a status code with value /code/ defined in Section 7.4."
     WEBSOCKET_FRAME_CLOSE_BODY_MALFORMED = {

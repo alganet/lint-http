@@ -197,10 +197,15 @@ impl WebsocketFrameOpcodeSequence {
     /// The Close body is the third question and the one where a *permission* is
     /// load-bearing. The body is optional, so a Close with no payload is not a
     /// finding; but a body that exists has a fixed first two bytes, and a
-    /// one-byte payload is too short to be either. The payload is "Extension
-    /// data" followed by "Application data", so a length of 1 leaves at most one
-    /// byte for the body under any extension — the finding does not depend on
-    /// there being none.
+    /// one-byte payload is too short to be either. **The payload is "Extension
+    /// data" followed by "Application data"**, and only the second is the body:
+    /// under an accepted extension the one byte may be the extension's, leaving
+    /// the body empty, which is the permitted Close with no body. How much an
+    /// extension takes is its own document's, so a session that accepted one
+    /// stands this down as it stands the reserved opcodes down; a capture that
+    /// does not record the handshake is measured as before, for the reason
+    /// [`Frame::an_extension_was_negotiated`] gives.
+    // cite(RFC 6455 § 5.2): "The "Payload data" is defined as "Extension data" concatenated with "Application data"."
     // cite(RFC 6455 § 5.5): "Control frames are identified by opcodes where the most significant bit of the opcode is 1."
     fn control_frame_defect(frame: &Frame) -> Option<(&'static ViolationDef, String)> {
         if frame.opcode < 8 {
@@ -233,7 +238,7 @@ impl WebsocketFrameOpcodeSequence {
         // because it is the rule's own reason for reading only a payload of 1.
         // cite(RFC 6455 § 5.5.1): "The Close frame contains an opcode of 0x8."
         // cite(RFC 6455 § 5.5.1): "The Close frame MAY contain a body (the "Application data" portion of the frame) that indicates a reason for closing"
-        if frame.opcode == 8 && frame.payload_length == 1 {
+        if frame.opcode == 8 && frame.payload_length == 1 && !frame.an_extension_was_negotiated() {
             return Some((
                 &WEBSOCKET_FRAME_CLOSE_BODY_MALFORMED,
                 "is a Close frame carrying a single payload byte, where a Close body that exists \
@@ -399,7 +404,7 @@ impl RuleMeta for WebsocketFrameOpcodeSequence {
     }
 
     fn description(&self) -> &'static str {
-        "Reads each WebSocket frame the relay observed and asks three groups of questions, in the order a receiving endpoint reaches them.\n\n**What the opcode is.** The opcode field is four bits, so a recorded value above 15 is one no frame header carried (RFC 6455 §11.8 gives the field its range).  Opcodes 3-7 are reserved for further non-control frames and 11-15 for further control frames; a frame carrying one denotes no frame type the document defines, and §5.2 has the receiving endpoint fail the connection on an unknown opcode.\n\n**What the frame's class requires of it.** §5.5 identifies a control frame by the high bit of its opcode and then states two things about it in one sentence: its payload is 125 bytes or less, and it is never fragmented — so a control frame with the FIN bit clear is reported alongside an oversized one.  A Close frame's body is optional, but a body that exists opens with a two-byte status code, so a Close carrying exactly one payload byte is too short to be either.\n\n**What the frames before it allow.** Once an endpoint has sent a Close, §5.5.1 ends what it may send; a data frame — continuation, Text or Binary — following that endpoint's own Close is reported, and the other direction is left alone, since it is still finishing the closing handshake.  §5.4's fragmentation rules supply the rest: a continuation frame with no fragmented message open in that direction has nothing to continue, and a Text or Binary frame arriving while one is still open interleaves two messages.  Control frames are stepped over when answering that question, because §5.4 permits them in the middle of a fragmented message.  The frames before this one are read from a history bounded per connection (`max_protocol_event_history`), and §5.4 puts no bound on what the other endpoint sends between two fragments: once that history has dropped events, a continuation with no data frame of its direction left in it is not reported, since the frame that opened its message may be among those dropped, and a Close that has aged out stops producing its finding.\n\n**The escape clause, and when it is in evidence.** §5.8 hands opcodes 3-7 and 11-15, and the reserved bits, to extensions negotiated in the opening handshake, and §5.4's interleaving rule has the same escape.  Each frame event now records what the `101` accepted in `Sec-WebSocket-Extensions`, so a session that accepted an extension stands those three findings down — the opcode may have been given a meaning this document does not define, and deciding which is that extension's document's business.  A capture that does not record the handshake — every one written before the field existed, and every one written by something other than this proxy — is measured exactly as before: reading its silence as *no extension* would invent evidence, and reading it as *some extension* would silence findings this rule has always made.  The reserved bits are `websocket_frame_rsv_bits`'s, on the same three-state reading.\n\n**Where these findings come from.** The relay forwards bytes and records each frame as the wire spelled it — reserved opcodes, control frames with FIN clear, and fragmentation included — so these findings arrive live off this proxy's own relay, and equally through `lint-captures` over any capture that recorded frames."
+        "Reads each WebSocket frame the relay observed and asks three groups of questions, in the order a receiving endpoint reaches them.\n\n**What the opcode is.** The opcode field is four bits, so a recorded value above 15 is one no frame header carried (RFC 6455 §11.8 gives the field its range).  Opcodes 3-7 are reserved for further non-control frames and 11-15 for further control frames; a frame carrying one denotes no frame type the document defines, and §5.2 has the receiving endpoint fail the connection on an unknown opcode.\n\n**What the frame's class requires of it.** §5.5 identifies a control frame by the high bit of its opcode and then states two things about it in one sentence: its payload is 125 bytes or less, and it is never fragmented — so a control frame with the FIN bit clear is reported alongside an oversized one.  A Close frame's body is optional, but a body that exists opens with a two-byte status code, so a Close carrying exactly one payload byte is too short to be either — unless an extension was negotiated, since §5.2 makes the payload the extension's data followed by the body, and one byte of the extension's leaves an empty body, which is allowed.\n\n**What the frames before it allow.** Once an endpoint has sent a Close, §5.5.1 ends what it may send; a data frame — continuation, Text or Binary — following that endpoint's own Close is reported, and the other direction is left alone, since it is still finishing the closing handshake.  §5.4's fragmentation rules supply the rest: a continuation frame with no fragmented message open in that direction has nothing to continue, and a Text or Binary frame arriving while one is still open interleaves two messages.  Control frames are stepped over when answering that question, because §5.4 permits them in the middle of a fragmented message.  The frames before this one are read from a history bounded per connection (`max_protocol_event_history`), and §5.4 puts no bound on what the other endpoint sends between two fragments: once that history has dropped events, a continuation with no data frame of its direction left in it is not reported, since the frame that opened its message may be among those dropped, and a Close that has aged out stops producing its finding.\n\n**The escape clause, and when it is in evidence.** §5.8 hands opcodes 3-7 and 11-15, and the reserved bits, to extensions negotiated in the opening handshake, and §5.4's interleaving rule has the same escape.  Each frame event now records what the `101` accepted in `Sec-WebSocket-Extensions`, so a session that accepted an extension stands those three findings down, and the one-byte Close with them — the opcode may have been given a meaning this document does not define, and deciding which is that extension's document's business.  A capture that does not record the handshake — every one written before the field existed, and every one written by something other than this proxy — is measured exactly as before: reading its silence as *no extension* would invent evidence, and reading it as *some extension* would silence findings this rule has always made.  The reserved bits are `websocket_frame_rsv_bits`'s, on the same three-state reading.\n\n**Where these findings come from.** The relay forwards bytes and records each frame as the wire spelled it — reserved opcodes, control frames with FIN clear, and fragmentation included — so these findings arrive live off this proxy's own relay, and equally through `lint-captures` over any capture that recorded frames."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -821,6 +826,31 @@ mod tests {
                 "{permitted}"
             );
         }
+    }
+
+    /// § 5.2 makes the payload the extension's data followed by the body, so
+    /// under an accepted extension one byte may be the extension's and the body
+    /// empty. A session whose handshake is not recorded is measured as before,
+    /// and one that accepted none is the finding.
+    #[rstest]
+    #[case(NegotiatedExtensions::Accepted("x-tagged".into()), false)]
+    #[case(NegotiatedExtensions::Accepted("permessage-deflate".into()), false)]
+    #[case(NegotiatedExtensions::NoneAccepted, true)]
+    #[case(NegotiatedExtensions::Unrecorded, true)]
+    fn a_one_byte_close_under_an_extension_may_hold_no_body(
+        #[case] accepted: NegotiatedExtensions,
+        #[case] reported: bool,
+    ) {
+        let (conn, session) = (Uuid::new_v4(), Uuid::new_v4());
+        let evt = with_extensions(
+            make_ws_event(conn, session, MessageDirection::Client, 8, 1),
+            accepted.clone(),
+        );
+        assert_eq!(
+            judge(&evt, &ProtocolEventHistory::empty()).is_some(),
+            reported,
+            "{accepted:?}"
+        );
     }
 
     /// A one-byte *Ping* is fine — the requirement is the Close body's, and the
