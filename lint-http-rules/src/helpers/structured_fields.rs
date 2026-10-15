@@ -49,9 +49,23 @@ use crate::helpers::headers::trim_ows;
 ///
 // cite(RFC 9651 § 4.2.5): "If char is a backslash ("\"):"
 // cite(RFC 9651 § 4.2.5): "Let next_char be the result of consuming the first character of input_string."
+///
+/// **That escape is a String's and not a Display String's.** A Display String
+/// opens with `%"`, and § 4.2.10 escapes with percent-encoding instead: every
+/// character but "%" and DQUOTE is appended as itself, so a "\" there is data
+/// and the DQUOTE after it ends the value. Carrying the String's escape into
+/// one read `x=(%"\"), y=1` as a quote that never closed, swallowing the
+/// inner list's ")" and the member after it, and reported a conforming
+/// Dictionary as malformed. A "%" right before the opening DQUOTE, outside any
+/// quote, is what marks the kind; inside one, "%" is never followed by a
+/// DQUOTE that the value keeps.
+// cite(RFC 9651 § 4.2.10): "Let unicode_sequence be the result of decoding byte_array as a UTF-8 string (Section 3 of [UTF8])."
+// cite(RFC 9651 § 4.2.10): "Otherwise, if char is not "%" or DQUOTE:"
 #[derive(Default)]
 struct QuoteScan {
     in_quote: bool,
+    display: bool,
+    after_percent: bool,
     escaped: bool,
 }
 
@@ -62,7 +76,7 @@ impl QuoteScan {
             return false;
         }
         match c {
-            '\\' if self.in_quote => {
+            '\\' if self.in_quote && !self.display => {
                 self.escaped = true;
                 false
             }
@@ -70,10 +84,15 @@ impl QuoteScan {
             // whichever way it moved the state.
             // cite(RFC 9651 § 4.2.5): "Else, if char is DQUOTE, return output_string."
             '"' => {
+                self.display = !self.in_quote && self.after_percent;
                 self.in_quote = !self.in_quote;
+                self.after_percent = false;
                 false
             }
-            _ => !self.in_quote,
+            _ => {
+                self.after_percent = !self.in_quote && c == '%';
+                !self.in_quote
+            }
         }
     }
 }
@@ -1028,6 +1047,39 @@ mod tests {
         assert!(parse_dictionary(r#"x="a\",b""#).is_ok());
         assert!(parse_dictionary(r#"x="a";p="b\";c""#).is_ok());
         assert!(parse_inner_list(r#"("a\" b" "c")"#).is_none());
+    }
+
+    /// A Display String escapes with percent-encoding, so a "\" inside one is
+    /// data and the DQUOTE after it closes the value. Every walk reaches the
+    /// quote through the one scan, so each place a Display String can sit is a
+    /// case: an inner-list member, a dictionary value, a parameter value. The
+    /// String beside each keeps its escape, and a `%` that is part of a token
+    /// before the quote is not the Display String's marker once a separator
+    /// stands between them.
+    #[rstest]
+    #[case(r#"x=(%"\"), y=1"#, 2)]
+    #[case(r#"x=%"\", y=1"#, 2)]
+    #[case(r#"x;p=%"\";q=1, y=1"#, 2)]
+    #[case(r#"x=%"a\"b", y=1"#, 1)]
+    #[case(r#"x="\", y=1""#, 1)]
+    #[case(r#"x=%, y="\", z=1""#, 2)]
+    fn a_backslash_in_a_display_string_is_data(#[case] input: &str, #[case] members: usize) {
+        assert_eq!(
+            split_commas_outside_quotes(input).len(),
+            members,
+            "{input:?} -> {:?}",
+            split_commas_outside_quotes(input)
+        );
+    }
+
+    /// The same values through the parsers the splitter feeds: each is a
+    /// conforming Dictionary, and each was reported as malformed.
+    #[test]
+    fn a_dictionary_holding_a_backslash_in_a_display_string_parses() {
+        assert!(parse_dictionary(r#"x=(%"\"), y=1"#).is_ok());
+        assert!(parse_dictionary(r#"x=%"\", y=1"#).is_ok());
+        assert!(parse_dictionary(r#"x;p=%"\";q=1, y=1"#).is_ok());
+        assert!(parse_inner_list(r#"(%"\" "c")"#).is_none());
     }
 
     /// A "=" inside a String is not the one that separates key from value.
