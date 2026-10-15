@@ -16,7 +16,7 @@ Requests that include the `Sec-Fetch-User` request header MUST only include the 
 - [sec_fetch_user_value_invalid](../violations/sec_fetch_user_value_invalid.md) — Sec-Fetch-User carries something other than the boolean true
 - [sec_fetch_value_empty](../violations/sec_fetch_value_empty.md) — A Sec-Fetch-* field is written with no value on it
 - [structured_field_key_malformed](../violations/structured_field_key_malformed.md) — Structured field key is not a key production
-- [structured_field_member_empty](../violations/structured_field_member_empty.md) — Structured field writes a comma with no member beside it
+- [structured_field_member_empty](../violations/structured_field_member_empty.md) — Structured field writes a separator with nothing after it to separate
 - [structured_field_value_malformed](../violations/structured_field_value_malformed.md) — Structured field value is none of the bare item types
 
 ## Specifications

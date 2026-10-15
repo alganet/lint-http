@@ -6,7 +6,7 @@ SPDX-License-Identifier: ISC
 
 # structured_field_member_empty
 
-Structured field writes a comma with no member beside it
+Structured field writes a separator with nothing after it to separate
 
 ## Message
 
@@ -24,7 +24,7 @@ _Written where it is reported: this defect's message names the value that caused
 
 ```toml
 [violations.structured_field_member_empty]
-# Structured field writes a comma with no member beside it
+# Structured field writes a separator with nothing after it to separate
 severity = "warn"
 ```
 
