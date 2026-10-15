@@ -323,15 +323,21 @@ impl NelPolicyValid {
         //
         // cite(Network Error Logging § 4.2): "If item has no member named max_age, or that member's value is not a number, abort these steps."
         let max_age = match item.get("max_age") {
+            // One edit of several, and not a reason to stop: the members after
+            // it in § 4.2's order are each a value its own section refuses or
+            // not, and a sender correcting the absence alone would meet the
+            // next finding only on the next run. The `return` that stood here
+            // left a `success_fraction` of 2 beside it unread.
             None => {
-                return vec![ctx.report_with(
+                out.push(ctx.report_with(
                     &NEL_MAX_AGE_MISSING,
                     format!(
                         "NEL '{}' states no max_age, which § 4.1.2 makes REQUIRED, so the policy \
                          is discarded rather than given a default lifetime",
                         crate::helpers::shown::shown_in_finding(value)
                     ),
-                )]
+                ));
+                None
             }
             Some(v) => match v.as_f64() {
                 Some(n) if n >= 0.0 && n.fract() == 0.0 => Some(n),
@@ -533,6 +539,22 @@ mod tests {
             vec!["nel_max_age_missing"]
         );
         assert_eq!(ids(&[r#"{"max_age":3600}"#]), vec!["nel_report_to_missing"]);
+    }
+
+    /// An absent `max_age` is one edit, and the members after it in § 4.2's
+    /// order are read anyway: the absence used to return before them, so a
+    /// wrong fraction beside it surfaced only once the first edit was made.
+    /// With nothing in the object, the endpoint group is the second absence,
+    /// as it is beside a `max_age` that is not a number.
+    #[rstest]
+    #[case(
+        r#"{"report_to":"d","success_fraction":2}"#,
+        &["nel_max_age_missing", "nel_member_invalid"]
+    )]
+    #[case(r#"{"report_to":7}"#, &["nel_max_age_missing", "nel_member_invalid"])]
+    #[case("{}", &["nel_max_age_missing", "nel_report_to_missing"])]
+    fn an_absent_max_age_does_not_stop_the_reading(#[case] value: &str, #[case] expected: &[&str]) {
+        assert_eq!(ids(&[value]), expected);
     }
 
     /// Present and wrong is the other entry, never the `_missing` one: a

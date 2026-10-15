@@ -2071,19 +2071,19 @@ sources:
     snippet: and OPTIONAL if the intent is to remove a previous registration – see
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 363
+      line: 369
   - label: nel_policy_valid (3)
     section: § 4.1.3
     snippet: include_subdomains is present in the object, or its value
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 439
+      line: 445
   - label: nel_policy_valid (4)
     section: § 4.1.4
     snippet: its value MUST be a number between 0.0 and
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 395
+      line: 401
     - file: lint-http-rules/src/violations/nel.rs
       line: 226
   - label: nel_policy_valid (5)
@@ -2091,19 +2091,19 @@ sources:
     snippet: value MUST be a number between 0.0 and 1.0,
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 396
+      line: 402
   - label: nel_policy_valid (6)
     section: § 4.1.7
     snippet: about this origin. If present, its value MUST be a list of
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 417
+      line: 423
   - label: nel_policy_valid (7)
     section: § 4.2
     snippet: If item has a member named request_headers, whose value is not a list, or if any element of that list is not a string, abort these steps.
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 416
+      line: 422
   - label: nel_policy_valid (8)
     section: § 4.2
     snippet: If item has no member named max_age, or that member's value is not a number, abort these steps.
@@ -2117,7 +2117,7 @@ sources:
     snippet: If the value of item's max_age member is 0, then remove any NEL policy from the policy cache whose origin is
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 362
+      line: 368
   - label: nel_policy_valid (10)
     section: § 4.2
     snippet: Let item be the first element of list.
