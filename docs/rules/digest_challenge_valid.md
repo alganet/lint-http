@@ -16,6 +16,8 @@ Reports a `Digest` challenge that writes one of its parameters in the syntax RFC
 
 **Only the quoting is read here.** §3.3 also says `charset`'s only allowed value is "UTF-8", that `userhash` is "true" or "false", and that `domain` is a space-separated list of URIs. None of that is checked by this rule, and its silence about them is not a claim that they hold.
 
+**A parameter written with nothing after its `=` is not read here either.** It has no spelling to correct, and `auth_param_value_empty` already names it, so `nonce=` draws that finding and not this one beside it.
+
 ## Violations
 
 - [digest_challenge_quoting_invalid](../violations/digest_challenge_quoting_invalid.md) — A Digest challenge parameter is written in the syntax its definition refuses
