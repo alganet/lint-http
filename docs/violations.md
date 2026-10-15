@@ -564,7 +564,6 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [token_character_forbidden](violations/token_character_forbidden.md) — Token holds a character outside tchar
 - [token_empty](violations/token_empty.md) — Token is written with no characters in it
 - [token_whitespace_or_control_forbidden](violations/token_whitespace_or_control_forbidden.md) — Token holds whitespace or a control character
-- [trailer_connection_option_forbidden](violations/trailer_connection_option_forbidden.md) — A trailer field is named as a connection-option in this message
 - [trailer_field_forbidden](violations/trailer_field_forbidden.md) — A trailer field's definition does not permit the usage
 - [trailer_member_invalid](violations/trailer_member_invalid.md) — A Trailer declaration names a field that cannot arrive
 - [trailer_member_missing](violations/trailer_member_missing.md) — A trailer field was not named in the Trailer declaration
