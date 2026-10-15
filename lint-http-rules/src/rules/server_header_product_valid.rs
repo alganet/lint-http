@@ -236,6 +236,13 @@ mod tests {
     #[case("Srv/", "token_empty")]
     #[case("Srv//1.0", "token_character_forbidden")]
     #[case("(Apache)", "product_missing")]
+    #[case("/1.0", "product_missing")]
+    // An octet no `tchar` admits, written where a product's name begins, is
+    // that name's character -- the reading one position later gives it -- and
+    // not a product or a token that was never written.
+    #[case("{Srv/1.0", "token_character_forbidden")]
+    #[case("Srv/1.0 {Mod/2", "token_character_forbidden")]
+    #[case("Srv/1.0 /2", "token_empty")]
     #[case("nginx/1.0(Ubuntu)", "product_separator_missing")]
     #[case("nginx/1.0 (Ubuntu)@", "product_separator_missing")]
     // The shape servers actually ship it in: a comment closed up against the
