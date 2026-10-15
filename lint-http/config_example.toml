@@ -564,6 +564,9 @@ enabled = true
 [rules.max_forwards_numeric]
 enabled = true
 
+[rules.media_type_charset_valid]
+enabled = true
+
 [rules.media_type_suffix_valid]
 enabled = true
 # Every name in IANA's Structured Syntax Suffix registry, read off the
@@ -2118,6 +2121,10 @@ severity = "error"
 # An ETag carries the wildcard the conditional fields take
 severity = "warn"
 
+[violations.event_stream_charset_forbidden]
+# An event stream is labelled with a charset other than utf-8
+severity = "error"
+
 [violations.expect_100_continue_forbidden]
 # A 100-continue expectation is sent in a request with no content
 # MUST obliges the sender, so this defaults to error.
@@ -2230,6 +2237,10 @@ severity = "error"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.html_charset_forbidden]
+# An HTML page is labelled with a charset other than utf-8
+severity = "error"
+
 [violations.http3_goaway_identifier_invalid]
 # A GOAWAY identifier is larger than one already sent
 # MUST obliges the sender, so this defaults to error.
@@ -2323,6 +2334,11 @@ severity = "error"
 # If-Range carries a weak entity-tag
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
+
+[violations.javascript_charset_forbidden]
+# A JavaScript type is labelled with an encoding other than UTF-8
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
 
 [violations.javascript_charset_unregistered]
 # A JavaScript type's charset is not a registered charset
@@ -3736,6 +3752,10 @@ severity = "warn"
 [violations.vary_prefer_missing]
 # A response applied a preference its Vary does not nominate
 # MUST obliges the sender, so this defaults to error.
+severity = "error"
+
+[violations.vcard_charset_forbidden]
+# A vCard is labelled with a charset other than UTF-8
 severity = "error"
 
 [violations.via_comment_duplicated]

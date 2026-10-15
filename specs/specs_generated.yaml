@@ -685,6 +685,18 @@ sources:
   url: https://html.spec.whatwg.org/multipage/semantics.html
   type: text/html
   fragments:
+  - label: charset
+    section: § 4.2.5.4
+    snippet: Regardless of whether a character encoding declaration is present or not, the actual character encoding used to encode the document must be UTF-8.
+    cited_by:
+    - file: lint-http-rules/src/violations/charset.rs
+      line: 242
+  - label: charset (2)
+    section: § 4.2.5.4
+    snippet: Those requirements necessitate that the document's character encoding declaration, if it exists, specifies an encoding label using an ASCII case-insensitive match for "utf-8".
+    cited_by:
+    - file: lint-http-rules/src/violations/charset.rs
+      line: 241
   - label: charset_present
     section: § 4.2.5.4
     snippet: If an HTML document does not start with a BOM, and its encoding is not explicitly given by Content-Type metadata, and the document is not an iframe srcdoc document, then the encoding must be specified using a meta element with a charset attribute or a meta element with an http-equiv attribute in the Encoding declaration state.
@@ -855,6 +867,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
       line: 283
+    - file: lint-http-rules/src/violations/charset.rs
+      line: 268
   - label: etag_or_last_modified_present
     section: § 9.2.2
     snippet: Set request's cache mode to "no-store".
@@ -865,6 +879,12 @@ sources:
   url: https://html.spec.whatwg.org/multipage/iana.html
   type: text/html
   fragments:
+  - label: charset
+    section: § 17.7
+    snippet: The parameter's value must be "utf-8".
+    cited_by:
+    - file: lint-http-rules/src/violations/charset.rs
+      line: 267
   - label: charset_present
     section: § 17.7
     snippet: The charset parameter may be provided. The parameter's value must be "utf-8". This parameter serves no purpose; it is only allowed for compatibility with legacy servers.
@@ -894,7 +914,7 @@ sources:
     - file: lint-http-rules/src/registries/encoding_labels.rs
       line: 14
     - file: lint-http-rules/src/violations/charset.rs
-      line: 121
+      line: 154
   - label: lint-http-rules/src/registries/mod.rs
     section: § 4.2
     snippet: If label is an ASCII case-insensitive match for any of the labels listed in the table below, then return the corresponding encoding; otherwise return failure.
@@ -903,6 +923,8 @@ sources:
       line: 88
     - file: lint-http-rules/src/rules/charset_registered.rs
       line: 294
+    - file: lint-http-rules/src/rules/media_type_charset_valid.rs
+      line: 189
   - label: lint-http-rules/src/registries/mod.rs (2)
     section: § 4.2
     snippet: Remove any leading and trailing ASCII whitespace from label.
@@ -995,10 +1017,12 @@ sources:
   url: https://infra.spec.whatwg.org/
   type: text/html
   fragments:
-  - label: cross_origin
+  - label: charset
     section: § 2.1
     snippet: These keywords have equivalent meaning when written in lowercase and cannot appear in non-normative content.
     cited_by:
+    - file: lint-http-rules/src/violations/charset.rs
+      line: 243
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 117
   - label: refresh_header_syntax
@@ -5310,6 +5334,12 @@ sources:
 - label: RFC 6350
   url: https://www.rfc-editor.org/rfc/rfc6350.html
   fragments:
+  - label: charset
+    section: § 3.1
+    snippet: It is invalid to specify a value other than "UTF-8" in the "charset" MIME parameter (see Section 10.1).
+    cited_by:
+    - file: lint-http-rules/src/violations/charset.rs
+      line: 289
   - label: charset_present
     section: § 3.1
     snippet: The charset (see [RFC3536] for internationalization terminology) for vCard is UTF-8 as defined in [RFC3629]. There is no way to override this.
@@ -9108,7 +9138,7 @@ sources:
     snippet: In the fields defined by this document, charset names appear either in parameters (Content-Type), or, for Accept-Encoding, in the form of a plain token.
     cited_by:
     - file: lint-http-rules/src/violations/charset.rs
-      line: 67
+      line: 100
   - label: charset_present
     section: § 8.2
     snippet: In a response to a HEAD request, the representation header fields describe the representation data that would have been enclosed in the content if the same request had been a GET.
@@ -9131,6 +9161,8 @@ sources:
       line: 125
     - file: lint-http-rules/src/rules/content_type_valid.rs
       line: 119
+    - file: lint-http-rules/src/rules/media_type_charset_valid.rs
+      line: 98
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
       line: 121
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
@@ -11875,6 +11907,8 @@ sources:
       line: 145
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
       line: 125
+    - file: lint-http-rules/src/rules/media_type_charset_valid.rs
+      line: 49
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
       line: 76
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
@@ -12509,10 +12543,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/registries/charsets.rs
       line: 14
+    - file: lint-http-rules/src/rules/media_type_charset_valid.rs
+      line: 266
     - file: lint-http-rules/src/violations/charset.rs
-      line: 95
+      line: 128
     - file: lint-http-rules/src/violations/charset.rs
-      line: 120
+      line: 153
   - label: lint-http-rules/src/registries/field_statuses.rs
     section: § 16.3.1
     snippet: 'Status: "permanent", "provisional", "deprecated", or "obsoleted".'
@@ -12571,6 +12607,8 @@ sources:
       line: 283
     - file: lint-http-rules/src/rules/charset_registered.rs
       line: 403
+    - file: lint-http-rules/src/rules/media_type_charset_valid.rs
+      line: 213
   - label: lint-http-rules/src/registries/status_phrases.rs
     section: § 16.2
     snippet: The "Hypertext Transfer Protocol (HTTP) Status Code Registry", maintained by IANA at <https://www.iana.org/assignments/http-status-codes>, registers status code numbers.
@@ -16949,6 +16987,12 @@ sources:
 - label: RFC 9239
   url: https://www.rfc-editor.org/rfc/rfc9239.html
   fragments:
+  - label: charset
+    section: § 4
+    snippet: Source goal sources SHOULD be encoded as UTF-8; other character encoding schemes MAY be supported but are discouraged.
+    cited_by:
+    - file: lint-http-rules/src/violations/charset.rs
+      line: 212
   - label: charset_present
     section: § 4
     snippet: In order to ensure interoperability and align with widespread implementation practices, the charset parameter is optional rather than required, despite the recommendation in BCP 13 [RFC6838] for text/* types.
@@ -16961,6 +17005,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
       line: 199
+    - file: lint-http-rules/src/rules/media_type_charset_valid.rs
+      line: 197
   - label: charset_present (3)
     section: § 4.2
     snippet: Else, the character encoding scheme is assumed to be UTF-8.
@@ -16974,7 +17020,7 @@ sources:
     - file: lint-http-rules/src/rules/charset_registered.rs
       line: 306
     - file: lint-http-rules/src/violations/charset.rs
-      line: 147
+      line: 180
   - label: lint-http-rules/src/helpers/media_type.rs
     section: § 6.1.1
     snippet: 'Deprecated alias names for this type: application/javascript, application/x-javascript, text/javascript1.0, text/javascript1.1, text/javascript1.2, text/javascript1.3, text/javascript1.4, text/javascript1.5, text/jscript, text/livescript'
@@ -16987,6 +17033,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
       line: 466
+  - label: media_type_charset_valid
+    section: § 4.2
+    snippet: Else, if a charset parameter is specified and its value is valid and supported by the implementation, the value determines the character encoding scheme.
+    cited_by:
+    - file: lint-http-rules/src/rules/media_type_charset_valid.rs
+      line: 196
 - label: RFC 9421
   url: https://www.rfc-editor.org/rfc/rfc9421.html
   fragments:

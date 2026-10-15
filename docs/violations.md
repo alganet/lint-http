@@ -252,6 +252,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [etag_trailing_character_forbidden](violations/etag_trailing_character_forbidden.md) — Entity-tag is followed by something after its closing quote
 - [etag_weak_indicator_invalid](violations/etag_weak_indicator_invalid.md) — Weakness indicator is not written W/
 - [etag_wildcard_forbidden](violations/etag_wildcard_forbidden.md) — An ETag carries the wildcard the conditional fields take
+- [event_stream_charset_forbidden](violations/event_stream_charset_forbidden.md) — An event stream is labelled with a charset other than utf-8
 - [expect_100_continue_forbidden](violations/expect_100_continue_forbidden.md) — A 100-continue expectation is sent in a request with no content
 - [expect_100_continue_invalid](violations/expect_100_continue_invalid.md) — The 100-continue expectation is written with an argument
 - [expect_ct_obsolete](violations/expect_ct_obsolete.md) — A response asks for Certificate Transparency in a field no browser reads
@@ -276,6 +277,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [host_conflicting](violations/host_conflicting.md) — A Host names another authority than the absolute-form target beside it
 - [host_missing](violations/host_missing.md) — A request names its authority in neither Host nor :authority
 - [host_userinfo_forbidden](violations/host_userinfo_forbidden.md) — A Host field value carries the userinfo subcomponent
+- [html_charset_forbidden](violations/html_charset_forbidden.md) — An HTML page is labelled with a charset other than utf-8
 - [http3_goaway_identifier_invalid](violations/http3_goaway_identifier_invalid.md) — A GOAWAY identifier is larger than one already sent
 - [http3_goaway_ignored](violations/http3_goaway_ignored.md) — A request stream opens past the limit a server's GOAWAY set
 - [http3_max_push_id_forbidden](violations/http3_max_push_id_forbidden.md) — A server sent a MAX_PUSH_ID frame
@@ -295,6 +297,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [if_range_ignored](violations/if_range_ignored.md) — A range is sent though the If-Range condition was false
 - [if_range_validator_date_forbidden](violations/if_range_validator_date_forbidden.md) — If-Range carries a date for a representation with an entity tag
 - [if_range_validator_weak_forbidden](violations/if_range_validator_weak_forbidden.md) — If-Range carries a weak entity-tag
+- [javascript_charset_forbidden](violations/javascript_charset_forbidden.md) — A JavaScript type is labelled with an encoding other than UTF-8
 - [javascript_charset_unregistered](violations/javascript_charset_unregistered.md) — A JavaScript type's charset is not a registered charset
 - [keep_alive_connection_option_missing](violations/keep_alive_connection_option_missing.md) — Keep-Alive is sent with no keep-alive connection-option in Connection
 - [keep_alive_parameter_equals_missing](violations/keep_alive_parameter_equals_missing.md) — Keep-Alive writes a parameter with no '=' and no value
@@ -600,6 +603,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [vary_field_obsolete](violations/vary_field_obsolete.md) — Vary names a field the registry has retired
 - [vary_origin_missing](violations/vary_origin_missing.md) — An Access-Control-Allow-Origin chosen from the Origin is not keyed on it
 - [vary_prefer_missing](violations/vary_prefer_missing.md) — A response applied a preference its Vary does not nominate
+- [vcard_charset_forbidden](violations/vcard_charset_forbidden.md) — A vCard is labelled with a charset other than UTF-8
 - [via_comment_duplicated](violations/via_comment_duplicated.md) — Via member carries more than one comment
 - [via_member_malformed](violations/via_member_malformed.md) — Via member does not end where the production ends it
 - [via_received_by_missing](violations/via_received_by_missing.md) — Via member carries one of the two parts its production requires
