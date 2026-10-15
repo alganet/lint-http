@@ -128,7 +128,7 @@ impl RuleMeta for Http3PseudoHeadersValid {
     }
 
     fn description(&self) -> &'static str {
-        "HTTP/3 requests encode control data as pseudo-header fields. This rule reads what each of them conveyed, and the first thing it checks is that every non-CONNECT request includes a non-empty `:path` pseudo-header field.\n\n**A request naming no method at all is not reported here.** §4.3.1 requires exactly one `:method`, and over this version an absent one and an empty one reassemble into the same capture: a method of no characters, which is `method = token`'s one-character floor. `request_method_token_valid` reports that on every version, so the finding is left there rather than given a second name; what a value naming no method does here is stop the rule, since neither the CONNECT restrictions nor the asterisk's one method have anything to turn on. The same goes for a method carrying an octet outside `tchar`, and for one written with whitespace around it: the value is read as written, because trimming it would hide the space from this rule and from nowhere else. `http2_pseudo_headers_valid` surrendered the same question earlier and for the same reason.\n\n**The target is read as written too.** A `:path` or `:authority` with whitespace around it derives from no field value (RFC 9110 §5.5), and the character inside one is `request_uri_percent_encoding_valid`'s finding on every version — so the trim that used to run here took the space out of the value before any reading saw it, hiding it from this rule and from nowhere else.\n\n**The method is compared as written.** It is case-sensitive (RFC 9110 §9.1: \"The method token is case-sensitive because it might be used as a gateway to object-based systems with case-sensitive method names\"), so `connect` is a method these documents do not define and owns none of CONNECT's restrictions, and `options` is not the method the asterisk-form is left to. The fold this replaced *suppressed* findings: a lowercase `connect` took the tunnel branch and skipped the `:path` requirement, and a lowercase `options` was handed the asterisk.\n\nFor schemes with a mandatory authority component (including `http` and `https`), the HTTP/3 specification requires that the request contain either an `:authority` pseudo-header field or a `Host` header field. This rule enforces that requirement by checking that at least one of `:authority` or `Host` is present. **`http2_pseudo_headers_valid` makes no such report**, because RFC 9113 §8.3.1 writes the opposite for that version: a client uses `:authority` \"unless there is no authority information to convey (in which case it MUST NOT generate ':authority')\". The scheme the clause gates on is not in a capture of an origin-form request — which is the shape this finding arrives in — and what stands in for it is the transport: HTTP/3 runs over QUIC with TLS, so the request is `http` or `https`. **A CONNECT is asked the same question once**: §4.4 puts the host and port of the tunnel destination in `:authority`, a capture shows that field reassembled into the target — or, where a library moved it, as a `Host` field — and a request carrying neither names nothing to open a tunnel to. That is one finding whether the target arrived empty, as a path or as an asterisk, since the shape says what the sender attempted rather than what a recipient is missing; it used to be three, answered differently from how the HTTP/2 twin answered them. **And the destination it does name is read against § 9.3.6's prose.** `authority-form = uri-host \":\" port` quantifies both halves with `*`, so a value naming no port, no host, or a port outside the sixteen bits TCP addresses derives from the production and is refused by the method's own section instead — which states those sentences once for every version rather than per version. This rule validated the production and stopped, so a CONNECT naming a destination with no port at all drew nothing here while the identical request over HTTP/2 drew an `error`; the reading is now the shared helper's and the two versions answer alike. It does not validate the `:scheme` pseudo-header, because the canonical transaction model used by lint-http does not retain scheme information for origin-form requests.\n\n**The deprecated userinfo subcomponent is reported where it can be seen.** RFC 9114 §4.3.1 forbids `:authority` from including it for URIs of scheme `http` or `https`, and the capture shows `:authority` only where the transport reassembled it into an absolute-form target — which is also the one place the scheme the sentence gates on is on the wire, so the gate and the evidence arrive together or not at all. A CONNECT's `:authority` is §4.4's host-and-port tunnel destination, with no scheme to gate on and no third component, so a userinfo in an authority-form target is reported outright — while an absolute-form CONNECT target is a conforming extended CONNECT and a malformed basic one with nothing in a capture to choose between them, and is declined here as the HTTP/2 twin declines it. Both findings withhold the password half (RFC 3986 §3.2.1). The twin sentence for HTTP/2 (RFC 9113 §8.3.1) is `http2_pseudo_headers_valid`'s.\n\n**This rule reads requests only.** RFC 9114 §4.3.2 requires a response to carry exactly one `:status` pseudo-header field, which the canonical transaction model always supplies as a `u16`, so its absence has no representation here. The range that value must fall in is RFC 9110 §15's and is the same for every HTTP version — §4.3.2 states none of its own — so an out-of-range status is reported by `status_code_valid_range`, whatever version carried it. This rule used to report it too, but only when both ends spoke HTTP/3."
+        "HTTP/3 requests encode control data as pseudo-header fields. This rule reads what each of them conveyed, and the first thing it checks is that every non-CONNECT request includes a non-empty `:path` pseudo-header field.\n\n**A request naming no method at all is not reported here.** §4.3.1 requires exactly one `:method`, and over this version an absent one and an empty one reassemble into the same capture: a method of no characters, which is `method = token`'s one-character floor. `request_method_token_valid` reports that on every version, so the finding is left there rather than given a second name; what a value naming no method does here is stop the rule, since neither the CONNECT restrictions nor the asterisk's one method have anything to turn on. The same goes for a method carrying an octet outside `tchar`, and for one written with whitespace around it: the value is read as written, because trimming it would hide the space from this rule and from nowhere else. `http2_pseudo_headers_valid` surrendered the same question earlier and for the same reason.\n\n**The target is read as written too.** A `:path` or `:authority` with whitespace around it derives from no field value (RFC 9110 §5.5), and the character inside one is `request_uri_percent_encoding_valid`'s finding on every version — so the trim that used to run here took the space out of the value before any reading saw it, hiding it from this rule and from nowhere else.\n\n**The method is compared as written.** It is case-sensitive (RFC 9110 §9.1: \"The method token is case-sensitive because it might be used as a gateway to object-based systems with case-sensitive method names\"), so `connect` is a method these documents do not define and owns none of CONNECT's restrictions, and `options` is not the method the asterisk-form is left to. The fold this replaced *suppressed* findings: a lowercase `connect` took the tunnel branch and skipped the `:path` requirement, and a lowercase `options` was handed the asterisk.\n\nFor schemes with a mandatory authority component (including `http` and `https`), the HTTP/3 specification requires that the request contain either an `:authority` pseudo-header field or a `Host` header field. This rule enforces that requirement by checking that at least one of `:authority` or `Host` is present. **`http2_pseudo_headers_valid` makes no such report**, because RFC 9113 §8.3.1 writes the opposite for that version: a client uses `:authority` \"unless there is no authority information to convey (in which case it MUST NOT generate ':authority')\". The scheme the clause gates on is not in a capture of an origin-form request — which is the shape this finding arrives in — and what stands in for it is the transport: HTTP/3 runs over QUIC with TLS, so the request is `http` or `https`. **A target in absolute form carries its scheme, and one other than those two is declined:** `:scheme` is not restricted to `http` and `https`, and for a scheme with no mandatory authority — `file:///etc/hosts` names none — the same section forbids both fields instead, so a request for one that carries neither has done what it asks. **A CONNECT is asked the same question once**: §4.4 puts the host and port of the tunnel destination in `:authority`, a capture shows that field reassembled into the target — or, where a library moved it, as a `Host` field — and a request carrying neither names nothing to open a tunnel to. That is one finding whether the target arrived empty, as a path or as an asterisk, since the shape says what the sender attempted rather than what a recipient is missing; it used to be three, answered differently from how the HTTP/2 twin answered them. **And the destination it does name is read against § 9.3.6's prose.** `authority-form = uri-host \":\" port` quantifies both halves with `*`, so a value naming no port, no host, or a port outside the sixteen bits TCP addresses derives from the production and is refused by the method's own section instead — which states those sentences once for every version rather than per version. This rule validated the production and stopped, so a CONNECT naming a destination with no port at all drew nothing here while the identical request over HTTP/2 drew an `error`; the reading is now the shared helper's and the two versions answer alike. It does not validate the `:scheme` pseudo-header, because the canonical transaction model used by lint-http does not retain scheme information for origin-form requests.\n\n**The deprecated userinfo subcomponent is reported where it can be seen.** RFC 9114 §4.3.1 forbids `:authority` from including it for URIs of scheme `http` or `https`, and the capture shows `:authority` only where the transport reassembled it into an absolute-form target — which is also the one place the scheme the sentence gates on is on the wire, so the gate and the evidence arrive together or not at all. A CONNECT's `:authority` is §4.4's host-and-port tunnel destination, with no scheme to gate on and no third component, so a userinfo in an authority-form target is reported outright — while an absolute-form CONNECT target is a conforming extended CONNECT and a malformed basic one with nothing in a capture to choose between them, and is declined here as the HTTP/2 twin declines it. Both findings withhold the password half (RFC 3986 §3.2.1). The twin sentence for HTTP/2 (RFC 9113 §8.3.1) is `http2_pseudo_headers_valid`'s.\n\n**This rule reads requests only.** RFC 9114 §4.3.2 requires a response to carry exactly one `:status` pseudo-header field, which the canonical transaction model always supplies as a `u16`, so its absence has no representation here. The range that value must fall in is RFC 9110 §15's and is the same for every HTTP version — §4.3.2 states none of its own — so an out-of-range status is reported by `status_code_valid_range`, whatever version carried it. This rule used to report it too, but only when both ends spoke HTTP/3."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -191,6 +191,11 @@ impl RuleMeta for Http3PseudoHeadersValid {
                 compliance: Compliance::Compliant,
                 label: None,
                 snippet: "CONNECT example.com:443 HTTP/3",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("(a scheme whose authority is optional owes neither field)"),
+                snippet: "GET file:///etc/hosts HTTP/3",
             },
             Example {
                 compliance: Compliance::Compliant,
@@ -459,13 +464,20 @@ impl Rule for Http3PseudoHeadersValid {
                     }
                 }
 
-                // HTTP/3 always runs over QUIC/TLS, so the scheme is always http or
-                // https, both of which have a mandatory authority component — the
-                // requirement applies to every non-CONNECT request. The scheme is
-                // the clause's condition and a capture of an origin-form target
-                // retains none, which is the shape this finding arrives in; the
-                // transport is what stands in for it, and the entry carries that
-                // reading with the sentence.
+                // The scheme is the clause's condition. A capture of an
+                // origin-form target retains none, which is the shape this
+                // finding usually arrives in, and there the transport stands in
+                // for it: HTTP/3 runs over QUIC with TLS, so the request is http
+                // or https, both of which the clause names. An absolute-form
+                // target carries its scheme, and `:scheme` "is not restricted to
+                // URIs with scheme "http" and "https"" — `file:///etc/hosts` is
+                // a URI in daily use with no authority in it, and for a scheme
+                // like that the same section forbids both fields. Which schemes make
+                // the authority mandatory is each scheme's own definition, so a
+                // scheme other than the two the clause names is declined rather
+                // than guessed at.
+                // cite(RFC 9114 § 4.3.1): "If the :scheme pseudo-header field identifies a scheme that has a mandatory authority component (including "http" and "https"), the request MUST contain either an :authority pseudo-header field or a Host header field."
+                // cite(RFC 9114 § 4.3.1): "If the scheme does not have a mandatory authority component and none is provided in the request target, the request MUST NOT contain the :authority pseudo-header or Host header fields."
                 //
                 // The entry names § 4.3.1 and nothing else, so the finding is
                 // cited from it. The HTTP/2 twin declares no such entry: § 8.3.1
@@ -473,7 +485,12 @@ impl Rule for Http3PseudoHeadersValid {
                 // authority to convey, which is the opposite requirement.
                 let authority =
                     crate::helpers::request_target::extract_authority_from_request_target(target);
-                if authority.is_none() {
+                let mandates_authority = crate::helpers::scheme::scheme_authority_marker(target)
+                    .map(|marker| &target[..marker])
+                    .is_none_or(|scheme| {
+                        scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https")
+                    });
+                if authority.is_none() && mandates_authority {
                     // The same clause asks two things of a request whose target
                     // names no authority: that one of the two fields be there,
                     // and that a field which is there not be empty. A sender who
@@ -1073,6 +1090,46 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
         assert!(v.is_none());
+    }
+
+    /// An absolute-form target carries the scheme the clause gates on, so the
+    /// scheme is read rather than stood in for. `http` and `https` are the two
+    /// the clause names, in any case; `file:///etc/hosts` names no authority
+    /// and its scheme makes none mandatory, so the section forbids both fields
+    /// there instead of requiring one — and a `Host:` left blank beside it is
+    /// that fourth sentence's defect, not the second's empty authority.
+    #[rstest]
+    #[case("https:///x", None, Some("authority_missing"))]
+    #[case("HTTP:///x", None, Some("authority_missing"))]
+    #[case("https:///x", Some(""), Some("authority_empty"))]
+    #[case("file:///etc/hosts", None, None)]
+    #[case("file:///etc/hosts", Some(""), None)]
+    fn the_scheme_on_the_wire_decides_whether_an_authority_is_owed(
+        #[case] target: &str,
+        #[case] host: Option<&str>,
+        #[case] expected: Option<&str>,
+    ) {
+        let rule = Http3PseudoHeadersValid;
+        let mut tx = make_h3_transaction();
+        tx.request.method = "GET".into();
+        tx.request.uri = target.into();
+        tx.request.headers = match host {
+            Some(h) => crate::test_helpers::make_headers_from_pairs(&[("host", h)]),
+            None => hyper::HeaderMap::new(),
+        };
+
+        let v = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        );
+        assert_eq!(
+            v.as_ref().map(|v| v.violation.as_str()),
+            expected,
+            "{target} {host:?}: {:?}",
+            v.as_ref().map(|v| &v.message)
+        );
     }
 
     #[test]
