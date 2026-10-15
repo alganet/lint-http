@@ -217,7 +217,8 @@ mod tests {
     /// The gap this rule closes, stated as the value that used to draw nothing.
     #[rstest]
     #[case("Basic realm=\"unfinished", "quoted_string_delimiter_missing")]
-    #[case("b@d realm=\"x\"", "challenge_scheme_missing")]
+    #[case("b@d realm=\"x\"", "auth_scheme_character_forbidden")]
+    #[case("realm=\"x\"", "challenge_scheme_missing")]
     #[case("Basic, realm=\"x\"", "challenge_scheme_missing")]
     #[case("Basic re@alm=\"x\"", "auth_param_name_character_forbidden")]
     #[case("Basic realm", "challenge_token68_invalid")]
