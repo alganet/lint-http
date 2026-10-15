@@ -45,13 +45,14 @@ pub const RFC_9110_8_8_3_1: SpecRef = SpecRef {
     note: "Generation: an origin server SHOULD send an ETag for any selected representation for which detection of changes can be reasonably and consistently determined",
 };
 
-/// The `text/event-stream` registration: a type that labels an open-ended
+/// HTML's definition of `text/event-stream`, a registration template IANA has
+/// not entered: a type that labels an open-ended
 /// stream, which no later request validates.
 pub const HTML_IANA_17_7: SpecRef = SpecRef {
     spec: "HTML IANA",
     section: Some("17.7"),
     url: "https://html.spec.whatwg.org/multipage/iana.html#text/event-stream",
-    note: "The `text/event-stream` registration: the type is \"only expected to be used by dynamic open-ended streams\", and \"finite resources are not expected to be labeled with this type\" — so a response carrying it has no representation whose changes a validator could detect",
+    note: "HTML's definition of `text/event-stream`, a registration template IANA has not entered: the type is \"only expected to be used by dynamic open-ended streams\", and \"finite resources are not expected to be labeled with this type\" — so a response carrying it has no representation whose changes a validator could detect",
 };
 
 defects! {
@@ -97,7 +98,7 @@ defects! {
     /// `Content-Location` and so is cacheable (§ 9.3.3); that reads as silence
     /// here, which is the cheaper mistake.
     ///
-    /// **An event stream is not asked.** HTML registers `text/event-stream`
+    /// **An event stream is not asked.** HTML defines `text/event-stream`
     /// for "dynamic open-ended streams" only, so a response labelled with it
     /// names a representation whose changes cannot be "reasonably and
     /// consistently determined", which is the condition both SHOULDs carry, and

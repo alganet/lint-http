@@ -75,7 +75,7 @@ impl RuleMeta for MediaTypeCharsetValid {
     }
 
     fn description(&self) -> &'static str {
-        "Checks a `Content-Type`'s `charset` against what the media type's own definition says it may be, for the four types whose definitions say: the JavaScript types (RFC 9239), `text/html` (HTML §4.2.5.4), `text/event-stream` (HTML §17.7) and `text/vcard` (RFC 6350 §3.1).\n\n**Three of them fix the label.** HTML has a page's encoding declaration name `utf-8` and the page be UTF-8; the event stream's registration admits the parameter with the value `utf-8` alone; RFC 6350 calls any value but `UTF-8` invalid. So on those types any other name is reported, compared without regard to case, and that includes `utf8`: a label the Encoding Standard reads as UTF-8, which the finding says, and not the one these documents name.\n\n**The JavaScript types ask about the encoding.** RFC 9239 §4 asks a classic script to be UTF-8 and discourages every other scheme, and a user agent decodes a classic script by its label unless it opens with a byte order mark. So a name the Encoding Standard or the IANA registry knows as an encoding other than UTF-8 is reported, at `warn` on the SHOULD; `utf8`, and a name nobody knows, are §4.1's registry question and `charset_registered`'s finding. A module script is decoded as UTF-8 whatever its label says, and a header does not say which of the two a script is, so the finding names both. The finding is about the label and not the octets, which a header reader cannot see.\n\n**What is not here.** Whether a `text/*` type carries the parameter at all is `charset_present`'s question, and whether a name is registered is `charset_registered`'s. A value that is no `media-type`, and a `charset` parameter that is no `parameter-value`, are `content_type_valid`'s. `text/vtt` lists no parameter in its registration, which is a question about the parameter rather than its value. Every `Content-Type` line in the header section of each message is read, in both directions, and the first offending name in a section is reported, attributed to whoever wrote it."
+        "Checks a `Content-Type`'s `charset` against what the media type's own definition says it may be, for the four types whose definitions say: the JavaScript types (RFC 9239), `text/html` (HTML §4.2.5.4), `text/event-stream` (HTML §17.7) and `text/vcard` (RFC 6350 §3.1).\n\n**Three of them fix the label.** HTML has a page's encoding declaration name `utf-8` and the page be UTF-8; HTML's definition of the event stream admits the parameter with the value `utf-8` alone; RFC 6350 calls any value but `UTF-8` invalid. So on those types any other name is reported, compared without regard to case, and that includes `utf8`: a label the Encoding Standard reads as UTF-8, which the finding says, and not the one these documents name.\n\n**The JavaScript types ask about the encoding.** RFC 9239 §4 asks a classic script to be UTF-8 and discourages every other scheme, and a user agent decodes a classic script by its label unless it opens with a byte order mark. So a name the Encoding Standard or the IANA registry knows as an encoding other than UTF-8 is reported, at `warn` on the SHOULD; `utf8`, and a name nobody knows, are §4.1's registry question and `charset_registered`'s finding. A module script is decoded as UTF-8 whatever its label says, and a header does not say which of the two a script is, so the finding names both. The finding is about the label and not the octets, which a header reader cannot see.\n\n**What is not here.** Whether a `text/*` type carries the parameter at all is `charset_present`'s question, and whether a name is registered is `charset_registered`'s. A value that is no `media-type`, and a `charset` parameter that is no `parameter-value`, are `content_type_valid`'s. `text/vtt` lists no parameter in its registration, which is a question about the parameter rather than its value. Every `Content-Type` line in the header section of each message is read, in both directions, and the first offending name in a section is reported, attributed to whoever wrote it."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -125,7 +125,7 @@ impl RuleMeta for MediaTypeCharsetValid {
             },
             Example {
                 compliance: Compliance::NonCompliant,
-                label: Some("(an event stream, whose registration fixes the value)"),
+                label: Some("(an event stream, whose definition in HTML fixes the value)"),
                 snippet: "HTTP/1.1 200 OK\nContent-Type: text/event-stream; charset=iso-8859-1",
             },
             Example {
@@ -241,7 +241,7 @@ fn judged(fixed: Fixed, line: &str, name: &str) -> Option<(&'static ViolationDef
                 Fixed::EventStream => (
                     &EVENT_STREAM_CHARSET_FORBIDDEN,
                     format!(
-                        "Content-Type '{value}' labels the event stream '{name}', where its registration lets the parameter carry utf-8 alone; an EventSource decodes every stream as UTF-8 whatever the label says, so the label misdescribes the stream to every other reader{reads}"
+                        "Content-Type '{value}' labels the event stream '{name}', where HTML's definition of the type lets the parameter carry utf-8 alone; an EventSource decodes every stream as UTF-8 whatever the label says, so the label misdescribes the stream to every other reader{reads}"
                     ),
                 ),
                 Fixed::Vcard | Fixed::JavaScript => (
@@ -379,6 +379,21 @@ mod tests {
             assert!(message.contains(ct), "the value is named: {message}");
             assert!(message.contains(says), "{message}");
         }
+    }
+
+    /// HTML writes `text/event-stream` as a registration template IANA has not
+    /// entered, and `media_type_unregistered` says so beside this entry on the
+    /// same response. The sentence named "its registration", so one report said
+    /// the type was registered and was not.
+    #[rstest]
+    #[case("text/event-stream; charset=iso-8859-1")]
+    #[case("text/event-stream; charset=utf8")]
+    fn an_event_stream_finding_claims_no_registration(#[case] ct: &str) {
+        let found = found(false, &[ct]);
+        assert_eq!(found.len(), 1, "{ct}: {found:?}");
+        let message = &found[0].2;
+        assert!(message.contains("HTML's definition"), "{message}");
+        assert!(!message.contains("registration"), "{message}");
     }
 
     /// The other direction: UTF-8 in any case and either form, a type no
