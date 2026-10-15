@@ -64,8 +64,11 @@ pub enum ProductDefect {
     /// the sender wrote *of* the name, and is a
     /// [`Character`](Self::Character).
     NameEmpty(Option<u8>),
-    /// A slash with no `product-version` after it.
-    VersionEmpty,
+    /// A slash with no `product-version` after it, carrying the octet of the
+    /// list's own structure that followed it -- the `RWS` or a comment's `(`
+    /// -- or `None` at end of value. Any other octet is the first one the
+    /// sender wrote of the version, and is a [`Character`](Self::Character).
+    VersionEmpty(Option<u8>),
     /// An octet no `tchar` admits, in the half named. Only ever a `Name` or a
     /// `Version`: an octet after a *comment* is in no token at all, and
     /// [`OctetAfterComment`](Self::OctetAfterComment) is that one.
@@ -101,7 +104,11 @@ impl ProductDefect {
             Self::NameEmpty(Some(b)) => {
                 format!("expected a product identifier, found {}", describe(b))
             }
-            Self::VersionEmpty => "product version is empty".to_string(),
+            Self::VersionEmpty(None) => "product version is empty".to_string(),
+            Self::VersionEmpty(Some(b)) => format!(
+                "product version is empty, with {} after the slash",
+                describe(b)
+            ),
             Self::Character { part, byte } => format!(
                 "{} contains invalid character: {}",
                 part.label(),
@@ -158,14 +165,21 @@ fn scan_product(v: &[u8], start: usize) -> Result<(usize, bool), ProductDefect> 
         }
         // `product-version = token` and `token = 1*tchar`, so the slash cannot
         // be the last octet of a product and cannot be followed by a delimiter.
+        // Which octet follows it says which: the `RWS` that separates
+        // elements, or a comment's `(`, ends a version none of which was
+        // written; any other is the version's first octet, read as the
+        // version's character the way the octet after it would be.
         if j == version_start {
-            return match v.get(j) {
-                None => Err(ProductDefect::VersionEmpty),
-                Some(&b) => Err(ProductDefect::Character {
+            return Err(match v.get(j) {
+                None => ProductDefect::VersionEmpty(None),
+                Some(&b) if matches!(b, b' ' | b'\t' | b'(') => {
+                    ProductDefect::VersionEmpty(Some(b))
+                }
+                Some(&b) => ProductDefect::Character {
                     part: Part::Version,
                     byte: b,
-                }),
-            };
+                },
+            });
         }
         return Ok((j, true));
     }
@@ -284,6 +298,12 @@ mod tests {
     #[case("Srv/1@0", "product version contains invalid character: '@'")]
     #[case("Srv//1.0", "product version contains invalid character: '/'")]
     #[case("Srv/", "product version is empty")]
+    // Whitespace after the slash is the `RWS` before another element, and a
+    // `(` opens a comment: the version was not written, and holds neither.
+    #[case("nginx/ 1.0", "product version is empty, with ' ' after the slash")]
+    #[case("nginx/\t1.0", "product version is empty, with")]
+    #[case("nginx/(Ubuntu)", "product version is empty, with '(' after the slash")]
+    #[case("nginx/{1.0", "product version contains invalid character: '{'")]
     #[case("Agent  /1.0", "expected a product identifier, found '/'")]
     #[case("Bad (unbalanced", "unterminated parenthesized comment")]
     #[case("Bad )extra", "product token contains invalid character: ')'")]
