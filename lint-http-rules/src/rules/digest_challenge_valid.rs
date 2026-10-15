@@ -50,7 +50,7 @@ impl RuleMeta for DigestChallengeValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a `Digest` challenge that writes one of its parameters in the syntax RFC 7616 §3.3 refuses for it. The section closes with two sentences: \"For historical reasons, a sender MUST only generate the quoted string syntax values for the following parameters: realm, domain, nonce, opaque, and qop\", and \"For historical reasons, a sender MUST NOT generate the quoted string syntax values for the following parameters: stale and algorithm\".\n\n**The lists are the challenge's, not the credential's.** §3.4 writes the same pair of sentences about what a client sends back, over a different set of names — and `qop` is on the opposite side of each: a server must quote it, a client must not. `digest_auth_valid` enforces §3.4 over `Authorization` and `Proxy-Authorization`; this rule enforces §3.3 over `WWW-Authenticate` and `Proxy-Authenticate`, and neither answers for the other.\n\n**Both spellings derive from the grammar**, which is why this is a rule and not a parse error: §11.2's `auth-param` offers `token / quoted-string` for every value, and RFC 7616 removes the choice per parameter for reasons it states outright. What it costs a sender is that recipients of these parameters were deployed against one spelling each.\n\n**Only the quoting is read here.** §3.3 also says `charset`'s only allowed value is \"UTF-8\", that `userhash` is \"true\" or \"false\", and that `domain` is a space-separated list of URIs. None of that is checked by this rule, and its silence about them is not a claim that they hold."
+        "Reports a `Digest` challenge that writes one of its parameters in the syntax RFC 7616 §3.3 refuses for it. The section closes with two sentences: \"For historical reasons, a sender MUST only generate the quoted string syntax values for the following parameters: realm, domain, nonce, opaque, and qop\", and \"For historical reasons, a sender MUST NOT generate the quoted string syntax values for the following parameters: stale and algorithm\".\n\n**The lists are the challenge's, not the credential's.** §3.4 writes the same pair of sentences about what a client sends back, over a different set of names — and `qop` is on the opposite side of each: a server must quote it, a client must not. `digest_auth_valid` enforces §3.4 over `Authorization` and `Proxy-Authorization`; this rule enforces §3.3 over `WWW-Authenticate` and `Proxy-Authenticate`, and neither answers for the other.\n\n**Both spellings derive from the grammar**, which is why this is a rule and not a parse error: §11.2's `auth-param` offers `token / quoted-string` for every value, and RFC 7616 removes the choice per parameter for reasons it states outright. What it costs a sender is that recipients of these parameters were deployed against one spelling each.\n\n**Only the quoting is read here.** §3.3 also says `charset`'s only allowed value is \"UTF-8\", that `userhash` is \"true\" or \"false\", and that `domain` is a space-separated list of URIs. None of that is checked by this rule, and its silence about them is not a claim that they hold.\n\n**A parameter written with nothing after its `=` is not read here either.** It has no spelling to correct, and `auth_param_value_empty` already names it, so `nonce=` draws that finding and not this one beside it."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -152,6 +152,15 @@ impl Rule for DigestChallengeValid {
                 for (name, value) in &params {
                     let quoted = value.starts_with('"');
                     let name = name.as_str();
+                    // **An empty value has no spelling to correct.** `nonce=`
+                    // wrote nothing after its '=', which the auth-param walk
+                    // names as `auth_param_value_empty`; § 3.3's MUST is about
+                    // the syntax of a value the sender generated, and calling
+                    // nothing "unquoted" put a second `error` on one value with
+                    // one repair. The credential reader declines it the same way.
+                    if value.is_empty() {
+                        continue;
+                    }
                     if MUST_QUOTE.contains(&name) && !quoted {
                         // **Unquoted is not the same as a `token`.** Every
                         // value that does not open with a DQUOTE takes this
@@ -164,16 +173,15 @@ impl Rule for DigestChallengeValid {
                         // characters that keep any other value from being a
                         // `token` are the framework reader's finding.
                         let shown = crate::helpers::shown::shown_in_finding(value);
-                        let (spelled, repair) = if !value.is_empty()
-                            && crate::helpers::token::find_invalid_token_char(value).is_none()
-                        {
-                            (
-                                format!("as the token '{shown}'"),
-                                format!(" \u{2014} write {name}=\"{shown}\" instead"),
-                            )
-                        } else {
-                            (format!("unquoted, as '{shown}'"), String::new())
-                        };
+                        let (spelled, repair) =
+                            if crate::helpers::token::find_invalid_token_char(value).is_none() {
+                                (
+                                    format!("as the token '{shown}'"),
+                                    format!(" \u{2014} write {name}=\"{shown}\" instead"),
+                                )
+                            } else {
+                                (format!("unquoted, as '{shown}'"), String::new())
+                            };
                         out.push(ctx.by_server().report_with(
                             &DIGEST_CHALLENGE_QUOTING_INVALID,
                             format!(
@@ -267,6 +275,11 @@ mod tests {
     // the first refused member, so the `nonce` beside it went unread.
     #[case(r#"Digest realm="r", nonce=abc, =x"#, 1)]
     #[case(r#"Digest realm="r", b@d=1, nonce=abc"#, 1)]
+    // An empty value has no spelling: `auth_param_value_empty` names it, and
+    // calling it unquoted as well was two findings for one repair.
+    #[case(r#"Digest realm="r", nonce=, algorithm=SHA-256"#, 0)]
+    #[case(r#"Digest realm=, nonce="n", qop=, opaque=, domain="#, 0)]
+    #[case(r#"Digest realm="r", nonce=, opaque=xyz"#, 1)]
     fn the_two_lists_are_read_over_a_digest_challenge(
         #[case] value: &str,
         #[case] expected: usize,
