@@ -308,9 +308,13 @@ defects! {
         spec: &[RFC_6265_5_1_4, crate::violations::uri::RFC_3986_2_1],
     }
 
-    /// `Domain` written with no value, or with one that is empty before
-    /// anything reads it. The user agent is left with nothing to scope the
-    /// cookie by, and the specification does not say what it should do.
+    /// `Domain` written as a bare attribute, with no `=` and nothing after it.
+    /// The user agent is left with nothing to scope the cookie by, and the
+    /// specification does not say what it should do.
+    ///
+    /// Separate from [`COOKIE_DOMAIN_EMPTY`] for the reason
+    /// [`COOKIE_PATH_MISSING`] is separate from its own: this sender never
+    /// wrote a value, and `Domain=` wrote its `=` and an empty one.
     ///
     // cite(RFC 6265 § 5.2.3): "If the attribute-value is empty, the behavior is undefined."
     COOKIE_DOMAIN_MISSING = {
@@ -321,12 +325,14 @@ defects! {
         spec: &[RFC_6265_5_2_3],
     }
 
-    /// A `Domain` that is empty once the tolerated leading dot comes off —
-    /// `Domain=.` and nothing more. Reached through the domain reader rather
-    /// than at the attribute, which is why it is not
-    /// [`COOKIE_DOMAIN_MISSING`]: the server wrote something, and it came to
-    /// nothing.
+    /// `Domain=` with nothing after the `=`, or a `Domain` that is empty once
+    /// the tolerated leading dot comes off — `Domain=.` and nothing more. Not
+    /// [`COOKIE_DOMAIN_MISSING`] in either case: the server wrote something,
+    /// and it came to nothing. The first is the shape `cookie_path_empty` and
+    /// `cookie_expires_empty` name for their attributes; the second is reached
+    /// through the domain reader, after § 5.2.3 has taken the dot off.
     ///
+    // cite(RFC 6265 § 5.2.3): "If the attribute-value is empty, the behavior is undefined."
     // cite(RFC 6265 § 5.2.3): "Let cookie-domain be the attribute-value without the leading %x2E (".") character."
     COOKIE_DOMAIN_EMPTY = {
         id: "cookie_domain_empty",

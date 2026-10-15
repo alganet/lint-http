@@ -556,14 +556,15 @@ impl CookieAttributeConsistent {
             let known = ["strict", "lax", "none"]
                 .iter()
                 .any(|known| value.eq_ignore_ascii_case(known));
+            // `SameSite=` wrote no value at all, so the sentence says that
+            // rather than quoting an empty one back as though it were a word.
             return (!known).then(|| {
-                ctx.report_with(
-                    &COOKIE_SAME_SITE_INVALID,
-                    about(&format!(
-                        "Set-Cookie attribute 'SameSite' has invalid value: '{}'",
-                        value
-                    )),
-                )
+                let sentence = if value.is_empty() {
+                    "Set-Cookie attribute 'SameSite' is written with nothing after its '=', where its value is one of 'Strict', 'Lax' or 'None'".to_string()
+                } else {
+                    format!("Set-Cookie attribute 'SameSite' has invalid value: '{value}'")
+                };
+                ctx.report_with(&COOKIE_SAME_SITE_INVALID, about(&sentence))
             });
         }
 
@@ -1592,6 +1593,24 @@ mod tests {
         );
     }
 
+    /// **`SameSite=` wrote no value, and its sentence says so.** It used to
+    /// quote `''` back as an invalid value, a word nobody wrote; a value that
+    /// is a word is still quoted.
+    #[rstest]
+    #[case("a=b; SameSite=", "is written with nothing after its '='")]
+    #[case("a=b; SameSite= ", "is written with nothing after its '='")]
+    #[case("a=b; SameSite=Bogus", "has invalid value: 'Bogus'")]
+    fn an_empty_same_site_is_named_as_empty(#[case] line: &str, #[case] sentence: &str) {
+        let found = all_set_cookie(line);
+        assert_eq!(found.len(), 1, "{line}: {found:?}");
+        assert_eq!(found[0].violation, "cookie_same_site_invalid");
+        assert!(
+            found[0].message.contains(sentence),
+            "{line}: {}",
+            found[0].message
+        );
+    }
+
     /// The other direction: a conforming cookie stays silent however many
     /// attributes it carries, so the walk collecting is not the walk reporting.
     #[test]
@@ -2183,14 +2202,13 @@ mod tests {
     /// keep it, so this one is asserted silent on each value under any of
     /// those ids, and the neighbour asserted to draw it.
     ///
-    /// The ids themselves are the split the catalogue makes per attribute:
-    /// `Domain=` is `cookie_domain_missing`, whose definition covers a value
-    /// "empty before anything reads it"; `Path=` is `cookie_path_empty`, kept
-    /// apart from the bare `Path` because the operator's fix differs; the
-    /// leading-slash entry is about a first character, which an empty value
-    /// does not have.
+    /// The ids themselves are the split the catalogue makes for both
+    /// attributes alike: `Path=` and `Domain=` are their `_empty` entries,
+    /// kept apart from the bare attribute's `_missing` because the operator's
+    /// fix differs; the leading-slash entry is about a first character, which
+    /// an empty value does not have.
     #[rstest]
-    #[case("SID=1; Domain=", "cookie_domain_missing")]
+    #[case("SID=1; Domain=", "cookie_domain_empty")]
     #[case("SID=1; Domain", "cookie_domain_missing")]
     #[case(
         "SID=1; Domain=exa mple.com",
@@ -2209,6 +2227,7 @@ mod tests {
             "cookie_path_empty",
             "cookie_path_leading_slash_missing",
             "cookie_domain_missing",
+            "cookie_domain_empty",
             "domain_name_whitespace_or_control_forbidden",
         ];
         let here: Vec<_> = all_set_cookie(value)
@@ -2238,10 +2257,11 @@ mod tests {
     }
 
     /// The two entries this rule may not reach, stated as the negative so a
-    /// return to either shape fails here rather than in a report. `Domain=.`
-    /// is `cookie_domain_empty`'s value and is reached through the domain
-    /// reader, which is a different rule; the leading-slash claim is about a
-    /// character that an empty value does not have.
+    /// return to either shape fails here rather than in a report. `Domain=`
+    /// and `Domain=.` are `cookie_domain_empty`'s values and are reached by
+    /// the rule that reads the domain, which is a different one; the
+    /// leading-slash claim is about a character that an empty value does not
+    /// have.
     #[test]
     fn an_empty_value_is_never_named_as_a_value_of_the_wrong_shape() {
         for line in ["SID=1; Domain=", "SID=1; Domain=."] {

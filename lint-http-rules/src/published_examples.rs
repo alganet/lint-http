@@ -1059,7 +1059,6 @@ const WITHOUT_EXAMPLE: &[&str] = &[
     "content_security_policy_base64_value_malformed",
     "content_security_policy_directive_empty",
     "content_security_policy_source_empty",
-    "cookie_domain_empty",
     "cookie_domain_ipv6_literal_forbidden",
     "cookie_expires_missing",
     "cookie_flag_value_forbidden",

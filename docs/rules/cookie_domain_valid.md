@@ -76,6 +76,12 @@ Set-Cookie: SID=1; Domain=exa_mple.com
 Set-Cookie: SID=1; Domain=
 ```
 
+### ❌ Bad — the attribute with no value at all
+
+```http
+Set-Cookie: SID=1; Domain
+```
+
 ### ❌ Bad — a leading dot, which every user agent strips
 
 ```http
