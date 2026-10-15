@@ -1816,9 +1816,9 @@ sources:
     snippet: Any other items inside of an Inner List will be ignored by the processing steps, and the Member Value will be processed as if they were not present.
     cited_by:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 483
+      line: 489
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 535
+      line: 541
   - label: permissions_policy_directives_valid (2)
     section: § 5.2
     snippet: Member Values of any other form will cause the entire Dictionary Member to be ignored by the processing steps.
@@ -1826,7 +1826,7 @@ sources:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 230
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 435
+      line: 441
     - file: lint-http-rules/src/violations/permissions_policy.rs
       line: 83
   - label: permissions_policy_directives_valid (3)
@@ -1834,7 +1834,7 @@ sources:
     snippet: The Member Names must be Tokens.
     cited_by:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 666
+      line: 672
     - file: lint-http-rules/src/violations/permissions_policy.rs
       line: 29
   - label: permissions_policy_directives_valid (4)
@@ -1842,7 +1842,7 @@ sources:
     snippet: 'The Member Values represent allowlists, and must be one of:'
     cited_by:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 434
+      line: 440
   - label: permissions_policy_directives_valid (5)
     section: § 6.1
     snippet: The `Permissions-Policy` HTTP header field can be used in the response (server to client) to communicate the permissions policy that should be enforced by the client.
@@ -1854,7 +1854,9 @@ sources:
     snippet: If params["report-to"] exists, and is a token, then set reporting-config[feature] to params["report-to"].
     cited_by:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 621
+      line: 240
+    - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
+      line: 627
 - label: P3P
   url: https://www.w3.org/TR/P3P/
   type: text/html
@@ -17441,7 +17443,7 @@ sources:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
       line: 780
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 401
+      line: 407
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
       line: 364
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
@@ -17549,9 +17551,9 @@ sources:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 226
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 333
+      line: 339
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 1021
+      line: 1067
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
       line: 344
     - file: lint-http-rules/src/violations/structured_fields.rs
@@ -17601,9 +17603,9 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 720
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 470
+      line: 476
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 977
+      line: 1023
   - label: lint-http-rules/src/helpers/structured_fields.rs (19)
     section: § 4.2.1.2
     snippet: 'If the first character of input_string is ")":'
@@ -17681,9 +17683,9 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 586
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 324
+      line: 330
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 995
+      line: 1041
   - label: lint-http-rules/src/helpers/structured_fields.rs (31)
     section: § 4.2.2
     snippet: Let value be Boolean true.
@@ -17691,7 +17693,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 595
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 348
+      line: 354
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
       line: 425
   - label: lint-http-rules/src/helpers/structured_fields.rs (32)
@@ -17765,7 +17767,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 875
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 636
+      line: 642
   - label: lint-http-rules/src/helpers/structured_fields.rs (42)
     section: § 4.2.3.3
     snippet: If the first character of input_string is not lcalpha or "*", fail parsing.
@@ -17773,7 +17775,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 238
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 589
+      line: 595
   - label: lint-http-rules/src/helpers/structured_fields.rs (43)
     section: § 4.2.3.3
     snippet: If the first character of input_string is not one of lcalpha, DIGIT, "_", "-", ".", or "*", return output_string.
@@ -17943,17 +17945,17 @@ sources:
     snippet: Member keys cannot contain uppercase characters.
     cited_by:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 518
+      line: 524
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 667
+      line: 673
   - label: permissions_policy_directives_valid (3)
     section: § 4.2.1.2
     snippet: If the first character of input_string is not SP or ")", fail parsing.
     cited_by:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 476
+      line: 482
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 1049
+      line: 1095
   - label: priority_header_syntax
     section: § 3.3.1
     snippet: While it is possible to serialize Integers with leading zeros (e.g., "0002", "-01") and signed zero ("-0"), these distinctions may not be preserved by implementations.

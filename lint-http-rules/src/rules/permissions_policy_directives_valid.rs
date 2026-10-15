@@ -59,7 +59,7 @@ impl RuleMeta for PermissionsPolicyDirectivesValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a `Permissions-Policy` response header carrying something a browser will not enforce. Neither specification calls any of this \"invalid\" — both define **ignore** semantics — so the finding is always that the server wrote a policy that will not take effect, at one of two scopes.\n\n**The whole field, or one directive.** A Structured Fields parse failure discards everything: RFC 9651 §4.2, \"If parsing fails, either the entire field value MUST be ignored … or alternatively the complete HTTP message MUST be treated as malformed\", and field specifications are explicitly not allowed to loosen that. So one uppercase letter in a member name costs every directive in the header. A value that parses but is not an allowlist costs only its own directive — §5.2, \"Member Values of any other form will cause the entire Dictionary Member to be ignored\". The messages say which, and so does their number: a parse failure is reported alone because nothing else in the field survived it, while every directive that parsed and will be ignored is reported beside the others like it. A member with no `=` at all belongs to the second group — §4.2.2 reads a bare key as the Boolean true, which parses, so the cost is that one directive; and the `=` that decides this is the one in the member's *head*, so `geolocation;report-to=\"x\"` is a bare member with a parameter and not a member whose allowlist is a String. Where a member has both — an allowlist §5.2 would drop and something §4.2 cannot parse — the parse failure is what is reported, because it is what is true of the header: `geolocation=SELF;Q=1` does not leave one directive unenforced, it leaves the whole policy unenforced.\n\n**Member names are SF keys, not §5.1 feature-identifiers.** The Permissions Policy spec serializes a policy directive twice: §5.1 for the HTML `allow` attribute, where `feature-identifier = 1*( ALPHA / DIGIT / \"-\" )`, and §5.2 for this header, where the value is an `sf-dictionary`. This rule reads the header, so a member name is an SF key: lowercase only, beginning with a letter or `*`, and permitting `_`, `.` and `*`. It used to apply §5.1's production here, which accepted `Geolocation=(self)` and rejected `a_b=(self)`.\n\n**Allowlist values are a closed list.** §5.2 permits a String, the Token `*`, the Token `self`, or an Inner List of those — nothing else. Tokens keep their case, so `SELF` is not `self`. Inside an inner list two questions are kept apart: an item that **derives** and is not one of those forms is deliberately not policed — §5.2 says unknown ones are ignored and the member is processed without them, which costs one origin rather than the directive — while an item that derives from no structured type at all is RFC 9651 §4.2's failure and takes the whole field. `(self 42)` is enforced as `(self)`; `(1abc)` discards every directive in the header. Space against a parenthesis is neither: §4.2.1.2 discards leading SP before asking whether the list has ended, so `( self )` is the same list as `(self)`.\n\n**Field lines are joined before parsing**, as RFC 9651 §4.2 requires — a Dictionary may have its members spread across lines, so judging a line on its own describes a message nobody sent. A member repeated across the joined value loses all but its last allowlist (§4.2.2), which is not an error and not visible in the header, so it is reported.\n\n**Unknown feature names are not reported.** §5.2 says a member naming no supported feature is ignored, and RFC 9651 §3.2 says recipients MUST ignore members with unknown keys — so a name this rule does not recognise is not a defect, and there is no allowlist of features here."
+        "Reports a `Permissions-Policy` response header carrying something a browser will not enforce. Neither specification calls any of this \"invalid\" — both define **ignore** semantics — so the finding is that the server wrote a policy that will not take effect, at one of two scopes — or, for a `report-to` parameter that is not a Token, a policy that takes effect and reports nowhere: §9.2 reads the parameter only if it is a Token, and the directive beside it is enforced as written.\n\n**The whole field, or one directive.** A Structured Fields parse failure discards everything: RFC 9651 §4.2, \"If parsing fails, either the entire field value MUST be ignored … or alternatively the complete HTTP message MUST be treated as malformed\", and field specifications are explicitly not allowed to loosen that. So one uppercase letter in a member name costs every directive in the header. A value that parses but is not an allowlist costs only its own directive — §5.2, \"Member Values of any other form will cause the entire Dictionary Member to be ignored\". The messages say which, and so does their number: a parse failure is reported alone because nothing else in the field survived it, while every directive that parsed and will be ignored is reported beside the others like it. A member with no `=` at all belongs to the second group — §4.2.2 reads a bare key as the Boolean true, which parses, so the cost is that one directive; and the `=` that decides this is the one in the member's *head*, so `geolocation;report-to=\"x\"` is a bare member with a parameter and not a member whose allowlist is a String. Where a member has both — an allowlist §5.2 would drop and something §4.2 cannot parse — the parse failure is what is reported, because it is what is true of the header: `geolocation=SELF;Q=1` does not leave one directive unenforced, it leaves the whole policy unenforced.\n\n**Member names are SF keys, not §5.1 feature-identifiers.** The Permissions Policy spec serializes a policy directive twice: §5.1 for the HTML `allow` attribute, where `feature-identifier = 1*( ALPHA / DIGIT / \"-\" )`, and §5.2 for this header, where the value is an `sf-dictionary`. This rule reads the header, so a member name is an SF key: lowercase only, beginning with a letter or `*`, and permitting `_`, `.` and `*`. It used to apply §5.1's production here, which accepted `Geolocation=(self)` and rejected `a_b=(self)`.\n\n**Allowlist values are a closed list.** §5.2 permits a String, the Token `*`, the Token `self`, or an Inner List of those — nothing else. Tokens keep their case, so `SELF` is not `self`. Inside an inner list two questions are kept apart: an item that **derives** and is not one of those forms is deliberately not policed — §5.2 says unknown ones are ignored and the member is processed without them, which costs one origin rather than the directive — while an item that derives from no structured type at all is RFC 9651 §4.2's failure and takes the whole field. `(self 42)` is enforced as `(self)`; `(1abc)` discards every directive in the header. Space against a parenthesis is neither: §4.2.1.2 discards leading SP before asking whether the list has ended, so `( self )` is the same list as `(self)`.\n\n**Field lines are joined before parsing**, as RFC 9651 §4.2 requires — a Dictionary may have its members spread across lines, so judging a line on its own describes a message nobody sent. A member repeated across the joined value loses all but its last allowlist (§4.2.2), which is not an error and not visible in the header, so it is reported.\n\n**Unknown feature names are not reported.** §5.2 says a member naming no supported feature is ignored, and RFC 9651 §3.2 says recipients MUST ignore members with unknown keys — so a name this rule does not recognise is not a defect, and there is no allowlist of features here."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -232,20 +232,26 @@ impl Rule for PermissionsPolicyDirectivesValid {
             // Either way the finding is that something the server wrote will
             // not be enforced, which is what the message says now.
             // cite(Permissions Policy § 6.1): "The `Permissions-Policy` HTTP header field can be used in the response (server to client) to communicate the permissions policy that should be enforced by the client."
-            // One finding per message the validator has, each with the same
-            // preamble: a parse failure comes back alone because it took the
-            // whole field with it, and a directive that parsed and will be
-            // ignored comes back beside the others like it.
+            //
+            // Except a `report-to` that is not a Token, which costs neither:
+            // the parameter is read only if it is one, so the directive is
+            // enforced as written and only its reports go nowhere. That
+            // finding says so in place of the preamble the other two share.
+            // cite(Permissions Policy § 9.2): "If params["report-to"] exists, and is a token, then set reporting-config[feature] to params["report-to"]."
+            //
+            // One finding per message the validator has: a parse failure comes
+            // back alone because it took the whole field with it, and a
+            // directive that parsed and will be ignored comes back beside the
+            // others like it.
             validate_permissions_policy(s)
                 .into_iter()
                 .map(|(def, msg)| {
-                    ctx.report_with(
-                        def,
-                        format!(
-                            "Permissions-Policy will not be enforced as written: {}",
-                            msg
-                        ),
-                    )
+                    let preamble = if std::ptr::eq(def, &PERMISSIONS_POLICY_REPORT_TO_MALFORMED) {
+                        "Permissions-Policy will be enforced as written, and will not report"
+                    } else {
+                        "Permissions-Policy will not be enforced as written"
+                    };
+                    ctx.report_with(def, format!("{preamble}: {msg}"))
                 })
                 .collect()
         }
@@ -745,10 +751,12 @@ mod tests {
                     let found = found.unwrap_or_else(|| {
                         panic!("rule accepts its NonCompliant example {:?}", ex.snippet)
                     });
-                    assert!(
-                        found.message.contains("will not be enforced as written"),
-                        "{found:?}"
-                    );
+                    let preamble = if found.violation == PERMISSIONS_POLICY_REPORT_TO_MALFORMED.id {
+                        "will be enforced as written, and will not report"
+                    } else {
+                        "will not be enforced as written"
+                    };
+                    assert!(found.message.contains(preamble), "{found:?}");
                 }
             }
         }
@@ -811,6 +819,44 @@ mod tests {
                 v
             );
         }
+        Ok(())
+    }
+
+    /// A `report-to` that is not a Token costs the reports and not the policy,
+    /// and the sentence says that rather than the other two scopes' preamble:
+    /// a sender reading "will not be enforced" would go looking for a broken
+    /// allowlist that is applied exactly as written.
+    #[rstest]
+    #[case("geolocation=(self);report-to=\"endpoint\"", true)]
+    #[case("geolocation=SELF", false)]
+    fn the_sentence_names_what_the_value_costs(
+        #[case] hdr: &str,
+        #[case] enforced: bool,
+    ) -> anyhow::Result<()> {
+        let rule = PermissionsPolicyDirectivesValid;
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().unwrap().headers =
+            crate::test_helpers::make_headers_from_pairs(&[("permissions-policy", hdr)]);
+        let found = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg,
+        )
+        .expect("a finding");
+        assert_eq!(
+            found
+                .message
+                .contains("will be enforced as written, and will not report"),
+            enforced,
+            "{found:?}"
+        );
+        assert_eq!(
+            found.message.contains("will not be enforced as written"),
+            !enforced,
+            "{found:?}"
+        );
         Ok(())
     }
 
