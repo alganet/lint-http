@@ -150,6 +150,11 @@ defects! {
     /// decodes none of the content behind it. Nor is a JavaScript type's,
     /// which is [`JAVASCRIPT_CHARSET_UNREGISTERED`].
     ///
+    /// Stating no strength, though the Encoding Standard's sentence below
+    /// carries a keyword: its "must" binds the user agent, which is the reason
+    /// the label does no harm, and § 8.3.2's "ought to", the one sentence
+    /// binding the sender, is no keyword.
+    ///
     // cite(RFC 9110 § 8.3.2): "Charset names ought to be registered in the IANA "Character Sets" registry (<https://www.iana.org/assignments/character-sets>) according to the procedures defined in Section 2 of [RFC2978]."
     // cite(Encoding § 4.2): "The table below lists all encodings and their labels user agents must support."
     CHARSET_LABEL_UNREGISTERED = {
@@ -231,22 +236,19 @@ defects! {
     /// Encoding Standard reads as UTF-8, and the sentence says so, but it is
     /// not the label HTML names.
     ///
-    /// `error`: HTML binds the page, and a page served under this label is
-    /// decoded by it, ahead of anything the markup says, unless it opens with
-    /// a byte order mark. **`Unstated` only because this catalogue reads RFC
-    /// 8174's capitals**: HTML writes its keywords in lower case, under the
-    /// Infra Standard's conformance rule, and the reading that would state a
-    /// `Must` from them is not built.
+    /// `error`, off the keyword: HTML binds the page, and a page served under
+    /// this label is decoded by it, ahead of anything the markup says, unless
+    /// it opens with a byte order mark.
     ///
     // cite(HTML Semantics § 4.2.5.4): "Those requirements necessitate that the document's character encoding declaration, if it exists, specifies an encoding label using an ASCII case-insensitive match for "utf-8"."
     // cite(HTML Semantics § 4.2.5.4): "Regardless of whether a character encoding declaration is present or not, the actual character encoding used to encode the document must be UTF-8."
-    // cite(Infra § 2.1): "These keywords have equivalent meaning when written in lowercase and cannot appear in non-normative content."
     HTML_CHARSET_FORBIDDEN = {
         id: "html_charset_forbidden",
         title: "An HTML page is labelled with a charset other than utf-8",
         message: "",
         default_severity: Severity::Error,
         spec: &[HTML_SEMANTICS_4_2_5_4],
+        strength: Strength::Must,
     }
 
     /// An event stream labelled with any charset but `utf-8`:
@@ -259,10 +261,8 @@ defects! {
     /// for the one that is. Matched as charset names are, without regard to
     /// case, so `UTF-8` is the value and `utf8` is not.
     ///
-    /// `error`: the registration binds whoever labels the stream. **`Unstated`
-    /// only because this catalogue reads RFC 8174's capitals**: HTML writes its
-    /// keywords in lower case, and the reading that would state a `Must` from
-    /// them is not built.
+    /// `error`, off the keyword: the registration binds whoever labels the
+    /// stream.
     ///
     // cite(HTML IANA § 17.7): "The parameter's value must be "utf-8"."
     // cite(HTML Server-Sent Events § 9.2.6): "Streams must be decoded using the UTF-8 decode algorithm."
@@ -272,6 +272,7 @@ defects! {
         message: "",
         default_severity: Severity::Error,
         spec: &[HTML_IANA_17_7],
+        strength: Strength::Must,
     }
 
     /// A vCard labelled with any charset but UTF-8:

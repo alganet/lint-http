@@ -1327,6 +1327,121 @@ mod tests {
         })
     }
 
+    /// Whether `text`, quoted from `source`, states `word` as a keyword under
+    /// the conformance convention `source` itself adopts.
+    ///
+    /// Upper case everywhere, as [`states_keyword`] reads it. **And lower case
+    /// too, in a document that uses the Infra Standard**, whose conformance
+    /// section gives the lower-case words the keywords' meaning and extends
+    /// that to every document depending on it — a willful departure from RFC
+    /// 8174 that HTML, Fetch and the URL Standard all write under. Read by RFC
+    /// 8174's rule alone, "whose value must be a boolean" states nothing, and
+    /// no entry citing one of them could state the strength its sentence
+    /// carries.
+    ///
+    /// Title case is neither spelling, and a word starting a sentence is not
+    /// read as a keyword in either kind of document.
+    fn source_states_keyword(source: &str, text: &str, word: &str) -> bool {
+        states_keyword(text, word)
+            || (uses_infra(source) && states_keyword(text, &word.to_ascii_lowercase()))
+    }
+
+    /// The hosts serving a document that depends on the Infra Standard, each
+    /// on the strength of the document's own sentence saying so.
+    ///
+    /// A list rather than a host suffix, so that a document is read under
+    /// Infra's convention because somebody read it say so;
+    /// [`every_whatwg_document_is_read_under_infra`] is what keeps a WHATWG
+    /// document added to the registry from being read by RFC 8174's rule
+    /// unasked.
+    // cite(Infra § 2.1): "These keywords have equivalent meaning when written in lowercase and cannot appear in non-normative content."
+    // cite(Infra § 2.1): "All of the above is applicable to both this standard and any document that uses this standard."
+    // cite(HTML Infrastructure § 2): "This specification depends on Infra."
+    // cite(Fetch § 2): "This specification depends on the Infra Standard."
+    // cite(URL § 1): "This specification depends on Infra."
+    // cite(Encoding § 3): "This specification depends on the Infra Standard."
+    // cite(MIME Sniffing § 3): "This specification depends on the Infra Standard."
+    const USES_INFRA: &[&str] = &[
+        "infra.spec.whatwg.org",
+        "html.spec.whatwg.org",
+        "fetch.spec.whatwg.org",
+        "url.spec.whatwg.org",
+        "encoding.spec.whatwg.org",
+        "mimesniff.spec.whatwg.org",
+    ];
+
+    /// Whether the document a cite names is served from a host in
+    /// [`USES_INFRA`]. `source` is what a cite's parentheses hold — `HTML §
+    /// 7.1.2, label: …` — and the label is everything before its section.
+    /// An RFC is in no registry entry and depends on no Infra.
+    fn uses_infra(source: &str) -> bool {
+        let label = source.split([',', '§']).next().unwrap_or(source).trim();
+        source_registry()
+            .iter()
+            .find(|(l, _)| l == label)
+            .is_some_and(|(_, url)| USES_INFRA.contains(&host_of(url)))
+    }
+
+    fn host_of(url: &str) -> &str {
+        let rest = url.split_once("://").map_or(url, |(_, r)| r);
+        rest.split('/').next().unwrap_or(rest)
+    }
+
+    /// `specs/sources.yaml` as `(label, url)` pairs: the two-line scan the
+    /// documentation generator's registry gate reads it with, for its reason —
+    /// the file is a flat list of `- label:` and `url:` lines.
+    fn source_registry() -> Vec<(String, String)> {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../specs/sources.yaml");
+        let text = std::fs::read_to_string(&path).expect("specs/sources.yaml");
+        let mut out = Vec::new();
+        let mut lines = text.lines().peekable();
+        while let Some(line) = lines.next() {
+            if let Some(label) = line.trim().strip_prefix("- label: ") {
+                let url = lines
+                    .peek()
+                    .and_then(|l| l.trim().strip_prefix("url: "))
+                    .unwrap_or_else(|| panic!("{label}: no `url:` on the line after its label"));
+                out.push((label.to_string(), url.to_string()));
+            }
+        }
+        out
+    }
+
+    /// Every WHATWG document the registry holds is read under Infra's
+    /// convention, and every host [`USES_INFRA`] lists is one the registry
+    /// still holds.
+    ///
+    /// The first direction is the one that matters: a WHATWG document added
+    /// for a new entry would otherwise have its lower-case keywords read as
+    /// English, and the entry would ship `Unstated` with nothing failing —
+    /// the state every HTML entry was in before this reader existed.
+    #[test]
+    fn every_whatwg_document_is_read_under_infra() {
+        let registry = source_registry();
+        assert!(
+            !registry.is_empty(),
+            "read no entries from specs/sources.yaml"
+        );
+        let unread: Vec<&str> = registry
+            .iter()
+            .map(|(_, url)| host_of(url))
+            .filter(|h| h.ends_with(".spec.whatwg.org") && !USES_INFRA.contains(h))
+            .collect();
+        assert!(
+            unread.is_empty(),
+            "WHATWG documents read by RFC 8174's rule: {unread:?}. Cite the sentence saying \
+             the document depends on Infra above USES_INFRA, and add its host",
+        );
+        let stale: Vec<&&str> = USES_INFRA
+            .iter()
+            .filter(|h| !registry.iter().any(|(_, url)| host_of(url) == **h))
+            .collect();
+        assert!(
+            stale.is_empty(),
+            "USES_INFRA lists hosts no registry entry serves: {stale:?}",
+        );
+    }
+
     /// Every RFC 2119 keyword, in the spelling that makes it one.
     ///
     /// The negated forms are absent because they contain the positive one —
@@ -1865,19 +1980,19 @@ mod tests {
                 Strength::May => &["MAY", "OPTIONAL"],
                 Strength::Grammar | Strength::Unstated => &[],
             };
-            let quoted: Vec<&str> = cites
+            let quoted: Vec<(&str, &str)> = cites
                 .iter()
                 .filter(|(id, _, _)| id == def.id)
-                .map(|(_, _, text)| text.as_str())
+                .map(|(_, source, text)| (source.as_str(), text.as_str()))
                 .collect();
             let satisfied = match def.strength {
                 Strength::Grammar => quoted
                     .iter()
-                    .any(|t| quotes_a_production(t) || is_conformance_sentence(t)),
+                    .any(|(_, t)| quotes_a_production(t) || is_conformance_sentence(t)),
                 Strength::Unstated => true,
                 _ => quoted
                     .iter()
-                    .any(|t| words.iter().any(|w| states_keyword(t, w))),
+                    .any(|(s, t)| words.iter().any(|w| source_states_keyword(s, t, w))),
             };
             if !satisfied {
                 wrong.push(format!(
@@ -1938,6 +2053,41 @@ mod tests {
         ));
         assert!(!announces_a_production(
             "their names SHOULD start with a letter (ALPHA, as per [ABNF], Appendix B.1)."
+        ));
+    }
+
+    /// A document using the Infra Standard writes the same keyword in lower
+    /// case, and only such a document: an RFC's and a W3C document's lower-case
+    /// "must" is still English.
+    #[test]
+    fn a_document_using_infra_writes_its_keywords_in_lower_case() {
+        let boolean = "This header is a structured header whose value must be a boolean.";
+        assert!(source_states_keyword("HTML § 7.1.2", boolean, "MUST"));
+        assert!(source_states_keyword(
+            "HTML Semantics § 4.2.5.3, label: x",
+            boolean,
+            "MUST"
+        ));
+        assert!(!source_states_keyword("RFC 9110 § 8.3.2", boolean, "MUST"));
+        assert!(!source_states_keyword(
+            "Fetch Metadata § 2.1",
+            boolean,
+            "MUST"
+        ));
+        assert!(source_states_keyword(
+            "Fetch § 2",
+            "a sender MUST NOT",
+            "MUST"
+        ));
+        assert!(!source_states_keyword(
+            "HTML § 7.1.2",
+            "Must it be?",
+            "MUST"
+        ));
+        assert!(!source_states_keyword(
+            "HTML § 7.1.2",
+            "mustard is not one",
+            "MUST"
         ));
     }
 
@@ -2030,6 +2180,7 @@ mod tests {
         "cache_control_private_ignored",
         "cache_control_storage_conflicting",
         "cache_response_conflicting",
+        "charset_label_unregistered",
         "conditional_date_ignored",
         "content_range_missing",
         "content_range_numeral_invalid",
@@ -2041,6 +2192,8 @@ mod tests {
         "cookie_path_percent_encoding_invalid",
         "cookie_scope_ignored",
         "cookie_value_character_forbidden",
+        "cross_origin_embedder_policy_report_to_malformed",
+        "cross_origin_opener_policy_report_to_malformed",
         "date_missing",
         "early_data_duplicated",
         "expires_conflicting",
@@ -2052,6 +2205,7 @@ mod tests {
         "preference_applied_unsolicited",
         "problem_details_member_invalid",
         "referer_empty",
+        "refresh_url_empty",
         "status_301_ambiguous",
         "status_302_ambiguous",
         "status_401_ignored",
@@ -2094,14 +2248,13 @@ mod tests {
         let mut quotes_something: std::collections::HashSet<&str> =
             std::collections::HashSet::new();
         for def in VIOLATIONS.iter() {
-            let quoted: Vec<&str> = cites
+            let readable = cites
                 .iter()
                 .filter(|(id, _, _)| id == def.id)
-                .map(|(_, _, text)| text.as_str())
-                .collect();
-            let readable = quoted
-                .iter()
-                .any(|t| quotes_a_production(t) || KEYWORDS.iter().any(|w| states_keyword(t, w)));
+                .any(|(_, s, t)| {
+                    quotes_a_production(t)
+                        || KEYWORDS.iter().any(|w| source_states_keyword(s, t, w))
+                });
             if !readable {
                 continue;
             }

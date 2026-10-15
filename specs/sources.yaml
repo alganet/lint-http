@@ -44,6 +44,13 @@ sources:
     # COEP ended up: www.w3.org/TR/cross-origin-opener-policy/ and
     # w3c.github.io/webappsec-coep/ are both 404s.
 
+  - label: HTML Infrastructure
+    url: https://html.spec.whatwg.org/multipage/infrastructure.html
+    type: text/html
+    # § 2 is where HTML says it depends on Infra, which is what makes its
+    # lower-case "must" a keyword: Infra § 2.1's conformance convention applies
+    # to every document that uses it.
+
   - label: HTML Links
     url: https://html.spec.whatwg.org/multipage/links.html
     type: text/html

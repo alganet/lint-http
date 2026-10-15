@@ -43,7 +43,7 @@
 //! whose parse never reaches a boolean at all: the first is a preference the
 //! document declines to honour, the second is a field a recipient cannot read.
 
-use crate::lint::Severity;
+use crate::lint::{Severity, Strength};
 use crate::rules::SpecRef;
 use crate::violations::defects;
 
@@ -66,13 +66,20 @@ defects! {
     /// and emitted nothing — a template that expanded to nothing, or a proxy
     /// that dropped the value and kept the line.
     ///
+    /// `error`, off the keyword: HTML binds the sender to a boolean, and a
+    /// recipient handed none ignores the header, so the origin-keyed agent
+    /// cluster it was written to request is not requested — the way
+    /// [`cross_origin_opener_policy_invalid`](crate::violations::cross_origin)
+    /// leaves a deployment without the isolation it wrote a header for.
+    ///
     // cite(HTML § 7.1.2, label: Origin-Agent-Cluster is a boolean): "This header is a structured header whose value must be a boolean."
     ORIGIN_AGENT_CLUSTER_EMPTY = {
         id: "origin_agent_cluster_empty",
         title: "Origin-Agent-Cluster is written with no boolean on it",
         message: "Origin-Agent-Cluster is written with no value",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[HTML_7_1_2],
+        strength: Strength::Must,
     }
 
     /// What is written on the line is not a boolean, in either of the two ways
@@ -86,13 +93,17 @@ defects! {
     /// The message is the site's, because the operator's next question is which
     /// value arrived and the two shapes answer it differently.
     ///
+    /// `error`, for [`ORIGIN_AGENT_CLUSTER_EMPTY`]'s reason: the same sentence
+    /// binds the sender, and the header is ignored the same way.
+    ///
     // cite(HTML § 7.1.2, label: Origin-Agent-Cluster is a boolean): "This header is a structured header whose value must be a boolean."
     ORIGIN_AGENT_CLUSTER_MALFORMED = {
         id: "origin_agent_cluster_malformed",
         title: "Origin-Agent-Cluster carries something that is not a boolean",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[HTML_7_1_2],
+        strength: Strength::Must,
     }
 
     /// One boolean, and it is the false one. `?1` is what requests an
@@ -112,8 +123,9 @@ defects! {
     /// severity is what a reader is asked to do about a finding, and there is
     /// nothing to do here that is not a matter of taste — the message is
     /// legible, the recipient's behaviour is exactly the specified one, and no
-    /// requirement in any document is unmet. The two entries above stay at
-    /// `warn`: a field a recipient cannot read is a different thing.
+    /// requirement in any document is unmet. The two entries above are
+    /// `error`: a field a recipient cannot read breaks the sentence that
+    /// binds its sender.
     ///
     /// The message is the catalogue's rather than the site's, which reverses
     /// what this entry did before. The site formatted the value in because the
@@ -176,10 +188,10 @@ mod tests {
             ORIGIN_AGENT_CLUSTER_INVALID.default_severity,
             Severity::Info
         );
-        assert_eq!(ORIGIN_AGENT_CLUSTER_EMPTY.default_severity, Severity::Warn);
+        assert_eq!(ORIGIN_AGENT_CLUSTER_EMPTY.default_severity, Severity::Error);
         assert_eq!(
             ORIGIN_AGENT_CLUSTER_MALFORMED.default_severity,
-            Severity::Warn
+            Severity::Error
         );
     }
 }

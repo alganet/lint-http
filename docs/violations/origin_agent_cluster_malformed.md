@@ -14,7 +14,7 @@ _Written where it is reported: this defect's message names the value that caused
 
 ## Obligation
 
-**No one sentence sets this level.** Nothing states a requirement about this defect; or the keyword in the text it cites binds the *recipient* and so says nothing about the peer being reported; or the message cannot show that its sender is the party the keyword binds; or the defect is reported in two places that two sentences of different strength govern, and one level has to answer for both. The severity below is a judgement, argued in the catalogue entry.
+A **`MUST`** binding the sender of the message, so a finding here reports at `error` by default.
 
 ## Specifications
 
@@ -25,7 +25,8 @@ _Written where it is reported: this defect's message names the value that caused
 ```toml
 [violations.origin_agent_cluster_malformed]
 # Origin-Agent-Cluster carries something that is not a boolean
-severity = "warn"
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
 ```
 
 ## Reported By

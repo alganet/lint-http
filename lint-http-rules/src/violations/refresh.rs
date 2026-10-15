@@ -24,7 +24,7 @@
 //
 // cite(HTML Speculative Loading § 7.8): "It takes the same value and works largely the same."
 
-use crate::lint::Severity;
+use crate::lint::{Severity, Strength};
 use crate::rules::SpecRef;
 use crate::violations::defects;
 
@@ -61,16 +61,19 @@ defects! {
     /// because the obvious reading is wrong: a parse into an integer accepts a
     /// leading `+`, and a valid non-negative integer does not.
     ///
-    /// `warn`. Nothing else in the response is affected, and what is lost is
-    /// the refresh the sender asked for.
+    /// `error`, off the keyword: the header takes the pragma's value, so the
+    /// requirement written for the content attribute binds whoever writes the
+    /// field, and a value in neither form is one it does not let a sender
+    /// write.
     ///
     // cite(HTML Semantics § 4.2.5.3): "For meta elements with an http-equiv attribute in the Refresh state, the content attribute must have a value consisting either of:"
     REFRESH_VALUE_MALFORMED = {
         id: "refresh_value_malformed",
         title: "A Refresh value is neither of the two forms",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[HTML_SEMANTICS_4_2_5_3],
+        strength: Strength::Must,
     }
 
     /// `URL=` with nothing after it.
@@ -87,7 +90,9 @@ defects! {
     /// form exists for and put no target in it, which is what a template does
     /// when its URL came back empty. That is worth a line, and only a line.
     ///
-    /// `info`, stating no strength: no sentence is broken.
+    /// `info`, stating no strength: no sentence is broken. The "must" quoted
+    /// below is a keyword, in a standard that writes its keywords in lower
+    /// case, and it is the definition the empty value meets.
     ///
     // cite(URL § 4.3): "A path-relative-URL string must be zero or more URL-path-segment strings, separated from each other by U+002F (/), and not start with U+002F (/)."
     // cite(HTML Semantics § 4.2.5.3): "Set urlRecord to the result of encoding-parsing a URL given urlString, relative to document."
@@ -115,14 +120,17 @@ defects! {
     /// conforming and nothing here asks for a scheme: `1http://example/` names
     /// no scheme and is an ordinary relative path.
     ///
-    /// `warn`, with [`REFRESH_VALUE_MALFORMED`]: a value the sender wrote wrong.
+    /// `error`, with [`REFRESH_VALUE_MALFORMED`]: the second form ends in a
+    /// valid URL string, and the sentence saying what one is binds whoever
+    /// writes it.
     ///
     // cite(URL § 4.3): "A valid URL string must be either a relative-URL-with-fragment string or an absolute-URL-with-fragment string."
     REFRESH_URL_MALFORMED = {
         id: "refresh_url_malformed",
         title: "A Refresh URL is not a valid URL string",
         message: "",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[URL_4_3],
+        strength: Strength::Must,
     }
 }
