@@ -276,8 +276,8 @@ impl Rule for CharsetPresent {
 /// - `text/vtt`: WebVTT's registration lists no parameter at all, and its
 ///   parser decodes every file as UTF-8.
 ///
-/// A value other than UTF-8 on any of them is a different question, and not
-/// this rule's. `text/markdown` and `text/calendar` are not here: their
+/// A value other than UTF-8 on the first two is a different question, and
+/// `media_type_charset_valid`'s. `text/markdown` and `text/calendar` are not here: their
 /// registrations require the parameter.
 // cite(HTML IANA § 17.7): "The charset parameter may be provided. The parameter's value must be "utf-8". This parameter serves no purpose; it is only allowed for compatibility with legacy servers."
 // cite(HTML Server-Sent Events § 9.2.6): "Streams must be decoded using the UTF-8 decode algorithm."

@@ -58,6 +58,39 @@ pub const RFC_9239_4_1: SpecRef = SpecRef {
     note: "Charset Parameter: on a JavaScript type the value MUST be a registered charset, and it is read only for a Script goal source, a Module goal source being UTF-8 whatever it says",
 };
 
+/// The JavaScript types' encoding: UTF-8 asked of a classic script and
+/// required of a module.
+pub const RFC_9239_4: SpecRef = SpecRef {
+    spec: "RFC 9239",
+    section: Some("4"),
+    url: "https://www.rfc-editor.org/rfc/rfc9239.html#section-4",
+    note: "Encoding: a Source goal source SHOULD be UTF-8 and other schemes are discouraged, a Module goal source MUST be, and the charset parameter is optional",
+};
+
+/// An HTML page's encoding declaration, of which `Content-Type` is one.
+pub const HTML_SEMANTICS_4_2_5_4: SpecRef = SpecRef {
+    spec: "HTML Semantics",
+    section: Some("4.2.5.4"),
+    url: "https://html.spec.whatwg.org/multipage/semantics.html#charset",
+    note: "Specifying the document's character encoding: a declaration, where there is one, names \"utf-8\", and the page is UTF-8 whether or not there is one",
+};
+
+/// The `text/event-stream` registration.
+pub const HTML_IANA_17_7: SpecRef = SpecRef {
+    spec: "HTML IANA",
+    section: Some("17.7"),
+    url: "https://html.spec.whatwg.org/multipage/iana.html#text/event-stream",
+    note: "text/event-stream: the charset parameter may be provided, its value must be \"utf-8\", and it serves no purpose",
+};
+
+/// vCard's charset.
+pub const RFC_6350_3_1: SpecRef = SpecRef {
+    spec: "RFC 6350",
+    section: Some("3.1"),
+    url: "https://www.rfc-editor.org/rfc/rfc6350.html#section-3.1",
+    note: "Charset: a vCard is UTF-8, there is no way to override this, and any other value of the charset parameter is invalid",
+};
+
 defects! {
     /// A charset parameter carrying no name: `charset=""`. The parameter is
     /// there, the quoting is closed, and the representation still says nothing
@@ -152,6 +185,114 @@ defects! {
         default_severity: Severity::Error,
         spec: &[RFC_9239_4_1],
         strength: Strength::Must,
+    }
+
+    /// A JavaScript type labelled with a charset naming an encoding other than
+    /// UTF-8: `text/javascript; charset=ISO-8859-1`.
+    ///
+    /// **The label is what a header reader has, and it is what a user agent
+    /// decodes a classic script by.** RFC 9239 § 4.2 reads the parameter
+    /// before it assumes UTF-8, so a script labelled ISO-8859-1 is decoded as
+    /// the encoding the label names unless it opens with a byte order mark. The
+    /// entry claims the label and not the octets, which a header reader cannot
+    /// see: a script that is pure ASCII decodes the same either way, and still
+    /// says it is not UTF-8. A module script is decoded as UTF-8 whatever the
+    /// label says, and nothing in the header says which of the two this is, so
+    /// the sentence the label breaks for certain is the one about a classic
+    /// script.
+    ///
+    /// **Only a name that names an encoding.** `utf8` is UTF-8 by the Encoding
+    /// Standard's table, and a name no table knows says nothing about which
+    /// encoding it is; both are § 4.1's registry finding,
+    /// [`JAVASCRIPT_CHARSET_UNREGISTERED`], and not this one.
+    ///
+    /// `warn`: the SHOULD is the sender's, and it is the label's own claim
+    /// that the sender did not follow it.
+    ///
+    // cite(RFC 9239 § 4): "Source goal sources SHOULD be encoded as UTF-8; other character encoding schemes MAY be supported but are discouraged."
+    JAVASCRIPT_CHARSET_FORBIDDEN = {
+        id: "javascript_charset_forbidden",
+        title: "A JavaScript type is labelled with an encoding other than UTF-8",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_9239_4],
+        strength: Strength::Should,
+    }
+
+    /// An HTML page labelled with any charset but `utf-8`:
+    /// `text/html; charset=iso-8859-1`.
+    ///
+    /// HTML has a page's encoding declaration, where it has one, name
+    /// `utf-8`, and has the page be UTF-8 whether it has one or not.
+    /// `Content-Type` is one of the three places the declaration may be made,
+    /// and the only one a header reader sees, so a label naming anything else
+    /// is a declaration HTML refuses. The match is against "utf-8" alone,
+    /// without regard to case, so `utf8` is refused too: it is a label the
+    /// Encoding Standard reads as UTF-8, and the sentence says so, but it is
+    /// not the label HTML names.
+    ///
+    /// `error`: HTML binds the page, and a page served under this label is
+    /// decoded by it, ahead of anything the markup says, unless it opens with
+    /// a byte order mark. **`Unstated` only because this catalogue reads RFC
+    /// 8174's capitals**: HTML writes its keywords in lower case, under the
+    /// Infra Standard's conformance rule, and the reading that would state a
+    /// `Must` from them is not built.
+    ///
+    // cite(HTML Semantics § 4.2.5.4): "Those requirements necessitate that the document's character encoding declaration, if it exists, specifies an encoding label using an ASCII case-insensitive match for "utf-8"."
+    // cite(HTML Semantics § 4.2.5.4): "Regardless of whether a character encoding declaration is present or not, the actual character encoding used to encode the document must be UTF-8."
+    // cite(Infra § 2.1): "These keywords have equivalent meaning when written in lowercase and cannot appear in non-normative content."
+    HTML_CHARSET_FORBIDDEN = {
+        id: "html_charset_forbidden",
+        title: "An HTML page is labelled with a charset other than utf-8",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[HTML_SEMANTICS_4_2_5_4],
+    }
+
+    /// An event stream labelled with any charset but `utf-8`:
+    /// `text/event-stream; charset=iso-8859-1`.
+    ///
+    /// The registration admits the parameter only for legacy servers and fixes
+    /// its one value, and every stream is decoded as UTF-8 whatever it says.
+    /// So a label naming anything else describes the stream wrongly to every
+    /// reader of the field that is not an `EventSource`, and changes nothing
+    /// for the one that is. Matched as charset names are, without regard to
+    /// case, so `UTF-8` is the value and `utf8` is not.
+    ///
+    /// `error`: the registration binds whoever labels the stream. **`Unstated`
+    /// only because this catalogue reads RFC 8174's capitals**: HTML writes its
+    /// keywords in lower case, and the reading that would state a `Must` from
+    /// them is not built.
+    ///
+    // cite(HTML IANA § 17.7): "The parameter's value must be "utf-8"."
+    // cite(HTML Server-Sent Events § 9.2.6): "Streams must be decoded using the UTF-8 decode algorithm."
+    EVENT_STREAM_CHARSET_FORBIDDEN = {
+        id: "event_stream_charset_forbidden",
+        title: "An event stream is labelled with a charset other than utf-8",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[HTML_IANA_17_7],
+    }
+
+    /// A vCard labelled with any charset but UTF-8:
+    /// `text/vcard; charset=iso-8859-1`.
+    ///
+    /// RFC 6350 makes the charset UTF-8 with no way to override it, and calls
+    /// any other value of the parameter invalid. Matched as charset names are,
+    /// without regard to case.
+    ///
+    /// `error`: the sentence condemns the value rather than describing what a
+    /// recipient does with it, and binds whoever writes the label. It states
+    /// no keyword, so the strength is unstated and the level is this
+    /// paragraph's.
+    ///
+    // cite(RFC 6350 § 3.1): "It is invalid to specify a value other than "UTF-8" in the "charset" MIME parameter (see Section 10.1)."
+    VCARD_CHARSET_FORBIDDEN = {
+        id: "vcard_charset_forbidden",
+        title: "A vCard is labelled with a charset other than UTF-8",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_6350_3_1],
     }
 }
 
