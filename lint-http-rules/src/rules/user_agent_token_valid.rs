@@ -341,10 +341,13 @@ mod tests {
             &cfg,
         );
         let violation = v.expect("0xFF is not a tchar");
+        // The octet sits where the product's name begins, so it is the name's
+        // character -- what `A\xff` draws too -- and not a product never written.
+        assert_eq!(violation.violation, "token_character_forbidden");
         assert!(
             violation
                 .message
-                .contains("does not begin with a product identifier"),
+                .contains("product token contains invalid character: 0xFF"),
             "{}",
             violation.message
         );

@@ -54,11 +54,15 @@ impl Part {
 pub enum ProductDefect {
     /// The whole field value, once trimmed, is empty.
     ValueEmpty,
-    /// The value opens with something that is no `product` — a comment, most
-    /// often, which the repetition only reaches *after* one.
+    /// The value opens with something that is no `product` and no octet of
+    /// one: a comment, which the repetition only reaches *after* a product, or
+    /// the `/` a name comes before.
     DoesNotOpenWithProduct,
-    /// A `token` of no `tchar` at all where a product identifier was due,
-    /// carrying the octet that was there instead (`None` at end of value).
+    /// A product identifier due and no name written: the `/` that follows a
+    /// name, with none before it, carried as the octet that was there (`None`
+    /// at end of value). Any other octet no `tchar` admits is the first one
+    /// the sender wrote *of* the name, and is a
+    /// [`Character`](Self::Character).
     NameEmpty(Option<u8>),
     /// A slash with no `product-version` after it.
     VersionEmpty,
@@ -131,7 +135,19 @@ fn scan_product(v: &[u8], start: usize) -> Result<(usize, bool), ProductDefect> 
         i += 1;
     }
     if i == start {
-        return Err(ProductDefect::NameEmpty(v.get(start).copied()));
+        // The octets that end a name before any of it is written are the
+        // product's own slash and the end of the value; a comment's `(` never
+        // reaches here. Every other octet is one the sender wrote as the
+        // name's first, and one position later the same octet is read as the
+        // name's character -- so it is that here too, and not a name that was
+        // never written.
+        return Err(match v.get(start) {
+            None | Some(b'/') => ProductDefect::NameEmpty(v.get(start).copied()),
+            Some(&byte) => ProductDefect::Character {
+                part: Part::Name,
+                byte,
+            },
+        });
     }
 
     if i < v.len() && v[i] == b'/' {
@@ -180,10 +196,12 @@ pub fn check_product_list(value: &[u8]) -> Result<(), ProductDefect> {
     // The field value begins with a `product`; a comment is only reachable
     // through the repetition that follows one. So a value that opens with a
     // comment -- or holds nothing else -- does not match the grammar, however
-    // much of a product identifier it appears to describe.
+    // much of a product identifier it appears to describe. A value opening
+    // with the slash has written a version and no name. Any other octet opens
+    // the name, and the product reader names it as the name's character.
     // cite(RFC 9110 § 10.2.4): "The Server header field value consists of one or more product identifiers, each followed by zero or more comments (Section 5.6.5), which together identify the origin server software and its significant subproducts."
     // cite(RFC 9110 § 10.1.5): "The User-Agent field value consists of one or more product identifiers, each followed by zero or more comments (Section 5.6.5), which together identify the user agent software and its significant subproducts."
-    if !is_tchar_byte(v[0]) {
+    if v[0] == b'(' || v[0] == b'/' {
         return Err(ProductDefect::DoesNotOpenWithProduct);
     }
     let (mut i, mut previous) = match scan_product(v, 0)? {
@@ -268,7 +286,13 @@ mod tests {
     #[case("Srv/", "product version is empty")]
     #[case("Agent  /1.0", "expected a product identifier, found '/'")]
     #[case("Bad (unbalanced", "unterminated parenthesized comment")]
-    #[case("Bad )extra", "expected a product identifier, found ')'")]
+    #[case("Bad )extra", "product token contains invalid character: ')'")]
+    // An octet written where a name begins is the name's, at the first
+    // product and after `RWS` alike, as it is one position later.
+    #[case("{nginx/1.0", "product token contains invalid character: '{'")]
+    #[case("\"nginx\"", "product token contains invalid character: '\"'")]
+    #[case("nginx/1.0 {apache/2", "product token contains invalid character: '{'")]
+    #[case("A/1 (x) @b", "product token contains invalid character: '@'")]
     #[case(
         "nginx/1.0(Ubuntu)",
         "missing required whitespace before a comment, after the product version"
