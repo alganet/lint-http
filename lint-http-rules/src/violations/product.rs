@@ -125,7 +125,7 @@ defects! {
 /// is why the subject exists.
 pub fn product_defect(defect: ProductDefect) -> &'static ViolationDef {
     match defect {
-        ProductDefect::NameEmpty(_) | ProductDefect::VersionEmpty => &TOKEN_EMPTY,
+        ProductDefect::NameEmpty(_) | ProductDefect::VersionEmpty(_) => &TOKEN_EMPTY,
         // A `product` ends where its `token` does, so an octet the run stopped
         // on is the octet the sender wrote into a name — which is what the
         // message has always said. An octet after a *comment* is a different
@@ -156,7 +156,8 @@ mod tests {
             (ProductDefect::ValueEmpty, "product_missing"),
             (ProductDefect::DoesNotOpenWithProduct, "product_missing"),
             (ProductDefect::NameEmpty(None), "token_empty"),
-            (ProductDefect::VersionEmpty, "token_empty"),
+            (ProductDefect::VersionEmpty(None), "token_empty"),
+            (ProductDefect::VersionEmpty(Some(b' ')), "token_empty"),
             (
                 ProductDefect::Character {
                     part: Part::Name,

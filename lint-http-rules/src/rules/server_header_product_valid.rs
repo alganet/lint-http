@@ -234,6 +234,8 @@ mod tests {
     #[case("Bad@Srv/1.0", "token_character_forbidden")]
     #[case("Srv/1@0", "token_character_forbidden")]
     #[case("Srv/", "token_empty")]
+    #[case("Srv/ 1.0", "token_empty")]
+    #[case("Srv/{1.0", "token_character_forbidden")]
     #[case("Srv//1.0", "token_character_forbidden")]
     #[case("(Apache)", "product_missing")]
     #[case("/1.0", "product_missing")]
