@@ -558,13 +558,31 @@ fn validate_member(v: &[u8], start: usize, n: usize) -> Result<(usize, bool), De
     // cite(RFC 9110 § 7.8): "protocol-name = token"
     // cite(RFC 9110 § 7.8): "protocol-version = token"
     // cite(RFC 9110 § 7.6.3): "For brevity, the protocol-name is omitted when the received protocol is HTTP."
+    //
+    // **What stops a token before its first octet decides whether one was
+    // written.** A comment's `(` and the protocol's `/` are the member's own
+    // structure, so with nothing before them the token is absent. Any other
+    // octet no `tchar` admits is the first the sender wrote of the token, and
+    // one position later the same octet is read as the token's character --
+    // so it is that at the first position too. The three token starts below
+    // ask the same question with their own structure.
     let mut i = scan_token(v, start);
     if i == start {
+        let b = v[start];
+        if b != b'(' && b != b'/' {
+            return Err(Defect::named(
+                token_character(b as char),
+                format!(
+                    "member {n} has a received-protocol containing {}",
+                    describe_octet(b)
+                ),
+            ));
+        }
         return Err(Defect::named(
             &TOKEN_EMPTY,
             format!(
                 "member {n} does not begin with a received-protocol, but with {}",
-                describe_octet(v[start])
+                describe_octet(b)
             ),
         ));
     }
@@ -576,16 +594,29 @@ fn validate_member(v: &[u8], start: usize, n: usize) -> Result<(usize, bool), De
     if i < v.len() && v[i] == b'/' {
         let version = scan_token(v, i + 1);
         if version == i + 1 {
-            return Err(Defect::named(
-                &TOKEN_EMPTY,
-                match v.get(version) {
-                    None => format!("member {n} ends with the slash of its received-protocol"),
-                    Some(&b) => format!(
+            // After the slash the member's structure is the `RWS` before the
+            // received-by, the list's comma and a comment; any other octet is
+            // the version's own.
+            return Err(match v.get(version) {
+                Some(&b) if !matches!(b, b' ' | b'\t' | b',' | b'(') => Defect::named(
+                    token_character(b as char),
+                    format!(
+                        "member {n} has a protocol version containing {}",
+                        describe_octet(b)
+                    ),
+                ),
+                None => Defect::named(
+                    &TOKEN_EMPTY,
+                    format!("member {n} ends with the slash of its received-protocol"),
+                ),
+                Some(&b) => Defect::named(
+                    &TOKEN_EMPTY,
+                    format!(
                         "member {n} has an empty protocol version, with {} after the slash",
                         describe_octet(b)
                     ),
-                },
-            ));
+                ),
+            });
         }
         i = version;
         half = "protocol version";
@@ -688,10 +719,18 @@ fn validate_member(v: &[u8], start: usize, n: usize) -> Result<(usize, bool), De
                      appear in a received-by"
                 ),
             ),
-            Some(&b) => Defect::named(
+            // The port's colon with no pseudonym before it: the pseudonym was
+            // never written.
+            Some(&b':') => Defect::named(
                 &TOKEN_EMPTY,
+                format!("member {n} has a received-by beginning with ':'"),
+            ),
+            // Any other octet is the pseudonym's first, as it would be its
+            // second.
+            Some(&b) => Defect::named(
+                token_character(b as char),
                 format!(
-                    "member {n} has a received-by beginning with {}",
+                    "member {n} has a received-by containing {}",
                     describe_octet(b)
                 ),
             ),
@@ -935,6 +974,63 @@ mod tests {
     fn reports_non_conforming_values(#[case] v: &str, #[case] expected: &str) {
         let err = one_defect(v.as_bytes()).expect_err(v).message;
         assert!(err.contains(expected), "{v}: got {err}");
+    }
+
+    /// Each of a member's three token starts, written with an octet no `tchar`
+    /// admits and the token after it: the octet is the token's character, as
+    /// it is one position later. What ends a token before any of it is written
+    /// -- a comment, the protocol's slash, whitespace or a comma after the
+    /// slash, the port's colon -- is the token's absence, and stays one.
+    #[rstest]
+    #[case(
+        "{1.1 proxy",
+        "token_character_forbidden",
+        "received-protocol containing '{'"
+    )]
+    #[case(
+        "1.1 a, @1.0 b",
+        "token_character_forbidden",
+        "member 2 has a received-protocol containing '@'"
+    )]
+    #[case(
+        "HTTP/{1.1 proxy",
+        "token_character_forbidden",
+        "protocol version containing '{'"
+    )]
+    #[case(
+        "1.1 {proxy",
+        "token_character_forbidden",
+        "received-by containing '{'"
+    )]
+    #[case(
+        "(cached) 1.1 fred",
+        "token_empty",
+        "does not begin with a received-protocol, but with '('"
+    )]
+    #[case(
+        "/1.1 fred",
+        "token_empty",
+        "does not begin with a received-protocol, but with '/'"
+    )]
+    #[case(
+        "HTTP/ 1.1 fred",
+        "token_empty",
+        "empty protocol version, with ' ' after the slash"
+    )]
+    #[case(
+        "HTTP/(x) fred",
+        "token_empty",
+        "empty protocol version, with '(' after the slash"
+    )]
+    #[case("1.1 :80", "token_empty", "received-by beginning with ':'")]
+    fn an_octet_where_a_token_begins_is_the_tokens(
+        #[case] v: &str,
+        #[case] id: &str,
+        #[case] expected: &str,
+    ) {
+        let err = one_defect(v.as_bytes()).expect_err(v);
+        assert_eq!(err.def.id, id, "{v}: {}", err.message);
+        assert!(err.message.contains(expected), "{v}: got {}", err.message);
     }
 
     /// RFC 9110 took `uri-host` out of `received-by`, so the one host spelling a
