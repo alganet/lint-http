@@ -422,6 +422,29 @@ mod tests {
         assert!(judge(b"Basic realm=\"a\xffb\"").is_none());
     }
 
+    /// A list can offer several challenges, so the scheme's character is
+    /// reported with the scheme it sits in: the second one here, and not the
+    /// first.
+    #[test]
+    fn a_schemes_character_names_the_scheme() {
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[
+            "www_authenticate_challenge_syntax",
+        ]);
+        let tx = crate::test_helpers::make_test_transaction_with_response(
+            401,
+            &[("www-authenticate", "Basic realm=\"x\", B{earer realm=\"y\"")],
+        );
+        let v = crate::test_helpers::run_rule(
+            &WwwAuthenticateChallengeSyntax,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg,
+        )
+        .expect("a finding");
+        assert_eq!(v.violation, "auth_scheme_character_forbidden");
+        assert!(v.message.contains("auth-scheme 'B{earer'"), "{}", v.message);
+    }
+
     #[test]
     fn parameter_before_scheme_is_violation() {
         let rule = WwwAuthenticateChallengeSyntax;
