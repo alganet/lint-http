@@ -183,23 +183,31 @@ impl Rule for DigestAuthValid {
                 ));
                 continue;
             };
-            // The challenge this credential answers, for the parameters the
-            // server supplied and the client returns.
-            let answered = crate::helpers::auth::AUTH_EXCHANGES
+            // The challenges this credential may answer, for the parameters
+            // the server supplied and the client returns: the newest one that
+            // could have reached the client, and the newest it had certainly
+            // read. A 401 to a request that left after this one supplied it
+            // nothing; one still arriving when it left may not have yet, and
+            // then the client may be answering the one before it.
+            let answered: Vec<_> = crate::helpers::auth::AUTH_EXCHANGES
                 .iter()
                 .find(|e| e.credentials.shown == shown)
-                .and_then(|exchange| {
+                .map(|exchange| {
                     let (params, _) = crate::helpers::auth::parse_auth_params(rest);
-                    // The challenge it answers is one that could have reached
-                    // the client: a 401 to a request that left after this one
-                    // supplied it nothing.
-                    crate::helpers::answered_challenge::digest_challenge_answered(
+                    [
                         &history.handed_to(tx),
-                        exchange,
-                        &params,
-                    )
-                });
-            out.extend(credential_defects(shown, rest, answered.as_ref(), ctx));
+                        &history.complete_by(tx.departed_earliest()),
+                    ]
+                    .into_iter()
+                    .filter_map(|h| {
+                        crate::helpers::answered_challenge::digest_challenge_answered(
+                            h, exchange, &params,
+                        )
+                    })
+                    .collect()
+                })
+                .unwrap_or_default();
+            out.extend(credential_defects(shown, rest, &answered, ctx));
         }
         out
     }
@@ -225,16 +233,17 @@ impl Rule for DigestAuthValid {
 /// and A1 is computed over `unq(realm)` whatever it holds. A `realm=""`
 /// answering a challenge that said `realm=""` is the client returning what it
 /// was given, and the entry's reading -- a client that had a value and lost it
-/// -- is untrue of it; `challenge` is the one answered, where one was seen.
+/// -- is untrue of it; `challenges` are the ones it may be answering, where
+/// one was seen.
 // cite(RFC 7616 § 3.4.2): "A1       = unq(username) ":" unq(realm) ":" passwd"
 fn credential_defects(
     shown: &str,
     rest: &str,
-    challenge: Option<&crate::helpers::answered_challenge::DigestChallenge>,
+    challenges: &[crate::helpers::answered_challenge::DigestChallenge],
     ctx: &crate::rules::RuleContext<'_>,
 ) -> Vec<Violation> {
     let supplied_empty = |k: &str| {
-        challenge.is_some_and(|c| match k {
+        challenges.iter().any(|c| match k {
             "realm" => c.realm.as_deref() == Some(""),
             "nonce" => c.nonce.is_empty(),
             _ => false,

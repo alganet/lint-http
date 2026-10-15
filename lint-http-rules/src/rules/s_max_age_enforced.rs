@@ -99,11 +99,13 @@ impl Rule for SMaxAgeEnforced {
     ) -> Vec<Violation> {
         // Every claim here is about the client, so it reads only what could
         // have reached the client: an answer to a request that left after this
-        // one is neither evidence nor a reason to lift it.
-        let history = &history.departed_by(tx.departed());
+        // one is neither evidence nor a reason to lift it. A reason to lift it
+        // is any answer that may have reached the client, and the evidence is
+        // what certainly had (`received::held_to_what_it_had`).
+        use crate::transaction_history::TransactionHistory;
         // Single-finding body behind an Option: `?` ends it early, and the
         // one finding (or none) becomes the vector.
-        let finding = || -> Option<Violation> {
+        let finding = |history: &TransactionHistory| -> Option<Violation> {
             // The finding presumes the cache that revalidated is a private
             // one, and a request that came through an intermediary says it did
             // not: a proxy and a gateway each send `Via` in the requests they
@@ -219,7 +221,9 @@ impl Rule for SMaxAgeEnforced {
 
             None
         };
-        Vec::from_iter(finding())
+        Vec::from_iter(crate::helpers::received::held_to_what_it_had(
+            history, tx, finding,
+        ))
     }
 }
 

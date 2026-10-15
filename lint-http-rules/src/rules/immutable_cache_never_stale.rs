@@ -128,11 +128,13 @@ impl Rule for ImmutableCacheNeverStale {
     ) -> Vec<Violation> {
         // Every claim here is about the client, so it reads only what could
         // have reached the client: an answer to a request that left after this
-        // one is neither evidence nor a reason to lift it.
-        let history = &history.departed_by(tx.departed());
+        // one is neither evidence nor a reason to lift it. A reason to lift it
+        // is any answer that may have reached the client, and the evidence is
+        // what certainly had (`received::held_to_what_it_had`).
+        use crate::transaction_history::TransactionHistory;
         // Single-finding body behind an Option: `?` ends it early, and the
         // one finding (or none) becomes the vector.
-        let finding = || -> Option<Violation> {
+        let finding = |history: &TransactionHistory| -> Option<Violation> {
             // The most recent prior response with an immutable directive that
             // isn't simultaneously forbidding caching **and that this request
             // could have been served from**. Carrying the directive does not make
@@ -239,7 +241,9 @@ impl Rule for ImmutableCacheNeverStale {
 
             None
         };
-        Vec::from_iter(finding())
+        Vec::from_iter(crate::helpers::received::held_to_what_it_had(
+            history, tx, finding,
+        ))
     }
 }
 
@@ -747,8 +751,14 @@ mod tests {
         assert!(v.is_none(), "unconditional fresh use should not warn");
     }
 
+    /// **An entry still arriving when the request left is no entry it
+    /// revalidated early.** Its request left twenty seconds before its stamp
+    /// and the judged one ten seconds before its own, a second later: the
+    /// answer was on the wire when the request left, and may not have reached
+    /// the cache. This was reported, reading the answer as stored and the time
+    /// since it as negative and clamped.
     #[test]
-    fn conditional_with_age_and_negative_elapsed() {
+    fn an_entry_still_arriving_when_the_request_left_was_not_revalidated_early() {
         let rule = ImmutableCacheNeverStale;
         let base = Utc::now();
         let mut prev = make_prev_with_headers(&[("cache-control", "max-age=50, immutable")], base);
@@ -758,9 +768,6 @@ mod tests {
             .unwrap()
             .headers
             .append("age", HeaderValue::from_static("5"));
-        // The request left while that answer was still arriving: recorded
-        // after it, it departed ten seconds before its stamp, so the time
-        // since is negative, and clamped.
         prev.timing.duration_ms = 20_000;
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
         tx.client = crate::test_helpers::make_test_client();
@@ -770,7 +777,6 @@ mod tests {
         tx.timestamp = base + chrono::Duration::seconds(1);
         tx.timing.duration_ms = 11_000;
         let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev]);
-        // age_val=5, elapsed clamped to 0 -> current_age=5 < freshness(50) => violation
         let v = crate::test_helpers::run_rule(
             &rule,
             &tx,
@@ -779,7 +785,7 @@ mod tests {
                 "immutable_cache_never_stale",
             ]),
         );
-        assert!(v.is_some());
+        assert!(v.is_none());
     }
 
     #[test]

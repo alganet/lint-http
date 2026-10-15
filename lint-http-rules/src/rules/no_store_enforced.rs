@@ -119,8 +119,10 @@ impl Rule for NoStoreEnforced {
     ) -> Vec<Violation> {
         // Every claim here is about the client, so it reads only what could
         // have reached the client: an answer to a request that left after this
-        // one is neither evidence nor a reason to lift it.
-        let history = &history.departed_by(tx.departed());
+        // one is neither evidence nor a reason to lift it. What may have
+        // reached it licenses a validator, an answer still arriving included;
+        // what it is accused of keeping is only what had certainly arrived.
+        let history = &history.handed_to(tx);
         // One finding per validator the client offered. Each member of an
         // `If-None-Match` names a different stored response, so a request
         // listing three tags that could only have come from `no-store`
@@ -185,6 +187,11 @@ impl Rule for NoStoreEnforced {
                     &prev_tx.request.headers,
                     &resp.headers,
                 );
+                // A `no-store` answer still arriving when this request left is
+                // no evidence that the client kept it: it may not have had it.
+                if !stored && !prev_tx.complete_before(tx) {
+                    continue;
+                }
 
                 // As written, on both sides of the comparison: `etagc` admits
                 // `obs-text`, and a tag `to_str` refused was a validator neither
@@ -617,7 +624,8 @@ mod tests {
     #[test]
     fn a_last_modified_a_storable_response_offered_is_not_evidence_either() {
         let rule = NoStoreEnforced;
-        let base = Utc::now();
+        // Answers that had ended before the request judged left.
+        let base = Utc::now() - chrono::Duration::seconds(10);
         let date = "Wed, 21 Oct 2015 07:28:00 GMT";
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&["no_store_enforced"]);
 

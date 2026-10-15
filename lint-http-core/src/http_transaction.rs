@@ -289,6 +289,21 @@ impl HttpTransaction {
             .checked_sub_signed(chrono::Duration::milliseconds(1))
             .unwrap_or(DateTime::<Utc>::MIN_UTC)
     }
+
+    /// Whether this exchange's answer had certainly ended before `request`
+    /// left: its record is stamped by the earliest instant `request` may have
+    /// left.
+    ///
+    /// **A claim that `request`'s sender had this answer rests on this.** An
+    /// answer whose own request left first may have handed its header
+    /// section already, which is what a reading that excuses the sender asks
+    /// ([`TransactionHistory::departed_by`](crate::transaction_history::TransactionHistory::departed_by));
+    /// one whose body was still arriving when `request` left may not have
+    /// reached it, so it is no evidence that the sender held what it said, or
+    /// ignored it.
+    pub fn complete_before(&self, request: &HttpTransaction) -> bool {
+        self.timestamp <= request.departed_earliest()
+    }
 }
 
 #[cfg(test)]

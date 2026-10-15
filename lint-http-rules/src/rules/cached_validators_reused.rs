@@ -98,11 +98,13 @@ impl Rule for CachedValidatorsReused {
     ) -> Vec<Violation> {
         // Every claim here is about the client, so it reads only what could
         // have reached the client: an answer to a request that left after this
-        // one is neither evidence nor a reason to lift it.
-        let history = &history.departed_by(tx.departed());
+        // one is neither evidence nor a reason to lift it. A reason to lift it
+        // is any answer that may have reached the client, and the evidence is
+        // what certainly had (`received::held_to_what_it_had`).
+        use crate::transaction_history::TransactionHistory;
         // Single-finding body behind an Option: `?` ends it early, and the
         // one finding (or none) becomes the vector.
-        let finding = || -> Option<Violation> {
+        let finding = |history: &TransactionHistory| -> Option<Violation> {
             // Only a GET re-request is in scope. If-None-Match / If-Modified-Since
             // are the cache-revalidation preconditions, and RFC 9110 §13.1.2's client
             // SHOULD is written "when making a GET request". On other methods a validator
@@ -274,7 +276,9 @@ impl Rule for CachedValidatorsReused {
                 None
             }
         };
-        Vec::from_iter(finding())
+        Vec::from_iter(crate::helpers::received::held_to_what_it_had(
+            history, tx, finding,
+        ))
     }
 }
 

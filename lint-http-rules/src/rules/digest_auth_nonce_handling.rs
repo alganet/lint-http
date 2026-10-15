@@ -179,11 +179,14 @@ impl Rule for DigestAuthNonceHandling {
     ) -> Vec<Violation> {
         // Every claim here is about the client, so it reads only what could
         // have reached the client: an answer to a request that left after this
-        // one is neither evidence nor a reason to lift it. The challenge a
-        // credential answers is one that may have reached it, so a `401`
-        // still streaming its body when the request left is asked too; the
-        // counts it sent before are the requests it had made.
+        // one is neither evidence nor a reason to lift it. A credential with a
+        // challenge to answer is one that may have been handed one, a `401`
+        // still streaming its body when the request left included; a
+        // credential compared with *the* challenge it answers is compared
+        // with one the client had certainly read. The counts it sent before
+        // are the requests it had made.
         let handed = &history.handed_to(tx);
+        let had = &history.complete_by(tx.departed_earliest());
         let history = &history.departed_by(tx.departed());
         // One finding per credential line, never one per request. Each line
         // is joined to *its own* exchange's challenge: RFC 7616 § 3.8 puts the
@@ -203,7 +206,9 @@ impl Rule for DigestAuthNonceHandling {
                     .iter()
                     .map(move |hv| (e, hv))
             })
-            .filter_map(|(exchange, hv)| credential_finding(exchange, hv, handed, history, ctx))
+            .filter_map(|(exchange, hv)| {
+                credential_finding(exchange, hv, [handed, had], history, ctx)
+            })
             .collect()
     }
 }
@@ -214,7 +219,7 @@ impl Rule for DigestAuthNonceHandling {
 fn credential_finding(
     exchange: &crate::helpers::auth::AuthExchange,
     hv: &hyper::header::HeaderValue,
-    handed: &crate::transaction_history::TransactionHistory,
+    [handed, had]: [&crate::transaction_history::TransactionHistory; 2],
     history: &crate::transaction_history::TransactionHistory,
     ctx: &crate::rules::RuleContext<'_>,
 ) -> Option<Violation> {
@@ -241,14 +246,23 @@ fn credential_finding(
         .map(|v| v.trim_matches('"').to_string());
     let nc_str = params.get("nc").map(|v| v.as_str());
 
-    let answered =
+    let may_answer =
         crate::helpers::answered_challenge::digest_challenge_answered(handed, exchange, &params);
+    // The newest challenge that may have reached the client is the one it
+    // answers, and the checks below hold the credential to it only where the
+    // client had certainly read it. Where a newer one was still arriving when
+    // the request left, the client may be answering either.
+    let answered = may_answer.clone().filter(|newest| {
+        crate::helpers::answered_challenge::digest_challenge_answered(had, exchange, &params)
+            .as_ref()
+            == Some(newest)
+    });
     let last_challenge_nonce = answered.as_ref().map(|c| &c.nonce);
     let last_challenge_opaque = answered.as_ref().and_then(|c| c.opaque.as_ref());
     let last_challenge_stale = answered.as_ref().and_then(|c| c.stale.clone());
 
     // 1. nonce must have been offered in a challenge for this realm
-    if nonce.is_some() && answered.is_none() {
+    if nonce.is_some() && may_answer.is_none() {
         let realm = params
             .get("realm")
             .map(|r| r.trim_matches('"'))

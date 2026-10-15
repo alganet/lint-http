@@ -157,11 +157,13 @@ impl Rule for AcceptRangesOnPartialContent {
     ) -> Vec<Violation> {
         // Every claim here is about the client, so it reads only what could
         // have reached the client: an answer to a request that left after this
-        // one is neither evidence nor a reason to lift it.
-        let history = &history.departed_by(tx.departed());
+        // one is neither evidence nor a reason to lift it. A reason to lift it
+        // is any answer that may have reached the client, and the evidence is
+        // what certainly had (`received::held_to_what_it_had`).
+        use crate::transaction_history::TransactionHistory;
         // Single-finding body behind an Option: `?` ends it early, and the
         // one finding (or none) becomes the vector.
-        let finding = || -> Option<Violation> {
+        let finding = |history: &TransactionHistory| -> Option<Violation> {
             // The subject is a request that asks for a range, and presence is the
             // whole of it: the advice below is against attempting a range request at
             // all, so a value this rule cannot read is still a range request.
@@ -269,7 +271,9 @@ impl Rule for AcceptRangesOnPartialContent {
             // cite(RFC 9110 § 15.3.7): "A client MUST inspect a 206 response's Content-Type and Content-Range field(s) to determine what parts are enclosed and whether additional requests are needed."
             None
         };
-        Vec::from_iter(finding())
+        Vec::from_iter(crate::helpers::received::held_to_what_it_had(
+            history, tx, finding,
+        ))
     }
 }
 

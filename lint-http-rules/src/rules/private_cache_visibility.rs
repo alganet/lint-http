@@ -97,8 +97,11 @@ impl Rule for PrivateCacheVisibility {
     ) -> Vec<Violation> {
         // Every claim here is about the client, so it reads only what could
         // have reached the client: an answer to a request that left after this
-        // one is neither evidence nor a reason to lift it.
-        let history = &history.departed_by(tx.departed());
+        // one is neither evidence nor a reason to lift it. What may have
+        // reached this client accounts for a validator, an answer still
+        // arriving included; what another client was handed is evidence only
+        // once that answer had ended, since a cache stores what it received.
+        let history = &history.handed_to(tx);
         // One finding per validator the request presents that another client
         // was handed under `private`. Each is its own evidence of a stored
         // private response: a request naming two such tags, or a tag and a
@@ -135,7 +138,7 @@ impl Rule for PrivateCacheVisibility {
             let private_responses = || {
                 history
                     .responses()
-                    .filter(|(past, _)| past.client != tx.client)
+                    .filter(|(past, _)| past.client != tx.client && past.complete_before(tx))
                     .filter(|(_, resp)| {
                         crate::helpers::cache_control::has_unqualified(&resp.headers, "private")
                     })

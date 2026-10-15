@@ -147,7 +147,33 @@ pub fn make_test_transaction() -> crate::http_transaction::HttpTransaction {
     hm.insert("user-agent", HeaderValue::from_static("test-agent"));
     tx.request.headers = hm;
     tx.timing = TimingInfo { duration_ms: 5 };
+    tx.timestamp = next_stamp();
     tx
+}
+
+/// The clock [`make_test_transaction`] stamps by: the present, and never
+/// sooner than ten milliseconds after the last transaction this thread made.
+///
+/// **A test writes its exchanges in the order they completed**, earliest
+/// first, and reads each one it made before the judged request as one that
+/// had ended before that request left. Stamped by the wall clock, two made
+/// back to back fell inside one microsecond, and a request whose five
+/// milliseconds on the wire reached back past its predecessor's stamp was one
+/// that left while that answer was still arriving. Ten milliseconds is past a
+/// request's whole duration and the millisecond a departure is read to.
+fn next_stamp() -> chrono::DateTime<chrono::Utc> {
+    thread_local! {
+        static LAST: std::cell::Cell<Option<chrono::DateTime<chrono::Utc>>> =
+            const { std::cell::Cell::new(None) };
+    }
+    LAST.with(|last| {
+        let now = chrono::Utc::now();
+        let stamp = last.get().map_or(now, |prev| {
+            now.max(prev + chrono::Duration::milliseconds(10))
+        });
+        last.set(Some(stamp));
+        stamp
+    })
 }
 
 /// Create a test transaction with the specified request headers.
