@@ -5,19 +5,14 @@
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::trailer::{
-    RFC_9110_6_5_1, RFC_9110_6_6_2, RFC_9110_7_6_1, TRAILER_CONNECTION_OPTION_FORBIDDEN,
-    TRAILER_FIELD_FORBIDDEN, TRAILER_MEMBER_MISSING,
+    RFC_9110_6_5_1, RFC_9110_6_6_2, RFC_9110_7_6_1, TRAILER_FIELD_FORBIDDEN, TRAILER_MEMBER_MISSING,
 };
 use crate::violations::ViolationDef;
 
 /// Three, and they are three because the losses are three: a value that
 /// arrives too late to be used, a value an intermediary removes before it
 /// arrives at all, and a preparation a recipient could not make.
-static DECLARED: &[&ViolationDef] = &[
-    &TRAILER_FIELD_FORBIDDEN,
-    &TRAILER_CONNECTION_OPTION_FORBIDDEN,
-    &TRAILER_MEMBER_MISSING,
-];
+static DECLARED: &[&ViolationDef] = &[&TRAILER_FIELD_FORBIDDEN, &TRAILER_MEMBER_MISSING];
 
 /// The fields that actually arrive after the content, and whether they may.
 ///
@@ -79,7 +74,7 @@ impl RuleMeta for TrailerFieldsValid {
     }
 
     fn description(&self) -> &'static str {
-        "Validates the fields that actually arrive in a message's trailer section — the fields sent after the content, in a request or a response.\n\nA field is reported for one of three reasons:\n\n- **Its own definition does not permit the usage.** RFC 9110 §6.5.1: a sender MUST NOT generate a trailer field unless it knows the corresponding field definition permits it. Reported for the fields whose definitions this linter holds and which do not: message framing (`Content-Length`, `Transfer-Encoding`), routing (`Host`, `Forwarded`), request modifiers (`Cache-Control`, `Expect`, `Max-Forwards`, `Pragma`, `Range`, `TE`, and the five `If-*` conditionals), authentication (`Authorization`, `WWW-Authenticate`, `Proxy-Authenticate`, `Proxy-Authorization`), response controls (`Age`, `Date`, `Expires`, `Location`, `Retry-After`, `Vary`, `Warning`), content format (`Content-Encoding`, `Content-Range`, `Content-Type`), the connection-specific `Connection`, `Keep-Alive`, `Proxy-Connection` and `Upgrade`, `Trailer` itself, which would announce a section the recipient has finished reading, `Early-Data`, whose definition (RFC 8470 §5.1) is the one that answers §6.5.1's question by name: \"An Early-Data header field MUST NOT be included in responses or request trailers.\" — and, past §6.5.1's categories, every other field whose definition is in a document this linter cites and says nothing of a trailer section: content negotiation (`Accept`, `Accept-Encoding`, `Accept-Language`), request and response context (`From`, `Referer`, `User-Agent`, `Allow`, `Server`), representation metadata (`Content-Language`, `Content-Location`, `Last-Modified`), `Via`, the retired `Accept-Charset`, `Content-MD5`, `Digest`, `Want-Digest`, `Expect-CT` and `P3P`, cookies in both directions, `Link`, `Origin`, `Strict-Transport-Security`, the WebSocket handshake fields, and the fields of the web platform's documents (CORS, Fetch Metadata, the embedder, opener and resource policies, CSP, `Permissions-Policy`, `Referrer-Policy`, `X-Frame-Options`, `X-Content-Type-Options` and the rest).\n- **This message's own `Connection` names it.** A field listed as a connection-option carries control information for the current connection, and RFC 9110 §7.6.1 has every intermediary remove such a field from the trailer section before forwarding. The `Connection` consulted is the one in the same message as the trailer section, across all of its field lines.\n- **The `Trailer` declaration did not indicate it.** Where a message carries a `Trailer` header field, RFC 9110 §6.6.2's SHOULD asks it to indicate which fields might appear in the trailers, so a field that arrives unannounced is reported. `Trailer:` carrying nothing is a legal, empty declaration that announces no field at all — it is read, not treated as missing.\n\n**Scope limit, and it is the requirement's shape rather than an omission.** §6.5.1 is deny-by-default — RFC 9110 §16.3.2 says a new field is not allowable in trailers unless its definition says so — while the first check above is a list of names, which answers the opposite question. It cannot be inverted here: for a field this linter holds no definition of (`X-Checksum`, `Grpc-Status`), only the sender knows whether its definition permits the usage, and reporting all of them would report the senders that read their own specification. So a field absent from the list passes, and its passing is not a verdict. Six fields whose definitions this linter holds are *not* reported, because each definition grants the section: `ETag` (RFC 9110 §8.8.3), `Accept-Ranges` (§14.3), `Content-Digest` and `Repr-Digest` (RFC 9530 §2 and §3), and `Authentication-Info` and `Proxy-Authentication-Info`, which §11.6.3 and §11.7.3 permit in a trailer section when the authentication scheme allows it — the scheme is not visible here, so the sender is believed. `Server-Timing` passes too: its specification shows it in a trailer section in an example, and says so nowhere normative.\n\nTwo further sentences of §6.5.1 are left alone deliberately: that a trailer section is only possible where the framing enables one (a trailer section reaches this rule only because framing delivered it), and that a server SHOULD NOT send trailer fields it *believes* the user agent needs to receive (a belief, which no capture records).\n\nThis rule complements `trailer_header_valid`, which reads the `Trailer` declaration's own syntax. Announcing a field and sending one are two acts; this rule judges the second."
+        "Validates the fields that actually arrive in a message's trailer section — the fields sent after the content, in a request or a response.\n\nA field is reported for one of two reasons:\n\n- **Its own definition does not permit the usage.** RFC 9110 §6.5.1: a sender MUST NOT generate a trailer field unless it knows the corresponding field definition permits it. Reported for the fields whose definitions this linter holds and which do not: message framing (`Content-Length`, `Transfer-Encoding`), routing (`Host`, `Forwarded`), request modifiers (`Cache-Control`, `Expect`, `Max-Forwards`, `Pragma`, `Range`, `TE`, and the five `If-*` conditionals), authentication (`Authorization`, `WWW-Authenticate`, `Proxy-Authenticate`, `Proxy-Authorization`), response controls (`Age`, `Date`, `Expires`, `Location`, `Retry-After`, `Vary`, `Warning`), content format (`Content-Encoding`, `Content-Range`, `Content-Type`), the connection-specific `Connection`, `Keep-Alive`, `Proxy-Connection` and `Upgrade`, `Trailer` itself, which would announce a section the recipient has finished reading, `Early-Data`, whose definition (RFC 8470 §5.1) is the one that answers §6.5.1's question by name: \"An Early-Data header field MUST NOT be included in responses or request trailers.\" — and, past §6.5.1's categories, every other field whose definition is in a document this linter cites and says nothing of a trailer section: content negotiation (`Accept`, `Accept-Encoding`, `Accept-Language`), request and response context (`From`, `Referer`, `User-Agent`, `Allow`, `Server`), representation metadata (`Content-Language`, `Content-Location`, `Last-Modified`), `Via`, the retired `Accept-Charset`, `Content-MD5`, `Digest`, `Want-Digest`, `Expect-CT` and `P3P`, cookies in both directions, `Link`, `Origin`, `Strict-Transport-Security`, the WebSocket handshake fields, and the fields of the web platform's documents (CORS, Fetch Metadata, the embedder, opener and resource policies, CSP, `Permissions-Policy`, `Referrer-Policy`, `X-Frame-Options`, `X-Content-Type-Options` and the rest).\n- **The `Trailer` declaration did not indicate it.** Where a message carries a `Trailer` header field, RFC 9110 §6.6.2's SHOULD asks it to indicate which fields might appear in the trailers, so a field that arrives unannounced is reported. `Trailer:` carrying nothing is a legal, empty declaration that announces no field at all — it is read, not treated as missing.\n\n**A field this message's own `Connection` lists is not reported.** RFC 9110 §7.6.1 has a sender list a field that carries control information for the current connection, and has every intermediary remove it, from the trailer section as from the header section, before forwarding: the listing is the sender doing what the section asks, and the removal is the mechanism working. Such a field answers to the `Trailer` declaration like any other.\n\n**Scope limit, and it is the requirement's shape rather than an omission.** §6.5.1 is deny-by-default — RFC 9110 §16.3.2 says a new field is not allowable in trailers unless its definition says so — while the first check above is a list of names, which answers the opposite question. It cannot be inverted here: for a field this linter holds no definition of (`X-Checksum`, `Grpc-Status`), only the sender knows whether its definition permits the usage, and reporting all of them would report the senders that read their own specification. So a field absent from the list passes, and its passing is not a verdict. Six fields whose definitions this linter holds are *not* reported, because each definition grants the section: `ETag` (RFC 9110 §8.8.3), `Accept-Ranges` (§14.3), `Content-Digest` and `Repr-Digest` (RFC 9530 §2 and §3), and `Authentication-Info` and `Proxy-Authentication-Info`, which §11.6.3 and §11.7.3 permit in a trailer section when the authentication scheme allows it — the scheme is not visible here, so the sender is believed. `Server-Timing` passes too: its specification shows it in a trailer section in an example, and says so nowhere normative.\n\nTwo further sentences of §6.5.1 are left alone deliberately: that a trailer section is only possible where the framing enables one (a trailer section reaches this rule only because framing delivered it), and that a server SHOULD NOT send trailer fields it *believes* the user agent needs to receive (a belief, which no capture records).\n\nThis rule complements `trailer_header_valid`, which reads the `Trailer` declaration's own syntax. Announcing a field and sending one are two acts; this rule judges the second."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -132,8 +127,8 @@ impl RuleMeta for TrailerFieldsValid {
                 snippet: "HTTP/1.1 200 OK\nTransfer-Encoding: chunked\n\n<chunked body>\nContent-Length: 42",
             },
             Example {
-                compliance: Compliance::NonCompliant,
-                label: Some("Control information for this connection, by the sender's own account"),
+                compliance: Compliance::Compliant,
+                label: Some("Control information for this connection, listed as §7.6.1 asks"),
                 snippet: "HTTP/1.1 200 OK\nConnection: keep-alive, X-Hop-State\nTransfer-Encoding: chunked\n\n<chunked body>\nX-Hop-State: value",
             },
             Example {
@@ -231,13 +226,6 @@ fn check_trailers(
     headers: &hyper::HeaderMap,
 ) -> Vec<Violation> {
     let declared = collect_declared_trailers(headers);
-    // The `Connection` consulted is this message's, all of its lines: the options
-    // are one list however many lines carry them, and reading the first line only
-    // made every option after the first invisible.
-    //
-    // cite(RFC 9110 § 7.6.1): "The "Connection" header field allows the sender to list desired control options for the current connection."
-    let connection_val =
-        crate::helpers::headers::combined_field_value_as_written(headers, "connection");
 
     trailers
         .keys()
@@ -269,31 +257,12 @@ fn check_trailers(
                 ));
             }
 
-            // The other half, and the one that depends on this message rather than on
-            // what the field is — and the one case where the general question above is
-            // decidable for a field nobody defined, because the sender answered it
-            // itself: naming a field as a connection-option says its value is control
-            // information for this connection, which is information the recipient needs
-            // before the content, and every intermediary strips it from the trailer
-            // section on the way. The sentence that reaches into that section is cited
-            // on the helper.
-            //
+            // A field this message's own `Connection` lists is not reported. The
+            // sender that lists a field carrying control information for the
+            // connection is doing what § 7.6.1 asks, and every intermediary that
+            // strips it is the mechanism working, so neither is a defect of the
+            // field. It answers to the declaration below like any other field.
             // cite(RFC 9110 § 7.6.1): "When a field aside from Connection is used to supply control information for or about the current connection, the sender MUST list the corresponding field name within the Connection header field."
-            if crate::helpers::field_placement::is_nominated_by_connection(
-                name,
-                connection_val.as_deref(),
-            ) {
-                return Some(ctx.by(party).report_with(
-                    &TRAILER_CONNECTION_OPTION_FORBIDDEN,
-                    format!(
-                        "Trailer field '{}' is named as a connection-option in this \
-                     message's Connection header, so it is control information for \
-                     this connection and every intermediary removes it from the \
-                     trailer section before forwarding",
-                        name
-                    ),
-                ));
-            }
 
             // Undeclared trailer field — asked only of a message that carries a
             // `Trailer` field, because it is the declaration that creates the
@@ -645,7 +614,6 @@ mod tests {
     #[rstest]
     #[case(&[("x-undeclared", "1"), ("content-length", "2")], &["trailer_member_missing", "trailer_field_forbidden"])]
     #[case(&[("content-length", "2"), ("x-undeclared", "1")], &["trailer_field_forbidden", "trailer_member_missing"])]
-    #[case(&[("x-hop", "1"), ("content-length", "2")], &["trailer_connection_option_forbidden", "trailer_field_forbidden"])]
     #[case(&[("content-length", "2"), ("content-type", "text/plain")], &["trailer_field_forbidden", "trailer_field_forbidden"])]
     fn every_defective_field_in_a_section_answers(
         #[case] fields: &[(&str, &str)],
@@ -678,102 +646,53 @@ mod tests {
 
     // ---- Connection-nominated hop-by-hop trailer fields ----
 
-    #[test]
-    fn response_connection_nominated_trailer_is_violation() {
-        let rule = TrailerFieldsValid;
-        let mut tx = make_test_transaction_with_response(200, &[("connection", "X-Custom-Hop")]);
-        let mut trailers = hyper::HeaderMap::new();
-        trailers.insert("x-custom-hop", "value".parse().unwrap());
-        tx.response.as_mut().unwrap().trailers = Some(trailers);
-
-        let v = crate::test_helpers::run_rule(&rule, &tx, &empty_history(), &cfg());
-        assert!(v.is_some());
-        let v = v.unwrap();
-        assert_eq!(v.violation, "trailer_connection_option_forbidden");
-        assert!(v.message.contains("connection-option"));
-    }
-
-    #[test]
-    fn request_connection_nominated_trailer_is_violation() {
-        let rule = TrailerFieldsValid;
-        let mut tx = make_test_transaction();
-        tx.request.headers = make_headers_from_pairs(&[("connection", "X-Req-Hop")]);
-        let mut trailers = hyper::HeaderMap::new();
-        trailers.insert("x-req-hop", "value".parse().unwrap());
-        tx.request.trailers = Some(trailers);
-
-        let v = crate::test_helpers::run_rule(&rule, &tx, &empty_history(), &cfg());
-        assert!(v.is_some());
-        let v = v.unwrap();
-        assert_eq!(v.violation, "trailer_connection_option_forbidden");
-        assert!(v.message.contains("connection-option"));
-    }
-
-    #[test]
-    fn connection_nominated_case_insensitive_match() {
-        let rule = TrailerFieldsValid;
-        let mut tx = make_test_transaction_with_response(200, &[("connection", "X-CUSTOM-HOP")]);
-        let mut trailers = hyper::HeaderMap::new();
-        trailers.insert("x-custom-hop", "value".parse().unwrap());
-        tx.response.as_mut().unwrap().trailers = Some(trailers);
-
-        let v = crate::test_helpers::run_rule(&rule, &tx, &empty_history(), &cfg());
-        assert!(v.is_some());
-        let v = v.unwrap();
-        assert_eq!(v.violation, "trailer_connection_option_forbidden");
-        assert!(v.message.contains("connection-option"));
-    }
-
-    /// The connection options are one list however many `Connection` lines carry
-    /// them. Reading the first line only made every option after the first
-    /// invisible — and `Connection: keep-alive` in front of the interesting one is
-    /// the ordinary shape of a message, not a contrived one.
-    #[test]
-    fn connection_option_on_a_later_line_is_still_a_connection_option() {
-        let rule = TrailerFieldsValid;
+    /// A trailer field its own message's `Connection` lists is the sender doing
+    /// what § 7.6.1 asks, in a request or a response, however the option is
+    /// spelled and on whichever line of the field it sits.
+    #[rstest]
+    #[case::response(false, &["X-Custom-Hop"])]
+    #[case::request(true, &["X-Custom-Hop"])]
+    #[case::case_folded(false, &["X-CUSTOM-HOP"])]
+    #[case::later_line(false, &["keep-alive", "X-Custom-Hop"])]
+    fn a_trailer_field_listed_in_connection_is_not_reported(
+        #[case] request: bool,
+        #[case] connection: &[&str],
+    ) {
         let mut tx = make_test_transaction_with_response(200, &[]);
-        let mut hm = hyper::HeaderMap::new();
-        hm.append("connection", "keep-alive".parse().unwrap());
-        hm.append("connection", "X-Custom-Hop".parse().unwrap());
-        tx.response.as_mut().unwrap().headers = hm;
-
+        let mut headers = hyper::HeaderMap::new();
+        for line in connection {
+            headers.append("connection", line.parse().unwrap());
+        }
         let mut trailers = hyper::HeaderMap::new();
         trailers.insert("x-custom-hop", "value".parse().unwrap());
-        tx.response.as_mut().unwrap().trailers = Some(trailers);
+        if request {
+            tx.request.headers = headers;
+            tx.request.trailers = Some(trailers);
+        } else {
+            let response = tx.response.as_mut().unwrap();
+            response.headers = headers;
+            response.trailers = Some(trailers);
+        }
 
-        let v = crate::test_helpers::run_rule(&rule, &tx, &empty_history(), &cfg());
-        assert!(v.is_some(), "second Connection line was not read");
-        let v = v.unwrap();
-        assert_eq!(v.violation, "trailer_connection_option_forbidden");
-        assert!(v.message.contains("connection-option"));
-    }
-
-    /// A request's connection options are that request's, and a response's trailer
-    /// section is measured against the response's own header section.
-    #[test]
-    fn request_connection_option_does_not_reach_the_response_trailers() {
-        let rule = TrailerFieldsValid;
-        let mut tx = make_test_transaction_with_response(200, &[]);
-        tx.request.headers = make_headers_from_pairs(&[("connection", "X-Custom-Hop")]);
-
-        let mut trailers = hyper::HeaderMap::new();
-        trailers.insert("x-custom-hop", "value".parse().unwrap());
-        tx.response.as_mut().unwrap().trailers = Some(trailers);
-
-        let v = crate::test_helpers::run_rule(&rule, &tx, &empty_history(), &cfg());
+        let v = crate::test_helpers::run_rule(&TrailerFieldsValid, &tx, &empty_history(), &cfg());
         assert!(v.is_none(), "{v:?}");
     }
 
+    /// Listing it in `Connection` is no exemption from the declaration: a
+    /// `Trailer` that announced something else still fell short of this field.
     #[test]
-    fn trailer_not_in_connection_is_ok() {
-        let rule = TrailerFieldsValid;
-        let mut tx = make_test_transaction_with_response(200, &[("connection", "X-Custom-Hop")]);
+    fn a_trailer_field_listed_in_connection_still_answers_to_the_declaration() {
+        let mut tx = make_test_transaction_with_response(
+            200,
+            &[("connection", "X-Custom-Hop"), ("trailer", "X-Other")],
+        );
         let mut trailers = hyper::HeaderMap::new();
-        trailers.insert("x-other", "value".parse().unwrap());
+        trailers.insert("x-custom-hop", "value".parse().unwrap());
         tx.response.as_mut().unwrap().trailers = Some(trailers);
 
-        let v = crate::test_helpers::run_rule(&rule, &tx, &empty_history(), &cfg());
-        assert!(v.is_none());
+        let v = crate::test_helpers::run_rule(&TrailerFieldsValid, &tx, &empty_history(), &cfg())
+            .expect("the declaration did not indicate it");
+        assert_eq!(v.violation, "trailer_member_missing", "{}", v.message);
     }
 
     #[test]

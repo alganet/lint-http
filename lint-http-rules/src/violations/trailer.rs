@@ -93,44 +93,6 @@ defects! {
         strength: Strength::Must,
     }
 
-    /// A trailer field this message's own `Connection` names as a
-    /// connection-option.
-    ///
-    /// **The one case where the deny-by-default question is decidable for a
-    /// field nobody defined**, and it is decidable because the sender answered
-    /// it: listing a name in `Connection` says that field carries control
-    /// information for *this* connection. So the answer does not depend on
-    /// knowing what the field is — it depends on what this message said about
-    /// it.
-    ///
-    /// **Separate from [`TRAILER_FIELD_FORBIDDEN`] because the loss is a
-    /// different one.** There a value arrives too late to be used; here it does
-    /// not arrive at all — an intermediary is required to strip it, by name,
-    /// from the trailer section before forwarding. A sender fixing the first
-    /// moves the field into the header section; a sender fixing this one learns
-    /// that the field never reaches the peer at all, whichever section carries
-    /// it.
-    ///
-    /// **Not [`field_connection_specific_forbidden`](crate::violations::field)**,
-    /// which is HTTP/2's and HTTP/3's prohibition on the whole hop-by-hop
-    /// mechanism. That entry answers for a version that has no `Connection`
-    /// field; this one answers for a version that has one and used it.
-    ///
-    /// `warn`, and `Unstated`: § 7.6.1's MUST binds the intermediary that
-    /// strips the field, not the sender that listed it. The value is lost and
-    /// the message is not. [`TRAILER_FIELD_FORBIDDEN`] ranked with this until
-    /// its own sentence, a MUST NOT on the sender, set it at `error`.
-    ///
-    // cite(RFC 9110 § 7.6.1): "Intermediaries MUST parse a received Connection header field before a message is forwarded and, for each connection-option in this field, remove any header or trailer field(s) from the message with the same name as the connection-option, and then remove the Connection header field itself"
-    TRAILER_CONNECTION_OPTION_FORBIDDEN = {
-        id: "trailer_connection_option_forbidden",
-        title: "A trailer field is named as a connection-option in this message",
-        message: "",
-        default_severity: Severity::Warn,
-        spec: &[RFC_9110_7_6_1],
-        strength: Strength::Unstated,
-    }
-
     /// A field arrives in the trailer section that the message's `Trailer`
     /// header did not name.
     ///
@@ -205,25 +167,24 @@ defects! {
 mod tests {
     use super::*;
 
-    /// Four entries and three levels, and every step is a different sentence
+    /// Three entries and three levels, and every step is a different sentence
     /// rather than a different loss.
     ///
     /// `trailer_field_forbidden` quotes a sender told not to generate the
     /// field. `trailer_member_missing` quotes a sender told it `SHOULD`
-    /// announce what it intends to send. `trailer_connection_option_forbidden`
-    /// quotes an *intermediary* required to strip the field, which prohibits
-    /// the sender nothing, and `trailer_member_invalid` quotes a list that
-    /// "indicates which fields might be present" — which a name that cannot
-    /// arrive still satisfies. The two prohibitions used to rank together and
-    /// the two declarations below them; the line now falls between the two
-    /// prohibitions instead.
+    /// announce what it intends to send, and `trailer_member_invalid` quotes a
+    /// list that "indicates which fields might be present" — which a name that
+    /// cannot arrive still satisfies.
+    ///
+    /// **A trailer field this message's own `Connection` lists has no entry.**
+    /// § 7.6.1 has a sender list a field that carries control information for
+    /// the connection, and has every intermediary strip it: the listing is the
+    /// sender's MUST and the stripping the mechanism working, so neither is a
+    /// defect of the field. An entry reporting it quoted the intermediary's
+    /// sentence and ranked between the two prohibitions, and was retired.
     #[test]
     fn the_subject_ranks_on_which_sentence_reaches_the_sender() {
         assert_eq!(TRAILER_FIELD_FORBIDDEN.default_severity, Severity::Error);
-        assert_eq!(
-            TRAILER_CONNECTION_OPTION_FORBIDDEN.default_severity,
-            Severity::Warn
-        );
         assert_eq!(TRAILER_MEMBER_MISSING.default_severity, Severity::Warn);
         assert!(TRAILER_MEMBER_INVALID.default_severity < TRAILER_MEMBER_MISSING.default_severity);
         assert!(TRAILER_MEMBER_INVALID.default_severity < TRAILER_FIELD_FORBIDDEN.default_severity);

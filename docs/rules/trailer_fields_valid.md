@@ -10,11 +10,12 @@ SPDX-License-Identifier: ISC
 
 Validates the fields that actually arrive in a message's trailer section — the fields sent after the content, in a request or a response.
 
-A field is reported for one of three reasons:
+A field is reported for one of two reasons:
 
 - **Its own definition does not permit the usage.** RFC 9110 §6.5.1: a sender MUST NOT generate a trailer field unless it knows the corresponding field definition permits it. Reported for the fields whose definitions this linter holds and which do not: message framing (`Content-Length`, `Transfer-Encoding`), routing (`Host`, `Forwarded`), request modifiers (`Cache-Control`, `Expect`, `Max-Forwards`, `Pragma`, `Range`, `TE`, and the five `If-*` conditionals), authentication (`Authorization`, `WWW-Authenticate`, `Proxy-Authenticate`, `Proxy-Authorization`), response controls (`Age`, `Date`, `Expires`, `Location`, `Retry-After`, `Vary`, `Warning`), content format (`Content-Encoding`, `Content-Range`, `Content-Type`), the connection-specific `Connection`, `Keep-Alive`, `Proxy-Connection` and `Upgrade`, `Trailer` itself, which would announce a section the recipient has finished reading, `Early-Data`, whose definition (RFC 8470 §5.1) is the one that answers §6.5.1's question by name: "An Early-Data header field MUST NOT be included in responses or request trailers." — and, past §6.5.1's categories, every other field whose definition is in a document this linter cites and says nothing of a trailer section: content negotiation (`Accept`, `Accept-Encoding`, `Accept-Language`), request and response context (`From`, `Referer`, `User-Agent`, `Allow`, `Server`), representation metadata (`Content-Language`, `Content-Location`, `Last-Modified`), `Via`, the retired `Accept-Charset`, `Content-MD5`, `Digest`, `Want-Digest`, `Expect-CT` and `P3P`, cookies in both directions, `Link`, `Origin`, `Strict-Transport-Security`, the WebSocket handshake fields, and the fields of the web platform's documents (CORS, Fetch Metadata, the embedder, opener and resource policies, CSP, `Permissions-Policy`, `Referrer-Policy`, `X-Frame-Options`, `X-Content-Type-Options` and the rest).
-- **This message's own `Connection` names it.** A field listed as a connection-option carries control information for the current connection, and RFC 9110 §7.6.1 has every intermediary remove such a field from the trailer section before forwarding. The `Connection` consulted is the one in the same message as the trailer section, across all of its field lines.
 - **The `Trailer` declaration did not indicate it.** Where a message carries a `Trailer` header field, RFC 9110 §6.6.2's SHOULD asks it to indicate which fields might appear in the trailers, so a field that arrives unannounced is reported. `Trailer:` carrying nothing is a legal, empty declaration that announces no field at all — it is read, not treated as missing.
+
+**A field this message's own `Connection` lists is not reported.** RFC 9110 §7.6.1 has a sender list a field that carries control information for the current connection, and has every intermediary remove it, from the trailer section as from the header section, before forwarding: the listing is the sender doing what the section asks, and the removal is the mechanism working. Such a field answers to the `Trailer` declaration like any other.
 
 **Scope limit, and it is the requirement's shape rather than an omission.** §6.5.1 is deny-by-default — RFC 9110 §16.3.2 says a new field is not allowable in trailers unless its definition says so — while the first check above is a list of names, which answers the opposite question. It cannot be inverted here: for a field this linter holds no definition of (`X-Checksum`, `Grpc-Status`), only the sender knows whether its definition permits the usage, and reporting all of them would report the senders that read their own specification. So a field absent from the list passes, and its passing is not a verdict. Six fields whose definitions this linter holds are *not* reported, because each definition grants the section: `ETag` (RFC 9110 §8.8.3), `Accept-Ranges` (§14.3), `Content-Digest` and `Repr-Digest` (RFC 9530 §2 and §3), and `Authentication-Info` and `Proxy-Authentication-Info`, which §11.6.3 and §11.7.3 permit in a trailer section when the authentication scheme allows it — the scheme is not visible here, so the sender is believed. `Server-Timing` passes too: its specification shows it in a trailer section in an example, and says so nowhere normative.
 
@@ -24,7 +25,6 @@ This rule complements `trailer_header_valid`, which reads the `Trailer` declarat
 
 ## Violations
 
-- [trailer_connection_option_forbidden](../violations/trailer_connection_option_forbidden.md) — A trailer field is named as a connection-option in this message
 - [trailer_field_forbidden](../violations/trailer_field_forbidden.md) — A trailer field's definition does not permit the usage
 - [trailer_member_missing](../violations/trailer_member_missing.md) — A trailer field was not named in the Trailer declaration
 
@@ -79,7 +79,7 @@ Transfer-Encoding: chunked
 Content-Length: 42
 ```
 
-### ❌ Bad Control information for this connection, by the sender's own account
+### ✅ Good Control information for this connection, listed as §7.6.1 asks
 
 ```http
 HTTP/1.1 200 OK

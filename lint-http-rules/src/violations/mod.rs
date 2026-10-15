@@ -2274,7 +2274,6 @@ mod tests {
         "status_invalid",
         "strict_transport_security_directive_value_forbidden",
         "structured_field_malformed",
-        "trailer_connection_option_forbidden",
         "trailer_member_invalid",
         "transfer_encoding_coding_redundant",
         "well_known_name_empty",

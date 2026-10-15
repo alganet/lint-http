@@ -3584,10 +3584,6 @@ severity = "error"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
-[violations.trailer_connection_option_forbidden]
-# A trailer field is named as a connection-option in this message
-severity = "warn"
-
 [violations.trailer_field_forbidden]
 # A trailer field's definition does not permit the usage
 # MUST obliges the sender, so this defaults to error.
