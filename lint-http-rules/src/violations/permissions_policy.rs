@@ -28,7 +28,7 @@
 //
 // cite(Permissions Policy § 5.2): "The Member Names must be Tokens."
 
-use crate::lint::Severity;
+use crate::lint::{Severity, Strength};
 use crate::rules::SpecRef;
 use crate::violations::defects;
 
@@ -117,8 +117,8 @@ defects! {
     /// [`priority_incremental_malformed`](crate::violations::priority) makes of
     /// a parameter defined as a Boolean.
     ///
-    /// `info`. The permission is enforced as the sender wrote it; what is lost
-    /// is telemetry about the times it bites.
+    /// `info`, below the keyword. The permission is enforced as the sender
+    /// wrote it; what is lost is telemetry about the times it bites.
     ///
     // cite(Permissions Policy § 5.2): "Member Values may have a Parameter named "report-to", whose value must be a Token."
     PERMISSIONS_POLICY_REPORT_TO_MALFORMED = {
@@ -127,6 +127,12 @@ defects! {
         message: "",
         default_severity: Severity::Info,
         spec: &[PERMISSIONS_POLICY_5_2],
+        strength: Strength::Must,
+        departure: "The must is § 5.2's and binds the sender, so the value breaks a \
+            requirement. What it costs is the endpoint alone: the allowlist beside \
+            it is applied as written, so what is lost is the reports of the times \
+            the policy bites — the low end of the bracket \
+            `cross_origin_opener_policy_report_to_malformed` argues its own level in.",
     }
 }
 

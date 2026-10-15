@@ -14,7 +14,9 @@ _Written where it is reported: this defect's message names the value that caused
 
 ## Obligation
 
-**No one sentence sets this level.** Nothing states a requirement about this defect; or the keyword in the text it cites binds the *recipient* and so says nothing about the peer being reported; or the message cannot show that its sender is the party the keyword binds; or the defect is reported in two places that two sentences of different strength govern, and one level has to answer for both. The severity below is a judgement, argued in the catalogue entry.
+A **`MUST`** binding the sender of the message, so a finding here reports at `error` by default.
+
+**It departs from that level.** The must is § 5.2's and binds the sender, so the value breaks a requirement. What it costs is the endpoint alone: the allowlist beside it is applied as written, so what is lost is the reports of the times the policy bites — the low end of the bracket `cross_origin_opener_policy_report_to_malformed` argues its own level in.
 
 ## Specifications
 
@@ -25,6 +27,8 @@ _Written where it is reported: this defect's message names the value that caused
 ```toml
 [violations.permissions_policy_report_to_malformed]
 # A directive's report-to parameter is not a Token
+# MUST obliges the sender, so this defaults to error.
+# Departs from that: The must is § 5.2's and binds the sender, so the value breaks a requirement. What it costs is the endpoint alone: the allowlist beside it is applied as written, so what is lost is the reports of the times the policy bites — the low end of the bracket `cross_origin_opener_policy_report_to_malformed` argues its own level in.
 severity = "info"
 ```
 
