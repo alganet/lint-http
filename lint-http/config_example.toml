@@ -1127,6 +1127,11 @@ severity = "error"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.alt_svc_authority_empty]
+# Alt-Svc alternative is written with no alt-authority after its '='
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.alt_svc_clear_conflicting]
 # Alt-Svc carries the clear keyword beside an alternative service
 severity = "error"

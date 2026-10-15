@@ -31,6 +31,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [alpn_protocol_name_unregistered](violations/alpn_protocol_name_unregistered.md) — ALPN protocol name is not one this deployment serves
 - [alt_svc_alternative_equals_missing](violations/alt_svc_alternative_equals_missing.md) — Alt-Svc alternative has no '=' between its protocol-id and its alt-authority
 - [alt_svc_authority_character_forbidden](violations/alt_svc_authority_character_forbidden.md) — Alt-Svc alt-authority holds an octet no production of it admits
+- [alt_svc_authority_empty](violations/alt_svc_authority_empty.md) — Alt-Svc alternative is written with no alt-authority after its '='
 - [alt_svc_clear_conflicting](violations/alt_svc_clear_conflicting.md) — Alt-Svc carries the clear keyword beside an alternative service
 - [alt_svc_equals_whitespace_forbidden](violations/alt_svc_equals_whitespace_forbidden.md) — Alt-Svc writes whitespace beside an '=' its grammar prints bare
 - [alt_svc_ma_invalid](violations/alt_svc_ma_invalid.md) — Alt-Svc states a freshness lifetime that cannot be what was meant
