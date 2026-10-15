@@ -84,6 +84,15 @@ HTTP/1.1 401 Unauthorized
 WWW-Authenticate: b@d realm="x"
 ```
 
+### ❌ Bad (a parameter with no scheme before it)
+
+```http
+HTTP/1.1 401 Unauthorized
+WWW-Authenticate: realm="example"
+```
+
+### ❌ Bad
+
 ```http
 HTTP/1.1 401 Unauthorized
 WWW-Authenticate: Basic realm

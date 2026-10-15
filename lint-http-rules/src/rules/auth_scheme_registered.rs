@@ -569,7 +569,7 @@ mod tests {
     #[rstest]
     #[case(" realm=\"x\"", "challenge_scheme_missing")]
     #[case("Basic realm=\"a\", , Bearer realm=\"b\"", "challenge_member_empty")]
-    #[case("b@d realm=\"x\"", "challenge_scheme_missing")]
+    #[case("b@d realm=\"x\"", "auth_scheme_character_forbidden")]
     fn a_malformed_challenge_is_the_neighbours_finding(#[case] value: &str, #[case] id: &str) {
         let mut tx = crate::test_helpers::make_test_transaction_with_response(401, &[]);
         tx.response.as_mut().expect("a response").headers =

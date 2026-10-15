@@ -219,10 +219,10 @@ pub fn split_scheme_and_tail(value: &str) -> (&str, Option<&str>) {
 /// Split a WWW-Authenticate header value into "assembled" challenges.
 ///
 /// This function splits top-level comma-separated members (respecting quoted-strings)
-/// and groups members into challenges: a member that begins with an auth-scheme
-/// (token followed by whitespace or end-of-member) starts a new challenge; subsequent
-/// members without a leading scheme are treated as continuation parameters for
-/// the current challenge.
+/// and groups members into challenges: a member whose first word, up to
+/// whitespace or the end of the member, holds no `=` begins with an auth-scheme
+/// and starts a new challenge; a member whose first word is a name and its `=`
+/// is a continuation parameter for the current challenge.
 ///
 /// Returns the challenges, and beside them the [`AuthDefect`]s of the list
 /// itself: an empty member, a parameter with no challenge before it, or a
@@ -292,22 +292,28 @@ pub fn split_and_group_challenges(s: &str) -> (Vec<String>, Vec<AuthDefect<'_>>)
         // member has no challenge to continue, so `Basic =x` is still read as a
         // scheme followed by what it fails to be.
         // cite(RFC 9110 § 11.2): "auth-param     = token BWS "=" BWS ( token / quoted-string )"
+        //
+        // The name is what the sender wrote before the whitespace or the `=`,
+        // and not the run of `tchar` in it: `r{ealm = "y"` is a parameter whose
+        // name holds an octet, and the run `r` would have left `{ealm` where
+        // the `=` was looked for.
         let name_end = mm
-            .find(|c: char| !crate::helpers::token::is_tchar(c))
+            .find(|c: char| is_sp_or_htab(c) || c == '=')
             .unwrap_or(mm.len());
         let param_with_bws =
             name_end > 0 && name_end < mm.len() && trim_ows(&mm[name_end..]).starts_with('=');
-        let is_new = !(param_with_bws && !challenges.is_empty()) && {
-            let s = mm;
-            if let Some(idx) = s.find(is_sp_or_htab) {
-                let scheme = trim_ows(&s[..idx]);
-                crate::helpers::token::find_invalid_token_char(scheme).is_none()
-            } else if s.contains('=') {
-                false
-            } else {
-                crate::helpers::token::find_invalid_token_char(s).is_none()
-            }
-        };
+        // **What makes a member a parameter is its `=`, not the alphabet of
+        // its first word.** `auth-param` writes its name and then the `=`;
+        // `challenge` writes a scheme and then `1*SP` or nothing, and neither
+        // a scheme nor anything after one begins with `=`. Asking whether the
+        // first word was a clean `token` instead read `{Basic realm="x"` as a
+        // parameter before any scheme and `, B{earer` as a parameter of the
+        // challenge before it -- where `B{earer` one position into a scheme
+        // the sender plainly wrote is that scheme's character, which is how
+        // the credentials side reads the same octet.
+        // cite(RFC 9110 § 11.3): "challenge   = auth-scheme [ 1*SP ( token68 / #auth-param ) ]"
+        let first_word = &mm[..mm.find(is_sp_or_htab).unwrap_or(mm.len())];
+        let is_new = !(param_with_bws && !challenges.is_empty()) && !first_word.contains('=');
 
         if is_new {
             challenges.push(mm.to_string());
@@ -2025,6 +2031,25 @@ mod tests {
         #[case] expected: Result<usize, AuthDefect<'static>>,
     ) {
         assert_eq!(grouped(value).map(|c| c.len()), expected);
+    }
+
+    /// A member is a parameter by its `=` and a challenge without one, whatever
+    /// the alphabet of its first word: a scheme holding an octet `token` does
+    /// not admit is still the scheme the sender wrote, and the challenge is
+    /// read for it. A parameter whose name holds one, with `BWS` before its
+    /// `=`, is still a parameter.
+    #[rstest]
+    #[case("{Basic realm=\"x\"", &["{Basic realm=\"x\""])]
+    #[case("B{asic realm=\"x\"", &["B{asic realm=\"x\""])]
+    #[case("Basic realm=\"x\", {Bearer realm=\"y\"", &["Basic realm=\"x\"", "{Bearer realm=\"y\""])]
+    #[case("Basic realm=\"x\", B{earer", &["Basic realm=\"x\"", "B{earer"])]
+    #[case("Basic realm=\"x\", r{ealm = \"y\"", &["Basic realm=\"x\", r{ealm = \"y\""])]
+    #[case("Basic realm=\"x\", Bearer", &["Basic realm=\"x\"", "Bearer"])]
+    fn a_member_is_a_parameter_by_its_equals_sign(#[case] value: &str, #[case] expected: &[&str]) {
+        assert_eq!(
+            grouped(value),
+            Ok(expected.iter().map(|c| c.to_string()).collect())
+        );
     }
 
     #[test]

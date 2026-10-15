@@ -116,6 +116,11 @@ impl RuleMeta for WwwAuthenticateChallengeSyntax {
             },
             Example {
                 compliance: Compliance::NonCompliant,
+                label: Some("(a parameter with no scheme before it)"),
+                snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: realm=\"example\"",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
                 label: None,
                 snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Basic realm",
             },
@@ -393,22 +398,22 @@ mod tests {
             )
         };
 
-        // Where the octet lands decides what is said about it. In the position
-        // a scheme would have started, the member is not a `token` and so
-        // begins no challenge — which is what the list says when a continuation
-        // arrives with nothing before it. In the `token68`, it is outside that
-        // production's alphabet. Inside a `quoted-string` it is `qdtext` and
-        // conforming, which the reader that refused the whole value could not
-        // say.
+        // Where the octet lands decides what is said about it. In a word with
+        // no `=`, where a challenge begins, it is the scheme's character, as
+        // it would be in a credential's scheme: the member is a challenge
+        // whatever its scheme holds, since only an `=` makes it a parameter.
+        // In the `token68`, it is outside that production's alphabet. Inside
+        // a `quoted-string` it is `qdtext` and conforming, which the reader
+        // that refused the whole value could not say.
         assert_eq!(
             judge(b"B\xffasic realm=\"x\"")
                 .expect("a finding")
                 .violation,
-            "challenge_scheme_missing"
+            "auth_scheme_character_forbidden"
         );
         assert_eq!(
             judge(b"\xff").expect("a finding").violation,
-            "challenge_scheme_missing"
+            "auth_scheme_character_forbidden"
         );
         assert_eq!(
             judge(b"Basic ab\xffcd").expect("a finding").violation,
