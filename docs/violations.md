@@ -169,6 +169,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [content_type_charset_missing](violations/content_type_charset_missing.md) — A text media type does not say which character encoding it used
 - [content_type_missing](violations/content_type_missing.md) — A message carries content and does not say what it is
 - [cookie_attribute_duplicated](violations/cookie_attribute_duplicated.md) — Set-Cookie writes one attribute name more than once
+- [cookie_attribute_empty](violations/cookie_attribute_empty.md) — Set-Cookie writes a ';' with no attribute after it
 - [cookie_attribute_obsolete](violations/cookie_attribute_obsolete.md) — Set-Cookie carries an attribute only RFC 2109 defined
 - [cookie_attribute_separator_space_missing](violations/cookie_attribute_separator_space_missing.md) — Set-Cookie separates an attribute with ';' and no space
 - [cookie_attribute_whitespace_forbidden](violations/cookie_attribute_whitespace_forbidden.md) — Set-Cookie writes whitespace beside an attribute where its grammar has none

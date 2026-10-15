@@ -1750,6 +1750,12 @@ severity = "warn"
 # SHOULD obliges the sender, so this defaults to warn.
 severity = "warn"
 
+[violations.cookie_attribute_empty]
+# Set-Cookie writes a ';' with no attribute after it
+# SHOULD obliges the sender, so this defaults to warn.
+# Departs from that: The SHOULD NOT is § 4.1.1's, and the sibling entries that quote it report at `warn` on the strength of it. This one cannot: § 5.2 is a MUST on the recipient, and it reads a `;` with nothing after it as an attribute with an empty name and ignores it, so the empty attribute changes nothing any conforming user agent does. The bracket `cookie_attribute_separator_space_missing` stands in, for the same separator.
+severity = "info"
+
 [violations.cookie_attribute_obsolete]
 # Set-Cookie carries an attribute only RFC 2109 defined
 severity = "info"

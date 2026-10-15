@@ -28,6 +28,7 @@ It also reports, at `info`, whitespace § 4.1.1's grammar does not print beside 
 ## Violations
 
 - [cookie_attribute_duplicated](../violations/cookie_attribute_duplicated.md) — Set-Cookie writes one attribute name more than once
+- [cookie_attribute_empty](../violations/cookie_attribute_empty.md) — Set-Cookie writes a ';' with no attribute after it
 - [cookie_attribute_obsolete](../violations/cookie_attribute_obsolete.md) — Set-Cookie carries an attribute only RFC 2109 defined
 - [cookie_attribute_separator_space_missing](../violations/cookie_attribute_separator_space_missing.md) — Set-Cookie separates an attribute with ';' and no space
 - [cookie_attribute_whitespace_forbidden](../violations/cookie_attribute_whitespace_forbidden.md) — Set-Cookie writes whitespace beside an attribute where its grammar has none
@@ -96,6 +97,12 @@ Set-Cookie: SID=1;Path=/;Secure
 
 ```http
 Set-Cookie: SID=1; SameSite=Lax ; Secure
+```
+
+### ❌ Bad — every user agent ignores the empty attribute, and § 4.1.1 writes one after every ';'
+
+```http
+Set-Cookie: SID=1; Path=/; Secure;
 ```
 
 ### ❌ Bad — a line with nothing on it sets no cookie

@@ -904,8 +904,8 @@ defects! {
     ///
     /// A `;` with nothing after it, or a second `;` straight after it, is an
     /// empty `cookie-av` and not this defect: adding a space would not make it
-    /// derive. Two spaces are not this defect either; the one it requires is
-    /// there.
+    /// derive, and [`COOKIE_ATTRIBUTE_EMPTY`] says what would. Two spaces are
+    /// not this defect either; the one it requires is there.
     ///
     // cite(RFC 6265 § 4.1.1, label: set-cookie-string): "set-cookie-header = "Set-Cookie:" SP set-cookie-string set-cookie-string = cookie-pair *( ";" SP cookie-av )"
     // cite(RFC 6265 § 4.1.1): "Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:"
@@ -965,6 +965,49 @@ defects! {
             report at `warn` on the strength of it. This one cannot: § 5.2 is a MUST on \
             the recipient, and it strips whitespace from around every name and value, so \
             the whitespace changes nothing any conforming user agent does. The bracket \
+            `cookie_attribute_separator_space_missing` stands in, for the same separator.",
+    }
+
+    /// A `;` in a `Set-Cookie` line with no attribute after it: one ending the
+    /// line, `a=b; Path=/;`, or one straight before another, `a=b;; Path=/`.
+    ///
+    /// **Every `cookie-av` writes something.** Each fixed form opens on its
+    /// name, and `extension-av` is the characters of an attribute nothing else
+    /// names, which the draft that revises § 4.1.1 writes as `1*av-octet`. So
+    /// the `;` promises an attribute the line never writes, and the line
+    /// derives from neither document's grammar. A space would not repair it,
+    /// which is why it is not
+    /// [`COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING`]'s finding.
+    ///
+    /// **A segment holding only whitespace is not this.** `a=b; ; Path=/`
+    /// writes an `SP` where the attribute goes, and `av-octet` admits the
+    /// `SP`, so the segment derives as an `extension-av` of one space; what
+    /// stands there is the sender's, and whether it was meant is no reading
+    /// the grammar makes.
+    ///
+    /// `info`, on [`COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING`]'s footing and
+    /// for its reason: the SHOULD NOT is the sender's, and § 5.2's algorithm,
+    /// a MUST on every user agent, reads the empty segment as an attribute
+    /// with an empty name and ignores it, so no conforming recipient reads the
+    /// line differently. Reported once per line, naming each `;`, because the
+    /// sender made one decision per line.
+    ///
+    // cite(RFC 6265 § 4.1.1, label: set-cookie-string): "set-cookie-header = "Set-Cookie:" SP set-cookie-string set-cookie-string = cookie-pair *( ";" SP cookie-av )"
+    // cite(RFC 6265 § 4.1.1): "Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:"
+    // cite(draft-ietf-httpbis-rfc6265bis § 4.1.1): "extension-av      = 1*av-octet"
+    // cite(RFC 6265 § 5.2): "Process the attribute-name and attribute-value according to the requirements in the following subsections.  (Notice that attributes with unrecognized attribute-names are ignored.)"
+    COOKIE_ATTRIBUTE_EMPTY = {
+        id: "cookie_attribute_empty",
+        title: "Set-Cookie writes a ';' with no attribute after it",
+        message: "",
+        default_severity: Severity::Info,
+        spec: &[RFC_6265_4_1_1, RFC_6265_5_2],
+        strength: Strength::Should,
+        departure: "The SHOULD NOT is § 4.1.1's, and the sibling entries that quote it \
+            report at `warn` on the strength of it. This one cannot: § 5.2 is a MUST on \
+            the recipient, and it reads a `;` with nothing after it as an attribute with \
+            an empty name and ignores it, so the empty attribute changes nothing any \
+            conforming user agent does. The bracket \
             `cookie_attribute_separator_space_missing` stands in, for the same separator.",
     }
 
