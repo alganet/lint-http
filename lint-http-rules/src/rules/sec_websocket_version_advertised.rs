@@ -9,8 +9,8 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::sec_websocket_extensions::RFC_2616_2_1;
 use crate::violations::sec_websocket_version::{
-    version_defect, RFC_6455_11_3_5, RFC_6455_4_3, SEC_WEBSOCKET_VERSION_CONFLICTING,
-    SEC_WEBSOCKET_VERSION_EMPTY, SEC_WEBSOCKET_VERSION_LIST_EMPTY, SEC_WEBSOCKET_VERSION_MALFORMED,
+    version_defect, RFC_6455_11_3_5, RFC_6455_4_3, SEC_WEBSOCKET_VERSION_EMPTY,
+    SEC_WEBSOCKET_VERSION_LIST_EMPTY, SEC_WEBSOCKET_VERSION_MALFORMED,
 };
 use crate::violations::ViolationDef;
 
@@ -22,15 +22,13 @@ pub struct SecWebsocketVersionAdvertised;
 /// `Sec-WebSocket-Version-Server = 1#version` is a list of the same production
 /// the request's field is one of, so a member that derives from no `version`
 /// reports what the request's does — those entries are the terminal's and
-/// neither direction owns them. The other two are this field's own: a list
+/// neither direction owns them. The other is this field's own: a list
 /// advertising nothing, whose sentence is the 1997 notation's floor rather than
-/// the terminal's, and an advertisement naming the version the request asked
-/// for, whose evidence is in the other message.
+/// the terminal's.
 static DECLARED: &[&ViolationDef] = &[
     &SEC_WEBSOCKET_VERSION_EMPTY,
     &SEC_WEBSOCKET_VERSION_MALFORMED,
     &SEC_WEBSOCKET_VERSION_LIST_EMPTY,
-    &SEC_WEBSOCKET_VERSION_CONFLICTING,
 ];
 
 /// One finding from the reading, and the entry the catalogue names it.
@@ -77,7 +75,7 @@ impl SecWebsocketVersionAdvertised {
     ///
     /// cite(RFC 6455 § 4.3, label: Sec-WebSocket-Version-Server): "Sec-WebSocket-Version-Server = 1#version"
     /// cite(RFC 6455 § 4.4): "If the server doesn't support the requested version, it MUST respond with a |Sec-WebSocket-Version| header field (or multiple |Sec-WebSocket-Version| header fields) containing all versions it is willing to use."
-    fn defect(resp_headers: &hyper::HeaderMap, requested: Option<&str>) -> Vec<Defect> {
+    fn defect(resp_headers: &hyper::HeaderMap) -> Vec<Defect> {
         let Some(value) = combined_field_value_as_written(resp_headers, "sec-websocket-version")
         else {
             return Vec::new();
@@ -121,36 +119,15 @@ impl SecWebsocketVersionAdvertised {
             }
         }
 
-        // The field is in the response *because* the requested version was not
-        // one the server understood, and § 11.3.5 says so in the sentence that
-        // defines when a server sends it at all. So a list holding the requested
-        // version says both things about one handshake: that the server did not
-        // understand it, and that it will speak it. The comparison is exact —
-        // both sides derive from `version`, which is DIGITs, so there is no case
-        // to fold and no leading zero to normalise away.
+        // Nothing is asked of the list against the request. § 11.3.5 says when
+        // a server sends the field and forbids it nowhere else, and § 4.4 makes
+        // it every version the server is willing to use, so a list holding the
+        // version the request asked for says the refusal had another cause —
+        // or, on a `101`, nothing at all. Which versions belong in it is the
+        // server's own.
         //
         // cite(RFC 6455 § 11.3.5): "The |Sec-WebSocket-Version| header field is also sent from the server to the client on WebSocket handshake error, when the version received from the client does not match a version understood by the server."
-        // cite(RFC 6455 § 11.3.5): "In such a case, the header field includes the protocol version(s) supported by the server."
-        if let Some(requested) = requested {
-            if advertised.contains(&requested) {
-                // Asked of the list as written, whatever any member derives
-                // from: a value holding the requested version says the two
-                // contradictory things whether or not the member beside it is
-                // well formed, so this is not behind the walk above.
-                found.push(Defect::named(
-                    &SEC_WEBSOCKET_VERSION_CONFLICTING,
-                    format!(
-                        "advertises '{}', which includes the version the request asked for \
-                         ('{}'): the field is in a response because the version received from the \
-                         client did not match one the server understood, so listing it says both \
-                         that the server does not speak it and that it does",
-                        shown_in_finding(&value),
-                        shown_in_finding(requested)
-                    ),
-                ));
-            }
-        }
-
+        // cite(RFC 6455 § 4.4): "If the server doesn't support the requested version, it MUST respond with a |Sec-WebSocket-Version| header field (or multiple |Sec-WebSocket-Version| header fields) containing all versions it is willing to use."
         found
     }
 }
@@ -178,7 +155,7 @@ impl RuleMeta for SecWebsocketVersionAdvertised {
     }
 
     fn description(&self) -> &'static str {
-        "Reads the `Sec-WebSocket-Version` a **response** carries — the versions a server advertises when it will not speak the one the client asked for.\n\n**Two fields share a name and neither shares a production.** RFC 6455 §4.3 prints `Sec-WebSocket-Version-Client = version` for the request and `Sec-WebSocket-Version-Server = 1#version` for the response, and says what the suffixes mean: *ABNF rules with the \"-Client\" suffix in the name are only used in requests sent by the client to the server; ABNF rules with the \"-Server\" suffix in the name are only used in responses sent by the server to the client.* So the response's field is a **list** where the request's is one value, and `sec_websocket_headers_consistent` — which reads the request — measures the other production.\n\n**The notation is RFC 2616's, which §4.3 imports by name.** A null list element therefore conforms: `Sec-WebSocket-Version: 13,,8` advertises two versions, where RFC 9110 §5.6.1.1 would make the empty member a sender's defect. What `1#` requires is *at least one non-null element*, so a value that is only commas advertises nothing and is the finding instead. Several field lines in one section are one list — §4.4 prints the same advertisement both ways and calls them the same response.\n\n**The second finding is the field's own reason for existing.** §11.3.5: the field *is also sent from the server to the client on WebSocket handshake error, when the version received from the client does not match a version understood by the server*, and *In such a case, the header field includes the protocol version(s) supported by the server.* A response advertising a list that **contains the version the request asked for** says both things about one handshake: that the server did not understand that version, and that it will speak it. The comparison is exact, because both sides derive from `version`, which is DIGITs — no case to fold, no leading zero to normalise, since the production admits none.\n\n**Not reported: that the field is missing.** §4.4's MUST is conditional — *If the server doesn't support the requested version, it MUST respond with a |Sec-WebSocket-Version| header field … containing all versions it is willing to use* — and its antecedent is a fact about the server, not about the message. A non-101 answer to a handshake can be a refusal for any of the reasons §4.2.2 lists (a 401, a 3xx, a 403, a 404, a 426), and no field in the exchange says which. Reporting every one of them for a missing advertisement would be reading the antecedent off the consequent.\n\n**Not reported: which versions the list should hold, or a `101` that carries one.** The set a server is *willing to use* is the server's own; nothing in the capture disagrees with it. And §11.3.5 describes when the field is sent rather than forbidding it elsewhere, so a `101` carrying it is odd and not a violation — `websocket_handshake_valid` declines the version question on a `101` for its own reason, which is that §4.2.2 aborts a handshake only for a version *that does not match a version understood by the server*, a fact a `101` is that server asserting.\n\nScope: this rule reads a response's header section, and only where the request was RFC 6455's opening handshake — the same shared gate the other two handshake rules use. Above HTTP/1.x the handshake is an extended CONNECT (RFC 8441, RFC 9220) and this field is not part of it. A value carrying an octet outside US-ASCII is measured rather than skipped: it reaches the production that excludes it and is reported there."
+        "Reads the `Sec-WebSocket-Version` a **response** carries — the versions a server advertises, which §4.4 asks for when it will not speak the one the client asked for.\n\n**Two fields share a name and neither shares a production.** RFC 6455 §4.3 prints `Sec-WebSocket-Version-Client = version` for the request and `Sec-WebSocket-Version-Server = 1#version` for the response, and says what the suffixes mean: *ABNF rules with the \"-Client\" suffix in the name are only used in requests sent by the client to the server; ABNF rules with the \"-Server\" suffix in the name are only used in responses sent by the server to the client.* So the response's field is a **list** where the request's is one value, and `sec_websocket_headers_consistent` — which reads the request — measures the other production.\n\n**The notation is RFC 2616's, which §4.3 imports by name.** A null list element therefore conforms: `Sec-WebSocket-Version: 13,,8` advertises two versions, where RFC 9110 §5.6.1.1 would make the empty member a sender's defect. What `1#` requires is *at least one non-null element*, so a value that is only commas advertises nothing and is the finding instead. Several field lines in one section are one list — §4.4 prints the same advertisement both ways and calls them the same response.\n\n**Not reported: that the field is missing.** §4.4's MUST is conditional — *If the server doesn't support the requested version, it MUST respond with a |Sec-WebSocket-Version| header field … containing all versions it is willing to use* — and its antecedent is a fact about the server, not about the message. A non-101 answer to a handshake can be a refusal for any of the reasons §4.2.2 lists (a 401, a 3xx, a 403, a 404, a 426), and no field in the exchange says which. Reporting every one of them for a missing advertisement would be reading the antecedent off the consequent.\n\n**Not reported: which versions the list should hold, a list naming the version the request asked for, or a `101` that carries one.** The set a server is *willing to use* is the server's own; nothing in the capture disagrees with it. §11.3.5 says the field *is also sent from the server to the client on WebSocket handshake error, when the version received from the client does not match a version understood by the server* — a description of when it is sent, which forbids it nowhere else. So a refusal whose list holds the requested version is a server telling the client it speaks that version and refused for another cause, which is what a server sends when its error answer always carries the field; and a `101` carrying it is odd and not a violation — `websocket_handshake_valid` declines the version question on a `101` for its own reason, which is that §4.2.2 aborts a handshake only for a version *that does not match a version understood by the server*, a fact a `101` is that server asserting.\n\nScope: this rule reads a response's header section, and only where the request was RFC 6455's opening handshake — the same shared gate the other two handshake rules use. Above HTTP/1.x the handshake is an extended CONNECT (RFC 8441, RFC 9220) and this field is not part of it. A value carrying an octet outside US-ASCII is measured rather than skipped: it reaches the production that excludes it and is reported there."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -212,9 +189,9 @@ impl RuleMeta for SecWebsocketVersionAdvertised {
                 snippet: "GET /chat HTTP/1.1\nHost: server.example.com\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Version: 25\n\nHTTP/1.1 400 Bad Request\nSec-WebSocket-Version: 013",
             },
             Example {
-                compliance: Compliance::NonCompliant,
-                label: Some("The advertisement holds the version the request asked for"),
-                snippet: "GET /chat HTTP/1.1\nHost: server.example.com\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Version: 25\n\nHTTP/1.1 400 Bad Request\nSec-WebSocket-Version: 13, 25",
+                compliance: Compliance::Compliant,
+                label: Some("A refusal for another cause, advertising the version the request asked for — the server speaks it"),
+                snippet: "GET /chat HTTP/1.1\nHost: server.example.com\nUpgrade: websocket\nConnection: Upgrade\nOrigin: https://other.example\nSec-WebSocket-Version: 13\n\nHTTP/1.1 403 Forbidden\nSec-WebSocket-Version: 13",
             },
         ]
     }
@@ -254,17 +231,7 @@ impl Rule for SecWebsocketVersionAdvertised {
                 return Vec::new();
             }
 
-            // The request's version is read as one value: `Sec-WebSocket-Version-Client
-            // = version` is a single `version`, not a list, so a request carrying
-            // two field lines has written something this grammar does not derive —
-            // and `singleton_fields_not_repeated` is the rule that says so, under
-            // § 11.3.5. Here the joined value simply matches no member, which leaves
-            // the contradiction finding unstated rather than falsely stated.
-            let requested =
-                combined_field_value_as_written(&tx.request.headers, "sec-websocket-version")
-                    .map(|raw| trim_ows(&raw).to_string());
-
-            Self::defect(&resp.headers, requested.as_deref())
+            Self::defect(&resp.headers)
                 .into_iter()
                 .map(|defect| {
                     let message = format!(
@@ -385,30 +352,24 @@ mod tests {
         assert!(v.message.contains(expected), "{}", v.message);
     }
 
-    /// The field is in the response because the requested version was not
-    /// understood, so a list holding it contradicts the reason it is there.
+    /// A list holding the version the request asked for is the server saying it
+    /// speaks it: a refusal for another cause, from a server whose error answer
+    /// always carries the field, or a `101` echoing it. Each of these drew an
+    /// entry claiming the field meant the version was refused.
     #[rstest]
-    #[case("25", b"13, 25")]
-    #[case("13", b"13")]
-    #[case("8", b"13, 8, 7")]
-    fn advertising_the_requested_version_contradicts_the_field(
-        #[case] requested: &str,
+    #[case(Some("25"), 400, b"13, 25")]
+    #[case(Some("13"), 400, b"13")]
+    #[case(Some("13"), 403, b"13")]
+    #[case(Some("13"), 101, b"13")]
+    #[case(Some("8"), 400, b"13, 8, 7")]
+    #[case(None, 400, b"13, 8, 7")]
+    fn advertising_the_requested_version_is_not_a_finding(
+        #[case] requested: Option<&str>,
+        #[case] status: u16,
         #[case] advertised: &[u8],
     ) {
-        let v = exchange(Some(requested), 400, &[advertised]).expect("violation");
-        assert!(
-            v.message
-                .contains("includes the version the request asked for"),
-            "{}",
-            v.message
-        );
-    }
-
-    /// A request with no version of its own leaves that comparison unstated
-    /// rather than falsely stated — there is nothing for the list to contradict.
-    #[test]
-    fn a_request_naming_no_version_is_not_compared_against() {
-        assert!(exchange(None, 400, &[b"13, 8, 7"]).is_none());
+        let v = exchange(requested, status, &[advertised]);
+        assert!(v.is_none(), "{advertised:?} on a {status}: {v:?}");
     }
 
     /// §4.4's MUST is conditional on a fact about the server, so a refusal
@@ -505,20 +466,15 @@ mod tests {
         assert!(messages[1].contains("'2b'"), "{messages:?}");
     }
 
-    /// The contradiction is asked of the list as written, whatever any member
-    /// derives from — a value holding the requested version says both things
-    /// whether or not the member beside it is well formed. It used to sit
-    /// behind the walk and was unreachable for any such value.
+    /// A member deriving from no `version` is the one finding, whatever the
+    /// member beside it names: the requested version there adds nothing.
     #[test]
-    fn a_malformed_member_does_not_hide_the_contradiction_beside_it() {
+    fn a_malformed_member_beside_the_requested_version_is_the_one_finding() {
         let found = exchange_all(Some("13"), 400, &[b"1a, 13"]);
         let ids: Vec<&str> = found.iter().map(|v| v.violation.as_str()).collect();
         assert_eq!(
             ids,
-            vec![
-                "sec_websocket_version_malformed",
-                "sec_websocket_version_conflicting"
-            ],
+            vec!["sec_websocket_version_malformed"],
             "{:?}",
             found.iter().map(|v| &v.message).collect::<Vec<_>>()
         );
