@@ -69,30 +69,31 @@ fn sends_authority_as_control_data(tx: &crate::http_transaction::HttpTransaction
     crate::helpers::request_target::extract_authority_from_request_target(&tx.request.uri).is_some()
 }
 
-/// Whether the request is one its own version may forbid a `Host` on: an HTTP/3
-/// request whose target names a scheme other than `http` and `https`.
+/// Whether the request's own version answers for an authority it names
+/// nowhere, so that § 7.2's MUST is not asked a second time.
 ///
-/// § 7.2's MUST is written for every version, and RFC 9114 § 4.3.1 writes the
-/// other direction for one of them: a scheme with no mandatory authority, in a
-/// request whose target provides none, carries neither `:authority` nor
-/// `Host`. `file:///etc/hosts` is such a target, and a finding asking for the
-/// field there asks for what the version's own document forbids. The
-/// document for the version is the more specific of the two, so it governs.
-/// Which schemes make the authority mandatory is each scheme's own definition,
-/// and § 4.3.1 names only `http` and `https`, so every other scheme on the wire
-/// is declined rather than guessed at — a silence where the scheme does make it
-/// mandatory, which is the cheaper mistake.
-fn version_may_forbid_the_field(tx: &crate::http_transaction::HttpTransaction) -> bool {
-    // cite(RFC 9114 § 4.3.1): "If the scheme does not have a mandatory authority component and none is provided in the request target, the request MUST NOT contain the :authority pseudo-header or Host header fields."
-    if crate::http_version::major(tx.request.version.as_str()) != Some(3) {
-        return false;
+/// **One absence, one finding.** RFC 9114 § 4.3.1 states the requirement for
+/// every HTTP/3 request — `:authority` or `Host` where the scheme makes the
+/// authority mandatory, neither where it does not — and `http3_pseudo_headers_valid`
+/// reads it, as `authority_missing` and, for a CONNECT, `authority_tunnel_missing`.
+/// An HTTP/2 CONNECT's destination is RFC 9113 § 8.5's, and
+/// `http2_pseudo_headers_valid` reports it as `authority_tunnel_missing`. Either
+/// way the version's own document is the more specific one, so the finding is
+/// that document's, and the request that draws it drew `host_missing` beside it
+/// for the same field left out. On HTTP/3 the version's sentence also forbids
+/// the field outright for a scheme with no mandatory authority, so a finding
+/// asking for one there would ask for what the version forbids. An HTTP/2
+/// request other than a CONNECT has no such entry — § 8.3.1 tells a client to
+/// omit `:authority` where there is no authority to convey — and is asked here.
+// cite(RFC 9114 § 4.3.1): "If the :scheme pseudo-header field identifies a scheme that has a mandatory authority component (including "http" and "https"), the request MUST contain either an :authority pseudo-header field or a Host header field."
+// cite(RFC 9114 § 4.3.1): "If the scheme does not have a mandatory authority component and none is provided in the request target, the request MUST NOT contain the :authority pseudo-header or Host header fields."
+// cite(RFC 9113 § 8.5): "The ":authority" pseudo-header field contains the host and port to connect to (equivalent to the authority-form of the request-target of CONNECT requests; see Section 3.2.3 of [HTTP/1.1])."
+fn the_version_answers_the_absence(tx: &crate::http_transaction::HttpTransaction) -> bool {
+    match crate::http_version::major(tx.request.version.as_str()) {
+        Some(3) => true,
+        Some(2) => tx.request.method == "CONNECT",
+        _ => false,
     }
-    let target = tx.request.uri.as_str();
-    crate::helpers::scheme::scheme_authority_marker(target)
-        .map(|marker| &target[..marker])
-        .is_some_and(|scheme| {
-            !scheme.eq_ignore_ascii_case("http") && !scheme.eq_ignore_ascii_case("https")
-        })
 }
 
 /// The specification references this rule declares, each named so a finding
@@ -109,7 +110,7 @@ impl RuleMeta for HostHeader {
     }
 
     fn description(&self) -> &'static str {
-        "This rule reads the request's `Host` header field: whether it is there, whether it is there once, and whether its value is what `Host = uri-host [ \":\" port ]` generates.\n\n- A request that carries no `Host` field is reported **unless it is an HTTP/2 or HTTP/3 request that sent an `:authority` pseudo-header** — RFC 9110 §7.2's MUST is written with that exception, and RFC 9112 §3.2's is written for HTTP/1.1 messages. An HTTP/1.1 request in absolute-form is not exempt: RFC 9112 §3.2.2 requires the field there too. **Nor is an HTTP/3 request whose target names a scheme other than `http` or `https` reported**: RFC 9114 §4.3.1 forbids both fields for a scheme with no mandatory authority and a target that provides none — `file:///etc/hosts` is one — and the version's own document is the more specific of the two.\n- `Host` is not a list field, so two field lines of it are not one value; RFC 9110 §5.3 forbids a sender from generating them and RFC 9112 §3.2 has the recipient answer 400.\n- The value must be a `uri-host` (RFC 3986 §3.2.2) and, if a port follows the colon, a port. An IPv6 address must be inside square brackets — that is the only thing distinguishing an IP literal from a registered name.\n- A userinfo subcomponent and its `@` are reported: RFC 9112 §3.2 requires the field value to be the authority component *excluding* them.\n\nThree things this rule deliberately does **not** report:\n\n- **An empty field value.** `reg-name` is `*( unreserved / pct-encoded / sub-delims )`, so a host of no characters is one, and RFC 9112 §3.2 *requires* an empty `Host` when the target URI's authority component is missing or undefined. A server facing one reconstructs an empty authority and may reject the request (RFC 9112 §3.3), but nothing makes the client's field a syntax error.\n- **A port outside the TCP range.** The production is `port = *DIGIT` (RFC 3986 §3.2.3) — no lower bound, no upper bound, and zero digits is a port, which is why `Host: example.com:0`, `Host: example.com:99999` and `Host: example.com:` are not findings here. `Host: example.com:abc` is, because it is not `*DIGIT`.\n- **Where the field sits in the header section.** RFC 9110 §7.2 says a user agent that sends `Host` SHOULD send it as the first field, and RFC 9110 §5.3 calls it good practice; the captured transaction holds its fields in a map whose iteration order is not the order they arrived in, so no check here can decide it."
+        "This rule reads the request's `Host` header field: whether it is there, whether it is there once, and whether its value is what `Host = uri-host [ \":\" port ]` generates.\n\n- A request that carries no `Host` field is reported **unless it is an HTTP/2 or HTTP/3 request that sent an `:authority` pseudo-header** — RFC 9110 §7.2's MUST is written with that exception, and RFC 9112 §3.2's is written for HTTP/1.1 messages. An HTTP/1.1 request in absolute-form is not exempt: RFC 9112 §3.2.2 requires the field there too. **Nor is an HTTP/3 request, or an HTTP/2 CONNECT, reported here**: each version's own document states the requirement for those requests — RFC 9114 §4.3.1 for every HTTP/3 request, which also forbids both fields for a scheme with no mandatory authority such as `file:///etc/hosts`, and RFC 9113 §8.5 for an HTTP/2 CONNECT's destination — and `http3_pseudo_headers_valid` and `http2_pseudo_headers_valid` report the absence under it, so one field left out is one finding.\n- `Host` is not a list field, so two field lines of it are not one value; RFC 9110 §5.3 forbids a sender from generating them and RFC 9112 §3.2 has the recipient answer 400.\n- The value must be a `uri-host` (RFC 3986 §3.2.2) and, if a port follows the colon, a port. An IPv6 address must be inside square brackets — that is the only thing distinguishing an IP literal from a registered name.\n- A userinfo subcomponent and its `@` are reported: RFC 9112 §3.2 requires the field value to be the authority component *excluding* them.\n\nThree things this rule deliberately does **not** report:\n\n- **An empty field value.** `reg-name` is `*( unreserved / pct-encoded / sub-delims )`, so a host of no characters is one, and RFC 9112 §3.2 *requires* an empty `Host` when the target URI's authority component is missing or undefined. A server facing one reconstructs an empty authority and may reject the request (RFC 9112 §3.3), but nothing makes the client's field a syntax error.\n- **A port outside the TCP range.** The production is `port = *DIGIT` (RFC 3986 §3.2.3) — no lower bound, no upper bound, and zero digits is a port, which is why `Host: example.com:0`, `Host: example.com:99999` and `Host: example.com:` are not findings here. `Host: example.com:abc` is, because it is not `*DIGIT`.\n- **Where the field sits in the header section.** RFC 9110 §7.2 says a user agent that sends `Host` SHOULD send it as the first field, and RFC 9110 §5.3 calls it good practice; the captured transaction holds its fields in a map whose iteration order is not the order they arrived in, so no check here can decide it."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -207,7 +208,7 @@ impl Rule for HostHeader {
             // cite(RFC 9110 § 7.2): "A user agent MUST generate a Host header field in a request unless it sends that information as an ":authority" pseudo-header field."
             // cite(RFC 9112 § 3.2): "A client MUST send a Host header field (Section 7.2 of [HTTP]) in all HTTP/1.1 request messages."
             if host_count == 0 {
-                if sends_authority_as_control_data(tx) || version_may_forbid_the_field(tx) {
+                if sends_authority_as_control_data(tx) || the_version_answers_the_absence(tx) {
                     return None;
                 }
                 return Some(ctx.report_with(
@@ -548,22 +549,13 @@ mod tests {
         "/path",
         Some("Request carries no Host header field and no :authority pseudo-header")
     )]
-    // RFC 9114 § 4.3.1 forbids both fields for a scheme with no mandatory
-    // authority whose target provides none, so the HTTP/3 request for
-    // `file:///etc/hosts` that carries neither did what its version asks. The
-    // same target over HTTP/2 and HTTP/1.1 is under § 7.2 alone, and a
-    // scheme-less HTTP/3 target is the transport's `http` or `https`.
+    // Every HTTP/3 request is answered by RFC 9114 § 4.3.1 under its own
+    // entries, which also forbid both fields for a scheme with no mandatory
+    // authority, so § 7.2 is not asked a second time. The same target over
+    // HTTP/2 and HTTP/1.1 is under § 7.2 alone.
     #[case("HTTP/3.0", "file:///etc/hosts", None)]
-    #[case(
-        "HTTP/3.0",
-        "https:///path",
-        Some("Request carries no Host header field and no :authority pseudo-header")
-    )]
-    #[case(
-        "HTTP/3.0",
-        "/path",
-        Some("Request carries no Host header field and no :authority pseudo-header")
-    )]
+    #[case("HTTP/3.0", "https:///path", None)]
+    #[case("HTTP/3.0", "/path", None)]
     #[case(
         "HTTP/2.0",
         "file:///etc/hosts",
@@ -583,6 +575,34 @@ mod tests {
         let mut tx = crate::test_helpers::make_test_transaction_with_headers(&[]);
         tx.request.version = version.into();
         tx.request.uri = uri.into();
+        let violation = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        );
+        assert_eq!(violation.map(|v| v.message), expected.map(str::to_string));
+    }
+
+    /// A CONNECT naming no destination is the version's own finding on HTTP/2
+    /// and HTTP/3 (`authority_tunnel_missing`), so § 7.2 is not asked beside
+    /// it; over HTTP/1.1 no such entry exists and § 7.2 is the one finding.
+    #[rstest]
+    #[case("HTTP/2.0", None)]
+    #[case("HTTP/3.0", None)]
+    #[case(
+        "HTTP/1.1",
+        Some("Request carries no Host header field and no :authority pseudo-header")
+    )]
+    fn a_connect_naming_no_destination_is_asked_once(
+        #[case] version: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let rule = HostHeader;
+        let mut tx = crate::test_helpers::make_test_transaction_with_headers(&[]);
+        tx.request.method = "CONNECT".into();
+        tx.request.version = version.into();
+        tx.request.uri = "/tunnel".into();
         let violation = crate::test_helpers::run_rule(
             &rule,
             &tx,
