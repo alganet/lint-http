@@ -1331,29 +1331,28 @@ mod tests {
     /// the conformance convention `source` itself adopts.
     ///
     /// Upper case everywhere, as [`states_keyword`] reads it. **And lower case
-    /// too, in a document that uses the Infra Standard**, whose conformance
-    /// section gives the lower-case words the keywords' meaning and extends
-    /// that to every document depending on it — a willful departure from RFC
-    /// 8174 that HTML, Fetch and the URL Standard all write under. Read by RFC
-    /// 8174's rule alone, "whose value must be a boolean" states nothing, and
-    /// no entry citing one of them could state the strength its sentence
-    /// carries.
+    /// too, in a document that says it writes its keywords that way** — every
+    /// WHATWG standard, through the Infra Standard's conformance section, and
+    /// most of the W3C's web platform documents, in a sentence of their own.
+    /// Read by RFC 8174's rule alone, "whose value must be a boolean" states
+    /// nothing, and no entry citing one of them could state the strength its
+    /// sentence carries.
     ///
     /// Title case is neither spelling, and a word starting a sentence is not
     /// read as a keyword in either kind of document.
     fn source_states_keyword(source: &str, text: &str, word: &str) -> bool {
         states_keyword(text, word)
-            || (uses_infra(source) && states_keyword(text, &word.to_ascii_lowercase()))
+            || (writes_keywords_in_lower_case(source)
+                && states_keyword(text, &word.to_ascii_lowercase()))
     }
 
-    /// The hosts serving a document that depends on the Infra Standard, each
-    /// on the strength of the document's own sentence saying so.
+    /// The documents that write their keywords in lower case, by the URL
+    /// their registry entry serves them from, each on the strength of its own
+    /// sentence saying so.
     ///
-    /// A list rather than a host suffix, so that a document is read under
-    /// Infra's convention because somebody read it say so;
-    /// [`every_whatwg_document_is_read_under_infra`] is what keeps a WHATWG
-    /// document added to the registry from being read by RFC 8174's rule
-    /// unasked.
+    /// A WHATWG standard says it by depending on Infra, whose convention
+    /// applies to every document using it; a W3C document says it in its
+    /// conformance section, which is unnumbered.
     // cite(Infra § 2.1): "These keywords have equivalent meaning when written in lowercase and cannot appear in non-normative content."
     // cite(Infra § 2.1): "All of the above is applicable to both this standard and any document that uses this standard."
     // cite(HTML Infrastructure § 2): "This specification depends on Infra."
@@ -1361,25 +1360,74 @@ mod tests {
     // cite(URL § 1): "This specification depends on Infra."
     // cite(Encoding § 3): "This specification depends on the Infra Standard."
     // cite(MIME Sniffing § 3): "This specification depends on the Infra Standard."
-    const USES_INFRA: &[&str] = &[
-        "infra.spec.whatwg.org",
-        "html.spec.whatwg.org",
-        "fetch.spec.whatwg.org",
-        "url.spec.whatwg.org",
-        "encoding.spec.whatwg.org",
-        "mimesniff.spec.whatwg.org",
+    // cite(CSP3): "However, for readability, these words do not appear in all uppercase letters in this specification."
+    // cite(Clear-Site-Data): "However, for readability, these words do not appear in all uppercase letters in this specification."
+    // cite(Fetch Metadata): "However, for readability, these words do not appear in all uppercase letters in this specification."
+    // cite(Resource Timing): "However, for readability, these words do not appear in all uppercase letters in this specification."
+    // cite(Server Timing): "However, for readability, these words do not appear in all uppercase letters in this specification."
+    // cite(Referrer Policy): "However, for readability, these words do not appear in all uppercase letters in this specification."
+    // cite(Permissions Policy): "However, for readability, these words do not appear in all uppercase letters in this specification."
+    // cite(Client Hints Infrastructure): "However, for readability, these words do not appear in all uppercase letters in this specification."
+    // cite(Storage Access Headers): "However, for readability, these words do not appear in all uppercase letters in this specification."
+    // cite(WebVTT): "For readability, these words do not appear in all uppercase letters in this specification."
+    const LOWER_CASE_KEYWORDS: &[&str] = &[
+        "https://infra.spec.whatwg.org/",
+        "https://html.spec.whatwg.org/",
+        "https://fetch.spec.whatwg.org/",
+        "https://url.spec.whatwg.org/",
+        "https://encoding.spec.whatwg.org/",
+        "https://mimesniff.spec.whatwg.org/",
+        "https://www.w3.org/TR/CSP3/",
+        "https://www.w3.org/TR/clear-site-data/",
+        "https://www.w3.org/TR/fetch-metadata/",
+        "https://www.w3.org/TR/resource-timing/",
+        "https://www.w3.org/TR/server-timing/",
+        "https://www.w3.org/TR/referrer-policy/",
+        "https://w3c.github.io/webappsec-permissions-policy/",
+        "https://wicg.github.io/client-hints-infrastructure/",
+        "https://privacycg.github.io/storage-access-headers/",
+        "https://www.w3.org/TR/webvtt1/",
     ];
 
-    /// Whether the document a cite names is served from a host in
-    /// [`USES_INFRA`]. `source` is what a cite's parentheses hold — `HTML §
-    /// 7.1.2, label: …` — and the label is everything before its section.
-    /// An RFC is in no registry entry and depends on no Infra.
-    fn uses_infra(source: &str) -> bool {
+    /// The documents from the same bodies that were read and are read by RFC
+    /// 8174's rule: each writes its keywords in capitals, or states no
+    /// convention at all, so a lower-case word quoted from one is English.
+    const CAPITAL_KEYWORDS: &[&str] = &[
+        // RFC 8174's own sentence, "when, and only when, they appear in all
+        // capitals".
+        "https://www.w3.org/TR/network-error-logging/",
+        // Keywords count "when EMPHASIZED", and both emphasise them in
+        // capitals; a quote carries no emphasis, and capitals are what is left.
+        "https://www.w3.org/TR/xml/",
+        "https://www.w3.org/TR/xml-names/",
+        // RFC 2119's words, written in capitals throughout.
+        "https://www.w3.org/TR/2000/NOTE-SOAP-20000508/",
+        "https://www.w3.org/TR/P3P/",
+        // No conformance section and no statement of a convention.
+        "https://www.w3.org/TR/reporting-1/",
+        "https://www.w3.org/TR/secure-contexts/",
+    ];
+
+    /// The hosts of the bodies whose documents [`LOWER_CASE_KEYWORDS`] and
+    /// [`CAPITAL_KEYWORDS`] divide between them.
+    const STANDARDS_HOSTS: &[&str] = &[
+        ".spec.whatwg.org",
+        "www.w3.org",
+        "w3c.github.io",
+        "wicg.github.io",
+        "privacycg.github.io",
+    ];
+
+    /// Whether the document a cite names is one [`LOWER_CASE_KEYWORDS`]
+    /// lists. `source` is what a cite's parentheses hold — `HTML § 7.1.2,
+    /// label: …` — and the label is everything before its section. An RFC is
+    /// in no registry entry, and is read by its own RFC 8174.
+    fn writes_keywords_in_lower_case(source: &str) -> bool {
         let label = source.split([',', '§']).next().unwrap_or(source).trim();
         source_registry()
             .iter()
             .find(|(l, _)| l == label)
-            .is_some_and(|(_, url)| USES_INFRA.contains(&host_of(url)))
+            .is_some_and(|(_, url)| LOWER_CASE_KEYWORDS.iter().any(|p| url.starts_with(p)))
     }
 
     fn host_of(url: &str) -> &str {
@@ -1407,38 +1455,45 @@ mod tests {
         out
     }
 
-    /// Every WHATWG document the registry holds is read under Infra's
-    /// convention, and every host [`USES_INFRA`] lists is one the registry
-    /// still holds.
+    /// Every document the registry holds from a web standards body has been
+    /// read for how it writes its keywords, and every URL either list names
+    /// is one the registry still holds.
     ///
-    /// The first direction is the one that matters: a WHATWG document added
-    /// for a new entry would otherwise have its lower-case keywords read as
-    /// English, and the entry would ship `Unstated` with nothing failing —
-    /// the state every HTML entry was in before this reader existed.
+    /// The first direction is the one that matters: a document added for a
+    /// new entry would otherwise have its lower-case keywords read as English,
+    /// and the entry would ship `Unstated` with nothing failing — the state
+    /// every HTML entry was in before this reader existed, and every W3C entry
+    /// after it learned only Infra's convention.
     #[test]
-    fn every_whatwg_document_is_read_under_infra() {
+    fn every_standards_document_says_how_it_writes_its_keywords() {
         let registry = source_registry();
         assert!(
             !registry.is_empty(),
             "read no entries from specs/sources.yaml"
         );
+        let listed = |url: &str, list: &[&str]| list.iter().any(|p| url.starts_with(p));
         let unread: Vec<&str> = registry
             .iter()
-            .map(|(_, url)| host_of(url))
-            .filter(|h| h.ends_with(".spec.whatwg.org") && !USES_INFRA.contains(h))
+            .map(|(_, url)| url.as_str())
+            .filter(|url| {
+                let host = host_of(url);
+                STANDARDS_HOSTS.iter().any(|h| host.ends_with(h))
+                    && listed(url, LOWER_CASE_KEYWORDS) == listed(url, CAPITAL_KEYWORDS)
+            })
             .collect();
         assert!(
             unread.is_empty(),
-            "WHATWG documents read by RFC 8174's rule: {unread:?}. Cite the sentence saying \
-             the document depends on Infra above USES_INFRA, and add its host",
+            "documents in neither keyword list, or in both: {unread:?}. Read each one's \
+             conformance section and list it in the one it says",
         );
-        let stale: Vec<&&str> = USES_INFRA
+        let stale: Vec<&&str> = LOWER_CASE_KEYWORDS
             .iter()
-            .filter(|h| !registry.iter().any(|(_, url)| host_of(url) == **h))
+            .chain(CAPITAL_KEYWORDS)
+            .filter(|p| !registry.iter().any(|(_, url)| url.starts_with(**p)))
             .collect();
         assert!(
             stale.is_empty(),
-            "USES_INFRA lists hosts no registry entry serves: {stale:?}",
+            "keyword lists name documents no registry entry serves: {stale:?}",
         );
     }
 
@@ -2056,11 +2111,12 @@ mod tests {
         ));
     }
 
-    /// A document using the Infra Standard writes the same keyword in lower
-    /// case, and only such a document: an RFC's and a W3C document's lower-case
-    /// "must" is still English.
+    /// A document saying it writes its keywords in lower case — a WHATWG
+    /// standard, or a W3C document like Fetch Metadata — is read in lower case,
+    /// and only such a document: an RFC's lower-case "must" is still English,
+    /// and so is one quoted from a W3C document written in capitals.
     #[test]
-    fn a_document_using_infra_writes_its_keywords_in_lower_case() {
+    fn a_document_saying_so_writes_its_keywords_in_lower_case() {
         let boolean = "This header is a structured header whose value must be a boolean.";
         assert!(source_states_keyword("HTML § 7.1.2", boolean, "MUST"));
         assert!(source_states_keyword(
@@ -2069,8 +2125,13 @@ mod tests {
             "MUST"
         ));
         assert!(!source_states_keyword("RFC 9110 § 8.3.2", boolean, "MUST"));
-        assert!(!source_states_keyword(
+        assert!(source_states_keyword(
             "Fetch Metadata § 2.1",
+            boolean,
+            "MUST"
+        ));
+        assert!(!source_states_keyword(
+            "Network Error Logging § 2",
             boolean,
             "MUST"
         ));
@@ -2310,9 +2371,12 @@ mod tests {
     /// header boundary the one octet that reaches it does not make. Six again
     /// with `cookie_attribute_whitespace_forbidden`, whose argument is its
     /// separator sibling's word for word: § 5.2 strips what the sender added.
+    /// Seven with `permissions_policy_report_to_malformed`, the first a keyword
+    /// in lower case brought into reach: § 5.2's must on a parameter whose only
+    /// cost is where the reports go, while the policy beside it holds.
     #[test]
     fn few_defects_depart_from_their_strength() {
-        const CEILING: usize = 6;
+        const CEILING: usize = 7;
         let departures: Vec<&str> = VIOLATIONS
             .iter()
             .filter(|d| d.departure.is_some())
