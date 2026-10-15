@@ -145,7 +145,7 @@ defects! {
     // cite(RFC 9651 § 4.2.2): "If input_string is empty, there is a trailing comma; fail parsing."
     STRUCTURED_FIELD_MEMBER_EMPTY = {
         id: "structured_field_member_empty",
-        title: "Structured field writes a comma with no member beside it",
+        title: "Structured field writes a separator with nothing after it to separate",
         message: "",
         default_severity: Severity::Warn,
         spec: &[RFC_9651_4_2_2],

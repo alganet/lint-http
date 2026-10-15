@@ -740,8 +740,8 @@ impl Rule for ContentSecurityPolicyValid {
                         out.push(ctx.report_with(
                             &LIST_MEMBER_EMPTY,
                             format!(
-                                "{shown} '{}' holds an empty policy between its commas, and a \
-                             sender must not generate an empty list element",
+                                "{shown} '{}' holds an empty policy, a comma with nothing on \
+                             one side of it, and a sender must not generate an empty list element",
                                 crate::helpers::shown::shown_in_finding(&policy)
                             ),
                         ));
@@ -1063,8 +1063,8 @@ mod tests {
             assert_eq!(
                 found[0].message,
                 format!(
-                    "Content-Security-Policy '{line}' holds an empty policy between its commas, \
-                     and a sender must not generate an empty list element"
+                    "Content-Security-Policy '{line}' holds an empty policy, a comma with \
+                     nothing on one side of it, and a sender must not generate an empty list element"
                 )
             );
         }

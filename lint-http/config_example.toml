@@ -3514,7 +3514,7 @@ severity = "warn"
 severity = "warn"
 
 [violations.structured_field_member_empty]
-# Structured field writes a comma with no member beside it
+# Structured field writes a separator with nothing after it to separate
 severity = "warn"
 
 [violations.structured_field_value_empty]

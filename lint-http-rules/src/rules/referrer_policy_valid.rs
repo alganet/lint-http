@@ -289,8 +289,8 @@ impl Rule for ReferrerPolicyValid {
             out.push(ctx.report_with(
                 &LIST_MEMBER_EMPTY,
                 format!(
-                    "Referrer-Policy '{}' runs two commas together, and a sender must not \
-                     generate an empty list element",
+                    "Referrer-Policy '{}' holds an empty list element, a comma with nothing on \
+                     one side of it, and a sender must not generate one",
                     crate::helpers::shown::shown_in_finding(&value)
                 ),
             ));
@@ -428,6 +428,24 @@ mod tests {
     fn the_list_construct_is_read_as_every_other_field_reads_it() {
         assert_eq!(ids(&[""]), vec!["list_member_missing"]);
         assert_eq!(ids(&["no-referrer,,origin"]), vec!["list_member_empty"]);
+    }
+
+    /// The sentence is true wherever the comma stands. It said the value "runs
+    /// two commas together", which a comma ending or opening the value does not.
+    #[rstest]
+    #[case("no-referrer,,origin")]
+    #[case("no-referrer, origin,")]
+    #[case(", no-referrer")]
+    fn an_empty_element_is_named_wherever_its_comma_stands(#[case] value: &str) {
+        let found = findings_for(&[value]);
+        assert_eq!(found.len(), 1);
+        assert_eq!(
+            found[0].message,
+            format!(
+                "Referrer-Policy '{value}' holds an empty list element, a comma with nothing on \
+                 one side of it, and a sender must not generate one"
+            )
+        );
     }
 
     /// A value of nothing but commas is a list of none, because § 5.6.1.2 says

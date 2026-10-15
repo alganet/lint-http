@@ -19,7 +19,7 @@ Validate the `Sec-Fetch-Storage-Access` request header, the fifth member of the 
 - [sec_fetch_value_empty](../violations/sec_fetch_value_empty.md) — A Sec-Fetch-* field is written with no value on it
 - [sec_fetch_value_malformed](../violations/sec_fetch_value_malformed.md) — A Sec-Fetch-* value holds a character no token admits
 - [structured_field_key_malformed](../violations/structured_field_key_malformed.md) — Structured field key is not a key production
-- [structured_field_member_empty](../violations/structured_field_member_empty.md) — Structured field writes a comma with no member beside it
+- [structured_field_member_empty](../violations/structured_field_member_empty.md) — Structured field writes a separator with nothing after it to separate
 - [structured_field_value_malformed](../violations/structured_field_value_malformed.md) — Structured field value is none of the bare item types
 
 ## Specifications
