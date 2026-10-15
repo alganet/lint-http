@@ -22,7 +22,7 @@ use crate::violations::token::{
     token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN,
     TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
 };
-use crate::violations::upgrade::UPGRADE_101_INVALID;
+use crate::violations::upgrade::{RFC_9110_7_8, UPGRADE_101_INVALID};
 use crate::violations::ViolationDef;
 
 /// The server's half of a WebSocket opening handshake, measured against the
@@ -213,6 +213,37 @@ impl WebsocketHandshakeValid {
                 shown_in_finding(trim_ows(raw))
             ),
         ))
+    }
+
+    /// Whether the 101 switched to protocols the request offered, none of them
+    /// WebSocket.
+    ///
+    /// § 7.8 lets a client invite a switch to any of several protocols and lets
+    /// the server pick, in whatever order it likes, so a request offering
+    /// `websocket, IRC/6.9` answered with `Upgrade: IRC/6.9` is a server
+    /// accepting the other half of the offer. Every member is matched without
+    /// case, as the same section asks of a recipient. A list naming nothing
+    /// switched to nothing in particular, and stays the reading below.
+    // cite(RFC 9110 § 7.8): "A client MAY send a list of protocol names in the Upgrade header field of a request to invite the server to switch to one or more of the named protocols, in order of descending preference, before sending the final response."
+    // cite(RFC 9110 § 7.8): "A server MAY choose to ignore the order of preference indicated by the client and select the new protocol(s) based on other factors, such as the nature of the request or the current load on the server."
+    // cite(RFC 9110 § 7.8): "Although protocol names are registered with a preferred case, recipients SHOULD use case-insensitive comparison when matching each protocol-name to supported protocols."
+    fn switched_to_another_offered_protocol(
+        req_headers: &hyper::HeaderMap,
+        resp_headers: &hyper::HeaderMap,
+    ) -> bool {
+        let (Some(offered), Some(answered)) = (
+            combined_field_value_as_written(req_headers, "upgrade"),
+            combined_field_value_as_written(resp_headers, "upgrade"),
+        ) else {
+            return false;
+        };
+        let offered: Vec<&str> = list_members(&offered).collect();
+        let mut answered = list_members(&answered).peekable();
+        answered.peek().is_some()
+            && answered.all(|protocol| {
+                !protocol.eq_ignore_ascii_case("websocket")
+                    && offered.iter().any(|o| o.eq_ignore_ascii_case(protocol))
+            })
     }
 
     /// The response's `Upgrade`, and the quantifier is the whole of the question.
@@ -555,7 +586,7 @@ impl RuleMeta for WebsocketHandshakeValid {
     }
 
     fn description(&self) -> &'static str {
-        "Measures the server's half of a WebSocket opening handshake against the request it answers, following the list RFC 6455 § 4.1 gives a client for validating that response:\n\n- `Upgrade` names no protocol besides `websocket`. In a response that is one value, not a list: § 4.1 has the client fail the connection when the field *contains a value that is not an ASCII case-insensitive match* for `websocket`, and § 4.2.2 asks for the field *with value \"websocket\"*. The request's `Upgrade`, by contrast, need only *include the \"websocket\" keyword*, and `sec_websocket_headers_consistent` reads it that way. Whether the field is there at all, whether it names any protocol, and whether `Connection` names the `Upgrade` option are asked of every message carrying an `Upgrade` by `status_101_switching_protocols` and `upgrade_and_connection_consistent`, on wider gates — so § 4.1's first two items are reported once, by them, rather than a second time here.\n- `Sec-WebSocket-Accept` is the base64 SHA-1 of the request's `Sec-WebSocket-Key` concatenated with the well-known GUID. The finding names the value the server should have written.\n- `Sec-WebSocket-Extensions`, when present, names only extensions the request offered.\n- `Sec-WebSocket-Protocol`, when present, is a single `token` — the server's production, where the client's is a list — that is not the empty string and that the request offered. A server agreeing to no subprotocol sends no field.\n\nOne finding is about the request rather than the response, and it is one only a rule holding both halves can make: a `101` answering a handshake whose `Sec-WebSocket-Key` is absent or is not a sixteen-octet nonce. RFC 6455 § 4.2.1 requires a server to stop processing such a handshake and answer with an error status, so completing it is the server's defect; the value itself is reported separately, against the client, by `sec_websocket_headers_consistent`.\n\n**Only `101` responses are measured.** RFC 6455 § 4.2.2 lists what a server sends *if the server chooses to accept the incoming connection*, and names five things it does instead — a `401` challenge, a `3xx` redirect, a `403` for an origin it will not serve, a `404` for a resource it does not have, a `426` for a version it does not speak. § 4.1 hands all of them to ordinary HTTP processing, where the rest of this catalogue measures them, so a non-`101` answer is a refusal rather than a malformed handshake.\n\nOnly HTTP/1.x exchanges are measured: over HTTP/2 and HTTP/3 the handshake is an extended CONNECT carrying `:protocol` (RFC 8441, RFC 9220), where `Connection` and `Upgrade` are forbidden and `Sec-WebSocket-Accept` is not sent at all.\n\nThree neighbours own the sentences this rule does not. The obligation to send an `Upgrade` in *any* `101`, to name a protocol in it, and to name in it only protocols the client offered, is RFC 9110's and belongs to `status_101_switching_protocols`; the `Connection` option a sender of `Upgrade` owes is § 7.8's and belongs to `upgrade_and_connection_consistent`. Both report on any message carrying an `Upgrade`, so a WebSocket handshake reaches them like any other and needed no second answer from here. `Sec-WebSocket-Version: 13` is asked of the request by `sec_websocket_headers_consistent` and is deliberately not asked of the server here: RFC 6455 § 4.2.1's list makes every one of its items a MUST-refuse, while § 4.2.2 aborts a handshake only for a version *that does not match a version understood by the server* — a fact about the server, which a `101` is that server asserting. `Sec-WebSocket-Extensions` is measured here only against what the request offered; its own grammar (`extension-list`, `extension-param`) is `sec_websocket_extensions_syntax`'s, in both directions."
+        "Measures the server's half of a WebSocket opening handshake against the request it answers, following the list RFC 6455 § 4.1 gives a client for validating that response:\n\n- `Upgrade` names no protocol besides `websocket`. In a response that is one value, not a list: § 4.1 has the client fail the connection when the field *contains a value that is not an ASCII case-insensitive match* for `websocket`, and § 4.2.2 asks for the field *with value \"websocket\"*. The request's `Upgrade`, by contrast, need only *include the \"websocket\" keyword*, and `sec_websocket_headers_consistent` reads it that way. Whether the field is there at all, whether it names any protocol, and whether `Connection` names the `Upgrade` option are asked of every message carrying an `Upgrade` by `status_101_switching_protocols` and `upgrade_and_connection_consistent`, on wider gates — so § 4.1's first two items are reported once, by them, rather than a second time here.\n- `Sec-WebSocket-Accept` is the base64 SHA-1 of the request's `Sec-WebSocket-Key` concatenated with the well-known GUID. The finding names the value the server should have written.\n- `Sec-WebSocket-Extensions`, when present, names only extensions the request offered.\n- `Sec-WebSocket-Protocol`, when present, is a single `token` — the server's production, where the client's is a list — that is not the empty string and that the request offered. A server agreeing to no subprotocol sends no field.\n\nOne finding is about the request rather than the response, and it is one only a rule holding both halves can make: a `101` answering a handshake whose `Sec-WebSocket-Key` is absent or is not a sixteen-octet nonce. RFC 6455 § 4.2.1 requires a server to stop processing such a handshake and answer with an error status, so completing it is the server's defect; the value itself is reported separately, against the client, by `sec_websocket_headers_consistent`.\n\n**Only `101` responses are measured.** RFC 6455 § 4.2.2 lists what a server sends *if the server chooses to accept the incoming connection*, and names five things it does instead — a `401` challenge, a `3xx` redirect, a `403` for an origin it will not serve, a `404` for a resource it does not have, a `426` for a version it does not speak. § 4.1 hands all of them to ordinary HTTP processing, where the rest of this catalogue measures them, so a non-`101` answer is a refusal rather than a malformed handshake. **Nor is a `101` that switched to another protocol the request offered**: RFC 9110 §7.8 lets a client invite a switch to any of several protocols and the server choose among them, so a request offering `websocket, IRC/6.9` answered with `Upgrade: IRC/6.9` completed no WebSocket handshake, and the `Sec-WebSocket-Accept` it leaves out is not owed. A `101` naming a protocol the request did not offer is still read here.\n\nOnly HTTP/1.x exchanges are measured: over HTTP/2 and HTTP/3 the handshake is an extended CONNECT carrying `:protocol` (RFC 8441, RFC 9220), where `Connection` and `Upgrade` are forbidden and `Sec-WebSocket-Accept` is not sent at all.\n\nThree neighbours own the sentences this rule does not. The obligation to send an `Upgrade` in *any* `101`, to name a protocol in it, and to name in it only protocols the client offered, is RFC 9110's and belongs to `status_101_switching_protocols`; the `Connection` option a sender of `Upgrade` owes is § 7.8's and belongs to `upgrade_and_connection_consistent`. Both report on any message carrying an `Upgrade`, so a WebSocket handshake reaches them like any other and needed no second answer from here. `Sec-WebSocket-Version: 13` is asked of the request by `sec_websocket_headers_consistent` and is deliberately not asked of the server here: RFC 6455 § 4.2.1's list makes every one of its items a MUST-refuse, while § 4.2.2 aborts a handshake only for a version *that does not match a version understood by the server* — a fact about the server, which a `101` is that server asserting. `Sec-WebSocket-Extensions` is measured here only against what the request offered; its own grammar (`extension-list`, `extension-param`) is `sec_websocket_extensions_syntax`'s, in both directions."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -568,6 +599,7 @@ impl RuleMeta for WebsocketHandshakeValid {
             RFC_8441_5,
             RFC_9220_3,
             RFC_9110_5_6_2,
+            RFC_9110_7_8,
         ]
     }
 
@@ -596,6 +628,11 @@ impl RuleMeta for WebsocketHandshakeValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(mismatched accept)"),
                 snippet: "GET /chat HTTP/1.1\nHost: server.example.com\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\nSec-WebSocket-Version: 13\n\nHTTP/1.1 101 Switching Protocols\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Accept: WRONG==",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("(the server chose the other protocol the request offered)"),
+                snippet: "GET /chat HTTP/1.1\nHost: server.example.com\nUpgrade: websocket, IRC/6.9\nConnection: Upgrade\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\nSec-WebSocket-Version: 13\n\nHTTP/1.1 101 Switching Protocols\nUpgrade: IRC/6.9\nConnection: Upgrade",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -647,6 +684,18 @@ impl Rule for WebsocketHandshakeValid {
             // cite(RFC 6455 § 4.2.2): "If the requested service is not available, the server MUST send an appropriate HTTP error code (such as 404 Not Found) and abort the WebSocket handshake."
             // cite(RFC 6455 § 4.2.2): "A Status-Line with a 101 response code as per RFC 2616 [RFC2616]."
             if resp.status != 101 {
+                return None;
+            }
+
+            // The other premise: a 101 is this document's answer only if it
+            // switched to WebSocket. A request whose `Upgrade` offered more than
+            // one protocol lets the server choose, and a 101 naming another of
+            // them completed no WebSocket handshake — so neither the protocol it
+            // names nor the `Sec-WebSocket-Accept` it leaves out is a handshake
+            // defect. A 101 naming a protocol nobody offered is still read: that
+            // is a server that ignored the offer, and the one it ignored was a
+            // WebSocket handshake.
+            if Self::switched_to_another_offered_protocol(&req.headers, &resp.headers) {
                 return None;
             }
 
@@ -757,6 +806,38 @@ mod tests {
     fn a_refusal_is_not_a_malformed_handshake(#[case] status: u16) {
         let tx = make_ws_tx(handshake_request(), status, vec![]);
         assert!(run(&tx).is_none());
+    }
+
+    /// A request offering more than one protocol lets the server pick, so a 101
+    /// naming another protocol the request offered completed no WebSocket
+    /// handshake, accept value or not. One naming a protocol nobody offered is
+    /// still this rule's: the server ignored an offer that was a handshake.
+    #[rstest]
+    #[case("websocket, IRC/6.9", "IRC/6.9", None)]
+    #[case("websocket, IRC/6.9", "irc/6.9", None)]
+    #[case("websocket, IRC/6.9, RTA/x11", "RTA/x11, IRC/6.9", None)]
+    #[case("websocket, IRC/6.9", "h2c", Some("upgrade_101_invalid"))]
+    #[case("websocket, IRC/6.9", "IRC/6.9, h2c", Some("upgrade_101_invalid"))]
+    #[case("websocket", "IRC/6.9", Some("upgrade_101_invalid"))]
+    fn a_switch_to_another_offered_protocol_is_no_handshake(
+        #[case] offered: &str,
+        #[case] answered: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let mut request = handshake_request();
+        request[0] = ("upgrade", offered);
+        let tx = make_ws_tx(
+            request,
+            101,
+            vec![("upgrade", answered), ("connection", "Upgrade")],
+        );
+        let v = run(&tx);
+        assert_eq!(
+            v.as_ref().map(|v| v.violation.as_str()),
+            expected,
+            "{offered} -> {answered}: {:?}",
+            v.as_ref().map(|v| &v.message)
+        );
     }
 
     /// The server completed a handshake § 4.2.1 required it to refuse. The value is
