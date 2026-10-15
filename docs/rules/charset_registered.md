@@ -25,6 +25,7 @@ Check charset names against the IANA Character Sets registry, wherever HTTP writ
 - [charset_empty](../violations/charset_empty.md) — Charset parameter carries no name
 - [charset_label_unregistered](../violations/charset_label_unregistered.md) — A charset label the Encoding Standard reads is not in the IANA registry
 - [charset_unregistered](../violations/charset_unregistered.md) — A charset name is not in the IANA registry
+- [javascript_charset_unregistered](../violations/javascript_charset_unregistered.md) — A JavaScript type's charset is not a registered charset
 
 ## Specifications
 
@@ -36,6 +37,7 @@ Check charset names against the IANA Character Sets registry, wherever HTTP writ
 - [RFC 2978 §2.3](https://www.rfc-editor.org/rfc/rfc2978.html#section-2.3): `mime-charset`, the production a charset name actually follows. It and `token` are incomparable — `{`/`}` on one side, `*`/`.`/`|` on the other — so checking `token` is stricter in one direction and looser in the other, and neither direction changes a verdict
 - [IANA Character Sets](https://www.iana.org/assignments/character-sets/character-sets.xhtml): The registry this rule reads, as the snapshot this crate carries, names and aliases alike; the configured `allowed` array adds to it
 - [Encoding §4.2](https://encoding.spec.whatwg.org/#names-and-labels): Names and labels — the table of encodings and the labels user agents must support, and the algorithm that gets an encoding from a label
+- [RFC 9239 §4.1](https://www.rfc-editor.org/rfc/rfc9239.html#section-4.1): Charset Parameter: on a JavaScript type the value MUST be a registered charset, and it is read only for a Script goal source, a Module goal source being UTF-8 whatever it says
 
 ## Configuration
 
@@ -88,6 +90,14 @@ Content-Type: text/html; charset=utf8
 X-Content-Type-Options: nosniff
 
 <html>...</html>
+```
+
+### ❌ Bad (a JavaScript type, whose registration requires a registered name)
+
+```http
+HTTP/1.1 200 OK
+Content-Type: text/javascript; charset=utf8
+X-Content-Type-Options: nosniff
 ```
 
 ### ❌ Bad (a quoted charset name of nothing)

@@ -188,8 +188,18 @@ impl Rule for CharsetPresent {
                         parsed.type_.to_ascii_lowercase(),
                         parsed.subtype.to_ascii_lowercase()
                     );
+                    // **RFC 9239 declines this rule's policy for the
+                    // JavaScript names**, and says why: the parameter is
+                    // optional on those types to match what implementations
+                    // do, a module script ignores it, and without it UTF-8 is
+                    // assumed. Asking for it would ask for something the
+                    // type's own document chose not to. Which names those are
+                    // is the registrations', and the helper carries the list.
+                    // cite(RFC 9239 § 4): "In order to ensure interoperability and align with widespread implementation practices, the charset parameter is optional rather than required, despite the recommendation in BCP 13 [RFC6838] for text/* types."
+                    // cite(RFC 9239 § 4.1): "The charset parameter is only used when processing a Script goal source; Module goal sources MUST always be processed as UTF-8."
+                    // cite(RFC 9239 § 4.2): "Else, the character encoding scheme is assumed to be UTF-8."
                     if parsed.type_.eq_ignore_ascii_case("text")
-                        && !JAVASCRIPT_TEXT_ESSENCES.contains(&essence.as_str())
+                        && !crate::helpers::media_type::is_javascript(&parsed)
                         && !UTF8_ONLY_TEXT_ESSENCES.contains(&essence.as_str())
                     {
                         // Parameter *names* are case-insensitive too, which is why the
@@ -251,36 +261,6 @@ impl Rule for CharsetPresent {
         Vec::from_iter(finding())
     }
 }
-
-/// The `text/*` names RFC 9239 registers for JavaScript, lowercase: each
-/// registration's own name and the alias names its template lists under it.
-///
-/// **The registration declines this rule's policy for them**, and says why:
-/// the parameter is optional on these types to match what implementations do,
-/// a module script ignores it, and without it UTF-8 is assumed. Asking for it
-/// would ask for something the type's own document chose not to.
-///
-/// Bounded by the registration rather than by what a browser runs, because it
-/// is the registration's sentence the exclusion rests on: `text/x-javascript`
-/// is a name MIME Sniffing counts as JavaScript and RFC 9239 does not list, so
-/// nothing it says makes the parameter optional there.
-// cite(RFC 9239 § 4): "In order to ensure interoperability and align with widespread implementation practices, the charset parameter is optional rather than required, despite the recommendation in BCP 13 [RFC6838] for text/* types."
-// cite(RFC 9239 § 4.1): "The charset parameter is only used when processing a Script goal source; Module goal sources MUST always be processed as UTF-8."
-// cite(RFC 9239 § 4.2): "Else, the character encoding scheme is assumed to be UTF-8."
-// cite(RFC 9239 § 6.1.1): "Deprecated alias names for this type: application/javascript, application/x-javascript, text/javascript1.0"
-const JAVASCRIPT_TEXT_ESSENCES: &[&str] = &[
-    "text/javascript",
-    "text/javascript1.0",
-    "text/javascript1.1",
-    "text/javascript1.2",
-    "text/javascript1.3",
-    "text/javascript1.4",
-    "text/javascript1.5",
-    "text/jscript",
-    "text/livescript",
-    "text/ecmascript",
-    "text/x-ecmascript",
-];
 
 /// The `text/*` types whose registration fixes the encoding at UTF-8,
 /// lowercase. **Each declines this rule's policy in stronger terms than RFC

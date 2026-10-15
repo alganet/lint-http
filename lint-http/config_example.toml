@@ -2324,6 +2324,11 @@ severity = "error"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.javascript_charset_unregistered]
+# A JavaScript type's charset is not a registered charset
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.keep_alive_connection_option_missing]
 # Keep-Alive is sent with no keep-alive connection-option in Connection
 # MUST obliges the sender, so this defaults to error.
