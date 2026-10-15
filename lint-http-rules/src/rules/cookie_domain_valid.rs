@@ -99,6 +99,11 @@ impl RuleMeta for CookieDomainValid {
             },
             Example {
                 compliance: Compliance::NonCompliant,
+                label: Some("— the attribute with no value at all"),
+                snippet: "Set-Cookie: SID=1; Domain",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
                 label: Some("— a leading dot, which every user agent strips"),
                 snippet: "Set-Cookie: SID=1; Domain=.example.com",
             },
@@ -171,16 +176,28 @@ impl CookieDomainValid {
         //
         // cite(RFC 6265 § 5.2): "Consume the characters of the unparsed-attributes up to, but not including, the first %x3B (";") character."
         for attribute in crate::helpers::cookie::split_set_cookie(s).1 {
-            let val = attribute.value.unwrap_or("");
             // cite(RFC 6265 § 5.2.3): "If the attribute-name case-insensitively matches the string "Domain", the user agent MUST process the cookie-av as follows."
             if attribute.is("domain") {
-                if val.is_empty() {
+                // **The bare attribute and `Domain=` are two senders.** One
+                // never wrote a value and the other wrote its `=` and nothing
+                // after it, which is the line `cookie_path_missing` and
+                // `cookie_path_empty` draw for the same two spellings of `Path`.
+                let Some(val) = attribute.value else {
                     out.push(
                         ctx.report_with(
                             &COOKIE_DOMAIN_MISSING,
                             about(COOKIE_DOMAIN_MISSING_WORDING),
                         ),
                     );
+                    continue;
+                };
+                if val.is_empty() {
+                    out.push(ctx.report_with(
+                        &COOKIE_DOMAIN_EMPTY,
+                        about(
+                            "Set-Cookie attribute 'Domain' is written with nothing after its '='",
+                        ),
+                    ));
                     continue;
                 }
                 match crate::helpers::domain::validate_cookie_domain(val) {
@@ -265,13 +282,12 @@ mod tests {
     /// cookies, so they report under the shared `domain_*` ids that any other
     /// field carrying a name will report under too.
     #[rstest]
-    #[case("SID=1; Domain=", "cookie_domain_missing", crate::lint::Severity::Warn)]
-    // `Domain=.` is the one value that reaches `cookie_domain_empty`, and this
-    // rule is the only one that can: the entry is what a name comes to once the
-    // tolerated leading dot is taken off, which is a step inside the domain
-    // reader. Written down because the entry had no test of its own and its
-    // neighbour, which reads the attribute and not the name, used to answer
-    // `Domain=` with it.
+    #[case("SID=1; Domain", "cookie_domain_missing", crate::lint::Severity::Warn)]
+    // `Domain=` wrote the attribute and nothing in it, and `Domain=.` comes to
+    // nothing once the tolerated leading dot is taken off, which is a step
+    // inside the domain reader. Both are `cookie_domain_empty`, and this rule is
+    // the only one that reaches it.
+    #[case("SID=1; Domain=", "cookie_domain_empty", crate::lint::Severity::Warn)]
     #[case("SID=1; Domain=.", "cookie_domain_empty", crate::lint::Severity::Warn)]
     #[case(
         "SID=1; Domain=.example.com",
@@ -308,7 +324,7 @@ mod tests {
     /// not hidden behind a first.
     #[rstest::rstest]
     #[case::two_defective("a=1; Domain=.example.com; Domain=192.0.2.1", &["cookie_domain_leading_dot_obsolete", "cookie_domain_ipv4_address_forbidden"])]
-    #[case::one_defective_second("a=1; Domain=example.com; Domain=", &["cookie_domain_missing"])]
+    #[case::one_defective_second("a=1; Domain=example.com; Domain=", &["cookie_domain_empty"])]
     #[case::both_conforming("a=1; Domain=example.com; Domain=example.org", &[])]
     fn every_domain_on_a_line_is_judged(#[case] line: &str, #[case] expected: &[&str]) {
         let tx =
