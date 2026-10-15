@@ -75,7 +75,8 @@ pub const HTML_SEMANTICS_4_2_5_4: SpecRef = SpecRef {
     note: "Specifying the document's character encoding: a declaration, where there is one, names \"utf-8\", and the page is UTF-8 whether or not there is one",
 };
 
-/// The `text/event-stream` registration.
+/// HTML's definition of `text/event-stream`, written as a registration
+/// template IANA has not entered.
 pub const HTML_IANA_17_7: SpecRef = SpecRef {
     spec: "HTML IANA",
     section: Some("17.7"),
@@ -254,15 +255,21 @@ defects! {
     /// An event stream labelled with any charset but `utf-8`:
     /// `text/event-stream; charset=iso-8859-1`.
     ///
-    /// The registration admits the parameter only for legacy servers and fixes
-    /// its one value, and every stream is decoded as UTF-8 whatever it says.
+    /// HTML's definition of the type admits the parameter only for legacy
+    /// servers and fixes its one value, and every stream is decoded as UTF-8 whatever it says.
     /// So a label naming anything else describes the stream wrongly to every
     /// reader of the field that is not an `EventSource`, and changes nothing
     /// for the one that is. Matched as charset names are, without regard to
     /// case, so `UTF-8` is the value and `utf8` is not.
     ///
-    /// `error`, off the keyword: the registration binds whoever labels the
+    /// `error`, off the keyword: HTML's definition binds whoever labels the
     /// stream.
+    ///
+    /// **A definition, not a registration.** HTML writes the type as a
+    /// registration template that IANA has not entered, so
+    /// [`media_type_unregistered`](crate::violations::media_type) reports the
+    /// type beside this entry, and the sentence names HTML's definition so the
+    /// two do not disagree about the registry.
     ///
     // cite(HTML IANA § 17.7): "The parameter's value must be "utf-8"."
     // cite(HTML Server-Sent Events § 9.2.6): "Streams must be decoded using the UTF-8 decode algorithm."

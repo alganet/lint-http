@@ -31,7 +31,7 @@ const HTML_IANA_17_7: crate::rules::SpecRef = crate::rules::SpecRef {
     spec: "HTML IANA",
     section: Some("17.7"),
     url: "https://html.spec.whatwg.org/multipage/iana.html#text/event-stream",
-    note: "The `text/event-stream` registration: the `charset` parameter's only value is `utf-8` and it \"serves no purpose\", since a stream is always decoded as UTF-8 — which is why that type is outside this rule",
+    note: "HTML's definition of `text/event-stream`: the `charset` parameter's only value is `utf-8` and it \"serves no purpose\", since a stream is always decoded as UTF-8 — which is why that type is outside this rule",
 };
 const RFC_6350_3_1: crate::rules::SpecRef = crate::rules::SpecRef {
     spec: "RFC 6350",
@@ -268,7 +268,7 @@ impl Rule for CharsetPresent {
 /// content or on a default of its own, does not exist for them, because the
 /// document that defines the type decodes it as UTF-8 whatever the field says.
 ///
-/// - `text/event-stream`: HTML's registration admits the parameter only with
+/// - `text/event-stream`: HTML's definition admits the parameter only with
 ///   the value `utf-8` and says it "serves no purpose", and every stream is
 ///   decoded as UTF-8.
 /// - `text/vcard`: RFC 6350 makes the charset UTF-8 with "no way to override

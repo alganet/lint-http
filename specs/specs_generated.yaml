@@ -706,13 +706,13 @@ sources:
     snippet: Regardless of whether a character encoding declaration is present or not, the actual character encoding used to encode the document must be UTF-8.
     cited_by:
     - file: lint-http-rules/src/violations/charset.rs
-      line: 244
+      line: 245
   - label: charset (2)
     section: § 4.2.5.4
     snippet: Those requirements necessitate that the document's character encoding declaration, if it exists, specifies an encoding label using an ASCII case-insensitive match for "utf-8".
     cited_by:
     - file: lint-http-rules/src/violations/charset.rs
-      line: 243
+      line: 244
   - label: charset_present
     section: § 4.2.5.4
     snippet: If an HTML document does not start with a BOM, and its encoding is not explicitly given by Content-Type metadata, and the document is not an iframe srcdoc document, then the encoding must be specified using a meta element with a charset attribute or a meta element with an http-equiv attribute in the Encoding declaration state.
@@ -884,7 +884,7 @@ sources:
     - file: lint-http-rules/src/rules/charset_present.rs
       line: 283
     - file: lint-http-rules/src/violations/charset.rs
-      line: 268
+      line: 275
   - label: etag_or_last_modified_present
     section: § 9.2.2
     snippet: Set request's cache mode to "no-store".
@@ -900,7 +900,7 @@ sources:
     snippet: The parameter's value must be "utf-8".
     cited_by:
     - file: lint-http-rules/src/violations/charset.rs
-      line: 267
+      line: 274
   - label: charset_present
     section: § 17.7
     snippet: The charset parameter may be provided. The parameter's value must be "utf-8". This parameter serves no purpose; it is only allowed for compatibility with legacy servers.
@@ -930,7 +930,7 @@ sources:
     - file: lint-http-rules/src/registries/encoding_labels.rs
       line: 14
     - file: lint-http-rules/src/violations/charset.rs
-      line: 159
+      line: 160
   - label: lint-http-rules/src/registries/mod.rs
     section: § 4.2
     snippet: If label is an ASCII case-insensitive match for any of the labels listed in the table below, then return the corresponding encoding; otherwise return failure.
@@ -5429,7 +5429,7 @@ sources:
     snippet: It is invalid to specify a value other than "UTF-8" in the "charset" MIME parameter (see Section 10.1).
     cited_by:
     - file: lint-http-rules/src/violations/charset.rs
-      line: 290
+      line: 297
   - label: charset_present
     section: § 3.1
     snippet: The charset (see [RFC3536] for internationalization terminology) for vCard is UTF-8 as defined in [RFC3629]. There is no way to override this.
@@ -9222,7 +9222,7 @@ sources:
     snippet: In the fields defined by this document, charset names appear either in parameters (Content-Type), or, for Accept-Encoding, in the form of a plain token.
     cited_by:
     - file: lint-http-rules/src/violations/charset.rs
-      line: 100
+      line: 101
   - label: charset_present
     section: § 8.2
     snippet: In a response to a HEAD request, the representation header fields describe the representation data that would have been enclosed in the content if the same request had been a GET.
@@ -9986,7 +9986,7 @@ sources:
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
       line: 145
     - file: lint-http-rules/src/violations/validator.rs
-      line: 111
+      line: 112
   - label: etag_or_last_modified_present (3)
     section: § 8.8.3.1
     snippet: An origin server SHOULD send an ETag for any selected representation for which detection of changes can be reasonably and consistently determined
@@ -9994,7 +9994,7 @@ sources:
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
       line: 146
     - file: lint-http-rules/src/violations/validator.rs
-      line: 112
+      line: 113
   - label: etag_or_last_modified_present (4)
     section: § 9.3.8
     snippet: Responses to the TRACE method are not cacheable.
@@ -12630,9 +12630,9 @@ sources:
     - file: lint-http-rules/src/rules/media_type_charset_valid.rs
       line: 266
     - file: lint-http-rules/src/violations/charset.rs
-      line: 128
+      line: 129
     - file: lint-http-rules/src/violations/charset.rs
-      line: 158
+      line: 159
   - label: lint-http-rules/src/registries/field_statuses.rs
     section: § 16.3.1
     snippet: 'Status: "permanent", "provisional", "deprecated", or "obsoleted".'
@@ -17076,7 +17076,7 @@ sources:
     snippet: Source goal sources SHOULD be encoded as UTF-8; other character encoding schemes MAY be supported but are discouraged.
     cited_by:
     - file: lint-http-rules/src/violations/charset.rs
-      line: 217
+      line: 218
   - label: charset_present
     section: § 4
     snippet: In order to ensure interoperability and align with widespread implementation practices, the charset parameter is optional rather than required, despite the recommendation in BCP 13 [RFC6838] for text/* types.
@@ -17104,7 +17104,7 @@ sources:
     - file: lint-http-rules/src/rules/charset_registered.rs
       line: 306
     - file: lint-http-rules/src/violations/charset.rs
-      line: 185
+      line: 186
   - label: lint-http-rules/src/helpers/media_type.rs
     section: § 6.1.1
     snippet: 'Deprecated alias names for this type: application/javascript, application/x-javascript, text/javascript1.0, text/javascript1.1, text/javascript1.2, text/javascript1.3, text/javascript1.4, text/javascript1.5, text/jscript, text/livescript'

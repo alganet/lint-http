@@ -10,7 +10,7 @@ SPDX-License-Identifier: ISC
 
 Checks a `Content-Type`'s `charset` against what the media type's own definition says it may be, for the four types whose definitions say: the JavaScript types (RFC 9239), `text/html` (HTML §4.2.5.4), `text/event-stream` (HTML §17.7) and `text/vcard` (RFC 6350 §3.1).
 
-**Three of them fix the label.** HTML has a page's encoding declaration name `utf-8` and the page be UTF-8; the event stream's registration admits the parameter with the value `utf-8` alone; RFC 6350 calls any value but `UTF-8` invalid. So on those types any other name is reported, compared without regard to case, and that includes `utf8`: a label the Encoding Standard reads as UTF-8, which the finding says, and not the one these documents name.
+**Three of them fix the label.** HTML has a page's encoding declaration name `utf-8` and the page be UTF-8; HTML's definition of the event stream admits the parameter with the value `utf-8` alone; RFC 6350 calls any value but `UTF-8` invalid. So on those types any other name is reported, compared without regard to case, and that includes `utf8`: a label the Encoding Standard reads as UTF-8, which the finding says, and not the one these documents name.
 
 **The JavaScript types ask about the encoding.** RFC 9239 §4 asks a classic script to be UTF-8 and discourages every other scheme, and a user agent decodes a classic script by its label unless it opens with a byte order mark. So a name the Encoding Standard or the IANA registry knows as an encoding other than UTF-8 is reported, at `warn` on the SHOULD; `utf8`, and a name nobody knows, are §4.1's registry question and `charset_registered`'s finding. A module script is decoded as UTF-8 whatever its label says, and a header does not say which of the two a script is, so the finding names both. The finding is about the label and not the octets, which a header reader cannot see.
 
@@ -77,7 +77,7 @@ X-Content-Type-Options: nosniff
 <html>...</html>
 ```
 
-### ❌ Bad (an event stream, whose registration fixes the value)
+### ❌ Bad (an event stream, whose definition in HTML fixes the value)
 
 ```http
 HTTP/1.1 200 OK
