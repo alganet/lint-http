@@ -349,15 +349,22 @@ impl Rule for ExpectHeaderValid {
                 // cite(RFC 9110 § 15.5.18): "The 417 (Expectation Failed) status code indicates that the expectation given in the request's Expect header field (Section 10.1.1) could not be met by at least one of the inbound servers."
                 // cite(RFC 9110 § 10.1.1): "A client that receives a 417 (Expectation Failed) status code in response to a request containing a 100-continue expectation SHOULD repeat that request without a 100-continue expectation, since the 417 response merely indicates that the response chain does not support expectations (e.g., it passes through an HTTP/1.0 server)."
                 // A 417 to a request that left after this one refused nothing
-                // this one could have read.
-                if history
-                    .departed_by(tx.departed())
-                    .iter()
-                    .find(|prev| prev.request.method == tx.request.method)
-                    .is_some_and(|prev| {
-                        prev.response.as_ref().is_some_and(|r| r.status == 417)
-                            && carries_hundred_continue(&prev.request.headers)
-                    })
+                // this one could have read, and one still arriving when it left
+                // may not have reached the client: the client "receives" it
+                // before it repeats anything. So the newest exchange of this
+                // method is a refusal both among the answers that may have
+                // reached the client and among those that certainly had.
+                let refused = |history: &crate::transaction_history::TransactionHistory| {
+                    history
+                        .iter()
+                        .find(|prev| prev.request.method == tx.request.method)
+                        .is_some_and(|prev| {
+                            prev.response.as_ref().is_some_and(|r| r.status == 417)
+                                && carries_hundred_continue(&prev.request.headers)
+                        })
+                };
+                if refused(&history.departed_by(tx.departed()))
+                    && refused(&history.complete_by(tx.departed_earliest()))
                 {
                     out.push(report(Defect::named(
                         &STATUS_417_IGNORED,

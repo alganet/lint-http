@@ -113,8 +113,10 @@ impl Rule for CacheValidationChain {
     ) -> Vec<Violation> {
         // Every claim here is about the client, so it reads only what could
         // have reached the client: an answer to a request that left after this
-        // one is neither evidence nor a reason to lift it.
-        let history = &history.departed_by(tx.departed());
+        // one is neither evidence nor a reason to lift it. A reason to lift it
+        // is any answer that may have reached the client, and the evidence is
+        // what certainly had (`received::held_to_what_it_had`).
+        use crate::transaction_history::TransactionHistory;
         // Single-finding body behind an Option: `?` ends it early, and the
         // one finding (or none) becomes the vector. It is asked of the entries
         // one kind of cache could hold, named by `is_entry`.
@@ -122,7 +124,7 @@ impl Rule for CacheValidationChain {
             &crate::http_transaction::HttpTransaction,
             &crate::http_transaction::RequestInfo,
         ) -> bool;
-        let finding = |is_entry: EntryTest| -> Option<Violation> {
+        let finding = |is_entry: EntryTest, history: &TransactionHistory| -> Option<Violation> {
             let req = &tx.request;
             let has_inm = req.headers.contains_key("if-none-match");
             let has_ims = req.headers.contains_key("if-modified-since");
@@ -258,11 +260,14 @@ impl Rule for CacheValidationChain {
         // before it or the one it answered, and which depends on a capability
         // no message states. The two questions agree on every other response.
         // cite(RFC 9111 § 5.2.2.3): "When a cache that implements the must-understand directive receives a response that includes it, the cache SHOULD ignore the no-store directive if it understands and implements the status code's caching requirements."
-        Vec::from_iter(
-            finding(crate::helpers::stored_response::is_entry_for).filter(|_| {
-                finding(crate::helpers::stored_response::is_entry_for_some_cache).is_some()
-            }),
-        )
+        Vec::from_iter({
+            let held = |is_entry: EntryTest| {
+                crate::helpers::received::held_to_what_it_had(history, tx, |h| finding(is_entry, h))
+            };
+            held(crate::helpers::stored_response::is_entry_for).filter(|_| {
+                held(crate::helpers::stored_response::is_entry_for_some_cache).is_some()
+            })
+        })
     }
 }
 
