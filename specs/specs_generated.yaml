@@ -78,7 +78,7 @@ sources:
     - file: lint-http-rules/src/rules/cross_origin_resource_policy_valid.rs
       line: 153
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 273
+      line: 271
   - label: cross_origin_resource_policy_valid (2)
     section: § 3.7
     snippet: If policy is neither `same-origin`, `same-site`, nor `cross-origin`, then set policy to null.
@@ -177,6 +177,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/response_tainting.rs
       line: 33
+  - label: mod
+    section: § 2
+    snippet: This specification depends on the Infra Standard.
+    cited_by:
+    - file: lint-http-rules/src/violations/mod.rs
+      line: 1360
   - label: options_method_capabilities
     section: § 3.3.3
     snippet: 'An HTTP response to a CORS-preflight request can include the following headers:'
@@ -360,25 +366,25 @@ sources:
     snippet: The valid token values are the opener policy values.
     cited_by:
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 116
+      line: 112
   - label: cross_origin (2)
     section: § 7.1.3.1
     snippet: These headers are structured headers whose value must be a token.
     cited_by:
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 115
+      line: 111
   - label: cross_origin (3)
     section: § 7.1.4.1
     snippet: The valid token values are the embedder policy values.
     cited_by:
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 150
+      line: 146
   - label: cross_origin (4)
     section: § 7.1.4.1
     snippet: These headers are structured headers whose values must be a token.
     cited_by:
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 149
+      line: 145
   - label: cross_origin_embedder_policy_valid
     section: § 7.1.4
     snippet: An embedder policy value is one of three strings that controls the fetching of cross-origin resources without explicit permission from resource owners.
@@ -386,7 +392,7 @@ sources:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
       line: 287
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 152
+      line: 148
   - label: cross_origin_embedder_policy_valid (2)
     section: § 7.1.4.1
     snippet: If environment is a non-secure context, then return policy.
@@ -394,7 +400,7 @@ sources:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
       line: 149
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 183
+      line: 180
   - label: cross_origin_embedder_policy_valid (3)
     section: § 7.1.4.1
     snippet: If parsedItem[1]["report-to"] exists and it is a string, then set policy's report-only reporting endpoint to parsedItem[1]["report-to"].
@@ -402,7 +408,7 @@ sources:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
       line: 296
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 254
+      line: 252
   - label: cross_origin_embedder_policy_valid (4)
     section: § 7.1.4.1
     snippet: If parsedItem[1]["report-to"] exists and it is a string, then set policy's reporting endpoint to parsedItem[1]["report-to"].
@@ -410,7 +416,7 @@ sources:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
       line: 295
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 253
+      line: 251
   - label: cross_origin_embedder_policy_valid (5)
     section: § 7.1.4.1
     snippet: Let parsedItem be the result of getting a structured field value with `Cross-Origin-Embedder-Policy` and "item" from response's header list.
@@ -436,7 +442,7 @@ sources:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
       line: 259
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 151
+      line: 147
   - label: cross_origin_embedder_policy_valid (9)
     section: § 7.1.4.1
     snippet: The token may also have attached parameters; of these, the "report-to" parameter can have a string value that is the name of an appropriate endpoint.
@@ -444,7 +450,7 @@ sources:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
       line: 258
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 252
+      line: 250
   - label: cross_origin_opener_policy_valid
     section: § 7.1.3.1
     snippet: A Document's cross-origin opener policy is derived from the `Cross-Origin-Opener-Policy` and `Cross-Origin-Opener-Policy-Report-Only` HTTP response headers.
@@ -464,7 +470,7 @@ sources:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
       line: 315
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 232
+      line: 230
   - label: cross_origin_opener_policy_valid (4)
     section: § 7.1.3.1
     snippet: If parsedItem[1]["report-to"] exists and it is a string, then set policy's reporting endpoint to parsedItem[1]["report-to"].
@@ -472,7 +478,7 @@ sources:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
       line: 314
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 231
+      line: 229
   - label: cross_origin_opener_policy_valid (5)
     section: § 7.1.3.1
     snippet: If reservedEnvironment is a non-secure context, then return policy.
@@ -486,7 +492,7 @@ sources:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
       line: 175
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 118
+      line: 113
   - label: cross_origin_opener_policy_valid (7)
     section: § 7.1.3.1
     snippet: Likewise, user agents will ignore this header if the value cannot be parsed as a token.
@@ -512,27 +518,37 @@ sources:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
       line: 266
     - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 230
+      line: 228
   - label: Origin-Agent-Cluster is a boolean
     section: § 7.1.2
     snippet: This header is a structured header whose value must be a boolean.
     cited_by:
     - file: lint-http-rules/src/violations/origin_agent_cluster.rs
-      line: 69
+      line: 75
     - file: lint-http-rules/src/violations/origin_agent_cluster.rs
-      line: 89
+      line: 99
   - label: origin_agent_cluster
     section: § 7.1.2
     snippet: values that are not the structured header boolean true value (i.e., `?1`) will be ignored.
     cited_by:
     - file: lint-http-rules/src/violations/origin_agent_cluster.rs
-      line: 123
+      line: 135
   - label: origin_isolated_header_valid
     section: § 7.1.2
     snippet: A Document delivered over a secure context can request that it be placed in an origin-keyed agent cluster, by using the `Origin-Agent-Cluster` HTTP response header.
     cited_by:
     - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
       line: 130
+- label: HTML Infrastructure
+  url: https://html.spec.whatwg.org/multipage/infrastructure.html
+  type: text/html
+  fragments:
+  - label: mod
+    section: § 2
+    snippet: This specification depends on Infra.
+    cited_by:
+    - file: lint-http-rules/src/violations/mod.rs
+      line: 1359
 - label: HTML Links
   url: https://html.spec.whatwg.org/multipage/links.html
   type: text/html
@@ -690,13 +706,13 @@ sources:
     snippet: Regardless of whether a character encoding declaration is present or not, the actual character encoding used to encode the document must be UTF-8.
     cited_by:
     - file: lint-http-rules/src/violations/charset.rs
-      line: 242
+      line: 244
   - label: charset (2)
     section: § 4.2.5.4
     snippet: Those requirements necessitate that the document's character encoding declaration, if it exists, specifies an encoding label using an ASCII case-insensitive match for "utf-8".
     cited_by:
     - file: lint-http-rules/src/violations/charset.rs
-      line: 241
+      line: 243
   - label: charset_present
     section: § 4.2.5.4
     snippet: If an HTML document does not start with a BOM, and its encoding is not explicitly given by Content-Type metadata, and the document is not an iframe srcdoc document, then the encoding must be specified using a meta element with a charset attribute or a meta element with an http-equiv attribute in the Encoding declaration state.
@@ -754,7 +770,7 @@ sources:
     snippet: Set urlRecord to the result of encoding-parsing a URL given urlString, relative to document.
     cited_by:
     - file: lint-http-rules/src/violations/refresh.rs
-      line: 93
+      line: 98
   - label: refresh_header_syntax
     section: § 4.2.5.3
     snippet: 'For meta elements with an http-equiv attribute in the Refresh state, the content attribute must have a value consisting either of:'
@@ -762,7 +778,7 @@ sources:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 145
     - file: lint-http-rules/src/violations/refresh.rs
-      line: 67
+      line: 69
   - label: refresh_header_syntax (2)
     section: § 4.2.5.3
     snippet: If quote is not the empty string, and there is a code point in urlString equal to quote, then truncate urlString at that code point, so that it and all subsequent code points are removed.
@@ -914,7 +930,7 @@ sources:
     - file: lint-http-rules/src/registries/encoding_labels.rs
       line: 14
     - file: lint-http-rules/src/violations/charset.rs
-      line: 154
+      line: 159
   - label: lint-http-rules/src/registries/mod.rs
     section: § 4.2
     snippet: If label is an ASCII case-insensitive match for any of the labels listed in the table below, then return the corresponding encoding; otherwise return failure.
@@ -931,6 +947,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
       line: 89
+  - label: mod
+    section: § 3
+    snippet: This specification depends on the Infra Standard.
+    cited_by:
+    - file: lint-http-rules/src/violations/mod.rs
+      line: 1362
 - label: URL
   url: https://url.spec.whatwg.org/
   type: text/html
@@ -951,12 +973,18 @@ sources:
       line: 402
     - file: lint-http-rules/src/violations/origin.rs
       line: 157
+  - label: mod
+    section: § 1
+    snippet: This specification depends on Infra.
+    cited_by:
+    - file: lint-http-rules/src/violations/mod.rs
+      line: 1361
   - label: refresh
     section: § 4.3
     snippet: A path-relative-URL string must be zero or more URL-path-segment strings, separated from each other by U+002F (/), and not start with U+002F (/).
     cited_by:
     - file: lint-http-rules/src/violations/refresh.rs
-      line: 92
+      line: 97
   - label: refresh_header_syntax
     section: § 1.1
     snippet: A code point is found that is not a URL unit.
@@ -994,7 +1022,7 @@ sources:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 229
     - file: lint-http-rules/src/violations/refresh.rs
-      line: 120
+      line: 127
   - label: refresh_header_syntax (7)
     section: § 4.3
     snippet: An absolute-URL-with-fragment string must be an absolute-URL string, optionally followed by U+0023 (#) and a URL-fragment string.
@@ -1017,14 +1045,18 @@ sources:
   url: https://infra.spec.whatwg.org/
   type: text/html
   fragments:
-  - label: charset
+  - label: mod
+    section: § 2.1
+    snippet: All of the above is applicable to both this standard and any document that uses this standard.
+    cited_by:
+    - file: lint-http-rules/src/violations/mod.rs
+      line: 1358
+  - label: mod (2)
     section: § 2.1
     snippet: These keywords have equivalent meaning when written in lowercase and cannot appear in non-normative content.
     cited_by:
-    - file: lint-http-rules/src/violations/charset.rs
-      line: 243
-    - file: lint-http-rules/src/violations/cross_origin.rs
-      line: 117
+    - file: lint-http-rules/src/violations/mod.rs
+      line: 1357
   - label: refresh_header_syntax
     section: § 4.5
     snippet: To isomorphic decode a byte sequence input, return a string whose code point length is equal to input’s length and whose code points have the same values as the values of input’s bytes, in the same order.
@@ -1041,6 +1073,12 @@ sources:
   url: https://mimesniff.spec.whatwg.org/
   type: text/html
   fragments:
+  - label: mod
+    section: § 3
+    snippet: This specification depends on the Infra Standard.
+    cited_by:
+    - file: lint-http-rules/src/violations/mod.rs
+      line: 1363
   - label: x_content_type_options_present
     section: § 4.6
     snippet: 'A JavaScript MIME type is any MIME type whose essence is one of the following:'
@@ -4026,19 +4064,19 @@ sources:
     snippet: The equal sign separates the name from the definition of the rule.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1373
+      line: 1488
   - label: mod (2)
     section: § 3.3
     snippet: 'ABNF permits this incremental definition through the construct:'
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1374
+      line: 1489
   - label: mod (3)
     section: § 3.6
     snippet: The operator "*" preceding an element indicates repetition.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1404
+      line: 1519
   - label: problem_details_structure_valid
     section: § B.1
     snippet: ALPHA          =  %x41-5A / %x61-7A   ; A-Z / a-z
@@ -5339,7 +5377,7 @@ sources:
     snippet: It is invalid to specify a value other than "UTF-8" in the "charset" MIME parameter (see Section 10.1).
     cited_by:
     - file: lint-http-rules/src/violations/charset.rs
-      line: 289
+      line: 290
   - label: charset_present
     section: § 3.1
     snippet: The charset (see [RFC3536] for internationalization terminology) for vCard is UTF-8 as defined in [RFC3629]. There is no way to override this.
@@ -7591,7 +7629,7 @@ sources:
     snippet: The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all capitals, as shown here.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1341
+      line: 1456
   - label: mod (2)
     section: § 2
     snippet: The words have the meanings specified herein only when they are in all capitals.
@@ -10490,7 +10528,7 @@ sources:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 480
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1361
+      line: 1476
     - file: lint-http-rules/src/violations/request_target.rs
       line: 319
     - file: lint-http-rules/src/violations/request_target.rs
@@ -12548,7 +12586,7 @@ sources:
     - file: lint-http-rules/src/violations/charset.rs
       line: 128
     - file: lint-http-rules/src/violations/charset.rs
-      line: 153
+      line: 158
   - label: lint-http-rules/src/registries/field_statuses.rs
     section: § 16.3.1
     snippet: 'Status: "permanent", "provisional", "deprecated", or "obsoleted".'
@@ -16992,7 +17030,7 @@ sources:
     snippet: Source goal sources SHOULD be encoded as UTF-8; other character encoding schemes MAY be supported but are discouraged.
     cited_by:
     - file: lint-http-rules/src/violations/charset.rs
-      line: 212
+      line: 217
   - label: charset_present
     section: § 4
     snippet: In order to ensure interoperability and align with widespread implementation practices, the charset parameter is optional rather than required, despite the recommendation in BCP 13 [RFC6838] for text/* types.
@@ -17020,7 +17058,7 @@ sources:
     - file: lint-http-rules/src/rules/charset_registered.rs
       line: 306
     - file: lint-http-rules/src/violations/charset.rs
-      line: 180
+      line: 185
   - label: lint-http-rules/src/helpers/media_type.rs
     section: § 6.1.1
     snippet: 'Deprecated alias names for this type: application/javascript, application/x-javascript, text/javascript1.0, text/javascript1.1, text/javascript1.2, text/javascript1.3, text/javascript1.4, text/javascript1.5, text/jscript, text/livescript'

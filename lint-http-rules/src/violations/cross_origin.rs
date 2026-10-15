@@ -107,14 +107,9 @@ defects! {
     /// does not let a server send — the footing Fetch's case-sensitive literals
     /// give the resource policy. All three fail open the same way, with the
     /// header ignored and the protection the deployment believes it has off.
-    /// **`Unstated` only because this catalogue reads RFC 8174's capitals**:
-    /// HTML writes its keywords in lower case, under the Infra Standard's
-    /// conformance rule, and the reading that would state a `Must` from them
-    /// is not built.
     ///
     // cite(HTML § 7.1.3.1): "These headers are structured headers whose value must be a token."
     // cite(HTML § 7.1.3.1): "The valid token values are the opener policy values."
-    // cite(Infra § 2.1): "These keywords have equivalent meaning when written in lowercase and cannot appear in non-normative content."
     // cite(HTML § 7.1.3.1): "Let parsedItem be the result of getting a structured field value given `Cross-Origin-Opener-Policy` and "item" from response's header list."
     CROSS_ORIGIN_OPENER_POLICY_INVALID = {
         id: "cross_origin_opener_policy_invalid",
@@ -122,6 +117,7 @@ defects! {
         message: "",
         default_severity: Severity::Error,
         spec: &[HTML_7_1_3_1],
+        strength: Strength::Must,
     }
 
     /// A `Cross-Origin-Embedder-Policy` that is none of the three embedder
@@ -144,7 +140,7 @@ defects! {
     /// [`cross_origin_opener_policy_invalid`](CROSS_ORIGIN_OPENER_POLICY_INVALID)
     /// and for its reason: HTML binds the sender to a token and names the
     /// three that are valid, and the processing model fails open to
-    /// `unsafe-none` on anything else. `Unstated` for the same reason too.
+    /// `unsafe-none` on anything else.
     ///
     // cite(HTML § 7.1.4.1): "These headers are structured headers whose values must be a token."
     // cite(HTML § 7.1.4.1): "The valid token values are the embedder policy values."
@@ -156,6 +152,7 @@ defects! {
         message: "",
         default_severity: Severity::Error,
         spec: &[HTML_7_1_4],
+        strength: Strength::Must,
     }
 
     /// A `Cross-Origin-Embedder-Policy: unsafe-none` — the one embedder policy
@@ -223,9 +220,10 @@ defects! {
     /// [`priority_incremental_malformed`](crate::violations::priority) reads a
     /// parameter defined as a Boolean.
     ///
-    /// `Unstated`, as [`CROSS_ORIGIN_OPENER_POLICY_INVALID`] is: HTML writes
-    /// the type as what the parameter "can have", and the consequence is the
-    /// processing model's.
+    /// `Unstated`, though the sentence quoted first carries a keyword: its
+    /// "may" lets the sender attach parameters, and the type is written as
+    /// what the parameter "can have", which obliges nothing. The consequence
+    /// is the processing model's.
     ///
     // cite(HTML § 7.1.3.1): "The token may also have attached parameters; of these, the "report-to" parameter can have a string value that is the name of an appropriate endpoint."
     // cite(HTML § 7.1.3.1): "If parsedItem[1]["report-to"] exists and it is a string, then set policy's reporting endpoint to parsedItem[1]["report-to"]."

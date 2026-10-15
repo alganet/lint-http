@@ -1940,6 +1940,7 @@ severity = "warn"
 
 [violations.cross_origin_embedder_policy_invalid]
 # Cross-Origin-Embedder-Policy names no embedder policy
+# MUST obliges the sender, so this defaults to error.
 severity = "error"
 
 [violations.cross_origin_embedder_policy_isolation_missing]
@@ -1952,6 +1953,7 @@ severity = "warn"
 
 [violations.cross_origin_opener_policy_invalid]
 # Cross-Origin-Opener-Policy names no opener policy
+# MUST obliges the sender, so this defaults to error.
 severity = "error"
 
 [violations.cross_origin_opener_policy_report_to_malformed]
@@ -2123,6 +2125,7 @@ severity = "warn"
 
 [violations.event_stream_charset_forbidden]
 # An event stream is labelled with a charset other than utf-8
+# MUST obliges the sender, so this defaults to error.
 severity = "error"
 
 [violations.expect_100_continue_forbidden]
@@ -2239,6 +2242,7 @@ severity = "error"
 
 [violations.html_charset_forbidden]
 # An HTML page is labelled with a charset other than utf-8
+# MUST obliges the sender, so this defaults to error.
 severity = "error"
 
 [violations.http3_goaway_identifier_invalid]
@@ -2796,7 +2800,8 @@ severity = "error"
 
 [violations.origin_agent_cluster_empty]
 # Origin-Agent-Cluster is written with no boolean on it
-severity = "warn"
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.origin_agent_cluster_invalid]
 # Origin-Agent-Cluster states the boolean's false value
@@ -2804,7 +2809,8 @@ severity = "info"
 
 [violations.origin_agent_cluster_malformed]
 # Origin-Agent-Cluster carries something that is not a boolean
-severity = "warn"
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.origin_malformed]
 # An Origin derives from neither null nor a serialized origin
@@ -3087,11 +3093,13 @@ severity = "info"
 
 [violations.refresh_url_malformed]
 # A Refresh URL is not a valid URL string
-severity = "warn"
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.refresh_value_malformed]
 # A Refresh value is neither of the two forms
-severity = "warn"
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.report_to_malformed]
 # Report-To does not parse, so none of the endpoint groups it declares exist
