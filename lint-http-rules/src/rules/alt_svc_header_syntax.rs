@@ -11,11 +11,11 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::alt_svc::{
     ALT_SVC_ALTERNATIVE_EQUALS_MISSING, ALT_SVC_AUTHORITY_CHARACTER_FORBIDDEN,
-    ALT_SVC_CLEAR_CONFLICTING, ALT_SVC_EQUALS_WHITESPACE_FORBIDDEN, ALT_SVC_MA_INVALID,
-    ALT_SVC_PARAMETER_DUPLICATED, ALT_SVC_PARAMETER_EMPTY, ALT_SVC_PARAMETER_EQUALS_MISSING,
-    ALT_SVC_PARAMETER_VALUE_EMPTY, ALT_SVC_PERSIST_INVALID, ALT_SVC_PORT_EMPTY,
-    ALT_SVC_PORT_INVALID, ALT_SVC_PORT_MISSING, ALT_SVC_PROTOCOL_ID_INVALID, RFC_7838_3,
-    RFC_7838_3_1, RFC_7838_8,
+    ALT_SVC_AUTHORITY_EMPTY, ALT_SVC_CLEAR_CONFLICTING, ALT_SVC_EQUALS_WHITESPACE_FORBIDDEN,
+    ALT_SVC_MA_INVALID, ALT_SVC_PARAMETER_DUPLICATED, ALT_SVC_PARAMETER_EMPTY,
+    ALT_SVC_PARAMETER_EQUALS_MISSING, ALT_SVC_PARAMETER_VALUE_EMPTY, ALT_SVC_PERSIST_INVALID,
+    ALT_SVC_PORT_EMPTY, ALT_SVC_PORT_INVALID, ALT_SVC_PORT_MISSING, ALT_SVC_PROTOCOL_ID_INVALID,
+    RFC_7838_3, RFC_7838_3_1, RFC_7838_8,
 };
 use crate::violations::delta_seconds::{
     DELTA_SECONDS_CHARACTER_FORBIDDEN, DELTA_SECONDS_EMPTY, RFC_9111_1_2_2,
@@ -94,6 +94,7 @@ use crate::violations::ViolationDef;
 static DECLARED: &[&ViolationDef] = &[
     &ALT_SVC_CLEAR_CONFLICTING,
     &ALT_SVC_ALTERNATIVE_EQUALS_MISSING,
+    &ALT_SVC_AUTHORITY_EMPTY,
     &ALT_SVC_PARAMETER_EQUALS_MISSING,
     &ALT_SVC_PARAMETER_EMPTY,
     &ALT_SVC_PARAMETER_DUPLICATED,
@@ -296,6 +297,17 @@ pub struct AltSvcHeaderSyntax;
 // cite(RFC 7838 § 3): "Note that the "quoted-string" syntax needs to be used because ":" is not an allowed character in "token"."
 // cite(RFC 9110 § 5.6.4): "quoted-string  = DQUOTE *( qdtext / quoted-pair ) DQUOTE"
 fn check_alt_authority(shown: &str, authority: &str) -> Option<Defect> {
+    // Nothing after the `=` is no `quoted-string` with a delimiter missing:
+    // there is no value to be unquoted, so the branch below would describe a
+    // colon and DQUOTEs this member never wrote.
+    if authority.is_empty() {
+        return Some(Defect::named(
+            &ALT_SVC_AUTHORITY_EMPTY,
+            format!(
+                "Alt-Svc alternative '{shown}' writes nothing after its '='. `alternative` is `protocol-id \"=\" alt-authority`, and an `alt-authority` is a `quoted-string` holding a colon and a port, so this names a protocol and no place to reach it at"
+            ),
+        ));
+    }
     // Both DQUOTEs, written after something: the string opened late, and
     // what precedes it is the defect rather than a delimiter it carries.
     if let Some(first) = quoted_string_opened_late(authority) {
@@ -974,7 +986,7 @@ impl RuleMeta for AltSvcHeaderSyntax {
             Example {
                 compliance: Compliance::NonCompliant,
                 label: None,
-                snippet: "Alt-Svc: h2=example.com:443       # alt-authority is a quoted-string\nAlt-Svc: h2=\"example.com\"         # the colon and the port are not optional\nAlt-Svc: h2=\"example.com:\"        # the delimiter and no port number\nAlt-Svc: h2=\"example.com:notaport\" # port is *DIGIT\nAlt-Svc: h2=\"exämple.com:443\"      # the authority is US-ASCII; an IDN is A-labels\nAlt-Svc: h2=\"2001:db8::1:443\"      # an IPv6 literal is bracketed\nAlt-Svc: h2=\":99999\"              # a port registry is sixteen bits wide\nAlt-Svc: h2example.com:443        # no '=' in the alternative\nAlt-Svc: h@=\":443\"                # '@' is no tchar\nAlt-Svc: x%3dy=\":443\"             # hex digits are uppercase\nAlt-Svc: %68%32=\":443\"            # a tchar is not percent-encoded\nAlt-Svc: clear, h2=\":443\"         # clear beside an alternative\nAlt-Svc: clear; ma=0              # the keyword takes no parameters\nAlt-Svc: h2 = \":443\"              # no OWS beside the '='\nAlt-Svc: h2=\":443\";;ma=3600       # a repetition with no parameter in it\nAlt-Svc: h2=\":443\"; ma            # a parameter is a name, an '=' and a value\nAlt-Svc: h2=\":443\"; persist=2     # persist's only value is \"1\"\nAlt-Svc: h2=\":443\"; ma=0          # fresh for zero seconds\nAlt-Svc: h2=\":443\"; ma=+5         # 1*DIGIT writes no sign\nAlt-Svc: h2=\":443\"; ma=\"\"         # a quoted-string stating no lifetime\nAlt-Svc: h3=\":443\"; ma=0; ma=86400 # two lifetimes; a client keeps the last\nAlt-Svc: ,                        # empty list element",
+                snippet: "Alt-Svc: h2=example.com:443       # alt-authority is a quoted-string\nAlt-Svc: h2=\"example.com\"         # the colon and the port are not optional\nAlt-Svc: h2=\"example.com:\"        # the delimiter and no port number\nAlt-Svc: h2=\"example.com:notaport\" # port is *DIGIT\nAlt-Svc: h2=\"exämple.com:443\"      # the authority is US-ASCII; an IDN is A-labels\nAlt-Svc: h2=\"2001:db8::1:443\"      # an IPv6 literal is bracketed\nAlt-Svc: h2=\":99999\"              # a port registry is sixteen bits wide\nAlt-Svc: h2example.com:443        # no '=' in the alternative\nAlt-Svc: h2=; ma=60               # an '=' with no alt-authority after it\nAlt-Svc: h@=\":443\"                # '@' is no tchar\nAlt-Svc: x%3dy=\":443\"             # hex digits are uppercase\nAlt-Svc: %68%32=\":443\"            # a tchar is not percent-encoded\nAlt-Svc: clear, h2=\":443\"         # clear beside an alternative\nAlt-Svc: clear; ma=0              # the keyword takes no parameters\nAlt-Svc: h2 = \":443\"              # no OWS beside the '='\nAlt-Svc: h2=\":443\";;ma=3600       # a repetition with no parameter in it\nAlt-Svc: h2=\":443\"; ma            # a parameter is a name, an '=' and a value\nAlt-Svc: h2=\":443\"; persist=2     # persist's only value is \"1\"\nAlt-Svc: h2=\":443\"; ma=0          # fresh for zero seconds\nAlt-Svc: h2=\":443\"; ma=+5         # 1*DIGIT writes no sign\nAlt-Svc: h2=\":443\"; ma=\"\"         # a quoted-string stating no lifetime\nAlt-Svc: h3=\":443\"; ma=0; ma=86400 # two lifetimes; a client keeps the last\nAlt-Svc: ,                        # empty list element",
             },
         ]
     }
@@ -1270,6 +1282,12 @@ mod tests {
         "h2=example.com:443",
         "unquoted alt-authority",
         "quoted_string_delimiter_missing"
+    )]
+    #[case("h2=", "writes nothing after its '='", "alt_svc_authority_empty")]
+    #[case(
+        "h2=; ma=60",
+        "writes nothing after its '='",
+        "alt_svc_authority_empty"
     )]
     #[case(
         "h2=x\":443\"",

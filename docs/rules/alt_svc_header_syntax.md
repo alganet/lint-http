@@ -42,6 +42,7 @@ parameter     = token "=" ( token / quoted-string )
 
 - [alt_svc_alternative_equals_missing](../violations/alt_svc_alternative_equals_missing.md) — Alt-Svc alternative has no '=' between its protocol-id and its alt-authority
 - [alt_svc_authority_character_forbidden](../violations/alt_svc_authority_character_forbidden.md) — Alt-Svc alt-authority holds an octet no production of it admits
+- [alt_svc_authority_empty](../violations/alt_svc_authority_empty.md) — Alt-Svc alternative is written with no alt-authority after its '='
 - [alt_svc_clear_conflicting](../violations/alt_svc_clear_conflicting.md) — Alt-Svc carries the clear keyword beside an alternative service
 - [alt_svc_equals_whitespace_forbidden](../violations/alt_svc_equals_whitespace_forbidden.md) — Alt-Svc writes whitespace beside an '=' its grammar prints bare
 - [alt_svc_ma_invalid](../violations/alt_svc_ma_invalid.md) — Alt-Svc states a freshness lifetime that cannot be what was meant
@@ -127,6 +128,7 @@ Alt-Svc: h2="exämple.com:443"      # the authority is US-ASCII; an IDN is A-lab
 Alt-Svc: h2="2001:db8::1:443"      # an IPv6 literal is bracketed
 Alt-Svc: h2=":99999"              # a port registry is sixteen bits wide
 Alt-Svc: h2example.com:443        # no '=' in the alternative
+Alt-Svc: h2=; ma=60               # an '=' with no alt-authority after it
 Alt-Svc: h@=":443"                # '@' is no tchar
 Alt-Svc: x%3dy=":443"             # hex digits are uppercase
 Alt-Svc: %68%32=":443"            # a tchar is not percent-encoded

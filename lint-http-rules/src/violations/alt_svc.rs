@@ -182,6 +182,40 @@ defects! {
         strength: Strength::Grammar,
     }
 
+    /// An `alternative` whose `=` has nothing after it: `h2=` or `h2=; ma=60`.
+    ///
+    /// **Not [`quoted_string_delimiter_missing`](crate::violations::quoted_string),
+    /// which is what this value used to draw.** That entry is about a value
+    /// written without its DQUOTEs, and its sentence here spoke of an unquoted
+    /// alt-authority whose quotes "let it hold the colon" -- of a value holding
+    /// no colon, no host and no quote, because it holds nothing. `alt-authority`
+    /// is a `quoted-string`, whose shortest form is its two DQUOTEs, so the
+    /// empty string derives from it no more than from a `token`.
+    ///
+    /// Beside [`ALT_SVC_ALTERNATIVE_EQUALS_MISSING`] rather than folded into
+    /// it, as [`ALT_SVC_PARAMETER_VALUE_EMPTY`] sits beside
+    /// [`ALT_SVC_PARAMETER_EQUALS_MISSING`] one production over: a sender that
+    /// wrote the `=` knew an alt-authority was due, and `docs/development.md`
+    /// keeps `_missing` and `_empty` apart wherever a delimiter can tell them
+    /// apart. `h2=""` is a different value -- a `quoted-string` holding no
+    /// colon -- and [`ALT_SVC_PORT_MISSING`] answers it.
+    ///
+    /// `error`, from the production, with both of its siblings: `alternative`
+    /// prints an `alt-authority` after its `=` and has no form without one. What
+    /// a recipient loses is the alternative, since it names no place to reach
+    /// the protocol at.
+    ///
+    // cite(RFC 7838 § 3): "alternative   = protocol-id "=" alt-authority"
+    // cite(RFC 7838 § 3): "alt-authority = quoted-string ; containing [ uri-host ] ":" port"
+    ALT_SVC_AUTHORITY_EMPTY = {
+        id: "alt_svc_authority_empty",
+        title: "Alt-Svc alternative is written with no alt-authority after its '='",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_7838_3],
+        strength: Strength::Grammar,
+    }
+
     /// A `parameter` whose value and delimiter are both absent: `; ma`.
     ///
     /// **Not [`parameter_equals_missing`](crate::violations::parameter), and
