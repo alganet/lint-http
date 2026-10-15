@@ -69,6 +69,19 @@ struct Inner {
     /// ordered by the resource string: arbitrary as a ranking, reproducible as
     /// an order, and that is the property being bought.
     client_index: HashMap<ClientIdentifier, BTreeSet<String>>,
+    /// Exchanges whose answer's header section may already have reached the
+    /// client and whose record is not written yet, by id.
+    ///
+    /// **An answer is recorded when its body ends, and a user agent acts on
+    /// it when its header section arrives.** It stores a `Set-Cookie` and
+    /// keeps an `ETag` then, so a request it sends while the body is still
+    /// streaming may carry what that answer handed it, and that request's own
+    /// record can be written, and linted, first. Held here until
+    /// [`StateStore::record_transaction`] writes the exchange, and read only
+    /// through [`TransactionHistory::handed_to`](crate::transaction_history::TransactionHistory::handed_to),
+    /// so no reading of what the client *had* sees an answer that may not
+    /// have finished.
+    in_flight: HashMap<Uuid, SharedTransaction>,
 }
 
 /// Thread-safe store for transaction state with bounded history.
@@ -90,6 +103,7 @@ impl StateStore {
                 resource_index: HashMap::new(),
                 connection_index: HashMap::new(),
                 client_index: HashMap::new(),
+                in_flight: HashMap::new(),
             })),
             ttl: Duration::from_secs(ttl_seconds),
             max_history,
@@ -99,7 +113,9 @@ impl StateStore {
     /// Record a transaction for future analysis.
     ///
     /// Pushes to the front of the deque (newest first) and evicts the oldest
-    /// entry when the bounded capacity is reached.
+    /// entry when the bounded capacity is reached. An exchange
+    /// [in flight](Self::begin_in_flight) under the same id is recorded now,
+    /// and stops being in flight in the same step.
     pub fn record_transaction(&self, tx: &crate::http_transaction::HttpTransaction) {
         let key = ResourceKey {
             client: tx.client.clone(),
@@ -107,6 +123,7 @@ impl StateStore {
         };
 
         let mut inner = self.inner.write();
+        inner.in_flight.remove(&tx.id);
 
         let is_new = !inner.store.contains_key(&key);
         let deque = inner.store.entry(key.clone()).or_default();
@@ -138,6 +155,29 @@ impl StateStore {
                 keys.push(key);
             }
         }
+    }
+
+    /// Hold `tx` as an exchange whose answer's header section has arrived and
+    /// whose record is not written yet: the live proxy at the response's
+    /// header section, a replay at a record whose request left before the one
+    /// it is reading. [`Self::record_transaction`] with the same id ends it.
+    pub fn begin_in_flight(&self, tx: &crate::http_transaction::HttpTransaction) {
+        self.inner
+            .write()
+            .in_flight
+            .insert(tx.id, Arc::new(tx.clone()));
+    }
+
+    /// Stop holding the exchange `id` in flight without recording it: its
+    /// record will never be written.
+    pub fn abandon_in_flight(&self, id: Uuid) {
+        self.inner.write().in_flight.remove(&id);
+    }
+
+    /// Every exchange in flight, in no order. The queries filter it with the
+    /// predicate they apply to the recorded ones.
+    pub fn in_flight(&self) -> Vec<SharedTransaction> {
+        self.inner.read().in_flight.values().cloned().collect()
     }
 
     /// Retrieve the most recent transaction for this client+resource, if any.
@@ -309,6 +349,11 @@ impl StateStore {
                 age <= ttl_chrono
             });
         }
+        // An exchange whose record was never written ages out like one that
+        // was: a capture that never resolved leaves nothing behind.
+        inner
+            .in_flight
+            .retain(|_, tx| now.signed_duration_since(tx.timestamp) <= ttl_chrono);
         // identify empties so we can update indexes after removal
         inner.store.retain(|key, dq| {
             if dq.is_empty() {
@@ -578,6 +623,41 @@ mod tests {
                 .unwrap(),
             "\"e2\""
         );
+    }
+
+    /// An exchange held in flight is handed out until its record is written
+    /// under the same id, or until it is abandoned, or until it has outlived
+    /// the TTL a recorded one would have; it is never a recorded one.
+    #[test]
+    fn an_exchange_in_flight_ends_when_its_record_is_written() {
+        let store = StateStore::new(1, 10);
+        let client = make_client();
+        let resource = "http://example.com/resource";
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.client = client.clone();
+        tx.request.uri = resource.to_string();
+        let ids = |store: &StateStore| -> Vec<Uuid> {
+            store.in_flight().iter().map(|tx| tx.id).collect()
+        };
+
+        store.begin_in_flight(&tx);
+        assert_eq!(ids(&store), vec![tx.id]);
+        assert!(store.get_history(&client, resource).is_empty());
+        store.record_transaction(&tx);
+        assert!(ids(&store).is_empty());
+        assert_eq!(store.get_history(&client, resource).len(), 1);
+
+        let abandoned = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        store.begin_in_flight(&abandoned);
+        store.abandon_in_flight(abandoned.id);
+        assert!(ids(&store).is_empty());
+
+        let never_written = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        store.begin_in_flight(&never_written);
+        store.cleanup_expired_at(Utc::now() + chrono::Duration::milliseconds(500));
+        assert_eq!(ids(&store), vec![never_written.id]);
+        store.cleanup_expired_at(Utc::now() + chrono::Duration::seconds(2));
+        assert!(ids(&store).is_empty());
     }
 
     #[test]

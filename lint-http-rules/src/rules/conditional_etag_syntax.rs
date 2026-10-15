@@ -300,7 +300,7 @@ impl Rule for ConditionalEtagSyntax {
     ) -> Vec<Violation> {
         // An echo is of what reached the client: an answer to a request that
         // left after this one handed it nothing.
-        let handed = crate::helpers::validator::tags_handed(&history.departed_by(tx.departed()));
+        let handed = crate::helpers::validator::tags_handed(&history.handed_to(tx));
         FIELDS
             .iter()
             .flat_map(|(lowercase, shown)| self.field_finding(tx, ctx, lowercase, shown, &handed))

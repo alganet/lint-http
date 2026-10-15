@@ -90,19 +90,19 @@ sources:
     snippet: 'A CORS-preflight request is a CORS request that checks to see if the CORS protocol is understood. It uses `OPTIONS` as method and includes the following header:'
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1210
+      line: 1212
   - label: lint-http-rules/src/helpers/cookie.rs (2)
     section: § 3.3.5
     snippet: Note that even so, a CORS-preflight request never includes credentials.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1211
+      line: 1213
   - label: lint-http-rules/src/helpers/cookie.rs (3)
     section: § 4.7
     snippet: If includeCredentials is true, then the user agent should parse and store response `Set-Cookie` headers given request and response.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1209
+      line: 1211
   - label: lint-http-rules/src/helpers/fetch_destination.rs
     section: § 2.2.5
     snippet: A subresource request is a request whose destination is "audio", "audioworklet", "font", "image", "json", "manifest", "paintworklet", "script", "style", "text", "track", "video", "xslt", or the empty string.
@@ -2185,7 +2185,7 @@ sources:
     snippet: When the user agent receives a Set-Cookie header field, the user agent stores the cookie together with its attributes.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1114
+      line: 1116
   - label: lint-http-rules/src/helpers/cookie.rs (3)
     section: § 5.4
     snippet: To prevent these issues, UAs MUST match cookie name prefixes case-insensitively.
@@ -2237,13 +2237,13 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 1059
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1115
+      line: 1117
   - label: lint-http-rules/src/helpers/cookie.rs (11)
     section: § 5.7
     snippet: If the cookie was received from a request which is navigating a top-level traversable [HTML] (e.g. if the request's "reserved client" is either null or an environment whose "target browsing context"'s navigable is a top-level traversable), skip the remaining substeps and continue processing the cookie.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1215
+      line: 1217
   - label: lint-http-rules/src/helpers/cookie.rs (12)
     section: § 5.7
     snippet: If the cookie's "same-site-flag" is "None", abort this algorithm and ignore the cookie entirely unless the cookie's secure-only-flag is true.
@@ -2259,7 +2259,7 @@ sources:
     snippet: 'If the cookie''s secure-only-flag is false, and the request-uri does not denote a "secure" connection, then abort this algorithm and ignore the cookie entirely if the cookie store contains one or more cookies that meet all of the following criteria:'
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1279
+      line: 1281
   - label: lint-http-rules/src/helpers/cookie.rs (14)
     section: § 5.7
     snippet: 'If the cookie-name begins with a case-insensitive match for the string "__Host-", abort this algorithm and ignore the cookie entirely unless the cookie meets all the following criteria:'
@@ -2303,7 +2303,7 @@ sources:
     snippet: 'If the cookie''s same-site-flag is not "None" and the retrieval''s same-site status is "cross-site", then exclude the cookie unless all of the following conditions are met:'
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1214
+      line: 1216
   - label: lint-http-rules/src/helpers/cookie.rs (20)
     section: § 5.8.3
     snippet: If the cookies' name is not empty, output the cookie's name followed by the %x3D ("=") character.
@@ -4958,7 +4958,7 @@ sources:
     snippet: If no such date exists, abort these steps and fail to parse the cookie-date.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1436
+      line: 1438
     - file: lint-http-rules/src/violations/cookie.rs
       line: 1015
   - label: lint-http-rules/src/helpers/cookie.rs (6)
@@ -4966,49 +4966,49 @@ sources:
     snippet: If the year-value is greater than or equal to 70 and less than or
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1413
+      line: 1415
   - label: lint-http-rules/src/helpers/cookie.rs (7)
     section: § 5.1.1
     snippet: The user agent MUST use an algorithm equivalent to the following algorithm to parse a cookie-date.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1332
+      line: 1334
   - label: lint-http-rules/src/helpers/cookie.rs (8)
     section: § 5.1.1
     snippet: day-of-month    = 1*2DIGIT ( non-digit *OCTET )
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1380
+      line: 1382
   - label: lint-http-rules/src/helpers/cookie.rs (9)
     section: § 5.1.1
     snippet: delimiter       = %x09 / %x20-2F / %x3B-40 / %x5B-60 / %x7B-7E
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1335
+      line: 1337
   - label: lint-http-rules/src/helpers/cookie.rs (10)
     section: § 5.1.1
     snippet: hms-time        = time-field ":" time-field ":" time-field
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1373
+      line: 1375
   - label: lint-http-rules/src/helpers/cookie.rs (11)
     section: § 5.1.1
     snippet: month           = ( "jan" / "feb" / "mar" / "apr" /
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1387
+      line: 1389
   - label: lint-http-rules/src/helpers/cookie.rs (12)
     section: § 5.1.1
     snippet: the day-of-month-value is less than 1 or greater than 31,
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1420
+      line: 1422
   - label: lint-http-rules/src/helpers/cookie.rs (13)
     section: § 5.1.1
     snippet: year            = 2*4DIGIT ( non-digit *OCTET )
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1397
+      line: 1399
   - label: cookie domain-match
     section: § 5.1.3
     snippet: A string domain-matches a given domain string if at least one of the following conditions hold
@@ -5140,7 +5140,7 @@ sources:
     snippet: A user agent MAY ignore a received cookie in its entirety.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1212
+      line: 1214
   - label: the host-only domain
     section: § 5.3
     snippet: Set the cookie's domain to the canonicalized request-host.
@@ -5192,7 +5192,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 988
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1213
+      line: 1215
     - file: lint-http-rules/src/rules/cookie_lifecycle.rs
       line: 74
   - label: singleton_fields_not_repeated
@@ -7113,25 +7113,25 @@ sources:
     snippet: A case-insensitive flag indicating that the previous request from the client was rejected because the nonce value was stale.
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_nonce_handling.rs
-      line: 324
+      line: 329
   - label: digest_auth_nonce_handling (2)
     section: § 3.3
     snippet: A string of data, specified by the server, that SHOULD be returned by the client unchanged in the Authorization header field of subsequent requests
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_nonce_handling.rs
-      line: 264
+      line: 269
   - label: digest_auth_nonce_handling (3)
     section: § 3.3
     snippet: The nonce is opaque to the client.
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_nonce_handling.rs
-      line: 192
+      line: 196
   - label: digest_auth_nonce_handling (4)
     section: § 3.4
     snippet: if the same nc value is seen twice, then the request is a replay.
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_nonce_handling.rs
-      line: 313
+      line: 318
   - label: digest_auth_valid
     section: § 3.4
     snippet: 'For historical reasons, a sender MUST NOT generate the quoted string syntax for the following parameters: algorithm, qop, and nc.'
@@ -11354,7 +11354,7 @@ sources:
     snippet: Of the request methods defined by this specification, the GET, HEAD, OPTIONS, and TRACE methods are defined to be safe.
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
-      line: 1244
+      line: 1246
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 501
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
@@ -11448,7 +11448,7 @@ sources:
     - file: lint-http-rules/src/rules/trailer_header_valid.rs
       line: 143
     - file: lint-http/src/proxy/exchange.rs
-      line: 542
+      line: 567
     - file: lint-http/src/proxy/hop_by_hop.rs
       line: 125
   - label: lint-http-rules/src/helpers/field_placement.rs (10)
@@ -12026,7 +12026,7 @@ sources:
     snippet: When it has the form of a relative reference ([URI], Section 4.2), the final value is computed by resolving it against the target URI ([URI], Section 5).
     cited_by:
     - file: lint-http-rules/src/helpers/reference.rs
-      line: 322
+      line: 323
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 282
   - label: lint-http-rules/src/helpers/reference.rs (2)
@@ -12034,7 +12034,7 @@ sources:
     snippet: If a Location header field (Section 10.2.2) is provided, the user agent MAY automatically redirect its request to the URI referenced by the Location field value, even if the specific status code is not understood.
     cited_by:
     - file: lint-http-rules/src/helpers/reference.rs
-      line: 321
+      line: 322
     - file: lint-http-rules/src/rules/location_on_redirect_present.rs
       line: 237
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
@@ -12568,7 +12568,7 @@ sources:
     snippet: The 101 (Switching Protocols) status code indicates that the server understands and is willing to comply with the client's request, via the Upgrade header field
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 465
+      line: 490
   - label: lint-http/src/proxy/hop_by_hop.rs
     section: § 11.7.2
     snippet: Unlike Authorization, the Proxy-Authorization header field applies only to the next inbound proxy that demanded authentication using the Proxy-Authenticate header field.
@@ -14144,7 +14144,7 @@ sources:
     - file: lint-http-rules/src/violations/upgrade.rs
       line: 139
     - file: lint-http/src/proxy/exchange.rs
-      line: 543
+      line: 568
   - label: upgrade_and_connection_consistent
     section: § 7.6.1
     snippet: In contrast, a connection-specific field received without a corresponding connection option usually indicates that the field has been improperly forwarded by an intermediary and ought to be ignored by the recipient.
@@ -15442,7 +15442,7 @@ sources:
     - file: lint-http-rules/src/violations/host.rs
       line: 128
     - file: lint-http/src/proxy/exchange.rs
-      line: 427
+      line: 452
   - label: host_and_authority_consistent (2)
     section: § 3.2.2
     snippet: When an origin server receives a request with an absolute-form of request-target, the origin server MUST ignore the received Host header field (if any) and instead use the host information of the request-target.
@@ -15548,7 +15548,7 @@ sources:
     - file: lint-http-rules/src/violations/transfer_coding.rs
       line: 110
     - file: lint-http/src/proxy/exchange.rs
-      line: 513
+      line: 538
   - label: lint-http-rules/src/helpers/content_coding.rs
     section: § 7
     snippet: This differs from a content coding in that the transfer coding is a property of the message rather than a property of the representation that is being transferred.
@@ -15690,27 +15690,27 @@ sources:
     snippet: A proxy that forwards such a request MUST generate a new Host field value based on the received request-target rather than forward the received Host field value.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 426
+      line: 451
   - label: lint-http/src/proxy/exchange.rs (2)
     section: § 3.2.2
     snippet: When a proxy receives a request with an absolute-form of request-target, the proxy MUST ignore the received Host header field (if any) and instead replace it with the host information of the request-target.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 425
+      line: 450
   - label: lint-http/src/proxy/exchange.rs (3)
     section: § 6.1
     snippet: Any recipient along the request/response chain MAY decode the received transfer coding(s) or apply additional transfer coding(s) to the message body, assuming that corresponding changes are made to the Transfer-Encoding field value.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 346
+      line: 371
     - file: lint-http/src/proxy/exchange.rs
-      line: 489
+      line: 514
   - label: lint-http/src/proxy/exchange.rs (4)
     section: § 6.3
     snippet: An intermediary that chooses to forward the message MUST first remove the received Content-Length field and process the Transfer-Encoding (as described below) prior to forwarding the message downstream.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 490
+      line: 515
   - label: lint-http/src/proxy/http.rs
     section: § 3.2.4
     snippet: When a client wishes to request OPTIONS for the server as a whole
@@ -16012,7 +16012,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 576
     - file: lint-http/src/proxy/exchange.rs
-      line: 512
+      line: 537
   - label: transfer_coding_registered (3)
     section: § 7.1
     snippet: The chunked coding does not define any parameters.

@@ -356,7 +356,7 @@ impl Rule for RefererUriValid {
                 crate::helpers::reference::handed_by_a_redirect(
                     value,
                     &hyper::HeaderMap::new(),
-                    tx.departed(),
+                    tx,
                     history,
                 )
             };

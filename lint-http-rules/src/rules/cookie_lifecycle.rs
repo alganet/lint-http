@@ -842,6 +842,35 @@ mod tests {
         assert_eq!(ids, expected);
     }
 
+    /// **An answer still streaming when this request's record is written
+    /// may have handed the value.** Its record completes after this one's,
+    /// so it is in no recorded history; held in flight, its request left
+    /// before this one's in the first case and after it in the control.
+    #[rstest::rstest]
+    #[case::left_before_and_still_streaming(15, &[])]
+    #[case::left_after(5, &["cookie_value_conflicting"])]
+    fn an_answer_still_streaming_may_have_handed_the_value(
+        #[case] duration_s: i64,
+        #[case] expected: &[&str],
+    ) {
+        let ts = Utc::now();
+        let prev = make_resp_tx("https://example.com/", Some("a=1; Path=/"), Some(ts));
+        let mut tx = make_tx_with_req("https://example.com/", Some("a=2"));
+        tx.timestamp = ts + chrono::Duration::seconds(10);
+        let mut streaming = make_resp_tx(
+            "https://example.com/",
+            Some("a=2; Path=/"),
+            Some(ts + chrono::Duration::seconds(20)),
+        );
+        streaming.timing.duration_ms = (duration_s * 1000) as u64;
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![prev])
+            .with_in_flight(vec![std::sync::Arc::new(streaming)]);
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_lifecycle"]);
+        let found = crate::test_helpers::run_rule_all(&CookieLifecycle, &tx, &history, &cfg);
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, expected);
+    }
+
     /// **Answers whose lifetimes overlapped have no order.** A user agent
     /// stores a cookie when the header section arrives, which happened after
     /// the request left and by the stamp; two answers stamped ten seconds

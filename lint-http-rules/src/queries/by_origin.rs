@@ -28,7 +28,7 @@ use crate::state::{ClientIdentifier, StateStore};
 use crate::transaction_history::TransactionHistory;
 
 /// Return all transactions for `client` that reached the same origin as
-/// `origin`, newest-first.
+/// `origin`, newest-first, beside the ones still in flight.
 ///
 /// A past transaction whose own message names no host is in no origin and is
 /// never returned.
@@ -37,19 +37,25 @@ pub fn by_origin(
     client: &ClientIdentifier,
     origin: &TargetOrigin,
 ) -> TransactionHistory {
+    let same_origin = |tx: &crate::state::SharedTransaction| {
+        TargetOrigin::of(&tx.request.uri, &tx.request.headers)
+            .is_some_and(|past| past.same_as(origin))
+    };
     let mut txs: Vec<_> = state
         .collect_for_client(client)
         .into_iter()
-        .filter(|tx| {
-            TargetOrigin::of(&tx.request.uri, &tx.request.headers)
-                .is_some_and(|past| past.same_as(origin))
-        })
+        .filter(same_origin)
         .collect();
 
     // Sort newest-first by timestamp
     txs.sort_by_key(|tx| std::cmp::Reverse(tx.timestamp));
 
-    TransactionHistory::new(txs)
+    let in_flight = state
+        .in_flight()
+        .into_iter()
+        .filter(|tx| &tx.client == client && same_origin(tx))
+        .collect();
+    TransactionHistory::new(txs).with_in_flight(in_flight)
 }
 
 #[cfg(test)]

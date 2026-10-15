@@ -1323,12 +1323,7 @@ impl Rule for ConditionalRequestHandling {
         // asks the whole history, where a write still in flight is a reason
         // not to say what the resource's tag was.
         let mut out = Vec::new();
-        out.extend(self.validator_was_observed(
-            tx,
-            &sent,
-            &history.departed_by(tx.departed()),
-            ctx,
-        ));
+        out.extend(self.validator_was_observed(tx, &sent, &history.handed_to(tx), ctx));
         // The two `304` readings are exclusive by § 13.2.2, which evaluates
         // `If-Modified-Since` only where `If-None-Match` is absent.
         // The four origin readings are exclusive: the two `304` ones by

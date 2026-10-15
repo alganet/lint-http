@@ -14,9 +14,14 @@ use crate::state::StateStore;
 use crate::transaction_history::TransactionHistory;
 
 /// Return the bounded history for a given resource regardless of client,
-/// newest first.
+/// newest first, beside the exchanges for it still in flight.
 pub fn by_resource_all_clients(state: &StateStore, resource: &str) -> TransactionHistory {
-    TransactionHistory::new(state.get_history_for_resource(resource))
+    let in_flight = state
+        .in_flight()
+        .into_iter()
+        .filter(|tx| tx.request.uri == resource)
+        .collect();
+    TransactionHistory::new(state.get_history_for_resource(resource)).with_in_flight(in_flight)
 }
 
 #[cfg(test)]

@@ -1099,7 +1099,9 @@ fn walk_the_store(
 /// stale value it was handed in the same instant.
 ///
 /// So an answer may have handed its value before the request left if its own
-/// request had left by then, and it was replaced for certain only by an
+/// request had left by then, whether or not its record is written yet
+/// ([`TransactionHistory::handed_to`](crate::transaction_history::TransactionHistory::handed_to)),
+/// and it was replaced for certain only by an
 /// answer to a request that left after its stamp and completed before the
 /// request did. Two answers whose intervals overlap are ordered by neither. A
 /// value held this way is the exchange's, whatever [`build_cookie_store`]
@@ -1124,7 +1126,7 @@ pub fn may_hold(
     let not_stored_from = walk_the_store(history, at).1;
     // Each cookie set before the request may have left could have arrived,
     // beside the interval its header section arrived in.
-    let history = history.departed_by(request.departed());
+    let history = history.handed_to(request);
     let set: Vec<_> = history
         .responses()
         .flat_map(|(past, resp)| {
