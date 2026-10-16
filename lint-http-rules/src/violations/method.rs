@@ -73,6 +73,15 @@ pub const RFC_9110_9_3_3: SpecRef = SpecRef {
     note: "POST — the SHOULD asking an origin server that created a resource to answer 201 with a Location naming it, which is the sentence that makes a 201 without one a finding",
 };
 
+/// PUT: the status that says the request created the target's representation,
+/// and the two that say it modified one.
+pub const RFC_9110_9_3_4: SpecRef = SpecRef {
+    spec: "RFC 9110",
+    section: Some("9.3.4"),
+    url: "https://www.rfc-editor.org/rfc/rfc9110.html#section-9.3.4",
+    note: "PUT — the MUST asking an origin server whose PUT created the target's representation to answer 201, and the 200 or 204 it reserves for one that was modified",
+};
+
 /// GET: content in one has no defined semantics, and the paragraph saying so
 /// is repeated word for word under HEAD and DELETE.
 pub const RFC_9110_9_3_1: SpecRef = SpecRef {

@@ -8,9 +8,10 @@ use crate::violations::conditional::{
     CONDITIONAL_VALIDATOR_MISSING, RFC_9110_13_1_3, RFC_9110_13_1_4,
 };
 use crate::violations::etag::RFC_9110_8_8_3;
+use crate::violations::method::RFC_9110_9_3_4;
 use crate::violations::status::{
-    RFC_9110_13_1_1, RFC_9110_13_1_2, RFC_9110_15_4_5, STATUS_304_MISSING, STATUS_304_UNSOLICITED,
-    STATUS_412_AMBIGUOUS, STATUS_412_FORBIDDEN, STATUS_412_MISSING,
+    RFC_9110_13_1_1, RFC_9110_13_1_2, RFC_9110_15_4_5, STATUS_201_MISSING, STATUS_304_MISSING,
+    STATUS_304_UNSOLICITED, STATUS_412_AMBIGUOUS, STATUS_412_FORBIDDEN, STATUS_412_MISSING,
 };
 use crate::violations::ViolationDef;
 
@@ -1103,7 +1104,9 @@ impl ConditionalRequestHandling {
             return None;
         }
         let seen = LastSeen::of(history, &tx.client);
-        let failed = failed_precondition(&tx.request.headers, &seen)?;
+        let Some(failed) = failed_precondition(&tx.request.headers, &seen) else {
+            return Self::creation_was_answered_201(tx, resp, ctx);
+        };
         let method = tx.request.method.as_str();
         let status = resp.status;
         let Failed {
@@ -1152,6 +1155,43 @@ impl ConditionalRequestHandling {
             )),
         }
     }
+
+    /// A `PUT` whose `If-None-Match: *` held, answered with a status § 9.3.4
+    /// gives a representation that was modified.
+    ///
+    /// Asked only where no precondition was found false against the history:
+    /// where the history shows a current representation the wildcard was
+    /// false, and `412` was owed and has been reported. What is left is a
+    /// condition the origin evaluated (§ 13.2.1) and found true, which says
+    /// the target had no representation, and a `2xx` saying the `PUT` made
+    /// one. An `If-Match` beside it that held would say a representation
+    /// existed, so a request carrying one is not read.
+    // cite(RFC 9110 § 9.3.4): "If the target resource does have a current representation and that representation is successfully modified in accordance with the state of the enclosed representation, then the origin server MUST send either a 200 (OK) or a 204 (No Content) response to indicate successful completion of the request."
+    fn creation_was_answered_201(
+        tx: &crate::http_transaction::HttpTransaction,
+        resp: &lint_http_core::http_transaction::ResponseInfo,
+        ctx: &crate::rules::RuleContext<'_>,
+    ) -> Option<Violation> {
+        let headers = &tx.request.headers;
+        if tx.request.method != "PUT"
+            || !matches!(resp.status, 200 | 204)
+            || headers.contains_key("if-match")
+            || !is_wildcard(&listed_tags(headers, "if-none-match"))
+        {
+            return None;
+        }
+        let status = resp.status;
+        Some(ctx.by_server().report_with(
+            &STATUS_201_MISSING,
+            format!(
+                "PUT carried If-None-Match: *, which is true only where the target has no \
+                 current representation, and the server performed it and answered {status}: \
+                 the PUT created the representation, which RFC 9110 \u{a7}9.3.4 says MUST be \
+                 answered 201 (Created), and {status} tells the client an existing one was \
+                 replaced"
+            ),
+        ))
+    }
 }
 
 /// The heuristic half of this rule, and the only entry it declares that no
@@ -1168,6 +1208,7 @@ static DECLARED: &[&ViolationDef] = &[
     &STATUS_304_MISSING,
     &STATUS_412_MISSING,
     &STATUS_412_AMBIGUOUS,
+    &STATUS_201_MISSING,
     &STATUS_304_UNSOLICITED,
     &STATUS_412_FORBIDDEN,
 ];
@@ -1183,7 +1224,7 @@ impl RuleMeta for ConditionalRequestHandling {
     }
 
     fn description(&self) -> &'static str {
-        "Warn when a conditional request names a validator (ETag / Last-Modified) that no response for the same resource and client ever carried. **The question is about the value, not about the response that happened to arrive last**: a tag an earlier response handed out is accounted for however many validator-less responses have followed it, and a tag no response ever carried is unaccounted for however recently some *other* tag was sent. `If-None-Match: *` and `If-Match: *` are never reported *as an unaccounted validator* — `*` is an existence condition, names no validator, and is a legitimate thing for a client holding nothing to send.\n\n**And flag a conditional `GET` or `HEAD` whose condition was false and was answered with a `2xx` anyway** (RFC 9110 §13.1.2 and §13.1.3 owe a `304 (Not Modified)` there). The whole class, not only `200`: §13.2.2 evaluates both fields before `Range`, so a matching tag beside a range is owed a `304` and a `206` performed the method just as a `200` does, and a `2xx` nobody registered is a `200` to every recipient (§15). The condition is evaluated the way each section says: entity tags by the **weak** comparison §13.1.2 mandates, so `If-None-Match: W/\"abc\"` against an `ETag: \"abc\"` is a match and one `W/` added or dropped in a CDN does not make the check silent; a list is split on the commas between its members and not on the ones an `etagc` admits inside a tag; and `If-None-Match: *` is false against any `2xx` that carried a representation, whether or not that response also carried a validator.\n\n**And flag a `412` answering a `GET` or `HEAD` whose only precondition was `If-None-Match`.** RFC 9110 §15.5.13 defines `412` as a condition in the request's header fields evaluating false, so the status says that one did, and §13.1.2 answers a false `If-None-Match` with `304` on those two methods and `412` only on the rest. A request that also carried `If-Match`, `If-Unmodified-Since` or an extension's `If`-named field is not read, since those may produce a `412` of their own.\n\n**And flag a `304` that answers anything but a conditional `GET` or `HEAD`.** RFC 9110 §15.4.5 defines the status as a conditional `GET` or `HEAD` whose condition evaluated false, so a `304` to a `POST`, `PUT`, `DELETE`, `PATCH`, `OPTIONS`, `TRACE` or `CONNECT` is an answer no precondition can produce there — §13.1.2 answers a false `If-None-Match` with `412` on every other method, and §13.1.3 has `If-Modified-Since` ignored on them — and a `304` to a `GET` or `HEAD` that carried neither `If-None-Match` nor `If-Modified-Since` tells the client to reuse a stored response its request never said it holds. A method no cited document defines is declined, since it may define conditional semantics of its own."
+        "Warn when a conditional request names a validator (ETag / Last-Modified) that no response for the same resource and client ever carried. **The question is about the value, not about the response that happened to arrive last**: a tag an earlier response handed out is accounted for however many validator-less responses have followed it, and a tag no response ever carried is unaccounted for however recently some *other* tag was sent. `If-None-Match: *` and `If-Match: *` are never reported *as an unaccounted validator* — `*` is an existence condition, names no validator, and is a legitimate thing for a client holding nothing to send.\n\n**And flag a conditional `GET` or `HEAD` whose condition was false and was answered with a `2xx` anyway** (RFC 9110 §13.1.2 and §13.1.3 owe a `304 (Not Modified)` there). The whole class, not only `200`: §13.2.2 evaluates both fields before `Range`, so a matching tag beside a range is owed a `304` and a `206` performed the method just as a `200` does, and a `2xx` nobody registered is a `200` to every recipient (§15). The condition is evaluated the way each section says: entity tags by the **weak** comparison §13.1.2 mandates, so `If-None-Match: W/\"abc\"` against an `ETag: \"abc\"` is a match and one `W/` added or dropped in a CDN does not make the check silent; a list is split on the commas between its members and not on the ones an `etagc` admits inside a tag; and `If-None-Match: *` is false against any `2xx` that carried a representation, whether or not that response also carried a validator.\n\n**And flag a `412` answering a `GET` or `HEAD` whose only precondition was `If-None-Match`.** RFC 9110 §15.5.13 defines `412` as a condition in the request's header fields evaluating false, so the status says that one did, and §13.1.2 answers a false `If-None-Match` with `304` on those two methods and `412` only on the rest. A request that also carried `If-Match`, `If-Unmodified-Since` or an extension's `If`-named field is not read, since those may produce a `412` of their own.\n\n**And flag a `304` that answers anything but a conditional `GET` or `HEAD`.** RFC 9110 §15.4.5 defines the status as a conditional `GET` or `HEAD` whose condition evaluated false, so a `304` to a `POST`, `PUT`, `DELETE`, `PATCH`, `OPTIONS`, `TRACE` or `CONNECT` is an answer no precondition can produce there — §13.1.2 answers a false `If-None-Match` with `412` on every other method, and §13.1.3 has `If-Modified-Since` ignored on them — and a `304` to a `GET` or `HEAD` that carried neither `If-None-Match` nor `If-Modified-Since` tells the client to reuse a stored response its request never said it holds. A method no cited document defines is declined, since it may define conditional semantics of its own.\n\n**And flag a `PUT` carrying `If-None-Match: *` answered `200` or `204`.** The wildcard is false wherever the origin has a current representation (RFC 9110 §13.1.2), and the origin evaluates it before performing the method (§13.2.1), so a performed `PUT` found none and created one, which §9.3.4 says MUST be answered `201 (Created)`; `200` and `204` are the answers it gives a representation that was modified. Where the history shows a representation was current, the condition was false and the `412` is what is reported instead. A request also carrying `If-Match` is not read, and neither is a `202`, which has created nothing yet."
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -1213,6 +1254,7 @@ impl RuleMeta for ConditionalRequestHandling {
             RFC_9110_8_8_2,
             RFC_9110_15_4_5,
             RFC_9110_15_5_13,
+            RFC_9110_9_3_4,
         ]
     }
 
@@ -1304,6 +1346,16 @@ impl RuleMeta for ConditionalRequestHandling {
                 compliance: Compliance::NonCompliant,
                 label: Some("— the same false If-Match answered 204 with nothing to say whether the change had already been applied"),
                 snippet: "> GET /doc HTTP/1.1\n\n< 200 OK  HTTP/1.1\n< ETag: \"v2\"\n\n> PUT /doc HTTP/1.1\n> If-Match: \"v1\"\n\n< 204 No Content  HTTP/1.1",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("— a create-only PUT, answered as the creation its condition says it was"),
+                snippet: "> PUT /new HTTP/1.1\n> If-None-Match: *\n\n< 201 Created  HTTP/1.1",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— the same PUT answered 204, which says a representation that was there was replaced"),
+                snippet: "> PUT /new HTTP/1.1\n> If-None-Match: *\n\n< 204 No Content  HTTP/1.1",
             },
         ]
     }
@@ -2497,6 +2549,53 @@ mod tests {
             .filter(|id| id.starts_with("status_412_"))
             .collect();
         assert_eq!(drawn, Vec::from_iter(expected), "{ids:?}");
+    }
+
+    /// A `PUT` whose `If-None-Match: *` the origin performed created its
+    /// target: no history is needed for that, only the condition and the
+    /// `2xx`. The `201` is the answer; `200` and `204` are the answers for a
+    /// representation that was there. A history showing one current makes the
+    /// condition false, which is the `412`'s finding and not this one's.
+    #[rstest]
+    #[case::answered_204(&[("if-none-match", "*")], 204, Some("status_201_missing"))]
+    #[case::answered_200(&[("if-none-match", "*")], 200, Some("status_201_missing"))]
+    #[case::answered_201(&[("if-none-match", "*")], 201, None)]
+    #[case::accepted_not_yet_created(&[("if-none-match", "*")], 202, None)]
+    #[case::refused(&[("if-none-match", "*")], 412, None)]
+    #[case::a_list_holding_a_star_is_no_wildcard(&[("if-none-match", "\"a\", *")], 204, None)]
+    #[case::if_match_beside_it_says_one_existed(&[("if-none-match", "*"), ("if-match", "\"v1\"")], 204, None)]
+    #[case::no_precondition(&[], 204, None)]
+    fn a_create_only_put_is_answered_201(
+        #[case] req: &[(&str, &str)],
+        #[case] status: u16,
+        #[case] expected: Option<&str>,
+    ) {
+        // The earlier exchange is a 404, which describes no representation:
+        // the history shows none current, so the request and its answer decide.
+        let ids = story(&[], "GET", 404, "PUT", req, status, &[]);
+        let drawn: Vec<&str> = ids
+            .iter()
+            .map(String::as_str)
+            .filter(|id| id.starts_with("status_"))
+            .collect();
+        assert_eq!(drawn, Vec::from_iter(expected), "{ids:?}");
+    }
+
+    /// With a current representation in the history the wildcard was false:
+    /// the `412` is reported, and the `201` is not, since nothing was created.
+    #[test]
+    fn a_create_only_put_on_a_current_representation_owes_the_412_not_the_201() {
+        let ids = story(
+            &[("etag", "\"v2\"")],
+            "GET",
+            200,
+            "PUT",
+            &[("if-none-match", "*")],
+            204,
+            &[],
+        );
+        assert!(ids.iter().any(|id| id == "status_412_missing"), "{ids:?}");
+        assert!(!ids.iter().any(|id| id == "status_201_missing"), "{ids:?}");
     }
 
     /// A `GET` handed out `"v1"`, a response came between, and a `PUT` named a
