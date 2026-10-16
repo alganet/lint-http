@@ -308,6 +308,21 @@ fn listed_tags(headers: &hyper::HeaderMap, name: &str) -> Vec<String> {
         .collect()
 }
 
+/// Whether a precondition's value is the wildcard: one member, `*`, and
+/// nothing beside it.
+///
+/// **`*` is an alternative to the list, not a member of it.** `"*" /
+/// #entity-tag` gives the field two values, and `"a", *` is neither: its `*`
+/// is a member that is no entity-tag, the case [`comparable`] declines. Asked
+/// whether *any* member was `*`, the evaluations below read `If-None-Match:
+/// "a", *` as the existence condition, and a `GET` answered `200` drew a `304`
+/// that the one tag the list carries never asked for.
+// cite(RFC 9110 § 13.1.2): "If-None-Match = "*" / #entity-tag"
+// cite(RFC 9110 § 13.1.2): "If the field value is "*", the condition is false if the origin server has a current representation for the target resource."
+fn is_wildcard(listed: &[String]) -> bool {
+    matches!(listed, [only] if only == "*")
+}
+
 /// Whether § 8.8.3.2's comparisons are defined over these values: the
 /// resource's tag and every listed member an `entity-tag`.
 ///
@@ -345,7 +360,7 @@ fn is_weak(tag: &str) -> bool {
 // cite(RFC 9110 § 8.8.3.2): "two entity tags are equivalent if both are not weak and their opaque-tags match character-by-character."
 fn if_match_failed(headers: &hyper::HeaderMap, seen: &LastSeen) -> Option<Failed> {
     let listed = listed_tags(headers, "if-match");
-    if listed.iter().any(|t| t == "*") {
+    if is_wildcard(&listed) {
         return None;
     }
     let current = seen.etag.as_deref()?;
@@ -408,7 +423,7 @@ fn if_none_match_failed(headers: &hyper::HeaderMap, seen: &LastSeen) -> Option<F
         section: "13.1.2",
         permits_2xx: false,
     };
-    if listed.iter().any(|t| t == "*") {
+    if is_wildcard(&listed) {
         return (seen.representation_current == Some(true))
             .then(|| failed("a representation was current: the resource had answered the earlier request with one".into()));
     }
@@ -454,7 +469,7 @@ fn condition_the_304_says_was_true(
     };
     if sent.if_none_match {
         let listed = listed_tags(&tx.request.headers, "if-none-match");
-        if listed.iter().any(|tag| tag == "*") {
+        if is_wildcard(&listed) {
             return None;
         }
         let etag = crate::helpers::validator::extract_validators_from_response(&resp.headers).0?;
@@ -855,7 +870,7 @@ impl ConditionalRequestHandling {
         let answered = what_was_sent_instead(resp.status);
         let listed = listed_tags(&tx.request.headers, "if-none-match");
 
-        if listed.iter().any(|tag| tag == "*") {
+        if is_wildcard(&listed) {
             return Some(ctx.by_server().report_with(
                 &STATUS_304_MISSING,
                 format!(
@@ -2038,6 +2053,24 @@ mod tests {
         assert_eq!(found[0].violation, "status_304_missing");
     }
 
+    /// The wildcard is the whole field value or it is not there. A list that
+    /// holds a `*` member beside another, or twice, is neither of § 13.1.2's
+    /// two values: its `*` is no entity-tag, and no comparison is defined over
+    /// it. Read by membership, `"a", *` was the existence condition and owed a
+    /// `304`, though the one tag it carries matches nothing.
+    #[rstest]
+    #[case::after_a_tag("\"a\", *")]
+    #[case::before_a_tag("*, \"a\"")]
+    #[case::twice("*, *")]
+    fn a_star_beside_another_member_is_not_the_wildcard(#[case] inm: &str) {
+        let found = conditional_get(inm, &[("etag", "\"v1\"")]);
+        assert!(
+            !found.iter().any(|v| v.violation == "status_304_missing"),
+            "{inm}: {:?}",
+            found.iter().map(|v| &v.violation).collect::<Vec<_>>()
+        );
+    }
+
     /// § 13.2.2 evaluates `If-None-Match` and `If-Modified-Since` before
     /// `Range`, so the method a false condition forbids is performed by any
     /// `2xx`: a `206` answering a matching tag beside a range, a `203`, and a
@@ -2426,6 +2459,10 @@ mod tests {
     #[case::if_match_on_get_is_a_caches_to_ignore("GET", &[("if-match", "\"v1\"")], 200, &[("etag", "\"v2\"")], None)]
     #[case::options_ignores_preconditions("OPTIONS", &[("if-match", "\"v1\"")], 200, &[], None)]
     #[case::if_none_match_star_on_a_current_representation("PUT", &[("if-none-match", "*")], 200, &[("etag", "\"v2\"")], Some("status_412_missing"))]
+    // `*` beside a tag is a list whose `*` is no entity-tag, not the existence
+    // condition: neither evaluation is defined over it.
+    #[case::if_none_match_star_beside_a_tag_is_no_wildcard("PUT", &[("if-none-match", "\"v1\", *")], 200, &[("etag", "\"v3\"")], None)]
+    #[case::if_match_star_beside_a_tag_is_no_wildcard("PUT", &[("if-match", "\"v1\", *")], 200, &[("etag", "\"v3\"")], None)]
     #[case::if_none_match_matching_weakly("PUT", &[("if-none-match", "W/\"v2\"")], 204, &[], Some("status_412_missing"))]
     #[case::if_none_match_true("PUT", &[("if-none-match", "\"v1\"")], 200, &[("etag", "\"v3\"")], None)]
     #[case::if_match_true_then_if_none_match_false("PUT", &[("if-match", "\"v2\""), ("if-none-match", "\"v2\"")], 200, &[], Some("status_412_missing"))]
