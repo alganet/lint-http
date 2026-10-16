@@ -244,14 +244,22 @@ impl Rule for TimingAllowOriginValid {
                 // reader `origin_matching_for_cors` calls, so a path after
                 // the authority draws the same id here as it does there.
                 if let Err(defect) = crate::helpers::origin::validate_origin_value(m) {
-                    out.push(ctx.report_with(
-                        origin_defect(defect),
+                    let shown = crate::helpers::shown::shown_in_finding(m);
+                    // Only where the reader found no serialized origin at all:
+                    // a path or a port has a reason of its own to name.
+                    let message = if defect == crate::helpers::origin::OriginDefect::NotSerialized
+                        && crate::helpers::origin::writes_the_wildcard_inside(m)
+                    {
                         format!(
-                            "Timing-Allow-Origin contains invalid origin: '{}' ({})",
-                            crate::helpers::shown::shown_in_finding(m),
+                            "Timing-Allow-Origin member '{shown}' writes the wildcard `*` inside a member: the TAO check compares each member with `*` and then with the requesting origin, so `*` stands for every origin only as a whole member, and a pattern such as this matches no origin at all"
+                        )
+                    } else {
+                        format!(
+                            "Timing-Allow-Origin contains invalid origin: '{shown}' ({})",
                             defect.message()
-                        ),
-                    ));
+                        )
+                    };
+                    out.push(ctx.report_with(origin_defect(defect), message));
                 }
             }
 
@@ -611,6 +619,42 @@ mod tests {
         )
         .unwrap_or_else(|| panic!("expected violation for '{val}'"));
         assert_eq!(v.violation, id, "{val}");
+    }
+
+    /// A member written as a pattern is compared, not matched: the TAO check
+    /// asks whether a member is `*` or the requesting origin, so `*youtube.com`
+    /// matches nothing, and the sentence says so instead of "invalid origin".
+    /// A pattern that is a serialized origin in form, `https://*.example`,
+    /// names a host the URL parser accepts, and draws nothing here; a `*`
+    /// beside a path keeps the path's own reason.
+    #[rstest]
+    #[case::no_dot("*youtube.com", true)]
+    #[case::subdomain("*.youtube.com", true)]
+    #[case::quoted("\"*\"", true)]
+    #[case::doubled("**", true)]
+    #[case::beside_a_member("https://a.example, *.youtube.com", true)]
+    #[case::no_star("NULL", false)]
+    #[case::a_path_beside_it("https://*.youtube.com/", false)]
+    fn a_member_written_as_a_pattern_is_named_as_one(#[case] val: &str, #[case] pattern: bool) {
+        let rule = TimingAllowOriginValid;
+        let tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("timing-allow-origin", val)],
+        );
+        let v = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        )
+        .unwrap_or_else(|| panic!("expected violation for '{val}'"));
+        assert_eq!(
+            v.message
+                .contains("writes the wildcard `*` inside a member"),
+            pattern,
+            "{val}: {}",
+            v.message
+        );
     }
 
     #[test]

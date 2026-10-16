@@ -215,13 +215,18 @@ impl Rule for AccessControlAllowOriginValid {
                 ));
             }
             if !crate::helpers::origin::is_valid_serialized_origin(&member) {
-                return Some(ctx.report_with(
-                    &ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED,
+                let shown = crate::helpers::shown::shown_in_finding(&member);
+                // A pattern is the one refusal whose sender expected the value
+                // to match more, not less, so the sentence says why it matches
+                // nothing.
+                let message = if crate::helpers::origin::writes_the_wildcard_inside(&member) {
                     format!(
-                        "Access-Control-Allow-Origin contains invalid origin: '{}'",
-                        crate::helpers::shown::shown_in_finding(&member)
-                    ),
-                ));
+                        "Access-Control-Allow-Origin is '{shown}', which writes the wildcard `*` inside a value: the CORS check compares the whole value with `*` and then with the requesting origin, so `*` stands for every origin only as the entire value, and a pattern such as this matches no origin at all"
+                    )
+                } else {
+                    format!("Access-Control-Allow-Origin contains invalid origin: '{shown}'")
+                };
+                return Some(ctx.report_with(&ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED, message));
             }
 
             None
@@ -332,6 +337,42 @@ mod tests {
         .unwrap_or_else(|| panic!("expected a finding for '{val}'"));
         assert_eq!(v.violation, id, "{val}");
         assert!(v.message.contains(said), "{}", v.message);
+    }
+
+    /// A value written as a pattern is compared, not matched: the CORS check
+    /// asks whether the value is `*` or the requesting origin, so
+    /// `*.example.com` matches no origin, its subdomains included, and the
+    /// sentence says why rather than "invalid origin". A refusal with no `*`
+    /// keeps the old sentence.
+    #[rstest]
+    #[case::subdomain("*.example.com", true)]
+    #[case::no_dot("*example.com", true)]
+    #[case::quoted("\"*\"", true)]
+    #[case::doubled("**", true)]
+    #[case::no_star("example.com", false)]
+    fn a_value_written_as_a_pattern_is_named_as_one(#[case] val: &str, #[case] pattern: bool) {
+        let rule = AccessControlAllowOriginValid;
+        let tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("access-control-allow-origin", val)],
+        );
+        let v = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        )
+        .unwrap_or_else(|| panic!("expected a finding for '{val}'"));
+        assert_eq!(
+            v.violation, "access_control_allow_origin_malformed",
+            "{val}"
+        );
+        assert_eq!(
+            v.message.contains("writes the wildcard `*` inside a value"),
+            pattern,
+            "{val}: {}",
+            v.message
+        );
     }
 
     // § 3.2 terminates an authority at "/", "?" or "#", and a serialized origin
