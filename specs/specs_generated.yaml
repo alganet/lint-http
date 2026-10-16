@@ -24,7 +24,7 @@ sources:
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
       line: 183
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 391
+      line: 396
   - label: the value the production generates
     section: § 3.3.4
     snippet: Access-Control-Allow-Credentials = %s"true" ; case-sensitive
@@ -670,7 +670,7 @@ sources:
     snippet: It takes the same value and works largely the same.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 423
+      line: 428
     - file: lint-http-rules/src/violations/refresh.rs
       line: 25
   - label: refresh_header_syntax (2)
@@ -678,7 +678,7 @@ sources:
     snippet: The `Refresh` HTTP response header is the HTTP-equivalent to a meta element with an http-equiv attribute in the Refresh state.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 369
+      line: 374
   - label: sec_fetch_dest_value_valid
     section: § 7.6.3
     snippet: Let request be a new request whose URL is url, destination is "speculationrules", and mode is "cors".
@@ -788,7 +788,7 @@ sources:
     snippet: 'For meta elements with an http-equiv attribute in the Refresh state, the content attribute must have a value consisting either of:'
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 145
+      line: 148
     - file: lint-http-rules/src/violations/refresh.rs
       line: 69
   - label: refresh_header_syntax (2)
@@ -796,45 +796,45 @@ sources:
     snippet: If quote is not the empty string, and there is a code point in urlString equal to quote, then truncate urlString at that code point, so that it and all subsequent code points are removed.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 222
+      line: 225
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 279
+      line: 282
   - label: refresh_header_syntax (3)
     section: § 4.2.5.3
     snippet: If the code point in input pointed to by position is U+003D (=), then advance position to the next code point. Otherwise, jump to the step labeled parse.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 245
+      line: 248
   - label: refresh_header_syntax (4)
     section: § 4.2.5.3
     snippet: If the code point in input pointed to by position is U+0055 (U) or U+0075 (u), then advance position to the next code point. Otherwise, jump to the step labeled skip quotes.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 244
+      line: 247
   - label: refresh_header_syntax (5)
     section: § 4.2.5.3
     snippet: If the code point in input pointed to by position is not U+003B (;), U+002C (,), or ASCII whitespace, then return.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 243
+      line: 246
   - label: refresh_header_syntax (6)
     section: § 4.2.5.3
     snippet: a valid non-negative integer, followed by a U+003B SEMICOLON character (;), followed by one or more ASCII whitespace, followed by a substring that is an ASCII case-insensitive match for the string "URL", followed by a U+003D EQUALS SIGN character (=), followed by a valid URL string
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 147
+      line: 150
   - label: refresh_header_syntax (7)
     section: § 4.2.5.3
     snippet: just a valid non-negative integer, or
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 146
+      line: 149
   - label: refresh_header_syntax (8)
     section: § 4.2.5.3
     snippet: that does not start with a literal U+0027 APOSTROPHE (') or U+0022 QUOTATION MARK
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 217
+      line: 220
 - label: HTML Common Microsyntaxes
   url: https://html.spec.whatwg.org/multipage/common-microsyntaxes.html
   type: text/html
@@ -844,7 +844,7 @@ sources:
     snippet: A string is a valid non-negative integer if it consists of one or more ASCII digits.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 161
+      line: 164
   - label: server_timing_header_syntax
     section: § 2.3.4.3
     snippet: 'A string is a valid floating-point number if it consists of:'
@@ -878,13 +878,13 @@ sources:
     snippet: Let value be the isomorphic decoding of the value of the header.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 409
+      line: 414
   - label: refresh_header_syntax (2)
     section: § 7.5.1
     snippet: We do not currently have a spec for how to handle multiple `Refresh` headers.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 390
+      line: 395
 - label: HTML Server-Sent Events
   url: https://html.spec.whatwg.org/multipage/server-sent-events.html
   type: text/html
@@ -1002,37 +1002,37 @@ sources:
     snippet: A code point is found that is not a URL unit.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 121
+      line: 124
   - label: refresh_header_syntax (2)
     section: § 3.4
     snippet: 'A valid host string must be a valid domain string, a valid IPv4-address string, or: U+005B ([), followed by a valid IPv6-address string, followed by U+005D (]).'
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 112
+      line: 115
   - label: refresh_header_syntax (3)
     section: § 4.3
     snippet: A URL-fragment string must be zero or more URL units.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 117
+      line: 120
   - label: refresh_header_syntax (4)
     section: § 4.3
     snippet: 'A URL-path-segment string must be one of the following: zero or more URL units excluding U+002F (/) and U+003F (?), that together are not a single-dot URL path segment or a double-dot URL path segment.'
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 115
+      line: 118
   - label: refresh_header_syntax (5)
     section: § 4.3
     snippet: A URL-query string must be zero or more URL units.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 116
+      line: 119
   - label: refresh_header_syntax (6)
     section: § 4.3
     snippet: A valid URL string must be either a relative-URL-with-fragment string or an absolute-URL-with-fragment string.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 229
+      line: 232
     - file: lint-http-rules/src/violations/refresh.rs
       line: 127
   - label: refresh_header_syntax (7)
@@ -1040,19 +1040,19 @@ sources:
     snippet: An absolute-URL-with-fragment string must be an absolute-URL string, optionally followed by U+0023 (#) and a URL-fragment string.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 111
+      line: 114
   - label: refresh_header_syntax (8)
     section: § 4.3
     snippet: The URL code points are ASCII alphanumeric, U+0021 (!), U+0024 ($), U+0026 (&), U+0027 ('), U+0028 LEFT PARENTHESIS, U+0029 RIGHT PARENTHESIS, U+002A (*), U+002B (+), U+002C (,), U+002D (-), U+002E (.), U+002F (/), U+003A (:), U+003B (;), U+003D (=), U+003F (?), U+0040 (@), U+005F (_), U+007E (~), and code points in the range U+00A0 to U+10FFFD, inclusive, excluding surrogates and noncharacters.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 55
+      line: 58
   - label: refresh_header_syntax (9)
     section: § 4.3
     snippet: URL units are URL code points and percent-encoded bytes.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 97
+      line: 100
 - label: Infra
   url: https://infra.spec.whatwg.org/
   type: text/html
@@ -1074,13 +1074,13 @@ sources:
     snippet: To isomorphic decode a byte sequence input, return a string whose code point length is equal to input’s length and whose code points have the same values as the values of input’s bytes, in the same order.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 410
+      line: 415
   - label: refresh_header_syntax (2)
     section: § 4.6
     snippet: ASCII whitespace is U+0009 TAB, U+000A LF, U+000C FF, U+000D CR, or U+0020 SPACE.
     cited_by:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 134
+      line: 137
 - label: MIME Sniffing
   url: https://mimesniff.spec.whatwg.org/
   type: text/html
@@ -1318,19 +1318,19 @@ sources:
     snippet: For each token returned by extracting header list values given Content-Security-Policy and response’s header list
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 726
+      line: 734
   - label: content_security_policy_valid (2)
     section: § 2.3
     snippet: Directive values may contain whitespace and VCHAR characters, ; excluding ";" and ",".
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 727
+      line: 735
   - label: content_security_policy_valid (3)
     section: § 2.3
     snippet: directive-name = 1*( ALPHA / DIGIT / "-" )
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 226
+      line: 229
     - file: lint-http-rules/src/violations/content_security_policy.rs
       line: 180
   - label: content_security_policy_valid (4)
@@ -1338,13 +1338,13 @@ sources:
     snippet: hash-algorithm = "sha256" / "sha384" / "sha512"
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 78
+      line: 81
   - label: base64-value grammar
     section: § 2.3.1
     snippet: base64-value  = 1*( ALPHA / DIGIT / "+" / "/" / "-" / "_" )*2( "=" )
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 485
+      line: 491
     - file: lint-http-rules/src/violations/content_security_policy.rs
       line: 348
     - file: lint-http-rules/src/violations/content_security_policy.rs
@@ -1354,7 +1354,7 @@ sources:
     snippet: host-part   = "*" / [ "*." ] 1*host-char *( "." 1*host-char ) [ "." ]
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 509
+      line: 515
     - file: lint-http-rules/src/violations/content_security_policy.rs
       line: 265
   - label: content_security_policy_valid (6)
@@ -1362,13 +1362,13 @@ sources:
     snippet: host-source = [ scheme-part "://" ] host-part [ ":" port-part ] [ path-part ]
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 508
+      line: 514
   - label: keyword-source
     section: § 2.3.1
     snippet: keyword-source = "'self'" / "'unsafe-inline'" / "'unsafe-eval'"
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 127
+      line: 130
     - file: lint-http-rules/src/violations/content_security_policy.rs
       line: 297
   - label: content_security_policy_valid (7)
@@ -1376,49 +1376,49 @@ sources:
     snippet: path-part   = path-absolute (but not including ";" or ",")
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 511
+      line: 517
   - label: content_security_policy_valid (8)
     section: § 2.3.1
     snippet: port-part   = 1*DIGIT / "*"
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 510
+      line: 516
   - label: content_security_policy_valid (9)
     section: § 2.3.1
     snippet: scheme-source = scheme-part ":"
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 507
+      line: 513
   - label: content_security_policy_valid (10)
     section: § 2.3.1
     snippet: serialized-source-list = ( source-expression *( required-ascii-whitespace source-expression ) ) / "'none'"
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 128
+      line: 131
   - label: content_security_policy_valid (11)
     section: § 3.2
     snippet: Content-Security-Policy-Report-Only = 1#serialized-policy
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 693
+      line: 701
   - label: content_security_policy_valid (12)
     section: § 6.1.1
     snippet: directive-name = "child-src" directive-value = serialized-source-list
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 87
+      line: 90
   - label: content_security_policy_valid (13)
     section: § 6.4.2
     snippet: ancestor-source-list = ( ancestor-source *( required-ascii-whitespace ancestor-source) ) / "'none'" ancestor-source = scheme-source / host-source / "'self'"
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 112
+      line: 115
   - label: content_security_policy_valid (14)
     section: § 6.5.1
     snippet: directive-value = uri-reference *( required-ascii-whitespace uri-reference )
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 254
+      line: 257
   - label: lint-http-rules/src/helpers/framing.rs
     section: § 2.2
     snippet: a comma-delimited series of serialized CSPs
@@ -1428,7 +1428,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_report_to_named.rs
       line: 136
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 725
+      line: 733
   - label: lint-http-rules/src/helpers/framing.rs (2)
     section: § 2.2.1
     snippet: directive set contains a directive whose name is directive name
@@ -2149,7 +2149,7 @@ sources:
     snippet: The report_to member specifies the endpoint group that reports for this NEL policy will be sent to.
     cited_by:
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 163
+      line: 168
     - file: lint-http-rules/src/violations/report_to.rs
       line: 102
 - label: Reporting API
@@ -2161,13 +2161,13 @@ sources:
     snippet: Each endpoint is defined by a String Item, which is interpreted as a URI-reference.
     cited_by:
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
-      line: 121
+      line: 130
   - label: reporting_endpoints_url_valid (2)
     section: § 3.2
     snippet: No parameters are defined for endpoints, and any parameters which are specified will be silently ignored.
     cited_by:
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
-      line: 82
+      line: 89
   - label: structured_headers_valid
     section: § 3.2
     snippet: Reporting-Endpoints is a Dictionary Structured Field [STRUCTURED-FIELDS].
@@ -2493,7 +2493,7 @@ sources:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
       line: 193
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 136
+      line: 141
   - label: nel_policy_valid (2)
     section: § 4
     snippet: run the resulting octet sequence through a JSON parser.
@@ -2501,7 +2501,7 @@ sources:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
       line: 210
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 196
+      line: 201
   - label: Report-To grammar
     section: § 2
     snippet: 'json-field-value = #json-field-item'
@@ -2543,21 +2543,21 @@ sources:
     snippet: It is a deprecated part of an earlier iteration of the
     cited_by:
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 153
+      line: 158
     - file: lint-http-rules/src/violations/report_to.rs
       line: 100
   - label: report_to_groups_valid (2)
     snippet: One or more endpoint-group definitions, defined as a JSON array that omits the surrounding
     cited_by:
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 195
+      line: 200
     - file: lint-http-rules/src/violations/report_to.rs
       line: 145
   - label: report_to_groups_valid (3)
     snippet: This header has been replaced by the
     cited_by:
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 152
+      line: 157
     - file: lint-http-rules/src/violations/report_to.rs
       line: 99
 - label: MDN X-XSS-Protection
@@ -3414,7 +3414,7 @@ sources:
     snippet: path-absolute = "/" [ segment-nz *( "/" segment ) ]
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 548
+      line: 554
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
       line: 307
   - label: lint-http-rules/src/helpers/authority.rs
@@ -3438,7 +3438,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 59
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 550
+      line: 591
     - file: lint-http-rules/src/helpers/origin.rs
       line: 402
   - label: lint-http-rules/src/helpers/authority.rs (3)
@@ -3466,9 +3466,9 @@ sources:
     snippet: A host identified by an Internet Protocol literal address, version 6 [RFC3513] or later, is distinguished by enclosing the IP literal within square brackets ("[" and "]").
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 406
+      line: 447
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 494
+      line: 535
     - file: lint-http-rules/src/helpers/ipv6.rs
       line: 49
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
@@ -3482,7 +3482,7 @@ sources:
     snippet: IP-literal = "[" ( IPv6address / IPvFuture  ) "]"
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 261
+      line: 302
     - file: lint-http-rules/src/violations/uri.rs
       line: 219
     - file: lint-http-rules/src/violations/uri.rs
@@ -3494,15 +3494,15 @@ sources:
     snippet: IPvFuture  = "v" 1*HEXDIG "." 1*( unreserved / sub-delims / ":" )
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 376
+      line: 417
   - label: lint-http-rules/src/helpers/authority.rs (8)
     section: § 3.2.2
     snippet: This is the only place where square bracket characters are allowed in the URI syntax.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 407
+      line: 448
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 495
+      line: 536
     - file: lint-http-rules/src/helpers/ipv6.rs
       line: 50
     - file: lint-http-rules/src/helpers/uri.rs
@@ -3530,7 +3530,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 42
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 257
+      line: 298
     - file: lint-http-rules/src/helpers/request_target.rs
       line: 403
   - label: reg-name
@@ -3540,7 +3540,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 202
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 258
+      line: 299
     - file: lint-http-rules/src/helpers/ipv6.rs
       line: 90
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
@@ -3560,13 +3560,13 @@ sources:
     snippet: The port subcomponent of authority is designated by an optional port number in decimal following the host and delimited from it by a single colon (":") character.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 408
-    - file: lint-http-rules/src/helpers/authority.rs
       line: 449
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 475
+      line: 490
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 729
+      line: 516
+    - file: lint-http-rules/src/helpers/authority.rs
+      line: 770
     - file: lint-http-rules/src/helpers/origin.rs
       line: 240
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
@@ -3574,13 +3574,13 @@ sources:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 745
     - file: lint-http-rules/src/violations/uri.rs
-      line: 443
+      line: 450
   - label: lint-http-rules/src/helpers/authority.rs (10)
     section: § 3.2.3
     snippet: URI producers and normalizers should omit the port component and its ":" delimiter if port is empty or if its value would be the same as that of the scheme's default.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 476
+      line: 517
   - label: lint-http-rules/src/helpers/authority.rs (11)
     section: § 4.2
     snippet: A relative reference that begins with two slash characters is termed a network-path reference
@@ -3600,7 +3600,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 198
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 138
+      line: 141
     - file: lint-http-rules/src/rules/request_target_no_fragment.rs
       line: 204
   - label: lint-http-rules/src/helpers/authority.rs (12)
@@ -3608,7 +3608,7 @@ sources:
     snippet: For all URIs, the hexadecimal digits within a percent-encoding triplet (e.g., "%3a" versus "%3A") are case-insensitive and therefore should be normalized to use uppercase letters for the digits A-F.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 769
+      line: 810
     - file: lint-http-rules/src/helpers/percent_encoding.rs
       line: 154
   - label: lint-http-rules/src/helpers/authority.rs (13)
@@ -3616,7 +3616,7 @@ sources:
     snippet: Normalization should not remove delimiters when their associated component is empty unless licensed to do so by the scheme specification.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 732
+      line: 773
   - label: IPv4address grammar
     section: § 3.2.2
     snippet: IPv4address = dec-octet "." dec-octet "." dec-octet "." dec-octet
@@ -3814,7 +3814,7 @@ sources:
     - file: lint-http-rules/src/helpers/scheme.rs
       line: 108
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 513
+      line: 519
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1715
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
@@ -3834,7 +3834,7 @@ sources:
     - file: lint-http-rules/src/helpers/uri.rs
       line: 73
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 549
+      line: 555
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
       line: 246
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
@@ -3850,7 +3850,7 @@ sources:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
       line: 445
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 164
+      line: 167
   - label: lint-http-rules/src/helpers/uri.rs
     section: § 2.1
     snippet: A percent-encoding mechanism is used to represent a data octet in a component when that octet's corresponding character is outside the allowed set or is being used as a delimiter of, or within, the component.
@@ -4110,7 +4110,7 @@ sources:
     - file: lint-http-rules/src/helpers/validator.rs
       line: 183
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 149
+      line: 152
     - file: lint-http-rules/src/rules/no_connection_specific_fields.rs
       line: 277
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
@@ -5440,7 +5440,7 @@ sources:
     snippet: Reserved port numbers include values at the edges of each range, e.g., 0, 1023, 1024, etc., which may be used to extend these ranges or the overall port number space in the future.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 451
+      line: 492
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 464
   - label: lint-http-rules/src/helpers/authority.rs (2)
@@ -5448,11 +5448,11 @@ sources:
     snippet: TCP, UDP, UDP-Lite, SCTP, and DCCP use 16-bit namespaces for their port number registries.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 450
+      line: 491
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 463
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 443
+      line: 448
 - label: RFC 6350
   url: https://www.rfc-editor.org/rfc/rfc6350.html
   fragments:
@@ -10564,7 +10564,7 @@ sources:
     - file: lint-http-rules/src/rules/no_connection_specific_fields.rs
       line: 87
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 334
+      line: 339
     - file: lint-http-rules/src/rules/request_target_no_fragment.rs
       line: 199
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
@@ -10610,11 +10610,11 @@ sources:
     - file: lint-http-rules/src/rules/request_method_token_valid.rs
       line: 284
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 374
+      line: 379
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 388
+      line: 393
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 526
+      line: 531
     - file: lint-http-rules/src/rules/request_target_no_fragment.rs
       line: 219
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
@@ -11034,7 +11034,7 @@ sources:
     - file: lint-http-rules/src/rules/content_encoding_registered.rs
       line: 251
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 738
+      line: 746
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 424
     - file: lint-http-rules/src/rules/language_tag_syntax.rs
@@ -11099,14 +11099,24 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 233
+    - file: lint-http-rules/src/rules/content_security_policy_valid.rs
+      line: 259
+    - file: lint-http-rules/src/rules/refresh_header_syntax.rs
+      line: 443
+    - file: lint-http-rules/src/rules/report_to_groups_valid.rs
+      line: 257
+    - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
+      line: 132
+    - file: lint-http-rules/src/rules/request_target_form_valid.rs
+      line: 605
     - file: lint-http-rules/src/violations/uri.rs
-      line: 388
+      line: 395
   - label: lint-http-rules/src/helpers/authority.rs (2)
     section: § 4.2.1
     snippet: If the port subcomponent is empty or not given, TCP port 80 (the reserved port for WWW services) is the default.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 730
+      line: 771
     - file: lint-http-rules/src/helpers/origin.rs
       line: 238
   - label: lint-http-rules/src/helpers/authority.rs (3)
@@ -11115,14 +11125,24 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 234
+    - file: lint-http-rules/src/rules/content_security_policy_valid.rs
+      line: 260
+    - file: lint-http-rules/src/rules/refresh_header_syntax.rs
+      line: 444
+    - file: lint-http-rules/src/rules/report_to_groups_valid.rs
+      line: 258
+    - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
+      line: 133
+    - file: lint-http-rules/src/rules/request_target_form_valid.rs
+      line: 606
     - file: lint-http-rules/src/violations/uri.rs
-      line: 389
+      line: 396
   - label: lint-http-rules/src/helpers/authority.rs (4)
     section: § 4.2.2
     snippet: If the port subcomponent is empty or not given, TCP port 443 (the reserved port for HTTP over TLS) is the default.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 731
+      line: 772
     - file: lint-http-rules/src/helpers/origin.rs
       line: 239
   - label: lint-http-rules/src/helpers/authority.rs (5)
@@ -11130,13 +11150,13 @@ sources:
     snippet: 'Characters other than those in the "reserved" set are equivalent to their percent-encoded octets: the normal form is to not encode them (see Sections 2.1 and 2.2 of [URI]).'
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 728
+      line: 769
   - label: lint-http-rules/src/helpers/authority.rs (6)
     section: § 4.2.3
     snippet: If the port is equal to the default port for a scheme, the normal form is to omit the port subcomponent.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 726
+      line: 767
   - label: lint-http-rules/src/helpers/authority.rs (7)
     section: § 4.2.3
     snippet: The scheme and host are case-insensitive and normally provided in lowercase; all other components are compared in a case-sensitive manner.
@@ -11144,13 +11164,13 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 235
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 727
+      line: 768
   - label: lint-http-rules/src/helpers/authority.rs (8)
     section: § 4.2.3
     snippet: Two HTTP URIs that are equivalent after normalization (using any method) can be assumed to identify the same resource, and any HTTP component MAY perform normalization.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 725
+      line: 766
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 595
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
@@ -11164,27 +11184,27 @@ sources:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 275
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 255
+      line: 258
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1043
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
       line: 428
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 437
+      line: 442
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 251
+      line: 256
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
-      line: 122
+      line: 131
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 561
+      line: 567
     - file: lint-http-rules/src/violations/uri.rs
-      line: 427
+      line: 434
   - label: Host grammar
     section: § 7.2
     snippet: Host = uri-host [ ":" port ]
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 474
+      line: 515
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 153
     - file: lint-http-rules/src/rules/host_header.rs
@@ -11512,7 +11532,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 730
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 417
+      line: 422
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
       line: 488
     - file: lint-http-rules/src/rules/trace_method_echo.rs
@@ -11660,7 +11680,7 @@ sources:
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
       line: 210
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 137
+      line: 142
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 535
   - label: lint-http-rules/src/helpers/headers.rs (3)
@@ -12350,7 +12370,7 @@ sources:
     - file: lint-http-rules/src/rules/request_method_token_valid.rs
       line: 308
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 350
+      line: 355
     - file: lint-http-rules/src/rules/request_version_method_valid.rs
       line: 161
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
@@ -13638,13 +13658,13 @@ sources:
     snippet: absolute-path = 1*( "/" segment )
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 156
+      line: 159
   - label: request_target_form_valid
     section: § 7.1
     snippet: For CONNECT (Section 9.3.6), the request target is the host name and port number of the tunnel destination, separated by a colon.
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 415
+      line: 420
     - file: lint-http-rules/src/violations/request_target.rs
       line: 161
   - label: request_target_form_valid (2)
@@ -13652,7 +13672,7 @@ sources:
     snippet: For historical reasons, the parsed target URI components, collectively referred to as the "request target", are sent within the message control data and the Host header field
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 335
+      line: 340
     - file: lint-http-rules/src/rules/request_target_no_fragment.rs
       line: 151
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
@@ -13662,13 +13682,13 @@ sources:
     snippet: There are two unusual cases for which the request target components are in a method-specific form
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 402
+      line: 407
   - label: request_target_form_valid (4)
     section: § 7.1
     snippet: These forms MUST NOT be used with other methods.
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 403
+      line: 408
     - file: lint-http-rules/src/violations/request_target.rs
       line: 127
     - file: lint-http-rules/src/violations/request_target.rs
@@ -13678,7 +13698,7 @@ sources:
     snippet: This reconstruction is specific to each major protocol version.
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 336
+      line: 341
   - label: request_target_no_fragment
     section: § 4.2.5
     snippet: Some protocol elements that refer to a URI allow inclusion of a fragment, while others do not.
@@ -14376,7 +14396,7 @@ sources:
     snippet: Before making use of an "http" or "https" URI reference received from an untrusted source, a recipient SHOULD parse for userinfo and treat its presence as an error; it is likely being used to obscure the authority for the sake of phishing attacks.
     cited_by:
     - file: lint-http-rules/src/violations/uri.rs
-      line: 428
+      line: 435
   - label: user_agent_present
     section: § 10.1.5
     snippet: A user agent SHOULD send a User-Agent header field in each request unless specifically configured not to do so.
@@ -15668,7 +15688,7 @@ sources:
     - file: lint-http-rules/src/rules/http2_pseudo_headers_valid.rs
       line: 117
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 137
+      line: 140
   - label: http_version_syntax
     section: § 1.1
     snippet: Conformance criteria and considerations regarding error handling are defined in Section 2 of [HTTP].
@@ -15700,7 +15720,7 @@ sources:
     - file: lint-http-core/src/http_version.rs
       line: 103
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 338
+      line: 343
     - file: lint-http-rules/src/rules/request_target_no_fragment.rs
       line: 200
     - file: lint-http-rules/src/violations/http_version.rs
@@ -15720,7 +15740,7 @@ sources:
     - file: lint-http-rules/src/rules/http_version_syntax.rs
       line: 174
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 337
+      line: 342
     - file: lint-http/src/proxy/hop_by_hop.rs
       line: 63
   - label: HTTP-name
@@ -15808,7 +15828,7 @@ sources:
     - file: lint-http-rules/src/helpers/request_target.rs
       line: 430
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 86
+      line: 89
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
       line: 277
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
@@ -15829,6 +15849,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/request_target.rs
       line: 57
+    - file: lint-http-rules/src/rules/request_target_form_valid.rs
+      line: 607
     - file: lint-http/src/proxy/http.rs
       line: 188
   - label: the scheme comes from the connection
@@ -15854,7 +15876,7 @@ sources:
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 318
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 562
+      line: 568
     - file: lint-http/src/proxy/http.rs
       line: 186
     - file: lint-http/src/proxy/http.rs
@@ -16014,13 +16036,13 @@ sources:
     snippet: A recipient SHOULD NOT attempt to autocorrect and then process the request without a redirect, since the invalid request-line might be deliberately crafted to bypass security filters along the request chain.
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 373
+      line: 378
   - label: request_target_form_valid (2)
     section: § 3.2
     snippet: No whitespace is allowed in the request-target.
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 371
+      line: 376
     - file: lint-http-rules/src/violations/request_target.rs
       line: 295
   - label: request_target_form_valid (3)
@@ -16028,21 +16050,21 @@ sources:
     snippet: Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded.
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 389
+      line: 394
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 527
+      line: 532
   - label: request_target_form_valid (4)
     section: § 3.2
     snippet: Unfortunately, some user agents fail to properly encode or exclude whitespace found in hypertext references, resulting in those disallowed characters being sent as the request-target in a malformed request-line.
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 372
+      line: 377
   - label: request_target_form_valid (5)
     section: § 3.2.1
     snippet: When making a request directly to an origin server, other than a CONNECT or server-wide OPTIONS request (as detailed below), a client MUST send only the absolute path and query components of the target URI as the request-target.
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 518
+      line: 523
     - file: lint-http/src/proxy/websocket/handshake.rs
       line: 311
   - label: origin-form
@@ -16050,7 +16072,7 @@ sources:
     snippet: origin-form    = absolute-path [ "?" query ]
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 135
+      line: 138
     - file: lint-http-rules/src/rules/request_target_no_fragment.rs
       line: 206
   - label: request_target_form_valid (6)
@@ -16058,19 +16080,19 @@ sources:
     snippet: A server MUST accept the absolute-form in requests even though most HTTP/1.1 clients will only send the absolute-form to a proxy.
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 520
+      line: 525
   - label: request_target_form_valid (7)
     section: § 3.2.2
     snippet: When making a request to a proxy, other than a CONNECT or server-wide OPTIONS request (as detailed below), a client MUST send the target URI in "absolute-form" as the request-target.
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 519
+      line: 524
   - label: absolute-form
     section: § 3.2.2
     snippet: absolute-form  = absolute-URI
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 136
+      line: 139
     - file: lint-http-rules/src/rules/request_target_no_fragment.rs
       line: 205
   - label: request_target_form_valid (8)
@@ -16078,29 +16100,29 @@ sources:
     snippet: It consists of only the uri-host and port number of the tunnel destination, separated by a colon (":").
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 416
+      line: 421
   - label: request_target_form_valid (9)
     section: § 3.2.3
     snippet: The "authority-form" of request-target is only used for CONNECT requests
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 485
+      line: 490
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 501
+      line: 506
   - label: request_target_form_valid (10)
     section: § 3.2.3
     snippet: The client obtains the host and port from the target URI's authority component, except that it sends the scheme's default port if the target URI elides the port.
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 427
+      line: 432
   - label: request_target_form_valid (11)
     section: § 3.2.3
     snippet: When making a CONNECT request to establish a tunnel through one or more proxies, a client MUST send only the host and port of the tunnel destination as the request-target.
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 417
+      line: 422
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 442
+      line: 447
     - file: lint-http-rules/src/violations/request_target.rs
       line: 231
   - label: asterisk-form target
@@ -16108,7 +16130,7 @@ sources:
     snippet: The "asterisk-form" of request-target is only used for a server-wide OPTIONS request
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 472
+      line: 477
     - file: lint-http/src/proxy/http.rs
       line: 223
   - label: request_target_form_valid (12)
@@ -16116,13 +16138,13 @@ sources:
     snippet: When a client wishes to request OPTIONS for the server as a whole, as opposed to a specific named resource of that server, the client MUST send only "*" (%x2A) as the request-target.
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 473
+      line: 478
   - label: asterisk-form
     section: § A
     snippet: asterisk-form = "*" authority = <authority, see [URI], Section 3.2>
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 144
+      line: 147
   - label: response_body_length_accuracy
     section: § 6.3
     snippet: A client MUST ignore any Content-Length or Transfer-Encoding header fields received in such a message.
@@ -16307,7 +16329,7 @@ sources:
     - file: lint-http-rules/src/rules/http2_pseudo_headers_valid.rs
       line: 471
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 339
+      line: 344
   - label: host_and_authority_consistent (2)
     section: § 8.3.1
     snippet: A server SHOULD treat a request as malformed if it contains a Host header field that identifies an entity that differs from the entity in the ":authority" pseudo-header field.
@@ -16503,7 +16525,7 @@ sources:
     snippet: Note that request targets for CONNECT or asterisk-form OPTIONS requests never include authority information
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 340
+      line: 345
   - label: request_target_no_fragment
     section: § 8.3.1
     snippet: The ":path" pseudo-header field includes the path and query parts of the target URI
@@ -16908,7 +16930,7 @@ sources:
     snippet: An OPTIONS request that does not include a path component includes the value * (ASCII 0x2a) for the :path pseudo-header field
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
-      line: 341
+      line: 346
   - label: request_target_no_fragment
     section: § 4.3.1
     snippet: Contains the path and query parts of the target URI
@@ -17491,7 +17513,7 @@ sources:
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
       line: 100
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
-      line: 110
+      line: 117
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
       line: 70
   - label: deprecation_header_syntax

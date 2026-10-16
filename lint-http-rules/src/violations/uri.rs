@@ -379,6 +379,13 @@ defects! {
     /// a finding — a site knows which scheme it read and says so in its own
     /// words. **A sentence written once per scheme is still one defect.**
     ///
+    /// **Read wherever `uri_userinfo_forbidden` is read.** The two sentences
+    /// are about every `http` and `https` URI a sender generates, a class at
+    /// least as wide as § 4.2.4's target URI or field value, so a reader asking
+    /// the userinfo of a URL asks this too. Five of them once asked only the
+    /// userinfo, and `GET http:///p` and `Refresh: 0; url=https:///next` drew
+    /// nothing.
+    ///
     /// `error`, and the only one in this subject: the sentence beside the MUST
     /// NOT tells a recipient to reject such a reference as invalid, so nothing
     /// downstream treats this as a value it can work with. Its neighbours here

@@ -9,7 +9,9 @@ use crate::violations::refresh::{
     HTML_SEMANTICS_4_2_5_3, REFRESH_URL_EMPTY, REFRESH_URL_MALFORMED, REFRESH_VALUE_MALFORMED,
     URL_4_3,
 };
-use crate::violations::uri::{RFC_9110_4_2_4, URI_USERINFO_FORBIDDEN};
+use crate::violations::uri::{
+    RFC_9110_4_2_1, RFC_9110_4_2_2, RFC_9110_4_2_4, URI_HOST_EMPTY, URI_USERINFO_FORBIDDEN,
+};
 use crate::violations::ViolationDef;
 
 /// Three of the field's own, and one that is not: a second `Refresh` field line
@@ -21,6 +23,7 @@ static DECLARED: &[&ViolationDef] = &[
     &REFRESH_VALUE_MALFORMED,
     &REFRESH_URL_EMPTY,
     &REFRESH_URL_MALFORMED,
+    &URI_HOST_EMPTY,
     &URI_USERINFO_FORBIDDEN,
 ];
 
@@ -324,7 +327,7 @@ impl RuleMeta for RefreshHeaderSyntax {
     }
 
     fn description(&self) -> &'static str {
-        "Validate the syntax of the `Refresh` response header. Long treated as non-standard, it is now specified by the HTML Standard (§ 7.8), which says it is the HTTP equivalent of a `meta` element with `http-equiv=\"refresh\"` and *takes the same value*. That value has exactly two conforming forms: a delay in seconds on its own, or a delay followed by `;`, one or more spaces, `URL=` (in any case), and a valid URL string that does not begin with a quote. This rule reports a value matching neither, and, at `info`, a `URL=` with nothing after it: the empty string is a valid URL string and refreshes the document itself, so the value conforms and only the target it may have meant is missing.\n\nWhere the verdicts come from, since § 7.8 states no requirement of its own: the `must` is the authoring conformance requirement written for the `meta` pragma's content attribute, and \"takes the same value\" is the sentence that carries it to the field. The URL is judged against the WHATWG URL Standard's alphabet — its *URL units* — rather than RFC 3986's, so a non-ASCII octet is a URL code point here, and a relative reference such as `1http://x` is a conforming URL rather than a malformed scheme.\n\nOnly the URL's alphabet is checked. Whether its components are in a legal order, and whether its host parses, are the URL parser's questions and are not asked.\n\n**An `http` or `https` URL may not carry a userinfo.** RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in such a reference sent as a field value, and tells a recipient to treat one as an error, since it is likely there to obscure where the refresh navigates. The URL is the one HTML's processing model navigates to, so a value the authoring requirement refuses — `0;url=…`, a quoted URL — is still read, and a network-path URL takes the document's scheme. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1).\n\nMore than one `Refresh` field line is reported on its own terms: HTML records that it has no specification for that case, so the finding is an interoperability report rather than a violation of a stated requirement, and nothing further is measured — the string a recipient parses is the combination of the lines, not any one of them. The userinfo is the exception, read on each line: §4.2.4 is about the reference the sender generated, and each line holds one."
+        "Validate the syntax of the `Refresh` response header. Long treated as non-standard, it is now specified by the HTML Standard (§ 7.8), which says it is the HTTP equivalent of a `meta` element with `http-equiv=\"refresh\"` and *takes the same value*. That value has exactly two conforming forms: a delay in seconds on its own, or a delay followed by `;`, one or more spaces, `URL=` (in any case), and a valid URL string that does not begin with a quote. This rule reports a value matching neither, and, at `info`, a `URL=` with nothing after it: the empty string is a valid URL string and refreshes the document itself, so the value conforms and only the target it may have meant is missing.\n\nWhere the verdicts come from, since § 7.8 states no requirement of its own: the `must` is the authoring conformance requirement written for the `meta` pragma's content attribute, and \"takes the same value\" is the sentence that carries it to the field. The URL is judged against the WHATWG URL Standard's alphabet — its *URL units* — rather than RFC 3986's, so a non-ASCII octet is a URL code point here, and a relative reference such as `1http://x` is a conforming URL rather than a malformed scheme.\n\nOnly the URL's alphabet is checked. Whether its components are in a legal order, and whether its host parses, are the URL parser's questions and are not asked.\n\n**An `http` or `https` URL may not carry a userinfo.** RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in such a reference sent as a field value, and tells a recipient to treat one as an error, since it is likely there to obscure where the refresh navigates. The URL is the one HTML's processing model navigates to, so a value the authoring requirement refuses — `0;url=…`, a quoted URL — is still read, and a network-path URL takes the document's scheme. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). An `http` or `https` URL naming no host — `0; url=https:///next` — is reported too, under RFC 9110 §4.2.1 and §4.2.2, which forbid a sender to generate one with an empty host identifier.\n\nMore than one `Refresh` field line is reported on its own terms: HTML records that it has no specification for that case, so the finding is an interoperability report rather than a violation of a stated requirement, and nothing further is measured — the string a recipient parses is the combination of the lines, not any one of them. The userinfo is the exception, read on each line: §4.2.4 is about the reference the sender generated, and each line holds one."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -335,6 +338,8 @@ impl RuleMeta for RefreshHeaderSyntax {
             URL_4_3,
             MDN_REFRESH,
             RFC_9110_5_3,
+            RFC_9110_4_2_1,
+            RFC_9110_4_2_2,
             RFC_9110_4_2_4,
         ]
     }
@@ -430,21 +435,27 @@ impl Rule for RefreshHeaderSyntax {
         };
         let mut out = Vec::from_iter(finding());
 
-        // The URL's userinfo, beside the authoring walk rather than inside it:
-        // it is no defect of the value's form, and a value the walk refuses is
-        // still navigated. Each line is read on its own, the way the
-        // duplicated-line finding above leaves them.
+        // The URL's userinfo and its empty host, beside the authoring walk
+        // rather than inside it: neither is a defect of the value's form, and a
+        // value the walk refuses is still navigated. Each line is read on its
+        // own, the way the duplicated-line finding above leaves them.
         // cite(RFC 9110 § 4.2.4): "A sender MUST NOT generate the userinfo subcomponent (and its "@" delimiter) when an "http" or "https" URI reference is generated within a message as a target URI or field value."
+        // cite(RFC 9110 § 4.2.1): "A sender MUST NOT generate an "http" URI with an empty host identifier."
+        // cite(RFC 9110 § 4.2.2): "A sender MUST NOT generate an "https" URI with an empty host identifier."
         if let Some(resp) = tx.response.as_ref() {
             for line in resp.headers.get_all("refresh") {
                 let decoded: String = line.as_bytes().iter().map(|&b| b as char).collect();
                 let value = decoded.trim_matches(|c| c == ' ' || c == '\t');
-                if let Some(userinfo) =
-                    refresh_url(value).and_then(crate::helpers::authority::http_reference_userinfo)
-                {
+                let Some(url) = refresh_url(value) else {
+                    continue;
+                };
+                if let Some(userinfo) = crate::helpers::authority::http_reference_userinfo(url) {
                     out.push(
                         ctx.report_with(&URI_USERINFO_FORBIDDEN, userinfo.message("Refresh URL")),
                     );
+                }
+                if let Some(empty) = crate::helpers::authority::http_reference_empty_host(url) {
+                    out.push(ctx.report_with(&URI_HOST_EMPTY, empty.message("Refresh URL")));
                 }
             }
         }
@@ -732,5 +743,38 @@ mod tests {
 
         rule.prepare(&cfg)?;
         Ok(())
+    }
+
+    /// § 4.2.1 and § 4.2.2 on the same URL § 4.2.4 is read of: an `http` or
+    /// `https` URL naming no host is reported, whatever its scheme's case and
+    /// beside a userinfo; another scheme, a host, a path and a URL with no
+    /// authority at all are not.
+    #[rstest]
+    #[case::https(b"0; url=https:///next", 1)]
+    #[case::http_upper(b"0; url=HTTP:///next", 1)]
+    #[case::beside_a_userinfo(b"0; url=https://u@/next", 1)]
+    #[case::a_host(b"0; url=https://example.test/", 0)]
+    #[case::other_scheme(b"0; url=ftp:///f", 0)]
+    #[case::path(b"0; url=/next", 0)]
+    #[case::no_authority(b"0; url=https:/next", 0)]
+    fn an_empty_host_in_the_refresh_url_is_reported(#[case] value: &[u8], #[case] expected: usize) {
+        let v: Vec<_> = crate::test_helpers::run_rule_all(
+            &RefreshHeaderSyntax,
+            &make_tx_with_refresh(&[value]),
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["refresh_header_syntax"]),
+        )
+        .into_iter()
+        .filter(|v| v.violation == "uri_host_empty")
+        .collect();
+        assert_eq!(
+            v.len(),
+            expected,
+            "{}: {v:?}",
+            String::from_utf8_lossy(value)
+        );
+        if let Some(v) = v.first() {
+            assert!(v.message.starts_with("Refresh URL '"), "{}", v.message);
+        }
     }
 }

@@ -243,6 +243,47 @@ pub fn empty_host_scheme(value: &str) -> Option<&str> {
     host.is_empty().then_some(scheme)
 }
 
+/// An `http` or `https` URI reference that names no host, read by
+/// [`http_reference_empty_host`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReferenceEmptyHost<'a> {
+    reference: &'a str,
+    scheme: &'a str,
+}
+
+impl ReferenceEmptyHost<'_> {
+    /// The sentence a finding states, with `subject` naming where the
+    /// reference was written ("Refresh URL", "Request target"), and the
+    /// section that governs the scheme read.
+    pub fn message(&self, subject: &str) -> String {
+        let section = if self.scheme.eq_ignore_ascii_case("http") {
+            "4.2.1"
+        } else {
+            "4.2.2"
+        };
+        format!(
+            "{subject} '{}' names the scheme '{}' and then an empty host identifier, so it \
+             identifies no origin server: a sender MUST NOT generate an \"{}\" URI with one \
+             (RFC 9110 §{section})",
+            crate::helpers::shown::shown_in_finding(self.reference),
+            crate::helpers::shown::shown_in_finding(self.scheme),
+            self.scheme.to_ascii_lowercase(),
+        )
+    }
+}
+
+/// The empty host an `http` or `https` URI reference names, or `None`.
+///
+/// [`empty_host_scheme`]'s reading, carried with the reference so the
+/// readers that report it beside [`http_reference_userinfo`] write one
+/// sentence. **The two are one class of value**: § 4.2.4's sentence names a
+/// reference generated "as a target URI or field value", and § 4.2.1's and
+/// § 4.2.2's are about every `http` and `https` URI a sender generates, so a
+/// reader asking one of a URL owes the other.
+pub fn http_reference_empty_host(reference: &str) -> Option<ReferenceEmptyHost<'_>> {
+    empty_host_scheme(reference).map(|scheme| ReferenceEmptyHost { reference, scheme })
+}
+
 /// Validate a `uri-host`: an IP literal in brackets, or a registered name.
 ///
 /// The three alternatives are not three checks. `IPv4address` generates nothing
