@@ -322,20 +322,39 @@ pub(crate) fn is_integer(s: &str) -> bool {
 ///
 // cite(RFC 9651 § 3.3.4): "Tokens are short textual words that begin with an alphabetic character or "*", followed by zero to many token characters, which are the same as those allowed by the "token" ABNF rule defined in [HTTP] plus the ":" and "/" characters."
 pub(crate) fn is_valid_token_like(v: &str) -> bool {
+    !v.is_empty() && sf_token_refusal(v).is_none()
+}
+
+/// Why a non-empty value is no SF Token, naming the first character that
+/// stops it; `None` when it is one.
+///
+/// **Two alphabets, and the position decides which one is asked.** The first
+/// character is ALPHA or `*`, and every later one is a `tchar`, `:` or `/`. So
+/// `document/x` is a Token and `-image` is not, where RFC 9110's `token` says
+/// the reverse of each. A field defined as a Token, read with
+/// `find_invalid_token_char`, refuses the one and admits the other.
+///
+/// An empty value is the caller's own finding, as it is for every reader that
+/// takes a member already cut, and answers `None` here.
+// cite(RFC 9651 § 4.2.6): "If the first character of input_string is not ALPHA or "*", fail parsing."
+// cite(RFC 9651 § 4.2.6): "If the first character of input_string is not in tchar, ":", or "/", return output_string."
+pub(crate) fn sf_token_refusal(v: &str) -> Option<String> {
     let mut chars = v.chars();
-    // cite(RFC 9651 § 4.2.6): "If the first character of input_string is not ALPHA or "*", fail parsing."
-    match chars.next() {
-        Some(c) if c.is_ascii_alphabetic() || c == '*' => {}
-        _ => return false,
+    let first = chars.next()?;
+    if !(first.is_ascii_alphabetic() || first == '*') {
+        return Some(format!(
+            "an sf-token begins with a letter or '*', and this one begins with {}",
+            crate::helpers::shown::describe_char(first)
+        ));
     }
-    // cite(RFC 9651 § 4.2.6): "If the first character of input_string is not in tchar, ":", or "/", return output_string."
-    for c in chars {
-        if crate::helpers::token::is_tchar(c) || c == ':' || c == '/' {
-            continue;
-        }
-        return false;
-    }
-    true
+    chars
+        .find(|&c| !(crate::helpers::token::is_tchar(c) || c == ':' || c == '/'))
+        .map(|c| {
+            format!(
+                "{} is no character an sf-token holds: past its first, each is a tchar, ':' or '/'",
+                crate::helpers::shown::describe_char(c)
+            )
+        })
 }
 
 /// Validate an SF Date.

@@ -1138,7 +1138,6 @@ const WITHOUT_EXAMPLE: &[&str] = &[
     "refresh_url_empty",
     "refresh_url_malformed",
     "request_target_malformed",
-    "sec_fetch_value_malformed",
     "sec_websocket_accept_missing",
     "sec_websocket_extensions_parameter_missing",
     "sec_websocket_extensions_parameter_value_empty",
