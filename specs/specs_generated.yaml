@@ -859,11 +859,23 @@ sources:
       line: 95
   - label: server_timing_header_syntax (3)
     section: § 2.3.4.3
+    snippet: If the character indicated by position is not an ASCII digit, then return an error.
+    cited_by:
+    - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
+      line: 160
+  - label: server_timing_header_syntax (4)
+    section: § 2.3.4.3
     snippet: The Infinity and Not-a-Number (NaN) values are not valid floating-point numbers.
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
       line: 85
-  - label: server_timing_header_syntax (4)
+  - label: server_timing_header_syntax (5)
+    section: § 2.3.4.3
+    snippet: The rules for parsing floating-point number values are as given in the following algorithm.
+    cited_by:
+    - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
+      line: 159
+  - label: server_timing_header_syntax (6)
     section: § 2.3.4.3
     snippet: The valid floating-point number concept is typically only used to restrict what is allowed for authors, while the user agent requirements use the rules for parsing floating-point number values below
     cited_by:
@@ -1699,7 +1711,7 @@ sources:
     snippet: '*( OWS ";" OWS server-timing-param ) metric-name = token'
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 540
+      line: 615
   - label: server_timing_header_syntax
     section: § 2
     snippet: A user agent that does not recognize particular server-timing-param-name in the Server-Timing header field of a response MUST ignore those tokens and continue processing instead of signaling an error.
@@ -1711,31 +1723,31 @@ sources:
     snippet: All subsequent occurrences MUST be ignored without signaling an error or otherwise altering the processing of the server-timing-metric.
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 714
+      line: 789
   - label: server_timing_header_syntax (3)
     section: § 2
     snippet: If any server-timing-param-name is specified more than once, only the first instance is to be considered, even if the server-timing-param is incomplete or invalid.
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 713
+      line: 788
   - label: server_timing_header_syntax (4)
     section: § 2
     snippet: 'See [RFC7230] for definitions of #, *, OWS, token, and quoted-string.'
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 505
+      line: 580
   - label: Server-Timing grammar
     section: § 2
     snippet: 'Server-Timing = #server-timing-metric'
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 504
+      line: 579
   - label: server_timing_header_syntax (5)
     section: § 2
     snippet: The Server-Timing header field is used to communicate one or more metrics and descriptions for the given request-response cycle.
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 381
+      line: 456
   - label: server_timing_header_syntax (6)
     section: § 2
     snippet: This specification establishes the server-timing-params for server-timing-param-names "dur" for duration and "desc" for description, both optional.
@@ -1747,7 +1759,7 @@ sources:
     snippet: To avoid any possible ambiguity, individual server-timing-param-names SHOULD NOT appear multiple times within a server-timing-metric.
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 712
+      line: 787
     - file: lint-http-rules/src/violations/server_timing.rs
       line: 216
   - label: server_timing_header_syntax (8)
@@ -1755,13 +1767,13 @@ sources:
     snippet: User agents MUST ignore extraneous characters found after a server-timing-param-value but before the next server-timing-param and before the end of the current server-timing-metric.
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 747
+      line: 822
   - label: server-timing-metric grammar
     section: § 2
     snippet: server-timing-metric = metric-name *( OWS ";" OWS server-timing-param )
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 539
+      line: 614
     - file: lint-http-rules/src/violations/server_timing.rs
       line: 61
     - file: lint-http-rules/src/violations/server_timing.rs
@@ -1771,7 +1783,7 @@ sources:
     snippet: server-timing-param = server-timing-param-name OWS "=" OWS server-timing-param-value
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 648
+      line: 723
     - file: lint-http-rules/src/violations/server_timing.rs
       line: 121
   - label: server-timing-param-name grammar
@@ -1779,13 +1791,13 @@ sources:
     snippet: server-timing-param-name = token
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 649
+      line: 724
   - label: server-timing-param-value grammar
     section: § 2
     snippet: server-timing-param-value = token / quoted-string
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 786
+      line: 861
     - file: lint-http-rules/src/violations/server_timing.rs
       line: 147
     - file: lint-http-rules/src/violations/server_timing.rs
@@ -1795,13 +1807,13 @@ sources:
     snippet: If dur is an error, return 0; Otherwise return dur.
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 859
+      line: 934
   - label: server_timing_header_syntax (10)
     section: § 3.2
     snippet: Let dur be the result of parsing this’s params["dur"] using the rules for parsing floating-point number values.
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 858
+      line: 933
   - label: server_timing_header_syntax (11)
     section: § 3.3
     snippet: The description getter steps are to return this’s params["desc"] if it exists, otherwise the empty string.
@@ -9122,7 +9134,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_coherence.rs
       line: 290
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 382
+      line: 457
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
       line: 197
   - label: auth_scheme
@@ -10442,7 +10454,7 @@ sources:
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
       line: 188
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 676
+      line: 751
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 296
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
@@ -11054,7 +11066,7 @@ sources:
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
       line: 236
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 516
+      line: 591
     - file: lint-http-rules/src/rules/timing_allow_origin_valid.rs
       line: 226
     - file: lint-http-rules/src/rules/trailer_header_valid.rs
@@ -11536,7 +11548,7 @@ sources:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 422
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 488
+      line: 563
     - file: lint-http-rules/src/rules/trace_method_echo.rs
       line: 57
     - file: lint-http-rules/src/rules/via_header_syntax.rs
@@ -11598,7 +11610,7 @@ sources:
     - file: lint-http-rules/src/rules/server_header_product_valid.rs
       line: 170
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 419
+      line: 494
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
       line: 247
     - file: lint-http-rules/src/rules/status_426_upgrade_valid.rs
@@ -11768,7 +11780,7 @@ sources:
     - file: lint-http-rules/src/rules/server_header_product_valid.rs
       line: 184
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 430
+      line: 505
     - file: lint-http-rules/src/rules/user_agent_token_valid.rs
       line: 193
   - label: lint-http-rules/src/helpers/headers.rs (6)
@@ -11826,7 +11838,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 298
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 464
+      line: 539
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 547
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
@@ -12580,7 +12592,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
       line: 235
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 555
+      line: 630
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 366
     - file: lint-http-rules/src/rules/via_header_syntax.rs
@@ -12682,7 +12694,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_directive_registered.rs
       line: 269
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 429
+      line: 504
   - label: lint-http-rules/src/helpers/word.rs
     section: § 5.6.3
     snippet: The BWS rule is used where the grammar allows optional whitespace only for historical reasons.
@@ -13850,7 +13862,7 @@ sources:
     snippet: '#element => [ 1#element ]'
     cited_by:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
-      line: 487
+      line: 562
   - label: singleton_fields_not_repeated
     section: § 10.1.5
     snippet: User-Agent = product *( RWS ( product / comment ) )
