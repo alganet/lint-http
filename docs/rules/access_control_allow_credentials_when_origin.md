@@ -14,7 +14,7 @@ This rule reads the Cross-Origin Resource Sharing (CORS) response headers that d
 
 **The pairing.** A value of `true` beside an `Access-Control-Allow-Origin` of `*` turns nothing on. No sentence forbids the pair, and the wildcard still shares with a request that carries no credentials, for which the CORS check never reads this field. A credentialed request must match the byte-serialized origin instead, which `*` never is. A server sending both is advertising a sharing it will never get, and the repair depends on what it wanted: the requesting origin in place of `*` to share with credentials, or no credentials line to share without them. The pairing is asked only of a response the CORS check may read: every request it reads carries `Origin`, and a server that echoes the requesting origin when one is sent commonly answers `*` when none is. Carrying `Origin` is not enough, because Fetch appends it to every request whose method is neither `GET` nor `HEAD`: a same-origin `POST`, a form posted from another origin (`Sec-Fetch-Mode: navigate`) and a beacon (`no-cors`) carry it, and no CORS check reads their responses.
 
-The origin header is only scanned for a `*` here; what its value may be is `access_control_allow_origin_valid`'s finding.
+The origin header is only compared with `*` here, as the CORS check compares it: the whole value, its lines joined. A list holding a `*` member, or `*` written on two lines, is not the wildcard and shares with no request, credentialed or not; what its value may be is `access_control_allow_origin_valid`'s finding.
 
 ## Violations
 
