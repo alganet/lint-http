@@ -146,6 +146,81 @@ fn is_valid_floating_point_number(s: &str) -> bool {
     i == b.len()
 }
 
+/// What HTML's *rules for parsing floating-point number values* make of `s`: the
+/// number a user agent reads, or `None` for the algorithm's error.
+///
+/// The user agent's half of the pair the function above keeps apart, written
+/// so a finding can say what the getter surfaces rather than one sentence for
+/// every value. The two disagree in both directions: `1.`, `+1` and `53abc`
+/// are not valid floating-point numbers, and the algorithm reads them as 1, 1
+/// and 53. The steps collect the sign and the three digit runs the algorithm
+/// collects, and the decimal they spell is converted once, so the rounding is
+/// the nearest double's, which is what the conversion step asks for.
+// cite(HTML Common Microsyntaxes § 2.3.4.3): "The rules for parsing floating-point number values are as given in the following algorithm."
+// cite(HTML Common Microsyntaxes § 2.3.4.3): "If the character indicated by position is not an ASCII digit, then return an error."
+fn parsed_floating_point_value(s: &str) -> Option<f64> {
+    let b = s
+        .trim_start_matches(|c: char| c.is_ascii_whitespace())
+        .as_bytes();
+    let mut i = 0usize;
+    let mut sign = "";
+    match b.first() {
+        None => return None,
+        Some(b'-') => {
+            sign = "-";
+            i += 1;
+        }
+        Some(b'+') => i += 1,
+        Some(_) => {}
+    }
+    let run = |i: &mut usize| {
+        let start = *i;
+        while b.get(*i).is_some_and(u8::is_ascii_digit) {
+            *i += 1;
+        }
+        &s[s.len() - b.len() + start..s.len() - b.len() + *i]
+    };
+    // A FULL STOP opens the number only with a digit after it; otherwise a
+    // digit has to be there.
+    let leading_fraction = b.get(i) == Some(&b'.') && b.get(i + 1).is_some_and(u8::is_ascii_digit);
+    if !leading_fraction && !b.get(i).is_some_and(u8::is_ascii_digit) {
+        return None;
+    }
+    let integral = run(&mut i);
+    let mut fraction = "";
+    if b.get(i) == Some(&b'.') {
+        i += 1;
+        fraction = run(&mut i);
+    }
+    let mut exponent = String::new();
+    if matches!(b.get(i), Some(b'e' | b'E')) {
+        let mut j = i + 1;
+        let exponent_sign = match b.get(j) {
+            Some(b'-') => {
+                j += 1;
+                "-"
+            }
+            Some(b'+') => {
+                j += 1;
+                ""
+            }
+            _ => "",
+        };
+        let digits = run(&mut j);
+        if !digits.is_empty() {
+            exponent = format!("e{exponent_sign}{digits}");
+        }
+    }
+    let integral = if integral.is_empty() { "0" } else { integral };
+    let fraction = if fraction.is_empty() { "0" } else { fraction };
+    // An infinite result is the algorithm's error: it rounds to 2^1024 and returns one.
+    format!("{sign}{integral}.{fraction}{exponent}")
+        .parse::<f64>()
+        .ok()
+        .filter(|value| value.is_finite())
+        .map(|value| if value == 0.0 { 0.0 } else { value })
+}
+
 /// `Server-Timing` carries the server's own account of the request-response
 /// cycle, and this rule asks whether the account is written in the grammar
 /// § 2 prints.
@@ -861,9 +936,15 @@ fn established_param_advice(metric: &str, name: &str, value: &str) -> Option<Def
         return Some(Defect::named(
             &SERVER_TIMING_DUR_INVALID,
             format!(
-            "Server-Timing metric '{}' has a 'dur' of '{}', which is not a valid floating-point number; the parsing rules return an error for a value that does not begin with one — surfaced as a duration of 0 — and otherwise stop at the first character that is not part of the number, so neither reading is what this metric says (advice: no sentence requires 'dur' to be a number)",
+            "Server-Timing metric '{}' has a 'dur' of '{}', which is not a valid floating-point number; {} (advice: no sentence requires 'dur' to be a number)",
                 shown_in_finding(metric),
-                shown_in_finding(value)
+                shown_in_finding(value),
+                match parsed_floating_point_value(value) {
+                    Some(read) => format!(
+                        "the rules for parsing floating-point number values read it as {read}, ignoring what is not part of a valid one, and that is the duration the getter surfaces"
+                    ),
+                    None => "the rules for parsing floating-point number values return an error for it, and the getter surfaces a duration of 0".to_owned(),
+                }
             ),
         ));
     }
@@ -1374,5 +1455,41 @@ mod tests {
         crate::test_helpers::enable_rule(&mut cfg, "server_timing_header_syntax");
         crate::rules::validate_rules(&cfg)?;
         Ok(())
+    }
+
+    /// The user agent's reading, beside the author's production: what the
+    /// parsing rules return for each value, the error included.
+    #[rstest]
+    #[case("53", Some(53.0))]
+    #[case("53abc", Some(53.0))]
+    #[case("1.", Some(1.0))]
+    #[case("+1", Some(1.0))]
+    #[case("-.5x", Some(-0.5))]
+    #[case("1e", Some(1.0))]
+    #[case("1.5e2x", Some(150.0))]
+    #[case("2E-1", Some(0.2))]
+    #[case("  7", Some(7.0))]
+    #[case("abc", None)]
+    #[case(".", None)]
+    #[case("+", None)]
+    #[case("-", None)]
+    #[case("", None)]
+    #[case("1e400", None)]
+    fn the_parsing_rules_read_what_they_read(#[case] value: &str, #[case] read: Option<f64>) {
+        assert_eq!(parsed_floating_point_value(value), read, "{value}");
+    }
+
+    /// A `dur` that is no valid floating-point number is advice, and the
+    /// sentence says what the getter surfaces for that value.
+    #[rstest]
+    #[case("1.", "read it as 1,")]
+    #[case("53abc", "read it as 53,")]
+    #[case(
+        "abc",
+        "return an error for it, and the getter surfaces a duration of 0"
+    )]
+    fn the_dur_finding_names_what_the_getter_surfaces(#[case] dur: &str, #[case] says: &str) {
+        let v = established_param_advice("db", "dur", dur).expect("advice");
+        assert!(v.message.contains(says), "{dur}: {}", v.message);
     }
 }
