@@ -54,7 +54,7 @@ impl RuleMeta for AccessControlAllowCredentialsWhenOrigin {
     }
 
     fn description(&self) -> &'static str {
-        "This rule reads the Cross-Origin Resource Sharing (CORS) response headers that decide whether a response may be shared with credentials, and asks two things.\n\n**The value.** `Access-Control-Allow-Credentials` carries one value and the CORS check compares it as bytes: `true` returns success and every other value falls through to the algorithm's failure. So `TRUE`, `false`, `1` or anything else is a header that is present and shares nothing, and is reported as that. The comparison here used to be case-insensitive, which told an operator that `TRUE` had enabled credentialed sharing.\n\n**The pairing.** A value of `true` beside an `Access-Control-Allow-Origin` of `*` turns nothing on. No sentence forbids the pair, and the wildcard still shares with a request that carries no credentials, for which the CORS check never reads this field. A credentialed request must match the byte-serialized origin instead, which `*` never is. A server sending both is advertising a sharing it will never get, and the repair depends on what it wanted: the requesting origin in place of `*` to share with credentials, or no credentials line to share without them. The pairing is asked only of a response the CORS check may read: every request it reads carries `Origin`, and a server that echoes the requesting origin when one is sent commonly answers `*` when none is. Carrying `Origin` is not enough, because Fetch appends it to every request whose method is neither `GET` nor `HEAD`: a same-origin `POST`, a form posted from another origin (`Sec-Fetch-Mode: navigate`) and a beacon (`no-cors`) carry it, and no CORS check reads their responses.\n\nThe origin header is only scanned for a `*` here; what its value may be is `access_control_allow_origin_valid`'s finding."
+        "This rule reads the Cross-Origin Resource Sharing (CORS) response headers that decide whether a response may be shared with credentials, and asks two things.\n\n**The value.** `Access-Control-Allow-Credentials` carries one value and the CORS check compares it as bytes: `true` returns success and every other value falls through to the algorithm's failure. So `TRUE`, `false`, `1` or anything else is a header that is present and shares nothing, and is reported as that. The comparison here used to be case-insensitive, which told an operator that `TRUE` had enabled credentialed sharing.\n\n**The pairing.** A value of `true` beside an `Access-Control-Allow-Origin` of `*` turns nothing on. No sentence forbids the pair, and the wildcard still shares with a request that carries no credentials, for which the CORS check never reads this field. A credentialed request must match the byte-serialized origin instead, which `*` never is. A server sending both is advertising a sharing it will never get, and the repair depends on what it wanted: the requesting origin in place of `*` to share with credentials, or no credentials line to share without them. The pairing is asked only of a response the CORS check may read: every request it reads carries `Origin`, and a server that echoes the requesting origin when one is sent commonly answers `*` when none is. Carrying `Origin` is not enough, because Fetch appends it to every request whose method is neither `GET` nor `HEAD`: a same-origin `POST`, a form posted from another origin (`Sec-Fetch-Mode: navigate`) and a beacon (`no-cors`) carry it, and no CORS check reads their responses.\n\nThe origin header is only compared with `*` here, as the CORS check compares it: the whole value, its lines joined. A list holding a `*` member, or `*` written on two lines, is not the wildcard and shares with no request, credentialed or not; what its value may be is `access_control_allow_origin_valid`'s finding."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -139,21 +139,32 @@ impl Rule for AccessControlAllowCredentialsWhenOrigin {
             }
 
             // The only question asked of Access-Control-Allow-Origin here is
-            // whether a `*` is among its members, so the lines are read as the
-            // octets the sender wrote and nothing is said about what they hold:
-            // an octet is not a `*`, and the value belongs to
-            // `access_control_allow_origin_valid`, which measures it against the
-            // three alternatives. Reporting it from inside a reading this narrow
-            // was a claim about a field this rule only scans.
-            let acao_has_star = crate::helpers::headers::field_lines_as_written(
+            // whether it is `*`, so the lines are read as the octets the sender
+            // wrote and nothing is said about what they hold: an octet is not a
+            // `*`, and the value belongs to `access_control_allow_origin_valid`,
+            // which measures it against the three alternatives. Reporting it
+            // from inside a reading this narrow was a claim about a field this
+            // rule only scans.
+            //
+            // **The value, as the CORS check gets it, and not a member of it.**
+            // The check gets the field (its lines joined with ", ") and compares
+            // the whole with `*`, so `*, https://a.example`, or `*` on two
+            // lines, is not the wildcard: it is neither `*` nor the requester's
+            // origin, and shares with no request at all. Asked whether any
+            // member was `*`, this read such a list as the wildcard and told
+            // its sender the check shared on it without credentials.
+            // cite(Fetch § 2.2.2): "Return the values of all headers in list whose name is a byte-case-insensitive match for name, separated from each other by 0x2C 0x20"
+            // cite(Fetch § 4.10): "If request’s credentials mode is not "include" and origin is `*`, then return success."
+            let acao_lines = crate::helpers::headers::field_lines_as_written(
                 headers,
                 "access-control-allow-origin",
-            )
-            .iter()
-            .any(|line| {
-                crate::helpers::list::list_members(crate::helpers::headers::trim_ows(line))
-                    .any(|member| member == "*")
-            });
+            );
+            let acao_has_star = acao_lines
+                .iter()
+                .map(|line| crate::helpers::headers::trim_ows(line))
+                .collect::<Vec<_>>()
+                .join(", ")
+                == "*";
 
             let acc_count = headers
                 .get_all("access-control-allow-credentials")
@@ -321,12 +332,22 @@ mod tests {
         false
     )]
     #[case(Some("https://b.example"), Some("https://a.example"), None, false)]
+    // A list holding `*` is not the wildcard: the CORS check compares the
+    // whole value, which is neither `*` nor the requester's origin, so it
+    // shares with nobody and there is no wildcard sharing for `true` to miss.
     #[case(
         Some("https://b.example"),
         Some("https://a.example, *"),
         Some("true"),
-        true
+        false
     )]
+    #[case(
+        Some("https://b.example"),
+        Some("*, https://a.example"),
+        Some("true"),
+        false
+    )]
+    #[case(Some("https://b.example"), Some(" * "), Some("true"), true)]
     fn check_acl_credentials_cases(
         #[case] origin: Option<&str>,
         #[case] acao: Option<&str>,
@@ -620,15 +641,21 @@ mod tests {
         assert!(v.is_some());
     }
 
-    #[test]
-    fn acao_with_trailing_commas_and_star_is_violation() {
+    /// Two lines are one value to the CORS check, which gets the field with its
+    /// lines joined by ", ": `https://a, *` is not `*`, and the pairing's
+    /// sentence, a wildcard that shares without credentials, is untrue of it.
+    /// `*` on both lines is `*, *`, no wildcard either.
+    #[rstest]
+    #[case::an_origin_then_a_star("https://a")]
+    #[case::a_star_then_a_star("*")]
+    fn a_star_on_a_second_line_is_not_the_wildcard(#[case] first: &str) {
         use crate::test_helpers::make_headers_from_pairs;
         use hyper::header::HeaderValue;
 
         let rule = AccessControlAllowCredentialsWhenOrigin;
         let mut tx = make_test_transaction();
         tx.request.headers = make_headers_from_pairs(&[("origin", "https://b.example")]);
-        let mut hdrs = make_headers_from_pairs(&[("access-control-allow-origin", "https://a")]);
+        let mut hdrs = make_headers_from_pairs(&[("access-control-allow-origin", first)]);
         // append separate header value containing '*'
         hdrs.append("access-control-allow-origin", HeaderValue::from_static("*"));
         hdrs.insert(
@@ -651,7 +678,7 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
-        assert!(v.is_some());
+        assert!(v.is_none(), "{first}, *: {v:?}");
     }
 
     #[test]
