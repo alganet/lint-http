@@ -222,6 +222,7 @@ mod tests {
     #[case::beside_a_userinfo(&[r#"default="https://u@/r""#], 1, 1)]
     #[case::other_scheme(&[r#"default="file:///r""#], 0, 0)]
     #[case::relative(&[r#"default="/r""#], 0, 0)]
+    #[case::network_path(&[r#"default="///r""#], 1, 0)]
     fn an_empty_host_in_an_endpoint_is_reported(
         #[case] lines: &[&str],
         #[case] empty: usize,

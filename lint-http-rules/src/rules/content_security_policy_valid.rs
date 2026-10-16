@@ -1872,6 +1872,7 @@ mod tests {
     #[case::https("default-src 'self'; report-uri https:///csp", 1)]
     #[case::second_value("report-uri /csp http:///csp", 1)]
     #[case::network_path("report-uri //r.example/csp", 0)]
+    #[case::network_path_no_host("report-uri ///csp", 1)]
     #[case::other_scheme("report-uri ftp:///csp", 0)]
     #[case::other_directive("img-src https:///x", 0)]
     fn an_empty_host_in_a_report_uri_is_reported(#[case] policy: &str, #[case] expected: usize) {

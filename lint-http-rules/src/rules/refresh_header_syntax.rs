@@ -753,6 +753,7 @@ mod tests {
     #[case::https(b"0; url=https:///next", 1)]
     #[case::http_upper(b"0; url=HTTP:///next", 1)]
     #[case::beside_a_userinfo(b"0; url=https://u@/next", 1)]
+    #[case::network_path(b"0; url=///next", 1)]
     #[case::a_host(b"0; url=https://example.test/", 0)]
     #[case::other_scheme(b"0; url=ftp:///f", 0)]
     #[case::path(b"0; url=/next", 0)]

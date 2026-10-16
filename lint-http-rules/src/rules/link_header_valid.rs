@@ -994,23 +994,8 @@ fn link_uri_reference_defect(what: &str, target: &str) -> Option<Defect> {
     // not, and a target IRI naming no origin server is a link to nowhere. The
     // same entry `Location`, `Content-Location` and `Referer` report, from the
     // same two sentences.
-    if let Some(scheme) = crate::helpers::authority::empty_host_scheme(target) {
-        return Some(Defect::named(
-            &URI_HOST_EMPTY,
-            format!(
-                "{what} '{}' names the scheme '{}' and then an empty host identifier, so it \
-                 identifies no origin server: a sender MUST NOT generate an \"{}\" URI with one \
-                 (RFC 9110 §4.2.{})",
-                shown_in_finding(target),
-                shown_in_finding(scheme),
-                scheme.to_ascii_lowercase(),
-                if scheme.eq_ignore_ascii_case("http") {
-                    "1"
-                } else {
-                    "2"
-                }
-            ),
-        ));
+    if let Some(empty) = crate::helpers::authority::http_reference_empty_host(target) {
+        return Some(Defect::named(&URI_HOST_EMPTY, empty.message(what)));
     }
 
     // `uri-host [ ":" port ]` is one question with one answer, and the shared
@@ -2285,6 +2270,7 @@ mod tests {
         "uri_port_character_forbidden"
     )]
     #[case(b"<http:///p>; rel=next", "uri_host_empty")]
+    #[case(b"<///p>; rel=next", "uri_host_empty")]
     // The target's other two borrowed productions. The scheme's three ids are
     // the ones this rule already reports of a relation type, reached from the
     // other side of the same member.
@@ -2319,6 +2305,7 @@ mod tests {
         "uri_scheme_character_forbidden"
     )]
     #[case(b"</p>; rel=next; anchor=\"http:///p\"", "uri_host_empty")]
+    #[case(b"</p>; rel=next; anchor=\"///p\"", "uri_host_empty")]
     fn a_link_value_borrows_every_production_it_is_made_of(#[case] value: &[u8], #[case] id: &str) {
         let headers = crate::test_helpers::make_headers_from_octet_pairs(&[("Link", value)]);
         let mut found = judge(&headers, "Response", true);

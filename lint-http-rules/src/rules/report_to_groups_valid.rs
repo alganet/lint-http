@@ -514,6 +514,7 @@ mod tests {
     )]
     #[case::a_host(r#"{"max_age":1,"endpoints":[{"url":"https://r.example/r"}]}"#, 0)]
     #[case::other_scheme(r#"{"max_age":1,"endpoints":[{"url":"file:///r"}]}"#, 0)]
+    #[case::network_path(r#"{"max_age":1,"endpoints":[{"url":"///r"}]}"#, 1)]
     fn an_empty_host_in_an_endpoint_url_is_reported(#[case] value: &str, #[case] expected: usize) {
         let found = ids_for(&[value]);
         assert_eq!(

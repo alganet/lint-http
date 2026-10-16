@@ -248,40 +248,79 @@ pub fn empty_host_scheme(value: &str) -> Option<&str> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReferenceEmptyHost<'a> {
     reference: &'a str,
-    scheme: &'a str,
+    /// The scheme as written, or `None` for a network-path reference.
+    scheme: Option<&'a str>,
 }
 
 impl ReferenceEmptyHost<'_> {
     /// The sentence a finding states, with `subject` naming where the
     /// reference was written ("Refresh URL", "Request target"), and the
-    /// section that governs the scheme read.
+    /// section that governs the scheme read: both, for a network-path
+    /// reference, whose scheme is the target URI's.
+    ///
+    /// The reference is shown with its password withheld, as
+    /// [`ReferenceUserinfo::message`] shows it: `https://u:pw@/p` names no host
+    /// and carries a userinfo, and the finding about its host is one more
+    /// place the credential would be written down.
     pub fn message(&self, subject: &str) -> String {
-        let section = if self.scheme.eq_ignore_ascii_case("http") {
-            "4.2.1"
-        } else {
-            "4.2.2"
-        };
-        format!(
-            "{subject} '{}' names the scheme '{}' and then an empty host identifier, so it \
-             identifies no origin server: a sender MUST NOT generate an \"{}\" URI with one \
-             (RFC 9110 §{section})",
-            crate::helpers::shown::shown_in_finding(self.reference),
-            crate::helpers::shown::shown_in_finding(self.scheme),
-            self.scheme.to_ascii_lowercase(),
-        )
+        let withheld = reference_password_withheld(self.reference);
+        let shown =
+            crate::helpers::shown::shown_in_finding(withheld.as_deref().unwrap_or(self.reference));
+        match self.scheme {
+            Some(scheme) => format!(
+                "{subject} '{shown}' names the scheme '{}' and then an empty host identifier, so \
+                 it identifies no origin server: a sender MUST NOT generate an \"{}\" URI with \
+                 one (RFC 9110 §{})",
+                crate::helpers::shown::shown_in_finding(scheme),
+                scheme.to_ascii_lowercase(),
+                if scheme.eq_ignore_ascii_case("http") {
+                    "4.2.1"
+                } else {
+                    "4.2.2"
+                },
+            ),
+            None => format!(
+                "{subject} '{shown}' is a network-path reference naming an empty host \
+                 identifier, and it takes the target URI's \"http\" or \"https\" scheme, so it \
+                 identifies no origin server: a sender MUST NOT generate either URI with one \
+                 (RFC 9110 §4.2.1, §4.2.2)"
+            ),
+        }
     }
 }
 
 /// The empty host an `http` or `https` URI reference names, or `None`.
 ///
-/// [`empty_host_scheme`]'s reading, carried with the reference so the
-/// readers that report it beside [`http_reference_userinfo`] write one
-/// sentence. **The two are one class of value**: § 4.2.4's sentence names a
-/// reference generated "as a target URI or field value", and § 4.2.1's and
-/// § 4.2.2's are about every `http` and `https` URI a sender generates, so a
-/// reader asking one of a URL owes the other.
+/// [`empty_host_scheme`]'s reading, carried with the reference so every
+/// reader writes one sentence. **The two are one class of value with
+/// [`http_reference_userinfo`]'s**: § 4.2.4's sentence names a reference
+/// generated "as a target URI or field value", and § 4.2.1's and § 4.2.2's are
+/// about every `http` and `https` URI a sender generates, so a reader asking
+/// one of a URL owes the other.
+///
+/// **And the same network-path reading.** `///p` has an authority and it is
+/// empty; it resolves against a target URI whose scheme is one of the two,
+/// and RFC 3986 § 5.2.2's algorithm keeps a reference's authority when it has
+/// one, so the URI it names is `https:///p`. A request-target is never a network-path reference — `///p`
+/// there is an `absolute-path` — so the target's reader asks for a scheme
+/// before it asks this.
+// cite(RFC 3986 § 4.2): "A relative reference that begins with two slash characters is termed a network-path reference"
 pub fn http_reference_empty_host(reference: &str) -> Option<ReferenceEmptyHost<'_>> {
-    empty_host_scheme(reference).map(|scheme| ReferenceEmptyHost { reference, scheme })
+    if let Some(scheme) = empty_host_scheme(reference) {
+        return Some(ReferenceEmptyHost {
+            reference,
+            scheme: Some(scheme),
+        });
+    }
+    if scheme_prefix(reference).is_some() {
+        return None;
+    }
+    let (_, host_and_port) = split_userinfo(authority_component(reference)?);
+    let (host, _) = split_host_and_port(host_and_port);
+    host.is_empty().then_some(ReferenceEmptyHost {
+        reference,
+        scheme: None,
+    })
 }
 
 /// Validate a `uri-host`: an IP literal in brackets, or a registered name.

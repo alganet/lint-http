@@ -429,22 +429,11 @@ fn syntax_finding(
         // representation on. The reader carries the condition and the case
         // fold; the entry names both sentences, so the message names the
         // one that governs the value read.
-        if let Some(scheme) = crate::helpers::authority::empty_host_scheme(s) {
-            let section = if scheme.eq_ignore_ascii_case("http") {
-                "4.2.1"
-            } else {
-                "4.2.2"
-            };
-            return Some(ctx.by(party).report_with(
-                &URI_HOST_EMPTY,
-                format!(
-                    "Content-Location value '{}' names the scheme '{scheme}' and then an \
-                             empty host identifier, so it names no origin server: a sender MUST \
-                             NOT generate an \"{}\" URI with one (RFC 9110 §{section})",
-                    crate::helpers::shown::shown_in_finding(s),
-                    scheme.to_ascii_lowercase(),
-                ),
-            ));
+        if let Some(empty) = crate::helpers::authority::http_reference_empty_host(s) {
+            return Some(
+                ctx.by(party)
+                    .report_with(&URI_HOST_EMPTY, empty.message("Content-Location value")),
+            );
         }
 
         // `uri-host [ ":" port ]` is one question with one answer, and
@@ -782,8 +771,10 @@ mod tests {
     #[case("https:///page", true, "4.2.2")]
     #[case("http:///page", true, "4.2.1")]
     #[case("HTTP://?q=1", true, "4.2.1")]
+    #[case("///page", true, "network-path reference")]
     #[case("file:///etc/hosts", false, "")]
     #[case("/page", false, "")]
+    #[case("//example.com/page", false, "")]
     fn a_value_naming_no_host_is_reported_for_the_two_schemes_that_forbid_it(
         #[case] value: &str,
         #[case] reported: bool,
