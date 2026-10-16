@@ -14,7 +14,7 @@ Where the verdicts come from, since § 7.8 states no requirement of its own: the
 
 Only the URL's alphabet is checked. Whether its components are in a legal order, and whether its host parses, are the URL parser's questions and are not asked.
 
-**An `http` or `https` URL may not carry a userinfo.** RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in such a reference sent as a field value, and tells a recipient to treat one as an error, since it is likely there to obscure where the refresh navigates. The URL is the one HTML's processing model navigates to, so a value the authoring requirement refuses — `0;url=…`, a quoted URL — is still read, and a network-path URL takes the document's scheme. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1).
+**An `http` or `https` URL may not carry a userinfo.** RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in such a reference sent as a field value, and tells a recipient to treat one as an error, since it is likely there to obscure where the refresh navigates. The URL is the one HTML's processing model navigates to, so a value the authoring requirement refuses — `0;url=…`, a quoted URL — is still read, and a network-path URL takes the document's scheme. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). An `http` or `https` URL naming no host — `0; url=https:///next` — is reported too, under RFC 9110 §4.2.1 and §4.2.2, which forbid a sender to generate one with an empty host identifier.
 
 More than one `Refresh` field line is reported on its own terms: HTML records that it has no specification for that case, so the finding is an interoperability report rather than a violation of a stated requirement, and nothing further is measured — the string a recipient parses is the combination of the lines, not any one of them. The userinfo is the exception, read on each line: §4.2.4 is about the reference the sender generated, and each line holds one.
 
@@ -24,6 +24,7 @@ More than one `Refresh` field line is reported on its own terms: HTML records th
 - [refresh_url_empty](../violations/refresh_url_empty.md) — A Refresh value writes URL= with no URL
 - [refresh_url_malformed](../violations/refresh_url_malformed.md) — A Refresh URL is not a valid URL string
 - [refresh_value_malformed](../violations/refresh_value_malformed.md) — A Refresh value is neither of the two forms
+- [uri_host_empty](../violations/uri_host_empty.md) — An http or https reference names no host
 - [uri_userinfo_forbidden](../violations/uri_userinfo_forbidden.md) — An http or https reference carries a userinfo
 
 ## Specifications
@@ -34,6 +35,8 @@ More than one `Refresh` field line is reported on its own terms: HTML records th
 - [URL §4.3](https://url.spec.whatwg.org/#url-writing): URL writing: valid URL string, URL code points and URL units — the alphabet the `URL=` value is judged against, which is not RFC 3986's
 - [MDN Refresh](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Refresh): `Refresh` header, with browser support notes
 - [RFC 9110 §5.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.3): Field Order — a sender MUST NOT write multiple field lines of one name, in the headers or the trailers, unless at least one alternative of the field's definition allows the lines to be recombined as a comma-separated list
+- [RFC 9110 §4.2.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.1): http URI Scheme — a TCP connection and no more, `http-URI = "http" "://" authority path-abempty [ "?" query ]`, the default port, and the MUST NOT against an empty host identifier with the recipient's MUST to reject one
+- [RFC 9110 §4.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.2): https URI Scheme — what "secured" means for a resource named by one and the client's MUST to secure its requests for it, the same shape as the http scheme with TLS and port 443, and the MUST NOT against an empty host identifier
 - [RFC 9110 §4.2.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.4): Deprecation of userinfo in http(s) URIs — a sender MUST NOT generate the subcomponent and its "@" in an http or https reference sent as a target URI or a field value, and a recipient SHOULD treat its presence as an error, since it is likely there to obscure the authority
 
 ## Configuration

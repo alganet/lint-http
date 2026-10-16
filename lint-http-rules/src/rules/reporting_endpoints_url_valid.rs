@@ -4,14 +4,16 @@
 
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
-use crate::violations::uri::{RFC_9110_4_2_4, URI_USERINFO_FORBIDDEN};
+use crate::violations::uri::{
+    RFC_9110_4_2_1, RFC_9110_4_2_2, RFC_9110_4_2_4, URI_HOST_EMPTY, URI_USERINFO_FORBIDDEN,
+};
 use crate::violations::ViolationDef;
 
 /// One entry, and it is not this field's: § 4.2.4's userinfo is the same
 /// defect on every reference a field value carries, so the id is the one
 /// `Location`, `Content-Location`, `Link`, `Refresh`, a CSP `report-uri` and a
 /// `Report-To` endpoint already answer with.
-static DECLARED: &[&ViolationDef] = &[&URI_USERINFO_FORBIDDEN];
+static DECLARED: &[&ViolationDef] = &[&URI_HOST_EMPTY, &URI_USERINFO_FORBIDDEN];
 
 /// The URLs `Reporting-Endpoints` declares, read for what § 4.2.4 forbids in
 /// them. Whether the field parses as a Dictionary is `structured_headers_valid`'s
@@ -40,11 +42,16 @@ impl RuleMeta for ReportingEndpointsUrlValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads the URL each `Reporting-Endpoints` member declares, which is where a user agent sends the origin's reports.\n\n**An `http` or `https` endpoint may not carry a userinfo.** The Reporting API defines each endpoint as \"a String Item, which is interpreted as a URI-reference\", so the member's string is a reference generated in a field value, and RFC 9110 §4.2.4 forbids a sender to generate the userinfo subcomponent and its `@` in one. A network-path reference (`//user@host/r`) takes the response's scheme and is read the same way; a reference under another scheme is outside the sentence. The finding names the member's key and withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1).\n\n**What this rule does not decide.** Whether the field parses as a Dictionary is `structured_headers_valid`'s finding, and a field that does not parse declares no endpoint here either. A member whose value is not a String carries no URL to read, and the Reporting API's requirements that it be one and that the URL be potentially trustworthy are not read yet."
+        "Reads the URL each `Reporting-Endpoints` member declares, which is where a user agent sends the origin's reports.\n\n**An `http` or `https` endpoint may not carry a userinfo.** The Reporting API defines each endpoint as \"a String Item, which is interpreted as a URI-reference\", so the member's string is a reference generated in a field value, and RFC 9110 §4.2.4 forbids a sender to generate the userinfo subcomponent and its `@` in one. A network-path reference (`//user@host/r`) takes the response's scheme and is read the same way; a reference under another scheme is outside the sentence. The finding names the member's key and withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). A member naming no host — `https:///r` — is reported too, under RFC 9110 §4.2.1 and §4.2.2, which forbid a sender to generate an `http` or `https` URI with an empty host identifier; one URL may draw both findings.\n\n**What this rule does not decide.** Whether the field parses as a Dictionary is `structured_headers_valid`'s finding, and a field that does not parse declares no endpoint here either. A member whose value is not a String carries no URL to read, and the Reporting API's requirements that it be one and that the URL be potentially trustworthy are not read yet."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[REPORTING_3_2, RFC_9110_4_2_4]
+        &[
+            REPORTING_3_2,
+            RFC_9110_4_2_1,
+            RFC_9110_4_2_2,
+            RFC_9110_4_2_4,
+        ]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -118,22 +125,29 @@ impl Rule for ReportingEndpointsUrlValid {
             return Vec::new();
         };
 
+        // Two questions of each URL, and a URL may answer both: `https://u@/r`
+        // carries a userinfo and names no host.
         // cite(Reporting API § 3.2): "Each endpoint is defined by a String Item, which is interpreted as a URI-reference."
         // cite(RFC 9110 § 4.2.4): "A sender MUST NOT generate the userinfo subcomponent (and its "@" delimiter) when an "http" or "https" URI reference is generated within a message as a target URI or field value."
-        members
-            .iter()
-            .filter_map(|member| {
-                let url = member_string(member.value?)?;
-                let userinfo = crate::helpers::authority::http_reference_userinfo(&url)?;
-                Some(ctx.report_with(
-                    &URI_USERINFO_FORBIDDEN,
-                    userinfo.message(&format!(
-                        "Reporting-Endpoints endpoint '{}' URL",
-                        crate::helpers::shown::shown_in_finding(member.key)
-                    )),
-                ))
-            })
-            .collect()
+        // cite(RFC 9110 § 4.2.1): "A sender MUST NOT generate an "http" URI with an empty host identifier."
+        // cite(RFC 9110 § 4.2.2): "A sender MUST NOT generate an "https" URI with an empty host identifier."
+        let mut out = Vec::new();
+        for member in &members {
+            let Some(url) = member.value.and_then(member_string) else {
+                continue;
+            };
+            let subject = format!(
+                "Reporting-Endpoints endpoint '{}' URL",
+                crate::helpers::shown::shown_in_finding(member.key)
+            );
+            if let Some(userinfo) = crate::helpers::authority::http_reference_userinfo(&url) {
+                out.push(ctx.report_with(&URI_USERINFO_FORBIDDEN, userinfo.message(&subject)));
+            }
+            if let Some(empty) = crate::helpers::authority::http_reference_empty_host(&url) {
+                out.push(ctx.report_with(&URI_HOST_EMPTY, empty.message(&subject)));
+            }
+        }
+        out
     }
 }
 
@@ -198,5 +212,28 @@ mod tests {
     #[test]
     fn needs_a_response() {
         assert!(ReportingEndpointsUrlValid.needs_response());
+    }
+
+    /// § 4.2.1 and § 4.2.2 on each endpoint, beside § 4.2.4, and one URL may
+    /// answer both: `https://u@/r` carries a userinfo and names no host.
+    #[rstest]
+    #[case::https(&[r#"default="https:///r""#], 1, 0)]
+    #[case::two_members(&[r#"a="https:///a", b="http:///b""#], 2, 0)]
+    #[case::beside_a_userinfo(&[r#"default="https://u@/r""#], 1, 1)]
+    #[case::other_scheme(&[r#"default="file:///r""#], 0, 0)]
+    #[case::relative(&[r#"default="/r""#], 0, 0)]
+    fn an_empty_host_in_an_endpoint_is_reported(
+        #[case] lines: &[&str],
+        #[case] empty: usize,
+        #[case] userinfo: usize,
+    ) {
+        let v = run(lines);
+        let count = |id: &str| v.iter().filter(|f| f.violation == id).count();
+        assert_eq!(count("uri_host_empty"), empty, "{lines:?}: {v:?}");
+        assert_eq!(
+            count("uri_userinfo_forbidden"),
+            userinfo,
+            "{lines:?}: {v:?}"
+        );
     }
 }
