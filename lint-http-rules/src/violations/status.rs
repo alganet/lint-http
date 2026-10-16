@@ -87,6 +87,7 @@ use crate::rules::SpecRef;
 use crate::violations::content_range::RFC_9110_15_3_7_2;
 use crate::violations::defects;
 use crate::violations::expect::RFC_9110_10_1_1;
+use crate::violations::method::RFC_9110_9_3_4;
 use crate::violations::upgrade::RFC_9110_15_2_2;
 
 /// What a 206 says it is doing, and the field a single-part one has to carry
@@ -875,6 +876,45 @@ defects! {
         message: "",
         default_severity: Severity::Error,
         spec: &[RFC_9110_13_1_1, RFC_9110_13_1_2, crate::violations::conditional::RFC_9110_13_1_4],
+        strength: Strength::Must,
+    }
+
+    /// A `PUT` that created its target's representation, answered `200` or
+    /// `204`, the two statuses § 9.3.4 gives a representation that was
+    /// modified.
+    ///
+    /// **What says it was a creation is the client's own precondition.**
+    /// `If-None-Match: *` is false wherever the origin has a current
+    /// representation (§ 13.1.2), § 13.2.1 has the origin evaluate it before
+    /// it performs the method, and a `2xx` says it performed it. So the
+    /// condition held, the target had no representation, and the `PUT` made
+    /// one, which § 9.3.4 answers with `201`. Had a representation been
+    /// current, the condition was false and the `2xx` is
+    /// [`STATUS_412_MISSING`]'s, which answers first wherever the history
+    /// shows one. Either way a `200` or `204` is wrong, and this entry is the
+    /// half no history is needed for.
+    ///
+    /// **Only `*` alone, and only beside no `If-Match`.** A list holding a `*`
+    /// member is not the wildcard. An `If-Match` that held says a
+    /// representation existed, which makes the wildcard false and the answer
+    /// `412`, not `201`. A history showing the resource absent is one client's
+    /// view of a resource another client may have created, and is not read.
+    /// A `202` has created nothing yet.
+    ///
+    /// **`error`, and the strength is the sentence's.** The MUST binds the
+    /// origin server, and a client told `200` or `204` believes it replaced a
+    /// representation that was there, with no `201` to say one now exists
+    /// where none was.
+    ///
+    // cite(RFC 9110 § 9.3.4): "If the target resource does not have a current representation and the PUT successfully creates one, then the origin server MUST inform the user agent by sending a 201 (Created) response."
+    // cite(RFC 9110 § 13.1.2): "If the field value is "*", the condition is false if the origin server has a current representation for the target resource."
+    // cite(RFC 9110 § 13.2.1): "a recipient cache or origin server MUST evaluate received request preconditions after it has successfully performed its normal request checks and just before it would process the request content (if any) or perform the action associated with the request method."
+    STATUS_201_MISSING = {
+        id: "status_201_missing",
+        title: "A PUT whose If-None-Match: * held created its target, and is answered without 201",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9110_9_3_4],
         strength: Strength::Must,
     }
 

@@ -16,9 +16,12 @@ Warn when a conditional request names a validator (ETag / Last-Modified) that no
 
 **And flag a `304` that answers anything but a conditional `GET` or `HEAD`.** RFC 9110 §15.4.5 defines the status as a conditional `GET` or `HEAD` whose condition evaluated false, so a `304` to a `POST`, `PUT`, `DELETE`, `PATCH`, `OPTIONS`, `TRACE` or `CONNECT` is an answer no precondition can produce there — §13.1.2 answers a false `If-None-Match` with `412` on every other method, and §13.1.3 has `If-Modified-Since` ignored on them — and a `304` to a `GET` or `HEAD` that carried neither `If-None-Match` nor `If-Modified-Since` tells the client to reuse a stored response its request never said it holds. A method no cited document defines is declined, since it may define conditional semantics of its own.
 
+**And flag a `PUT` carrying `If-None-Match: *` answered `200` or `204`.** The wildcard is false wherever the origin has a current representation (RFC 9110 §13.1.2), and the origin evaluates it before performing the method (§13.2.1), so a performed `PUT` found none and created one, which §9.3.4 says MUST be answered `201 (Created)`; `200` and `204` are the answers it gives a representation that was modified. Where the history shows a representation was current, the condition was false and the `412` is what is reported instead. A request also carrying `If-Match` is not read, and neither is a `202`, which has created nothing yet.
+
 ## Violations
 
 - [conditional_validator_missing](../violations/conditional_validator_missing.md) — A precondition names a validator this exchange never provided
+- [status_201_missing](../violations/status_201_missing.md) — A PUT whose If-None-Match: * held created its target, and is answered without 201
 - [status_304_missing](../violations/status_304_missing.md) — A false precondition is answered with a 2xx rather than 304
 - [status_304_unsolicited](../violations/status_304_unsolicited.md) — 304 Not Modified answers a request that was not a conditional GET or HEAD whose condition was false
 - [status_412_ambiguous](../violations/status_412_ambiguous.md) — A false precondition is answered with success, and nothing shows whether the change was already in place
@@ -37,6 +40,7 @@ Warn when a conditional request names a validator (ETag / Last-Modified) that no
 - [RFC 9110 §8.8.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.8.2): Last-Modified header field
 - [RFC 9110 §15.4.5](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.4.5): 304 Not Modified — the fields a 304 MUST send, the SHOULD NOT against any other representation metadata unless it guides cache updates, and the response being terminated by the end of the header section
 - [RFC 9110 §15.5.13](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.13): 412 Precondition Failed — a condition in the request's header fields evaluated false, which is how a 412 names the condition it answers
+- [RFC 9110 §9.3.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.3.4): PUT — the MUST asking an origin server whose PUT created the target's representation to answer 201, and the 200 or 204 it reserves for one that was modified
 
 ## Configuration
 
@@ -274,6 +278,24 @@ enabled = true
 
 > PUT /doc HTTP/1.1
 > If-Match: "v1"
+
+< 204 No Content  HTTP/1.1
+```
+
+### ✅ Good — a create-only PUT, answered as the creation its condition says it was
+
+```http
+> PUT /new HTTP/1.1
+> If-None-Match: *
+
+< 201 Created  HTTP/1.1
+```
+
+### ❌ Bad — the same PUT answered 204, which says a representation that was there was replaced
+
+```http
+> PUT /new HTTP/1.1
+> If-None-Match: *
 
 < 204 No Content  HTTP/1.1
 ```
