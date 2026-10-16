@@ -612,7 +612,9 @@ fn target_empty_host(
     if !crate::http_version::is_major(&tx.request.version, 1) {
         return None;
     }
-    let empty = crate::helpers::authority::http_reference_empty_host(tx.request.uri.as_str())?;
+    let target = tx.request.uri.as_str();
+    crate::helpers::scheme::scheme_prefix(target)?;
+    let empty = crate::helpers::authority::http_reference_empty_host(target)?;
     let lines = crate::helpers::headers::field_lines_as_written(&tx.request.headers, "host");
     let [line] = lines.as_slice() else {
         return None;
@@ -1072,6 +1074,8 @@ mod tests {
     #[case::second_version("http:///p", "HTTP/2.0", &["example.com"], false)]
     #[case::other_scheme("ftp:///p", "HTTP/1.1", &["example.com"], false)]
     #[case::a_host("http://example.com/p", "HTTP/1.1", &["example.com"], false)]
+    // A request-target has no network-path form: `///p` is an absolute-path.
+    #[case::absolute_path("///p", "HTTP/1.1", &["example.com"], false)]
     fn an_empty_host_in_an_absolute_form_target_is_reported(
         #[case] uri: &str,
         #[case] version: &str,

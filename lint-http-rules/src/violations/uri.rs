@@ -384,7 +384,10 @@ defects! {
     /// least as wide as § 4.2.4's target URI or field value, so a reader asking
     /// the userinfo of a URL asks this too. Five of them once asked only the
     /// userinfo, and `GET http:///p` and `Refresh: 0; url=https:///next` drew
-    /// nothing.
+    /// nothing. **And with the userinfo reader's network-path reading**: `///p`
+    /// resolves against a target URI whose scheme is one of the two and keeps
+    /// its empty authority, so `Location: ///p` names the URI the sentences
+    /// forbid, where `Location: //u@/p` was already § 4.2.4's.
     ///
     /// `error`, and the only one in this subject: the sentence beside the MUST
     /// NOT tells a recipient to reject such a reference as invalid, so nothing

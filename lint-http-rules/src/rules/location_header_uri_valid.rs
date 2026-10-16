@@ -376,22 +376,8 @@ impl Rule for LocationHeaderUriValid {
             // origin server a redirect would be followed to. The reader carries the
             // condition and the case fold; the entry names both sentences, so the
             // message names the one that governs the value read.
-            if let Some(scheme) = crate::helpers::authority::empty_host_scheme(value) {
-                let section = if scheme.eq_ignore_ascii_case("http") {
-                    "4.2.1"
-                } else {
-                    "4.2.2"
-                };
-                return Some(ctx.report_with(
-                    &URI_HOST_EMPTY,
-                    format!(
-                        "Location value '{}' names the scheme '{scheme}' and then an empty host \
-                         identifier, so it redirects to no origin server: a sender MUST NOT \
-                         generate an \"{}\" URI with one (RFC 9110 §{section})",
-                        crate::helpers::shown::shown_in_finding(value),
-                        scheme.to_ascii_lowercase(),
-                    ),
-                ));
+            if let Some(empty) = crate::helpers::authority::http_reference_empty_host(value) {
+                return Some(ctx.report_with(&URI_HOST_EMPTY, empty.message("Location value")));
             }
 
             // `uri-host [ ":" port ]` is one question with one answer, and the
@@ -488,6 +474,10 @@ mod tests {
     #[case(b"http:///page", "4.2.1")]
     #[case(b"HTTPS://?q=1", "4.2.2")]
     #[case(b"https://user@/page", "4.2.2")]
+    // A network-path reference takes the target's scheme, which is one of
+    // the two, and keeps its empty authority when it resolves.
+    #[case(b"///page", "network-path reference")]
+    #[case(b"//user@/page", "network-path reference")]
     fn an_http_redirect_to_no_host_is_reported(#[case] value: &[u8], #[case] section: &str) {
         let v = judge(&make_tx_with_locs(&[value])).expect("a finding");
         assert_eq!(v.violation, "uri_host_empty");
@@ -506,6 +496,15 @@ mod tests {
             "{}",
             String::from_utf8_lossy(value)
         );
+    }
+
+    /// The empty-host finding shows the reference with its password withheld,
+    /// as the userinfo finding beside it does.
+    #[test]
+    fn a_redirect_to_no_host_withholds_the_password() {
+        let v = judge(&make_tx_with_locs(&[b"https://u:s3cret@/page"])).expect("a finding");
+        assert_eq!(v.violation, "uri_host_empty");
+        assert!(!v.message.contains("s3cret"), "{}", v.message);
     }
 
     fn judge(tx: &crate::http_transaction::HttpTransaction) -> Option<Violation> {
