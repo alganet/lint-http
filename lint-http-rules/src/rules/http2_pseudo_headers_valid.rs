@@ -226,7 +226,7 @@ impl RuleMeta for Http2PseudoHeadersValid {
     }
 
     fn description(&self) -> &'static str {
-        "HTTP/2 carries a request's control data as pseudo-header fields — `:method`, `:scheme`, `:authority` and `:path` — and this rule reads what each of them conveyed. **It runs on HTTP/2 requests only.** It had no version gate at all until this audit, so every finding below was also made of HTTP/1.1 and HTTP/3 messages, described as HTTP/2, alongside the report from whichever rule owns the question on those versions.\n\n**The fields are not in the captured field section.** A transport that carries control data as pseudo-headers hands its library a method and a target URI reassembled from `:scheme`, `:authority` and `:path`, and that is what a capture records. So each check reads the component the pseudo-header conveyed, and the checks are shaped by which of the request-target forms the reassembly produced.\n\n- **A non-CONNECT request sends exactly one `:path`.** `*` is that value for a server-wide OPTIONS request and for no other method (RFC 9110 §7.1: \"These forms MUST NOT be used with other methods\"). Otherwise a target with no path at all is reported: an `http` or `https` URI without a path component sends `/`.\n- **A basic CONNECT's `:authority` is a host and a port.** `authority-form = uri-host \":\" port` requires neither — both halves are `*`-quantified — so the prose is what asks for them: RFC 9110 §9.3.6 has no default port, requires the client to send one even when the URI reference elided it, and requires a server to reject an empty or invalid port number.\n- **A CONNECT names that destination somewhere or it names nothing.** RFC 9113 §8.5 puts the host and port in `:authority`, and a capture shows that field reassembled into the target — or, where a library moved it, as a `Host` field. A request carrying neither is asking for a tunnel to nothing, and is one finding whether its target was empty, a path or an asterisk; a `Host` field answers the question, because nothing in a capture separates one a sender wrote from one a library wrote for it.\n- **A port above 65535 is reported; `0` is not.** The bound is not the grammar's — `port = *DIGIT` has none, which is why `host_header` reports no port for being out of range. It is that RFC 9113 §8.5 has the proxy open a *TCP* connection to this host and port and TCP's port namespace is sixteen bits wide (RFC 6335 §6). `0` sits inside that namespace as a reserved edge value, and no sentence here makes a reserved port an invalid one.\n- **An `http` or `https` target names a host.** The generic syntax admits an empty one — `reg-name` is `*( … )`, which is why `file:///etc/hosts` is a URI in daily use — and the two scheme definitions do not: RFC 9110 §4.2.1 and §4.2.2 each forbid a sender from generating a reference with an empty host identifier and tell a recipient to reject one. The scheme is the condition, and `:scheme` is deliberately open, so a target under any other scheme with the same shape is outside the sentence and is not reported.\n- **The reassembled `:scheme` and `:authority` are read when the target is in absolute form**: the scheme against `scheme = ALPHA *( ALPHA / DIGIT / \"+\" / \"-\" / \".\" )`, the authority against `uri-host [ \":\" port ]`, and — for an `http` or `https` target only, because that is how §8.3.1 writes the MUST NOT — a userinfo subcomponent. `:scheme` is deliberately not restricted to `http` and `https`, so nothing here asks whether it is a scheme anybody serves.\n\n**What this rule declines, and why.**\n\n- **Which CONNECT this is, when the target is in absolute form.** RFC 8441's extended CONNECT is marked by a `:protocol` pseudo-header, and on such a request `:scheme` and `:path` MUST be included — exactly what a basic CONNECT MUST omit. A capture records no `:protocol`, so a `CONNECT https://example.com/ws` is a conforming extended CONNECT and a malformed basic one with nothing to choose between them. It is accepted. What *is* reported is a CONNECT naming no destination anywhere — no authority in the target, whatever shape it took, and no `Host` field beside it — which is one finding rather than one per shape.\n- **The method token itself.** `method = token` admits no whitespace and no empty string, and a value failing it names nothing for the branches above to turn on, so the rule stops. `request_method_token_valid` reports it, on every version. The method is compared as written throughout — `connect` is not CONNECT and `options` is not OPTIONS (RFC 9110 §9.1) — where the case-folding this replaced *suppressed* findings.\n- **The characters inside the target.** Whitespace and a malformed percent-encoding triplet were both reported here and by `request_uri_percent_encoding_valid`, which reads the whole target on every version. Both duplicates are gone.\n- **Where the pseudo-headers sat, and how many there were.** RFC 9113 §8.3 requires them to precede every regular field line and forbids a repeated name. The capture holds no pseudo-header fields and no field order, so neither has a representation to check.\n- **Whether a `Host` field agrees with `:authority`.** §8.3.1 forbids a client from generating a request where they differ. `host_and_authority_consistent` asks it, of this version and of HTTP/3, and keeps the two documents apart on what comparing the values means.\n\n**Nothing here reads the response.** RFC 9113 §8.3.2 requires a response to carry exactly one `:status` pseudo-header field, which the canonical transaction model always supplies as a `u16`, so its absence has no representation to check; and the range that value must fall in is RFC 9110 §15's, which is the same for every HTTP version and is reported by `status_code_valid_range`."
+        "HTTP/2 carries a request's control data as pseudo-header fields — `:method`, `:scheme`, `:authority` and `:path` — and this rule reads what each of them conveyed. **It runs on HTTP/2 requests only.** It had no version gate at all until this audit, so every finding below was also made of HTTP/1.1 and HTTP/3 messages, described as HTTP/2, alongside the report from whichever rule owns the question on those versions.\n\n**The fields are not in the captured field section.** A transport that carries control data as pseudo-headers hands its library a method and a target URI reassembled from `:scheme`, `:authority` and `:path`, and that is what a capture records. So each check reads the component the pseudo-header conveyed, and the checks are shaped by which of the request-target forms the reassembly produced.\n\n- **A non-CONNECT request sends exactly one `:path`.** `*` is that value for a server-wide OPTIONS request and for no other method (RFC 9110 §7.1: \"These forms MUST NOT be used with other methods\"). Otherwise a target with no path at all is reported: an `http` or `https` URI without a path component sends `/`.\n- **A basic CONNECT's `:authority` is a host and a port.** `authority-form = uri-host \":\" port` requires neither — both halves are `*`-quantified — so the prose is what asks for them: RFC 9110 §9.3.6 has no default port, requires the client to send one even when the URI reference elided it, and requires a server to reject an empty or invalid port number.\n- **A CONNECT names that destination somewhere or it names nothing.** RFC 9113 §8.5 puts the host and port in `:authority`, and a capture shows that field reassembled into the target — or, where a library moved it, as a `Host` field. A request carrying neither is asking for a tunnel to nothing, and is one finding whether its target was empty, a path or an asterisk; a `Host` field answers the question, because nothing in a capture separates one a sender wrote from one a library wrote for it.\n- **A port above 65535 is reported; `0` is not.** The bound is not the grammar's — `port = *DIGIT` has none, which is why `host_header` reports no port for being out of range. It is that RFC 9113 §8.5 has the proxy open a *TCP* connection to this host and port and TCP's port namespace is sixteen bits wide (RFC 6335 §6). `0` sits inside that namespace as a reserved edge value, and no sentence here makes a reserved port an invalid one.\n- **An `http` or `https` target names a host.** The generic syntax admits an empty one — `reg-name` is `*( … )`, which is why `file:///etc/hosts` is a URI in daily use — and the two scheme definitions do not: RFC 9110 §4.2.1 and §4.2.2 each forbid a sender from generating a reference with an empty host identifier and tell a recipient to reject one. The scheme is the condition, and `:scheme` is deliberately open, so a target under any other scheme with the same shape is outside the sentence and is not reported. Nor is a target the capture rebuilt: without `:authority` the transport drops `:scheme`, the target is rebuilt from `Host`, and an absent, empty, repeated or invalid `Host` leaves its authority empty (RFC 9112 §3.3), so the finding is made only beside one `Host` naming a host and port; the absence is the `Host` field's finding.\n- **The reassembled `:scheme` and `:authority` are read when the target is in absolute form**: the scheme against `scheme = ALPHA *( ALPHA / DIGIT / \"+\" / \"-\" / \".\" )`, the authority against `uri-host [ \":\" port ]`, and — for an `http` or `https` target only, because that is how §8.3.1 writes the MUST NOT — a userinfo subcomponent. `:scheme` is deliberately not restricted to `http` and `https`, so nothing here asks whether it is a scheme anybody serves.\n\n**What this rule declines, and why.**\n\n- **Which CONNECT this is, when the target is in absolute form.** RFC 8441's extended CONNECT is marked by a `:protocol` pseudo-header, and on such a request `:scheme` and `:path` MUST be included — exactly what a basic CONNECT MUST omit. A capture records no `:protocol`, so a `CONNECT https://example.com/ws` is a conforming extended CONNECT and a malformed basic one with nothing to choose between them. It is accepted. What *is* reported is a CONNECT naming no destination anywhere — no authority in the target, whatever shape it took, and no `Host` field beside it — which is one finding rather than one per shape.\n- **The method token itself.** `method = token` admits no whitespace and no empty string, and a value failing it names nothing for the branches above to turn on, so the rule stops. `request_method_token_valid` reports it, on every version. The method is compared as written throughout — `connect` is not CONNECT and `options` is not OPTIONS (RFC 9110 §9.1) — where the case-folding this replaced *suppressed* findings.\n- **The characters inside the target.** Whitespace and a malformed percent-encoding triplet were both reported here and by `request_uri_percent_encoding_valid`, which reads the whole target on every version. Both duplicates are gone.\n- **Where the pseudo-headers sat, and how many there were.** RFC 9113 §8.3 requires them to precede every regular field line and forbids a repeated name. The capture holds no pseudo-header fields and no field order, so neither has a representation to check.\n- **Whether a `Host` field agrees with `:authority`.** §8.3.1 forbids a client from generating a request where they differ. `host_and_authority_consistent` asks it, of this version and of HTTP/3, and keeps the two documents apart on what comparing the values means.\n\n**Nothing here reads the response.** RFC 9113 §8.3.2 requires a response to carry exactly one `:status` pseudo-header field, which the canonical transaction model always supplies as a `u16`, so its absence has no representation to check; and the range that value must fall in is RFC 9110 §15's, which is the same for every HTTP version and is reported by `status_code_valid_range`."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -545,7 +545,17 @@ impl Rule for Http2PseudoHeadersValid {
                 let Some(authority) =
                     crate::helpers::request_target::extract_authority_from_request_target(target)
                 else {
-                    if scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https") {
+                    // **And the target is the client's only beside a `Host` a
+                    // rebuild would have used.** Without `:authority` the
+                    // transport drops `:scheme`, having no URI to hold a scheme
+                    // and a path, and the capture rebuilds the target from
+                    // `Host`; an absent, empty or invalid one leaves the
+                    // authority empty. That `https:///p` is the capture's, and
+                    // the absence it stands for is `host_missing`'s or the
+                    // `Host` field's own finding.
+                    if (scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
+                        && crate::helpers::authority::host_names_an_authority(&tx.request.headers)
+                    {
                         // The entry names § 4.2.1 and § 4.2.2, one per scheme, so
                         // the message names the one that governs the value read.
                         let section = if scheme.eq_ignore_ascii_case("http") {
@@ -981,7 +991,9 @@ mod tests {
     }
 
     /// The two scheme definitions forbid an empty host identifier, and the
-    /// message names whichever of the two governs the value read.
+    /// message names whichever of the two governs the value read. Beside a
+    /// `Host` naming an authority, which a rebuilt target would have carried,
+    /// so the empty one was written.
     #[rstest]
     #[case("https:///p", "4.2.2")]
     #[case("https://", "4.2.2")]
@@ -995,6 +1007,8 @@ mod tests {
         let mut tx = h2();
         tx.request.method = "GET".into();
         tx.request.uri = target.into();
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("host", "example.com")]);
         let v = crate::test_helpers::run_rule(
             &Http2PseudoHeadersValid,
             &tx,
@@ -1007,6 +1021,41 @@ mod tests {
         assert_eq!(v.violation, "uri_host_empty", "{target}");
         assert!(v.message.contains("then no authority"), "{}", v.message);
         assert!(v.message.contains(section), "{target}: {}", v.message);
+    }
+
+    /// **A target rebuilt from an absent, empty, repeated or invalid `Host` is
+    /// the capture's, not the client's.** Without `:authority` the transport
+    /// drops `:scheme`, the capture rebuilds the target from `Host`, and RFC
+    /// 9112 § 3.3 leaves its authority empty: `https:///p` is written for the
+    /// client, and the absence is reported once, as itself, by the rule that
+    /// reads `Host`.
+    #[rstest]
+    #[case::no_host(&[])]
+    #[case::empty_host(&[""])]
+    #[case::invalid_host(&["exa mple.com"])]
+    #[case::two_hosts(&["a.example", "b.example"])]
+    fn a_target_rebuilt_from_no_usable_host_is_not_the_clients(#[case] hosts: &[&str]) {
+        let mut tx = h2();
+        tx.request.method = "GET".into();
+        tx.request.uri = "https:///p".into();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&Vec::from_iter(
+            hosts.iter().map(|h| ("host", *h)),
+        ));
+        let ids: Vec<_> = crate::test_helpers::run_rule_all(
+            &Http2PseudoHeadersValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "http2_pseudo_headers_valid",
+            ]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert!(
+            !ids.iter().any(|id| id == "uri_host_empty"),
+            "{hosts:?}: {ids:?}"
+        );
     }
 
     /// **The scheme is the condition.** RFC 3986 admits an empty host —
