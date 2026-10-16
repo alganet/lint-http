@@ -35,16 +35,6 @@ sources:
       line: 101
     - file: lint-http-rules/src/violations/access_control_allow_credentials.rs
       line: 131
-  - label: access_control_allow_credentials_when_origin (2)
-    section: § 4.10
-    snippet: If request’s credentials mode is not "include" and origin is `*`, then return success.
-    cited_by:
-    - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 157
-    - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
-      line: 296
-    - file: lint-http-rules/src/violations/access_control_allow_credentials.rs
-      line: 191
   - label: CORS check reads the field
     section: § 4.10
     snippet: Let credentials be the result of getting `Access-Control-Allow-Credentials` from response’s header list.
@@ -141,6 +131,24 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/origin.rs
       line: 317
+  - label: lint-http-rules/src/helpers/origin.rs (4)
+    section: § 4.10
+    snippet: If request’s credentials mode is not "include" and origin is `*`, then return success.
+    cited_by:
+    - file: lint-http-rules/src/helpers/origin.rs
+      line: 339
+    - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
+      line: 157
+    - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
+      line: 296
+    - file: lint-http-rules/src/violations/access_control_allow_credentials.rs
+      line: 191
+  - label: lint-http-rules/src/helpers/origin.rs (5)
+    section: § 4.11
+    snippet: If values contains "*", then return success.
+    cited_by:
+    - file: lint-http-rules/src/helpers/origin.rs
+      line: 340
   - label: lint-http-rules/src/helpers/response_tainting.rs
     section: § 3.2
     snippet: If request’s response tainting is "cors" or request’s mode is either "websocket" or "webtransport", then append (`Origin`, serializedOrigin) to request’s header list.
@@ -974,7 +982,7 @@ sources:
     snippet: A URL’s port is either null or a 16-bit unsigned integer that identifies a networking port.
     cited_by:
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 402
+      line: 420
     - file: lint-http-rules/src/violations/origin.rs
       line: 157
   - label: mod
@@ -1652,7 +1660,7 @@ sources:
     snippet: Timing-Allow-Origin = 1#( origin-or-null / wildcard )
     cited_by:
     - file: lint-http-rules/src/rules/timing_allow_origin_valid.rs
-      line: 262
+      line: 270
   - label: timing_allow_origin_valid (2)
     section: § 3.5.2
     snippet: Server-side applications may return the Timing-Allow-Origin HTTP response header to allow the User Agent to fully expose, to the document origin(s) specified, the values of attributes that would have been zero due to those cross-origin restrictions.
@@ -3432,7 +3440,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 550
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 384
+      line: 402
   - label: lint-http-rules/src/helpers/authority.rs (3)
     section: § 3.2.1
     snippet: Applications should not render as clear text any data after the first colon (":") character found within a userinfo subcomponent unless the data after the colon is the empty string (indicating no password).
@@ -8864,7 +8872,7 @@ sources:
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
       line: 298
     - file: lint-http-rules/src/rules/timing_allow_origin_valid.rs
-      line: 263
+      line: 271
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 494
     - file: lint-http-rules/src/violations/list.rs

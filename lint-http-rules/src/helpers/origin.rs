@@ -325,6 +325,24 @@ pub fn is_valid_serialized_origin(val: &str) -> bool {
     read_serialized_origin(val).is_ok()
 }
 
+/// Whether a value that is no serialized origin writes the wildcard inside it:
+/// `*.example.com`, `*example.com`, `"*"`, `**`.
+///
+/// **The checks that read these fields compare, they do not match.** The CORS
+/// check compares `Access-Control-Allow-Origin` with `*`, then with the
+/// requesting origin, and the TAO check asks each `Timing-Allow-Origin` member
+/// the same two questions. So `*` stands for every origin only as a whole
+/// value or member, and a value written as a pattern matches no origin, none
+/// of the subdomains it seems to name included. A finding that said only
+/// "invalid origin" left the sender to guess which half of that was meant;
+/// a caller asks this to say it.
+// cite(Fetch § 4.10): "If request’s credentials mode is not "include" and origin is `*`, then return success."
+// cite(Fetch § 4.11): "If values contains "*", then return success."
+pub fn writes_the_wildcard_inside(value: &str) -> bool {
+    let value = trim_ows(value);
+    value != "*" && value.contains('*')
+}
+
 /// The port of a value that is a serialized origin in every part but its port's
 /// width — `https://example.com:99999` answers `99999` — and `None` for every
 /// other value, valid or not.
