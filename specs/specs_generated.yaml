@@ -9236,7 +9236,7 @@ sources:
     - file: lint-http-rules/src/rules/cached_validators_reused.rs
       line: 141
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 1016
+      line: 1031
     - file: lint-http-rules/src/rules/status_304_required_fields.rs
       line: 160
     - file: lint-http-rules/src/violations/status.rs
@@ -9352,7 +9352,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
       line: 209
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 667
+      line: 682
   - label: conditional_headers_consistent
     section: § 13.1.3
     snippet: A recipient MUST ignore the If-Modified-Since header field if the received field value is not a valid HTTP-date, the field value has more than one member, or if the request method is neither GET nor HEAD.
@@ -9430,19 +9430,19 @@ sources:
     snippet: An origin server MUST use the strong comparison function when comparing entity tags for If-Match (Section 8.8.3.2), since the client intends this precondition to prevent the method from being applied if there have been any changes to the representation data.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 344
+      line: 359
   - label: conditional_request_handling (2)
     section: § 13.1.1
     snippet: If the field value is a list of entity tags, the condition is true if any of the listed tags match the entity tag of the selected representation.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 343
+      line: 358
   - label: conditional_request_handling (3)
     section: § 13.1.2
     snippet: An origin server that evaluates an If-None-Match condition MUST NOT perform the requested method if the condition evaluates to false; instead, the origin server MUST respond with either a) the 304 (Not Modified) status code if the request method is GET or HEAD or b) the 412 (Precondition Failed) status code for all other request methods.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 838
+      line: 853
     - file: lint-http-rules/src/violations/status.rs
       line: 868
     - file: lint-http-rules/src/violations/status.rs
@@ -9452,17 +9452,19 @@ sources:
     snippet: If the field value is "*", the condition is false if the origin server has a current representation for the target resource.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 400
+      line: 321
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 839
+      line: 415
+    - file: lint-http-rules/src/rules/conditional_request_handling.rs
+      line: 854
   - label: conditional_request_handling (5)
     section: § 13.1.2
     snippet: If the field value is a list of entity tags, the condition is false if one of the listed tags matches the entity tag of the selected representation.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 401
+      line: 416
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 439
+      line: 454
   - label: conditional_request_handling (6)
     section: § 13.1.2
     snippet: the 304 (Not Modified) status code if the request method is GET or HEAD
@@ -9470,43 +9472,43 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 105
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 958
+      line: 973
   - label: conditional_request_handling (7)
     section: § 13.1.3
     snippet: An origin server that evaluates an If-Modified-Since condition SHOULD NOT perform the requested method if the condition evaluates to false; instead, the origin server SHOULD generate a 304 (Not Modified) response
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 896
+      line: 911
   - label: conditional_request_handling (8)
     section: § 13.1.3
     snippet: If the selected representation's last modification date is earlier or equal to the date provided in the field value, the condition is false.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 440
+      line: 455
   - label: conditional_request_handling (9)
     section: § 13.1.3
     snippet: recipient MUST ignore the If-Modified-Since header field if the received field value is not a valid HTTP-date, the field value has more than one member, or if the request method is neither GET nor HEAD.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 1017
+      line: 1032
   - label: conditional_request_handling (10)
     section: § 13.1.4
     snippet: A recipient MUST ignore If-Unmodified-Since if the request contains an If-Match header field
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 379
+      line: 394
   - label: conditional_request_handling (11)
     section: § 13.1.4
     snippet: A recipient MUST ignore the If-Unmodified-Since header field if the resource does not have a modification date available.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 380
+      line: 395
   - label: conditional_request_handling (12)
     section: § 13.1.4
     snippet: If the selected representation's last modification date is earlier than or equal to the date provided in the field value, the condition is true.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 381
+      line: 396
   - label: conditional_request_handling (13)
     section: § 13.2.1
     snippet: Likewise, a server MUST ignore the conditional request header fields defined by this specification when received with a request method that does not involve the selection or modification of a selected representation, such as CONNECT, OPTIONS, or TRACE.
@@ -9518,21 +9520,21 @@ sources:
     snippet: 'A recipient cache or origin server MUST evaluate the request preconditions defined by this specification in the following order:'
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 494
+      line: 509
   - label: conditional_request_handling (15)
     section: § 13.2.2
     snippet: Any extension to HTTP that defines additional conditional request header fields ought to define the order for evaluating such fields in relation to those defined in this document and other conditionals that might be found in practice.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 957
+      line: 972
   - label: conditional_request_handling (16)
     section: § 13.2.2
     snippet: When the method is GET or HEAD, If-None-Match is not present, and If-Modified-Since is present, evaluate the If-Modified-Since precondition
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 441
+      line: 456
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 897
+      line: 912
   - label: conditional_request_handling (17)
     section: § 13.2.2
     snippet: if false for GET/HEAD, respond 304 (Not Modified)
@@ -9558,7 +9560,7 @@ sources:
     snippet: The 412 (Precondition Failed) status code indicates that one or more conditions given in the request header fields evaluated to false when tested on the server
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 956
+      line: 971
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
       line: 234
   - label: conditional_request_handling (20)
@@ -9572,7 +9574,7 @@ sources:
     snippet: entity-tag = [ weak ] opaque-tag weak       = %s"W/"
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 335
+      line: 350
     - file: lint-http-rules/src/violations/etag.rs
       line: 72
   - label: conditional_request_handling (21)
@@ -9580,7 +9582,7 @@ sources:
     snippet: two entity tags are equivalent if their opaque-tags match character-by-character, regardless of either or both being tagged as
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 325
+      line: 340
   - label: connect_response_framing_valid
     section: § 5.3
     snippet: A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma
@@ -12292,7 +12294,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 110
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 1049
+      line: 1064
     - file: lint-http-rules/src/rules/connect_response_framing_valid.rs
       line: 122
     - file: lint-http-rules/src/rules/cors_request_header_syntax.rs
@@ -12556,7 +12558,7 @@ sources:
     - file: lint-http-rules/src/helpers/validator.rs
       line: 40
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 840
+      line: 855
   - label: lint-http-rules/src/helpers/validator.rs
     section: § 13.1.2
     snippet: 'If-None-Match = "*" / #entity-tag'
@@ -12566,9 +12568,11 @@ sources:
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
       line: 210
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 324
+      line: 320
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 668
+      line: 339
+    - file: lint-http-rules/src/rules/conditional_request_handling.rs
+      line: 683
   - label: lint-http-rules/src/helpers/validator.rs (2)
     section: § 8.8.3
     snippet: An entity tag consists of an opaque quoted string, possibly prefixed by a weakness indicator.
@@ -12600,7 +12604,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
       line: 296
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 345
+      line: 360
     - file: lint-http-rules/src/rules/etag_and_content_encoding_consistent.rs
       line: 142
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
