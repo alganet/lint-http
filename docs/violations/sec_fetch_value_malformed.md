@@ -6,7 +6,7 @@ SPDX-License-Identifier: ISC
 
 # sec_fetch_value_malformed
 
-A Sec-Fetch-* value holds a character no token admits
+A Sec-Fetch-* value is no Structured Field token
 
 ## Message
 
@@ -20,7 +20,7 @@ _Written where it is reported: this defect's message names the value that caused
 
 ```toml
 [violations.sec_fetch_value_malformed]
-# A Sec-Fetch-* value holds a character no token admits
+# A Sec-Fetch-* value is no Structured Field token
 severity = "warn"
 ```
 

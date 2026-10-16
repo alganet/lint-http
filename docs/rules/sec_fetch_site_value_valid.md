@@ -15,7 +15,7 @@ Requests that include the `Sec-Fetch-Site` request header must use one of the ca
 - [field_line_duplicated](../violations/field_line_duplicated.md) — A field is written on more lines than its definition allows
 - [sec_fetch_site_value_invalid](../violations/sec_fetch_site_value_invalid.md) — Sec-Fetch-Site names no relationship the document defines
 - [sec_fetch_value_empty](../violations/sec_fetch_value_empty.md) — A Sec-Fetch-* field is written with no value on it
-- [sec_fetch_value_malformed](../violations/sec_fetch_value_malformed.md) — A Sec-Fetch-* value holds a character no token admits
+- [sec_fetch_value_malformed](../violations/sec_fetch_value_malformed.md) — A Sec-Fetch-* value is no Structured Field token
 - [structured_field_key_malformed](../violations/structured_field_key_malformed.md) — Structured field key is not a key production
 - [structured_field_member_empty](../violations/structured_field_member_empty.md) — Structured field writes a separator with nothing after it to separate
 - [structured_field_value_malformed](../violations/structured_field_value_malformed.md) — Structured field value is none of the bare item types

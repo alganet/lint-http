@@ -17,7 +17,7 @@ Validate the `Sec-Fetch-Storage-Access` request header, the fifth member of the 
 - [field_line_duplicated](../violations/field_line_duplicated.md) — A field is written on more lines than its definition allows
 - [sec_fetch_storage_access_value_invalid](../violations/sec_fetch_storage_access_value_invalid.md) — Sec-Fetch-Storage-Access names no storage access status the document defines
 - [sec_fetch_value_empty](../violations/sec_fetch_value_empty.md) — A Sec-Fetch-* field is written with no value on it
-- [sec_fetch_value_malformed](../violations/sec_fetch_value_malformed.md) — A Sec-Fetch-* value holds a character no token admits
+- [sec_fetch_value_malformed](../violations/sec_fetch_value_malformed.md) — A Sec-Fetch-* value is no Structured Field token
 - [structured_field_key_malformed](../violations/structured_field_key_malformed.md) — Structured field key is not a key production
 - [structured_field_member_empty](../violations/structured_field_member_empty.md) — Structured field writes a separator with nothing after it to separate
 - [structured_field_value_malformed](../violations/structured_field_value_malformed.md) — Structured field value is none of the bare item types

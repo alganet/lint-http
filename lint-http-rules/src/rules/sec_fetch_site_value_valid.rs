@@ -161,18 +161,15 @@ impl Rule for SecFetchSiteValueValid {
                 item => item,
             };
 
-            // Token must not contain invalid token chars. This checks the HTTP `token`
-            // grammar, slightly looser than sf-token; the closed value match below is
-            // what actually gates acceptance, so the difference only picks which
-            // message a bad value gets.
+            // The bare item is RFC 9651's `sf-token`, not RFC 9110's `token`: it
+            // begins with ALPHA or `*` and admits `:` and `/` past that. Read with
+            // `tchar`, a Token holding `/` was called malformed and a value no
+            // Token begins with reached the closed set below as an unknown one.
             // cite(Fetch Metadata § 2.3): "It is a Structured Field whose value is a token."
-            if let Some(c) = crate::helpers::token::find_invalid_token_char(val) {
+            if let Some(reason) = crate::helpers::structured_fields::sf_token_refusal(val) {
                 return Some(ctx.report_with(
                     &SEC_FETCH_VALUE_MALFORMED,
-                    format!(
-                        "Sec-Fetch-Site header contains invalid token character: {}",
-                        crate::helpers::shown::describe_char(c)
-                    ),
+                    format!("Sec-Fetch-Site value is no Structured Field token: {reason}"),
                 ));
             }
 
@@ -282,7 +279,7 @@ mod tests {
         );
         assert_eq!(
             v.expect("a finding").message,
-            "Sec-Fetch-Site header contains invalid token character: 0xFF"
+            "Sec-Fetch-Site value is no Structured Field token: an sf-token begins with a letter or '*', and this one begins with 0xFF"
         );
     }
 
@@ -305,7 +302,7 @@ mod tests {
         );
         assert!(v.is_some());
         let msg = v.unwrap().message;
-        assert!(msg.contains("invalid token character"));
+        assert!(msg.contains("is no character an sf-token holds"));
     }
 
     #[test]
@@ -432,5 +429,30 @@ mod tests {
         crate::test_helpers::enable_rule(&mut cfg, "sec_fetch_site_value_valid");
         crate::rules::validate_rules(&cfg)?;
         Ok(())
+    }
+
+    /// The value is RFC 9651's `sf-token`, so the alphabet depends on the
+    /// position: a Token holding `/` or `:` past its first character is one,
+    /// and names no value the closed set has; a value whose first character
+    /// is not ALPHA or `*` is no Token, though RFC 9110's `tchar` admits it.
+    #[rstest]
+    #[case("same-origin:x", "sec_fetch_site_value_invalid")]
+    #[case("none/x", "sec_fetch_site_value_invalid")]
+    #[case("-none", "sec_fetch_value_malformed")]
+    #[case("9site", "sec_fetch_value_malformed")]
+    fn the_value_is_read_as_an_sf_token(#[case] value: &str, #[case] id: &str) {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("sec-fetch-site", value)]);
+        let v = crate::test_helpers::run_rule(
+            &SecFetchSiteValueValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "sec_fetch_site_value_valid",
+            ]),
+        )
+        .expect("a finding");
+        assert_eq!(v.violation, id, "{value}");
     }
 }

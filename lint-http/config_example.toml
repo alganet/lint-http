@@ -3205,7 +3205,7 @@ severity = "warn"
 severity = "warn"
 
 [violations.sec_fetch_value_malformed]
-# A Sec-Fetch-* value holds a character no token admits
+# A Sec-Fetch-* value is no Structured Field token
 severity = "warn"
 
 [violations.sec_websocket_accept_conflicting]

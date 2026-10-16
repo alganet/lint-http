@@ -481,7 +481,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [sec_fetch_storage_access_value_invalid](violations/sec_fetch_storage_access_value_invalid.md) — Sec-Fetch-Storage-Access names no storage access status the document defines
 - [sec_fetch_user_value_invalid](violations/sec_fetch_user_value_invalid.md) — Sec-Fetch-User carries something other than the boolean true
 - [sec_fetch_value_empty](violations/sec_fetch_value_empty.md) — A Sec-Fetch-* field is written with no value on it
-- [sec_fetch_value_malformed](violations/sec_fetch_value_malformed.md) — A Sec-Fetch-* value holds a character no token admits
+- [sec_fetch_value_malformed](violations/sec_fetch_value_malformed.md) — A Sec-Fetch-* value is no Structured Field token
 - [sec_websocket_accept_conflicting](violations/sec_websocket_accept_conflicting.md) — Sec-WebSocket-Accept is not the value the request's key derives
 - [sec_websocket_accept_missing](violations/sec_websocket_accept_missing.md) — A WebSocket handshake response carries no Sec-WebSocket-Accept
 - [sec_websocket_extensions_empty](violations/sec_websocket_extensions_empty.md) — Sec-WebSocket-Extensions names no extension

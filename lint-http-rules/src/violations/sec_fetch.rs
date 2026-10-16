@@ -22,11 +22,12 @@
 //! walked.
 //!
 //! **The token is RFC 9651's `sf-token` and not HTTP's `token`**, which is why
-//! these values do not borrow [`token`](crate::violations::token)'s ids. The
-//! two productions differ, this crate reads the wrong one on purpose — the
-//! shared predicate is what it has, and it refuses everything the right one
-//! would — and an id naming § 5.6.2 would cite a production the field does not
-//! use. *The refusal is of the id; the octet was always a reader question.*
+//! these values do not borrow [`token`](crate::violations::token)'s ids: an id
+//! naming § 5.6.2 would cite a production the field does not use. The two
+//! differ in both directions — an `sf-token` begins with ALPHA or `*` and
+//! admits `:` and `/` after that — so neither alphabet stands in for the other.
+//! The fields were once read with `tchar`, which called `document/x` malformed
+//! and handed `-image` to the closed set as a token naming nothing.
 //!
 //! **The two shared entries name no sentence, and the reason is structural
 //! rather than a gap.** Each field states its own type in its own section —
@@ -115,14 +116,18 @@ defects! {
         spec: &[],
     }
 
-    /// An octet in a `Sec-Fetch-*` value that no token admits.
+    /// A `Sec-Fetch-*` value that is no Structured Field token: its first
+    /// character is not ALPHA or `*`, or a later one is not a `tchar`, `:` or
+    /// `/`.
     ///
     /// **Not [`token_character_forbidden`](crate::violations::token)**, and the
     /// distinction is the whole reason this subject exists: these fields are
     /// Structured Fields, so the production is RFC 9651's `sf-token` and not
-    /// RFC 9110 § 5.6.2's `token`. This crate reads the HTTP one because that
-    /// is the reader it has; borrowing the id would put § 5.6.2's sentence
-    /// behind a value written under a different grammar.
+    /// RFC 9110 § 5.6.2's `token`, and the value is read against that one.
+    /// `same-origin:x` is a Token naming no relationship, which is the closed
+    /// set's finding and not this one; `-image` is no Token at all, so a
+    /// recipient's parse fails and the field is ignored before any set is
+    /// asked.
     ///
     /// Uncited for the family reason above. Shared by the three token-valued
     /// fields; `Sec-Fetch-User` is a boolean and its own entry covers
@@ -131,7 +136,7 @@ defects! {
     /// `warn`, with the rest.
     SEC_FETCH_VALUE_MALFORMED = {
         id: "sec_fetch_value_malformed",
-        title: "A Sec-Fetch-* value holds a character no token admits",
+        title: "A Sec-Fetch-* value is no Structured Field token",
         message: "",
         default_severity: Severity::Warn,
         spec: &[],
