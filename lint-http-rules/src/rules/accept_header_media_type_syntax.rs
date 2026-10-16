@@ -341,7 +341,7 @@ impl Rule for AcceptHeaderMediaTypeSyntax {
                         // position on the same shape in Content-Type.
                         if parsed.type_ == "*" {
                             out.push(ctx.by(party).report_with(&MEDIA_RANGE_WILDCARD_INVALID, format!(
-                                        "Invalid media-range '{}' in {} header: a wildcard type is only meaningful with a wildcard subtype ('*/*'), since the asterisk names all media types or all subtypes of one type and nothing else",
+                                        "Media-range '{}' in {} header names the type '*' beside a concrete subtype: `*` is a tchar, so the grammar admits it, but the asterisk groups media types only as '*/*' (all of them) or 'type/*' (all subtypes of one type), and no media type is named '*', so the range matches nothing a recipient has",
                                         media, hdr
                                     )));
                         }
@@ -1086,7 +1086,10 @@ mod tests {
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
         let reasons: [(&str, &str); 8] = [
             ("Accept: *", "Invalid media-range '*'"),
-            ("Accept: */json", "wildcard type is only meaningful"),
+            (
+                "Accept: */json",
+                "names the type '*' beside a concrete subtype",
+            ),
             ("Accept: text; q=0.8", "missing '/'"),
             ("Accept: text/html; q=1.0000", "Invalid qvalue"),
             (
