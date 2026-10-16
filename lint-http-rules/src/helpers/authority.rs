@@ -243,6 +243,29 @@ pub fn empty_host_scheme(value: &str) -> Option<&str> {
     host.is_empty().then_some(scheme)
 }
 
+/// Whether a request's `Host` is one field line naming a host and port: the
+/// `Host` a capture would have written into a target it rebuilt.
+///
+/// **A captured target is not always one the client wrote.** An origin-form
+/// HTTP/1.x target, and an HTTP/2 or HTTP/3 request with no `:authority`
+/// (whose `:scheme` the transport drops, having no URI to put it in), are
+/// recorded as § 3.3's target URI, whose authority is `Host`'s value; an
+/// absent, empty, repeated or invalid `Host` leaves it empty, so `https:///p`
+/// is what the capture wrote. Beside a `Host` this answers yes for, a
+/// reconstruction would have named that host, and an empty one in the target
+/// was written there.
+// cite(RFC 9112 § 3.3): "If there is no Host header field or if its field value is empty or invalid, the target URI's authority component is empty."
+pub fn host_names_an_authority(headers: &hyper::HeaderMap) -> bool {
+    let lines = crate::helpers::headers::field_lines_as_written(headers, "host");
+    let [line] = lines.as_slice() else {
+        return false;
+    };
+    let (host, port) = split_host_and_port(crate::helpers::headers::trim_ows(line));
+    !host.is_empty()
+        && validate_uri_host(host).is_ok()
+        && port.is_none_or(|port| port.chars().all(|c| c.is_ascii_digit()))
+}
+
 /// An `http` or `https` URI reference that names no host, read by
 /// [`http_reference_empty_host`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

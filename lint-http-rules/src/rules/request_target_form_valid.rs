@@ -604,7 +604,6 @@ fn target_userinfo(
 /// `http2_pseudo_headers_valid` reads.
 // cite(RFC 9110 § 4.2.1): "A sender MUST NOT generate an "http" URI with an empty host identifier."
 // cite(RFC 9110 § 4.2.2): "A sender MUST NOT generate an "https" URI with an empty host identifier."
-// cite(RFC 9112 § 3.3): "If there is no Host header field or if its field value is empty or invalid, the target URI's authority component is empty."
 fn target_empty_host(
     tx: &crate::http_transaction::HttpTransaction,
     ctx: &crate::rules::RuleContext<'_>,
@@ -615,16 +614,7 @@ fn target_empty_host(
     let target = tx.request.uri.as_str();
     crate::helpers::scheme::scheme_prefix(target)?;
     let empty = crate::helpers::authority::http_reference_empty_host(target)?;
-    let lines = crate::helpers::headers::field_lines_as_written(&tx.request.headers, "host");
-    let [line] = lines.as_slice() else {
-        return None;
-    };
-    let (host, port) =
-        crate::helpers::authority::split_host_and_port(crate::helpers::headers::trim_ows(line));
-    let host_names_an_authority = !host.is_empty()
-        && crate::helpers::authority::validate_uri_host(host).is_ok()
-        && port.is_none_or(|port| port.chars().all(|c| c.is_ascii_digit()));
-    if !host_names_an_authority {
+    if !crate::helpers::authority::host_names_an_authority(&tx.request.headers) {
         return None;
     }
     Some(ctx.report_with(&URI_HOST_EMPTY, empty.message("Request target")))
