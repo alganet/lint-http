@@ -124,8 +124,8 @@ impl Numeral {
     /// The production's name, as a finding spells it.
     fn label(self) -> &'static str {
         match self {
-            Self::FirstPos => "first byte-pos",
-            Self::LastPos => "last byte-pos",
+            Self::FirstPos => "first-pos",
+            Self::LastPos => "last-pos",
             Self::CompleteLength => "complete-length",
         }
     }
@@ -212,7 +212,7 @@ impl ContentRangeDefect<'_> {
             Self::MissingSlash => "missing '/' in range/spec".to_string(),
             Self::ValueBeforeSlash => "unexpected value before '/'".to_string(),
             Self::MissingDash => "missing '-' in byte-range".to_string(),
-            Self::MissingPosition => "missing first or last byte-pos".to_string(),
+            Self::MissingPosition => "missing first-pos or last-pos".to_string(),
             Self::NotDigits { numeral, value } => format!(
                 "invalid {}: '{}' is not a 1*DIGIT value",
                 numeral.label(),
@@ -223,9 +223,9 @@ impl ContentRangeDefect<'_> {
                 numeral.label(),
                 value
             ),
-            Self::FirstPosAfterLastPos => "first byte-pos greater than last".to_string(),
+            Self::FirstPosAfterLastPos => "first-pos greater than last-pos".to_string(),
             Self::CompleteLengthNotAfterLastPos { length, last } => format!(
-                "complete-length {} is not greater than last byte-pos {}",
+                "complete-length {} is not greater than last-pos {}",
                 length, last
             ),
         }
@@ -679,5 +679,19 @@ mod tests {
             parse_content_range("bytes *1/1234"),
             Err(ContentRangeDefect::ValueBeforeSlash)
         );
+    }
+
+    /// The numerals are named as RFC 9110 § 14.4 names them, whatever the
+    /// unit: `byte-pos` is RFC 7233's word, and an `items` range has no bytes.
+    #[rstest::rstest]
+    #[case("items x-1/3", "invalid first-pos: 'x'")]
+    #[case("bytes 0-x/3", "invalid last-pos: 'x'")]
+    #[case("bytes 2-1/3", "first-pos greater than last-pos")]
+    #[case("bytes 0-5/3", "complete-length 3 is not greater than last-pos 5")]
+    fn a_numeral_is_named_as_the_grammar_names_it(#[case] value: &str, #[case] says: &str) {
+        let defect = parse_content_range(value).expect_err(value);
+        let message = defect.message();
+        assert!(message.contains(says), "{value}: {message}");
+        assert!(!message.contains("byte-pos"), "{value}: {message}");
     }
 }
