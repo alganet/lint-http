@@ -2375,9 +2375,12 @@ mod tests {
     /// cost is where the reports go, while the policy beside it holds. Eight
     /// with `cookie_attribute_empty`, the third reading of § 4.1.1's `;` and
     /// the same argument again: § 5.2 ignores the attribute the line left out.
+    /// Nine with `cookie_max_age_numeral_malformed`, `cookie_expires_malformed`'s
+    /// argument on the attribute beside it: § 5.2.2 reads a zero, a sign and a
+    /// leading zero, and the deletion the sender meant is the one it performs.
     #[test]
     fn few_defects_depart_from_their_strength() {
-        const CEILING: usize = 8;
+        const CEILING: usize = 9;
         let departures: Vec<&str> = VIOLATIONS
             .iter()
             .filter(|d| d.departure.is_some())

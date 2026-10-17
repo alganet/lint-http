@@ -503,7 +503,8 @@ defects! {
     /// A leading `-` is not this defect. The ABNF summary writes
     /// `non-zero-digit *DIGIT` and the processing algorithm admits the sign,
     /// and a negative `Max-Age` is how a cookie is deleted — the algorithm is
-    /// what a user agent runs, so it is what the entry measures.
+    /// what a user agent runs, so it is what the entry measures. The sender's
+    /// grammar it leaves out is [`COOKIE_MAX_AGE_NUMERAL_MALFORMED`]'s.
     ///
     // cite(RFC 6265 § 5.2.2): "If the remainder of attribute-value contains a non-DIGIT character, ignore the cookie-av."
     COOKIE_MAX_AGE_MALFORMED = {
@@ -512,6 +513,43 @@ defects! {
         message: "",
         default_severity: Severity::Warn,
         spec: &[RFC_6265_5_2_2],
+    }
+
+    /// A `Max-Age` a user agent reads that is not the numeral § 4.1.1 asks a
+    /// sender for: `Max-Age=0`, `Max-Age=-1`, `Max-Age=060`.
+    ///
+    /// **The other half of [`COOKIE_MAX_AGE_MALFORMED`], and the half that entry
+    /// leaves out on purpose.** That one measures § 5.2.2's algorithm, which
+    /// admits a sign and any DIGITs, because what a user agent cannot read is
+    /// what costs a cookie its lifetime. The sender's grammar is narrower —
+    /// `non-zero-digit *DIGIT` — and refuses a zero, a sign and a leading zero
+    /// alike, so a value can pass the algorithm and fail the grammar, and
+    /// nothing read the grammar. `Max-Age=0` is how most of the web deletes a
+    /// cookie, and it works: § 5.2.2 expires a cookie at zero or less. The
+    /// spelling the grammar has for it is an `Expires` in the past.
+    ///
+    /// `info`, for [`COOKIE_EXPIRES_MALFORMED`]'s reason, which is the same
+    /// shape on the attribute beside this one: the SHOULD NOT is real, the
+    /// recipient's MUST reads the value, and no conforming user agent does
+    /// anything with it other than what the sender meant.
+    ///
+    // cite(RFC 6265 § 4.1.1, label: cookie-av alternatives): "max-age-av        = "Max-Age=" non-zero-digit *DIGIT"
+    // cite(RFC 6265 § 4.1.1): "Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:"
+    // cite(RFC 6265 § 5.2.2): "If delta-seconds is less than or equal to zero (0), let expiry-time be the earliest representable date and time."
+    COOKIE_MAX_AGE_NUMERAL_MALFORMED = {
+        id: "cookie_max_age_numeral_malformed",
+        title: "Set-Cookie Max-Age is readable but is not non-zero-digit *DIGIT",
+        message: "",
+        default_severity: Severity::Info,
+        spec: &[RFC_6265_4_1_1, RFC_6265_5_2_2],
+        strength: Strength::Should,
+        departure: "The SHOULD NOT is § 4.1.1's, and the sibling entries that quote it \
+            report at `warn` on the strength of it. This one cannot, for the reason \
+            `cookie_expires_malformed` cannot: § 5.2.2 is a MUST on the recipient, and it \
+            reads every value this entry names, a zero or a negative one as the deletion \
+            the sender meant. The sender departed from the grammar and no conforming \
+            reader is affected, and `warn` on the web's ordinary way of deleting a cookie \
+            is how an operator learns to turn a whole id off.",
     }
 
     /// A `Set-Cookie` field line with no cookie-pair on it: nothing before the

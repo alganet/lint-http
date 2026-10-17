@@ -11,11 +11,12 @@ use crate::violations::cookie::{
     COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING, COOKIE_ATTRIBUTE_WHITESPACE_FORBIDDEN,
     COOKIE_DOMAIN_CONFLICTING, COOKIE_EXPIRES_DATE_MALFORMED, COOKIE_EXPIRES_EMPTY,
     COOKIE_EXPIRES_MALFORMED, COOKIE_EXPIRES_MISSING, COOKIE_FLAG_VALUE_FORBIDDEN,
-    COOKIE_MAX_AGE_MALFORMED, COOKIE_MAX_AGE_MISSING, COOKIE_NAME_CHARACTER_FORBIDDEN,
-    COOKIE_NAME_DUPLICATED, COOKIE_NAME_EMPTY, COOKIE_PAIR_EQUALS_MISSING, COOKIE_PAIR_MISSING,
-    COOKIE_PREFIX_CONFLICTING, COOKIE_SAME_SITE_INVALID, COOKIE_SAME_SITE_MISSING,
-    COOKIE_SECURE_CONFLICTING, COOKIE_SECURE_MISSING, COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1,
-    RFC_6265_4_1_1, RFC_6265_5_1_1, RFC_6265_5_2, RFC_6265_5_2_2, RFC_6265_5_2_3, SET_COOKIE_EMPTY,
+    COOKIE_MAX_AGE_MALFORMED, COOKIE_MAX_AGE_MISSING, COOKIE_MAX_AGE_NUMERAL_MALFORMED,
+    COOKIE_NAME_CHARACTER_FORBIDDEN, COOKIE_NAME_DUPLICATED, COOKIE_NAME_EMPTY,
+    COOKIE_PAIR_EQUALS_MISSING, COOKIE_PAIR_MISSING, COOKIE_PREFIX_CONFLICTING,
+    COOKIE_SAME_SITE_INVALID, COOKIE_SAME_SITE_MISSING, COOKIE_SECURE_CONFLICTING,
+    COOKIE_SECURE_MISSING, COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1, RFC_6265_4_1_1,
+    RFC_6265_5_1_1, RFC_6265_5_2, RFC_6265_5_2_2, RFC_6265_5_2_3, SET_COOKIE_EMPTY,
 };
 use crate::violations::http_date::{HTTP_DATE_DAY_NAME_CONFLICTING, RFC_5322_3_3, RFC_9110_5_6_7};
 use crate::violations::token::RFC_9110_5_6_2;
@@ -80,6 +81,7 @@ static DECLARED: &[&ViolationDef] = &[
     &COOKIE_SAME_SITE_INVALID,
     &COOKIE_MAX_AGE_MISSING,
     &COOKIE_MAX_AGE_MALFORMED,
+    &COOKIE_MAX_AGE_NUMERAL_MALFORMED,
     &COOKIE_EXPIRES_MISSING,
     &COOKIE_EXPIRES_MALFORMED,
     &COOKIE_EXPIRES_DATE_MALFORMED,
@@ -581,8 +583,32 @@ impl CookieAttributeConsistent {
             // reader is the store's, so the attribute reported as ignored is
             // the one the store ignores.
             // cite(RFC 6265 § 5.2.2): "If the first character of the attribute-value is not a DIGIT or a "-" character, ignore the cookie-av."
-            if crate::helpers::cookie::max_age_seconds(value).is_some() {
-                return None;
+            if let Some(seconds) = crate::helpers::cookie::max_age_seconds(value) {
+                // Read, and then the sender's narrower grammar: a numeral that
+                // opens with a non-zero digit. A zero, a sign or a leading zero
+                // is read all the same, so the finding says what was read.
+                // cite(RFC 6265 § 4.1.1, label: cookie-av alternatives): "max-age-av        = "Max-Age=" non-zero-digit *DIGIT"
+                if value.starts_with(|c: char| ('1'..='9').contains(&c)) {
+                    return None;
+                }
+                let outside = if value.starts_with('-') {
+                    "a sign"
+                } else if value.bytes().all(|b| b == b'0') {
+                    "a zero"
+                } else {
+                    "a leading '0'"
+                };
+                let read = if seconds <= 0 {
+                    "a user agent reads zero or less as the earliest representable instant and expires the cookie at once, as the sender meant; an Expires in the past says the same within the grammar".to_string()
+                } else {
+                    format!("a user agent reads it as {seconds} seconds")
+                };
+                return Some(ctx.report_with(
+                    &COOKIE_MAX_AGE_NUMERAL_MALFORMED,
+                    about(&format!(
+                        "Set-Cookie attribute 'Max-Age' is '{value}': the grammar a server is asked to send writes a numeral opening with a non-zero digit, and {outside} is outside it; {read}"
+                    )),
+                ));
             }
             // The sentence names the octet a user agent stops at: `+60` is an
             // integer to most readers, and "not a valid integer" said nothing
@@ -808,7 +834,7 @@ impl RuleMeta for CookieAttributeConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Validate `Set-Cookie` attributes for syntactic correctness and common security consistency rules. This rule parses `Set-Cookie` header values and flags:\n\n- Invalid cookie-name tokens.\n- Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).\n- `SameSite` values other than `Strict`, `Lax`, or `None`.\n- `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).\n- A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.\n- A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust.\n- A `Domain` the request host does not domain-match; a host that is an IP address matches only itself. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.\n- `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).\n- One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).\n- One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.\n\nA `Path` or `Domain` value written wrong — bare, empty, a path not starting with `/`, a domain holding a space — is `cookie_path_valid`'s or `cookie_domain_valid`'s finding, and this rule reads past it.\n\nIt also reports, at `info`, whitespace § 4.1.1's grammar does not print beside an attribute (before a `;`, past the one space after it, around an attribute's or the cookie-pair's `=`), which every user agent strips; and the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both."
+        "Validate `Set-Cookie` attributes for syntactic correctness and common security consistency rules. This rule parses `Set-Cookie` header values and flags:\n\n- Invalid cookie-name tokens.\n- Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).\n- A `Max-Age` a user agent reads that is not the numeral § 4.1.1 asks a server for (`Max-Age=0`, `Max-Age=-1`, `Max-Age=060`), as advice: § 5.2.2 expires a cookie at zero or less, which is the deletion the sender meant, and the grammar's spelling for it is an `Expires` in the past.\n- `SameSite` values other than `Strict`, `Lax`, or `None`.\n- `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).\n- A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.\n- A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust.\n- A `Domain` the request host does not domain-match; a host that is an IP address matches only itself. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.\n- `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).\n- One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).\n- One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.\n\nA `Path` or `Domain` value written wrong — bare, empty, a path not starting with `/`, a domain holding a space — is `cookie_path_valid`'s or `cookie_domain_valid`'s finding, and this rule reads past it.\n\nIt also reports, at `info`, whitespace § 4.1.1's grammar does not print beside an attribute (before a `;`, past the one space after it, around an attribute's or the cookie-pair's `=`), which every user agent strips; and the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -869,6 +895,13 @@ impl RuleMeta for CookieAttributeConsistent {
                     "— every user agent ignores the empty attribute, and § 4.1.1 writes one after every ';'",
                 ),
                 snippet: "Set-Cookie: SID=1; Path=/; Secure;",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some(
+                    "— every user agent deletes the cookie, and § 4.1.1's numeral opens with a non-zero digit; an Expires in the past says it within the grammar",
+                ),
+                snippet: "Set-Cookie: SID=; Path=/; Max-Age=0",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -1768,7 +1801,9 @@ mod tests {
     #[case("SID=1; Max-Age=+60", true)]
     #[case("SID=1; Max-Age=-", true)]
     #[case("SID=1; Max-Age=99999999999999999999", false)]
-    #[case("SID=1; Max-Age=0060", false)]
+    // Read as 60 seconds, and outside § 4.1.1's numeral, which opens with a
+    // non-zero digit: advice, cookie_max_age_numeral_malformed.
+    #[case("SID=1; Max-Age=0060", true)]
     #[case("SID=1; Expires=NotADate", true)]
     #[case("SID=1; Expires=Wed, 21 Oct 2015 07:28:00 GMT", false)]
     #[case("SID=1; Domain=bad host", true)]
@@ -2462,9 +2497,29 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn max_age_negative_is_accepted() {
-        let v = check_set_cookie("SID=1; Max-Age=-10");
-        assert!(v.is_none());
+    /// § 5.2.2 reads a sign, a zero and a leading zero, and § 4.1.1's numeral
+    /// refuses each: the advice says what was read. A numeral opening with a
+    /// non-zero digit is the grammar's, and the unreadable one is the other
+    /// entry's.
+    #[rstest]
+    #[case("SID=1; Max-Age=-10", Some(("cookie_max_age_numeral_malformed", "a sign")))]
+    #[case("SID=; Max-Age=0", Some(("cookie_max_age_numeral_malformed", "a zero")))]
+    #[case("SID=1; Max-Age=060", Some(("cookie_max_age_numeral_malformed", "reads it as 60 seconds")))]
+    #[case("SID=1; Max-Age=-0", Some(("cookie_max_age_numeral_malformed", "expires the cookie at once")))]
+    #[case("SID=1; Max-Age=60", None)]
+    #[case("SID=1; Max-Age=+60", Some(("cookie_max_age_malformed", "'+'")))]
+    fn a_max_age_is_read_and_measured_against_the_senders_numeral(
+        #[case] line: &str,
+        #[case] owed: Option<(&str, &str)>,
+    ) {
+        let v = check_set_cookie(line);
+        match owed {
+            None => assert!(v.is_none(), "{line}: {v:?}"),
+            Some((id, says)) => {
+                let v = v.unwrap_or_else(|| panic!("{line}: nothing"));
+                assert_eq!(v.violation, id, "{line}");
+                assert!(v.message.contains(says), "{line}: {}", v.message);
+            }
+        }
     }
 }
