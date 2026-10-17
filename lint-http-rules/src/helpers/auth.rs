@@ -1648,10 +1648,24 @@ pub fn parse_nc_hex(s: &str) -> Result<u64, String> {
     // section requires that field's nc to be the one from the client's request — so
     // it is one value with one width, and this is where the width is written down.
     // cite(RFC 7616 § 3.5): "For historical reasons, the nc value MUST be exactly 8 hexadecimal digits."
-    if s.len() != 8 {
-        return Err("nc must be exactly 8 hex digits".into());
+    //
+    // The digits are checked here rather than by `from_str_radix`, which takes
+    // a leading `+`: `+0000001` is eight characters and seven digits, and it
+    // passed as the count 1. The sentence names the value and the octet.
+    let shown = crate::helpers::shown::shown_in_finding(s);
+    if let Some(c) = s.chars().find(|c| !c.is_ascii_hexdigit()) {
+        return Err(format!(
+            "nc '{shown}' holds {}, which is not a hexadecimal digit",
+            crate::helpers::shown::describe_char(c)
+        ));
     }
-    u64::from_str_radix(s, 16).map_err(|e| format!("invalid hex nc: {}", e))
+    if s.len() != 8 {
+        return Err(format!(
+            "nc '{shown}' is {} hexadecimal digits, where the value is exactly 8",
+            s.len()
+        ));
+    }
+    u64::from_str_radix(s, 16).map_err(|_| format!("nc '{shown}' is no hexadecimal count"))
 }
 
 #[cfg(test)]
@@ -1813,6 +1827,16 @@ mod tests {
         assert!(parse_nc_hex("0000000g").is_err());
         assert!(parse_nc_hex("00000").is_err());
         assert!(parse_nc_hex("\"0000001\"").is_err());
+        // `from_str_radix` takes a leading `+`; eight characters are not eight digits.
+        assert!(parse_nc_hex("+0000001").is_err());
+        assert_eq!(
+            parse_nc_hex("0000000g").unwrap_err(),
+            "nc '0000000g' holds 'g', which is not a hexadecimal digit"
+        );
+        assert_eq!(
+            parse_nc_hex("1").unwrap_err(),
+            "nc '1' is 1 hexadecimal digits, where the value is exactly 8"
+        );
         assert!(parse_nc_hex("\"00000001").is_err());
     }
 

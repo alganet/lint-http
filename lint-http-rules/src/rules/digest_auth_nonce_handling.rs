@@ -315,7 +315,7 @@ fn credential_finding(
             Err(msg) => {
                 return Some(ctx.report_with(
                     &DIGEST_CREDENTIALS_NC_MALFORMED,
-                    format!("Invalid nc (nonce-count) value in {shown}: {}", msg),
+                    format!("Digest {shown} nonce-count: {msg}"),
                 ));
             }
         };
@@ -928,7 +928,7 @@ mod tests {
             ]),
         );
         assert!(v.is_some());
-        assert!(v.unwrap().message.contains("Invalid nc"));
+        assert!(v.unwrap().message.contains("is not a hexadecimal digit"));
     }
 
     /// The challenge compared is the one the credential answers. RFC 7616
