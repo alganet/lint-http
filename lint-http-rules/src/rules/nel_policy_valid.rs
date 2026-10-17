@@ -22,6 +22,7 @@ static DECLARED: &[&ViolationDef] = &[
     &NEL_MAX_AGE_MISSING,
     &NEL_REPORT_TO_MISSING,
     &NEL_MEMBER_INVALID,
+    &crate::violations::json::JSON_NUMBER_INVALID,
 ];
 
 /// The specification references this rule declares, each named so a finding
@@ -110,6 +111,7 @@ impl RuleMeta for NelPolicyValid {
             NEL_4_1_5,
             NEL_4_1_6,
             RFC_9110_5_3,
+            crate::violations::json::RFC_8259_6,
         ]
     }
 
@@ -146,6 +148,11 @@ impl RuleMeta for NelPolicyValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(JSON writes a string with DQUOTE, so this policy is discarded whole)"),
                 snippet: "HTTP/1.1 200 OK\nNEL: {'report_to':'default','max_age':604800}",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(JSON, but a number past a double's range: one parser refuses it and a browser's reads Infinity)"),
+                snippet: "HTTP/1.1 200 OK\nNEL: {\"report_to\":\"default\",\"max_age\":1e400}",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -222,6 +229,22 @@ impl Rule for NelPolicyValid {
         };
 
         let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&bracketed) else {
+            // A refusal is not always a syntax error: a number past a double's
+            // range is JSON this parser will not hold, and a browser's parser
+            // reads it as Infinity and registers the policy.
+            if let Some(number) = crate::helpers::json::out_of_range_number(&bracketed) {
+                return vec![ctx.report_with(
+                    &crate::violations::json::JSON_NUMBER_INVALID,
+                    format!(
+                        "NEL '{}' is JSON, but its number '{}' is past a double's range: a \
+                         parser may refuse it, and a browser's reads it as Infinity and \
+                         registers the policy with that value, so what this origin asked \
+                         for depends on who parses it",
+                        crate::helpers::shown::shown_in_finding(&value),
+                        number
+                    ),
+                )];
+            }
             return malformed("is not JSON once bracketed as a list of policy objects");
         };
         let Some(list) = parsed.as_array() else {
@@ -706,5 +729,30 @@ mod tests {
             ids(&[r#"{"report_to":7,"max_age":3600,"success_fraction":2}"#]),
             vec!["nel_member_invalid", "nel_member_invalid"]
         );
+    }
+
+    /// A number past a double's range is JSON this parser will not hold, not a
+    /// syntax error, and the sentence says what a browser does with it; a text
+    /// that is not JSON is still `nel_malformed`.
+    #[rstest]
+    #[case(r#"{"report_to":"a","max_age":1e400}"#, "json_number_invalid")]
+    #[case(r#"{"report_to":"a","max_age":1e400"#, "nel_malformed")]
+    fn a_number_past_a_double_is_not_a_syntax_error(#[case] value: &str, #[case] id: &str) {
+        let tx = crate::test_helpers::make_test_transaction_with_response(200, &[("nel", value)]);
+        let v = crate::test_helpers::run_rule_all(
+            &NelPolicyValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["nel_policy_valid"]),
+        );
+        assert_eq!(v.len(), 1, "{v:?}");
+        assert_eq!(v[0].violation, id, "{value}");
+        if id == "json_number_invalid" {
+            assert!(
+                v[0].message.contains("'1e400'") && v[0].message.contains("Infinity"),
+                "{}",
+                v[0].message
+            );
+        }
     }
 }

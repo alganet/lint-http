@@ -30,6 +30,7 @@ static DECLARED: &[&ViolationDef] = &[
     &PROBLEM_DETAILS_RELATIVE_REFERENCE_INVALID,
     &PROBLEM_DETAILS_EXTENSION_NAME_INVALID,
     &PROBLEM_DETAILS_TYPE_TITLE_CONFLICTING,
+    &crate::violations::json::JSON_NUMBER_INVALID,
 ];
 
 /// Phrases an earlier specification recommended for a code whose registered
@@ -521,6 +522,7 @@ impl RuleMeta for ProblemDetailsStructureValid {
             RFC_9457_4_2_1,
             RFC_9110_8_1,
             RFC_8259_2,
+            crate::violations::json::RFC_8259_6,
         ]
     }
 
@@ -690,11 +692,29 @@ impl Rule for ProblemDetailsStructureValid {
                     // UTF-8, which is the second sentence: this is content the
                     // recipient cannot decode, let alone parse.
                     // cite(RFC 8259 § 8.1): "JSON text exchanged between systems that are not part of a closed ecosystem MUST be encoded using UTF-8"
-                    Err(_) => Some(vec![Self::report(
-                        ctx,
-                        &PROBLEM_DETAILS_MALFORMED,
-                        "its content is not a JSON document",
-                    )]),
+                    Err(_) => Some(vec![
+                        match std::str::from_utf8(b)
+                            .ok()
+                            .and_then(crate::helpers::json::out_of_range_number)
+                        {
+                            // JSON, with a number this parser will not hold.
+                            Some(number) => ctx.report_with(
+                                &crate::violations::json::JSON_NUMBER_INVALID,
+                                format!(
+                                    "Response declares 'application/problem+json' and its content \
+                                     is JSON, but its number '{number}' is past a double's range: a \
+                                     parser may refuse the document, and a browser's reads the \
+                                     number as Infinity, so the problem it describes depends on \
+                                     who parses it"
+                                ),
+                            ),
+                            None => Self::report(
+                                ctx,
+                                &PROBLEM_DETAILS_MALFORMED,
+                                "its content is not a JSON document",
+                            ),
+                        },
+                    ]),
                 };
             }
 
@@ -1614,5 +1634,16 @@ mod tests {
                 .any(|v| v.violation == "problem_details_malformed"),
             "{found:?}"
         );
+    }
+
+    /// A number past a double's range is JSON this parser will not hold: the
+    /// content is not "not a JSON document".
+    #[test]
+    fn a_number_past_a_double_is_not_a_syntax_error() {
+        let body = b"{\"status\":1e400}";
+        let tx = fixture(403, &[PJ], Some(body), Some(body.len() as u64));
+        let v = check(&tx).expect("expected a finding");
+        assert_eq!(v.violation, "json_number_invalid", "{}", v.message);
+        assert!(v.message.contains("'1e400'"), "{}", v.message);
     }
 }

@@ -302,6 +302,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [if_range_validator_weak_forbidden](violations/if_range_validator_weak_forbidden.md) — If-Range carries a weak entity-tag
 - [javascript_charset_forbidden](violations/javascript_charset_forbidden.md) — A JavaScript type is labelled with an encoding other than UTF-8
 - [javascript_charset_unregistered](violations/javascript_charset_unregistered.md) — A JavaScript type's charset is not a registered charset
+- [json_number_invalid](violations/json_number_invalid.md) — A JSON number is past a double's range
 - [keep_alive_connection_option_missing](violations/keep_alive_connection_option_missing.md) — Keep-Alive is sent with no keep-alive connection-option in Connection
 - [keep_alive_parameter_equals_missing](violations/keep_alive_parameter_equals_missing.md) — Keep-Alive writes a parameter with no '=' and no value
 - [keep_alive_parameter_name_missing](violations/keep_alive_parameter_name_missing.md) — Keep-Alive writes a parameter that names nothing before its '='

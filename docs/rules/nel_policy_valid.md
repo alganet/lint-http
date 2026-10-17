@@ -24,6 +24,7 @@ This rule reads the `NEL` response header — the network error logging policy a
 
 ## Violations
 
+- [json_number_invalid](../violations/json_number_invalid.md) — A JSON number is past a double's range
 - [nel_malformed](../violations/nel_malformed.md) — NEL does not parse, so the origin registers no policy
 - [nel_max_age_missing](../violations/nel_max_age_missing.md) — NEL states no max_age, and the policy is discarded
 - [nel_member_invalid](../violations/nel_member_invalid.md) — A NEL member carries a value its definition refuses
@@ -41,6 +42,7 @@ This rule reads the `NEL` response header — the network error logging policy a
 - [Network Error Logging §4.1.5](https://www.w3.org/TR/network-error-logging/#the-failure_fraction-member): The failure_fraction member — the same MUST as success_fraction, for the other direction
 - [Network Error Logging §4.1.6](https://www.w3.org/TR/network-error-logging/#the-request_headers-member): The request_headers member — a MUST that its value is a list of strings; `response_headers` in § 4.1.7 is the same sentence
 - [RFC 9110 §5.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.3): Why several field lines are one value here: HTTP-JFV § 4 combines them before parsing, which is this section's list rule
+- [RFC 8259 §6](https://www.rfc-editor.org/rfc/rfc8259.html#section-6): Numbers — the grammar admits any magnitude, implementations may limit range and precision, and a number past IEEE 754 double's range is named as an interoperability problem
 
 ## Configuration
 
@@ -77,6 +79,13 @@ NEL: {"report_to":"g","max_age":604800,"success_fraction":0.0,"failure_fraction"
 ```http
 HTTP/1.1 200 OK
 NEL: {'report_to':'default','max_age':604800}
+```
+
+### ❌ Bad (JSON, but a number past a double's range: one parser refuses it and a browser's reads Infinity)
+
+```http
+HTTP/1.1 200 OK
+NEL: {"report_to":"default","max_age":1e400}
 ```
 
 ### ❌ Bad (no max_age, which §4.1.2 makes REQUIRED)

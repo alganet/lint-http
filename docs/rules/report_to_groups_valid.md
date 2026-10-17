@@ -24,6 +24,7 @@ This rule reads the `Report-To` response header — the named endpoint groups an
 
 ## Violations
 
+- [json_number_invalid](../violations/json_number_invalid.md) — A JSON number is past a double's range
 - [report_to_malformed](../violations/report_to_malformed.md) — Report-To does not parse, so none of the endpoint groups it declares exist
 - [report_to_obsolete](../violations/report_to_obsolete.md) — A response declares its endpoint groups in a field that has been replaced
 - [uri_host_empty](../violations/uri_host_empty.md) — An http or https reference names no host
@@ -39,6 +40,7 @@ This rule reads the `Report-To` response header — the named endpoint groups an
 - [RFC 9110 §4.2.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.1): http URI Scheme — a TCP connection and no more, `http-URI = "http" "://" authority path-abempty [ "?" query ]`, the default port, and the MUST NOT against an empty host identifier with the recipient's MUST to reject one
 - [RFC 9110 §4.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.2): https URI Scheme — what "secured" means for a resource named by one and the client's MUST to secure its requests for it, the same shape as the http scheme with TLS and port 443, and the MUST NOT against an empty host identifier
 - [RFC 9110 §4.2.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.4): Deprecation of userinfo in http(s) URIs — a sender MUST NOT generate the subcomponent and its "@" in an http or https reference sent as a target URI or a field value, and a recipient SHOULD treat its presence as an error, since it is likely there to obscure the authority
+- [RFC 8259 §6](https://www.rfc-editor.org/rfc/rfc8259.html#section-6): Numbers — the grammar admits any magnitude, implementations may limit range and precision, and a number past IEEE 754 double's range is named as an interoperability problem
 
 ## Configuration
 

@@ -34,6 +34,7 @@ Captured bodies are available to rules in memory, and `captures_include_body` de
 
 ## Violations
 
+- [json_number_invalid](../violations/json_number_invalid.md) — A JSON number is past a double's range
 - [problem_details_empty](../violations/problem_details_empty.md) — A response labelled as problem details carries no content
 - [problem_details_extension_name_invalid](../violations/problem_details_extension_name_invalid.md) — A problem details extension member's name is not letters, digits and "_", from a letter, three or more long
 - [problem_details_invalid](../violations/problem_details_invalid.md) — Content labelled as problem details is a JSON value other than an object
@@ -55,6 +56,7 @@ Captured bodies are available to rules in memory, and `captures_include_body` de
 - [RFC 9457 §4.2.1](https://www.rfc-editor.org/rfc/rfc9457.html#section-4.2.1): `about:blank`, the registered problem type for a problem with no semantics beyond the status code — the sentence saying an object carrying no explicit `type` implicitly uses it, which is why an empty object is conforming, and the SHOULD that its title be the status code's recommended phrase
 - [RFC 9110 §8.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.1): Representation data is in the format its metadata names — the sentence that makes a mismatch between the content and the `Content-Type` a contradiction rather than a preference; §8.3 adds what the recipient does with the indicated media type, and §8.4 that a content coding has to be undone first
 - [RFC 8259 §2](https://www.rfc-editor.org/rfc/rfc8259.html#section-2): What a JSON text is — the measure for content that is empty or does not parse; §8.1 adds the UTF-8 requirement the parser also enforces
+- [RFC 8259 §6](https://www.rfc-editor.org/rfc/rfc8259.html#section-6): Numbers — the grammar admits any magnitude, implementations may limit range and precision, and a number past IEEE 754 double's range is named as an interoperability problem
 
 ## Configuration
 
