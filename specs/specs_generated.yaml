@@ -2887,7 +2887,7 @@ sources:
     - file: lint-http-rules/src/helpers/domain.rs
       line: 31
     - file: lint-http-rules/src/helpers/domain.rs
-      line: 173
+      line: 217
     - file: lint-http-rules/src/violations/domain.rs
       line: 95
   - label: lint-http-rules/src/helpers/domain.rs (2)
@@ -2895,7 +2895,7 @@ sources:
     snippet: end with a letter or digit, and have as interior characters only letters, digits, and hyphen.
     cited_by:
     - file: lint-http-rules/src/helpers/domain.rs
-      line: 184
+      line: 226
   - label: lint-http-rules/src/helpers/domain.rs (3)
     section: § 2.3.4
     snippet: names 255 octets or less
@@ -2903,7 +2903,7 @@ sources:
     - file: lint-http-rules/src/helpers/domain.rs
       line: 26
     - file: lint-http-rules/src/helpers/domain.rs
-      line: 164
+      line: 204
     - file: lint-http-rules/src/violations/domain.rs
       line: 58
 - label: RFC 1123
@@ -2914,7 +2914,7 @@ sources:
     snippet: the restriction on the first character is relaxed to allow either a letter or a digit.
     cited_by:
     - file: lint-http-rules/src/helpers/domain.rs
-      line: 185
+      line: 227
 - label: RFC 2045
   url: https://www.rfc-editor.org/rfc/rfc2045.html
   fragments:

@@ -2384,12 +2384,10 @@ enabled = "true"
         // the challenge grouping returned at the first empty member, and the
         // parse three Digest readers use returned at the first refused member
         // and took every other member with it. Pointed at `src/helpers`, the
-        // test named those three and three more, and the three more are the
+        // test named those three and three more, and the ones left are the
         // functions below -- each answering one question about one value, so
         // that what a second defect would add is not a second repair:
         //
-        // - the labels of one host name are one name, and RFC 1035's
-        //   preferred syntax is a verdict about the name;
         // - the subtags of one language tag are one tag, and the caller
         //   walks the tags;
         // - RFC 9112 § 6.3 makes an unusable `Content-Length` one framing
@@ -2397,8 +2395,11 @@ enabled = "true"
         //
         // A file would have been too coarse here: excusing `auth.rs` whole is
         // how the three walks above would have stayed.
-        const ONE_VALUE_ONE_VERDICT: [(&str, &str); 3] = [
-            ("domain.rs", "preferred_name_syntax_defect"),
+        //
+        // The host name's labels left this list when the verdict began naming
+        // every label that fails it: one answer for `a_b.c_d.example` named
+        // neither label, and the repair is in each.
+        const ONE_VALUE_ONE_VERDICT: [(&str, &str); 2] = [
             ("language.rs", "validate_language_tag"),
             ("content_length.rs", "validate_content_length"),
         ];

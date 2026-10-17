@@ -220,7 +220,7 @@ impl CookieDomainValid {
                     }
                     Err(e) => {
                         out.push(ctx.report_with(
-                            domain_defect(e),
+                            domain_defect(&e),
                             about(&format!(
                                 "Invalid Set-Cookie Domain attribute '{}': {}",
                                 val,

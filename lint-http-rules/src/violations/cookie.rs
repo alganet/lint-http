@@ -1351,7 +1351,7 @@ pub fn path_defect(defect: &CookiePathDefect<'_>) -> &'static ViolationDef {
 /// question to [`crate::violations::domain`], which is the point of that
 /// module — the name syntax under a `Domain` is the same syntax as under any
 /// other field, and reports under the same names.
-pub fn domain_defect(defect: CookieDomainDefect) -> &'static ViolationDef {
+pub fn domain_defect(defect: &CookieDomainDefect) -> &'static ViolationDef {
     match defect {
         CookieDomainDefect::Empty | CookieDomainDefect::EmptyAfterLeadingDot => {
             &COOKIE_DOMAIN_EMPTY
@@ -1419,7 +1419,7 @@ mod tests {
                 "domain_label_empty",
             ),
         ] {
-            assert_eq!(domain_defect(defect).id, id);
+            assert_eq!(domain_defect(&defect).id, id);
         }
     }
 
