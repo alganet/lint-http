@@ -3231,6 +3231,11 @@ severity = "error"
 # A WebSocket handshake response carries no Sec-WebSocket-Accept
 severity = "error"
 
+[violations.sec_websocket_extensions_duplicated]
+# A 101 writes Sec-WebSocket-Extensions on more than one line
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.sec_websocket_extensions_empty]
 # Sec-WebSocket-Extensions names no extension
 # MUST obliges the sender, so this defaults to error.

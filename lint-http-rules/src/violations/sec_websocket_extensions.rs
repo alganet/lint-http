@@ -65,6 +65,15 @@ pub const RFC_6455_9_1: SpecRef = SpecRef {
            2616's, and the requirement on a quoted-string value after unescaping",
 };
 
+/// The field's IANA registration, and the sentence that has it appear once in
+/// a response though its grammar is a list.
+pub const RFC_6455_11_3_2: SpecRef = SpecRef {
+    spec: "RFC 6455",
+    section: Some("11.3.2"),
+    url: "https://www.rfc-editor.org/rfc/rfc6455.html#section-11.3.2",
+    note: "Sec-WebSocket-Extensions — may appear on several lines of a request, and MUST NOT appear more than once in a response",
+};
+
 /// The notation RFC 6455 imports by name — § 9.1 for this field and § 4.3 for
 /// the collected grammar — and the only place the list construct either of them
 /// uses is written. Obsolete and correct: the document in force is what sends
@@ -196,6 +205,27 @@ defects! {
         message: "",
         default_severity: Severity::Error,
         spec: &[RFC_6455_4_2_2],
+        strength: Strength::Must,
+    }
+
+    /// A `101` writing `Sec-WebSocket-Extensions` on more than one field line.
+    ///
+    /// **Not `field_line_duplicated`, whose sentence would be untrue here.**
+    /// The field is `1#extension` in both directions, so RFC 9110 § 5.3's
+    /// exception admits splitting it across lines; what forbids the split in a
+    /// response is § 11.3.2's own sentence, which says the field may repeat in
+    /// a request and must not in a response. The extensions a server lists are
+    /// the ones in use, and two lines are two statements of that set.
+    ///
+    /// `error`, and `Must` (Q84, answered 2026-10-05).
+    ///
+    // cite(RFC 6455 § 11.3.2): "However, the |Sec-WebSocket-Extensions| header field MUST NOT appear more than once in an HTTP response."
+    SEC_WEBSOCKET_EXTENSIONS_DUPLICATED = {
+        id: "sec_websocket_extensions_duplicated",
+        title: "A 101 writes Sec-WebSocket-Extensions on more than one line",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_6455_11_3_2],
         strength: Strength::Must,
     }
 }
