@@ -118,11 +118,11 @@ defects! {
     /// the leniency in their `description()`, so `expect_header_valid` was the
     /// only reporter and the level described a check that a `Content-Type`
     /// never ran. **Every rule that owns a field whose parameters are § 5.6.6's
-    /// reports it now** — `Content-Type`, `Accept`, `Accept-Patch`, `Expect`
-    /// and `Content-Disposition` — and the last to arrive was the last one
-    /// keeping a hand copy of the production: it took the name and the value
-    /// off the `=` with `str::trim` and judged what came back, so the padding
-    /// was gone before anything could ask about it.
+    /// reports it now** — `Content-Type`, `Accept`, `Accept-Patch` and
+    /// `Expect`. `Content-Disposition` reads the same shape and does not: RFC
+    /// 6266 § 4.1 writes its grammar in RFC 2616's notation, whose implied
+    /// `*LWS` admits whitespace around the `=`, so `filename = a.txt` is
+    /// conforming there and is § 5.6.6's to no one.
     ///
     /// **Two kinds of reader are silent on purpose, and neither is an
     /// oversight.** A rule reading a field another rule owns — `charset_

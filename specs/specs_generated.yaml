@@ -3237,7 +3237,7 @@ sources:
     - file: lint-http-rules/src/violations/sec_websocket_extensions.rs
       line: 108
     - file: lint-http-rules/src/violations/sec_websocket_version.rs
-      line: 185
+      line: 187
   - label: accept_patch_header_valid (2)
     section: § 2.1
     snippet: Wherever this construct is used, null elements are allowed, but do not contribute to the count of elements present.
@@ -4245,7 +4245,7 @@ sources:
     - file: lint-http-rules/src/helpers/mailbox.rs
       line: 282
     - file: lint-http-rules/src/violations/mailbox.rs
-      line: 227
+      line: 228
   - label: lint-http-rules/src/helpers/mailbox.rs (8)
     section: § 3.2.3
     snippet: atom = [CFWS] 1*atext [CFWS]
@@ -4265,7 +4265,7 @@ sources:
     - file: lint-http-rules/src/helpers/mailbox.rs
       line: 482
     - file: lint-http-rules/src/violations/mailbox.rs
-      line: 241
+      line: 242
   - label: lint-http-rules/src/helpers/mailbox.rs (11)
     section: § 3.2.3
     snippet: specials = "(" / ")" / ; Special characters that do "<" / ">" / ; not appear in atext "[" / "]" / ":" / ";" / "@" / "\" / "," / "." / DQUOTE
@@ -4305,7 +4305,7 @@ sources:
     - file: lint-http-rules/src/helpers/mailbox.rs
       line: 741
     - file: lint-http-rules/src/violations/mailbox.rs
-      line: 379
+      line: 380
   - label: lint-http-rules/src/helpers/mailbox.rs (16)
     section: § 3.2.5
     snippet: word = atom / quoted-string
@@ -4321,7 +4321,7 @@ sources:
     - file: lint-http-rules/src/helpers/mailbox.rs
       line: 686
     - file: lint-http-rules/src/violations/mailbox.rs
-      line: 364
+      line: 365
   - label: lint-http-rules/src/helpers/mailbox.rs (18)
     section: § 3.4
     snippet: display-name = phrase
@@ -4337,7 +4337,7 @@ sources:
     - file: lint-http-rules/src/helpers/mailbox.rs
       line: 599
     - file: lint-http-rules/src/violations/mailbox.rs
-      line: 400
+      line: 401
   - label: lint-http-rules/src/helpers/mailbox.rs (20)
     section: § 3.4
     snippet: mailbox-list = (mailbox *("," mailbox)) / obs-mbox-list
@@ -4355,7 +4355,7 @@ sources:
     - file: lint-http-rules/src/helpers/mailbox.rs
       line: 254
     - file: lint-http-rules/src/violations/mailbox.rs
-      line: 346
+      line: 347
   - label: lint-http-rules/src/helpers/mailbox.rs (22)
     section: § 3.4.1
     snippet: An addr-spec is a specific Internet identifier that contains a locally interpreted string followed by the at-sign character ("@", ASCII value 64) followed by an Internet domain.
@@ -4395,7 +4395,7 @@ sources:
     - file: lint-http-rules/src/helpers/mailbox.rs
       line: 529
     - file: lint-http-rules/src/violations/mailbox.rs
-      line: 296
+      line: 297
   - label: lint-http-rules/src/helpers/mailbox.rs (27)
     section: § 3.4.1
     snippet: domain-literal = [CFWS] "[" *([FWS] dtext) [FWS] "]" [CFWS]
@@ -4403,7 +4403,7 @@ sources:
     - file: lint-http-rules/src/helpers/mailbox.rs
       line: 514
     - file: lint-http-rules/src/violations/mailbox.rs
-      line: 324
+      line: 325
   - label: lint-http-rules/src/helpers/mailbox.rs (28)
     section: § 3.4.1
     snippet: dtext = %d33-90 / ; Printable US-ASCII %d94-126 / ; characters not including obs-dtext ; "[", "]", or "\"
@@ -4411,7 +4411,7 @@ sources:
     - file: lint-http-rules/src/helpers/mailbox.rs
       line: 320
     - file: lint-http-rules/src/violations/mailbox.rs
-      line: 311
+      line: 312
   - label: lint-http-rules/src/helpers/mailbox.rs (29)
     section: § 3.4.1
     snippet: local-part = dot-atom / quoted-string / obs-local-part
@@ -4419,7 +4419,7 @@ sources:
     - file: lint-http-rules/src/helpers/mailbox.rs
       line: 528
     - file: lint-http-rules/src/violations/mailbox.rs
-      line: 258
+      line: 259
   - label: lint-http-rules/src/helpers/mailbox.rs (30)
     section: § 4
     snippet: Though these syntactic forms MUST NOT be generated according to the grammar in section 3, they MUST be accepted and parsed by a conformant receiver.
@@ -4433,7 +4433,7 @@ sources:
     snippet: addr-spec       =   local-part "@" domain
     cited_by:
     - file: lint-http-rules/src/violations/mailbox.rs
-      line: 282
+      line: 283
 - label: RFC 5646
   url: https://www.rfc-editor.org/rfc/rfc5646.html
   fragments:
@@ -5659,9 +5659,9 @@ sources:
     - file: lint-http-rules/src/helpers/websocket.rs
       line: 47
     - file: lint-http-rules/src/violations/sec_websocket_version.rs
-      line: 84
+      line: 86
     - file: lint-http-rules/src/violations/sec_websocket_version.rs
-      line: 109
+      line: 111
   - label: lint-http/src/proxy/websocket/frame.rs
     section: § 5.3
     snippet: Octet i of the transformed data ("transformed-octet-i") is the XOR of octet i of the original data ("original-octet-i") with octet at index i modulo 4 of the masking key
@@ -5761,9 +5761,9 @@ sources:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
       line: 118
     - file: lint-http-rules/src/violations/sec_websocket_version.rs
-      line: 127
+      line: 129
     - file: lint-http-rules/src/violations/sec_websocket_version.rs
-      line: 161
+      line: 163
   - label: sec_websocket_headers_consistent (5)
     section: § 4.2.1
     snippet: An HTTP/1.1 or higher GET request
@@ -7965,7 +7965,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1236
     - file: lint-http-rules/src/violations/link.rs
-      line: 414
+      line: 415
   - label: link-value assembly
     section: § 3
     snippet: link-value = "<" URI-Reference ">" *( OWS ";" OWS link-param )
@@ -7977,11 +7977,11 @@ sources:
     - file: lint-http-rules/src/violations/link.rs
       line: 44
     - file: lint-http-rules/src/violations/link.rs
-      line: 343
+      line: 344
     - file: lint-http-rules/src/violations/link.rs
-      line: 365
+      line: 366
     - file: lint-http-rules/src/violations/link.rs
-      line: 389
+      line: 390
   - label: link_header_valid (10)
     section: § 3.1
     snippet: Each link-value conveys one target IRI as a URI-Reference (after conversion to one, if necessary; see [RFC3987], Section 3.1) inside angle brackets ("<>").
@@ -7989,7 +7989,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 928
     - file: lint-http-rules/src/violations/link.rs
-      line: 342
+      line: 343
   - label: link_header_valid (11)
     section: § 3.2
     snippet: 'The ABNF for the "anchor" parameter''s value is:'
@@ -8047,7 +8047,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1686
     - file: lint-http-rules/src/violations/link.rs
-      line: 318
+      line: 319
   - label: rel value production
     section: § 3.3
     snippet: relation-type *( 1*SP relation-type )

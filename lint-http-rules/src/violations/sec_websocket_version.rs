@@ -73,7 +73,9 @@ pub const RFC_6455_4_3: SpecRef = SpecRef {
 };
 
 defects! {
-    /// The field written with nothing in it, on either side of the exchange.
+    /// The request's field written with nothing in it. A response's empty field
+    /// is an empty `1#version` list, which is
+    /// `sec_websocket_version_list_empty`'s: the two sides write two productions.
     ///
     /// Every alternative of the production spells at least one DIGIT, so an
     /// empty value derives from none of them — but it is kept apart from the
