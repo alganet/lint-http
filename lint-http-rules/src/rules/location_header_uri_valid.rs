@@ -896,11 +896,8 @@ mod tests {
                 );
                 assert!(v.message.contains(section), "{}", v.message);
             }
-            None => assert!(
-                v.is_none_or(|v| v.violation != "uri_authority_missing"),
-                "{}",
-                String::from_utf8_lossy(value)
-            ),
+            // Each of these is a reference the rule has nothing to say about.
+            None => assert!(v.is_none(), "{}: {v:?}", String::from_utf8_lossy(value)),
         }
     }
 }

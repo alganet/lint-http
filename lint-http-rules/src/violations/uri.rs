@@ -421,8 +421,10 @@ defects! {
     /// it as `http://a.example/x`; `https:a.example` against an https base is
     /// a relative path to the URL Standard and an absolute URI to RFC 3986.
     ///
-    /// `error`, with the grammar entries beside it, and read wherever
-    /// `uri_host_empty` is read (answered 2026-10-16).
+    /// `error`: the value fails the grammar the scheme's own definition writes,
+    /// and the parsers that read it disagree about which host it names, so a
+    /// redirect, a report or a refresh can go to a host the sender never
+    /// wrote. Read wherever `uri_host_empty` is read (answered 2026-10-16).
     ///
     // cite(RFC 9110 § 4.2.1): "http-URI = "http" "://" authority path-abempty [ "?" query ]"
     // cite(RFC 9110 § 4.2.2): "https-URI = "https" "://" authority path-abempty [ "?" query ]"

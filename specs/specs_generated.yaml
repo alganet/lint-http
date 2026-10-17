@@ -3586,7 +3586,7 @@ sources:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 745
     - file: lint-http-rules/src/violations/uri.rs
-      line: 482
+      line: 484
   - label: lint-http-rules/src/helpers/authority.rs (10)
     section: § 3.2.3
     snippet: URI producers and normalizers should omit the port component and its ":" delimiter if port is empty or if its value would be the same as that of the scheme's default.
@@ -11182,7 +11182,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 631
     - file: lint-http-rules/src/violations/uri.rs
-      line: 427
+      line: 429
   - label: lint-http-rules/src/helpers/authority.rs (4)
     section: § 4.2.2
     snippet: A sender MUST NOT generate an "https" URI with an empty host identifier.
@@ -11262,7 +11262,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 569
     - file: lint-http-rules/src/violations/uri.rs
-      line: 466
+      line: 468
   - label: Host grammar
     section: § 7.2
     snippet: Host = uri-host [ ":" port ]
@@ -14460,13 +14460,13 @@ sources:
     snippet: https-URI = "https" "://" authority path-abempty [ "?" query ]
     cited_by:
     - file: lint-http-rules/src/violations/uri.rs
-      line: 428
+      line: 430
   - label: uri (2)
     section: § 4.2.4
     snippet: Before making use of an "http" or "https" URI reference received from an untrusted source, a recipient SHOULD parse for userinfo and treat its presence as an error; it is likely being used to obscure the authority for the sake of phishing attacks.
     cited_by:
     - file: lint-http-rules/src/violations/uri.rs
-      line: 467
+      line: 469
   - label: user_agent_present
     section: § 10.1.5
     snippet: A user agent SHOULD send a User-Agent header field in each request unless specifically configured not to do so.
