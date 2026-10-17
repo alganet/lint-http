@@ -12,8 +12,11 @@
 /// past a double's range, and a reader that took every refusal for "not JSON"
 /// called `1e400` a syntax error. The syntax is checked first with
 /// `IgnoredAny`, which scans numbers without converting them, so a text that
-/// fails here for any other reason is still not JSON and answers `None`.
+/// fails here for any other reason is still not JSON and answers `None`. The
+/// refusal is the parser's limit, not the sender's fault: the document asks a
+/// parser to accept every conforming text and lets it bound the range anyway.
 // cite(RFC 8259 § 6): "This specification allows implementations to set limits on the range and precision of numbers accepted."
+// cite(RFC 8259 § 9): "A JSON parser MUST accept all texts that conform to the JSON grammar."
 pub fn out_of_range_number(text: &str) -> Option<&str> {
     serde_json::from_str::<serde::de::IgnoredAny>(text).ok()?;
     let bytes = text.as_bytes();

@@ -7896,9 +7896,15 @@ sources:
     snippet: This specification allows implementations to set limits on the range and precision of numbers accepted.
     cited_by:
     - file: lint-http-rules/src/helpers/json.rs
-      line: 16
+      line: 18
     - file: lint-http-rules/src/violations/json.rs
       line: 46
+  - label: lint-http-rules/src/helpers/json.rs (2)
+    section: § 9
+    snippet: A JSON parser MUST accept all texts that conform to the JSON grammar.
+    cited_by:
+    - file: lint-http-rules/src/helpers/json.rs
+      line: 19
   - label: problem_details
     section: § 2
     snippet: A JSON text is a serialized value.
