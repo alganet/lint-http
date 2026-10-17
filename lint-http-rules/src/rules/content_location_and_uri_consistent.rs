@@ -63,6 +63,7 @@ static DECLARED: &[&ViolationDef] = &[
     &URI_SCHEME_LEADING_LETTER_MISSING,
     &URI_SCHEME_CHARACTER_FORBIDDEN,
     &URI_HOST_EMPTY,
+    &crate::violations::uri::URI_AUTHORITY_MISSING,
     &URI_HOST_CLOSING_BRACKET_MISSING,
     &URI_HOST_TRAILING_CHARACTER_FORBIDDEN,
     &URI_HOST_IP_LITERAL_DELIMITER_MISSING,
@@ -434,6 +435,12 @@ fn syntax_finding(
                 ctx.by(party)
                     .report_with(&URI_HOST_EMPTY, empty.message("Content-Location value")),
             );
+        }
+        if let Some(missing) = crate::helpers::authority::http_reference_authority_missing(s) {
+            return Some(ctx.by(party).report_with(
+                &crate::violations::uri::URI_AUTHORITY_MISSING,
+                missing.message("Content-Location value"),
+            ));
         }
 
         // `uri-host [ ":" port ]` is one question with one answer, and

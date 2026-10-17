@@ -30,6 +30,7 @@ A `%` must open a well-formed `pct-encoded` triplet, and a value that carries a 
 - [location_empty](../violations/location_empty.md) — Location is written with nothing in it
 - [percent_encoding_digits_missing](../violations/percent_encoding_digits_missing.md) — Percent-encoding stops before its two hexadecimal digits
 - [percent_encoding_malformed](../violations/percent_encoding_malformed.md) — Percent-encoding is not two hexadecimal digits
+- [uri_authority_missing](../violations/uri_authority_missing.md) — An http or https reference names no authority
 - [uri_bracket_forbidden](../violations/uri_bracket_forbidden.md) — Path, query or fragment holds a square bracket
 - [uri_character_forbidden](../violations/uri_character_forbidden.md) — Value holds a character no URI is written with
 - [uri_host_bracket_forbidden](../violations/uri_host_bracket_forbidden.md) — Host holds a square bracket outside an IP literal
@@ -89,6 +90,13 @@ Location: /new-location?ref=1
 ```http
 HTTP/1.1 302 Found
 Location: /archive/1996,1997
+```
+
+### ❌ Bad (an https URI with no `//`: one parser reads no host, another reads `a.example/next`)
+
+```http
+HTTP/1.1 302 Found
+Location: https:a.example/next
 ```
 
 ### ❌ Bad (two field lines — `Location` is a singleton, and joining them yields a valid reference to neither)
