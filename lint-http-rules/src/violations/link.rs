@@ -307,13 +307,14 @@ defects! {
     /// report `http://example.net/foo`, which the section prints as a
     /// conforming example.
     ///
-    /// **The `:` is what commits a value to one half**, which is why this entry
-    /// is reached only where there is none: once a colon is written, the value
-    /// can only have been meant as a URI, and every octet of it is
-    /// [`uri`](crate::violations::uri)'s to judge — the scheme's spelling and
-    /// the alphabet both. **A value with no colon is neither production's, and
-    /// that is this entry**: the verdict belongs to `relation-type` itself,
-    /// which is what an alternation can own when the reading cannot commit.
+    /// **A scheme and its `:` are what commit a value to one half**, which is
+    /// why this entry is reached only where the value opens with none: once a
+    /// value begins `scheme:`, it can only have been meant as a URI, and every
+    /// octet of it is [`uri`](crate::violations::uri)'s to judge — the scheme's
+    /// spelling and the alphabet both. **A value that does not open so is
+    /// neither production's, and that is this entry**, a colon later in it
+    /// included (`/x:y`): the verdict belongs to `relation-type` itself, which
+    /// is what an alternation can own when the reading cannot commit.
     ///
     // cite(RFC 8288 § 3.3, label: relation-type alternation): "relation-type  = reg-rel-type / ext-rel-type"
     LINK_RELATION_TYPE_MALFORMED = {
@@ -335,9 +336,9 @@ defects! {
     /// answer `quoted_string_delimiter_missing` gives for its DQUOTEs, and the
     /// message says which bracket was the missing one.
     ///
-    /// `error`, with the subject, which is flat: the member is dropped and the
-    /// exchange is untouched, and the entries beside it take that level from
-    /// the production they quote.
+    /// `error`, with the grammar entries beside it: the member is dropped and
+    /// the exchange is untouched, and each of them takes its level from the
+    /// production it quotes.
     ///
     // cite(RFC 8288 § 3.1): "Each link-value conveys one target IRI as a URI-Reference (after conversion to one, if necessary; see [RFC3987], Section 3.1) inside angle brackets ("<>")."
     // cite(RFC 8288 § 3, label: link-value assembly): "link-value = "<" URI-Reference ">" *( OWS ";" OWS link-param )"

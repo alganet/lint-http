@@ -219,10 +219,11 @@ defects! {
     /// well as every octet above %x7E.
     ///
     /// **This is where a stop that names the next production instead belongs.**
-    /// `@` inside a local-part reports as this and not as a missing at-sign,
-    /// because the at-sign the `addr-spec` wants is the one *after* the atom —
-    /// and a `.` in a display-name reports as this and not as a missing
-    /// `angle-addr`, for the same reason about the `<`.
+    /// A `.` in a display-name reports as this and not as a missing
+    /// `angle-addr`, because the `<` the `name-addr` wants comes *after* the
+    /// phrase. An `@` is never this: the first one ends the `local-part`, and
+    /// one past it follows an `addr-spec` that is already complete, which is
+    /// `mailbox_trailing_character_forbidden`'s (`a@b@c.example`).
     ///
     // cite(RFC 5322 § 3.2.3): "atext = ALPHA / DIGIT / ; Printable US-ASCII "!" / "#" / ; characters not including "$" / "%" / ; specials. Used for atoms. "&" / "'" / "*" / "+" / "-" / "/" / "=" / "?" / "^" / "_" / "`" / "{" / "|" / "}" / "~""
     MAILBOX_ATOM_CHARACTER_FORBIDDEN = {

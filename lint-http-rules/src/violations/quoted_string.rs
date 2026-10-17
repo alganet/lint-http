@@ -8,8 +8,8 @@
 //! One grammar, nearly everywhere. `quoted-string` is RFC 9110 § 5.6.4's, and this
 //! crate reads one out of a `WWW-Authenticate` `auth-param`, a
 //! `Cache-Control` directive argument, a `Content-Disposition` `filename`, a
-//! `Warning` text, a `TE` parameter and a `Strict-Transport-Security` value —
-//! seven rules and three helpers so far, all through
+//! `Warning` text, a `TE` parameter and a `Strict-Transport-Security` value,
+//! among the many rules and helpers that read one, all through
 //! [`crate::helpers::quoted_string`]. So the defect belongs here rather than to
 //! whichever field noticed it, and an operator who does not care about an
 //! unescaped DQUOTE says so once.
