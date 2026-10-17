@@ -106,7 +106,8 @@ fn strong_tag(tx: &crate::http_transaction::HttpTransaction) -> Option<String> {
 ///
 /// **Only what the record holds whole is compared.** A body whose transfer was
 /// interrupted counts only what arrived, so it says nothing about the
-/// representation. A count is exact past the retention limit, so two lengths
+/// representation, and one carrying a transfer coding other than `chunked` is
+/// captured coded for the hop. A count is exact past the retention limit, so two lengths
 /// that differ are two representations; two equal lengths are compared octet
 /// for octet, and only when both bodies were retained in full.
 fn content_differs(
@@ -115,6 +116,16 @@ fn content_differs(
 ) -> Option<(u64, u64)> {
     let (here_resp, there_resp) = (here.response.as_ref()?, there.response.as_ref()?);
     if here_resp.body_interrupted || there_resp.body_interrupted {
+        return None;
+    }
+    // The content coding is equal by the caller's condition and stays on the
+    // octets, which is what makes them the representation data. A transfer
+    // coding below `chunked` is one hop's and is still on them too: two
+    // responses gzip-coded in transit differ as captured and may carry one
+    // representation.
+    if crate::helpers::content_coding::captured_octets_transfer_coded(&here_resp.headers)
+        || crate::helpers::content_coding::captured_octets_transfer_coded(&there_resp.headers)
+    {
         return None;
     }
     let (here_len, there_len) = (here_resp.body_length?, there_resp.body_length?);
@@ -472,5 +483,37 @@ mod tests {
                 v.message
             );
         }
+    }
+
+    /// A transfer coding below `chunked` is still on the captured octets, so two
+    /// bodies coded in transit differ as captured and may carry one
+    /// representation: nothing is compared.
+    #[test]
+    fn a_body_coded_in_transit_is_not_compared() {
+        let base = chrono::Utc::now();
+        let make = |body: &[u8], te: Option<&str>, at| {
+            let mut headers = vec![("etag", "\"t\"")];
+            if let Some(te) = te {
+                headers.push(("transfer-encoding", te));
+            }
+            let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &headers);
+            tx.request.method = "GET".into();
+            tx.request.uri = "http://example/a".into();
+            tx.timestamp = at;
+            tx.response.as_mut().expect("a response").body_length = Some(body.len() as u64);
+            tx.response_body = Some(bytes::Bytes::copy_from_slice(body));
+            tx
+        };
+        let earlier = make(b"aaaa", None, base - chrono::Duration::seconds(1));
+        let tx = make(b"bbbbbb", Some("gzip, chunked"), base);
+        let v = crate::test_helpers::run_rule_all(
+            &EtagAndContentEncodingConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::from_transactions(vec![earlier]),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "etag_and_content_encoding_consistent",
+            ]),
+        );
+        assert!(v.is_empty(), "{v:?}");
     }
 }
