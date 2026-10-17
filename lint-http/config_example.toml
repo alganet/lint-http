@@ -2113,7 +2113,7 @@ severity = "error"
 severity = "error"
 
 [violations.etag_conflicting]
-# One strong entity tag names two content codings
+# One strong entity tag names two representations
 severity = "warn"
 
 [violations.etag_delimiter_missing]

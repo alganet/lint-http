@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: 2026 Alexandre Gomes Gaigalas <alganet@gmail.com>
 SPDX-License-Identifier: ISC
 -->
 
-# A strong ETag belongs to one content coding
+# A strong ETag belongs to one representation
 
 ## Description
 
@@ -16,11 +16,13 @@ Reports a strong entity tag that a server sent on two `200` responses for the sa
 
 **What is compared.** Only `GET` requests answered `200`: a `HEAD` response may leave out a field that is determined while generating content (§9.3.2), and a `206` carries a part of a representation rather than a whole one. Two responses are the same resource when they answer the same client for the same target URI. The codings are compared as lists — case-insensitively, with `identity` and empty members dropped — so `gzip` and `GZIP` are one coding and `gzip, br` and `br, gzip` are two. A weak tag is never reported: sharing is what `W/` permits.
 
+**And two contents under one coding.** §8.8.1 defines a strong validator as one that *"changes value whenever a change occurs to the representation data that would be observable in the content of a 200 (OK) response to GET"*, and the coding is only the difference §8.8.3.3 names. Two complete bodies of one coding that differ under one strong tag are reported too, by their lengths. Only what the record holds whole is compared: an interrupted transfer says nothing, a count is exact past the retention limit so two different lengths decide, and two equal lengths decide only when both bodies were retained in full.
+
 **Not this rule's.** Two media types under one strong tag are allowed — §8.8.1 says representations differing only in metadata may share one. Whether the tag is well formed is `etag_syntax`'s.
 
 ## Violations
 
-- [etag_conflicting](../violations/etag_conflicting.md) — One strong entity tag names two content codings
+- [etag_conflicting](../violations/etag_conflicting.md) — One strong entity tag names two representations
 
 ## Specifications
 
