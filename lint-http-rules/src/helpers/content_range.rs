@@ -232,6 +232,49 @@ impl ContentRangeDefect<'_> {
     }
 }
 
+/// Whether a `bytes` range set is satisfiable against a representation of
+/// `length` octets; `None` when the set is no valid ranges-specifier, or has no
+/// member.
+///
+/// **One verdict about one value.** § 14.1.1 makes a set satisfiable when any
+/// of its range-specs is, so the walk stops at the first that is; and one
+/// invalid member makes the whole ranges-specifier invalid, which is
+/// `range_header_syntax`'s finding, so it stops there too, answering nothing.
+/// § 14.1.2 makes an `int-range` satisfiable when its first-pos is under the
+/// length and a `suffix-range` when its suffix-length is not zero.
+// cite(RFC 9110 § 14.1.1): "A valid ranges-specifier is "satisfiable" if it contains at least one range-spec that is satisfiable, as defined by the indicated range-unit."
+// cite(RFC 9110 § 14.1.2): "For a GET request, a valid bytes range-spec is satisfiable if it is either:"
+pub fn range_set_satisfiable(set: &str, length: u128) -> Option<bool> {
+    let digits = |s: &str| {
+        (!s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| s.parse::<u128>().ok())
+            .flatten()
+    };
+    let mut members = 0;
+    for member in crate::helpers::list::list_members(set) {
+        let member = crate::helpers::headers::trim_ows(member);
+        if member.is_empty() {
+            continue;
+        }
+        members += 1;
+        let (first, last) = member.split_once('-')?;
+        let satisfiable = match (first, last) {
+            ("", suffix) => digits(suffix)? > 0,
+            (first, last) => {
+                let first = digits(first)?;
+                if !last.is_empty() && digits(last)? < first {
+                    return None;
+                }
+                first < length
+            }
+        };
+        if satisfiable {
+            return Some(true);
+        }
+    }
+    (members > 0).then_some(false)
+}
+
 /// Parse a `Content-Range` header value into a [`ContentRange`], or name what it
 /// fails to be as a [`ContentRangeDefect`].
 ///

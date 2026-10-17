@@ -386,6 +386,31 @@ defects! {
         spec: &[RFC_9110_15_5_17, crate::violations::accept_ranges::RFC_9110_14_2],
     }
 
+    /// A `206` answering a range set that is unsatisfiable: every range-spec in
+    /// the request's `bytes` ranges-specifier starts at or past the complete
+    /// length the `206` states, or is a suffix of zero octets.
+    ///
+    /// **Read against the 206's own length**, so no history is needed: the
+    /// `Content-Range` names the complete length, and § 14.1.2 defines
+    /// satisfiability by it. A complete length of `*` states none, and a
+    /// multipart `206` carries the lengths in its parts; both are declined.
+    ///
+    /// `_missing`: the `416` the section asks for is not there, and what is
+    /// there is a part the client did not ask for.
+    ///
+    /// `warn`, and the sentence is a SHOULD (answered 2026-10-17, Q136).
+    ///
+    // cite(RFC 9110 § 14.2): "If all of the preconditions are true, the server supports the Range header field for the target resource, the received Range field-value contains a valid ranges-specifier, and either the range-unit is not supported for that target resource or the ranges-specifier is unsatisfiable with respect to the selected representation, the server SHOULD send a 416 (Range Not Satisfiable) response."
+    // cite(RFC 9110 § 14.1.2): "For a GET request, a valid bytes range-spec is satisfiable if it is either:"
+    STATUS_416_MISSING = {
+        id: "status_416_missing",
+        title: "A 206 answers a range set no range of which is satisfiable",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[crate::violations::accept_ranges::RFC_9110_14_2],
+        strength: Strength::Should,
+    }
+
     /// A 206 in its multipart form, answering a request that asked for one
     /// range. The status is right and the request did ask for something — what
     /// is prohibited is the *form*, and the sentence gives the reason with the

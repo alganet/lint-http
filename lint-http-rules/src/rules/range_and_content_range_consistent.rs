@@ -17,7 +17,7 @@ use crate::violations::content_range::{
 use crate::violations::if_range::{IF_RANGE_IGNORED, RFC_9110_13_1_5};
 use crate::violations::status::{
     RFC_9110_15_3_7, RFC_9110_15_5_17, STATUS_206_MULTIPART_FORBIDDEN, STATUS_206_UNSOLICITED,
-    STATUS_416_UNSOLICITED,
+    STATUS_416_MISSING, STATUS_416_UNSOLICITED,
 };
 use crate::violations::ViolationDef;
 
@@ -60,6 +60,7 @@ const U128_PAST_MAX: &str = "340282366920938463463374607431768211456";
 static DECLARED: &[&ViolationDef] = &[
     &STATUS_206_UNSOLICITED,
     &STATUS_416_UNSOLICITED,
+    &STATUS_416_MISSING,
     &STATUS_206_MULTIPART_FORBIDDEN,
     &IF_RANGE_IGNORED,
     &CONTENT_RANGE_MISSING,
@@ -195,7 +196,7 @@ units = ["bytes"]
     }
 
     fn description(&self) -> &'static str {
-        "Validate the semantics and syntax of `Range` (request) and `Content-Range` (response) interactions.\n\n**A 206 carrying a single part** MUST include a `Content-Range` describing the enclosed range, and `Content-Length` (when present) must equal that range's length.\n\n**A 206 carrying multiple parts** is the opposite case, and RFC 9110 §15.3.7.2 is explicit about it: the parts each carry their own `Content-Range` and the header section MUST NOT carry one. A response whose `Content-Type` is `multipart/byteranges` is therefore checked for the *presence* of the field rather than its absence — and, since a client that asked for one range may not be able to read a multipart response, for having been sent to a request that asked for more than one. What is inside the parts is message content, which this rule does not read.\n\n**A 416** (Range Not Satisfiable) is the rejection of the ranges in the request's `Range` field. To a *byte*-range request it should carry `Content-Range: bytes */<complete-length>`; both sentences asking for that field say SHOULD and both say it of byte ranges only, so its absence is not reported for other units. A `Content-Range` the server did send is checked whatever the unit: a 416 encloses no part, so the satisfied form cannot be what it means.\n\nA 206 or a 416 whose request carried no `Range` at all contradicts the status code's own definition, and so does one whose request carried a `Range` on a method other than `GET`: RFC 9110 §14.2 defines range handling for `GET` alone and says a server MUST ignore the field on any other method, `HEAD` included, so there was no range request to answer. That is a finding about the status code, and it is reported *beside* whatever the response's `Content-Range` says rather than in place of it: the two are claims about different subjects, and a client handed `Content-Range: bytes 42-1233/1000` still has to read it to know what it was given.\n\n**A 206 answering an `If-Range` that was false** sent the range the condition had withdrawn. RFC 9110 §13.1.5 has the recipient evaluate the field against the selected representation's own validator — an entity tag by the strong comparison against `ETag`, a date by exact match against `Last-Modified` — and MUST ignore the `Range` when the condition is false, sending the whole representation; the validator compared is the one the 206 itself carries. A client resuming a download from such a response joins a part of one representation to a copy of another. Only a false the two messages prove is reported: nothing is said where the 206 carries no validator of the kind the `If-Range` holds, where either field is written twice or unreadably, or where a date matches, since a matching date is true only if it is also a strong validator. A 416 is not asked: §13.2.1 has a server ignore every precondition where the same request without them would not have been answered 2xx or 412, and an unsatisfiable range is a 416 either way.\n\nA 416 answering a *partial PUT* is the exception: such a request names its range in its own `Content-Range`, and RFC 9110 §14.5 leaves that exchange to private agreement between the parties, so there is no sentence here to measure it against.\n\n**Not this rule's findings:** a malformed `Content-Length` belongs to `content_length_valid`, which owns that field's syntax on both sides — this rule declines rather than reporting it a second time; a `Range` value that is not a `ranges-specifier` belongs to `range_header_syntax`, and leaves this rule knowing less rather than guessing."
+        "Validate the semantics and syntax of `Range` (request) and `Content-Range` (response) interactions.\n\n**A 206 carrying a single part** MUST include a `Content-Range` describing the enclosed range, and `Content-Length` (when present) must equal that range's length.\n\n**A 206 carrying multiple parts** is the opposite case, and RFC 9110 §15.3.7.2 is explicit about it: the parts each carry their own `Content-Range` and the header section MUST NOT carry one. A response whose `Content-Type` is `multipart/byteranges` is therefore checked for the *presence* of the field rather than its absence — and, since a client that asked for one range may not be able to read a multipart response, for having been sent to a request that asked for more than one. What is inside the parts is message content, which this rule does not read.\n\n**A 416** (Range Not Satisfiable) is the rejection of the ranges in the request's `Range` field. To a *byte*-range request it should carry `Content-Range: bytes */<complete-length>`; both sentences asking for that field say SHOULD and both say it of byte ranges only, so its absence is not reported for other units. A `Content-Range` the server did send is checked whatever the unit: a 416 encloses no part, so the satisfied form cannot be what it means.\n\nA 206 or a 416 whose request carried no `Range` at all contradicts the status code's own definition, and so does one whose request carried a `Range` on a method other than `GET`: RFC 9110 §14.2 defines range handling for `GET` alone and says a server MUST ignore the field on any other method, `HEAD` included, so there was no range request to answer. That is a finding about the status code, and it is reported *beside* whatever the response's `Content-Range` says rather than in place of it: the two are claims about different subjects, and a client handed `Content-Range: bytes 42-1233/1000` still has to read it to know what it was given.\n\n**A 206 answering an `If-Range` that was false** sent the range the condition had withdrawn. RFC 9110 §13.1.5 has the recipient evaluate the field against the selected representation's own validator — an entity tag by the strong comparison against `ETag`, a date by exact match against `Last-Modified` — and MUST ignore the `Range` when the condition is false, sending the whole representation; the validator compared is the one the 206 itself carries. A client resuming a download from such a response joins a part of one representation to a copy of another. Only a false the two messages prove is reported: nothing is said where the 206 carries no validator of the kind the `If-Range` holds, where either field is written twice or unreadably, or where a date matches, since a matching date is true only if it is also a strong validator. A 416 is not asked: §13.2.1 has a server ignore every precondition where the same request without them would not have been answered 2xx or 412, and an unsatisfiable range is a 416 either way.\n\nA 416 answering a *partial PUT* is the exception: such a request names its range in its own `Content-Range`, and RFC 9110 §14.5 leaves that exchange to private agreement between the parties, so there is no sentence here to measure it against.\n\n**Not this rule's findings:** a malformed `Content-Length` belongs to `content_length_valid`, which owns that field's syntax on both sides — this rule declines rather than reporting it a second time; a `Range` value that is not a `ranges-specifier` belongs to `range_header_syntax`, and leaves this rule knowing less rather than guessing.\n\n**A 206 answering a range set none of which is satisfiable** is reported too: RFC 9110 §14.1.2 makes a `bytes` range satisfiable when it starts under the representation's length or is a suffix of at least one octet, and §14.2 asks a server to send 416 for a set with none. The length read is the complete length the 206's own `Content-Range` states, so no history is needed; a length of `*` and a multipart 206 state none, and are declined."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -237,6 +238,11 @@ units = ["bytes"]
                 compliance: Compliance::NonCompliant,
                 label: None,
                 snippet: "GET /resource HTTP/1.1\nHost: example.com\n\nHTTP/1.1 206 Partial Content\nContent-Range: bytes 0-1/10\n\n# 206 must not be sent if the request did not include a Range header",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— the representation is 2 octets, so no range starting at 5 is satisfiable, and §14.2 asks for a 416"),
+                snippet: "GET /resource HTTP/1.1\nHost: example.com\nRange: bytes=5-9\n\nHTTP/1.1 206 Partial Content\nContent-Range: bytes 0-1/2\nContent-Length: 2\n\nok",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -506,6 +512,42 @@ impl Rule for RangeAndContentRangeConsistent {
 /// about the field's value -- ten of them `error` -- were unreachable on every
 /// message that had one of these. A client handed `bytes 42-1233/1000` still has
 /// to read it to know what it was given, whatever provoked the 206.
+/// The sentence for a `206` answering a `bytes` range set none of whose
+/// range-specs is satisfiable against the complete length the `206` states;
+/// `None` when one is, when the set is not a valid ranges-specifier (that is
+/// `range_header_syntax`'s), or when the response states no length.
+///
+/// § 14.1.2 makes an `int-range` satisfiable when its first-pos is under the
+/// current length and a `suffix-range` when its suffix-length is not zero; a
+/// set is satisfiable when any member is.
+fn unsatisfiable_range_set(
+    requested: Option<&(String, &str)>,
+    resp: &lint_http_core::http_transaction::ResponseInfo,
+) -> Option<String> {
+    let (unit, set) = requested?;
+    if !unit.eq_ignore_ascii_case("bytes") {
+        return None;
+    }
+    let cr = content_range_as_written(&resp.headers)?;
+    let crate::helpers::content_range::ContentRange::Satisfied {
+        instance_length: Some(length),
+        ..
+    } = crate::helpers::content_range::parse_content_range(&cr).ok()?
+    else {
+        return None;
+    };
+    if crate::helpers::content_range::range_set_satisfiable(set, length)? {
+        return None;
+    }
+    Some(format!(
+        "206 Partial Content answers Range 'bytes={}', and no range in it is satisfiable \
+             against the complete length {length} this response states: each starts at or past \
+             it, or asks for a suffix of no octets, and \u{a7}14.2 has a server send 416 (Range \
+             Not Satisfiable) for such a set",
+        crate::helpers::shown::shown_in_finding(set)
+    ))
+}
+
 fn status_defects(
     tx: &crate::http_transaction::HttpTransaction,
     resp: &lint_http_core::http_transaction::ResponseInfo,
@@ -560,6 +602,9 @@ fn status_defects(
     if resp.status == 206 && has_range_request && !ignored_range {
         if let Some(message) = if_range_found_false(&tx.request.headers, resp) {
             out.push(ctx.report_with(&IF_RANGE_IGNORED, message));
+        }
+        if let Some(message) = unsatisfiable_range_set(requested, resp) {
+            out.push(ctx.report_with(&STATUS_416_MISSING, message));
         }
     }
 
@@ -1749,5 +1794,40 @@ mod tests {
         );
         assert!(v.is_some());
         assert!(v.unwrap().message.contains("invalid range-unit"));
+    }
+
+    /// § 14.1.2's satisfiability, read against the complete length the 206
+    /// states: a set is satisfiable when any member is, a zero suffix never is,
+    /// and a length of `*`, an invalid set or another unit is declined.
+    #[rstest]
+    #[case("bytes=5-9", "bytes 0-1/2", true)]
+    #[case("bytes=-0", "bytes 0-1/2", true)]
+    #[case("bytes=2-, 7-9", "bytes 0-1/2", true)]
+    #[case("bytes=5-9, 0-0", "bytes 0-0/2", false)]
+    #[case("bytes=-1", "bytes 1-1/2", false)]
+    #[case("bytes=1-", "bytes 1-1/2", false)]
+    #[case("bytes=5-9", "bytes 0-1/*", false)]
+    #[case("bytes=9-5", "bytes 0-1/2", false)]
+    #[case("items=5-9", "bytes 0-1/2", false)]
+    fn a_206_answering_an_unsatisfiable_set_owes_a_416(
+        #[case] range: &str,
+        #[case] content_range: &str,
+        #[case] reported: bool,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            206,
+            &[("content-range", content_range), ("content-length", "2")],
+        );
+        tx.request.headers.insert("range", range.parse().unwrap());
+        let found = crate::test_helpers::run_rule_all(
+            &RangeAndContentRangeConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg_with_units(&["bytes", "items"]),
+        )
+        .into_iter()
+        .filter(|v| v.violation == "status_416_missing")
+        .count();
+        assert_eq!(found, usize::from(reported), "{range} / {content_range}");
     }
 }

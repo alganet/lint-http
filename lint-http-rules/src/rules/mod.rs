@@ -2396,10 +2396,16 @@ enabled = "true"
         // A file would have been too coarse here: excusing `auth.rs` whole is
         // how the three walks above would have stayed.
         //
+        // - a range set's satisfiability is one verdict about the set: RFC
+        //   9110 § 14.1.1 makes it satisfiable when any range-spec is, and
+        //   one invalid member makes the whole ranges-specifier invalid,
+        //   which is `range_header_syntax`'s finding and not this walk's.
+        //
         // The host name's labels left this list when the verdict began naming
         // every label that fails it: one answer for `a_b.c_d.example` named
         // neither label, and the repair is in each.
-        const ONE_VALUE_ONE_VERDICT: [(&str, &str); 2] = [
+        const ONE_VALUE_ONE_VERDICT: [(&str, &str); 3] = [
+            ("content_range.rs", "range_set_satisfiable"),
             ("language.rs", "validate_language_tag"),
             ("content_length.rs", "validate_content_length"),
         ];

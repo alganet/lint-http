@@ -24,6 +24,8 @@ A 416 answering a *partial PUT* is the exception: such a request names its range
 
 **Not this rule's findings:** a malformed `Content-Length` belongs to `content_length_valid`, which owns that field's syntax on both sides — this rule declines rather than reporting it a second time; a `Range` value that is not a `ranges-specifier` belongs to `range_header_syntax`, and leaves this rule knowing less rather than guessing.
 
+**A 206 answering a range set none of which is satisfiable** is reported too: RFC 9110 §14.1.2 makes a `bytes` range satisfiable when it starts under the representation's length or is a suffix of at least one octet, and §14.2 asks a server to send 416 for a set with none. The length read is the complete length the 206's own `Content-Range` states, so no history is needed; a length of `*` and a multipart 206 state none, and are declined.
+
 ## Violations
 
 - [content_range_complete_length_conflicting](../violations/content_range_complete_length_conflicting.md) — Content-Range complete-length does not exceed its last-pos
@@ -44,6 +46,7 @@ A 416 answering a *partial PUT* is the exception: such a request names its range
 - [if_range_ignored](../violations/if_range_ignored.md) — A range is sent though the If-Range condition was false
 - [status_206_multipart_forbidden](../violations/status_206_multipart_forbidden.md) — A multipart 206 answers a request that asked for a single range
 - [status_206_unsolicited](../violations/status_206_unsolicited.md) — 206 Partial Content answers a request that asked for no range
+- [status_416_missing](../violations/status_416_missing.md) — A 206 answers a range set no range of which is satisfiable
 - [status_416_unsolicited](../violations/status_416_unsolicited.md) — 416 Range Not Satisfiable answers a request that named no range
 
 ## Specifications
@@ -112,6 +115,20 @@ HTTP/1.1 206 Partial Content
 Content-Range: bytes 0-1/10
 
 # 206 must not be sent if the request did not include a Range header
+```
+
+### ❌ Bad — the representation is 2 octets, so no range starting at 5 is satisfiable, and §14.2 asks for a 416
+
+```http
+GET /resource HTTP/1.1
+Host: example.com
+Range: bytes=5-9
+
+HTTP/1.1 206 Partial Content
+Content-Range: bytes 0-1/2
+Content-Length: 2
+
+ok
 ```
 
 ### ❌ Bad — range handling is defined for GET alone, so a HEAD's Range is one the server ignores
