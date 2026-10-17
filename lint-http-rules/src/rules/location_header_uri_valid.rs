@@ -66,6 +66,7 @@ static DECLARED: &[&ViolationDef] = &[
     &URI_SCHEME_LEADING_LETTER_MISSING,
     &URI_SCHEME_CHARACTER_FORBIDDEN,
     &URI_HOST_EMPTY,
+    &crate::violations::uri::URI_AUTHORITY_MISSING,
     &URI_HOST_CLOSING_BRACKET_MISSING,
     &URI_HOST_TRAILING_CHARACTER_FORBIDDEN,
     &URI_HOST_IP_LITERAL_DELIMITER_MISSING,
@@ -167,6 +168,11 @@ impl RuleMeta for LocationHeaderUriValid {
                 compliance: Compliance::Compliant,
                 label: Some("(a comma is a sub-delim, so it is ordinary data here)"),
                 snippet: "HTTP/1.1 302 Found\nLocation: /archive/1996,1997",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(an https URI with no `//`: one parser reads no host, another reads `a.example/next`)"),
+                snippet: "HTTP/1.1 302 Found\nLocation: https:a.example/next",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -378,6 +384,16 @@ impl Rule for LocationHeaderUriValid {
             // message names the one that governs the value read.
             if let Some(empty) = crate::helpers::authority::http_reference_empty_host(value) {
                 return Some(ctx.report_with(&URI_HOST_EMPTY, empty.message("Location value")));
+            }
+            // And one naming no authority at all: the two schemes' own grammars
+            // write `"://" authority`, which the generic syntax does not.
+            if let Some(missing) =
+                crate::helpers::authority::http_reference_authority_missing(value)
+            {
+                return Some(ctx.report_with(
+                    &crate::violations::uri::URI_AUTHORITY_MISSING,
+                    missing.message("Location value"),
+                ));
             }
 
             // `uri-host [ ":" port ]` is one question with one answer, and the
@@ -851,5 +867,40 @@ mod tests {
     fn needs_a_response() {
         let rule = LocationHeaderUriValid;
         assert!(rule.needs_response());
+    }
+
+    /// An http or https reference whose scheme no `//` follows names no
+    /// authority, which the two schemes' grammars require; a relative reference
+    /// and another scheme are not this.
+    #[rstest]
+    #[case(b"http:/a.example/x", Some("4.2.1"))]
+    #[case(b"https:a.example", Some("4.2.2"))]
+    #[case(b"HTTPS:/x", Some("4.2.2"))]
+    #[case(b"https://a.example/x", None)]
+    #[case(b"/x", None)]
+    #[case(b"mailto:a@b.example", None)]
+    #[case(b"ftp:/x", None)]
+    fn a_reference_naming_no_authority_is_reported(
+        #[case] value: &[u8],
+        #[case] section: Option<&str>,
+    ) {
+        let v = judge(&make_tx_with_locs(&[value]));
+        match section {
+            Some(section) => {
+                let v = v.expect("a finding");
+                assert_eq!(
+                    v.violation,
+                    "uri_authority_missing",
+                    "{}",
+                    String::from_utf8_lossy(value)
+                );
+                assert!(v.message.contains(section), "{}", v.message);
+            }
+            None => assert!(
+                v.is_none_or(|v| v.violation != "uri_authority_missing"),
+                "{}",
+                String::from_utf8_lossy(value)
+            ),
+        }
     }
 }

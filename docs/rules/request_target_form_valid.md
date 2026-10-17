@@ -22,7 +22,7 @@ Reads an HTTP/1.x request-line's request-target and asks two things: which of th
 
 **An absolute-form target may not carry a userinfo.** RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in an `http` or `https` reference sent as a target URI. A capture records an origin-form target rebuilt from `Host`, copying the field's value whole, so a userinfo in the target is read as the client's own writing only where `Host` carries none; where it does, `host_userinfo_forbidden` reports the `Host` and this rule adds nothing beside it. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1).
 
-**Nor may it name no host.** RFC 9110 §4.2.1 and §4.2.2 forbid a sender to generate an `http` or `https` URI with an empty host identifier, so `GET http:///p` is reported. A capture writes exactly that value when it rebuilds an origin-form target beside a `Host` that is absent, empty, repeated or invalid (RFC 9112 §3.3), so the finding is made only beside one `Host` naming a host and port, which a reconstruction would have written into the target.
+**Nor may it name no host.** RFC 9110 §4.2.1 and §4.2.2 forbid a sender to generate an `http` or `https` URI with an empty host identifier, so `GET http:///p` is reported. A capture writes exactly that value when it rebuilds an origin-form target beside a `Host` that is absent, empty, repeated or invalid (RFC 9112 §3.3), so the finding is made only beside one `Host` naming a host and port, which a reconstruction would have written into the target. A target naming no authority at all (`GET http:/h.example/p`) fails the two schemes' own grammars; a reconstruction always writes the `//`, so that one is reported whatever `Host` says.
 
 **What this rule does not decide.**
 
@@ -43,6 +43,7 @@ Reads an HTTP/1.x request-line's request-target and asks two things: which of th
 - [request_target_form_ambiguous](../violations/request_target_form_ambiguous.md) — A request-target derives from two of the four forms at once
 - [request_target_malformed](../violations/request_target_malformed.md) — A request-target derives from none of the four forms
 - [request_target_whitespace_forbidden](../violations/request_target_whitespace_forbidden.md) — A request-target carries whitespace
+- [uri_authority_missing](../violations/uri_authority_missing.md) — An http or https reference names no authority
 - [uri_host_empty](../violations/uri_host_empty.md) — An http or https reference names no host
 - [uri_userinfo_forbidden](../violations/uri_userinfo_forbidden.md) — An http or https reference carries a userinfo
 

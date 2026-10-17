@@ -406,6 +406,35 @@ defects! {
         strength: Strength::Must,
     }
 
+    /// An `http` or `https` reference whose scheme is not followed by `//`:
+    /// `http:/a.example/x`, `https:a.example`. It names no authority at all.
+    ///
+    /// **The generic syntax admits it and the two scheme definitions do not.**
+    /// RFC 3986's `hier-part` has `path-absolute` and `path-rootless`
+    /// alternatives, so both values are URIs; RFC 9110 writes `http-URI` and
+    /// `https-URI` with `"://" authority`, so neither is an http or https URI.
+    /// Not [`URI_HOST_EMPTY`]: that sentence is about an authority written with
+    /// nothing in its host, and here there is none to be empty.
+    ///
+    /// **Two parsers read the value two ways**, which is the harm: an RFC 3986
+    /// resolver keeps `http:/a.example/x` hostless, and the URL Standard reads
+    /// it as `http://a.example/x`; `https:a.example` against an https base is
+    /// a relative path to the URL Standard and an absolute URI to RFC 3986.
+    ///
+    /// `error`, with the grammar entries beside it, and read wherever
+    /// `uri_host_empty` is read (answered 2026-10-16).
+    ///
+    // cite(RFC 9110 § 4.2.1): "http-URI = "http" "://" authority path-abempty [ "?" query ]"
+    // cite(RFC 9110 § 4.2.2): "https-URI = "https" "://" authority path-abempty [ "?" query ]"
+    URI_AUTHORITY_MISSING = {
+        id: "uri_authority_missing",
+        title: "An http or https reference names no authority",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9110_4_2_1, RFC_9110_4_2_2],
+        strength: Strength::Grammar,
+    }
+
     /// An `http` or `https` URI reference carrying the userinfo subcomponent
     /// and its `@`, written as a target URI or in a field value:
     /// `Location: https://user:pw@example.com/`.

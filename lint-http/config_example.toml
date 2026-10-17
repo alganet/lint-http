@@ -3686,6 +3686,11 @@ severity = "error"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.uri_authority_missing]
+# An http or https reference names no authority
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.uri_bracket_forbidden]
 # Path, query or fragment holds a square bracket
 severity = "warn"

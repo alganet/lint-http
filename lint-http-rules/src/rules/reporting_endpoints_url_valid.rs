@@ -13,7 +13,11 @@ use crate::violations::ViolationDef;
 /// defect on every reference a field value carries, so the id is the one
 /// `Location`, `Content-Location`, `Link`, `Refresh`, a CSP `report-uri` and a
 /// `Report-To` endpoint already answer with.
-static DECLARED: &[&ViolationDef] = &[&URI_HOST_EMPTY, &URI_USERINFO_FORBIDDEN];
+static DECLARED: &[&ViolationDef] = &[
+    &URI_HOST_EMPTY,
+    &crate::violations::uri::URI_AUTHORITY_MISSING,
+    &URI_USERINFO_FORBIDDEN,
+];
 
 /// The URLs `Reporting-Endpoints` declares, read for what § 4.2.4 forbids in
 /// them. Whether the field parses as a Dictionary is `structured_headers_valid`'s
@@ -42,7 +46,7 @@ impl RuleMeta for ReportingEndpointsUrlValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads the URL each `Reporting-Endpoints` member declares, which is where a user agent sends the origin's reports.\n\n**An `http` or `https` endpoint may not carry a userinfo.** The Reporting API defines each endpoint as \"a String Item, which is interpreted as a URI-reference\", so the member's string is a reference generated in a field value, and RFC 9110 §4.2.4 forbids a sender to generate the userinfo subcomponent and its `@` in one. A network-path reference (`//user@host/r`) takes the response's scheme and is read the same way; a reference under another scheme is outside the sentence. The finding names the member's key and withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). A member naming no host — `https:///r` — is reported too, under RFC 9110 §4.2.1 and §4.2.2, which forbid a sender to generate an `http` or `https` URI with an empty host identifier; one URL may draw both findings.\n\n**What this rule does not decide.** Whether the field parses as a Dictionary is `structured_headers_valid`'s finding, and a field that does not parse declares no endpoint here either. A member whose value is not a String carries no URL to read, and the Reporting API's requirements that it be one and that the URL be potentially trustworthy are not read yet."
+        "Reads the URL each `Reporting-Endpoints` member declares, which is where a user agent sends the origin's reports.\n\n**An `http` or `https` endpoint may not carry a userinfo.** The Reporting API defines each endpoint as \"a String Item, which is interpreted as a URI-reference\", so the member's string is a reference generated in a field value, and RFC 9110 §4.2.4 forbids a sender to generate the userinfo subcomponent and its `@` in one. A network-path reference (`//user@host/r`) takes the response's scheme and is read the same way; a reference under another scheme is outside the sentence. The finding names the member's key and withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). A member naming no host — `https:///r` — is reported too, under RFC 9110 §4.2.1 and §4.2.2, which forbid a sender to generate an `http` or `https` URI with an empty host identifier; one URL may draw both findings. A member naming no authority at all (`https:/r`) fails the two schemes' own grammars and is reported as that.\n\n**What this rule does not decide.** Whether the field parses as a Dictionary is `structured_headers_valid`'s finding, and a field that does not parse declares no endpoint here either. A member whose value is not a String carries no URL to read, and the Reporting API's requirements that it be one and that the URL be potentially trustworthy are not read yet."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -145,6 +149,13 @@ impl Rule for ReportingEndpointsUrlValid {
             }
             if let Some(empty) = crate::helpers::authority::http_reference_empty_host(&url) {
                 out.push(ctx.report_with(&URI_HOST_EMPTY, empty.message(&subject)));
+            }
+            if let Some(missing) = crate::helpers::authority::http_reference_authority_missing(&url)
+            {
+                out.push(ctx.report_with(
+                    &crate::violations::uri::URI_AUTHORITY_MISSING,
+                    missing.message(&subject),
+                ));
             }
         }
         out

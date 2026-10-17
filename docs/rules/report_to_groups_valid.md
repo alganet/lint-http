@@ -20,13 +20,14 @@ This rule reads the `Report-To` response header — the named endpoint groups an
 
 **The delimiter is what real origins get wrong, and they get it wrong twice.** JSON writes a string with DQUOTE, so `{'group':'default','max_age':3600}` is refused entire — and an origin whose templating wrote `Report-To` with apostrophes wrote its `NEL` the same way. `nel_malformed` reports that one. Both findings are needed for either to be actionable: repairing the policy alone leaves it naming a group that a still-unparseable `Report-To` never declared.
 
-**Members are not read.** MDN names `group`, `max_age` and `endpoints` and marks none of them required, and the draft that did state requirements is a snapshot the W3C has replaced. An entry claiming a member is REQUIRED would rest on no document in force, so the reading stops at the parse — with one exception that is not about the members' presence: an endpoint's `url` is where reports are sent, and an `http` or `https` one carrying a userinfo is reported, because RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in a reference sent as a field value. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). One naming no host is reported too, under RFC 9110 §4.2.1 and §4.2.2.
+**Members are not read.** MDN names `group`, `max_age` and `endpoints` and marks none of them required, and the draft that did state requirements is a snapshot the W3C has replaced. An entry claiming a member is REQUIRED would rest on no document in force, so the reading stops at the parse — with one exception that is not about the members' presence: an endpoint's `url` is where reports are sent, and an `http` or `https` one carrying a userinfo is reported, because RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in a reference sent as a field value. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). One naming no host is reported too, under RFC 9110 §4.2.1 and §4.2.2, and one naming no authority at all, which those sections' grammars refuse.
 
 ## Violations
 
 - [json_number_invalid](../violations/json_number_invalid.md) — A JSON number is past a double's range
 - [report_to_malformed](../violations/report_to_malformed.md) — Report-To does not parse, so none of the endpoint groups it declares exist
 - [report_to_obsolete](../violations/report_to_obsolete.md) — A response declares its endpoint groups in a field that has been replaced
+- [uri_authority_missing](../violations/uri_authority_missing.md) — An http or https reference names no authority
 - [uri_host_empty](../violations/uri_host_empty.md) — An http or https reference names no host
 - [uri_userinfo_forbidden](../violations/uri_userinfo_forbidden.md) — An http or https reference carries a userinfo
 

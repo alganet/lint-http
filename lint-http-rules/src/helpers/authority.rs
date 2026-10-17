@@ -243,6 +243,51 @@ pub fn empty_host_scheme(value: &str) -> Option<&str> {
     host.is_empty().then_some(scheme)
 }
 
+/// An `http` or `https` reference whose scheme no `//` follows, read by
+/// [`http_reference_authority_missing`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReferenceAuthorityMissing<'a> {
+    reference: &'a str,
+    scheme: &'a str,
+}
+
+impl ReferenceAuthorityMissing<'_> {
+    /// The sentence a finding states, with `subject` naming where the
+    /// reference was written.
+    pub fn message(&self, subject: &str) -> String {
+        let lower = self.scheme.to_ascii_lowercase();
+        format!(
+            "{subject} '{}' names the scheme '{}' and no authority: an \"{lower}\" URI is \
+             `\"{lower}\" \"://\" authority path-abempty`, and without the `//` an RFC 3986 \
+             parser reads a URI naming no host where the URL Standard's reads the next \
+             segment as one (RFC 9110 §{})",
+            crate::helpers::shown::shown_in_finding(self.reference),
+            crate::helpers::shown::shown_in_finding(self.scheme),
+            if self.scheme.eq_ignore_ascii_case("http") {
+                "4.2.1"
+            } else {
+                "4.2.2"
+            },
+        )
+    }
+}
+
+/// The scheme of an `http` or `https` reference that carries no authority at
+/// all, its scheme's colon followed by anything but `//`; `None` otherwise.
+///
+/// The other half of [`empty_host_scheme`], which answers for an authority
+/// written empty. A reference with no scheme is a relative one and takes the
+/// base's authority, so it is never this.
+// cite(RFC 9110 § 4.2.1): "http-URI = "http" "://" authority path-abempty [ "?" query ]"
+pub fn http_reference_authority_missing(reference: &str) -> Option<ReferenceAuthorityMissing<'_>> {
+    let scheme = scheme_prefix(reference)?;
+    if !scheme.eq_ignore_ascii_case("http") && !scheme.eq_ignore_ascii_case("https") {
+        return None;
+    }
+    (!reference[scheme.len() + 1..].starts_with("//"))
+        .then_some(ReferenceAuthorityMissing { reference, scheme })
+}
+
 /// Whether a request's `Host` is one field line naming a host and port: the
 /// `Host` a capture would have written into a target it rebuilt.
 ///

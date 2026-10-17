@@ -10,12 +10,13 @@ SPDX-License-Identifier: ISC
 
 Reads the URL each `Reporting-Endpoints` member declares, which is where a user agent sends the origin's reports.
 
-**An `http` or `https` endpoint may not carry a userinfo.** The Reporting API defines each endpoint as "a String Item, which is interpreted as a URI-reference", so the member's string is a reference generated in a field value, and RFC 9110 §4.2.4 forbids a sender to generate the userinfo subcomponent and its `@` in one. A network-path reference (`//user@host/r`) takes the response's scheme and is read the same way; a reference under another scheme is outside the sentence. The finding names the member's key and withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). A member naming no host — `https:///r` — is reported too, under RFC 9110 §4.2.1 and §4.2.2, which forbid a sender to generate an `http` or `https` URI with an empty host identifier; one URL may draw both findings.
+**An `http` or `https` endpoint may not carry a userinfo.** The Reporting API defines each endpoint as "a String Item, which is interpreted as a URI-reference", so the member's string is a reference generated in a field value, and RFC 9110 §4.2.4 forbids a sender to generate the userinfo subcomponent and its `@` in one. A network-path reference (`//user@host/r`) takes the response's scheme and is read the same way; a reference under another scheme is outside the sentence. The finding names the member's key and withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). A member naming no host — `https:///r` — is reported too, under RFC 9110 §4.2.1 and §4.2.2, which forbid a sender to generate an `http` or `https` URI with an empty host identifier; one URL may draw both findings. A member naming no authority at all (`https:/r`) fails the two schemes' own grammars and is reported as that.
 
 **What this rule does not decide.** Whether the field parses as a Dictionary is `structured_headers_valid`'s finding, and a field that does not parse declares no endpoint here either. A member whose value is not a String carries no URL to read, and the Reporting API's requirements that it be one and that the URL be potentially trustworthy are not read yet.
 
 ## Violations
 
+- [uri_authority_missing](../violations/uri_authority_missing.md) — An http or https reference names no authority
 - [uri_host_empty](../violations/uri_host_empty.md) — An http or https reference names no host
 - [uri_userinfo_forbidden](../violations/uri_userinfo_forbidden.md) — An http or https reference carries a userinfo
 

@@ -133,6 +133,7 @@ static DECLARED: &[&ViolationDef] = &[
     &URI_SCHEME_LEADING_LETTER_MISSING,
     &URI_SCHEME_CHARACTER_FORBIDDEN,
     &URI_HOST_EMPTY,
+    &crate::violations::uri::URI_AUTHORITY_MISSING,
     &URI_HOST_CLOSING_BRACKET_MISSING,
     &URI_HOST_TRAILING_CHARACTER_FORBIDDEN,
     &URI_HOST_IP_LITERAL_DELIMITER_MISSING,
@@ -996,6 +997,12 @@ fn link_uri_reference_defect(what: &str, target: &str) -> Option<Defect> {
     // same two sentences.
     if let Some(empty) = crate::helpers::authority::http_reference_empty_host(target) {
         return Some(Defect::named(&URI_HOST_EMPTY, empty.message(what)));
+    }
+    if let Some(missing) = crate::helpers::authority::http_reference_authority_missing(target) {
+        return Some(Defect::named(
+            &crate::violations::uri::URI_AUTHORITY_MISSING,
+            missing.message(what),
+        ));
     }
 
     // `uri-host [ ":" port ]` is one question with one answer, and the shared
