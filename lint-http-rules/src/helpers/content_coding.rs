@@ -68,16 +68,25 @@ pub fn applied_codings(headers: &HeaderMap) -> Vec<String> {
 // cite(RFC 9110 § A): "transfer-coding = token *( OWS ";" OWS transfer-parameter )"
 // cite(RFC 9112 § 7): "All transfer-coding names are case-insensitive and ought to be registered within the HTTP Transfer Coding registry, as defined in Section 7.3."
 pub fn captured_octets_coded(headers: &HeaderMap) -> bool {
-    let transfer_coded =
-        super::headers::combined_field_value_as_written(headers, "transfer-encoding").is_some_and(
-            |value| {
-                super::list::list_members(&value).any(|member| {
-                    let name = member.split(';').next().unwrap_or_default();
-                    !super::headers::trim_ows(name).eq_ignore_ascii_case("chunked")
-                })
-            },
-        );
-    transfer_coded || !applied_codings(headers).is_empty()
+    captured_octets_transfer_coded(headers) || !applied_codings(headers).is_empty()
+}
+
+/// Whether a transfer coding other than `chunked` is still on the captured
+/// octets, which are then not the representation data.
+///
+/// The hop's half of [`captured_octets_coded`], for a reader comparing two
+/// representations' octets with the content coding left on: two responses of
+/// one content coding carry their representation data as captured, unless a
+/// transfer coding below `chunked` coded one of them again on the way.
+pub fn captured_octets_transfer_coded(headers: &HeaderMap) -> bool {
+    super::headers::combined_field_value_as_written(headers, "transfer-encoding").is_some_and(
+        |value| {
+            super::list::list_members(&value).any(|member| {
+                let name = member.split(';').next().unwrap_or_default();
+                !super::headers::trim_ows(name).eq_ignore_ascii_case("chunked")
+            })
+        },
+    )
 }
 
 /// The coding a name denotes: the name folded to lower case, except that the
