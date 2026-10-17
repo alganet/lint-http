@@ -53,6 +53,7 @@ static DECLARED: &[&ViolationDef] = &[
     &DIGEST_CREDENTIALS_PARAMETER_MISSING,
     &DIGEST_CREDENTIALS_PARAMETER_EMPTY,
     &DIGEST_CREDENTIALS_QUOTING_INVALID,
+    &crate::violations::digest_credentials::DIGEST_CREDENTIALS_USERNAME_CONFLICTING,
     &EXT_VALUE_MALFORMED,
     &EXT_VALUE_CHARSET_FORBIDDEN,
     &EXT_VALUE_UTF8_INVALID,
@@ -76,7 +77,7 @@ impl RuleMeta for DigestAuthValid {
     }
 
     fn description(&self) -> &'static str {
-        "Digest credentials must include the required auth-params, each spelled as RFC 7616 says. This rule checks a `Digest` credential for the parameters it cannot be verified without (`username`, `realm`, `nonce`, `uri`, `response`) and for the spelling RFC 7616 gives each of them, in either field that carries one. Whether each parameter is an `auth-param` at all -- a `token` name, an `=`, a `token` or `quoted-string` value -- is RFC 9110 \u{a7}11.2's grammar, and `authorization_credentials_valid` reads it in every credential, Digest's included, so it is not reported here a second time. RFC 7616 §3.8 gives the scheme's proxy half a section of its own and says the client *\"MUST then reissue the request with a Proxy-Authorization header field, with parameters as specified for the Authorization header field\"*, so a `Proxy-Authorization: Digest ...` is read by the same parameters and each finding names the field it read.\n\n**`cnonce` and `nc` are demanded exactly where the credential's own `qop` makes the demand observable.** RFC 7616 §3.4 marks each *\"MUST be used by all implementations\"*; RFC 2617 computes a qop-less response without either and makes both conditional on a qop directive. A credential that carries `qop` is inside both documents' requirements at once — and both compute the `response` value over `cnonce` and `nc`, so their absence leaves the credential unverifiable by the recipient it was written for. A credential with no `qop` is RFC 2617's older shape and neither is demanded of it: RFC 7616 alone would ask for them, but rejecting the qop-less form outright would reject credentials the obsolete document defines and deployed servers still verify, and no observable line short of `qop` separates the two vintages.\n\n**§3.4's two per-parameter quoting MUSTs are enforced in both directions.** A sender *\"MUST only generate the quoted string syntax\"* for `username`, `realm`, `nonce`, `uri`, `response`, `cnonce` and `opaque`, and *\"MUST NOT\"* for `algorithm`, `qop` and `nc` — for historical reasons, which is the point: recipients of each parameter were deployed against one spelling, so the wrong spelling is a credential some verifiers will not read. An unquoted `uri` was deliberately accepted here for a long time and no longer is. `username*`, `userhash` and unknown extension parameters are in neither list, so only the spelling they arrived in is judged.\n\nServers and clients relying on Digest authentication may behave incorrectly when required parameters are missing or malformed."
+        "Digest credentials must include the required auth-params, each spelled as RFC 7616 says. This rule checks a `Digest` credential for the parameters it cannot be verified without (`username`, `realm`, `nonce`, `uri`, `response`) and for the spelling RFC 7616 gives each of them, in either field that carries one. Whether each parameter is an `auth-param` at all -- a `token` name, an `=`, a `token` or `quoted-string` value -- is RFC 9110 \u{a7}11.2's grammar, and `authorization_credentials_valid` reads it in every credential, Digest's included, so it is not reported here a second time. RFC 7616 §3.8 gives the scheme's proxy half a section of its own and says the client *\"MUST then reissue the request with a Proxy-Authorization header field, with parameters as specified for the Authorization header field\"*, so a `Proxy-Authorization: Digest ...` is read by the same parameters and each finding names the field it read.\n\n**`cnonce` and `nc` are demanded exactly where the credential's own `qop` makes the demand observable.** RFC 7616 §3.4 marks each *\"MUST be used by all implementations\"*; RFC 2617 computes a qop-less response without either and makes both conditional on a qop directive. A credential that carries `qop` is inside both documents' requirements at once — and both compute the `response` value over `cnonce` and `nc`, so their absence leaves the credential unverifiable by the recipient it was written for. A credential with no `qop` is RFC 2617's older shape and neither is demanded of it: RFC 7616 alone would ask for them, but rejecting the qop-less form outright would reject credentials the obsolete document defines and deployed servers still verify, and no observable line short of `qop` separates the two vintages.\n\n**§3.4's two per-parameter quoting MUSTs are enforced in both directions.** A sender *\"MUST only generate the quoted string syntax\"* for `username`, `realm`, `nonce`, `uri`, `response`, `cnonce` and `opaque`, and *\"MUST NOT\"* for `algorithm`, `qop` and `nc` — for historical reasons, which is the point: recipients of each parameter were deployed against one spelling, so the wrong spelling is a credential some verifiers will not read. An unquoted `uri` was deliberately accepted here for a long time and no longer is. `username*`, `userhash` and unknown extension parameters are in neither list, so only the spelling they arrived in is judged. A credential carrying both `username` and `username*` is reported, since §3.4 has a recipient treat the pair as an error.\n\nServers and clients relying on Digest authentication may behave incorrectly when required parameters are missing or malformed."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -125,6 +126,11 @@ impl RuleMeta for DigestAuthValid {
                 compliance: Compliance::Compliant,
                 label: Some("(username* is §3.4's answer for a name a quoted-string cannot hold)"),
                 snippet: "GET /protected HTTP/1.1\nAuthorization: Digest username*=UTF-8''%c3%bcser, realm=\"test\", nonce=\"abc\", uri=\"/protected\", response=\"d41d8c\"",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(username and username* together, which §3.4 has a recipient treat as an error)"),
+                snippet: "GET /protected HTTP/1.1\nAuthorization: Digest username=\"a\", username*=UTF-8''a, realm=\"test\", nonce=\"abc\", uri=\"/protected\", response=\"d41d8c\"",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -276,6 +282,17 @@ fn credential_defects(
     // credential's vintage. cnonce and nc are demanded below, behind the
     // observable line that keeps RFC 2617-style credentials checkable.
     // cite(RFC 7616 § 3.4): "If a parameter or its value is improper, or required parameters are missing, the proper response is a 4xx error code."
+    // cite(RFC 7616 § 3.4): "Sending both username and username* in the same header option MUST be treated as an error."
+    if map.contains_key("username") && map.contains_key("username*") {
+        out.push(ctx.report_with(
+            &crate::violations::digest_credentials::DIGEST_CREDENTIALS_USERNAME_CONFLICTING,
+            format!(
+                "{shown} Digest credentials carry both username and username*: a recipient is \
+                 to treat the pair as an error, so the credential fails whatever either value \
+                 says; send username* alone when the name needs it"
+            ),
+        ));
+    }
     let required = ["username", "realm", "nonce", "uri", "response"];
     for &k in &required {
         // **`username*` is how § 3.4 says to send a username
@@ -286,10 +303,10 @@ fn credential_defects(
         // named, adding a `username` beside the `username*`,
         // is the shape the same paragraph calls an error.
         //
-        // Sending both is that error and is not reported here
-        // yet; what this says is only that the extended
-        // spelling satisfies the requirement, which is the
-        // half § 3.4 states about a credential carrying one.
+        // Sending both is that error, reported below as itself;
+        // what this says is only that the extended spelling
+        // satisfies the requirement, which is the half § 3.4
+        // states about a credential carrying one.
         //
         // cite(RFC 7616 § 3.4, label: username-quoted): "If the username contains characters not allowed inside the ABNF quoted-string production, the username* parameter can be used."
         if k == "username" && map.contains_key("username*") {
@@ -1346,5 +1363,36 @@ mod tests {
             digest.iter().all(|id| !framework.contains(id)),
             "{value}: digest {digest:?} beside framework {framework:?}"
         );
+    }
+
+    /// § 3.4 forbids the pair, whatever either value says; one of the two
+    /// alone is the parameter.
+    #[rstest]
+    #[case("Digest username=\"a\", username*=UTF-8''a, realm=\"r\", nonce=\"n\", uri=\"/\", response=\"x\"", true)]
+    #[case(
+        "Digest username*=UTF-8''a, realm=\"r\", nonce=\"n\", uri=\"/\", response=\"x\"",
+        false
+    )]
+    #[case(
+        "Digest username=\"a\", realm=\"r\", nonce=\"n\", uri=\"/\", response=\"x\"",
+        false
+    )]
+    fn username_and_username_star_together_are_an_error(
+        #[case] value: &str,
+        #[case] reported: bool,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("authorization", value)]);
+        let found = crate::test_helpers::run_rule_all(
+            &DigestAuthValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["digest_auth_valid"]),
+        )
+        .into_iter()
+        .filter(|v| v.violation == "digest_credentials_username_conflicting")
+        .count();
+        assert_eq!(found, usize::from(reported), "{value}");
     }
 }

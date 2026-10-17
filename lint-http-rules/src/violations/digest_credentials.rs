@@ -220,6 +220,28 @@ defects! {
         spec: &[RFC_7616_3_4],
     }
 
+    /// A Digest credential carrying both `username` and `username*`.
+    ///
+    /// **`_conflicting`: two spellings of one parameter, and no rule for
+    /// choosing.** § 3.4 gives `username*` as the form for a name a
+    /// `quoted-string` cannot hold, and then forbids the pair: a recipient
+    /// handed both has two usernames, which may agree and may not, and the
+    /// response value is computed over one of them.
+    ///
+    /// `error`, and `Must` (Q8, answered 2026-10-03): the sentence has the
+    /// recipient treat the credential as an error, so it fails verification
+    /// whatever either value says.
+    ///
+    // cite(RFC 7616 § 3.4): "Sending both username and username* in the same header option MUST be treated as an error."
+    DIGEST_CREDENTIALS_USERNAME_CONFLICTING = {
+        id: "digest_credentials_username_conflicting",
+        title: "Digest credentials carry both username and username*",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_7616_3_4],
+        strength: Strength::Must,
+    }
+
     /// An `nc` that is not eight hexadecimal digits: `nc=1`, `nc=0000000g`,
     /// `nc=000000001`.
     ///

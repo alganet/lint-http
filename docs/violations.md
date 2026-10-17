@@ -231,6 +231,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [digest_credentials_parameter_empty](violations/digest_credentials_parameter_empty.md) — A required Digest parameter is written with nothing in it
 - [digest_credentials_parameter_missing](violations/digest_credentials_parameter_missing.md) — Digest credentials omit a parameter the response computation needs
 - [digest_credentials_quoting_invalid](violations/digest_credentials_quoting_invalid.md) — A Digest parameter is written in the syntax its definition refuses
+- [digest_credentials_username_conflicting](violations/digest_credentials_username_conflicting.md) — Digest credentials carry both username and username*
 - [digest_equals_missing](violations/digest_equals_missing.md) — Digest member is written without its '='
 - [digest_field_obsolete](violations/digest_field_obsolete.md) — Digest or Want-Digest is a field RFC 9530 retired
 - [digest_member_empty](violations/digest_member_empty.md) — Digest field writes a comma with no member beside it
