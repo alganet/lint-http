@@ -1807,6 +1807,12 @@ mod tests {
     #[case("bytes=-1", "bytes 1-1/2", false)]
     #[case("bytes=1-", "bytes 1-1/2", false)]
     #[case("bytes=5-9", "bytes 0-1/*", false)]
+    // A first-pos wider than any integer is past every length.
+    #[case(
+        "bytes=99999999999999999999999999999999999999999-",
+        "bytes 0-1/2",
+        true
+    )]
     #[case("bytes=9-5", "bytes 0-1/2", false)]
     #[case("items=5-9", "bytes 0-1/2", false)]
     fn a_206_answering_an_unsatisfiable_set_owes_a_416(
