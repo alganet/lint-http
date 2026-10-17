@@ -1838,6 +1838,12 @@ severity = "warn"
 # SHOULD obliges the sender, so this defaults to warn.
 severity = "warn"
 
+[violations.cookie_max_age_numeral_malformed]
+# Set-Cookie Max-Age is readable but is not non-zero-digit *DIGIT
+# SHOULD obliges the sender, so this defaults to warn.
+# Departs from that: The SHOULD NOT is § 4.1.1's, and the sibling entries that quote it report at `warn` on the strength of it. This one cannot, for the reason `cookie_expires_malformed` cannot: § 5.2.2 is a MUST on the recipient, and it reads every value this entry names, a zero or a negative one as the deletion the sender meant. The sender departed from the grammar and no conforming reader is affected, and `warn` on the web's ordinary way of deleting a cookie is how an operator learns to turn a whole id off.
+severity = "info"
+
 [violations.cookie_name_character_forbidden]
 # Cookie name holds a character outside tchar
 severity = "warn"

@@ -12,6 +12,7 @@ Validate `Set-Cookie` attributes for syntactic correctness and common security c
 
 - Invalid cookie-name tokens.
 - Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).
+- A `Max-Age` a user agent reads that is not the numeral § 4.1.1 asks a server for (`Max-Age=0`, `Max-Age=-1`, `Max-Age=060`), as advice: § 5.2.2 expires a cookie at zero or less, which is the deletion the sender meant, and the grammar's spelling for it is an `Expires` in the past.
 - `SameSite` values other than `Strict`, `Lax`, or `None`.
 - `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).
 - A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.
@@ -40,6 +41,7 @@ It also reports, at `info`, whitespace § 4.1.1's grammar does not print beside 
 - [cookie_flag_value_forbidden](../violations/cookie_flag_value_forbidden.md) — Set-Cookie writes a value on a flag attribute
 - [cookie_max_age_malformed](../violations/cookie_max_age_malformed.md) — Set-Cookie Max-Age is not a number a user agent will read
 - [cookie_max_age_missing](../violations/cookie_max_age_missing.md) — Set-Cookie Max-Age attribute carries no value
+- [cookie_max_age_numeral_malformed](../violations/cookie_max_age_numeral_malformed.md) — Set-Cookie Max-Age is readable but is not non-zero-digit *DIGIT
 - [cookie_name_character_forbidden](../violations/cookie_name_character_forbidden.md) — Cookie name holds a character outside tchar
 - [cookie_name_duplicated](../violations/cookie_name_duplicated.md) — One response sets the same cookie-name on more than one Set-Cookie line
 - [cookie_name_empty](../violations/cookie_name_empty.md) — A cookie-pair is written with an empty cookie-name
@@ -103,6 +105,12 @@ Set-Cookie: SID=1; SameSite=Lax ; Secure
 
 ```http
 Set-Cookie: SID=1; Path=/; Secure;
+```
+
+### ❌ Bad — every user agent deletes the cookie, and § 4.1.1's numeral opens with a non-zero digit; an Expires in the past says it within the grammar
+
+```http
+Set-Cookie: SID=; Path=/; Max-Age=0
 ```
 
 ### ❌ Bad — a line with nothing on it sets no cookie
