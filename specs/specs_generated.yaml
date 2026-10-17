@@ -10720,7 +10720,7 @@ sources:
     - file: lint-http-rules/src/helpers/content_range.rs
       line: 89
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 309
+      line: 314
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 60
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
@@ -10740,7 +10740,7 @@ sources:
     - file: lint-http-rules/src/helpers/accept_ranges.rs
       line: 103
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 310
+      line: 315
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 342
     - file: lint-http-rules/src/rules/range_header_syntax.rs
@@ -11518,7 +11518,7 @@ sources:
     snippet: In the byte-range syntax, first-pos, last-pos, and suffix-length are expressed as decimal number of octets.  Since there is no predefined limit to the length of content, recipients MUST anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows.
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 427
+      line: 432
     - file: lint-http-rules/src/rules/range_header_syntax.rs
       line: 519
     - file: lint-http-rules/src/violations/content_range.rs
@@ -11528,9 +11528,9 @@ sources:
     snippet: A Content-Range field value is invalid if it contains a range-resp that has a last-pos value less than its first-pos value, or a complete-length value less than or equal to its last-pos value.
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 372
+      line: 377
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 388
+      line: 393
     - file: lint-http-rules/src/violations/content_range.rs
       line: 215
     - file: lint-http-rules/src/violations/content_range.rs
@@ -11540,7 +11540,7 @@ sources:
     snippet: Content-Range = range-unit SP ( range-resp / unsatisfied-range )
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 325
+      line: 330
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 60
     - file: lint-http-rules/src/violations/content_range.rs
@@ -11556,9 +11556,9 @@ sources:
     snippet: complete-length = 1*DIGIT
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 347
+      line: 352
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 426
+      line: 431
     - file: lint-http-rules/src/violations/content_range.rs
       line: 182
   - label: lint-http-rules/src/helpers/content_range.rs (8)
@@ -11566,7 +11566,7 @@ sources:
     snippet: incl-range = first-pos "-" last-pos
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 357
+      line: 362
     - file: lint-http-rules/src/helpers/response_content.rs
       line: 100
     - file: lint-http-rules/src/violations/content_range.rs
@@ -11576,7 +11576,7 @@ sources:
     snippet: range-resp = incl-range "/" ( complete-length / "*" )
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 356
+      line: 361
     - file: lint-http-rules/src/helpers/response_content.rs
       line: 99
     - file: lint-http-rules/src/violations/content_range.rs
@@ -11586,7 +11586,7 @@ sources:
     snippet: unsatisfied-range = "*/" complete-length
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 340
+      line: 345
     - file: lint-http-rules/src/violations/content_range.rs
       line: 155
   - label: lint-http-rules/src/helpers/content_range.rs (11)
@@ -11594,7 +11594,7 @@ sources:
     snippet: A field value does not include leading or trailing whitespace.
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 326
+      line: 331
     - file: lint-http-rules/src/helpers/product.rs
       line: 197
     - file: lint-http-rules/src/rules/alt_used_valid.rs

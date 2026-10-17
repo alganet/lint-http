@@ -245,10 +245,15 @@ impl ContentRangeDefect<'_> {
 // cite(RFC 9110 § 14.1.1): "A valid ranges-specifier is "satisfiable" if it contains at least one range-spec that is satisfiable, as defined by the indicated range-unit."
 // cite(RFC 9110 § 14.1.2): "For a GET request, a valid bytes range-spec is satisfiable if it is either:"
 pub fn range_set_satisfiable(set: &str, length: u128) -> Option<bool> {
+    // `1*DIGIT` read as written, saturating: a position wider than any integer
+    // is still past every length, and a parser refusing it would decline a set
+    // the production admits.
     let digits = |s: &str| {
-        (!s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
-            .then(|| s.parse::<u128>().ok())
-            .flatten()
+        (!s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())).then(|| {
+            s.bytes().fold(0u128, |n, b| {
+                n.saturating_mul(10).saturating_add(u128::from(b - b'0'))
+            })
+        })
     };
     let mut members = 0;
     for member in crate::helpers::list::list_members(set) {
