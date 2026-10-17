@@ -12,7 +12,7 @@ Digest credentials must include the required auth-params, each spelled as RFC 76
 
 **`cnonce` and `nc` are demanded exactly where the credential's own `qop` makes the demand observable.** RFC 7616 §3.4 marks each *"MUST be used by all implementations"*; RFC 2617 computes a qop-less response without either and makes both conditional on a qop directive. A credential that carries `qop` is inside both documents' requirements at once — and both compute the `response` value over `cnonce` and `nc`, so their absence leaves the credential unverifiable by the recipient it was written for. A credential with no `qop` is RFC 2617's older shape and neither is demanded of it: RFC 7616 alone would ask for them, but rejecting the qop-less form outright would reject credentials the obsolete document defines and deployed servers still verify, and no observable line short of `qop` separates the two vintages.
 
-**§3.4's two per-parameter quoting MUSTs are enforced in both directions.** A sender *"MUST only generate the quoted string syntax"* for `username`, `realm`, `nonce`, `uri`, `response`, `cnonce` and `opaque`, and *"MUST NOT"* for `algorithm`, `qop` and `nc` — for historical reasons, which is the point: recipients of each parameter were deployed against one spelling, so the wrong spelling is a credential some verifiers will not read. An unquoted `uri` was deliberately accepted here for a long time and no longer is. `username*`, `userhash` and unknown extension parameters are in neither list, so only the spelling they arrived in is judged.
+**§3.4's two per-parameter quoting MUSTs are enforced in both directions.** A sender *"MUST only generate the quoted string syntax"* for `username`, `realm`, `nonce`, `uri`, `response`, `cnonce` and `opaque`, and *"MUST NOT"* for `algorithm`, `qop` and `nc` — for historical reasons, which is the point: recipients of each parameter were deployed against one spelling, so the wrong spelling is a credential some verifiers will not read. An unquoted `uri` was deliberately accepted here for a long time and no longer is. `username*`, `userhash` and unknown extension parameters are in neither list, so only the spelling they arrived in is judged. A credential carrying both `username` and `username*` is reported, since §3.4 has a recipient treat the pair as an error.
 
 Servers and clients relying on Digest authentication may behave incorrectly when required parameters are missing or malformed.
 
@@ -21,6 +21,7 @@ Servers and clients relying on Digest authentication may behave incorrectly when
 - [digest_credentials_parameter_empty](../violations/digest_credentials_parameter_empty.md) — A required Digest parameter is written with nothing in it
 - [digest_credentials_parameter_missing](../violations/digest_credentials_parameter_missing.md) — Digest credentials omit a parameter the response computation needs
 - [digest_credentials_quoting_invalid](../violations/digest_credentials_quoting_invalid.md) — A Digest parameter is written in the syntax its definition refuses
+- [digest_credentials_username_conflicting](../violations/digest_credentials_username_conflicting.md) — Digest credentials carry both username and username*
 - [ext_value_charset_forbidden](../violations/ext_value_charset_forbidden.md) — An extended parameter value names a character encoding reserved for future use
 - [ext_value_malformed](../violations/ext_value_malformed.md) — An extended parameter value is no ext-value
 - [ext_value_utf8_invalid](../violations/ext_value_utf8_invalid.md) — An extended parameter value's percent-escapes decode to no UTF-8
@@ -83,6 +84,13 @@ Authorization: Digest username="Mufasa", realm="test", nonce="abc", uri="/protec
 ```http
 GET /protected HTTP/1.1
 Authorization: Digest username*=UTF-8''%c3%bcser, realm="test", nonce="abc", uri="/protected", response="d41d8c"
+```
+
+### ❌ Bad (username and username* together, which §3.4 has a recipient treat as an error)
+
+```http
+GET /protected HTTP/1.1
+Authorization: Digest username="a", username*=UTF-8''a, realm="test", nonce="abc", uri="/protected", response="d41d8c"
 ```
 
 ### ❌ Bad (a username* whose percent-escape is not hexadecimal)

@@ -2036,6 +2036,11 @@ severity = "warn"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.digest_credentials_username_conflicting]
+# Digest credentials carry both username and username*
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.digest_equals_missing]
 # Digest member is written without its '='
 # GRAMMAR obliges the sender, so this defaults to error.
