@@ -20,34 +20,72 @@
 /// and a shared answer that hands back prose forces both to embed a sentence
 /// written for neither. Naming the defects lets each caller word its own
 /// finding while agreeing about what went wrong.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PreferredNameDefect {
     /// More than 255 octets in the name as a whole.
     // cite(RFC 1035 § 2.3.4): "names 255 octets or less"
     TooLong,
     /// A `.` with nothing between it and its neighbour.
     EmptyLabel,
-    /// A single label over 63 octets.
+    /// A single label over 63 octets, with the label.
     // cite(RFC 1035 § 2.3.1): "Labels must be 63 characters or less."
-    LabelTooLong,
-    /// A label opening or closing on `-`. Only the hyphen is checked at the
-    /// ends: § 2.3.1 wanted a letter first, and RFC 1123 § 2 relaxed that to a
-    /// letter *or a digit*, so `1.example.com` is not this function's to refuse.
-    LabelHyphenAtEdge,
-    /// A label octet outside letters, digits and hyphen.
-    LabelBadCharacter,
+    LabelTooLong(String),
+    /// Labels opening or closing on `-`, every one of them. Only the hyphen is
+    /// checked at the ends: § 2.3.1 wanted a letter first, and RFC 1123 § 2
+    /// relaxed that to a letter *or a digit*, so `1.example.com` is not this
+    /// function's to refuse.
+    LabelHyphenAtEdge(Vec<String>),
+    /// Labels holding an octet outside letters, digits and hyphen, every one of
+    /// them, each with the first such octet.
+    LabelBadCharacter(Vec<(String, char)>),
 }
 
 impl PreferredNameDefect {
     /// The finding fragment. Every caller embeds this after naming the field it
     /// read the name out of.
-    pub fn message(self) -> &'static str {
+    ///
+    /// **A label defect names its labels.** A name can fail in more than one
+    /// label, and "domain label contains invalid character" was one sentence for
+    /// `a_b.example` and `a_b.c_d.example` alike, naming neither the label nor
+    /// the octet an operator has to find.
+    pub fn message(&self) -> String {
+        let quoted = |label: &str| format!("'{}'", crate::helpers::shown::shown_in_finding(label));
         match self {
-            Self::TooLong => "domain total length exceeds 255 characters",
-            Self::EmptyLabel => "domain contains empty label",
-            Self::LabelTooLong => "domain label exceeds 63 characters",
-            Self::LabelHyphenAtEdge => "domain label must not start or end with '-'",
-            Self::LabelBadCharacter => "domain label contains invalid character",
+            Self::TooLong => "domain total length exceeds 255 characters".to_string(),
+            Self::EmptyLabel => "domain contains empty label".to_string(),
+            Self::LabelTooLong(label) => format!(
+                "domain label {} is {} characters, past 63",
+                quoted(label),
+                label.len()
+            ),
+            Self::LabelHyphenAtEdge(labels) => format!(
+                "domain label{} {} must not start or end with '-'",
+                if labels.len() > 1 { "s" } else { "" },
+                labels
+                    .iter()
+                    .map(|l| quoted(l))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+            Self::LabelBadCharacter(labels) => match labels.as_slice() {
+                [(label, c)] => format!(
+                    "domain label {} holds {}, which is not a letter, a digit or '-'",
+                    quoted(label),
+                    crate::helpers::shown::describe_char(*c)
+                ),
+                _ => format!(
+                    "domain labels {} hold characters that are not letters, digits or '-'",
+                    labels
+                        .iter()
+                        .map(|(l, c)| format!(
+                            "{} ({})",
+                            quoted(l),
+                            crate::helpers::shown::describe_char(*c)
+                        ))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            },
         }
     }
 }
@@ -58,7 +96,7 @@ impl PreferredNameDefect {
 /// is the shared syntax underneath, kept as a distinct variant so a caller can
 /// tell "you sent an IP address, which a `Domain` may never be" apart from "this
 /// is a domain name and it is malformed".
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CookieDomainDefect {
     /// Nothing there after trimming.
     Empty,
@@ -77,13 +115,15 @@ pub enum CookieDomainDefect {
 
 impl CookieDomainDefect {
     /// The finding fragment.
-    pub fn message(self) -> &'static str {
+    pub fn message(&self) -> String {
         match self {
-            Self::Empty => "empty domain",
-            Self::EmptyAfterLeadingDot => "domain empty after removing leading dot",
-            Self::WhitespaceOrControl => "domain contains whitespace or control characters",
-            Self::Ipv6Literal => "domain must not be an IPv6 literal",
-            Self::Ipv4Address => "domain must not be an IPv4 address",
+            Self::Empty => "empty domain".to_string(),
+            Self::EmptyAfterLeadingDot => "domain empty after removing leading dot".to_string(),
+            Self::WhitespaceOrControl => {
+                "domain contains whitespace or control characters".to_string()
+            }
+            Self::Ipv6Literal => "domain must not be an IPv6 literal".to_string(),
+            Self::Ipv4Address => "domain must not be an IPv4 address".to_string(),
             Self::PreferredName(defect) => defect.message(),
         }
     }
@@ -166,29 +206,44 @@ pub fn preferred_name_syntax_defect(s: &str) -> Option<PreferredNameDefect> {
         return Some(PreferredNameDefect::TooLong);
     }
 
-    for label in s.split('.') {
-        if label.is_empty() {
-            return Some(PreferredNameDefect::EmptyLabel);
-        }
-        // cite(RFC 1035 § 2.3.1): "Labels must be 63 characters or less."
-        if label.len() > 63 {
-            return Some(PreferredNameDefect::LabelTooLong);
-        }
-        let first = label.chars().next().expect("label verified non-empty");
-        let last = label.chars().next_back().expect("label verified non-empty");
-        // Only the hyphen is checked at the ends, not "starts with a letter". That is
-        // not an oversight: § 2.3.1's rule was letter-first, and RFC 1123 changed it.
-        // A label may open with a digit, and `1.example.com` is not our business to
-        // reject — so the quote below is deliberately the clause about the *end* and
-        // the interior, which is the part this branch actually enforces.
-        // cite(RFC 1035 § 2.3.1): "end with a letter or digit, and have as interior characters only letters, digits, and hyphen."
-        // cite(RFC 1123 § 2): "the restriction on the first character is relaxed to allow either a letter or a digit."
-        if first == '-' || last == '-' {
-            return Some(PreferredNameDefect::LabelHyphenAtEdge);
-        }
-        if !label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
-            return Some(PreferredNameDefect::LabelBadCharacter);
-        }
+    // The two whole-name answers stop the walk; the label answers are gathered,
+    // so a finding names every label that fails the check it reports. The
+    // checks keep their order: an empty label, then a long one, then an edge
+    // hyphen, then an octet.
+    let labels: Vec<&str> = s.split('.').collect();
+    if labels.iter().any(|label| label.is_empty()) {
+        return Some(PreferredNameDefect::EmptyLabel);
+    }
+    // cite(RFC 1035 § 2.3.1): "Labels must be 63 characters or less."
+    if let Some(label) = labels.iter().find(|label| label.len() > 63) {
+        return Some(PreferredNameDefect::LabelTooLong(label.to_string()));
+    }
+    // Only the hyphen is checked at the ends, not "starts with a letter". That is
+    // not an oversight: § 2.3.1's rule was letter-first, and RFC 1123 changed it.
+    // A label may open with a digit, and `1.example.com` is not our business to
+    // reject — so the quote below is deliberately the clause about the *end* and
+    // the interior, which is the part this branch actually enforces.
+    // cite(RFC 1035 § 2.3.1): "end with a letter or digit, and have as interior characters only letters, digits, and hyphen."
+    // cite(RFC 1123 § 2): "the restriction on the first character is relaxed to allow either a letter or a digit."
+    let edges: Vec<String> = labels
+        .iter()
+        .filter(|label| label.starts_with('-') || label.ends_with('-'))
+        .map(|label| label.to_string())
+        .collect();
+    if !edges.is_empty() {
+        return Some(PreferredNameDefect::LabelHyphenAtEdge(edges));
+    }
+    let bad: Vec<(String, char)> = labels
+        .iter()
+        .filter_map(|label| {
+            label
+                .chars()
+                .find(|c| !(c.is_ascii_alphanumeric() || *c == '-'))
+                .map(|c| (label.to_string(), c))
+        })
+        .collect();
+    if !bad.is_empty() {
+        return Some(PreferredNameDefect::LabelBadCharacter(bad));
     }
 
     None
@@ -253,7 +308,10 @@ mod tests {
             assert_eq!(
                 got,
                 Err(CookieDomainDefect::PreferredName(
-                    PreferredNameDefect::LabelBadCharacter
+                    PreferredNameDefect::LabelBadCharacter(vec![(
+                        format!("exa{octet}mple"),
+                        octet
+                    )])
                 )),
                 "an obs-text octet is the label's defect, under the label's entry"
             );
@@ -277,8 +335,25 @@ mod tests {
         let long = format!("{}.example", "a".repeat(64));
         assert_eq!(
             preferred_name_syntax_defect(&long),
-            Some(PreferredNameDefect::LabelTooLong)
+            Some(PreferredNameDefect::LabelTooLong("a".repeat(64)))
         );
+    }
+
+    /// A label defect names every label that fails it, with the octet; one
+    /// sentence for `a_b.example` and `a_b.c_d.example` named neither.
+    #[rstest]
+    #[case(
+        "a_b.example",
+        "domain label 'a_b' holds '_', which is not a letter, a digit or '-'"
+    )]
+    #[case("a_b.c_d.example", "domain labels 'a_b' ('_'), 'c_d' ('_') hold characters that are not letters, digits or '-'")]
+    #[case(
+        "-a.b-.example",
+        "domain labels '-a', 'b-' must not start or end with '-'"
+    )]
+    fn a_label_defect_names_its_labels(#[case] name: &str, #[case] says: &str) {
+        let defect = preferred_name_syntax_defect(name).expect(name);
+        assert_eq!(defect.message(), says, "{name}");
     }
 
     #[test]

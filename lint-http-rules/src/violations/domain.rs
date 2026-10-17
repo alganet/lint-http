@@ -129,13 +129,13 @@ defects! {
 
 /// The defect a [`PreferredNameDefect`] reports as, for every field that reads
 /// a name through the shared syntax.
-pub fn preferred_name_defect(defect: PreferredNameDefect) -> &'static ViolationDef {
+pub fn preferred_name_defect(defect: &PreferredNameDefect) -> &'static ViolationDef {
     match defect {
         PreferredNameDefect::TooLong => &DOMAIN_NAME_LENGTH_INVALID,
         PreferredNameDefect::EmptyLabel => &DOMAIN_LABEL_EMPTY,
-        PreferredNameDefect::LabelTooLong => &DOMAIN_LABEL_LENGTH_INVALID,
-        PreferredNameDefect::LabelHyphenAtEdge => &DOMAIN_LABEL_EDGE_HYPHEN_FORBIDDEN,
-        PreferredNameDefect::LabelBadCharacter => &DOMAIN_LABEL_CHARACTER_FORBIDDEN,
+        PreferredNameDefect::LabelTooLong(_) => &DOMAIN_LABEL_LENGTH_INVALID,
+        PreferredNameDefect::LabelHyphenAtEdge(_) => &DOMAIN_LABEL_EDGE_HYPHEN_FORBIDDEN,
+        PreferredNameDefect::LabelBadCharacter(_) => &DOMAIN_LABEL_CHARACTER_FORBIDDEN,
     }
 }
 
@@ -152,19 +152,19 @@ mod tests {
             (PreferredNameDefect::TooLong, "domain_name_length_invalid"),
             (PreferredNameDefect::EmptyLabel, "domain_label_empty"),
             (
-                PreferredNameDefect::LabelTooLong,
+                PreferredNameDefect::LabelTooLong("a".into()),
                 "domain_label_length_invalid",
             ),
             (
-                PreferredNameDefect::LabelHyphenAtEdge,
+                PreferredNameDefect::LabelHyphenAtEdge(vec!["a-".into()]),
                 "domain_label_edge_hyphen_forbidden",
             ),
             (
-                PreferredNameDefect::LabelBadCharacter,
+                PreferredNameDefect::LabelBadCharacter(vec![("a_b".into(), '_')]),
                 "domain_label_character_forbidden",
             ),
         ] {
-            assert_eq!(preferred_name_defect(defect).id, id);
+            assert_eq!(preferred_name_defect(&defect).id, id);
         }
     }
 }
