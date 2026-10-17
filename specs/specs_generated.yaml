@@ -202,7 +202,7 @@ sources:
     snippet: This specification depends on the Infra Standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1359
+      line: 1360
   - label: options_method_capabilities
     section: § 3.3.3
     snippet: 'An HTTP response to a CORS-preflight request can include the following headers:'
@@ -560,7 +560,7 @@ sources:
     snippet: This specification depends on Infra.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1358
+      line: 1359
 - label: HTML Links
   url: https://html.spec.whatwg.org/multipage/links.html
   type: text/html
@@ -976,7 +976,7 @@ sources:
     snippet: This specification depends on the Infra Standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1361
+      line: 1362
 - label: URL
   url: https://url.spec.whatwg.org/
   type: text/html
@@ -1002,7 +1002,7 @@ sources:
     snippet: This specification depends on Infra.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1360
+      line: 1361
   - label: refresh
     section: § 4.3
     snippet: A path-relative-URL string must be zero or more URL-path-segment strings, separated from each other by U+002F (/), and not start with U+002F (/).
@@ -1074,13 +1074,13 @@ sources:
     snippet: All of the above is applicable to both this standard and any document that uses this standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1357
+      line: 1358
   - label: mod (2)
     section: § 2.1
     snippet: These keywords have equivalent meaning when written in lowercase and cannot appear in non-normative content.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1356
+      line: 1357
   - label: refresh_header_syntax
     section: § 4.5
     snippet: To isomorphic decode a byte sequence input, return a string whose code point length is equal to input’s length and whose code points have the same values as the values of input’s bytes, in the same order.
@@ -1102,7 +1102,7 @@ sources:
     snippet: This specification depends on the Infra Standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1362
+      line: 1363
   - label: x_content_type_options_present
     section: § 4.6
     snippet: 'A JavaScript MIME type is any MIME type whose essence is one of the following:'
@@ -1463,7 +1463,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1363
+      line: 1364
 - label: WebVTT
   url: https://www.w3.org/TR/webvtt1/
   type: text/html
@@ -1478,7 +1478,7 @@ sources:
     snippet: For readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1372
+      line: 1373
 - label: Clear-Site-Data
   url: https://www.w3.org/TR/clear-site-data/
   type: text/html
@@ -1506,7 +1506,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1364
+      line: 1365
 - label: Secure Contexts
   url: https://www.w3.org/TR/secure-contexts/
   type: text/html
@@ -1569,7 +1569,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1365
+      line: 1366
   - label: sec_fetch_dest_value_valid
     section: § 2.1
     snippet: If r’s destination is the empty string, set header’s value to the string "empty"
@@ -1667,7 +1667,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1366
+      line: 1367
   - label: timing_allow_origin_valid
     snippet: Timing-Allow-Origin = 1#( origin-or-null / wildcard )
     cited_by:
@@ -1705,7 +1705,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1367
+      line: 1368
   - label: metric-name grammar
     section: § 2
     snippet: '*( OWS ";" OWS server-timing-param ) metric-name = token'
@@ -1828,7 +1828,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1369
+      line: 1370
   - label: permissions_policy
     section: § 5.2
     snippet: Member Values may have a Parameter named "report-to", whose value must be a Token.
@@ -1991,7 +1991,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1368
+      line: 1369
   - label: referer_uri_valid
     section: § 10.1
     snippet: The referrer policies "origin", "origin-when-cross-origin" and "unsafe-url" might leak the origin and the URL of a secure site respectively via insecure transport.
@@ -2089,25 +2089,25 @@ sources:
     snippet: policy for the origin. The user agent MUST process the first valid
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 256
+      line: 279
   - label: nel_policy_valid (2)
     section: § 4.1.1
     snippet: and OPTIONAL if the intent is to remove a previous registration – see
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 369
+      line: 392
   - label: nel_policy_valid (3)
     section: § 4.1.3
     snippet: include_subdomains is present in the object, or its value
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 445
+      line: 468
   - label: nel_policy_valid (4)
     section: § 4.1.4
     snippet: its value MUST be a number between 0.0 and
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 401
+      line: 424
     - file: lint-http-rules/src/violations/nel.rs
       line: 226
   - label: nel_policy_valid (5)
@@ -2115,25 +2115,25 @@ sources:
     snippet: value MUST be a number between 0.0 and 1.0,
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 402
+      line: 425
   - label: nel_policy_valid (6)
     section: § 4.1.7
     snippet: about this origin. If present, its value MUST be a list of
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 423
+      line: 446
   - label: nel_policy_valid (7)
     section: § 4.2
     snippet: If item has a member named request_headers, whose value is not a list, or if any element of that list is not a string, abort these steps.
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 422
+      line: 445
   - label: nel_policy_valid (8)
     section: § 4.2
     snippet: If item has no member named max_age, or that member's value is not a number, abort these steps.
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 324
+      line: 347
     - file: lint-http-rules/src/violations/nel.rs
       line: 156
   - label: nel_policy_valid (9)
@@ -2141,19 +2141,19 @@ sources:
     snippet: If the value of item's max_age member is 0, then remove any NEL policy from the policy cache whose origin is
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 368
+      line: 391
   - label: nel_policy_valid (10)
     section: § 4.2
     snippet: Let item be the first element of list.
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 255
+      line: 278
   - label: nel_policy_valid (11)
     section: § 4.2
     snippet: Let list be the result of executing the algorithm defined in Section 4 of [HTTP-JFV] on header. If that algorithm results in an error, or if list is empty, abort these steps.
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 236
+      line: 259
     - file: lint-http-rules/src/violations/nel.rs
       line: 135
   - label: NEL sends its reports to an endpoint group
@@ -2161,7 +2161,7 @@ sources:
     snippet: The report_to member specifies the endpoint group that reports for this NEL policy will be sent to.
     cited_by:
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 168
+      line: 170
     - file: lint-http-rules/src/violations/report_to.rs
       line: 102
 - label: Reporting API
@@ -2194,7 +2194,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1370
+      line: 1371
   - label: structured_headers_valid
     section: § 3.2
     snippet: for its origin by sending an empty Accept-CH header in a response
@@ -2209,7 +2209,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1371
+      line: 1372
   - label: sec_fetch_storage_access_value_valid
     section: § 4.1
     snippet: In order to support forward-compatibility with as-yet-unknown semantics, servers SHOULD ignore this header if it contains an invalid value.
@@ -2503,17 +2503,17 @@ sources:
     snippet: combine all header field instances into a single field as per
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 193
+      line: 200
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 141
+      line: 143
   - label: nel_policy_valid (2)
     section: § 4
     snippet: run the resulting octet sequence through a JSON parser.
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 210
+      line: 217
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 201
+      line: 203
   - label: Report-To grammar
     section: § 2
     snippet: 'json-field-value = #json-field-item'
@@ -2555,21 +2555,21 @@ sources:
     snippet: It is a deprecated part of an earlier iteration of the
     cited_by:
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 158
+      line: 160
     - file: lint-http-rules/src/violations/report_to.rs
       line: 100
   - label: report_to_groups_valid (2)
     snippet: One or more endpoint-group definitions, defined as a JSON array that omits the surrounding
     cited_by:
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 200
+      line: 202
     - file: lint-http-rules/src/violations/report_to.rs
       line: 145
   - label: report_to_groups_valid (3)
     snippet: This header has been replaced by the
     cited_by:
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 157
+      line: 159
     - file: lint-http-rules/src/violations/report_to.rs
       line: 99
 - label: MDN X-XSS-Protection
@@ -3191,7 +3191,7 @@ sources:
     snippet: '| "302" ; Moved Temporarily'
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 42
+      line: 43
 - label: RFC 2119
   url: https://www.rfc-editor.org/rfc/rfc2119.html
   fragments:
@@ -3293,31 +3293,31 @@ sources:
     snippet: '| "408" ; Section 10.4.9: Request Time-out'
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 43
+      line: 44
   - label: problem_details_structure_valid (2)
     section: § 6.1.1
     snippet: '| "413" ; Section 10.4.14: Request Entity Too Large'
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 44
+      line: 45
   - label: problem_details_structure_valid (3)
     section: § 6.1.1
     snippet: '| "414" ; Section 10.4.15: Request-URI Too Large'
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 45
+      line: 46
   - label: problem_details_structure_valid (4)
     section: § 6.1.1
     snippet: '| "416" ; Section 10.4.17: Requested range not satisfiable'
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 46
+      line: 47
   - label: problem_details_structure_valid (5)
     section: § 6.1.1
     snippet: '| "504" ; Section 10.5.5: Gateway Time-out'
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 47
+      line: 48
   - label: sec_websocket_extensions_syntax
     section: § 2.1
     snippet: Except where noted otherwise, linear white space (LWS) can be included between any two adjacent words (token or quoted-string), and between adjacent words and separators, without changing the interpretation of a field.
@@ -3942,7 +3942,7 @@ sources:
     snippet: Although schemes are case-insensitive, the canonical form is lowercase and documents that specify schemes must do so with lowercase letters.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 213
+      line: 214
   - label: referer_uri_valid
     section: § 3.2.1
     snippet: Use of the format "user:password" in the userinfo field is deprecated.
@@ -4103,7 +4103,7 @@ sources:
     snippet: The 422 (Unprocessable Entity) status code means the server understands the content type of the request entity (hence a 415(Unsupported Media Type) status code is inappropriate), and the syntax of the request entity is correct (thus a 400 (Bad Request) status code is inappropriate) but was unable to process the contained instructions.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 49
+      line: 50
 - label: RFC 5234
   url: https://www.rfc-editor.org/rfc/rfc5234.html
   fragments:
@@ -4148,25 +4148,25 @@ sources:
     snippet: The equal sign separates the name from the definition of the rule.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1543
+      line: 1544
   - label: mod (2)
     section: § 3.3
     snippet: 'ABNF permits this incremental definition through the construct:'
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1544
+      line: 1545
   - label: mod (3)
     section: § 3.6
     snippet: The operator "*" preceding an element indicates repetition.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1574
+      line: 1575
   - label: problem_details_structure_valid
     section: § B.1
     snippet: ALPHA          =  %x41-5A / %x61-7A   ; A-Z / a-z
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 65
+      line: 66
 - label: RFC 5322
   url: https://www.rfc-editor.org/rfc/rfc5322.html
   fragments:
@@ -6662,7 +6662,7 @@ sources:
     snippet: The 413 (Payload Too Large) status code indicates that the server is refusing to process a request because the request payload is larger than the server is willing or able to process.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 48
+      line: 49
 - label: RFC 7234
   url: https://www.rfc-editor.org/rfc/rfc7234.html
   fragments:
@@ -7743,19 +7743,19 @@ sources:
     snippet: The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all capitals, as shown here.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1511
+      line: 1512
   - label: mod (2)
     section: § 2
     snippet: The words have the meanings specified herein only when they are in all capitals.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1318
+      line: 1319
   - label: mod (3)
     section: § 2
     snippet: When these words are not capitalized, they have their normal English meanings and are not affected by this document.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1319
+      line: 1320
 - label: RFC 8187
   url: https://www.rfc-editor.org/rfc/rfc8187.html
   fragments:
@@ -7879,6 +7879,26 @@ sources:
 - label: RFC 8259
   url: https://www.rfc-editor.org/rfc/rfc8259.html
   fragments:
+  - label: json
+    section: § 6
+    snippet: A JSON number such as 1E400 or 3.141592653589793238462643383279 may indicate potential interoperability problems, since it suggests that the software that created it expects receiving software to have greater capabilities for numeric magnitude and precision than is widely available.
+    cited_by:
+    - file: lint-http-rules/src/violations/json.rs
+      line: 47
+  - label: json (2)
+    section: § 9
+    snippet: An implementation may set limits on the range and precision of numbers.
+    cited_by:
+    - file: lint-http-rules/src/violations/json.rs
+      line: 48
+  - label: lint-http-rules/src/helpers/json.rs
+    section: § 6
+    snippet: This specification allows implementations to set limits on the range and precision of numbers accepted.
+    cited_by:
+    - file: lint-http-rules/src/helpers/json.rs
+      line: 16
+    - file: lint-http-rules/src/violations/json.rs
+      line: 46
   - label: problem_details
     section: § 2
     snippet: A JSON text is a serialized value.
@@ -7898,7 +7918,7 @@ sources:
     snippet: JSON text exchanged between systems that are not part of a closed ecosystem MUST be encoded using UTF-8
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 692
+      line: 694
 - label: RFC 8288
   url: https://www.rfc-editor.org/rfc/rfc8288.html
   fragments:
@@ -8608,7 +8628,7 @@ sources:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
       line: 161
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 140
+      line: 141
   - label: the deprecation
     section: § 12.5.2
     snippet: Accept-Charset is deprecated because UTF-8 has become nearly ubiquitous and sending a detailed list of user-preferred charsets wastes bandwidth, increases latency, and makes passive fingerprinting far too easy
@@ -9712,7 +9732,7 @@ sources:
     - file: lint-http-rules/src/rules/content_length_valid.rs
       line: 112
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 730
+      line: 750
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 196
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
@@ -9852,7 +9872,7 @@ sources:
     - file: lint-http-rules/src/rules/patch_partial_update.rs
       line: 200
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 149
+      line: 150
   - label: content_type_present (4)
     section: § 8.3
     snippet: This "MIME sniffing" risks drawing incorrect conclusions about the data, which might expose the user to additional security risks (e.g., "privilege escalation").
@@ -10652,7 +10672,7 @@ sources:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 480
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1531
+      line: 1532
     - file: lint-http-rules/src/violations/request_target.rs
       line: 319
     - file: lint-http-rules/src/violations/request_target.rs
@@ -11132,7 +11152,7 @@ sources:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 443
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 257
+      line: 274
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
       line: 132
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
@@ -11158,7 +11178,7 @@ sources:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 444
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 258
+      line: 275
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
       line: 133
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
@@ -11220,7 +11240,7 @@ sources:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 442
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 256
+      line: 273
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
       line: 131
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
@@ -11704,11 +11724,11 @@ sources:
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 221
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 194
+      line: 201
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
       line: 210
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 142
+      line: 144
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 535
   - label: lint-http-rules/src/helpers/headers.rs (3)
@@ -12104,7 +12124,7 @@ sources:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
       line: 174
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 156
+      line: 157
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 149
   - label: lint-http-rules/src/helpers/media_type.rs (8)
@@ -13066,7 +13086,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 195
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 705
+      line: 725
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
       line: 234
   - label: no_body_for_1xx_204_304 (5)
@@ -13232,19 +13252,19 @@ sources:
     snippet: The representation data is in a format and encoding defined by the representation metadata header fields.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 293
+      line: 294
   - label: problem_details_structure_valid (2)
     section: § 8.3
     snippet: In practice, resource owners do not always properly configure their origin server to provide the correct Content-Type for a given representation.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 295
+      line: 296
   - label: problem_details_structure_valid (3)
     section: § 8.3
     snippet: The indicated media type defines both the data format and how that data is intended to be processed by a recipient, within the scope of the received message semantics, after any content codings indicated by Content-Encoding are decoded.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 294
+      line: 295
   - label: proxy_connection_discouraged
     section: § 7.6.1
     snippet: Note that some versions of HTTP prohibit the use of fields for such information, and therefore do not allow the Connection field.
@@ -15630,7 +15650,7 @@ sources:
     - file: lint-http-rules/src/rules/content_length_vs_transfer_encoding.rs
       line: 133
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 728
+      line: 748
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 140
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
@@ -15992,7 +16012,7 @@ sources:
     snippet: If a valid Content-Length header field is present without Transfer-Encoding, its decimal value defines the expected message body length in octets.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 729
+      line: 749
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 135
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
@@ -17330,7 +17350,7 @@ sources:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
       line: 181
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 165
+      line: 166
   - label: problem_details_content_type (4)
     section: § 4
     snippet: Problem details are intended to avoid the necessity of establishing new "fault" or "error" document formats, not to replace existing domain-specific formats.
@@ -17344,13 +17364,13 @@ sources:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
       line: 182
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 166
+      line: 167
   - label: problem_details_structure_valid
     section: § 3.1
     snippet: If a member's value type does not match the specified type, the member MUST be ignored -- i.e., processing will continue as if the member had not been present.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 321
+      line: 322
     - file: lint-http-rules/src/violations/problem_details.rs
       line: 255
   - label: problem_details_structure_valid (2)
@@ -17358,13 +17378,13 @@ sources:
     snippet: Problem detail objects can have the following members.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 670
+      line: 672
   - label: problem_details_structure_valid (3)
     section: § 3.1.1
     snippet: The "type" member is a JSON string containing a URI reference [URI] that identifies the problem type.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 241
+      line: 242
     - file: lint-http-rules/src/violations/problem_details.rs
       line: 256
   - label: problem_details_structure_valid (4)
@@ -17372,19 +17392,19 @@ sources:
     snippet: When "type" contains a relative URI, it is resolved relative to the document's base URI, as per [URI], Section 5.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 362
+      line: 363
   - label: problem_details_structure_valid (5)
     section: § 3.1.1
     snippet: When this member is not present, its value is assumed to be "about:blank".
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 671
+      line: 673
   - label: problem_details_structure_valid (6)
     section: § 3.1.2
     snippet: Generators MUST use the same status code in the actual HTTP response, to assure that generic HTTP software that does not understand this format still behaves correctly.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 342
+      line: 343
     - file: lint-http-rules/src/violations/problem_details.rs
       line: 229
   - label: problem_details_structure_valid (7)
@@ -17392,7 +17412,7 @@ sources:
     snippet: The "status" member is a JSON number indicating the HTTP status code ([HTTP], Section 15) generated by the origin server for this occurrence of the problem.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 242
+      line: 243
     - file: lint-http-rules/src/violations/problem_details.rs
       line: 257
   - label: problem_details_structure_valid (8)
@@ -17400,7 +17420,7 @@ sources:
     snippet: It SHOULD NOT change from occurrence to occurrence of the problem, except for localization (e.g., using proactive content negotiation; see [HTTP], Section 12.1).
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 418
+      line: 419
     - file: lint-http-rules/src/violations/problem_details.rs
       line: 370
   - label: problem_details_structure_valid (9)
@@ -17408,7 +17428,7 @@ sources:
     snippet: The "title" member is a JSON string containing a short, human-readable summary of the problem type.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 243
+      line: 244
     - file: lint-http-rules/src/violations/problem_details.rs
       line: 258
   - label: problem_details_structure_valid (10)
@@ -17416,7 +17436,7 @@ sources:
     snippet: The "detail" member is a JSON string containing a human-readable explanation specific to this occurrence of the problem.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 244
+      line: 245
     - file: lint-http-rules/src/violations/problem_details.rs
       line: 259
   - label: problem_details_structure_valid (11)
@@ -17424,7 +17444,7 @@ sources:
     snippet: The "instance" member is a JSON string containing a URI reference that identifies the specific occurrence of the problem.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 245
+      line: 246
     - file: lint-http-rules/src/violations/problem_details.rs
       line: 260
   - label: problem_details_structure_valid (12)
@@ -17432,9 +17452,9 @@ sources:
     snippet: Consequently, any problem details object not carrying an explicit "type" member implicitly uses this URI.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 454
+      line: 455
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 672
+      line: 674
     - file: lint-http-rules/src/violations/problem_details.rs
       line: 294
   - label: problem_details_structure_valid (13)
@@ -17442,7 +17462,7 @@ sources:
     snippet: When "about:blank" is used, the title SHOULD be the same as the recommended HTTP status phrase for that code (e.g., "Not Found" for 404, and so on), although it MAY be localized to suit client preferences (expressed with the Accept-Language request header).
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 461
+      line: 462
     - file: lint-http-rules/src/violations/problem_details.rs
       line: 293
 - label: RFC 9530

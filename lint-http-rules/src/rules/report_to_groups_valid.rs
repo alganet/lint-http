@@ -25,6 +25,7 @@ static DECLARED: &[&ViolationDef] = &[
     &REPORT_TO_MALFORMED,
     &URI_HOST_EMPTY,
     &URI_USERINFO_FORBIDDEN,
+    &crate::violations::json::JSON_NUMBER_INVALID,
 ];
 
 /// The specification references this rule declares, each named so a finding
@@ -65,6 +66,7 @@ impl RuleMeta for ReportToGroupsValid {
             RFC_9110_4_2_1,
             RFC_9110_4_2_2,
             RFC_9110_4_2_4,
+            crate::violations::json::RFC_8259_6,
         ]
     }
 
@@ -214,6 +216,21 @@ impl Rule for ReportToGroupsValid {
 
         let bracketed = format!("[{}]", value);
         let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&bracketed) else {
+            // A number past a double's range is JSON this parser will not
+            // hold, not a syntax error; a browser's parser reads it as Infinity.
+            if let Some(number) = crate::helpers::json::out_of_range_number(&bracketed) {
+                out.push(ctx.report_with(
+                    &crate::violations::json::JSON_NUMBER_INVALID,
+                    format!(
+                        "Report-To '{}' is JSON, but its number '{}' is past a double's range: a \
+                         parser may refuse it, and a browser's reads it as Infinity, so whether \
+                         this origin's endpoint groups are declared depends on who parses it",
+                        crate::helpers::shown::shown_in_finding(&value),
+                        number
+                    ),
+                ));
+                return out;
+            }
             out.push(malformed(
                 "is not JSON once bracketed as an array of endpoint-group objects",
             ));
@@ -460,7 +477,7 @@ mod tests {
     /// second list, so a report site reaching for a def the rule does not name
     /// is a defect only an assertion like this one catches.
     #[test]
-    fn the_declared_list_holds_the_four_entries() {
+    fn the_declared_list_holds_the_five_entries() {
         let declared: Vec<&str> = ReportToGroupsValid
             .violations()
             .iter()
@@ -472,7 +489,8 @@ mod tests {
                 "report_to_obsolete",
                 "report_to_malformed",
                 "uri_host_empty",
-                "uri_userinfo_forbidden"
+                "uri_userinfo_forbidden",
+                "json_number_invalid"
             ]
         );
     }
@@ -520,6 +538,22 @@ mod tests {
         assert_eq!(
             found.iter().filter(|id| *id == "uri_host_empty").count(),
             expected,
+            "{found:?}"
+        );
+    }
+
+    /// A number past a double's range is JSON this parser will not hold.
+    #[test]
+    fn a_number_past_a_double_is_not_a_syntax_error() {
+        let found = ids_for(&[
+            r#"{"group":"a","max_age":1e400,"endpoints":[{"url":"https://r.example/r"}]}"#,
+        ]);
+        assert!(
+            found.iter().any(|id| id == "json_number_invalid"),
+            "{found:?}"
+        );
+        assert!(
+            !found.iter().any(|id| id == "report_to_malformed"),
             "{found:?}"
         );
     }

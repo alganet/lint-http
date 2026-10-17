@@ -102,6 +102,7 @@ pub mod forwarded_node;
 pub mod framing;
 pub mod headers;
 pub mod ipv6;
+pub mod json;
 pub mod language;
 pub mod list;
 pub mod mailbox;

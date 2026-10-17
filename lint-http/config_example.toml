@@ -2366,6 +2366,10 @@ severity = "warn"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.json_number_invalid]
+# A JSON number is past a double's range
+severity = "warn"
+
 [violations.keep_alive_connection_option_missing]
 # Keep-Alive is sent with no keep-alive connection-option in Connection
 # MUST obliges the sender, so this defaults to error.
