@@ -3442,6 +3442,11 @@ severity = "error"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.status_416_missing]
+# A 206 answers a range set no range of which is satisfiable
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
+
 [violations.status_416_unsolicited]
 # 416 Range Not Satisfiable answers a request that named no range
 severity = "warn"
