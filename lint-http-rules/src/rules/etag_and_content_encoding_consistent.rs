@@ -7,14 +7,14 @@ use crate::rules::{Rule, RuleMeta};
 use crate::violations::etag::{ETAG_CONFLICTING, RFC_9110_8_8_1, RFC_9110_8_8_3};
 use crate::violations::ViolationDef;
 
-/// One entry: a strong tag two content codings share.
+/// One entry: a strong tag two representations share.
 static DECLARED: &[&ViolationDef] = &[&ETAG_CONFLICTING];
 
 /// A strong `ETag` is a claim that no other representation of the resource
 /// carries it unless its octets are identical, and a content coding changes the
 /// octets. This rule compares each `200` to a `GET` against the earlier `200`s
 /// for the same resource, and reports the same strong tag on two whose
-/// `Content-Encoding` differs.
+/// `Content-Encoding` differs, or whose content differs under one coding.
 pub struct EtagAndContentEncodingConsistent;
 
 impl RuleMeta for EtagAndContentEncodingConsistent {
@@ -28,11 +28,11 @@ impl RuleMeta for EtagAndContentEncodingConsistent {
     }
 
     fn title(&self) -> Option<&'static str> {
-        Some("A strong ETag belongs to one content coding")
+        Some("A strong ETag belongs to one representation")
     }
 
     fn description(&self) -> &'static str {
-        "Reports a strong entity tag that a server sent on two `200` responses for the same resource whose content codings differ — `Content-Encoding: br` on one and none on the other, or `gzip` on one and `br` on the other.\n\n**A content coding is part of the representation data.** RFC 9110 §8.8.1 gives exactly this pairing as its example of a validator that is weak, whatever it is labelled: *\"if the origin server sends the same validator for a representation with a gzip content coding applied as it does for a representation with no content coding, then that validator is weak.\"* §8.8.3.3 says why the label matters: a cache updating a stored response after a `304`, and a client resuming a download with `If-Range`, both take a matching strong tag to mean the octets they hold are the octets the server would send. Under a shared tag, the second half of one coding is spliced onto the first half of the other.\n\n**The usual cause is compression added after the tag was computed** — a server or a CDN edge that compresses on the way out and passes the origin's tag through. Two repairs work: a distinct tag per coding (the §8.8.3.3 example appends a suffix), or marking the tag weak with `W/`, which is what several servers do when they compress on the fly.\n\n**What is compared.** Only `GET` requests answered `200`: a `HEAD` response may leave out a field that is determined while generating content (§9.3.2), and a `206` carries a part of a representation rather than a whole one. Two responses are the same resource when they answer the same client for the same target URI. The codings are compared as lists — case-insensitively, with `identity` and empty members dropped — so `gzip` and `GZIP` are one coding and `gzip, br` and `br, gzip` are two. A weak tag is never reported: sharing is what `W/` permits.\n\n**Not this rule's.** Two media types under one strong tag are allowed — §8.8.1 says representations differing only in metadata may share one. Whether the tag is well formed is `etag_syntax`'s."
+        "Reports a strong entity tag that a server sent on two `200` responses for the same resource whose content codings differ — `Content-Encoding: br` on one and none on the other, or `gzip` on one and `br` on the other.\n\n**A content coding is part of the representation data.** RFC 9110 §8.8.1 gives exactly this pairing as its example of a validator that is weak, whatever it is labelled: *\"if the origin server sends the same validator for a representation with a gzip content coding applied as it does for a representation with no content coding, then that validator is weak.\"* §8.8.3.3 says why the label matters: a cache updating a stored response after a `304`, and a client resuming a download with `If-Range`, both take a matching strong tag to mean the octets they hold are the octets the server would send. Under a shared tag, the second half of one coding is spliced onto the first half of the other.\n\n**The usual cause is compression added after the tag was computed** — a server or a CDN edge that compresses on the way out and passes the origin's tag through. Two repairs work: a distinct tag per coding (the §8.8.3.3 example appends a suffix), or marking the tag weak with `W/`, which is what several servers do when they compress on the fly.\n\n**What is compared.** Only `GET` requests answered `200`: a `HEAD` response may leave out a field that is determined while generating content (§9.3.2), and a `206` carries a part of a representation rather than a whole one. Two responses are the same resource when they answer the same client for the same target URI. The codings are compared as lists — case-insensitively, with `identity` and empty members dropped — so `gzip` and `GZIP` are one coding and `gzip, br` and `br, gzip` are two. A weak tag is never reported: sharing is what `W/` permits.\n\n**And two contents under one coding.** §8.8.1 defines a strong validator as one that *\"changes value whenever a change occurs to the representation data that would be observable in the content of a 200 (OK) response to GET\"*, and the coding is only the difference §8.8.3.3 names. Two complete bodies of one coding that differ under one strong tag are reported too, by their lengths. Only what the record holds whole is compared: an interrupted transfer says nothing, a count is exact past the retention limit so two different lengths decide, and two equal lengths decide only when both bodies were retained in full.\n\n**Not this rule's.** Two media types under one strong tag are allowed — §8.8.1 says representations differing only in metadata may share one. Whether the tag is well formed is `etag_syntax`'s."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -101,6 +101,36 @@ fn strong_tag(tx: &crate::http_transaction::HttpTransaction) -> Option<String> {
     etag.filter(|tag| tag.starts_with('"'))
 }
 
+/// The two content lengths when `here` and `there` certainly carried different
+/// content, or `None` when they did not or nothing says.
+///
+/// **Only what the record holds whole is compared.** A body whose transfer was
+/// interrupted counts only what arrived, so it says nothing about the
+/// representation. A count is exact past the retention limit, so two lengths
+/// that differ are two representations; two equal lengths are compared octet
+/// for octet, and only when both bodies were retained in full.
+fn content_differs(
+    here: &crate::http_transaction::HttpTransaction,
+    there: &crate::http_transaction::HttpTransaction,
+) -> Option<(u64, u64)> {
+    let (here_resp, there_resp) = (here.response.as_ref()?, there.response.as_ref()?);
+    if here_resp.body_interrupted || there_resp.body_interrupted {
+        return None;
+    }
+    let (here_len, there_len) = (here_resp.body_length?, there_resp.body_length?);
+    if here_len != there_len {
+        return Some((here_len, there_len));
+    }
+    (whole_body(here, here_len)? != whole_body(there, there_len)?).then_some((here_len, there_len))
+}
+
+/// The response body when the record retained all `length` octets of it.
+fn whole_body(tx: &crate::http_transaction::HttpTransaction, length: u64) -> Option<&[u8]> {
+    tx.response_body
+        .as_deref()
+        .filter(|body| !tx.response_body_over_limit && body.len() as u64 == length)
+}
+
 impl Rule for EtagAndContentEncodingConsistent {
     fn needs_response(&self) -> bool {
         true
@@ -147,7 +177,33 @@ impl Rule for EtagAndContentEncodingConsistent {
                 && denoted(&theirs) != here_denoted)
                 .then_some(theirs)
         }) else {
-            return Vec::new();
+            // One coding, and still two representations: § 8.8.1's claim is
+            // about the octets a 200 to GET carries, of which the coding is
+            // only the difference § 8.8.3.3 names. The newest earlier 200
+            // under the tag and the same coding whose content differs.
+            // cite(RFC 9110 § 8.8.1): "A "strong validator" is representation metadata that changes value whenever a change occurs to the representation data that would be observable in the content of a 200 (OK) response to GET."
+            return Vec::from_iter(history.iter().find_map(|earlier| {
+                let earlier_resp = earlier.response.as_ref()?;
+                let theirs = crate::helpers::content_coding::applied_codings(&earlier_resp.headers);
+                if strong_tag(earlier).as_deref() != Some(tag.as_str())
+                    || denoted(&theirs) != here_denoted
+                {
+                    return None;
+                }
+                let (here_len, there_len) = content_differs(tx, earlier)?;
+                Some(ctx.report_with(
+                    &ETAG_CONFLICTING,
+                    format!(
+                        "Strong ETag {} names this response ({here_len} octets) and an earlier \
+                         200 for the same URI ({there_len} octets) under one coding ({}), and \
+                         their content differs \u{2014} a strong tag changes whenever the \
+                         representation data a 200 to GET carries does, so each needs its own \
+                         tag or the tag is weak (W/); RFC 9110 \u{a7} 8.8.1",
+                        crate::helpers::shown::shown_in_finding(&tag),
+                        shown_codings(&here),
+                    ),
+                ))
+            }));
         };
 
         vec![ctx.report_with(
@@ -347,5 +403,74 @@ mod tests {
             ]),
         );
         assert!(found.is_empty());
+    }
+
+    /// Two `200`s to `GET` under one strong tag and one coding, each body as
+    /// the record holds it: `(retained octets, counted length, interrupted,
+    /// over the retention limit)`.
+    fn two_bodies(
+        tag: &str,
+        first: (&[u8], u64, bool, bool),
+        second: (&[u8], u64, bool, bool),
+    ) -> Vec<Violation> {
+        let base = chrono::Utc::now();
+        let make = |body: (&[u8], u64, bool, bool), at| {
+            let mut tx =
+                crate::test_helpers::make_test_transaction_with_response(200, &[("etag", tag)]);
+            tx.request.method = "GET".into();
+            tx.request.uri = "http://example/a".into();
+            tx.timestamp = at;
+            let resp = tx.response.as_mut().expect("a response");
+            resp.body_length = Some(body.1);
+            resp.body_interrupted = body.2;
+            tx.response_body = Some(bytes::Bytes::copy_from_slice(body.0));
+            tx.response_body_over_limit = body.3;
+            tx
+        };
+        let earlier = make(first, base - chrono::Duration::seconds(1));
+        let tx = make(second, base);
+        crate::test_helpers::run_rule_all(
+            &EtagAndContentEncodingConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::from_transactions(vec![earlier]),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "etag_and_content_encoding_consistent",
+            ]),
+        )
+    }
+
+    /// § 8.8.1's claim is about the octets a 200 to GET carries, so one coding
+    /// with two contents is two representations under one strong tag. What is
+    /// compared is only what the record holds whole: an interrupted transfer
+    /// says nothing, an exact count past the retention limit decides by length,
+    /// and equal lengths decide only when both bodies were retained in full.
+    #[rstest]
+    #[case::two_contents_one_length("\"t\"", (&b"aaaa"[..], 4, false, false), (&b"bbbb"[..], 4, false, false), 1)]
+    #[case::two_lengths("\"t\"", (&b"aa"[..], 2, false, false), (&b"aaaa"[..], 4, false, false), 1)]
+    #[case::lengths_past_the_limit("\"t\"", (&b"aa"[..], 9, false, true), (&b"aa"[..], 7, false, true), 1)]
+    #[case::one_content("\"t\"", (&b"aaaa"[..], 4, false, false), (&b"aaaa"[..], 4, false, false), 0)]
+    #[case::weak("W/\"t\"", (&b"aaaa"[..], 4, false, false), (&b"bbbb"[..], 4, false, false), 0)]
+    #[case::interrupted("\"t\"", (&b"aa"[..], 2, true, false), (&b"aaaa"[..], 4, false, false), 0)]
+    #[case::prefix_past_the_limit("\"t\"", (&b"aa"[..], 4, false, true), (&b"ab"[..], 4, false, true), 0)]
+    fn one_coding_with_two_contents_is_two_representations(
+        #[case] tag: &str,
+        #[case] first: (&[u8], u64, bool, bool),
+        #[case] second: (&[u8], u64, bool, bool),
+        #[case] expected: usize,
+    ) {
+        let v = two_bodies(tag, first, second);
+        assert_eq!(v.len(), expected, "{v:?}");
+        if let Some(v) = v.first() {
+            assert!(
+                v.message.contains("under one coding (no content coding)"),
+                "{}",
+                v.message
+            );
+            assert!(
+                v.message.contains(&format!("({} octets)", second.1)),
+                "{}",
+                v.message
+            );
+        }
     }
 }

@@ -193,7 +193,15 @@ defects! {
     }
 
     /// One strong entity tag on two responses for the same resource whose
-    /// content codings differ.
+    /// representation data differ: two content codings, or two contents under
+    /// one coding.
+    ///
+    /// **§ 8.8.1's claim is about the octets**, and the coding is the one
+    /// difference § 8.8.3.3 names. A strong validator changes whenever the
+    /// content a 200 to GET carries does, so two complete bodies of one coding
+    /// that differ under one tag break it the same way, with the same harm.
+    /// The entry once read only the codings, and five resources on real
+    /// traffic sent one strong tag on two different gzip or br bodies.
     ///
     /// **A content coding is part of the representation data**, so a `gzip`
     /// response and an unencoded one are two sequences of octets, and a strong
@@ -225,7 +233,7 @@ defects! {
     // cite(RFC 9110 § 8.8.3.3): "Content codings are a property of the representation data, so a strong entity tag for a content-encoded representation has to be distinct from the entity tag of an unencoded representation to prevent potential conflicts during cache updates and range requests."
     ETAG_CONFLICTING = {
         id: "etag_conflicting",
-        title: "One strong entity tag names two content codings",
+        title: "One strong entity tag names two representations",
         message: "",
         default_severity: Severity::Warn,
         spec: &[RFC_9110_8_8_1, RFC_9110_8_8_3],

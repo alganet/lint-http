@@ -10042,13 +10042,21 @@ sources:
     snippet: if the origin server sends the same validator for a representation with a gzip content coding applied as it does for a representation with no content coding, then that validator is weak.
     cited_by:
     - file: lint-http-rules/src/violations/etag.rs
-      line: 224
+      line: 232
   - label: etag (2)
     section: § 8.8.3.3
     snippet: Content codings are a property of the representation data, so a strong entity tag for a content-encoded representation has to be distinct from the entity tag of an unencoded representation to prevent potential conflicts during cache updates and range requests.
     cited_by:
     - file: lint-http-rules/src/violations/etag.rs
-      line: 225
+      line: 233
+  - label: etag_and_content_encoding_consistent
+    section: § 8.8.1
+    snippet: A "strong validator" is representation metadata that changes value whenever a change occurs to the representation data that would be observable in the content of a 200 (OK) response to GET.
+    cited_by:
+    - file: lint-http-rules/src/rules/etag_and_content_encoding_consistent.rs
+      line: 184
+    - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
+      line: 68
   - label: etag_or_last_modified_present
     section: § 3.2
     snippet: This "selected representation" provides the data and metadata for evaluating conditional requests (Section 13)
@@ -10239,17 +10247,11 @@ sources:
       line: 67
   - label: head_response_headers_match_get (6)
     section: § 8.8.1
-    snippet: A "strong validator" is representation metadata that changes value whenever a change occurs to the representation data that would be observable in the content of a 200 (OK) response to GET.
-    cited_by:
-    - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 68
-  - label: head_response_headers_match_get (7)
-    section: § 8.8.1
     snippet: A collision-resistant hash function applied to the representation data is also sufficient if the data is available prior to the response header fields being sent and the digest does not need to be recalculated every time a validation request is received.
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
       line: 45
-  - label: head_response_headers_match_get (8)
+  - label: head_response_headers_match_get (7)
     section: § 8.8.1
     snippet: In contrast, a "weak validator" is representation metadata that might not change for every change to the representation data.
     cited_by:
@@ -10257,19 +10259,19 @@ sources:
       line: 169
     - file: lint-http-rules/src/violations/method.rs
       line: 500
-  - label: head_response_headers_match_get (9)
+  - label: head_response_headers_match_get (8)
     section: § 8.8.1
     snippet: or a desire of the resource owner to group representations by some self-determined set of equivalency rather than unique sequences of data.
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
       line: 170
-  - label: head_response_headers_match_get (10)
+  - label: head_response_headers_match_get (9)
     section: § 8.8.2
     snippet: The "Last-Modified" header field in a response provides a timestamp indicating the date and time at which the origin server believes the selected representation was last modified, as determined at the conclusion of handling the request.
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
       line: 69
-  - label: head_response_headers_match_get (11)
+  - label: head_response_headers_match_get (10)
     section: § 8.8.2.2
     snippet: A Last-Modified time, when used as a validator in a request, is implicitly weak unless it is possible to deduce that it is strong
     cited_by:
@@ -10277,13 +10279,13 @@ sources:
       line: 171
     - file: lint-http-rules/src/violations/method.rs
       line: 501
-  - label: head_response_headers_match_get (12)
+  - label: head_response_headers_match_get (11)
     section: § 9.3.2
     snippet: However, a server MAY omit header fields for which a value is determined only while generating the content.
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
       line: 34
-  - label: head_response_headers_match_get (13)
+  - label: head_response_headers_match_get (12)
     section: § 9.3.2
     snippet: Such a response to GET might contain Content-Length and Vary fields, for example, that are not generated within a HEAD response.
     cited_by:
@@ -10291,7 +10293,7 @@ sources:
       line: 35
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
       line: 114
-  - label: head_response_headers_match_get (14)
+  - label: head_response_headers_match_get (13)
     section: § 9.3.2
     snippet: The server SHOULD send the same header fields in response to a HEAD request as it would have sent if the request method had been GET.
     cited_by:
@@ -12672,7 +12674,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 361
     - file: lint-http-rules/src/rules/etag_and_content_encoding_consistent.rs
-      line: 142
+      line: 172
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
       line: 172
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs

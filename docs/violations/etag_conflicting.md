@@ -6,7 +6,7 @@ SPDX-License-Identifier: ISC
 
 # etag_conflicting
 
-One strong entity tag names two content codings
+One strong entity tag names two representations
 
 ## Message
 
@@ -25,7 +25,7 @@ _Written where it is reported: this defect's message names the value that caused
 
 ```toml
 [violations.etag_conflicting]
-# One strong entity tag names two content codings
+# One strong entity tag names two representations
 severity = "warn"
 ```
 
