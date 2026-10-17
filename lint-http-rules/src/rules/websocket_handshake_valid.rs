@@ -98,6 +98,7 @@ static DECLARED: &[&ViolationDef] = &[
     &SEC_WEBSOCKET_ACCEPT_CONFLICTING,
     &SEC_WEBSOCKET_ACCEPT_MISSING,
     &SEC_WEBSOCKET_EXTENSIONS_UNSOLICITED,
+    &crate::violations::sec_websocket_extensions::SEC_WEBSOCKET_EXTENSIONS_DUPLICATED,
     &SEC_WEBSOCKET_PROTOCOL_EMPTY,
     &SEC_WEBSOCKET_PROTOCOL_UNSOLICITED,
     &STATUS_101_FORBIDDEN,
@@ -389,6 +390,24 @@ impl WebsocketHandshakeValid {
         req_headers: &hyper::HeaderMap,
         resp_headers: &hyper::HeaderMap,
     ) -> Option<Defect> {
+        // The field is a list and § 5.3 would admit its lines, but § 11.3.2
+        // has it appear once in a response: two lines are two statements of
+        // the extensions in use.
+        // cite(RFC 6455 § 11.3.2): "However, the |Sec-WebSocket-Extensions| header field MUST NOT appear more than once in an HTTP response."
+        let lines = resp_headers
+            .get_all("sec-websocket-extensions")
+            .iter()
+            .count();
+        if lines > 1 {
+            return Some(Defect::named(
+                &crate::violations::sec_websocket_extensions::SEC_WEBSOCKET_EXTENSIONS_DUPLICATED,
+                format!(
+                    "This 101 writes Sec-WebSocket-Extensions on {lines} field lines; the field \
+                     may repeat in a request and must not in a response, where it states the \
+                     extensions in use once"
+                ),
+            ));
+        }
         let raw = combined_field_value_as_written(resp_headers, "sec-websocket-extensions")?;
         let offered_raw = combined_field_value_as_written(req_headers, "sec-websocket-extensions")
             .unwrap_or_default();
@@ -596,6 +615,7 @@ impl RuleMeta for WebsocketHandshakeValid {
             RFC_6455_4_2_2,
             RFC_6455_4_3,
             RFC_6455_9_1,
+            crate::violations::sec_websocket_extensions::RFC_6455_11_3_2,
             RFC_8441_5,
             RFC_9220_3,
             RFC_9110_5_6_2,
@@ -623,6 +643,11 @@ impl RuleMeta for WebsocketHandshakeValid {
                 compliance: Compliance::Compliant,
                 label: Some("(a refusal is not a malformed handshake)"),
                 snippet: "GET /chat HTTP/1.1\nHost: server.example.com\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\nSec-WebSocket-Version: 13\n\nHTTP/1.1 401 Unauthorized\nWWW-Authenticate: Basic realm=\"chat\"",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(the server lists its extensions on two lines, which §11.3.2 forbids in a response)"),
+                snippet: "GET /chat HTTP/1.1\nHost: server.example.com\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\nSec-WebSocket-Version: 13\nSec-WebSocket-Extensions: permessage-deflate, x-webkit-deflate-frame\n\nHTTP/1.1 101 Switching Protocols\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\nSec-WebSocket-Extensions: permessage-deflate\nSec-WebSocket-Extensions: x-webkit-deflate-frame",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -1353,5 +1378,22 @@ mod tests {
         assert_eq!(v.violation, "status_101_forbidden");
         assert!(v.message.contains("on 2 field lines"), "{}", v.message);
         assert!(!v.message.contains("not the nonce"), "{}", v.message);
+    }
+
+    /// § 11.3.2: the field may repeat in a request and must not in a response,
+    /// though its grammar is a list in both; the request's two lines are fine.
+    #[test]
+    fn a_101_writing_its_extensions_on_two_lines_is_reported() {
+        let mut req = handshake_request();
+        req.push(("sec-websocket-extensions", "permessage-deflate"));
+        req.push(("sec-websocket-extensions", "x-webkit-deflate-frame"));
+        let mut resp = handshake_response();
+        resp.push(("sec-websocket-extensions", "permessage-deflate"));
+        resp.push(("sec-websocket-extensions", "x-webkit-deflate-frame"));
+        let found = run(&make_ws_tx(req.clone(), 101, resp)).expect("a finding");
+        assert_eq!(found.violation, "sec_websocket_extensions_duplicated");
+        let mut one = handshake_response();
+        one.push(("sec-websocket-extensions", "permessage-deflate"));
+        assert!(run(&make_ws_tx(req, 101, one)).is_none());
     }
 }

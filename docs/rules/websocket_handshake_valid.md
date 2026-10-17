@@ -27,6 +27,7 @@ Three neighbours own the sentences this rule does not. The obligation to send an
 
 - [sec_websocket_accept_conflicting](../violations/sec_websocket_accept_conflicting.md) — Sec-WebSocket-Accept is not the value the request's key derives
 - [sec_websocket_accept_missing](../violations/sec_websocket_accept_missing.md) — A WebSocket handshake response carries no Sec-WebSocket-Accept
+- [sec_websocket_extensions_duplicated](../violations/sec_websocket_extensions_duplicated.md) — A 101 writes Sec-WebSocket-Extensions on more than one line
 - [sec_websocket_extensions_unsolicited](../violations/sec_websocket_extensions_unsolicited.md) — Sec-WebSocket-Extensions names an extension the request did not offer
 - [sec_websocket_protocol_empty](../violations/sec_websocket_protocol_empty.md) — Sec-WebSocket-Protocol is written with no subprotocol in it
 - [sec_websocket_protocol_unsolicited](../violations/sec_websocket_protocol_unsolicited.md) — Sec-WebSocket-Protocol names a subprotocol the request did not offer
@@ -42,6 +43,7 @@ Three neighbours own the sentences this rule does not. The obligation to send an
 - [RFC 6455 §4.2.2](https://www.rfc-editor.org/rfc/rfc6455.html#section-4.2.2): Sending the Server's Opening Handshake — what a server sends if it accepts, the five things it sends instead if it does not, and how `Sec-WebSocket-Accept`, `/subprotocol/` and `/extensions/` are derived from the request
 - [RFC 6455 §4.3](https://www.rfc-editor.org/rfc/rfc6455.html#section-4.3): Collected ABNF — `Sec-WebSocket-Protocol-Server = token` against the client's `1#token`, and the `extension` production whose first half is the name
 - [RFC 6455 §9.1](https://www.rfc-editor.org/rfc/rfc6455.html#section-9.1): Negotiating Extensions — the server's list is the extensions in use, each extension's own document defines what a valid answer to its parameters is, and an `extension-token` is a registered name
+- [RFC 6455 §11.3.2](https://www.rfc-editor.org/rfc/rfc6455.html#section-11.3.2): Sec-WebSocket-Extensions — may appear on several lines of a request, and MUST NOT appear more than once in a response
 - [RFC 8441 §5](https://www.rfc-editor.org/rfc/rfc8441.html#section-5): Updates RFC 6455: over HTTP/2 the handshake is an extended CONNECT, `Connection` and `Upgrade` MUST NOT be included, and `Sec-WebSocket-Accept` is not processed — the sentences behind this rule's version gate
 - [RFC 9220 §3](https://www.rfc-editor.org/rfc/rfc9220.html#section-3): Carries RFC 8441's mechanism to HTTP/3 with identical semantics
 - [RFC 9110 §5.6.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.2): Tokens — `token = 1*tchar`, and the fifteen punctuation marks besides the digits and letters that `tchar` admits
@@ -84,6 +86,25 @@ Sec-WebSocket-Version: 13
 
 HTTP/1.1 401 Unauthorized
 WWW-Authenticate: Basic realm="chat"
+```
+
+### ❌ Bad (the server lists its extensions on two lines, which §11.3.2 forbids in a response)
+
+```http
+GET /chat HTTP/1.1
+Host: server.example.com
+Upgrade: websocket
+Connection: Upgrade
+Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==
+Sec-WebSocket-Version: 13
+Sec-WebSocket-Extensions: permessage-deflate, x-webkit-deflate-frame
+
+HTTP/1.1 101 Switching Protocols
+Upgrade: websocket
+Connection: Upgrade
+Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+Sec-WebSocket-Extensions: permessage-deflate
+Sec-WebSocket-Extensions: x-webkit-deflate-frame
 ```
 
 ### ❌ Bad (mismatched accept)
