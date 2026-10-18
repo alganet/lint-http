@@ -15,6 +15,8 @@ use crate::violations::challenge::{
     CHALLENGE_MEMBER_EMPTY, CHALLENGE_PARAMETER_DUPLICATED, CHALLENGE_SCHEME_MISSING,
     CHALLENGE_TOKEN68_INVALID, RFC_9110_11_3, RFC_9110_11_6_1,
 };
+use crate::violations::list::LIST_MEMBER_EMPTY;
+use crate::violations::list::RFC_9110_5_6_1_1;
 use crate::violations::proxy_authenticate::RFC_9110_11_7_1;
 use crate::violations::quoted_pair::QUOTED_PAIR_MALFORMED;
 use crate::violations::quoted_string::{
@@ -79,6 +81,15 @@ static DECLARED: &[&ViolationDef] = &[
     &QUOTED_PAIR_MALFORMED,
     &QUOTED_STRING_QUOTE_ESCAPE_MISSING,
     &QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
+    // Closure, not reach: a shared reader this rule calls can return the ids
+    // below, and no value it reads arrives at them. Declared so an operator's
+    // `[violations.<id>]` resolves against this rule rather than being dropped,
+    // and so this list is not read as a claim about inputs. The narrowing:
+    // LIST_MEMBER_EMPTY: AuthDefect::ParameterMemberEmpty is gated `members ==
+    //   MemberEmptiness::ReadHere` and challenge_list_defects passes AlreadyRefused,
+    //   because split_and_group_challenges has already answered an empty member with
+    //   CHALLENGE_MEMBER_EMPTY.
+    &LIST_MEMBER_EMPTY,
 ];
 
 impl RuleMeta for ProxyAuthenticateChallengeSyntax {
@@ -110,6 +121,7 @@ impl RuleMeta for ProxyAuthenticateChallengeSyntax {
             RFC_9110_5_6_3,
             RFC_9110_11_5,
             RFC_9110_5_6_4,
+            RFC_9110_5_6_1_1,
         ]
     }
 

@@ -15,10 +15,14 @@ use crate::violations::digest::{
 use crate::violations::qvalue::{
     QVALUE_MALFORMED, RFC_9110_12_4_2, WEIGHT_DUPLICATED, WEIGHT_MALFORMED, WEIGHT_MISSING,
 };
+use crate::violations::structured_fields::RFC_9651_4_2_1_2;
 use crate::violations::structured_fields::{
     structured_field_defect, RFC_9651_3_2, RFC_9651_4_2_2, RFC_9651_4_2_3_1, RFC_9651_4_2_3_3,
     STRUCTURED_FIELD_KEY_DUPLICATED, STRUCTURED_FIELD_KEY_MALFORMED, STRUCTURED_FIELD_MEMBER_EMPTY,
     STRUCTURED_FIELD_VALUE_MALFORMED,
+};
+use crate::violations::structured_fields::{
+    STRUCTURED_FIELD_INNER_LIST_MALFORMED, STRUCTURED_FIELD_VALUE_EMPTY,
 };
 use crate::violations::token::{
     token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN, TOKEN_EMPTY,
@@ -29,9 +33,10 @@ use base64::Engine;
 
 pub struct DigestHeaderSyntax;
 
-/// Twenty defects, twelve of them productions this rule borrows and eight
-/// statements the digest documents make — about their own members, and about
-/// the two fields that no longer exist.
+/// Twenty-two defects, fourteen of them productions this rule borrows and
+/// eight statements the digest documents make — about their own members, and
+/// about the two fields that no longer exist. Two of the fourteen are closure
+/// rather than reach, and the list below says which.
 /// `the_census_above_is_the_declared_list` holds the two numbers.
 ///
 /// RFC 3230 § 4.1.1 writes `digest-algorithm = token` and takes `token` from
@@ -103,6 +108,19 @@ static DECLARED: &[&ViolationDef] = &[
     &WEIGHT_MISSING,
     &WEIGHT_MALFORMED,
     &WEIGHT_DUPLICATED,
+    // Closure, not reach: a shared reader this rule calls can return the ids
+    // below, and no value it reads arrives at them. Declared so an operator's
+    // `[violations.<id>]` resolves against this rule rather than being dropped,
+    // and so this list is not read as a claim about inputs. The narrowing:
+    // STRUCTURED_FIELD_INNER_LIST_MALFORMED: The mapper is called only on
+    //   parse_parameters' answer, and parse_parameters reads a parameter value with
+    //   is_bare_item alone, so an Inner List is a value no bare item derives
+    //   (ValueMalformed) and never an unterminated list.
+    // STRUCTURED_FIELD_VALUE_EMPTY: Same caller: parse_parameters has no
+    //   ValueEmpty site, and 'x=' reaches is_bare_item('') and answers
+    //   ValueMalformed.
+    &STRUCTURED_FIELD_INNER_LIST_MALFORMED,
+    &STRUCTURED_FIELD_VALUE_EMPTY,
 ];
 
 /// One finding from the reading, and the defect it reports as where the
@@ -1024,6 +1042,7 @@ impl RuleMeta for DigestHeaderSyntax {
             RFC_3230_4_2,
             RFC_9530,
             RFC_9110_12_4_2,
+            RFC_9651_4_2_1_2,
         ]
     }
 
@@ -1389,7 +1408,7 @@ mod tests {
             .iter()
             .filter(|d| d.id.starts_with("digest_") || d.id.starts_with("content_md5_"))
             .count();
-        assert_eq!((DECLARED.len() - own, own), (12, 8));
+        assert_eq!((DECLARED.len() - own, own), (14, 8));
     }
 
     /// An algorithm refused for a character is named with the character

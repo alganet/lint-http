@@ -9,6 +9,9 @@ use crate::violations::http_date::{
     http_date_defect, HTTP_DATE_DAY_NAME_CONFLICTING, HTTP_DATE_OBSOLETE, RFC_5322_3_3,
     RFC_9110_5_6_7,
 };
+use crate::violations::http_date::{
+    HTTP_DATE_EMPTY, HTTP_DATE_MALFORMED, HTTP_DATE_WHITESPACE_FORBIDDEN,
+};
 use crate::violations::retry_after::{RETRY_AFTER_MALFORMED, RFC_9110_10_2_3};
 use crate::violations::ViolationDef;
 
@@ -31,6 +34,18 @@ static DECLARED: &[&ViolationDef] = &[
     &RETRY_AFTER_MALFORMED,
     &HTTP_DATE_OBSOLETE,
     &HTTP_DATE_DAY_NAME_CONFLICTING,
+    // Closure, not reach: a shared reader this rule calls can return the ids
+    // below, and no value it reads arrives at them. Declared so an operator's
+    // `[violations.<id>]` resolves against this rule rather than being dropped,
+    // and so this list is not read as a claim about inputs. The narrowing:
+    // HTTP_DATE_EMPTY: the call site matches only ObsoleteFormat and
+    //   DayNameConflicting;
+    // HTTP_DATE_MALFORMED: narrowed by the same match arm
+    // HTTP_DATE_WHITESPACE_FORBIDDEN: narrowed by the same match arm, and
+    //   unreachable by the padding argument besides
+    &HTTP_DATE_EMPTY,
+    &HTTP_DATE_MALFORMED,
+    &HTTP_DATE_WHITESPACE_FORBIDDEN,
 ];
 
 pub struct RetryAfterDateOrDelay;

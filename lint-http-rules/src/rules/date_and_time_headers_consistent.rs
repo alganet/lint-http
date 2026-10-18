@@ -7,6 +7,7 @@ use crate::rules::{Rule, RuleMeta};
 use crate::violations::conditional::CONDITIONAL_DATE_CONFLICTING;
 use crate::violations::date::{DATE_MISSING, RFC_9110_6_6_1};
 use crate::violations::deprecation::{RFC_8594_3, SUNSET_INVALID};
+use crate::violations::http_date::HTTP_DATE_WHITESPACE_FORBIDDEN;
 use crate::violations::http_date::{
     http_date_defect, HTTP_DATE_DAY_NAME_CONFLICTING, HTTP_DATE_EMPTY, HTTP_DATE_MALFORMED,
     HTTP_DATE_OBSOLETE, RFC_5322_3_3, RFC_9110_5_6_7,
@@ -44,6 +45,12 @@ static DECLARED: &[&ViolationDef] = &[
     &SUNSET_INVALID,
     &CONDITIONAL_DATE_CONFLICTING,
     &DATE_MISSING,
+    // Closure, not reach: a shared reader this rule calls can return the ids
+    // below, and no value it reads arrives at them. Declared so an operator's
+    // `[violations.<id>]` resolves against this rule rather than being dropped,
+    // and so this list is not read as a claim about inputs. The narrowing:
+    // HTTP_DATE_WHITESPACE_FORBIDDEN: same padding argument.
+    &HTTP_DATE_WHITESPACE_FORBIDDEN,
 ];
 
 const RFC_9110_8_8_2: crate::rules::SpecRef = crate::rules::SpecRef {

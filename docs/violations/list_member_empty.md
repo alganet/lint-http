@@ -53,6 +53,7 @@ severity = "error"
 - [pragma_token_valid](../rules/pragma_token_valid.md)
 - [prefer_header_valid](../rules/prefer_header_valid.md)
 - [preference_applied_header_valid](../rules/preference_applied_header_valid.md)
+- [proxy_authenticate_challenge_syntax](../rules/proxy_authenticate_challenge_syntax.md)
 - [range_header_syntax](../rules/range_header_syntax.md)
 - [referrer_policy_valid](../rules/referrer_policy_valid.md)
 - [server_timing_header_syntax](../rules/server_timing_header_syntax.md)
@@ -64,3 +65,4 @@ severity = "error"
 - [vary_header_valid](../rules/vary_header_valid.md)
 - [via_header_syntax](../rules/via_header_syntax.md)
 - [warning_header_syntax](../rules/warning_header_syntax.md)
+- [www_authenticate_challenge_syntax](../rules/www_authenticate_challenge_syntax.md)

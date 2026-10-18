@@ -15,6 +15,7 @@ use crate::violations::list::{LIST_MEMBER_EMPTY, RFC_9110_5_6_1_1};
 use crate::violations::parameter::{
     PARAMETER_EQUALS_MISSING, PARAMETER_VALUE_EMPTY, RFC_9110_5_6_6,
 };
+use crate::violations::quoted_pair::QUOTED_PAIR_MALFORMED;
 use crate::violations::quoted_string::{
     quoted_string_defect, QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
     QUOTED_STRING_DELIMITER_MISSING, QUOTED_STRING_QUOTE_ESCAPE_MISSING,
@@ -69,6 +70,16 @@ static DECLARED: &[&ViolationDef] = &[
     &QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN,
     &QUOTED_STRING_QUOTE_ESCAPE_MISSING,
     &QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
+    // Closure, not reach: a shared reader this rule calls can return the ids
+    // below, and no value it reads arrives at them. Declared so an operator's
+    // `[violations.<id>]` resolves against this rule rather than being dropped,
+    // and so this list is not read as a claim about inputs. The narrowing:
+    // QUOTED_PAIR_MALFORMED: QuotedStringDefect::BadQuotedPair needs an octet
+    //   after a backslash outside HTAB / SP / VCHAR / obs-text -- that is a control
+    //   octet, which no capture carries -- and TrailingEscape needs a value ending
+    //   in a backslash, which leaves the string unterminated and answers NotQuoted
+    //   first.
+    &QUOTED_PAIR_MALFORMED,
 ];
 
 #[derive(Debug, Clone)]

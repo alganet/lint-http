@@ -9,6 +9,7 @@ use crate::violations::basic_credentials::{
     basic_credentials_defect, BASIC_CREDENTIALS_CONTROL_CHARACTER_FORBIDDEN,
     BASIC_CREDENTIALS_SEPARATOR_MISSING, RFC_7617_2,
 };
+use crate::violations::credentials::CREDENTIALS_MISSING;
 use crate::violations::credentials::RFC_9110_11_6_2;
 use crate::violations::ViolationDef;
 
@@ -25,6 +26,16 @@ static DECLARED: &[&ViolationDef] = &[
     &BASIC_CREDENTIALS_SEPARATOR_MISSING,
     &BASIC_CREDENTIALS_CONTROL_CHARACTER_FORBIDDEN,
     &BASE64_MALFORMED,
+    // Closure, not reach: a shared reader this rule calls can return the ids
+    // below, and no value it reads arrives at them. Declared so an operator's
+    // `[violations.<id>]` resolves against this rule rather than being dropped,
+    // and so this list is not read as a claim about inputs. The narrowing:
+    // CREDENTIALS_MISSING: BasicCredentialsDefect::Empty is returned only for a
+    //   token68 that is empty once OWS is trimmed, and the rule continues on an
+    //   empty tail before calling validate_basic_credentials -- a bare Basic is the
+    //   framework rule's credentials_missing (RFC 9110 § 11.6.2), which this rule
+    //   reported a second time.
+    &CREDENTIALS_MISSING,
 ];
 
 /// The specification references this rule declares, each named so a finding

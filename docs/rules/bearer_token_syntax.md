@@ -12,6 +12,7 @@ Validate `Bearer <token>` credentials, in either field that carries them — RFC
 
 ## Violations
 
+- [credentials_missing](../violations/credentials_missing.md) — Credentials are absent after the scheme
 - [token68_body_empty](../violations/token68_body_empty.md) — token68 is padding with no body
 - [token68_character_forbidden](../violations/token68_character_forbidden.md) — token68 holds a character outside its alphabet
 - [token68_padding_malformed](../violations/token68_padding_malformed.md) — token68 padding holds something other than '='

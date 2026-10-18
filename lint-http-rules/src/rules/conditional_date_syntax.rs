@@ -4,6 +4,7 @@
 
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
+use crate::violations::http_date::HTTP_DATE_WHITESPACE_FORBIDDEN;
 use crate::violations::http_date::{
     http_date_defect, HTTP_DATE_DAY_NAME_CONFLICTING, HTTP_DATE_EMPTY, HTTP_DATE_MALFORMED,
     HTTP_DATE_OBSOLETE, RFC_5322_3_3, RFC_9110_5_6_7,
@@ -54,6 +55,15 @@ static DECLARED: &[&ViolationDef] = &[
     &HTTP_DATE_OBSOLETE,
     &HTTP_DATE_EMPTY,
     &HTTP_DATE_DAY_NAME_CONFLICTING,
+    // Closure, not reach: a shared reader this rule calls can return the ids
+    // below, and no value it reads arrives at them. Declared so an operator's
+    // `[violations.<id>]` resolves against this rule rather than being dropped,
+    // and so this list is not read as a claim about inputs. The narrowing:
+    // HTTP_DATE_WHITESPACE_FORBIDDEN: the value is trim_ows-ed first, so the
+    //   padding must be whitespace OWS leaves: %x0B and %x0C are CTLs no capture
+    //   carries, and %x85 and %xA0 are obs-text the date parser refuses, landing on
+    //   Unparsable.
+    &HTTP_DATE_WHITESPACE_FORBIDDEN,
 ];
 
 /// The two fields, each with the spelling a finding names it by. Header lookup

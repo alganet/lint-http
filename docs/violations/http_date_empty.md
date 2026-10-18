@@ -32,6 +32,8 @@ severity = "error"
 ## Reported By
 
 - [conditional_date_syntax](../rules/conditional_date_syntax.md)
+- [conditional_headers_consistent](../rules/conditional_headers_consistent.md)
 - [date_and_time_headers_consistent](../rules/date_and_time_headers_consistent.md)
 - [last_modified_rfc1123_syntax](../rules/last_modified_rfc1123_syntax.md)
+- [retry_after_date_or_delay](../rules/retry_after_date_or_delay.md)
 - [warning_header_syntax](../rules/warning_header_syntax.md)

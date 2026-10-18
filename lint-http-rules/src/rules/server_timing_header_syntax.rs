@@ -16,6 +16,7 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::list::{LIST_MEMBER_EMPTY, RFC_9110_5_6_1_1};
 use crate::violations::quoted_pair::QUOTED_PAIR_MALFORMED;
+use crate::violations::quoted_string::QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN;
 use crate::violations::quoted_string::{
     quoted_string_defect, QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
     QUOTED_STRING_DELIMITER_MISSING, QUOTED_STRING_QUOTE_ESCAPE_MISSING, RFC_9110_5_6_4,
@@ -290,6 +291,15 @@ static DECLARED: &[&ViolationDef] = &[
     &QUOTED_PAIR_MALFORMED,
     &QUOTED_STRING_QUOTE_ESCAPE_MISSING,
     &QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
+    // Closure, not reach: a shared reader this rule calls can return the ids
+    // below, and no value it reads arrives at them. Declared so an operator's
+    // `[violations.<id>]` resolves against this rule rather than being dropped,
+    // and so this list is not read as a claim about inputs. The narrowing:
+    // QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN: a quoted value is cut at
+    //   quoted_string_end before token_or_quoted_string is asked, and content after
+    //   the close returns SERVER_TIMING_PARAM_VALUE_MALFORMED first, so the reader
+    //   is only ever handed a value ending at its closing DQUOTE.
+    &QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN,
 ];
 
 /// One finding from the reading, and the entry it reports as.

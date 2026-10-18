@@ -11,6 +11,12 @@ use crate::violations::auth_param::{
 };
 use crate::violations::auth_scheme::{AUTH_SCHEME_CHARACTER_FORBIDDEN, RFC_9110_11_2};
 use crate::violations::bws::{BWS_FORBIDDEN, RFC_9110_5_6_3};
+use crate::violations::challenge::RFC_9110_11_3;
+use crate::violations::challenge::RFC_9110_11_6_1;
+use crate::violations::challenge::{
+    CHALLENGE_MEMBER_EMPTY, CHALLENGE_PARAMETER_DUPLICATED, CHALLENGE_SCHEME_MISSING,
+    CHALLENGE_TOKEN68_INVALID,
+};
 use crate::violations::credentials::{
     credentials_defect, CREDENTIALS_CONTROL_CHARACTER_FORBIDDEN, CREDENTIALS_EMPTY,
     CREDENTIALS_MISSING, RFC_9110_11_4, RFC_9110_11_6_2,
@@ -97,6 +103,27 @@ static DECLARED: &[&ViolationDef] = &[
     &TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN,
     &TOKEN68_CHARACTER_FORBIDDEN,
     &TOKEN68_PADDING_MALFORMED,
+    // Closure, not reach: a shared reader this rule calls can return the ids
+    // below, and no value it reads arrives at them. Declared so an operator's
+    // `[violations.<id>]` resolves against this rule rather than being dropped,
+    // and so this list is not read as a claim about inputs. The narrowing:
+    // CHALLENGE_MEMBER_EMPTY: AuthDefect::EmptyMember is produced only by
+    //   split_and_group_challenges, which the credentials path never calls:
+    //   validate_authorization_syntax goes straight to validate_scheme_tail.
+    // CHALLENGE_SCHEME_MISSING: AuthDefect::SchemeMissing has two sites, one in
+    //   split_and_group_challenges (uncalled here) and one on an empty challenge,
+    //   which this caller has already answered with Empty or MissingCredentials.
+    // CHALLENGE_TOKEN68_INVALID: AuthDefect::SuspiciousSingleToken is gated `side
+    //   == Side::Challenge` and this caller passes Side::Credentials --
+    //   deliberately, because a bare token68 is what Negotiate and NTLM write.
+    // CHALLENGE_PARAMETER_DUPLICATED: AuthDefect::ParameterDuplicated is gated
+    //   `side == Side::Challenge` and this caller passes Side::Credentials --
+    //   deliberately, because RFC 9110 § 11.2 counts a parameter name once per
+    //   CHALLENGE and § 11.4 gives `credentials` no unit to count within;
+    &CHALLENGE_MEMBER_EMPTY,
+    &CHALLENGE_SCHEME_MISSING,
+    &CHALLENGE_TOKEN68_INVALID,
+    &CHALLENGE_PARAMETER_DUPLICATED,
 ];
 
 /// The specification references this rule declares, each named so a finding
@@ -152,6 +179,8 @@ impl RuleMeta for AuthorizationCredentialsValid {
             RFC_9110_5_6_4,
             RFC_7617,
             RFC_6750,
+            RFC_9110_11_6_1,
+            RFC_9110_11_3,
         ]
     }
 
