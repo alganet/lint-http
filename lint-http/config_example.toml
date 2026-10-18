@@ -1785,6 +1785,10 @@ severity = "error"
 # Set-Cookie Domain attribute is empty
 severity = "warn"
 
+[violations.cookie_domain_invalid]
+# A cookie's Domain is a public suffix
+severity = "error"
+
 [violations.cookie_domain_ipv4_address_forbidden]
 # Set-Cookie Domain attribute is an IPv4 address
 severity = "warn"

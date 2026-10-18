@@ -34,6 +34,7 @@ It also reports, at `info`, whitespace § 4.1.1's grammar does not print beside 
 - [cookie_attribute_separator_space_missing](../violations/cookie_attribute_separator_space_missing.md) — Set-Cookie separates an attribute with ';' and no space
 - [cookie_attribute_whitespace_forbidden](../violations/cookie_attribute_whitespace_forbidden.md) — Set-Cookie writes whitespace beside an attribute where its grammar has none
 - [cookie_domain_conflicting](../violations/cookie_domain_conflicting.md) — A cookie's Domain does not include the host that set it
+- [cookie_domain_invalid](../violations/cookie_domain_invalid.md) — A cookie's Domain is a public suffix
 - [cookie_expires_date_malformed](../violations/cookie_expires_date_malformed.md) — Set-Cookie Expires is not a date a user agent will read
 - [cookie_expires_empty](../violations/cookie_expires_empty.md) — Set-Cookie Expires is written with no date after its '='
 - [cookie_expires_malformed](../violations/cookie_expires_malformed.md) — Set-Cookie Expires is readable but is not an rfc1123-date
@@ -111,6 +112,16 @@ Set-Cookie: SID=1; Path=/; Secure;
 
 ```http
 Set-Cookie: SID=; Path=/; Max-Age=0
+```
+
+### ❌ Bad — a Domain of one label is a public suffix, and every user agent ignores the cookie
+
+```http
+GET / HTTP/1.1
+Host: shop.example.com
+
+HTTP/1.1 200 OK
+Set-Cookie: id=1; Path=/; Domain=com
 ```
 
 ### ❌ Bad — a line with nothing on it sets no cookie

@@ -528,6 +528,10 @@ struct Written {
 /// nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StorageRefusal {
+    /// A `Domain` that is a public suffix and not the request host itself: a
+    /// single label, which the Public Suffix List's implicit `*` rule makes one.
+    /// Longer suffixes (`co.uk`) need the list and are not read.
+    DomainPublicSuffix { domain: String },
     /// A `Domain` the request host does not domain-match: the domain-attribute
     /// as § 5.7 reads it, and the host, both lowercased.
     DomainNotMatched { domain: String, host: String },
@@ -648,6 +652,21 @@ impl Written {
     fn refusals(&self, request_uri: &str, request_host: Option<&str>) -> Vec<StorageRefusal> {
         let mut out = Vec::new();
         let host_only = self.domain.as_deref().is_none_or(str::is_empty);
+        // A public suffix comes first in § 5.7's order. A single label is one
+        // without a list: the Public Suffix List's implicit `*` rule makes
+        // every top-level label a suffix. One equal to the request host makes
+        // the cookie host-only instead, and is not refused.
+        // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the user agent is configured to reject "public suffixes" and the domain-attribute is a public suffix:"
+        if let Some(domain) = self.domain.as_deref() {
+            let identical_to_host =
+                request_host.is_some_and(|host| host.eq_ignore_ascii_case(domain));
+            if !domain.is_empty() && !domain.contains('.') && !identical_to_host {
+                out.push(StorageRefusal::DomainPublicSuffix {
+                    domain: domain.to_string(),
+                });
+                return out;
+            }
+        }
         // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If request-host-canonical does not domain-match (see Section 5.1.3) the domain-attribute:"
         if let (Some(domain), Some(host)) = (self.domain.as_deref(), request_host) {
             let host = host.to_ascii_lowercase();

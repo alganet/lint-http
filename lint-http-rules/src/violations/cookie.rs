@@ -896,8 +896,9 @@ defects! {
     ///
     /// **`_conflicting`**: the attribute and the host the response answered
     /// disagree. Read only where the request names its host, and only as
-    /// § 5.1.3's comparison: the public-suffix refusal beside it in § 5.7 asks
-    /// a list this tool does not carry.
+    /// § 5.1.3's comparison: the public-suffix refusal beside it in § 5.7 is
+    /// [`COOKIE_DOMAIN_INVALID`]'s, read for the single label it needs no list
+    /// for.
     ///
     /// `error`, the level of a cookie a user agent discards rather than one it
     /// stores with a weaker policy. The sentence binds the user agent, so the
@@ -909,6 +910,30 @@ defects! {
     COOKIE_DOMAIN_CONFLICTING = {
         id: "cookie_domain_conflicting",
         title: "A cookie's Domain does not include the host that set it",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[DRAFT_IETF_HTTPBIS_RFC6265BIS],
+    }
+
+    /// A `Domain` that is a public suffix: `Domain=com`. Grammatical — `com` is
+    /// a `subdomain` — and refused past the grammar, so `_invalid`.
+    ///
+    /// **Every major user agent ignores the cookie entirely.** § 5.7 has one
+    /// "configured to reject public suffixes" do so, and the note beside the
+    /// attribute names `com` as the example. A single label needs no list to
+    /// be one: the Public Suffix List's implicit `*` rule makes every
+    /// top-level label a public suffix. Longer suffixes (`co.uk`) are in the
+    /// list alone, which this tool does not carry, so they are not read. A
+    /// `Domain` equal to the request host makes the cookie host-only instead.
+    ///
+    /// `error`, with `cookie_domain_conflicting`'s reason: a cookie a user agent
+    /// discards (answered 2026-10-17).
+    ///
+    // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the user agent is configured to reject "public suffixes" and the domain-attribute is a public suffix:"
+    // cite(draft-ietf-httpbis-rfc6265bis § 4.1.2.3): "For example, some user agents will reject Domain attributes of "com" or "co.uk"."
+    COOKIE_DOMAIN_INVALID = {
+        id: "cookie_domain_invalid",
+        title: "A cookie's Domain is a public suffix",
         message: "",
         default_severity: Severity::Error,
         spec: &[DRAFT_IETF_HTTPBIS_RFC6265BIS],
