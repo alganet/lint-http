@@ -176,6 +176,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [cookie_attribute_whitespace_forbidden](violations/cookie_attribute_whitespace_forbidden.md) — Set-Cookie writes whitespace beside an attribute where its grammar has none
 - [cookie_domain_conflicting](violations/cookie_domain_conflicting.md) — A cookie's Domain does not include the host that set it
 - [cookie_domain_empty](violations/cookie_domain_empty.md) — Set-Cookie Domain attribute is empty
+- [cookie_domain_invalid](violations/cookie_domain_invalid.md) — A cookie's Domain is a public suffix
 - [cookie_domain_ipv4_address_forbidden](violations/cookie_domain_ipv4_address_forbidden.md) — Set-Cookie Domain attribute is an IPv4 address
 - [cookie_domain_ipv6_literal_forbidden](violations/cookie_domain_ipv6_literal_forbidden.md) — Set-Cookie Domain attribute is an IPv6 literal
 - [cookie_domain_leading_dot_obsolete](violations/cookie_domain_leading_dot_obsolete.md) — Set-Cookie Domain attribute keeps the obsolete leading dot

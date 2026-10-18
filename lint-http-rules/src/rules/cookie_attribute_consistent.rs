@@ -77,6 +77,7 @@ static DECLARED: &[&ViolationDef] = &[
     &COOKIE_PREFIX_CONFLICTING,
     &COOKIE_SECURE_CONFLICTING,
     &COOKIE_DOMAIN_CONFLICTING,
+    &crate::violations::cookie::COOKIE_DOMAIN_INVALID,
     &COOKIE_SAME_SITE_MISSING,
     &COOKIE_SAME_SITE_INVALID,
     &COOKIE_MAX_AGE_MISSING,
@@ -905,6 +906,13 @@ impl RuleMeta for CookieAttributeConsistent {
             },
             Example {
                 compliance: Compliance::NonCompliant,
+                label: Some(
+                    "— a Domain of one label is a public suffix, and every user agent ignores the cookie",
+                ),
+                snippet: "GET / HTTP/1.1\nHost: shop.example.com\n\nHTTP/1.1 200 OK\nSet-Cookie: id=1; Path=/; Domain=com",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
                 label: Some("— a line with nothing on it sets no cookie"),
                 snippet: "Set-Cookie:",
             },
@@ -1143,6 +1151,14 @@ impl CookieAttributeConsistent {
                         )),
                     ))
                 }
+                StorageRefusal::DomainPublicSuffix { domain } => Some(ctx.report_with(
+                    &crate::violations::cookie::COOKIE_DOMAIN_INVALID,
+                    about(&format!(
+                        "Set-Cookie names Domain '{domain}', a public suffix: a user agent \
+                         ignores a cookie scoped to one entirely, so the line sets nothing; \
+                         leave Domain out for this host alone, or name the registrable domain"
+                    )),
+                )),
                 StorageRefusal::DomainNotMatched { domain, host } => Some(ctx.report_with(
                     &COOKIE_DOMAIN_CONFLICTING,
                     about(&format!(
@@ -2521,5 +2537,39 @@ mod tests {
                 assert!(v.message.contains(says), "{line}: {}", v.message);
             }
         }
+    }
+
+    /// § 5.7's public-suffix step, for the single label it needs no list for:
+    /// refused unless it is the request host itself, and a domain with a dot is
+    /// not read here.
+    #[rstest]
+    #[case("http://shop.example.com/", "id=1; Path=/; Domain=com", true)]
+    #[case("http://shop.example.com/", "id=1; Path=/; Domain=.COM", true)]
+    #[case("http://shop.example.com/", "id=1; Path=/; Domain=example.com", false)]
+    #[case("http://localhost/", "id=1; Path=/; Domain=localhost", false)]
+    fn a_single_label_domain_is_a_public_suffix(
+        #[case] uri: &str,
+        #[case] line: &str,
+        #[case] reported: bool,
+    ) {
+        let mut tx =
+            crate::test_helpers::make_test_transaction_with_response(200, &[("set-cookie", line)]);
+        tx.request.uri = uri.into();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[(
+            "host",
+            uri.trim_start_matches("http://").trim_end_matches('/'),
+        )]);
+        let found = crate::test_helpers::run_rule_all(
+            &CookieAttributeConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "cookie_attribute_consistent",
+            ]),
+        )
+        .into_iter()
+        .filter(|v| v.violation == "cookie_domain_invalid")
+        .count();
+        assert_eq!(found, usize::from(reported), "{uri} {line}");
     }
 }
