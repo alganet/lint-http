@@ -129,8 +129,8 @@ defects! {
     ///
     /// A value that scheme-based normalization makes the target's (a default
     /// port, a case difference) is not reported under this id: nothing is
-    /// misrouted by a spelling, and whether "identical" asks for the octets is
-    /// the reading the HTTP/3 pair made a `warn` of its own.
+    /// misrouted by a spelling, and it is
+    /// [`HOST_VALUE_CONFLICTING`]'s, at the `warn` the HTTP/3 pair has.
     ///
     /// `error`, the level of its pair and of the MUST it breaks.
     ///
@@ -142,6 +142,37 @@ defects! {
         default_severity: Severity::Error,
         spec: &[RFC_9112_3_2],
         strength: Strength::Must,
+    }
+
+    /// An absolute-form target and a `Host` that are one authority written two
+    /// ways, on an HTTP/1.1 request: `http://example.com:80/` beside
+    /// `Host: example.com`, or a case difference in the host.
+    ///
+    /// **§ 3.2 says "identical", and names no normalization.** The HTTP/3
+    /// sentence asks for "the same value" and gets
+    /// [`AUTHORITY_VALUE_CONFLICTING`](crate::violations::authority::AUTHORITY_VALUE_CONFLICTING)
+    /// for this pair; HTTP/2's is defined over normalized values and gets
+    /// nothing. This version's word is the stricter of the two, so the pair is
+    /// reported here as it is there.
+    ///
+    /// **Separate from [`HOST_CONFLICTING`] because nothing is misrouted.**
+    /// The two name one origin; only a recipient comparing them as strings, or
+    /// a component reading `Host` alone and keying on its spelling, tells them
+    /// apart, and an operator who accepts that silences this id and keeps the
+    /// other.
+    ///
+    /// `warn` where its sibling is `error`, and `Unstated`, for the HTTP/3
+    /// pair's reasons: the `MUST` is the sibling's, and what is left is a
+    /// spelling no recipient is sent elsewhere by.
+    ///
+    // cite(RFC 9112 § 3.2): "If the target URI includes an authority component, then a client MUST send a field value for Host that is identical to that authority component, excluding any userinfo subcomponent and its "@" delimiter (Section 4.2 of [HTTP])."
+    HOST_VALUE_CONFLICTING = {
+        id: "host_value_conflicting",
+        title: "An absolute-form target and Host are one authority in two spellings",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_9112_3_2],
+        strength: Strength::Unstated,
     }
 }
 
