@@ -36,7 +36,11 @@ impl PreparedEngine {
 
             let ctx = crate::rules::RuleContext::new(&prepared.resolved)
                 .with_violations(prepared.rule, &prepared.violations);
-            out.extend(ctx.reported(prepared.rule.findings(event, history, &ctx)));
+            out.extend(self.contained(
+                prepared.rule.id(),
+                || format!("{} {}", event.connection_id, event.kind.name()),
+                || ctx.reported(prepared.rule.findings(event, history, &ctx)),
+            ));
         }
 
         out

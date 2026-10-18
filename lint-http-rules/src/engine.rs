@@ -58,6 +58,27 @@ pub struct PreparedEngine {
     enabled_request_only: Vec<PreparedRule>,
     /// Enabled protocol-event rules (consumed by `lint_protocol_event`).
     pub(crate) enabled_protocol: Vec<PreparedProtocolRule>,
+    /// Rules that panicked since the caller last took the list. See
+    /// [`PreparedEngine::take_rule_panics`].
+    rule_panics: std::sync::Mutex<Vec<RulePanic>>,
+}
+
+/// One rule that panicked on one record, and was contained.
+///
+/// **A panic in one rule used to end the whole record, and with it the
+/// run.** `lint-captures` stopped at that record and reported nothing after
+/// it, and the proxy dropped the record it was about to write. The engine now
+/// catches the panic around each rule, keeps every other rule's findings for
+/// the record, and keeps this note so the caller can say what is missing: the
+/// report is incomplete by exactly this rule on this record, and a run that
+/// contained one is not a clean run.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RulePanic {
+    /// The rule whose findings are missing.
+    pub rule: &'static str,
+    /// The record it panicked on: a transaction id, or a protocol event's
+    /// connection and kind.
+    pub record: String,
 }
 
 impl PreparedEngine {
@@ -94,6 +115,7 @@ impl PreparedEngine {
                 .collect::<anyhow::Result<_>>()
         };
         Ok(Self {
+            rule_panics: std::sync::Mutex::new(Vec::new()),
             enabled_full: prepare_enabled(&crate::rules::RULES)?,
             enabled_request_only: prepare_enabled(&crate::rules::REQUEST_ONLY_RULES)?,
             enabled_protocol: crate::rules::PROTOCOL_RULES
@@ -109,6 +131,41 @@ impl PreparedEngine {
                 })
                 .collect::<anyhow::Result<_>>()?,
         })
+    }
+
+    /// The rules that panicked since the last call, oldest first. The list is
+    /// emptied, so a long-running caller reports each one once.
+    pub fn take_rule_panics(&self) -> Vec<RulePanic> {
+        std::mem::take(&mut *self.rule_panics.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+
+    /// One rule's findings, or none when the rule panicked, in which case the
+    /// panic is noted for [`take_rule_panics`](Self::take_rule_panics).
+    ///
+    /// The rule is handed the transaction, its history and its context by
+    /// reference and holds no lock of the [`crate::state::StateStore`] while
+    /// it runs: every history is queried before the rule is called. So a
+    /// panic here poisons nothing the next rule reads, which is what makes
+    /// carrying on sound.
+    pub(crate) fn contained(
+        &self,
+        rule: &'static str,
+        record: impl FnOnce() -> String,
+        findings: impl FnOnce() -> Vec<Violation>,
+    ) -> Vec<Violation> {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(findings)) {
+            Ok(found) => found,
+            Err(_) => {
+                self.rule_panics
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push(RulePanic {
+                        rule,
+                        record: record(),
+                    });
+                Vec::new()
+            }
+        }
     }
 
     /// Lint an entire `HttpTransaction` against the enabled rule set. No
@@ -203,7 +260,11 @@ impl PreparedEngine {
 
             let ctx = crate::rules::RuleContext::new(&prepared.resolved)
                 .with_violations(rule, &prepared.violations);
-            let found = ctx.reported(rule.findings(tx, history, &ctx));
+            let found = self.contained(
+                rule.id(),
+                || tx.id.to_string(),
+                || ctx.reported(rule.findings(tx, history, &ctx)),
+            );
 
             // **`needs_response` is a claim about a rule and the argument above
             // is about a finding, and the two come apart.** The set chosen
@@ -259,6 +320,34 @@ pub fn lint_transaction(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A rule that panics costs its own findings on that record and nothing
+    /// else: the call yields none, the panic is noted once, and a call that
+    /// does not panic passes its findings through untouched.
+    #[test]
+    fn a_panicking_rule_is_contained_and_noted_once() {
+        let engine = PreparedEngine::new(&Config::default()).expect("engine");
+        let none = engine.contained(
+            "panicking_rule",
+            || "record-1".to_string(),
+            || panic!("a rule's own bug"),
+        );
+        assert!(none.is_empty());
+        let kept = engine.contained(
+            "quiet_rule",
+            || unreachable!("asked only on a panic"),
+            Vec::new,
+        );
+        assert!(kept.is_empty());
+        assert_eq!(
+            engine.take_rule_panics(),
+            vec![RulePanic {
+                rule: "panicking_rule",
+                record: "record-1".to_string()
+            }]
+        );
+        assert!(engine.take_rule_panics().is_empty(), "taken once");
+    }
     use crate::config::Config;
     use crate::test_helpers::{disable_rule, make_test_config_with_enabled_rules};
 

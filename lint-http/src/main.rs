@@ -775,6 +775,22 @@ async fn lint_app(
         format,
         opts,
     )?)?;
+    // The report is written first, so what the other rules found is not lost
+    // with the run's exit status; then each contained panic is named, and the
+    // run fails, because a report missing a rule's findings is not a clean one.
+    if !report.rule_panics.is_empty() {
+        for panic in &report.rule_panics {
+            tracing::error!(
+                rule = panic.rule,
+                record = %panic.record,
+                "rule panicked; its findings on this record are missing from the report"
+            );
+        }
+        anyhow::bail!(
+            "{} panicked while linting {captures_path}; the report above is missing their findings on those records",
+            plural(report.rule_panics.len(), "rule evaluation")
+        );
+    }
     Ok(total)
 }
 
@@ -803,6 +819,10 @@ struct LintReport {
     /// Findings `--about` kept for want of an answer. Not a hidden count and
     /// not rendered as one: the report is showing them.
     unattributed: usize,
+    /// Rules the engine contained a panic in, each on one record. The report
+    /// is missing exactly those rules' findings on those records, so a report
+    /// with any is incomplete and the command does not exit clean.
+    rule_panics: Vec<engine::RulePanic>,
 }
 
 impl LintReport {
@@ -1021,6 +1041,9 @@ fn recorded_findings(
         suppressed,
         hidden_party,
         unattributed,
+        // Nothing is linted here: the live pass made these findings, and the
+        // proxy logged any rule it contained a panic in as it went.
+        rule_panics: Vec::new(),
     }
 }
 
@@ -1172,6 +1195,7 @@ fn lint_records(
     }
 
     Ok(LintReport {
+        rule_panics: engine.take_rule_panics(),
         findings,
         transaction_count: tx_count,
         websocket_count: ws_count,
