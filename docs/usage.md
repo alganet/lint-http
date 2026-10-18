@@ -288,9 +288,9 @@ Replays a capture file through the rule engine without running a proxy: the CI
 story, for HTTP fixtures recorded earlier. Records are replayed in file order,
 and each transaction is linted against the history of the ones before it, so
 stateful rules work. WebSocket sessions are replayed per message through the
-protocol rules. Protocol events are the exception and report the findings the
-record already carries: a protocol rule reads a run of frames through the store
-the live connection built, and a capture holds the frames without it.
+protocol rules. Protocol events are re-linted from the event too, in file
+order through one store keyed by connection, which rebuilds the run of frames
+each connection had on the wire.
 
 **A replay is not a live pass.** Bodies are not written to a capture, so the
 rules that read one cannot fire here; where the two disagree, the live pass
@@ -300,7 +300,10 @@ The exit code is the signal for CI:
 
 - **0**: no findings.
 - **1**: findings, or an error (a missing file, a file no record could be read
-  from, a malformed config).
+  from, a malformed config), or a rule that panicked. A panicking rule costs
+  only its own findings on that record: the other rules' findings are kept and
+  the report is written, then each panicked rule is named with its record and
+  the run fails, because that report is missing something.
 
 The `--config` file is the same TOML `proxy-start` reads. `lint-captures` uses
 the `[rules]` toggles, the `[violations]` overrides, and `general.ttl_seconds`

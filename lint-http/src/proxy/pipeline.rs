@@ -18,7 +18,7 @@
 
 use std::sync::Arc;
 
-use tracing::warn;
+use tracing::{error, warn};
 
 use crate::capture::CaptureWriter;
 use crate::engine::PreparedEngine;
@@ -37,6 +37,19 @@ pub(super) struct TransactionPipeline {
     engine: Arc<PreparedEngine>,
     state: Arc<StateStore>,
     captures: CaptureWriter,
+}
+
+/// Log each rule the engine contained a panic in. The record is still linted
+/// by every other rule and still written, so a panic costs that one rule's
+/// findings on that one record, and this line is where that cost is said.
+fn report_rule_panics(engine: &PreparedEngine) {
+    for panic in engine.take_rule_panics() {
+        error!(
+            rule = panic.rule,
+            record = %panic.record,
+            "rule panicked; its findings on this record are missing, the other rules' were kept"
+        );
+    }
 }
 
 impl TransactionPipeline {
@@ -59,6 +72,7 @@ impl TransactionPipeline {
     /// [`StateStore`]: crate::state::StateStore
     pub(super) async fn commit(&self, mut tx: HttpTransaction) {
         tx.violations = self.engine.lint_transaction(&tx, &self.state);
+        report_rule_panics(&self.engine);
         self.state.record_transaction(&tx);
         if let Err(e) = self.captures.write_transaction(tx).await {
             warn!(error = %e, "failed to write transaction capture");
@@ -104,6 +118,7 @@ impl ProtocolEventPipeline {
     /// [`commit_observed`]: ProtocolEventPipeline::commit_observed
     pub(super) fn commit(&self, event: &ProtocolEvent) -> Vec<Violation> {
         let violations = self.engine.lint_protocol_event(event, &self.store);
+        report_rule_panics(&self.engine);
         self.store.record_event(event);
         violations
     }
