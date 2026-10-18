@@ -212,8 +212,8 @@ defects! {
     /// name, and HTTP/3 makes an uppercase one malformed outright.
     ///
     // cite(RFC 9110 § 5.1): "Field names are case-insensitive and ought to be registered within the "Hypertext Transfer Protocol (HTTP) Field Name Registry""
-    FIELD_NAME_UNREGISTERED = {
-        id: "field_name_unregistered",
+    FIELD_NAME_UNLISTED = {
+        id: "field_name_unlisted",
         title: "Field name is not one the deployment expects",
         message: "",
         default_severity: Severity::Warn,

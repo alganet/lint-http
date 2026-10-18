@@ -34,7 +34,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [activate_storage_access_value_malformed](violations/activate_storage_access_value_malformed.md) — Activate-Storage-Access is not a Token, so neither check reads it
 - [alpn_protocol_name_length_invalid](violations/alpn_protocol_name_length_invalid.md) — ALPN protocol name is longer than the vector that carries it
 - [alpn_protocol_name_obsolete](violations/alpn_protocol_name_obsolete.md) — ALPN protocol name identifies a draft of a shipped protocol
-- [alpn_protocol_name_unregistered](violations/alpn_protocol_name_unregistered.md) — ALPN protocol name is not one this deployment serves
+- [alpn_protocol_name_unlisted](violations/alpn_protocol_name_unlisted.md) — ALPN protocol name is not one this deployment serves
 - [alt_svc_alternative_equals_missing](violations/alt_svc_alternative_equals_missing.md) — Alt-Svc alternative has no '=' between its protocol-id and its alt-authority
 - [alt_svc_authority_character_forbidden](violations/alt_svc_authority_character_forbidden.md) — Alt-Svc alt-authority holds an octet no production of it admits
 - [alt_svc_authority_empty](violations/alt_svc_authority_empty.md) — Alt-Svc alternative is written with no alt-authority after its '='
@@ -277,7 +277,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [ext_value_utf8_invalid](violations/ext_value_utf8_invalid.md) — An extended parameter value's percent-escapes decode to no UTF-8
 - [field_connection_specific_forbidden](violations/field_connection_specific_forbidden.md) — A connection-specific field is written on a version that has none
 - [field_line_duplicated](violations/field_line_duplicated.md) — A field is written on more lines than its definition allows
-- [field_name_unregistered](violations/field_name_unregistered.md) — Field name is not one the deployment expects
+- [field_name_unlisted](violations/field_name_unlisted.md) — Field name is not one the deployment expects
 - [field_obsolete](violations/field_obsolete.md) — A field the registry has retired is present
 - [field_request_context_misdirected](violations/field_request_context_misdirected.md) — A request context field is written in a response
 - [field_response_context_misdirected](violations/field_response_context_misdirected.md) — A response context field is written in a request

@@ -10,7 +10,7 @@ use crate::helpers::shown::{describe_octet, shown_in_finding};
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::alpn::{
-    ALPN_PROTOCOL_NAME_LENGTH_INVALID, ALPN_PROTOCOL_NAME_UNREGISTERED, RFC_7301_3_1, RFC_7838_2,
+    ALPN_PROTOCOL_NAME_LENGTH_INVALID, ALPN_PROTOCOL_NAME_UNLISTED, RFC_7301_3_1, RFC_7838_2,
 };
 use crate::violations::ViolationDef;
 
@@ -19,7 +19,7 @@ use crate::violations::ViolationDef;
 /// and a name this deployment does not serve is named by nothing *here*.
 static DECLARED: &[&ViolationDef] = &[
     &ALPN_PROTOCOL_NAME_LENGTH_INVALID,
-    &ALPN_PROTOCOL_NAME_UNREGISTERED,
+    &ALPN_PROTOCOL_NAME_UNLISTED,
 ];
 
 /// The one alternative of the field's top production that names no alternative
@@ -454,7 +454,7 @@ impl Rule for AltSvcProtocolRegistered {
                 // A draft HTTP/3 token is `alt_svc_h3_advertisement_valid`'s
                 // finding, and this rule declines it the way it declines the
                 // grammar's questions above. The two entries divide on what the
-                // sender does next: `alpn_protocol_name_unregistered` says a name
+                // sender does next: `alpn_protocol_name_unlisted` says a name
                 // is absent from the list this deployment serves, and the repair is
                 // to add it or stop advertising it; a draft token is one the
                 // protocol itself left behind, and the repair is `h3`. Reported
@@ -496,7 +496,7 @@ impl Rule for AltSvcProtocolRegistered {
                     .any(|allowed| allowed.as_bytes() == name.as_slice())
                 {
                     out.push(ctx.report_with(
-                        &ALPN_PROTOCOL_NAME_UNREGISTERED,
+                        &ALPN_PROTOCOL_NAME_UNLISTED,
                         format!(
                             "Alt-Svc protocol-id '{}' names the ALPN protocol {}, which is not one this deployment lists as an alternative service it offers. A client taking this alternative negotiates that name in TLS and is required to treat the connection as failed when it is not the one selected",
                             shown_in_finding(protocol_id),
@@ -549,7 +549,7 @@ mod tests {
             ids.contains(&"alpn_protocol_name_length_invalid"),
             "{ids:?}"
         );
-        assert!(ids.contains(&"alpn_protocol_name_unregistered"), "{ids:?}");
+        assert!(ids.contains(&"alpn_protocol_name_unlisted"), "{ids:?}");
     }
 
     fn allowing(allowed: &[&str]) -> crate::config::Config {
@@ -591,7 +591,7 @@ mod tests {
 
     /// A draft HTTP/3 token is declined here whatever the list says, and the
     /// list below does not carry one. It used to draw
-    /// `alpn_protocol_name_unregistered` — a sentence saying this deployment
+    /// `alpn_protocol_name_unlisted` — a sentence saying this deployment
     /// does not offer a name, read off the `Alt-Svc` that deployment wrote — on
     /// top of the sibling's finding about the same token.
     #[rstest]

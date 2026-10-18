@@ -899,6 +899,7 @@ mod tests {
         "missing",
         "obsolete",
         "redundant",
+        "unlisted",
         "unregistered",
         "unsolicited",
     ];

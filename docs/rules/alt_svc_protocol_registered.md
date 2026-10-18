@@ -23,7 +23,7 @@ Read the `protocol-id` of each `Alt-Svc` alternative as the ALPN protocol name i
 ## Violations
 
 - [alpn_protocol_name_length_invalid](../violations/alpn_protocol_name_length_invalid.md) — ALPN protocol name is longer than the vector that carries it
-- [alpn_protocol_name_unregistered](../violations/alpn_protocol_name_unregistered.md) — ALPN protocol name is not one this deployment serves
+- [alpn_protocol_name_unlisted](../violations/alpn_protocol_name_unlisted.md) — ALPN protocol name is not one this deployment serves
 
 ## Specifications
 

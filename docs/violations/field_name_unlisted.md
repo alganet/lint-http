@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: 2026 Alexandre Gomes Gaigalas <alganet@gmail.com>
 SPDX-License-Identifier: ISC
 -->
 
-# field_name_unregistered
+# field_name_unlisted
 
 Field name is not one the deployment expects
 
@@ -23,7 +23,7 @@ _Written where it is reported: this defect's message names the value that caused
 ## Configuration
 
 ```toml
-[violations.field_name_unregistered]
+[violations.field_name_unlisted]
 # Field name is not one the deployment expects
 severity = "warn"
 ```

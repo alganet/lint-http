@@ -88,8 +88,8 @@ defects! {
     /// malformed message.
     ///
     // cite(RFC 7838 § 2): "The ALPN protocol name is used to identify the application protocol or suite of protocols used by the alternative service."
-    ALPN_PROTOCOL_NAME_UNREGISTERED = {
-        id: "alpn_protocol_name_unregistered",
+    ALPN_PROTOCOL_NAME_UNLISTED = {
+        id: "alpn_protocol_name_unlisted",
         title: "ALPN protocol name is not one this deployment serves",
         message: "",
         default_severity: Severity::Warn,
@@ -154,7 +154,7 @@ mod tests {
     #[test]
     fn the_length_entry_is_the_one_that_needs_no_list() {
         assert_eq!(ALPN_PROTOCOL_NAME_LENGTH_INVALID.spec, [RFC_7301_3_1]);
-        assert_eq!(ALPN_PROTOCOL_NAME_UNREGISTERED.spec, [RFC_7838_2]);
+        assert_eq!(ALPN_PROTOCOL_NAME_UNLISTED.spec, [RFC_7838_2]);
         assert_eq!(
             ALPN_PROTOCOL_NAME_LENGTH_INVALID.default_severity,
             Severity::Warn
@@ -174,7 +174,7 @@ mod tests {
     fn every_name_nobody_answers_to_ranks_the_same() {
         for def in [
             &ALPN_PROTOCOL_NAME_LENGTH_INVALID,
-            &ALPN_PROTOCOL_NAME_UNREGISTERED,
+            &ALPN_PROTOCOL_NAME_UNLISTED,
             &ALPN_PROTOCOL_NAME_OBSOLETE,
         ] {
             assert_eq!(def.default_severity, Severity::Warn, "{}", def.id);

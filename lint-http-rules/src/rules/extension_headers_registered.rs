@@ -4,12 +4,12 @@
 
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
-use crate::violations::field::{FIELD_NAME_UNREGISTERED, RFC_9110_5_1};
+use crate::violations::field::{FIELD_NAME_UNLISTED, RFC_9110_5_1};
 use crate::violations::ViolationDef;
 
 /// One entry, and it is the field line's own: the name on it is not one this
 /// deployment expects. Nothing about a value is read.
-static DECLARED: &[&ViolationDef] = &[&FIELD_NAME_UNREGISTERED];
+static DECLARED: &[&ViolationDef] = &[&FIELD_NAME_UNLISTED];
 
 pub struct ExtensionHeadersRegistered;
 
@@ -205,7 +205,7 @@ fn check_section(
             continue;
         }
         return Some(ctx.by(party).report_with(
-            &FIELD_NAME_UNREGISTERED,
+            &FIELD_NAME_UNLISTED,
             format!(
                 "Field name '{}' in the {} is not in the 'allowed' list for '{}'. That list is the rule's only authority: add the name to it if this deployment expects the field",
                 name.as_str(),
