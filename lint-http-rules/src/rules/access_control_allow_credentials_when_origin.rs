@@ -8,17 +8,22 @@ use crate::violations::access_control_allow_credentials::{
     ACCESS_CONTROL_ALLOW_CREDENTIALS_CONFLICTING, ACCESS_CONTROL_ALLOW_CREDENTIALS_INVALID,
     ACCESS_CONTROL_ALLOW_CREDENTIALS_REDUNDANT, FETCH_3_3_4, FETCH_4_10,
 };
+use crate::violations::access_control_wildcard::{
+    ACCESS_CONTROL_WILDCARD_IGNORED, FETCH_4_1, FETCH_4_8,
+};
 use crate::violations::ViolationDef;
 
 /// All three findings are this field's: the value that meant to share and
 /// shares nothing, the `false` that states the default, and the `true` that is
-/// dead beside a wildcard origin. The origin field is scanned for a `*` and
+/// dead beside a wildcard origin — and the fourth is the `*` in a list field
+/// that the same `true` makes dead. The origin field is scanned for a `*` and
 /// never reported on — what its value may be is
 /// `access_control_allow_origin_valid`'s.
 static DECLARED: &[&ViolationDef] = &[
     &ACCESS_CONTROL_ALLOW_CREDENTIALS_INVALID,
     &ACCESS_CONTROL_ALLOW_CREDENTIALS_REDUNDANT,
     &ACCESS_CONTROL_ALLOW_CREDENTIALS_CONFLICTING,
+    &ACCESS_CONTROL_WILDCARD_IGNORED,
 ];
 
 pub struct AccessControlAllowCredentialsWhenOrigin;
@@ -54,7 +59,7 @@ impl RuleMeta for AccessControlAllowCredentialsWhenOrigin {
     }
 
     fn description(&self) -> &'static str {
-        "This rule reads the Cross-Origin Resource Sharing (CORS) response headers that decide whether a response may be shared with credentials, and asks two things.\n\n**The value.** `Access-Control-Allow-Credentials` carries one value and the CORS check compares it as bytes: `true` returns success and every other value falls through to the algorithm's failure. So `TRUE`, `false`, `1` or anything else is a header that is present and shares nothing, and is reported as that. The comparison here used to be case-insensitive, which told an operator that `TRUE` had enabled credentialed sharing.\n\n**The pairing.** A value of `true` beside an `Access-Control-Allow-Origin` of `*` turns nothing on. No sentence forbids the pair, and the wildcard still shares with a request that carries no credentials, for which the CORS check never reads this field. A credentialed request must match the byte-serialized origin instead, which `*` never is. A server sending both is advertising a sharing it will never get, and the repair depends on what it wanted: the requesting origin in place of `*` to share with credentials, or no credentials line to share without them. The pairing is asked only of a response the CORS check may read: every request it reads carries `Origin`, and a server that echoes the requesting origin when one is sent commonly answers `*` when none is. Carrying `Origin` is not enough, because Fetch appends it to every request whose method is neither `GET` nor `HEAD`: a same-origin `POST`, a form posted from another origin (`Sec-Fetch-Mode: navigate`) and a beacon (`no-cors`) carry it, and no CORS check reads their responses.\n\nThe origin header is only compared with `*` here, as the CORS check compares it: the whole value, its lines joined. A list holding a `*` member, or `*` written on two lines, is not the wildcard and shares with no request, credentialed or not; what its value may be is `access_control_allow_origin_valid`'s finding."
+        "This rule reads the Cross-Origin Resource Sharing (CORS) response headers that decide whether a response may be shared with credentials, and asks two things.\n\n**The value.** `Access-Control-Allow-Credentials` carries one value and the CORS check compares it as bytes: `true` returns success and every other value falls through to the algorithm's failure. So `TRUE`, `false`, `1` or anything else is a header that is present and shares nothing, and is reported as that. The comparison here used to be case-insensitive, which told an operator that `TRUE` had enabled credentialed sharing.\n\n**The pairing.** A value of `true` beside an `Access-Control-Allow-Origin` of `*` turns nothing on. No sentence forbids the pair, and the wildcard still shares with a request that carries no credentials, for which the CORS check never reads this field. A credentialed request must match the byte-serialized origin instead, which `*` never is. A server sending both is advertising a sharing it will never get, and the repair depends on what it wanted: the requesting origin in place of `*` to share with credentials, or no credentials line to share without them. The pairing is asked only of a response the CORS check may read: every request it reads carries `Origin`, and a server that echoes the requesting origin when one is sent commonly answers `*` when none is. Carrying `Origin` is not enough, because Fetch appends it to every request whose method is neither `GET` nor `HEAD`: a same-origin `POST`, a form posted from another origin (`Sec-Fetch-Mode: navigate`) and a beacon (`no-cors`) carry it, and no CORS check reads their responses.\n\nThe origin header is only compared with `*` here, as the CORS check compares it: the whole value, its lines joined. A list holding a `*` member, or `*` written on two lines, is not the wildcard and shares with no request, credentialed or not; what its value may be is `access_control_allow_origin_valid`'s finding.\n\n**The wildcard in a list.** A `true` beside an origin that is not `*` shares with credentialed requests, and for exactly those a `*` in `Access-Control-Allow-Headers`, `Access-Control-Allow-Methods` or `Access-Control-Expose-Headers` is no wildcard: Fetch counts it as one only for a request without credentials, so it matches a name `*` and nothing else. Each field is asked of the response it is read from: the two `Allow` fields of the ok answer to a preflight, `Expose-Headers` of every other response a CORS check may read."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -63,6 +68,8 @@ impl RuleMeta for AccessControlAllowCredentialsWhenOrigin {
             MDN_ACCESS_CONTROL_ALLOW_ORIGIN,
             FETCH_3_3_4,
             FETCH_4_10,
+            FETCH_4_8,
+            FETCH_4_1,
         ]
     }
 
@@ -106,6 +113,11 @@ impl RuleMeta for AccessControlAllowCredentialsWhenOrigin {
                 compliance: Compliance::NonCompliant,
                 label: Some("(`false` is what omitting the field already says)"),
                 snippet: "HTTP/1.1 200 OK\nAccess-Control-Allow-Origin: https://example.com\nAccess-Control-Allow-Credentials: false",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(with credentials, `*` names a header called `*`, so `X-Token` is refused)"),
+                snippet: "OPTIONS /data HTTP/1.1\nHost: api.example.com\nOrigin: https://app.example.com\nAccess-Control-Request-Method: POST\nAccess-Control-Request-Headers: x-token\n\nHTTP/1.1 204 No Content\nAccess-Control-Allow-Origin: https://app.example.com\nAccess-Control-Allow-Credentials: true\nAccess-Control-Allow-Methods: POST\nAccess-Control-Allow-Headers: *",
             },
         ]
     }
@@ -256,8 +268,98 @@ impl Rule for AccessControlAllowCredentialsWhenOrigin {
 
             None
         };
-        Vec::from_iter(finding())
+        let mut out = Vec::from_iter(finding());
+        out.extend(wildcard_findings(tx, ctx));
+        out
     }
+}
+
+/// The three list fields whose `*` a credentialed request does not read as a
+/// wildcard, each with whether it is read from a preflight's answer and what a
+/// credentialed request loses.
+const WILDCARD_FIELDS: [(&str, &str, bool, &str); 3] = [
+    (
+        "access-control-allow-headers",
+        "Access-Control-Allow-Headers",
+        true,
+        "the preflight refuses every request header the list does not name",
+    ),
+    (
+        "access-control-allow-methods",
+        "Access-Control-Allow-Methods",
+        true,
+        "the preflight refuses every method beyond the CORS-safelisted ones that the list does not name",
+    ),
+    (
+        "access-control-expose-headers",
+        "Access-Control-Expose-Headers",
+        false,
+        "no response header the list does not name is exposed",
+    ),
+];
+
+/// A `*` member in a list field of a response that shares with credentials:
+/// `Access-Control-Allow-Credentials` gets as `true` and
+/// `Access-Control-Allow-Origin` is present and not `*`.
+///
+/// One finding per field, whatever the number of `*` members in it, since the
+/// repair is one per field: name what the `*` was meant to cover. Each field is
+/// asked only of the response it is read from — the two `Allow` fields of the
+/// ok answer to a preflight, `Expose-Headers` of every other response a CORS
+/// check may read.
+// cite(Fetch § 4.8, label: the preflight's status): "If a CORS check for request and response returns success and response’s status is an ok status, then:"
+// cite(Fetch § 3.3.2): "A CORS-preflight request is a CORS request that checks to see if the CORS protocol is understood. It uses `OPTIONS` as method and includes the following header:"
+fn wildcard_findings(
+    tx: &crate::http_transaction::HttpTransaction,
+    ctx: &crate::rules::RuleContext<'_>,
+) -> Vec<Violation> {
+    let Some(resp) = tx.response.as_ref() else {
+        return Vec::new();
+    };
+    let joined = |name: &str| {
+        crate::helpers::headers::trim_ows(
+            &crate::helpers::headers::field_lines_as_written(&resp.headers, name).join(", "),
+        )
+        .to_owned()
+    };
+    let origin = joined("access-control-allow-origin");
+    if joined("access-control-allow-credentials") != "true"
+        || origin.is_empty()
+        || origin == "*"
+        || !crate::helpers::response_tainting::cors_check_may_read(&tx.request)
+    {
+        return Vec::new();
+    }
+    let preflight = tx.request.method == "OPTIONS"
+        && tx
+            .request
+            .headers
+            .contains_key("access-control-request-method");
+    if preflight && !(200..=299).contains(&resp.status) {
+        return Vec::new();
+    }
+    WILDCARD_FIELDS
+        .iter()
+        .filter(|(_, _, read_on_preflight, _)| *read_on_preflight == preflight)
+        .filter(|(key, ..)| {
+            crate::helpers::headers::field_lines_as_written(&resp.headers, key)
+                .iter()
+                .flat_map(|line| crate::helpers::list::sender_list_members(line))
+                .any(|member| member == "*")
+        })
+        .map(|(_, shown, _, lost)| {
+            ctx.report_with(
+                &ACCESS_CONTROL_WILDCARD_IGNORED,
+                format!(
+                    "{shown} lists '*' beside Access-Control-Allow-Credentials: true and an \
+                     Access-Control-Allow-Origin of '{}', and '*' is a wildcard only for a request \
+                     without credentials: for the credentialed requests this response shares with, \
+                     it is a name '*', and {lost}. Name them, or drop the credentials",
+                    crate::helpers::shown::shown_in_finding(&origin)
+                ),
+            )
+        })
+        .collect()
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -270,6 +372,68 @@ mod tests {
     use rstest::rstest;
 
     use crate::test_helpers::make_test_transaction;
+
+    /// A `*` in a list field is no wildcard for a credentialed request, so it is
+    /// reported where the response shares with credentials and the field is
+    /// read: the two `Allow` fields on an ok preflight answer, `Expose-Headers`
+    /// on any other response a CORS check may read.
+    #[rstest]
+    #[case::preflight_headers("OPTIONS", true, 204, "https://a.example", &[("access-control-allow-headers", "Content-Type, *")], &["Access-Control-Allow-Headers"])]
+    #[case::preflight_methods("OPTIONS", true, 200, "https://a.example", &[("access-control-allow-methods", "*")], &["Access-Control-Allow-Methods"])]
+    #[case::preflight_both("OPTIONS", true, 200, "https://a.example", &[("access-control-allow-methods", "*"), ("access-control-allow-headers", "*")], &["Access-Control-Allow-Headers", "Access-Control-Allow-Methods"])]
+    #[case::second_line("OPTIONS", true, 200, "https://a.example", &[("access-control-allow-headers", "x-a"), ("access-control-allow-headers", "*")], &["Access-Control-Allow-Headers"])]
+    #[case::actual_expose("GET", false, 200, "https://a.example", &[("access-control-expose-headers", "*")], &["Access-Control-Expose-Headers"])]
+    #[case::named_only("OPTIONS", true, 200, "https://a.example", &[("access-control-allow-headers", "Content-Type")], &[])]
+    #[case::star_inside_a_name("OPTIONS", true, 200, "https://a.example", &[("access-control-allow-headers", "x-*")], &[])]
+    #[case::expose_on_a_preflight("OPTIONS", true, 200, "https://a.example", &[("access-control-expose-headers", "*")], &[])]
+    #[case::allow_on_an_actual_response("GET", false, 200, "https://a.example", &[("access-control-allow-headers", "*")], &[])]
+    #[case::preflight_refused("OPTIONS", true, 403, "https://a.example", &[("access-control-allow-headers", "*")], &[])]
+    #[case::wildcard_origin("OPTIONS", true, 200, "*", &[("access-control-allow-headers", "*")], &[])]
+    fn a_wildcard_beside_credentials_is_reported_where_it_is_read(
+        #[case] method: &str,
+        #[case] asks_method: bool,
+        #[case] status: u16,
+        #[case] origin: &str,
+        #[case] fields: &[(&str, &str)],
+        #[case] named: &[&str],
+    ) {
+        let mut tx = make_test_transaction();
+        tx.request.method = method.into();
+        tx.request.uri = "https://api.example/data".into();
+        let mut request = vec![("origin", "https://a.example")];
+        if asks_method {
+            request.push(("access-control-request-method", "POST"));
+        }
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&request);
+        let mut response = vec![
+            ("access-control-allow-origin", origin),
+            ("access-control-allow-credentials", "true"),
+        ];
+        response.extend_from_slice(fields);
+        tx.response = Some(crate::http_transaction::ResponseInfo {
+            status,
+            version: "HTTP/1.1".into(),
+            headers: crate::test_helpers::make_headers_from_pairs(&response),
+            body_length: None,
+            body_interrupted: false,
+            trailers: None,
+        });
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &AccessControlAllowCredentialsWhenOrigin,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "access_control_allow_credentials_when_origin",
+            ]),
+        )
+        .into_iter()
+        .filter(|v| v.violation == "access_control_wildcard_ignored")
+        .collect();
+        assert_eq!(found.len(), named.len(), "{found:?}");
+        for (v, named) in found.iter().zip(named) {
+            assert!(v.message.starts_with(named), "{}", v.message);
+        }
+    }
 
     /// **`Origin` rides on more requests than the CORS check reads.** Fetch
     /// appends it to every request whose method is neither `GET` nor `HEAD`,

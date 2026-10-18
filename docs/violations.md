@@ -26,6 +26,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [access_control_allow_origin_conflicting](violations/access_control_allow_origin_conflicting.md) — Access-Control-Allow-Origin names the origin that asked in a spelling the CORS check does not match
 - [access_control_allow_origin_empty](violations/access_control_allow_origin_empty.md) — Access-Control-Allow-Origin is written with no value on it
 - [access_control_allow_origin_malformed](violations/access_control_allow_origin_malformed.md) — Access-Control-Allow-Origin states a value that is none of `*`, `null` and a serialized origin
+- [access_control_wildcard_ignored](violations/access_control_wildcard_ignored.md) — A CORS `*` is written beside credentials, for which it is no wildcard
 - [alpn_protocol_name_length_invalid](violations/alpn_protocol_name_length_invalid.md) — ALPN protocol name is longer than the vector that carries it
 - [alpn_protocol_name_obsolete](violations/alpn_protocol_name_obsolete.md) — ALPN protocol name identifies a draft of a shipped protocol
 - [alpn_protocol_name_unregistered](violations/alpn_protocol_name_unregistered.md) — ALPN protocol name is not one this deployment serves
