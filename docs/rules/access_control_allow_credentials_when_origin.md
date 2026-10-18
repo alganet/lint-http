@@ -16,11 +16,14 @@ This rule reads the Cross-Origin Resource Sharing (CORS) response headers that d
 
 The origin header is only compared with `*` here, as the CORS check compares it: the whole value, its lines joined. A list holding a `*` member, or `*` written on two lines, is not the wildcard and shares with no request, credentialed or not; what its value may be is `access_control_allow_origin_valid`'s finding.
 
+**The wildcard in a list.** A `true` beside an origin that is not `*` shares with credentialed requests, and for exactly those a `*` in `Access-Control-Allow-Headers`, `Access-Control-Allow-Methods` or `Access-Control-Expose-Headers` is no wildcard: Fetch counts it as one only for a request without credentials, so it matches a name `*` and nothing else. Each field is asked of the response it is read from: the two `Allow` fields of the ok answer to a preflight, `Expose-Headers` of every other response a CORS check may read.
+
 ## Violations
 
 - [access_control_allow_credentials_conflicting](../violations/access_control_allow_credentials_conflicting.md) — Access-Control-Allow-Credentials claims `true` beside a wildcard origin
 - [access_control_allow_credentials_invalid](../violations/access_control_allow_credentials_invalid.md) — Access-Control-Allow-Credentials was written to share with credentials and shares nothing
 - [access_control_allow_credentials_redundant](../violations/access_control_allow_credentials_redundant.md) — Access-Control-Allow-Credentials states the `false` its own absence states
+- [access_control_wildcard_ignored](../violations/access_control_wildcard_ignored.md) — A CORS `*` is written beside credentials, for which it is no wildcard
 
 ## Specifications
 
@@ -28,6 +31,8 @@ The origin header is only compared with `*` here, as the CORS check compares it:
 - [MDN Access-Control-Allow-Origin](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Origin): Access-Control-Allow-Origin
 - [Fetch §3.3.4](https://fetch.spec.whatwg.org/#http-new-header-syntax): `Access-Control-Allow-Credentials` value ABNF — one literal, byte case-sensitive, among the CORS header productions
 - [Fetch §4.10](https://fetch.spec.whatwg.org/#concept-cors-check): Fetch CORS check — `*` succeeds only for non-credentialed requests, so `*` paired with `Access-Control-Allow-Credentials: true` can never authorize a credentialed request (the two cited steps)
+- [Fetch §4.8](https://fetch.spec.whatwg.org/#cors-preflight-fetch): CORS-preflight fetch — a `*` in the allowed methods or headers matches only when the request's credentials mode is not "include"
+- [Fetch §4.1](https://fetch.spec.whatwg.org/#main-fetch): Main fetch — `Access-Control-Expose-Headers: *` exposes every header only when the request's credentials mode is not "include"
 
 ## Configuration
 
@@ -94,4 +99,20 @@ Access-Control-Allow-Credentials: true
 HTTP/1.1 200 OK
 Access-Control-Allow-Origin: https://example.com
 Access-Control-Allow-Credentials: false
+```
+
+### ❌ Bad (with credentials, `*` names a header called `*`, so `X-Token` is refused)
+
+```http
+OPTIONS /data HTTP/1.1
+Host: api.example.com
+Origin: https://app.example.com
+Access-Control-Request-Method: POST
+Access-Control-Request-Headers: x-token
+
+HTTP/1.1 204 No Content
+Access-Control-Allow-Origin: https://app.example.com
+Access-Control-Allow-Credentials: true
+Access-Control-Allow-Methods: POST
+Access-Control-Allow-Headers: *
 ```

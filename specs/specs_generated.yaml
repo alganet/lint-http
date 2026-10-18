@@ -20,9 +20,9 @@ sources:
     snippet: Return the values of all headers in list whose name is a byte-case-insensitive match for name, separated from each other by 0x2C 0x20
     cited_by:
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 156
+      line: 168
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 183
+      line: 195
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 397
   - label: the value the production generates
@@ -30,7 +30,7 @@ sources:
     snippet: Access-Control-Allow-Credentials = %s"true" ; case-sensitive
     cited_by:
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 211
+      line: 223
     - file: lint-http-rules/src/violations/access_control_allow_credentials.rs
       line: 101
     - file: lint-http-rules/src/violations/access_control_allow_credentials.rs
@@ -40,7 +40,13 @@ sources:
     snippet: Let credentials be the result of getting `Access-Control-Allow-Credentials` from response’s header list.
     cited_by:
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 212
+      line: 224
+  - label: the preflight's status
+    section: § 4.8
+    snippet: 'If a CORS check for request and response returns success and response’s status is an ok status, then:'
+    cited_by:
+    - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
+      line: 310
   - label: access_control_allow_origin_valid
     section: § 3.3.3
     snippet: Indicates whether the response can be shared, via returning the literal value of the `Origin` request header (which can be `null`) or `*` in a response.
@@ -49,6 +55,24 @@ sources:
       line: 157
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
       line: 248
+  - label: access_control_wildcard
+    section: § 3.3.4
+    snippet: For `Access-Control-Expose-Headers`, `Access-Control-Allow-Methods`, and `Access-Control-Allow-Headers` response headers, the value `*` counts as a wildcard for requests without credentials.
+    cited_by:
+    - file: lint-http-rules/src/violations/access_control_wildcard.rs
+      line: 70
+  - label: access_control_wildcard (2)
+    section: § 4.1
+    snippet: If request’s credentials mode is not "include" and headerNames contains `*`, then set response’s CORS-exposed header-name list to all unique header names in response’s header list.
+    cited_by:
+    - file: lint-http-rules/src/violations/access_control_wildcard.rs
+      line: 73
+  - label: headers
+    section: § 4.8
+    snippet: For each unsafeName of the CORS-unsafe request-header names with request’s header list, if unsafeName is not a byte-case-insensitive match for an item in headerNames and request’s credentials mode is "include" or headerNames does not contain `*`, return a network error.
+    cited_by:
+    - file: lint-http-rules/src/violations/access_control_wildcard.rs
+      line: 72
   - label: cors_response_header_syntax
     section: § 2.2.1
     snippet: To normalize a method, if it is a byte-case-insensitive match for `DELETE`, `GET`, `HEAD`, `OPTIONS`, `POST`, or `PUT`, byte-uppercase it.
@@ -67,12 +91,14 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/cors_response_header_syntax.rs
       line: 385
-  - label: cors_response_header_syntax (4)
+  - label: methods
     section: § 4.8
     snippet: If request’s method is not in methods, request’s method is not a CORS-safelisted method, and request’s credentials mode is "include" or methods does not contain `*`, then return a network error.
     cited_by:
     - file: lint-http-rules/src/rules/cors_response_header_syntax.rs
       line: 334
+    - file: lint-http-rules/src/violations/access_control_wildcard.rs
+      line: 71
   - label: cross_origin_resource_policy_valid
     section: § 3.7
     snippet: Cross-Origin-Resource-Policy = %s"same-origin" / %s"same-site" / %s"cross-origin" ; case-sensitive
@@ -93,6 +119,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 1231
+    - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
+      line: 311
   - label: lint-http-rules/src/helpers/cookie.rs (2)
     section: § 3.3.5
     snippet: Note that even so, a CORS-preflight request never includes credentials.
@@ -138,7 +166,7 @@ sources:
     - file: lint-http-rules/src/helpers/origin.rs
       line: 339
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 157
+      line: 169
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
       line: 296
     - file: lint-http-rules/src/violations/access_control_allow_credentials.rs
@@ -202,7 +230,7 @@ sources:
     snippet: This specification depends on the Infra Standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1360
+      line: 1361
   - label: options_method_capabilities
     section: § 3.3.3
     snippet: 'An HTTP response to a CORS-preflight request can include the following headers:'
@@ -560,7 +588,7 @@ sources:
     snippet: This specification depends on Infra.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1359
+      line: 1360
 - label: HTML Links
   url: https://html.spec.whatwg.org/multipage/links.html
   type: text/html
@@ -976,7 +1004,7 @@ sources:
     snippet: This specification depends on the Infra Standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1362
+      line: 1363
 - label: URL
   url: https://url.spec.whatwg.org/
   type: text/html
@@ -1002,7 +1030,7 @@ sources:
     snippet: This specification depends on Infra.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1361
+      line: 1362
   - label: refresh
     section: § 4.3
     snippet: A path-relative-URL string must be zero or more URL-path-segment strings, separated from each other by U+002F (/), and not start with U+002F (/).
@@ -1074,13 +1102,13 @@ sources:
     snippet: All of the above is applicable to both this standard and any document that uses this standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1358
+      line: 1359
   - label: mod (2)
     section: § 2.1
     snippet: These keywords have equivalent meaning when written in lowercase and cannot appear in non-normative content.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1357
+      line: 1358
   - label: refresh_header_syntax
     section: § 4.5
     snippet: To isomorphic decode a byte sequence input, return a string whose code point length is equal to input’s length and whose code points have the same values as the values of input’s bytes, in the same order.
@@ -1102,7 +1130,7 @@ sources:
     snippet: This specification depends on the Infra Standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1363
+      line: 1364
   - label: x_content_type_options_present
     section: § 4.6
     snippet: 'A JavaScript MIME type is any MIME type whose essence is one of the following:'
@@ -1487,7 +1515,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1364
+      line: 1365
 - label: WebVTT
   url: https://www.w3.org/TR/webvtt1/
   type: text/html
@@ -1502,7 +1530,7 @@ sources:
     snippet: For readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1373
+      line: 1374
 - label: Clear-Site-Data
   url: https://www.w3.org/TR/clear-site-data/
   type: text/html
@@ -1530,7 +1558,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1365
+      line: 1366
 - label: Secure Contexts
   url: https://www.w3.org/TR/secure-contexts/
   type: text/html
@@ -1593,7 +1621,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1366
+      line: 1367
   - label: sec_fetch_dest_value_valid
     section: § 2.1
     snippet: If r’s destination is the empty string, set header’s value to the string "empty"
@@ -1691,7 +1719,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1367
+      line: 1368
   - label: timing_allow_origin_valid
     snippet: Timing-Allow-Origin = 1#( origin-or-null / wildcard )
     cited_by:
@@ -1729,7 +1757,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1368
+      line: 1369
   - label: metric-name grammar
     section: § 2
     snippet: '*( OWS ";" OWS server-timing-param ) metric-name = token'
@@ -1852,7 +1880,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1370
+      line: 1371
   - label: permissions_policy
     section: § 5.2
     snippet: Member Values may have a Parameter named "report-to", whose value must be a Token.
@@ -2015,7 +2043,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1369
+      line: 1370
   - label: referer_uri_valid
     section: § 10.1
     snippet: The referrer policies "origin", "origin-when-cross-origin" and "unsafe-url" might leak the origin and the URL of a secure site respectively via insecure transport.
@@ -2218,7 +2246,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1371
+      line: 1372
   - label: structured_headers_valid
     section: § 3.2
     snippet: for its origin by sending an empty Accept-CH header in a response
@@ -2233,7 +2261,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1372
+      line: 1373
   - label: sec_fetch_storage_access_value_valid
     section: § 4.1
     snippet: In order to support forward-compatibility with as-yet-unknown semantics, servers SHOULD ignore this header if it contains an invalid value.
@@ -4186,19 +4214,19 @@ sources:
     snippet: The equal sign separates the name from the definition of the rule.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1544
+      line: 1545
   - label: mod (2)
     section: § 3.3
     snippet: 'ABNF permits this incremental definition through the construct:'
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1545
+      line: 1546
   - label: mod (3)
     section: § 3.6
     snippet: The operator "*" preceding an element indicates repetition.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1575
+      line: 1576
   - label: problem_details_structure_valid
     section: § B.1
     snippet: ALPHA          =  %x41-5A / %x61-7A   ; A-Z / a-z
@@ -7797,19 +7825,19 @@ sources:
     snippet: The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all capitals, as shown here.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1512
+      line: 1513
   - label: mod (2)
     section: § 2
     snippet: The words have the meanings specified herein only when they are in all capitals.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1319
+      line: 1320
   - label: mod (3)
     section: § 2
     snippet: When these words are not capitalized, they have their normal English meanings and are not affected by this document.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1320
+      line: 1321
 - label: RFC 8187
   url: https://www.rfc-editor.org/rfc/rfc8187.html
   fragments:
@@ -10734,7 +10762,7 @@ sources:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 480
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1532
+      line: 1533
     - file: lint-http-rules/src/violations/request_target.rs
       line: 319
     - file: lint-http-rules/src/violations/request_target.rs
