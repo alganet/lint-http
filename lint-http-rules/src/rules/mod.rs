@@ -2052,7 +2052,13 @@ enabled = "true"
     ///   know which credentials the run is replaying, and the response's
     ///   `WWW-Authenticate` to know it is the same challenge; the one finding is
     ///   about the run.
-    const ONE_SECTION_IS_THE_OTHERS_INPUT: &[&str] = &["authentication_failure_loop"];
+    /// - `activate_storage_access_valid` reads the request's `Origin` as the
+    ///   value the response's `allowed-origin` String is compared with; the one
+    ///   finding is about the response's field.
+    const ONE_SECTION_IS_THE_OTHERS_INPUT: &[&str] = &[
+        "activate_storage_access_valid",
+        "authentication_failure_loop",
+    ];
 
     /// **A rule walking a list must be able to report every member.** The shape
     /// this pins at zero is a `for` over one of the list-member helpers whose

@@ -40,6 +40,7 @@ pub mod accept_ranges;
 pub mod access_control_allow_credentials;
 pub mod access_control_allow_origin;
 pub mod access_control_wildcard;
+pub mod activate_storage_access;
 pub mod alpn;
 pub mod alt_svc;
 pub mod auth_param;
