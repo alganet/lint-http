@@ -371,8 +371,8 @@ enabled = true
          `conditional_headers_consistent`, `Host` in `host_header` (where RFC 9112 §3.2 adds \
          the recipient's 400), and `Content-Length` reports lines that disagree as \
          `content_length_members_conflicting` instead, because RFC 9110 §8.6 gives that field \
-         its own arithmetic for duplicate values, which is a different question from this \
-         rule's. \
+         its own arithmetic for duplicate values, and lines that agree are reported from \
+         `content_length_valid`, where the helper deciding the framing has already read them. \
          Beyond those, every field whose own document fixes it to one value counts its own \
          repetition where that value is judged: `Strict-Transport-Security`, \
          `X-Frame-Options`, `X-Content-Type-Options`, `X-XSS-Protection`, the three \
@@ -608,6 +608,7 @@ mod tests {
             "alt_used_valid",
             "conditional_headers_consistent",
             "content_disposition_token_valid",
+            "content_length_valid",
             "content_location_and_uri_consistent",
             "content_type_valid",
             "cors_response_header_syntax",

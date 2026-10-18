@@ -13,6 +13,7 @@ This rule validates `Content-Length` header values for syntax and consistency:
 - Each `Content-Length` header value must be a non-negative decimal integer (no signs, no decimals).
 - A `Content-Length` header with an empty value or containing non-digit characters is invalid.
 - When multiple `Content-Length` header fields are present, their trimmed numeric values MUST be identical.
+- When they are identical, the second line is still one RFC 9110 §5.3 forbids the sender: `1*DIGIT` is no list. The message frames as one line would, which is why the length is not in question, and lines that disagree are reported as the disagreement instead.
 
 The field lines are read as the octets the sender wrote, so an octet outside US-ASCII is reported as the character `DIGIT` does not admit rather than as a verdict about the value's encoding — the whole production is ten visible US-ASCII characters, so there was never anything for the encoding to say first.
 
@@ -24,11 +25,13 @@ Improper `Content-Length` values can lead to message framing errors or truncated
 - [content_length_empty](../violations/content_length_empty.md) — Content-Length declares no length
 - [content_length_members_conflicting](../violations/content_length_members_conflicting.md) — Content-Length is declared twice with different numbers
 - [content_length_numeral_invalid](../violations/content_length_numeral_invalid.md) — Content-Length numeral is too large to represent
+- [field_line_duplicated](../violations/field_line_duplicated.md) — A field is written on more lines than its definition allows
 
 ## Specifications
 
 - [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.6): Where `Content-Length = 1*DIGIT` is defined — the grammar every value here is checked against
 - [RFC 9112 §6.3](https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3): Why differing values are an error and why a single field line may carry a comma-separated list, provided every member is valid and identical
+- [RFC 9110 §5.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.3): Field Order — a sender MUST NOT write multiple field lines of one name, in the headers or the trailers, unless at least one alternative of the field's definition allows the lines to be recombined as a comma-separated list
 
 ## Configuration
 
@@ -47,7 +50,7 @@ Content-Length: 10
 Content-Length:  20  
 ```
 
-### ✅ Good Repeated field lines carrying one length
+### ❌ Bad Repeated field lines carrying one length: the field is no list, so the second line is one a sender must not generate
 
 ```http
 HTTP/1.1 200 OK

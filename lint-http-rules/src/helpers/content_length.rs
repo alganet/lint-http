@@ -7,8 +7,10 @@
 //! Two questions that look like one. [`validate_content_length`] asks whether
 //! the field derives from its production and agrees with itself across every
 //! line that carries it — repeated `Content-Length: 5` lines and a single
-//! `Content-Length: 5, 5` are the same message, and used to get opposite
-//! answers. [`content_evidence`] asks the different question of *which*
+//! `Content-Length: 5, 5` frame the message alike, and used to get opposite
+//! answers. Framing is all that answer covers: whether the sender may write the
+//! second line is RFC 9110 § 5.3's question, and `content_length_valid` asks
+//! it of an `Ok`. [`content_evidence`] asks the different question of *which*
 //! mechanism frames this body at all, since `Transfer-Encoding` outranks the
 //! field and a body may be framed by connection close.
 //!
@@ -72,11 +74,12 @@ pub fn validate_content_length(headers: &HeaderMap) -> Result<Option<u128>, Cont
         let s = s.as_str();
 
         // A single field line may itself carry a comma-separated list, and that is
-        // not automatically a violation. The sentence below makes `5, 5` valid and
-        // says what it means: one value, 5. Splitting here is what keeps this
+        // not automatically a framing failure. The sentence below has a recipient
+        // process `5, 5` as one value, 5. Splitting here is what keeps this
         // function's answer the same for a message however its field lines were
         // merged -- two `Content-Length: 5` lines and one `Content-Length: 5, 5`
-        // line are the same message by § 5.3, and used to get opposite answers.
+        // line frame alike once § 5.3 recombines them, and used to get opposite
+        // answers. Whether the sender could write them is not this answer's.
         //
         // cite(RFC 9112 § 6.3): "If a message is received without Transfer-Encoding and with an invalid Content-Length header field, then the message framing is invalid and the recipient MUST treat it as an unrecoverable error, unless the field value can be successfully parsed as a comma-separated list (Section 5.6.1 of [HTTP]), all values in the list are valid, and all values in the list are the same (in which case, the message is processed with that single value used as the Content-Length field value)."
         let mut saw_value = false;
@@ -312,9 +315,9 @@ mod tests {
     }
 
     // Quoted-string helper tests
-    /// Two `Content-Length: 5` field lines and one `Content-Length: 5, 5` line are
-    /// the same message -- § 5.3 lets a recipient combine the former into the
-    /// latter -- so they must get the same answer. They used to get opposite ones.
+    /// Two `Content-Length: 5` field lines and one `Content-Length: 5, 5` line
+    /// frame alike -- § 5.3 lets a recipient combine the former into the
+    /// latter -- so they must get the same framing answer. They used to get opposite ones.
     #[test]
     fn content_length_comma_list_matches_repeated_field_lines() {
         fn one(raw: &str) -> Result<Option<u128>, ContentLengthError> {

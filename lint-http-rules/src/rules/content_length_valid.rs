@@ -8,6 +8,7 @@ use crate::violations::content_length::{
     content_length_defect, CONTENT_LENGTH_CHARACTER_FORBIDDEN, CONTENT_LENGTH_EMPTY,
     CONTENT_LENGTH_MEMBERS_CONFLICTING, CONTENT_LENGTH_NUMERAL_INVALID, RFC_9110_8_6, RFC_9112_6_3,
 };
+use crate::violations::field::{FIELD_LINE_DUPLICATED, RFC_9110_5_3};
 use crate::violations::ViolationDef;
 
 pub struct ContentLengthValid;
@@ -21,11 +22,17 @@ pub struct ContentLengthValid;
 /// self-contradictory `Content-Length` is worth reporting wherever it appears,
 /// which is why the rule reads both directions and cites the sentence saying
 /// the field describes a representation rather than a direction.
+///
+/// [`FIELD_LINE_DUPLICATED`] is the one that is not the helper's: lines that
+/// agree frame the message as one line does, so the helper answers `Ok`, and
+/// what is left is RFC 9110 § 5.3's question of whether the sender may write
+/// the second line of a field that is no list.
 static DECLARED: &[&ViolationDef] = &[
     &CONTENT_LENGTH_EMPTY,
     &CONTENT_LENGTH_CHARACTER_FORBIDDEN,
     &CONTENT_LENGTH_NUMERAL_INVALID,
     &CONTENT_LENGTH_MEMBERS_CONFLICTING,
+    &FIELD_LINE_DUPLICATED,
 ];
 
 impl RuleMeta for ContentLengthValid {
@@ -43,11 +50,11 @@ impl RuleMeta for ContentLengthValid {
     }
 
     fn description(&self) -> &'static str {
-        "This rule validates `Content-Length` header values for syntax and consistency:\n\n- Each `Content-Length` header value must be a non-negative decimal integer (no signs, no decimals).\n- A `Content-Length` header with an empty value or containing non-digit characters is invalid.\n- When multiple `Content-Length` header fields are present, their trimmed numeric values MUST be identical.\n\nThe field lines are read as the octets the sender wrote, so an octet outside US-ASCII is reported as the character `DIGIT` does not admit rather than as a verdict about the value's encoding — the whole production is ten visible US-ASCII characters, so there was never anything for the encoding to say first.\n\nImproper `Content-Length` values can lead to message framing errors or truncated bodies; the rule flags invalid or inconsistent values."
+        "This rule validates `Content-Length` header values for syntax and consistency:\n\n- Each `Content-Length` header value must be a non-negative decimal integer (no signs, no decimals).\n- A `Content-Length` header with an empty value or containing non-digit characters is invalid.\n- When multiple `Content-Length` header fields are present, their trimmed numeric values MUST be identical.\n- When they are identical, the second line is still one RFC 9110 §5.3 forbids the sender: `1*DIGIT` is no list. The message frames as one line would, which is why the length is not in question, and lines that disagree are reported as the disagreement instead.\n\nThe field lines are read as the octets the sender wrote, so an octet outside US-ASCII is reported as the character `DIGIT` does not admit rather than as a verdict about the value's encoding — the whole production is ten visible US-ASCII characters, so there was never anything for the encoding to say first.\n\nImproper `Content-Length` values can lead to message framing errors or truncated bodies; the rule flags invalid or inconsistent values."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[RFC_9110_8_6, RFC_9112_6_3]
+        &[RFC_9110_8_6, RFC_9112_6_3, RFC_9110_5_3]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -71,8 +78,8 @@ impl RuleMeta for ContentLengthValid {
                 snippet: "Content-Length: 0\nContent-Length: 10\nContent-Length:  20  ",
             },
             Example {
-                compliance: Compliance::Compliant,
-                label: Some("Repeated field lines carrying one length"),
+                compliance: Compliance::NonCompliant,
+                label: Some("Repeated field lines carrying one length: the field is no list, so the second line is one a sender must not generate"),
                 snippet: "HTTP/1.1 200 OK\nContent-Length: 10\nContent-Length:  10 ",
             },
             Example {
@@ -114,7 +121,39 @@ impl Rule for ContentLengthValid {
                          party: crate::lint::Party|
              -> Option<Violation> {
                 match crate::helpers::content_length::validate_content_length(headers) {
-                    Ok(_) => None,
+                    // Lines that agree frame the message as one does, which is
+                    // the helper's answer; whether the sender could write the
+                    // second is § 5.3's, and `1*DIGIT` admits no list.
+                    // cite(RFC 9110 § 5.3): "a sender MUST NOT generate multiple field lines with the same name in a message (whether in the headers or trailers) or append a field line when a field line of the same name already exists in the message, unless that field's definition allows multiple field line values to be recombined as a comma-separated list"
+                    Ok(_) => {
+                        let lines = crate::helpers::headers::field_lines_as_written(
+                            headers,
+                            "content-length",
+                        );
+                        (lines.len() > 1).then(|| {
+                            let written: Vec<String> = lines
+                                .iter()
+                                .map(|l| {
+                                    format!(
+                                        "'{}'",
+                                        crate::helpers::shown::shown_in_finding(
+                                            crate::helpers::headers::trim_ows(l)
+                                        )
+                                    )
+                                })
+                                .collect();
+                            ctx.by(party).report_with(
+                                &FIELD_LINE_DUPLICATED,
+                                format!(
+                                    "Content-Length is written on {} field lines ({}); they agree, \
+                                     so the length is not in question, but the field is one \
+                                     `1*DIGIT` and no list, and a sender must not generate it twice",
+                                    lines.len(),
+                                    written.join(", ")
+                                ),
+                            )
+                        })
+                    }
                     Err(e) => {
                         // The format strings stay where their arguments are; the
                         // id comes from the helper's subject, because the helper
@@ -246,38 +285,37 @@ mod tests {
         Ok(())
     }
 
+    /// Lines that disagree are the disagreement; lines that agree frame the
+    /// message as one does and are still a second line of a field that is no
+    /// list, which § 5.3 forbids the sender. One line holding `10, 10` is a
+    /// list § 6.3 has the recipient process, and is not a repeated line.
     #[rstest]
-    #[case(vec!["10", " 10 "], false)]
-    #[case(vec!["10", "20"], true)]
+    #[case::agree(vec!["10", " 10 "], &["field_line_duplicated"])]
+    #[case::three_agree(vec!["10", "10", "10"], &["field_line_duplicated"])]
+    #[case::disagree(vec!["10", "20"], &["content_length_members_conflicting"])]
+    #[case::one_line_list(vec!["10, 10"], &[])]
+    #[case::one_line(vec!["10"], &[])]
     fn check_multiple_values(
         #[case] values: Vec<&str>,
-        #[case] expect_violation: bool,
+        #[case] expected: &[&str],
     ) -> anyhow::Result<()> {
         let rule = ContentLengthValid;
+        let ids = |tx: &crate::http_transaction::HttpTransaction| -> Vec<String> {
+            crate::test_helpers::run_rule_all(
+                &rule,
+                tx,
+                &crate::transaction_history::TransactionHistory::empty(),
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+            )
+            .into_iter()
+            .map(|v| v.violation)
+            .collect()
+        };
 
         // request
         let pairs: Vec<(&str, &str)> = values.iter().map(|v| ("content-length", *v)).collect();
         let tx = crate::test_helpers::make_test_transaction_with_headers(&pairs);
-
-        let v = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        if expect_violation {
-            assert!(
-                v.is_some(),
-                "request values '{:?}' expected violation",
-                values
-            );
-        } else {
-            assert!(
-                v.is_none(),
-                "request values '{:?}' expected no violation",
-                values
-            );
-        }
+        assert_eq!(ids(&tx), expected, "request values {values:?}");
 
         // response
         let mut tx2 = crate::test_helpers::make_test_transaction_with_response(200, &[]);
@@ -293,26 +331,7 @@ mod tests {
             body_interrupted: false,
             trailers: None,
         });
-
-        let v2 = crate::test_helpers::run_rule(
-            &rule,
-            &tx2,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        if expect_violation {
-            assert!(
-                v2.is_some(),
-                "response values '{:?}' expected violation",
-                values
-            );
-        } else {
-            assert!(
-                v2.is_none(),
-                "response values '{:?}' expected no violation",
-                values
-            );
-        }
+        assert_eq!(ids(&tx2), expected, "response values {values:?}");
 
         Ok(())
     }

@@ -9820,7 +9820,7 @@ sources:
     snippet: The "Content-Length" header field indicates the associated representation's data length as a decimal non-negative integer number of octets.
     cited_by:
     - file: lint-http-rules/src/rules/content_length_valid.rs
-      line: 112
+      line: 119
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
       line: 750
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
@@ -11516,7 +11516,7 @@ sources:
     snippet: This allows the client to wait for an indication that it is worthwhile to send the content before actually doing so, which can improve efficiency when the data is huge or when the client anticipates that an error is likely (e.g., when sending a state-changing method, for the first time, without previously verified authentication credentials).
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
-      line: 200
+      line: 203
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 325
   - label: lint-http-rules/src/helpers/content_length.rs (2)
@@ -11524,13 +11524,13 @@ sources:
     snippet: For example, an HTTP/1.1 message body (Section 6 of [HTTP/1.1]) might consist of a stream of data encoded with the chunked transfer coding -- a sequence of data chunks, one zero-length chunk, and a trailer section -- whereas the content of that same message includes only the data stream after the transfer coding has been decoded; it does not include the chunk lengths, chunked framing syntax, nor the trailer fields (Section 6.5).
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
-      line: 153
+      line: 156
   - label: lint-http-rules/src/helpers/content_length.rs (3)
     section: § 6.4
     snippet: 'HTTP messages often transfer a complete or partial representation as the message "content": a stream of octets sent after the header section, as delineated by the message framing.'
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
-      line: 152
+      line: 155
     - file: lint-http-rules/src/rules/content_type_present.rs
       line: 174
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
@@ -11540,7 +11540,7 @@ sources:
     snippet: Content-Length = 1*DIGIT
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
-      line: 86
+      line: 89
     - file: lint-http-rules/src/violations/content_length.rs
       line: 129
     - file: lint-http-rules/src/violations/content_length.rs
@@ -11550,7 +11550,7 @@ sources:
     snippet: When transferring a representation as content, Content-Length refers specifically to the amount of data enclosed so that it can be used to delimit framing
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
-      line: 231
+      line: 234
   - label: lint-http-rules/src/helpers/content_range.rs
     section: § 14.1
     snippet: This general notion of a "range unit" is used in the Accept-Ranges (Section 14.3) response header field to advertise support for range requests, the Range (Section 14.2) request header field to delineate the parts of a representation that are requested, and the Content-Range (Section 14.4) header field to describe which part of a representation is being transferred.
@@ -11867,6 +11867,8 @@ sources:
       line: 186
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
       line: 288
+    - file: lint-http-rules/src/rules/content_length_valid.rs
+      line: 127
     - file: lint-http-rules/src/rules/content_type_valid.rs
       line: 245
     - file: lint-http-rules/src/rules/deprecation_header_syntax.rs
@@ -15968,7 +15970,7 @@ sources:
     snippet: The presence of a message body in a request is signaled by a Content-Length or Transfer-Encoding header field.
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
-      line: 201
+      line: 204
     - file: lint-http-rules/src/rules/multipart_content_type_and_body_consistent.rs
       line: 221
   - label: lint-http-rules/src/helpers/content_length.rs (2)
@@ -15976,7 +15978,7 @@ sources:
     snippet: If a message is received without Transfer-Encoding and with an invalid Content-Length header field, then the message framing is invalid and the recipient MUST treat it as an unrecoverable error, unless the field value can be successfully parsed as a comma-separated list (Section 5.6.1 of [HTTP]), all values in the list are valid, and all values in the list are the same (in which case, the message is processed with that single value used as the Content-Length field value).
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
-      line: 81
+      line: 84
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 122
     - file: lint-http-rules/src/violations/content_length.rs
@@ -16623,7 +16625,7 @@ sources:
     snippet: A request or response that includes message content can include a content-length header field.
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
-      line: 202
+      line: 205
     - file: lint-http-rules/src/rules/content_length_vs_transfer_encoding.rs
       line: 118
   - label: lint-http-rules/src/helpers/field_placement.rs
