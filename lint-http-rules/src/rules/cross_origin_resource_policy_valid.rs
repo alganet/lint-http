@@ -134,14 +134,28 @@ impl Rule for CrossOriginResourcePolicyValid {
             let line = crate::helpers::headers::field_line_as_written(hv);
             let val = crate::helpers::headers::trim_ows(&line);
 
-            // Must not be a comma-separated list
-            if crate::helpers::list::list_members(val).count() != 1 {
-                // The field carries one value and has no list form, so a comma
-                // produces none of the three literals — the same finding a typo
-                // makes, and the same null policy a user agent is left with.
+            // Empty, or a comma-separated list. The field carries one value and
+            // has no list form, so neither spells any of the three literals —
+            // the same finding a typo makes, and the same null policy a user
+            // agent is left with. The sentence says which of the two it was:
+            // "must be a single value" was untrue of an empty one, and named
+            // neither member of a list.
+            const UNPROTECTED: &str = "a user agent sets the policy to null and serves the resource as though the field were absent";
+            if val.is_empty() {
                 return Some(ctx.report_with(
                     &CROSS_ORIGIN_RESOURCE_POLICY_INVALID,
-                    "Cross-Origin-Resource-Policy must be a single value".into(),
+                    format!(
+                        "Cross-Origin-Resource-Policy is empty, which is none of same-origin, same-site and cross-origin: {UNPROTECTED}"
+                    ),
+                ));
+            }
+            if crate::helpers::list::list_members(val).count() != 1 {
+                return Some(ctx.report_with(
+                    &CROSS_ORIGIN_RESOURCE_POLICY_INVALID,
+                    format!(
+                        "Cross-Origin-Resource-Policy is '{}', a list, where the field is one of same-origin, same-site and cross-origin: the whole value matches none of them, so {UNPROTECTED}",
+                        crate::helpers::shown::shown_in_finding(val)
+                    ),
                 ));
             }
 
@@ -159,7 +173,7 @@ impl Rule for CrossOriginResourcePolicyValid {
             Some(ctx.report_with(
                 &CROSS_ORIGIN_RESOURCE_POLICY_INVALID,
                 format!(
-                    "Cross-Origin-Resource-Policy contains unsupported value: '{}'",
+                    "Cross-Origin-Resource-Policy contains unsupported value: '{}', which is none of same-origin, same-site and cross-origin compared as written: {UNPROTECTED}",
                     crate::helpers::shown::shown_in_finding(val)
                 ),
             ))
@@ -296,10 +310,10 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
-        assert_eq!(
-            v.expect("a finding").message,
-            "Cross-Origin-Resource-Policy contains unsupported value: 'ÿ'"
-        );
+        assert!(v
+            .expect("a finding")
+            .message
+            .starts_with("Cross-Origin-Resource-Policy contains unsupported value: 'ÿ',"));
     }
 
     #[test]
@@ -371,6 +385,34 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         )
         .unwrap();
-        assert!(v.message.contains("single value"));
+        assert!(
+            v.message.contains("'same-origin, cross-origin', a list"),
+            "{}",
+            v.message
+        );
+    }
+
+    /// Each of the three shapes that set the policy to null says which it was.
+    #[rstest::rstest]
+    #[case::empty("", "is empty")]
+    #[case::list("same-origin, same-site", "'same-origin, same-site', a list")]
+    #[case::miscased("SAME-ORIGIN", "unsupported value: 'SAME-ORIGIN'")]
+    fn the_null_policy_names_its_value(#[case] value: &str, #[case] said: &str) {
+        let tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("cross-origin-resource-policy", value)],
+        );
+        let v = crate::test_helpers::run_rule(
+            &CrossOriginResourcePolicyValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "cross_origin_resource_policy_valid",
+            ]),
+        )
+        .expect("a finding");
+        assert_eq!(v.violation, "cross_origin_resource_policy_invalid");
+        assert!(v.message.contains(said), "{}", v.message);
+        assert!(v.message.contains("policy to null"), "{}", v.message);
     }
 }

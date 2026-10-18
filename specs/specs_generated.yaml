@@ -104,7 +104,7 @@ sources:
     snippet: Cross-Origin-Resource-Policy = %s"same-origin" / %s"same-site" / %s"cross-origin" ; case-sensitive
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_resource_policy_valid.rs
-      line: 153
+      line: 167
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 271
   - label: cross_origin_resource_policy_valid (2)
@@ -112,7 +112,7 @@ sources:
     snippet: If policy is neither `same-origin`, `same-site`, nor `cross-origin`, then set policy to null.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_resource_policy_valid.rs
-      line: 154
+      line: 168
   - label: lint-http-rules/src/helpers/cookie.rs
     section: § 3.3.2
     snippet: 'A CORS-preflight request is a CORS request that checks to see if the CORS protocol is understood. It uses `OPTIONS` as method and includes the following header:'

@@ -304,9 +304,26 @@ impl Rule for StatusAndCachingSemantics {
             // None of the storability signals §3 requires are present, and the status is not
             // heuristically cacheable — so a cache cannot store this response.
             // cite(RFC 9111 § 3): "A cache MUST NOT store a response to a request unless"
+            //
+            // The sentence names every licence the check above accepts, and the
+            // `Cache-Control` the response did send: it used to name three of
+            // the five, for every response alike, and say nothing of the cost.
+            let cache_control =
+                crate::helpers::headers::field_lines_as_written(&resp.headers, "cache-control")
+                    .iter()
+                    .map(|line| crate::helpers::headers::trim_ows(line).to_owned())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+            let sent = if cache_control.is_empty() {
+                "it carries neither field".to_owned()
+            } else {
+                format!(
+                    "its Cache-Control '{}' grants none of them",
+                    crate::helpers::shown::shown_in_finding(&cache_control)
+                )
+            };
             Some(ctx.report_with(&CACHE_CONTROL_FRESHNESS_MISSING, format!(
-                    "Response {} is not cacheable by default and lacks explicit freshness information (Cache-Control: max-age/s-maxage or Expires)",
-                    status
+                    "Response {status} is not heuristically cacheable and states no licence a cache stores it under (max-age, s-maxage, public or private in Cache-Control, or Expires), and {sent}: no cache keeps it, so every request for it goes back to the origin"
                 )))
         };
         Vec::from_iter(finding())
@@ -326,6 +343,35 @@ mod tests {
     /// cache keeps the 304 itself, and the one sentence that asks a 304 for
     /// freshness asks it conditionally on an exchange this message does not
     /// hold. The `412` beside it is the control — the same shape on a status
+    /// The sentence names all five licences, and the response's own
+    /// `Cache-Control` where it sent one, so two responses missing their
+    /// licence in different ways read differently.
+    #[rstest]
+    #[case::none(&[], "it carries neither field")]
+    #[case::no_cache(&[("cache-control", "no-cache")], "its Cache-Control 'no-cache' grants none of them")]
+    #[case::two_lines(&[("cache-control", "no-cache"), ("cache-control", "must-revalidate")], "'no-cache, must-revalidate'")]
+    fn the_freshness_sentence_names_what_the_response_sent(
+        #[case] headers: &[(&str, &str)],
+        #[case] said: &str,
+    ) {
+        let tx = crate::test_helpers::make_test_transaction_with_response(302, headers);
+        let v = crate::test_helpers::run_rule(
+            &StatusAndCachingSemantics,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "status_and_caching_semantics",
+            ]),
+        )
+        .expect("a finding");
+        assert!(v.message.contains(said), "{}", v.message);
+        assert!(
+            v.message.contains("max-age, s-maxage, public or private"),
+            "{}",
+            v.message
+        );
+    }
+
     /// that is a stored response, still reported.
     #[rstest]
     #[case::bare(304, vec![])]
