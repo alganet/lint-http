@@ -5,7 +5,9 @@
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::field::{FIELD_LINE_DUPLICATED, RFC_9110_5_3};
-use crate::violations::host::{HOST_MISSING, HOST_USERINFO_FORBIDDEN, RFC_9110_7_2, RFC_9112_3_2};
+use crate::violations::host::{
+    HOST_MISSING, HOST_POSITION_INVALID, HOST_USERINFO_FORBIDDEN, RFC_9110_7_2, RFC_9112_3_2,
+};
 use crate::violations::uri::{
     host_and_port, PERCENT_ENCODING_DIGITS_MISSING, PERCENT_ENCODING_MALFORMED, RFC_3986_2_1,
     RFC_3986_3_2_2, RFC_3986_3_2_3, URI_HOST_BRACKET_FORBIDDEN, URI_HOST_CHARACTER_FORBIDDEN,
@@ -32,6 +34,7 @@ pub struct HostHeader;
 /// guess at.
 static DECLARED: &[&ViolationDef] = &[
     &HOST_MISSING,
+    &HOST_POSITION_INVALID,
     &HOST_USERINFO_FORBIDDEN,
     &FIELD_LINE_DUPLICATED,
     &URI_HOST_IP_LITERAL_DELIMITER_MISSING,
@@ -110,7 +113,7 @@ impl RuleMeta for HostHeader {
     }
 
     fn description(&self) -> &'static str {
-        "This rule reads the request's `Host` header field: whether it is there, whether it is there once, and whether its value is what `Host = uri-host [ \":\" port ]` generates.\n\n- A request that carries no `Host` field is reported **unless it is an HTTP/2 or HTTP/3 request that sent an `:authority` pseudo-header** — RFC 9110 §7.2's MUST is written with that exception, and RFC 9112 §3.2's is written for HTTP/1.1 messages. An HTTP/1.1 request in absolute-form is not exempt: RFC 9112 §3.2.2 requires the field there too. **Nor is an HTTP/3 request, or an HTTP/2 CONNECT, reported here**: each version's own document states the requirement for those requests — RFC 9114 §4.3.1 for every HTTP/3 request, which also forbids both fields for a scheme with no mandatory authority such as `file:///etc/hosts`, and RFC 9113 §8.5 for an HTTP/2 CONNECT's destination — and `http3_pseudo_headers_valid` and `http2_pseudo_headers_valid` report the absence under it, so one field left out is one finding.\n- `Host` is not a list field, so two field lines of it are not one value; RFC 9110 §5.3 forbids a sender from generating them and RFC 9112 §3.2 has the recipient answer 400.\n- The value must be a `uri-host` (RFC 3986 §3.2.2) and, if a port follows the colon, a port. An IPv6 address must be inside square brackets — that is the only thing distinguishing an IP literal from a registered name.\n- A userinfo subcomponent and its `@` are reported: RFC 9112 §3.2 requires the field value to be the authority component *excluding* them.\n\nThree things this rule deliberately does **not** report:\n\n- **An empty field value.** `reg-name` is `*( unreserved / pct-encoded / sub-delims )`, so a host of no characters is one, and RFC 9112 §3.2 *requires* an empty `Host` when the target URI's authority component is missing or undefined. A server facing one reconstructs an empty authority and may reject the request (RFC 9112 §3.3), but nothing makes the client's field a syntax error.\n- **A port outside the TCP range.** The production is `port = *DIGIT` (RFC 3986 §3.2.3) — no lower bound, no upper bound, and zero digits is a port, which is why `Host: example.com:0`, `Host: example.com:99999` and `Host: example.com:` are not findings here. `Host: example.com:abc` is, because it is not `*DIGIT`.\n- **Where the field sits in the header section.** RFC 9110 §7.2 says a user agent that sends `Host` SHOULD send it as the first field, and RFC 9110 §5.3 calls it good practice; the captured transaction holds its fields in a map whose iteration order is not the order they arrived in, so no check here can decide it."
+        "This rule reads the request's `Host` header field: whether it is there, whether it is there once, whether it is the first field of the header section, and whether its value is what `Host = uri-host [ \":\" port ]` generates. RFC 9110 §7.2 has a user agent that sends `Host` send it first; a request writing another field ahead of it is reported, apart from anything wrong with the value.\n\n- A request that carries no `Host` field is reported **unless it is an HTTP/2 or HTTP/3 request that sent an `:authority` pseudo-header** — RFC 9110 §7.2's MUST is written with that exception, and RFC 9112 §3.2's is written for HTTP/1.1 messages. An HTTP/1.1 request in absolute-form is not exempt: RFC 9112 §3.2.2 requires the field there too. **Nor is an HTTP/3 request, or an HTTP/2 CONNECT, reported here**: each version's own document states the requirement for those requests — RFC 9114 §4.3.1 for every HTTP/3 request, which also forbids both fields for a scheme with no mandatory authority such as `file:///etc/hosts`, and RFC 9113 §8.5 for an HTTP/2 CONNECT's destination — and `http3_pseudo_headers_valid` and `http2_pseudo_headers_valid` report the absence under it, so one field left out is one finding.\n- `Host` is not a list field, so two field lines of it are not one value; RFC 9110 §5.3 forbids a sender from generating them and RFC 9112 §3.2 has the recipient answer 400.\n- The value must be a `uri-host` (RFC 3986 §3.2.2) and, if a port follows the colon, a port. An IPv6 address must be inside square brackets — that is the only thing distinguishing an IP literal from a registered name.\n- A userinfo subcomponent and its `@` are reported: RFC 9112 §3.2 requires the field value to be the authority component *excluding* them.\n\nThree things this rule deliberately does **not** report:\n\n- **An empty field value.** `reg-name` is `*( unreserved / pct-encoded / sub-delims )`, so a host of no characters is one, and RFC 9112 §3.2 *requires* an empty `Host` when the target URI's authority component is missing or undefined. A server facing one reconstructs an empty authority and may reject the request (RFC 9112 §3.3), but nothing makes the client's field a syntax error.\n- **A port outside the TCP range.** The production is `port = *DIGIT` (RFC 3986 §3.2.3) — no lower bound, no upper bound, and zero digits is a port, which is why `Host: example.com:0`, `Host: example.com:99999` and `Host: example.com:` are not findings here. `Host: example.com:abc` is, because it is not `*DIGIT`.\n- **Where the field sits in the header section.** RFC 9110 §7.2 says a user agent that sends `Host` SHOULD send it as the first field, and RFC 9110 §5.3 calls it good practice; the captured transaction holds its fields in a map whose iteration order is not the order they arrived in, so no check here can decide it."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -139,6 +142,11 @@ impl RuleMeta for HostHeader {
                 compliance: Compliance::Compliant,
                 label: Some("A registered name and a port"),
                 snippet: "GET /path HTTP/1.1\nHost: example.com:8080",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("Host should be the first field a user agent sends"),
+                snippet: "GET /path HTTP/1.1\nAccept-Encoding: identity\nHost: example.com",
             },
             Example {
                 compliance: Compliance::Compliant,
@@ -298,8 +306,36 @@ impl Rule for HostHeader {
 
             None
         };
-        Vec::from_iter(finding())
+        let mut out = Vec::from_iter(finding());
+        out.extend(position_finding(tx, ctx));
+        out
     }
+}
+
+/// `Host` written after another field of the request's header section.
+///
+/// Asked apart from the value: where the field sits says nothing about what it
+/// holds, so a value defect does not end this reading, nor this one that. Two
+/// `Host` lines are asked by the first one's place, which is where a recipient
+/// meets the field.
+// cite(RFC 9110 § 7.2): "A user agent that sends Host SHOULD send it as the first field in the header section of a request."
+fn position_finding(
+    tx: &crate::http_transaction::HttpTransaction,
+    ctx: &crate::rules::RuleContext<'_>,
+) -> Option<Violation> {
+    if !tx.request.headers.contains_key("host") {
+        return None;
+    }
+    let first = tx.request.headers.keys().next()?;
+    (first.as_str() != "host").then(|| {
+        ctx.report_with(
+            &HOST_POSITION_INVALID,
+            format!(
+                "Host is not the first field of the request's header section: {} comes before it, and a user agent that sends Host should send it first",
+                first.as_str()
+            ),
+        )
+    })
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -309,6 +345,44 @@ static REGISTRATION: &dyn crate::rules::Rule = &HostHeader;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// § 7.2's place for the field, asked apart from its value: first, after
+    /// another field, beside a value defect, and absent.
+    #[rstest::rstest]
+    #[case::first(&[("host", "example.com"), ("accept", "*/*")], None)]
+    #[case::second(&[("accept-encoding", "identity"), ("host", "example.com")], Some("accept-encoding"))]
+    #[case::beside_a_value_defect(&[("upgrade", "websocket"), ("host", "u@example.com")], Some("upgrade"))]
+    #[case::absent(&[("accept", "*/*")], None)]
+    fn host_is_asked_to_be_the_first_field(
+        #[case] lines: &[(&str, &str)],
+        #[case] before: Option<&str>,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.uri = "/path".into();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(lines);
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &HostHeader,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["host_header"]),
+        )
+        .into_iter()
+        .filter(|v| v.violation == "host_position_invalid")
+        .collect();
+        match before {
+            Some(name) => {
+                assert_eq!(found.len(), 1, "{lines:?}: {found:?}");
+                assert!(
+                    found[0]
+                        .message
+                        .contains(&format!("{name} comes before it")),
+                    "{}",
+                    found[0].message
+                );
+            }
+            None => assert!(found.is_empty(), "{lines:?}: {found:?}"),
+        }
+    }
 
     use rstest::rstest;
 

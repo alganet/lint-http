@@ -10502,9 +10502,17 @@ sources:
     snippet: A user agent MUST generate a Host header field in a request unless it sends that information as an ":authority" pseudo-header field.
     cited_by:
     - file: lint-http-rules/src/rules/host_header.rs
-      line: 208
+      line: 216
     - file: lint-http-rules/src/violations/host.rs
       line: 81
+  - label: host_header (2)
+    section: § 7.2
+    snippet: A user agent that sends Host SHOULD send it as the first field in the header section of a request.
+    cited_by:
+    - file: lint-http-rules/src/rules/host_header.rs
+      line: 321
+    - file: lint-http-rules/src/violations/host.rs
+      line: 104
   - label: http2_pseudo_headers_valid
     section: § 9.3.6
     snippet: A server MUST reject a CONNECT request that targets an empty or invalid port number, typically by responding with a 400 (Bad Request) status code.
@@ -10644,7 +10652,7 @@ sources:
     - file: lint-http-rules/src/rules/content_encoding_and_type_consistent.rs
       line: 211
     - file: lint-http-rules/src/rules/host_header.rs
-      line: 253
+      line: 261
     - file: lint-http-rules/src/rules/language_tag_syntax.rs
       line: 240
     - file: lint-http-rules/src/rules/language_tag_syntax.rs
@@ -11432,7 +11440,7 @@ sources:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 153
     - file: lint-http-rules/src/rules/host_header.rs
-      line: 282
+      line: 290
     - file: lint-http-rules/src/rules/x_forwarded_consistent.rs
       line: 180
   - label: lint-http-rules/src/helpers/cache_control.rs
@@ -11760,7 +11768,7 @@ sources:
     - file: lint-http-rules/src/rules/cookie_path_valid.rs
       line: 603
     - file: lint-http-rules/src/rules/host_header.rs
-      line: 254
+      line: 262
     - file: lint-http-rules/src/rules/http3_pseudo_headers_valid.rs
       line: 317
     - file: lint-http-rules/src/rules/http3_pseudo_headers_valid.rs
@@ -11954,7 +11962,7 @@ sources:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 332
     - file: lint-http-rules/src/rules/host_header.rs
-      line: 224
+      line: 232
     - file: lint-http-rules/src/rules/range_header_syntax.rs
       line: 220
     - file: lint-http-rules/src/rules/retry_after_date_or_delay.rs
@@ -12520,7 +12528,7 @@ sources:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 262
     - file: lint-http-rules/src/rules/host_header.rs
-      line: 61
+      line: 64
     - file: lint-http-rules/src/rules/http2_pseudo_headers_valid.rs
       line: 436
   - label: lint-http-rules/src/helpers/request_target.rs (4)
@@ -15900,13 +15908,13 @@ sources:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 428
     - file: lint-http-rules/src/rules/host_header.rs
-      line: 269
+      line: 277
     - file: lint-http-rules/src/violations/host.rs
-      line: 107
+      line: 130
     - file: lint-http-rules/src/violations/host.rs
-      line: 137
+      line: 160
     - file: lint-http-rules/src/violations/host.rs
-      line: 168
+      line: 191
     - file: lint-http/src/proxy/exchange.rs
       line: 452
   - label: host_and_authority_consistent (2)
@@ -15920,13 +15928,13 @@ sources:
     snippet: A client MUST send a Host header field (Section 7.2 of [HTTP]) in all HTTP/1.1 request messages.
     cited_by:
     - file: lint-http-rules/src/rules/host_header.rs
-      line: 209
+      line: 217
   - label: host_header (2)
     section: § 3.2
     snippet: If the authority component is missing or undefined for the target URI, then a client MUST send a Host header field with an empty field value.
     cited_by:
     - file: lint-http-rules/src/rules/host_header.rs
-      line: 260
+      line: 268
   - label: authority-form
     section: § 3.2.3
     snippet: authority-form = uri-host ":" port
@@ -16070,7 +16078,7 @@ sources:
     - file: lint-http-rules/src/helpers/request_target.rs
       line: 58
     - file: lint-http-rules/src/rules/host_header.rs
-      line: 225
+      line: 233
     - file: lint-http/src/proxy/http.rs
       line: 208
     - file: lint-http/src/proxy/http.rs
@@ -16615,7 +16623,7 @@ sources:
     snippet: The ":authority" pseudo-header field contains the host and port to connect to (equivalent to the authority-form of the request-target of CONNECT requests; see Section 3.2.3 of [HTTP/1.1]).
     cited_by:
     - file: lint-http-rules/src/rules/host_header.rs
-      line: 90
+      line: 93
     - file: lint-http-rules/src/rules/http2_pseudo_headers_valid.rs
       line: 116
     - file: lint-http-rules/src/rules/http2_pseudo_headers_valid.rs
@@ -16902,7 +16910,7 @@ sources:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 388
     - file: lint-http-rules/src/rules/host_header.rs
-      line: 88
+      line: 91
     - file: lint-http-rules/src/rules/http3_pseudo_headers_valid.rs
       line: 479
     - file: lint-http-rules/src/violations/authority.rs
@@ -16922,7 +16930,7 @@ sources:
     snippet: If the scheme does not have a mandatory authority component and none is provided in the request target, the request MUST NOT contain the :authority pseudo-header or Host header fields.
     cited_by:
     - file: lint-http-rules/src/rules/host_header.rs
-      line: 89
+      line: 92
     - file: lint-http-rules/src/rules/http3_pseudo_headers_valid.rs
       line: 480
   - label: http3_goaway
