@@ -4,6 +4,7 @@
 
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
+use crate::violations::http_date::HTTP_DATE_WHITESPACE_FORBIDDEN;
 use crate::violations::http_date::{
     http_date_defect, HTTP_DATE_DAY_NAME_CONFLICTING, HTTP_DATE_EMPTY, HTTP_DATE_MALFORMED,
     HTTP_DATE_OBSOLETE, RFC_5322_3_3, RFC_9110_5_6_7,
@@ -36,6 +37,12 @@ static DECLARED: &[&ViolationDef] = &[
     &HTTP_DATE_OBSOLETE,
     &HTTP_DATE_DAY_NAME_CONFLICTING,
     &HTTP_DATE_EMPTY,
+    // Closure, not reach: a shared reader this rule calls can return the ids
+    // below, and no value it reads arrives at them. Declared so an operator's
+    // `[violations.<id>]` resolves against this rule rather than being dropped,
+    // and so this list is not read as a claim about inputs. The narrowing:
+    // HTTP_DATE_WHITESPACE_FORBIDDEN: same padding argument.
+    &HTTP_DATE_WHITESPACE_FORBIDDEN,
 ];
 
 impl RuleMeta for LastModifiedRfc1123Syntax {
@@ -261,6 +268,10 @@ mod tests {
                 // fields carry it for the same reason `Last-Modified` does —
                 // one production, one reader, one id.
                 "http_date_day_name_conflicting",
+                // Closure, not reach: the value is `OWS`-trimmed before the
+                // reader sees it, so this one never arrives, and is declared
+                // so an operator's override for it resolves here.
+                "http_date_whitespace_forbidden",
             ],
         );
         let conditional = crate::test_helpers::run_rule(

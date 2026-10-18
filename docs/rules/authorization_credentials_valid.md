@@ -20,6 +20,10 @@ The `Authorization` and `Proxy-Authorization` request header fields both carry c
 - [auth_param_value_empty](../violations/auth_param_value_empty.md) — An authentication parameter is written with no value after its '='
 - [auth_scheme_character_forbidden](../violations/auth_scheme_character_forbidden.md) — Authentication scheme holds a character outside token
 - [bws_forbidden](../violations/bws_forbidden.md) — Whitespace written where the grammar admits BWS
+- [challenge_member_empty](../violations/challenge_member_empty.md) — Authentication challenge list has an empty member
+- [challenge_parameter_duplicated](../violations/challenge_parameter_duplicated.md) — Authentication challenge names one parameter more than once
+- [challenge_scheme_missing](../violations/challenge_scheme_missing.md) — Authentication parameter belongs to no challenge
+- [challenge_token68_invalid](../violations/challenge_token68_invalid.md) — Authentication token68 is indistinguishable from a parameter
 - [credentials_control_character_forbidden](../violations/credentials_control_character_forbidden.md) — Credentials hold a control character
 - [credentials_empty](../violations/credentials_empty.md) — Credentials are empty
 - [credentials_missing](../violations/credentials_missing.md) — Credentials are absent after the scheme
@@ -44,6 +48,8 @@ The `Authorization` and `Proxy-Authorization` request header fields both carry c
 - [RFC 9110 §5.6.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.4): `quoted-string = DQUOTE *( qdtext / quoted-pair ) DQUOTE` — the two delimiters, the class between them, and the backslash escape
 - [RFC 7617](https://www.rfc-editor.org/rfc/rfc7617.html): Basic Authentication
 - [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750.html): The OAuth 2.0 Authorization Framework: Bearer Token Usage
+- [RFC 9110 §11.6.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-11.6.1): `WWW-Authenticate = #challenge` — the list whose members are grouped into challenges before any of them is read
+- [RFC 9110 §11.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-11.3): Challenge and Response — `challenge = auth-scheme [ 1*SP ( token68 / #auth-param ) ]`
 
 ## Configuration
 

@@ -27,6 +27,7 @@ Scope: this rule reads a request's header section, and a response's only to repo
 - [list_member_empty](../violations/list_member_empty.md) — List holds an empty element
 - [parameter_equals_missing](../violations/parameter_equals_missing.md) — Parameter is written without its '='
 - [parameter_value_empty](../violations/parameter_value_empty.md) — Parameter is written with no value after its '='
+- [quoted_pair_malformed](../violations/quoted_pair_malformed.md) — Escape is not a quoted-pair
 - [quoted_string_control_character_forbidden](../violations/quoted_string_control_character_forbidden.md) — Quoted-string holds a control character
 - [quoted_string_delimiter_missing](../violations/quoted_string_delimiter_missing.md) — Quoted-string is missing one of its DQUOTEs
 - [quoted_string_quote_escape_missing](../violations/quoted_string_quote_escape_missing.md) — Quoted-string holds an unescaped DQUOTE

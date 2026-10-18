@@ -20,6 +20,7 @@ use crate::violations::list::{
     LIST_MEMBER_EMPTY, LIST_MEMBER_MISSING, RFC_9110_5_6_1_1, RFC_9110_5_6_1_2,
 };
 use crate::violations::quoted_pair::QUOTED_PAIR_MALFORMED;
+use crate::violations::quoted_string::QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN;
 use crate::violations::quoted_string::{
     quoted_string_defect, QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN,
     QUOTED_STRING_DELIMITER_MISSING, QUOTED_STRING_LEADING_CHARACTER_FORBIDDEN,
@@ -92,6 +93,14 @@ static DECLARED: &[&ViolationDef] = &[
     &HTTP_DATE_WHITESPACE_FORBIDDEN,
     &HTTP_DATE_DAY_NAME_CONFLICTING,
     &HTTP_DATE_EMPTY,
+    // Closure, not reach: a shared reader this rule calls can return the ids
+    // below, and no value it reads arrives at them. Declared so an operator's
+    // `[violations.<id>]` resolves against this rule rather than being dropped,
+    // and so this list is not read as a claim about inputs. The narrowing:
+    // QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN: both readers are handed a slice
+    //   cut at quoted_string_end (warn-text as &after[..=text_end], warn-date
+    //   likewise), and what follows each close is WARNING_MEMBER_MALFORMED's.
+    &QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN,
 ];
 
 /// One finding from the reading, and the entry it reports as.

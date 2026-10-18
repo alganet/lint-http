@@ -47,6 +47,8 @@ severity = "error"
 - [preference_applied_header_valid](../rules/preference_applied_header_valid.md)
 - [proxy_authenticate_challenge_syntax](../rules/proxy_authenticate_challenge_syntax.md)
 - [sec_websocket_extensions_syntax](../rules/sec_websocket_extensions_syntax.md)
+- [server_timing_header_syntax](../rules/server_timing_header_syntax.md)
 - [strict_transport_security_valid](../rules/strict_transport_security_valid.md)
 - [te_header_valid](../rules/te_header_valid.md)
+- [warning_header_syntax](../rules/warning_header_syntax.md)
 - [www_authenticate_challenge_syntax](../rules/www_authenticate_challenge_syntax.md)

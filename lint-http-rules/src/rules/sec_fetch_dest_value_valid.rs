@@ -9,10 +9,14 @@ use crate::violations::sec_fetch::{
     FETCH_METADATA_2_1, SEC_FETCH_DEST_VALUE_INVALID, SEC_FETCH_VALUE_EMPTY,
     SEC_FETCH_VALUE_MALFORMED,
 };
+use crate::violations::structured_fields::RFC_9651_4_2_1_2;
 use crate::violations::structured_fields::{
     structured_field_defect, RFC_9651_4_2_2, RFC_9651_4_2_3_1, RFC_9651_4_2_3_3,
     STRUCTURED_FIELD_KEY_MALFORMED, STRUCTURED_FIELD_MEMBER_EMPTY,
     STRUCTURED_FIELD_VALUE_MALFORMED,
+};
+use crate::violations::structured_fields::{
+    STRUCTURED_FIELD_INNER_LIST_MALFORMED, STRUCTURED_FIELD_VALUE_EMPTY,
 };
 use crate::violations::ViolationDef;
 
@@ -27,6 +31,20 @@ static DECLARED: &[&ViolationDef] = &[
     &STRUCTURED_FIELD_MEMBER_EMPTY,
     &STRUCTURED_FIELD_KEY_MALFORMED,
     &STRUCTURED_FIELD_VALUE_MALFORMED,
+    // Closure, not reach: a shared reader this rule calls can return the ids
+    // below, and no value it reads arrives at them. Declared so an operator's
+    // `[violations.<id>]` resolves against this rule rather than being dropped,
+    // and so this list is not read as a claim about inputs. The narrowing:
+    // STRUCTURED_FIELD_INNER_LIST_MALFORMED: The mapper is called only on
+    //   split_item's parameter defect, which is parse_parameters' answer, and
+    //   parse_parameters reads a parameter value with is_bare_item alone: an Inner
+    //   List is a value no bare item derives (ValueMalformed), never an unterminated
+    //   list.
+    // STRUCTURED_FIELD_VALUE_EMPTY: Same caller: parse_parameters has no
+    //   ValueEmpty site, and ';x=' reaches is_bare_item('') and answers
+    //   ValueMalformed.
+    &STRUCTURED_FIELD_INNER_LIST_MALFORMED,
+    &STRUCTURED_FIELD_VALUE_EMPTY,
 ];
 
 /// `Sec-Fetch-Dest` header must be one of the canonical destination tokens
@@ -63,6 +81,7 @@ impl RuleMeta for SecFetchDestValueValid {
             RFC_9651_4_2_2,
             RFC_9651_4_2_3_3,
             RFC_9651_4_2_3_1,
+            RFC_9651_4_2_1_2,
         ]
     }
 

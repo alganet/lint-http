@@ -4168,10 +4168,20 @@ enabled = "true"
     /// fourth declarer because the response field writes the same production;
     /// it reads `access-control-allow-origin` and the others do not, which is
     /// `Alt-Used`'s seam at 120.
+    ///
+    /// **129, and both are closure rather than reach.** A rule now declares
+    /// every id the shared reader it calls can return, whether or not a value
+    /// it reads arrives there, so an operator's `[violations.<id>]` resolves
+    /// against it rather than being dropped (each `DECLARED` list says which
+    /// ids are closure). Two ids gained their second declarer that way:
+    /// `credentials_missing`, beside `authorization_credentials_valid`, on the
+    /// Basic and Bearer rules that call the same credentials reader, and
+    /// `http_date_whitespace_forbidden`, beside `warning_header_syntax`, on
+    /// the five rules that read an HTTP-date after an `OWS` trim.
     #[test]
     fn no_violation_is_emitted_by_two_rules() {
         /// Read from what the assertion prints, never incremented.
-        const CEILING: usize = 127;
+        const CEILING: usize = 129;
 
         let mut declarers: std::collections::BTreeMap<&str, Vec<&str>> =
             std::collections::BTreeMap::new();

@@ -5,6 +5,7 @@
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::auth_scheme::RFC_9110_11_2;
+use crate::violations::credentials::CREDENTIALS_MISSING;
 use crate::violations::credentials::RFC_9110_11_6_2;
 use crate::violations::token68::{
     bearer_token_defect, TOKEN68_BODY_EMPTY, TOKEN68_CHARACTER_FORBIDDEN,
@@ -26,6 +27,16 @@ static DECLARED: &[&ViolationDef] = &[
     &TOKEN68_CHARACTER_FORBIDDEN,
     &TOKEN68_BODY_EMPTY,
     &TOKEN68_PADDING_MALFORMED,
+    // Closure, not reach: a shared reader this rule calls can return the ids
+    // below, and no value it reads arrives at them. Declared so an operator's
+    // `[violations.<id>]` resolves against this rule rather than being dropped,
+    // and so this list is not read as a claim about inputs. The narrowing:
+    // CREDENTIALS_MISSING: BearerTokenDefect::Empty is returned only for a token
+    //   that is empty once OWS is trimmed, and the rule continues on an empty tail
+    //   before calling validate_bearer_token -- a bare Bearer is the framework
+    //   rule's credentials_missing (RFC 9110 § 11.6.2), which this rule reported a
+    //   second time.
+    &CREDENTIALS_MISSING,
 ];
 
 /// The specification references this rule declares, each named so a finding
