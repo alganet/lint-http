@@ -8,7 +8,7 @@ SPDX-License-Identifier: ISC
 
 ## Description
 
-This rule reads the request's `Host` header field: whether it is there, whether it is there once, and whether its value is what `Host = uri-host [ ":" port ]` generates.
+This rule reads the request's `Host` header field: whether it is there, whether it is there once, whether it is the first field of the header section, and whether its value is what `Host = uri-host [ ":" port ]` generates. RFC 9110 §7.2 has a user agent that sends `Host` send it first; a request writing another field ahead of it is reported, apart from anything wrong with the value.
 
 - A request that carries no `Host` field is reported **unless it is an HTTP/2 or HTTP/3 request that sent an `:authority` pseudo-header** — RFC 9110 §7.2's MUST is written with that exception, and RFC 9112 §3.2's is written for HTTP/1.1 messages. An HTTP/1.1 request in absolute-form is not exempt: RFC 9112 §3.2.2 requires the field there too. **Nor is an HTTP/3 request, or an HTTP/2 CONNECT, reported here**: each version's own document states the requirement for those requests — RFC 9114 §4.3.1 for every HTTP/3 request, which also forbids both fields for a scheme with no mandatory authority such as `file:///etc/hosts`, and RFC 9113 §8.5 for an HTTP/2 CONNECT's destination — and `http3_pseudo_headers_valid` and `http2_pseudo_headers_valid` report the absence under it, so one field left out is one finding.
 - `Host` is not a list field, so two field lines of it are not one value; RFC 9110 §5.3 forbids a sender from generating them and RFC 9112 §3.2 has the recipient answer 400.
@@ -25,6 +25,7 @@ Three things this rule deliberately does **not** report:
 
 - [field_line_duplicated](../violations/field_line_duplicated.md) — A field is written on more lines than its definition allows
 - [host_missing](../violations/host_missing.md) — A request names its authority in neither Host nor :authority
+- [host_position_invalid](../violations/host_position_invalid.md) — A request sends Host after another field, where it should be the first
 - [host_userinfo_forbidden](../violations/host_userinfo_forbidden.md) — A Host field value carries the userinfo subcomponent
 - [percent_encoding_digits_missing](../violations/percent_encoding_digits_missing.md) — Percent-encoding stops before its two hexadecimal digits
 - [percent_encoding_malformed](../violations/percent_encoding_malformed.md) — Percent-encoding is not two hexadecimal digits
@@ -59,6 +60,14 @@ enabled = true
 ```http
 GET /path HTTP/1.1
 Host: example.com:8080
+```
+
+### ❌ Bad Host should be the first field a user agent sends
+
+```http
+GET /path HTTP/1.1
+Accept-Encoding: identity
+Host: example.com
 ```
 
 ### ✅ Good An IPv6 literal, inside the brackets that identify it

@@ -2292,6 +2292,11 @@ severity = "error"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.host_position_invalid]
+# A request sends Host after another field, where it should be the first
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
+
 [violations.host_userinfo_forbidden]
 # A Host field value carries the userinfo subcomponent
 # MUST obliges the sender, so this defaults to error.

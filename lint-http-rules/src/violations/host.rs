@@ -88,6 +88,29 @@ defects! {
         strength: Strength::Must,
     }
 
+    /// A request whose `Host` is not the first field of its header section:
+    /// `Accept-Encoding: identity` written ahead of it, as Python's
+    /// `http.client` does beneath `urllib`.
+    ///
+    /// § 7.2 states it beside the requirement to send the field at all, and
+    /// gives no reason: the field is what a recipient routes on, and the
+    /// convention is that it arrives before anything that depends on it.
+    /// Nothing breaks when it does not.
+    ///
+    /// `_invalid`, for want of a closer ending: the value is fine and its
+    /// place is not the one the sentence names. `warn`, from the `SHOULD`,
+    /// which binds the user agent that wrote the request.
+    ///
+    // cite(RFC 9110 § 7.2): "A user agent that sends Host SHOULD send it as the first field in the header section of a request."
+    HOST_POSITION_INVALID = {
+        id: "host_position_invalid",
+        title: "A request sends Host after another field, where it should be the first",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_9110_7_2],
+        strength: Strength::Should,
+    }
+
     /// A `Host` field value carrying a userinfo subcomponent and its `@`.
     ///
     /// § 3.2 says the value is the target URI's authority component *excluding*

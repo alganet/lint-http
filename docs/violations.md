@@ -288,6 +288,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [forwarded_response_forbidden](violations/forwarded_response_forbidden.md) — Response carries a Forwarded field
 - [host_conflicting](violations/host_conflicting.md) — A Host names another authority than the absolute-form target beside it
 - [host_missing](violations/host_missing.md) — A request names its authority in neither Host nor :authority
+- [host_position_invalid](violations/host_position_invalid.md) — A request sends Host after another field, where it should be the first
 - [host_userinfo_forbidden](violations/host_userinfo_forbidden.md) — A Host field value carries the userinfo subcomponent
 - [host_value_conflicting](violations/host_value_conflicting.md) — An absolute-form target and Host are one authority in two spellings
 - [html_charset_forbidden](violations/html_charset_forbidden.md) — An HTML page is labelled with a charset other than utf-8
