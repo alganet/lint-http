@@ -187,6 +187,39 @@ defects! {
         strength: Strength::Grammar,
     }
 
+    /// One policy naming the same directive twice: `script-src 'self';
+    /// script-src https://cdn.example`, or `Script-Src` beside `script-src`.
+    ///
+    /// **The second one enforces nothing.** § 2.2.1 lower-cases each directive
+    /// name and skips a directive whose name the policy already holds, so
+    /// whatever the operator wrote second — often the line added later, to
+    /// allow a new CDN or to tighten an old one — is read and thrown away,
+    /// and the response carries no sign of it.
+    ///
+    /// **Not a finding: the same directive in two policies.** Two field
+    /// lines, or two comma-separated members of one, are two policies, and
+    /// § 8.1 enforces each, so a request has to pass both: the repeat narrows
+    /// and nothing is dropped. Only a repeat inside one `;`-separated policy is
+    /// dropped, and only a repeat after an ASCII directive: § 2.2.1 skips a
+    /// token that is not ASCII before it records the name.
+    ///
+    /// `warn`, and `Unstated`: the grammar admits the repeat and the keyword
+    /// beside the skip binds the user agent. The level is the specification's
+    /// own call — it asks the user agent to tell developers the directive was
+    /// ignored — and it is not `error` because the first directive still
+    /// enforces, so nothing is lost unless the second one was meant.
+    ///
+    // cite(CSP3 § 2.2.1): "If policy’s directive set contains a directive whose name is directive name, continue."
+    // cite(CSP3 § 2.2.1, label: notify developers): "In this case, the user agent SHOULD notify developers that a duplicate directive was ignored."
+    // cite(CSP3 § 2.2.1, label: names compared lower-cased): "Set directive name to be the result of running ASCII lowercase on directive name."
+    CONTENT_SECURITY_POLICY_DIRECTIVE_DUPLICATED = {
+        id: "content_security_policy_directive_duplicated",
+        title: "A CSP policy names one directive twice, and the second is ignored",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[CSP3_2_2_1],
+    }
+
     /// A nonce or hash source written without the single quotes the production
     /// prints, where what is left derives from no source expression:
     /// `sha256-abc+def=`, `nonce-ab_c`, and `'nonce-abc123` with only the

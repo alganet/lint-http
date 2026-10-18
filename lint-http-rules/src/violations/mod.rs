@@ -2246,6 +2246,7 @@ mod tests {
         "conditional_date_ignored",
         "content_range_missing",
         "content_range_numeral_invalid",
+        "content_security_policy_directive_duplicated",
         "content_security_policy_frame_ancestors_conflicting",
         "content_security_policy_host_source_ambiguous",
         "cookie_name_character_forbidden",
