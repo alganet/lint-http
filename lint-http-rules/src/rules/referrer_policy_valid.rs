@@ -153,7 +153,7 @@ impl RuleMeta for ReferrerPolicyValid {
 impl Rule for ReferrerPolicyValid {
     /// A request carrying this field name is carrying something no document
     /// defines, and reading it here would report a server's grammar against a
-    /// client. `field_name_unregistered` is where that belongs.
+    /// client. `field_name_unlisted` is where that belongs.
     fn needs_response(&self) -> bool {
         true
     }

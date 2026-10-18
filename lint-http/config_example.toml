@@ -1140,7 +1140,7 @@ severity = "warn"
 # ALPN protocol name identifies a draft of a shipped protocol
 severity = "warn"
 
-[violations.alpn_protocol_name_unregistered]
+[violations.alpn_protocol_name_unlisted]
 # ALPN protocol name is not one this deployment serves
 severity = "warn"
 
@@ -2242,7 +2242,7 @@ severity = "error"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
-[violations.field_name_unregistered]
+[violations.field_name_unlisted]
 # Field name is not one the deployment expects
 severity = "warn"
 

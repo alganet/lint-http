@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: 2026 Alexandre Gomes Gaigalas <alganet@gmail.com>
 SPDX-License-Identifier: ISC
 -->
 
-# alpn_protocol_name_unregistered
+# alpn_protocol_name_unlisted
 
 ALPN protocol name is not one this deployment serves
 
@@ -23,7 +23,7 @@ _Written where it is reported: this defect's message names the value that caused
 ## Configuration
 
 ```toml
-[violations.alpn_protocol_name_unregistered]
+[violations.alpn_protocol_name_unlisted]
 # ALPN protocol name is not one this deployment serves
 severity = "warn"
 ```

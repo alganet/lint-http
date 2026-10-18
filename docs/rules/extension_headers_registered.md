@@ -16,7 +16,7 @@ Because the array has to name every field the deployment sees, no useful list is
 
 ## Violations
 
-- [field_name_unregistered](../violations/field_name_unregistered.md) — Field name is not one the deployment expects
+- [field_name_unlisted](../violations/field_name_unlisted.md) — Field name is not one the deployment expects
 
 ## Specifications
 

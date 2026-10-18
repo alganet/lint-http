@@ -959,6 +959,21 @@ pub fn validate_rules(config: &crate::config::Config) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Ids the catalogue renamed, each with the id it carries now. A
+/// `[violations.<old>]` table fails validation naming the new id, rather than
+/// with the bare "names no defect" an unknown id gets, so a config written
+/// for an earlier build says what to change.
+///
+/// The two `_unregistered` ids compared a name with a list the deployment
+/// configured, never with an IANA registry, and their ending said otherwise.
+const RENAMED_VIOLATIONS: &[(&str, &str)] = &[
+    (
+        "alpn_protocol_name_unregistered",
+        "alpn_protocol_name_unlisted",
+    ),
+    ("field_name_unregistered", "field_name_unlisted"),
+];
+
 /// Check every `[violations.<id>]` table: it sets a severity, or switches the
 /// defect off, or both; it sets nothing else; and it names a defect in the
 /// catalogue.
@@ -978,6 +993,11 @@ pub fn validate_rules(config: &crate::config::Config) -> anyhow::Result<()> {
 /// [`RuleContext::reported`] for what the knob does and does not reach.
 fn validate_violation_overrides(config: &crate::config::Config) -> anyhow::Result<()> {
     for (id, value) in &config.violations {
+        if let Some((_, now)) = RENAMED_VIOLATIONS.iter().find(|(was, _)| was == id) {
+            return Err(anyhow::anyhow!(
+                "Violation '{id}' was renamed to '{now}': rename the [violations.{id}] table to [violations.{now}]"
+            ));
+        }
         let Some(table) = value.as_table() else {
             return Err(anyhow::anyhow!(
                 "Violation '{}' configuration must be a table",
@@ -3065,6 +3085,30 @@ enabled = "true"
     /// severity that is not a string or not a name, an `enabled` that is not a
     /// flag, a section that says nothing, and last a name the catalogue does
     /// not have.
+    /// A table naming a renamed id says which id to use instead.
+    #[test]
+    fn a_renamed_violation_id_names_its_new_one() {
+        for (was, now) in RENAMED_VIOLATIONS {
+            assert!(
+                crate::violations::by_id(was).is_none(),
+                "{was} is still in the catalogue"
+            );
+            assert!(
+                crate::violations::by_id(now).is_some(),
+                "{now} is not in the catalogue"
+            );
+            let mut cfg = crate::config::Config::default();
+            cfg.violations.insert(
+                (*was).to_string(),
+                toml::Value::Table(toml::toml! { severity = "info" }),
+            );
+            let msg = validate_rules(&cfg)
+                .expect_err("a renamed id must fail")
+                .to_string();
+            assert!(msg.contains(&format!("renamed to '{now}'")), "{msg}");
+        }
+    }
+
     #[test]
     fn validate_rules_rejects_a_malformed_violation_table() {
         let section = |value: toml::Value| {

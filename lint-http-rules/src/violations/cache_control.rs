@@ -255,7 +255,7 @@ defects! {
     /// `Unstated` rather than borrowed from a keyword pointed the other way.
     ///
     /// **Ranked with the sibling it is the analogue of.**
-    /// [`alpn_protocol_name_unregistered`](crate::violations::alpn) is the same
+    /// [`alpn_protocol_name_unlisted`](crate::violations::alpn) is the same
     /// reading of a different namespace — a name absent from the list a
     /// deployment serves — and carries the same `warn`. Neither is a broken
     /// message; both are a sender asking for something no recipient will do.

@@ -125,6 +125,7 @@ adjective that condemns it: `cookie_expires_malformed` is "the cookie's
 | Does not match the field's ABNF grammar | `_malformed` | `_syntax` |
 | Grammatical, but unacceptable past the grammar | `_invalid` | `_valid` |
 | Absent from the IANA registry | `_unregistered` | `_registered` |
+| Absent from a list the deployment configured | `_unlisted` | — |
 | Not written at all where it is required | `_missing` | `_present` |
 | Two things that must agree do not | `_conflicting` | `_consistent` |
 | A directive was not honoured | `_ignored` | `_enforced` |
@@ -144,6 +145,14 @@ applied to the representation and then again in transit — is not `_duplicated`
 since no definition is being exceeded, and not `_invalid`, since the message is
 perfectly decodable. An entry ending this way defaults to `info` unless there is
 an argument on the page for more.
+
+`_unlisted` is `_unregistered`'s twin for a list the deployment wrote rather
+than one IANA keeps. `alpn_protocol_name_unlisted` and `field_name_unlisted`
+compare a name with a configured `allowed` array, so the finding is about this
+deployment's inventory and never about the registry; calling them
+`_unregistered` told a reader the name was missing from a registry the rule
+never consults. They carried that ending until 2026-10-18, and a
+`[violations.<old id>]` table now fails validation naming the new one.
 
 `_unsolicited` is the one ending whose evidence is in the *other* message.
 `status_206_unsolicited` — a `206 Partial Content` answering a request that
