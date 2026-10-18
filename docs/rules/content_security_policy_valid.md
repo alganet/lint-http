@@ -18,6 +18,7 @@ The value grammars of the directives that take no source list (`sandbox`, `trust
 
 - [content_security_policy_base64_value_empty](../violations/content_security_policy_base64_value_empty.md) — A nonce or hash source names no value
 - [content_security_policy_base64_value_malformed](../violations/content_security_policy_base64_value_malformed.md) — A nonce value holds a character base64-value does not admit
+- [content_security_policy_directive_duplicated](../violations/content_security_policy_directive_duplicated.md) — A CSP policy names one directive twice, and the second is ignored
 - [content_security_policy_directive_empty](../violations/content_security_policy_directive_empty.md) — A policy opens with a semicolon and names no first directive
 - [content_security_policy_directive_name_character_forbidden](../violations/content_security_policy_directive_name_character_forbidden.md) — A CSP directive name holds a character the production does not admit
 - [content_security_policy_empty](../violations/content_security_policy_empty.md) — Content-Security-Policy is written with no policy in it
@@ -35,6 +36,7 @@ The value grammars of the directives that take no source list (`sandbox`, `trust
 
 - [CSP3](https://www.w3.org/TR/CSP3/): W3C Content Security Policy Level 3 — directive and source-list syntax
 - [CSP3 §2.2](https://www.w3.org/TR/CSP3/#framework-policy): Policies: `serialized-policy = serialized-directive *( optional-ascii-whitespace ";" [ optional-ascii-whitespace serialized-directive ] )` — one unbracketed directive and any number of bracketed ones, which is what decides whether a given `;` names anything
+- [CSP3 §2.2.1](https://www.w3.org/TR/CSP3/#parse-serialized-policy): Parse a serialized CSP — a directive value is the token split on ASCII whitespace, directive names are case-insensitive, and a name already in the directive set makes the later occurrence be skipped
 - [CSP3 §2.3](https://www.w3.org/TR/CSP3/#framework-directives): Directives: `directive-name = 1*( ALPHA / DIGIT / "-" )`, letters, digits and a hyphen and nothing else — where an HTTP `token` also admits `_`, `.` and a dozen other marks
 - [CSP3 §2.3.1](https://www.w3.org/TR/CSP3/#framework-directive-source-list): Source Lists: `source-expression`, the `nonce-source` and `hash-source` productions whose single quotes are written *inside* them, and the `base64-value` both of them carry
 - [CSP3 §3.2](https://www.w3.org/TR/CSP3/#cspro-header): The `Content-Security-Policy-Report-Only` field — `1#serialized-policy`, the same production § 3.1 gives the enforced field, delivered for monitoring rather than enforcement
@@ -119,4 +121,11 @@ Content-Security-Policy: script-src 'self''unsafe-inline'
 ```http
 HTTP/1.1 200 OK
 Content-Security-Policy-Report-Only: def@ult-src 'self'
+```
+
+### ❌ Bad (the second script-src is ignored, so the CDN is never allowed)
+
+```http
+HTTP/1.1 200 OK
+Content-Security-Policy: script-src 'self'; script-src https://cdn.example
 ```

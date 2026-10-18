@@ -155,6 +155,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [content_range_unsatisfied_range_malformed](violations/content_range_unsatisfied_range_malformed.md) — Content-Range writes something other than '*' before its '/'
 - [content_security_policy_base64_value_empty](violations/content_security_policy_base64_value_empty.md) — A nonce or hash source names no value
 - [content_security_policy_base64_value_malformed](violations/content_security_policy_base64_value_malformed.md) — A nonce value holds a character base64-value does not admit
+- [content_security_policy_directive_duplicated](violations/content_security_policy_directive_duplicated.md) — A CSP policy names one directive twice, and the second is ignored
 - [content_security_policy_directive_empty](violations/content_security_policy_directive_empty.md) — A policy opens with a semicolon and names no first directive
 - [content_security_policy_directive_name_character_forbidden](violations/content_security_policy_directive_name_character_forbidden.md) — A CSP directive name holds a character the production does not admit
 - [content_security_policy_empty](violations/content_security_policy_empty.md) — Content-Security-Policy is written with no policy in it

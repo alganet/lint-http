@@ -1684,6 +1684,10 @@ severity = "error"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.content_security_policy_directive_duplicated]
+# A CSP policy names one directive twice, and the second is ignored
+severity = "warn"
+
 [violations.content_security_policy_directive_empty]
 # A policy opens with a semicolon and names no first directive
 # GRAMMAR obliges the sender, so this defaults to error.

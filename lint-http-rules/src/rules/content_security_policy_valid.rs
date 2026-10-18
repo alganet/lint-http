@@ -6,13 +6,13 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::content_security_policy::{
     CONTENT_SECURITY_POLICY_BASE64_VALUE_EMPTY, CONTENT_SECURITY_POLICY_BASE64_VALUE_MALFORMED,
-    CONTENT_SECURITY_POLICY_DIRECTIVE_EMPTY,
+    CONTENT_SECURITY_POLICY_DIRECTIVE_DUPLICATED, CONTENT_SECURITY_POLICY_DIRECTIVE_EMPTY,
     CONTENT_SECURITY_POLICY_DIRECTIVE_NAME_CHARACTER_FORBIDDEN, CONTENT_SECURITY_POLICY_EMPTY,
     CONTENT_SECURITY_POLICY_HOST_SOURCE_AMBIGUOUS,
     CONTENT_SECURITY_POLICY_SOURCE_DELIMITER_MISSING, CONTENT_SECURITY_POLICY_SOURCE_EMPTY,
     CONTENT_SECURITY_POLICY_SOURCE_MALFORMED,
-    CONTENT_SECURITY_POLICY_SOURCE_TRAILING_CHARACTER_FORBIDDEN, CSP3_2_2, CSP3_2_3, CSP3_2_3_1,
-    CSP3_3_2,
+    CONTENT_SECURITY_POLICY_SOURCE_TRAILING_CHARACTER_FORBIDDEN, CSP3_2_2, CSP3_2_2_1, CSP3_2_3,
+    CSP3_2_3_1, CSP3_3_2,
 };
 use crate::violations::list::{LIST_MEMBER_EMPTY, RFC_9110_5_6_1_1};
 use crate::violations::uri::{
@@ -39,6 +39,7 @@ static DECLARED: &[&ViolationDef] = &[
     &CONTENT_SECURITY_POLICY_EMPTY,
     &LIST_MEMBER_EMPTY,
     &CONTENT_SECURITY_POLICY_DIRECTIVE_EMPTY,
+    &CONTENT_SECURITY_POLICY_DIRECTIVE_DUPLICATED,
     &CONTENT_SECURITY_POLICY_DIRECTIVE_NAME_CHARACTER_FORBIDDEN,
     &CONTENT_SECURITY_POLICY_SOURCE_DELIMITER_MISSING,
     &CONTENT_SECURITY_POLICY_SOURCE_TRAILING_CHARACTER_FORBIDDEN,
@@ -601,6 +602,7 @@ impl RuleMeta for ContentSecurityPolicyValid {
         &[
             CSP3,
             CSP3_2_2,
+            CSP3_2_2_1,
             CSP3_2_3,
             CSP3_2_3_1,
             CSP3_3_2,
@@ -664,6 +666,11 @@ impl RuleMeta for ContentSecurityPolicyValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(the other field § 3 delivers a policy in, where nothing breaking is the point)"),
                 snippet: "HTTP/1.1 200 OK\nContent-Security-Policy-Report-Only: def@ult-src 'self'",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(the second script-src is ignored, so the CDN is never allowed)"),
+                snippet: "HTTP/1.1 200 OK\nContent-Security-Policy: script-src 'self'; script-src https://cdn.example",
             },
         ]
     }
@@ -765,13 +772,38 @@ impl Rule for ContentSecurityPolicyValid {
                     }
 
                     for policy in policies.into_iter().filter(|p| !p.is_empty()) {
+                        // The name each directive was first written under, lower-cased as
+                        // § 2.2.1 lower-cases it before asking whether the policy already
+                        // holds one. Per policy: a second policy is enforced in its own
+                        // right and repeats nothing.
+                        let mut first_at: Vec<(String, usize)> = Vec::new();
                         for (position, directive) in policy.split(';').enumerate() {
-                            out.extend(self.directive_defects(
-                                shown,
-                                crate::helpers::headers::trim_ows(directive),
-                                position,
-                                ctx,
-                            ));
+                            let directive = crate::helpers::headers::trim_ows(directive);
+                            out.extend(self.directive_defects(shown, directive, position, ctx));
+                            // A token that is not ASCII is skipped before its name is
+                            // recorded, so it neither repeats nor is repeated.
+                            // cite(CSP3 § 2.2.1): "If token is an empty string, or if token is not an ASCII string, continue."
+                            let Some(name) = directive
+                                .split_ascii_whitespace()
+                                .next()
+                                .filter(|_| directive.is_ascii())
+                                .map(str::to_ascii_lowercase)
+                            else {
+                                continue;
+                            };
+                            match first_at.iter().find(|(seen, _)| *seen == name) {
+                                Some((_, first)) => out.push(ctx.report_with(
+                                    &CONTENT_SECURITY_POLICY_DIRECTIVE_DUPLICATED,
+                                    format!(
+                                        "{shown} names the directive '{name}' twice in one policy, \
+                                         in directive {} and again in directive {}; a user agent \
+                                         keeps the first and ignores the second",
+                                        first + 1,
+                                        position + 1
+                                    ),
+                                )),
+                                None => first_at.push((name, position)),
+                            }
                         }
                     }
                 }
@@ -1479,6 +1511,44 @@ mod tests {
         .map(|v| v.violation)
         .collect();
         assert_eq!(found, expected, "{lines:?}");
+    }
+
+    /// § 2.2.1 skips a directive whose lower-cased name the policy already
+    /// holds, one policy at a time: a repeat on a second line or past a comma
+    /// is a second policy, and a token that is not ASCII is skipped before its
+    /// name is recorded, so it neither repeats nor is repeated.
+    #[rstest]
+    #[case::twice(&["script-src 'self'; script-src https://cdn.example"], &["in directive 1 and again in directive 2"])]
+    #[case::case_folded(&["Script-Src 'self'; img-src *; SCRIPT-SRC 'none'"], &["'script-src' twice"])]
+    #[case::three_times(&["img-src a; img-src b; img-src c"], &["directive 1 and again in directive 2", "directive 1 and again in directive 3"])]
+    #[case::bare_names(&["upgrade-insecure-requests; upgrade-insecure-requests"], &["'upgrade-insecure-requests'"])]
+    #[case::after_an_empty_directive(&["img-src a;; img-src b"], &["directive 1 and again in directive 3"])]
+    #[case::two_lines(&["script-src 'self'", "script-src https://cdn.example"], &[])]
+    #[case::two_comma_policies(&["script-src 'self', script-src https://cdn.example"], &[])]
+    #[case::prefix_is_another_name(&["script-src a; script-src-elem b"], &[])]
+    #[case::first_not_ascii(&["script-src 'nonce-ab\u{a4}c'; script-src 'self'"], &[])]
+    #[case::second_not_ascii(&["script-src 'self'; script-src 'nonce-ab\u{a4}c'"], &[])]
+    fn a_directive_written_twice_in_one_policy(#[case] lines: &[&str], #[case] named: &[&str]) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().unwrap().headers = crate::test_helpers::make_headers_from_octet_pairs(
+            &lines
+                .iter()
+                .map(|l| ("content-security-policy", l.as_bytes()))
+                .collect::<Vec<_>>(),
+        );
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &ContentSecurityPolicyValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        )
+        .into_iter()
+        .filter(|v| v.violation == "content_security_policy_directive_duplicated")
+        .collect();
+        assert_eq!(found.len(), named.len(), "{lines:?} -> {found:?}");
+        for (v, named) in found.iter().zip(named) {
+            assert!(v.message.contains(named), "{}", v.message);
+        }
     }
 
     /// The three entries this half of the rule reports, each pinned to its id.
