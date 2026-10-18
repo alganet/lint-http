@@ -284,6 +284,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [host_conflicting](violations/host_conflicting.md) — A Host names another authority than the absolute-form target beside it
 - [host_missing](violations/host_missing.md) — A request names its authority in neither Host nor :authority
 - [host_userinfo_forbidden](violations/host_userinfo_forbidden.md) — A Host field value carries the userinfo subcomponent
+- [host_value_conflicting](violations/host_value_conflicting.md) — An absolute-form target and Host are one authority in two spellings
 - [html_charset_forbidden](violations/html_charset_forbidden.md) — An HTML page is labelled with a charset other than utf-8
 - [http3_goaway_identifier_invalid](violations/http3_goaway_identifier_invalid.md) — A GOAWAY identifier is larger than one already sent
 - [http3_goaway_ignored](violations/http3_goaway_ignored.md) — A request stream opens past the limit a server's GOAWAY set

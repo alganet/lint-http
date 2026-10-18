@@ -2274,6 +2274,10 @@ severity = "error"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.host_value_conflicting]
+# An absolute-form target and Host are one authority in two spellings
+severity = "warn"
+
 [violations.html_charset_forbidden]
 # An HTML page is labelled with a charset other than utf-8
 # MUST obliges the sender, so this defaults to error.

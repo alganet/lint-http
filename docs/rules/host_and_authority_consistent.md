@@ -10,7 +10,7 @@ SPDX-License-Identifier: ISC
 
 Reports a request whose `Host` header field names another authority than the one its target carries: the `:authority` pseudo-header field of an HTTP/2 or HTTP/3 request, and the absolute-form request-target of an HTTP/1.1 one.
 
-**Over HTTP/1.1 the requirement is RFC 9112 §3.2's**: "If the target URI includes an authority component, then a client MUST send a field value for Host that is identical to that authority component, excluding any userinfo subcomponent and its \"@\" delimiter". An absolute-form target is the target URI (§3.3), and every recipient takes the authority from it and ignores `Host` (§3.2.2) — so a component that reads only `Host` serves the request from a site the client did not name, the same disagreement the later versions forbid. The finding is `host_conflicting`. Only an absolute-form target is compared: an origin-form one has no authority of its own, and a CONNECT's authority-form target is not held to it, as RFC 9110 §9.3.6's own example — `CONNECT server.example.com:80` with `Host: server.example.com` — shows. A `Host` that scheme-based normalization makes the target's is not reported over HTTP/1.1: nothing is misrouted by a spelling, and "identical" read as octets is the question the HTTP/3 entry below answers with a `warn` of its own.
+**Over HTTP/1.1 the requirement is RFC 9112 §3.2's**: "If the target URI includes an authority component, then a client MUST send a field value for Host that is identical to that authority component, excluding any userinfo subcomponent and its \"@\" delimiter". An absolute-form target is the target URI (§3.3), and every recipient takes the authority from it and ignores `Host` (§3.2.2) — so a component that reads only `Host` serves the request from a site the client did not name, the same disagreement the later versions forbid. The finding is `host_conflicting`. Only an absolute-form target is compared: an origin-form one has no authority of its own, and a CONNECT's authority-form target is not held to it, as RFC 9110 §9.3.6's own example — `CONNECT server.example.com:80` with `Host: server.example.com` — shows. A `Host` that scheme-based normalization makes the target's is not that error: nothing is misrouted by a spelling. It is reported as `host_value_conflicting`, a `warn`, because "identical" names no normalization, as the HTTP/3 entry below does for "the same value".
 
 **Over HTTP/2 and HTTP/3 two documents state this requirement, and neither is a copy of the other.** RFC 9113 §8.3.1: "Clients MUST NOT generate a request with a Host header field that differs from the \":authority\" pseudo-header field." — followed by what such a message costs: "A server SHOULD treat a request as malformed if it contains a Host header field that identifies an entity that differs from the entity in the \":authority\" pseudo-header field." RFC 9114 §4.3.1 puts it as a property of the request: "If both fields are present, they MUST contain the same value." A mismatch is a routing disagreement inside one message — whichever field a recipient trusts decides which resource it serves, which is why this shape turns up in request-smuggling and cache-poisoning reports. Each finding is worded from the document that governs the version it was found on.
 
@@ -37,6 +37,7 @@ Reports a request whose `Host` header field names another authority than the one
 - [authority_conflicting](../violations/authority_conflicting.md) — A request's :authority and Host name different authorities
 - [authority_value_conflicting](../violations/authority_value_conflicting.md) — An :authority and Host are one authority in two spellings
 - [host_conflicting](../violations/host_conflicting.md) — A Host names another authority than the absolute-form target beside it
+- [host_value_conflicting](../violations/host_value_conflicting.md) — An absolute-form target and Host are one authority in two spellings
 
 ## Specifications
 
@@ -151,4 +152,11 @@ Host: example.com
 ```http
 GET http://example.com/resource HTTP/1.1
 Host: other.example
+```
+
+### ❌ Bad HTTP/1.1: one authority in two spellings, where § 3.2 asks for an identical Host
+
+```http
+GET http://example.com:80/resource HTTP/1.1
+Host: example.com
 ```
