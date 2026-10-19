@@ -94,6 +94,17 @@ defects! {
     /// one does. The value is legal and the outcome is the same, which is the
     /// argument for reporting it at all.
     ///
+    /// **A field whose definition still names RFC 5987 is held to its
+    /// successor.** `Content-Disposition` (RFC 6266 § 4.1) and Digest's
+    /// `username*` (RFC 7616 § 3.4) write `ext-value` as RFC 5987's, under
+    /// which a producer could choose ISO-8859-1. RFC 8187 names both among the
+    /// fields its encoding is used in, so the producer sentence in force for
+    /// them is the one naming UTF-8 alone; RFC 6266's own advice to a sender
+    /// was already UTF-8, for the recipient that decodes nothing else.
+    ///
+    // cite(RFC 8187 § B): "The encoding defined in this document is currently used in four different HTTP header fields:"
+    // cite(RFC 6266 § D): "Use UTF-8 as the encoding of the "filename*" parameter, when present, because at least one existing implementation only implements that encoding."
+    ///
     /// The comparison folds case, because § 3.2.1 says character encoding names
     /// are matched case-insensitively: `utf-8` and `UTF-8` are one charset.
     ///

@@ -5622,6 +5622,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
       line: 318
+  - label: ext_value
+    section: § D
+    snippet: Use UTF-8 as the encoding of the "filename*" parameter, when present, because at least one existing implementation only implements that encoding.
+    cited_by:
+    - file: lint-http-rules/src/violations/ext_value.rs
+      line: 106
 - label: RFC 6335
   url: https://www.rfc-editor.org/rfc/rfc6335.html
   fragments:
@@ -7962,13 +7968,19 @@ sources:
     snippet: Extension character encodings (mime-charset) are reserved for future use.
     cited_by:
     - file: lint-http-rules/src/violations/ext_value.rs
-      line: 104
+      line: 115
   - label: ext_value
     section: § 3.2.1
     snippet: ext-value     = charset  "'" [ language ] "'" value-chars
     cited_by:
     - file: lint-http-rules/src/violations/ext_value.rs
       line: 66
+  - label: ext_value (2)
+    section: § B
+    snippet: 'The encoding defined in this document is currently used in four different HTTP header fields:'
+    cited_by:
+    - file: lint-http-rules/src/violations/ext_value.rs
+      line: 105
   - label: encoded
     section: § 3.2.1
     snippet: Inside the value part, characters not contained in attr-char are encoded into an octet sequence using the specified character encoding.
@@ -7976,7 +7988,7 @@ sources:
     - file: lint-http-rules/src/helpers/parameter.rs
       line: 317
     - file: lint-http-rules/src/violations/ext_value.rs
-      line: 139
+      line: 150
   - label: folding
     section: § 3.2.1
     snippet: Note that both character encoding names and language tags are restricted to the US-ASCII coded character set and are matched case-insensitively
@@ -7984,7 +7996,7 @@ sources:
     - file: lint-http-rules/src/helpers/parameter.rs
       line: 301
     - file: lint-http-rules/src/violations/ext_value.rs
-      line: 105
+      line: 116
   - label: producers
     section: § 3.2.1
     snippet: Producers MUST use the "UTF-8" ([RFC3629]) character encoding.
@@ -7994,9 +8006,9 @@ sources:
     - file: lint-http-rules/src/helpers/parameter.rs
       line: 318
     - file: lint-http-rules/src/violations/ext_value.rs
-      line: 103
+      line: 114
     - file: lint-http-rules/src/violations/ext_value.rs
-      line: 140
+      line: 151
   - label: lint-http-rules/src/helpers/parameter.rs
     section: § 3.2.1
     snippet: attr-char     = ALPHA / DIGIT / "!" / "#" / "$" / "&" / "+" / "-" / "." / "^" / "_" / "`" / "|" / "~" ; token except ( "*" / "'" / "%" )
