@@ -91,7 +91,7 @@ pub struct SingletonFieldsNotRepeated;
 // no value of it, and RFC 6454 states the repetition in a sentence of its own;
 // `Sunset = HTTP-date` is too short to quote, as `Date` is, and its section's
 // definitional sentence carries it.
-// cite(RFC 6454 § 7.1): "origin-list-or-null = %x6E %x75 %x6C %x6C / origin-list"
+// cite(RFC 6454 § 7.1): "origin-list         = serialized-origin *( SP serialized-origin )"
 // cite(RFC 6454 § 7.3): "The user agent MUST NOT include more than one Origin header field in any HTTP request."
 // cite(RFC 8594 § 3): "The Sunset value is an HTTP-date timestamp, as defined in Section 7.1.1.1 of [RFC7231], and SHOULD be a timestamp in the future."
 const SINGLETON_FIELDS: &[(&str, &str, Split)] = &[
@@ -178,8 +178,7 @@ const SINGLETON_FIELDS: &[(&str, &str, Split)] = &[
     ),
     (
         "origin",
-        "`origin-list-or-null = %x6E %x75 %x6C %x6C / origin-list`, a space-separated list \
-         (RFC 6454 §7.1), and a user agent must not send the field more than once (§7.3)",
+        "`origin-list = serialized-origin *( SP serialized-origin )` (RFC 6454 §7.1)",
         Split::Forbidden,
     ),
     (
