@@ -97,3 +97,12 @@ jobs:
       # only mean deleting the check.
       - name: Verify every quote against its source
         run: apycite verify --refresh --strict-redirects
+
+      # The registry snapshots in lint-http-rules/src/registries are IANA's
+      # registries as of the last `just genregistries`, and IANA registers names
+      # without telling anyone: a snapshot nobody regenerates calls a newly
+      # registered name unregistered, which is a false finding with a stale
+      # file behind it. Regenerated nightly and compared, so the drift is a red
+      # run instead. `rustfmt` is the runner's own.
+      - name: The registry snapshots are still IANA's
+        run: just genregistries && git diff --exit-code lint-http-rules/src/registries

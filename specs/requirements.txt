@@ -32,3 +32,9 @@
 
 apycite==0.6.0
 apysource==0.10.0
+
+# `just`, for the nightly job's registry step: `just genregistries` is a
+# recipe, and the runner has no `just` of its own. Pinned for the reason the two
+# above are: the recipe's output is compared byte for byte, and a runner that
+# drifted would make the comparison about the runner.
+rust-just==1.57.0
