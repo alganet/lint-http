@@ -185,7 +185,11 @@ impl Rule for DigestAuthValid {
             let Some(rest) = tail else {
                 out.push(ctx.report_with(
                     &DIGEST_CREDENTIALS_PARAMETER_MISSING,
-                    format!("{shown} Digest scheme missing parameters"),
+                    // Named, where the sentence said only "missing parameters":
+                    // § 3.4's five are what a recipient needs to verify anything.
+                    format!(
+                        "{shown} writes the Digest scheme and nothing after it, so none of the parameters RFC 7616 §3.4 requires is there: username, realm, nonce, uri, response"
+                    ),
                 ));
                 continue;
             };
@@ -993,7 +997,7 @@ mod tests {
         );
         assert!(v.is_some());
         let v = v.unwrap();
-        assert!(v.message.contains("missing parameters"));
+        assert!(v.message.contains("username, realm, nonce, uri, response"));
         Ok(())
     }
 
