@@ -74,11 +74,12 @@ impl CacheControlTokenValid {
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
         let mut out = Vec::new();
-        let mut saw_an_empty_member = false;
+        // The first line holding a gap, kept so the finding can quote it.
+        let mut empty_in: Option<String> = None;
         for value in crate::helpers::headers::list_values_as_written(headers, "cache-control") {
             for member in crate::helpers::cache_control::members_of(&value) {
                 if member.is_empty() {
-                    saw_an_empty_member = true;
+                    empty_in.get_or_insert_with(|| value.clone());
                     continue;
                 }
                 if let Some((def, message)) = member_defect(member) {
@@ -89,14 +90,14 @@ impl CacheControlTokenValid {
                 }
             }
         }
-        if saw_an_empty_member {
+        if let Some(line) = empty_in {
             let defect = crate::helpers::cache_control::MemberDefect::Empty;
             out.push(ctx.by(party).report_with(
                 cache_directive_member(defect),
                 format!(
-                    "Invalid Cache-Control header in {}: {}",
+                    "Invalid Cache-Control header in {}: '{}' holds an empty list member (a leading, trailing or doubled comma), and a sender must not generate empty list elements",
                     side,
-                    defect.message()
+                    crate::helpers::shown::shown_in_finding(crate::helpers::headers::trim_ows(&line))
                 ),
             ));
         }

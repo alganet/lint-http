@@ -14945,7 +14945,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
       line: 251
     - file: lint-http-rules/src/rules/cache_control_token_valid.rs
-      line: 171
+      line: 172
   - label: cache_control_directive_registered (3)
     section: § 5.2.4
     snippet: Values to be added to this namespace require IETF Review (see [RFC8126], Section 4.8).
@@ -15355,7 +15355,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
       line: 506
     - file: lint-http-rules/src/rules/cache_control_token_valid.rs
-      line: 191
+      line: 192
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 348
   - label: lint-http-rules/src/helpers/cache_control.rs (18)
