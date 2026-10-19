@@ -224,7 +224,23 @@ impl Rule for AccessControlAllowOriginValid {
                         "Access-Control-Allow-Origin is '{shown}', which writes the wildcard `*` inside a value: the CORS check compares the whole value with `*` and then with the requesting origin, so `*` stands for every origin only as the entire value, and a pattern such as this matches no origin at all"
                     )
                 } else {
-                    format!("Access-Control-Allow-Origin contains invalid origin: '{shown}'")
+                    // The reason, where the sentence named none: gnu.org's
+                    // `(null)` (12 counted) is a wrapped `null`, and the field
+                    // has three alternatives a reader can be told it missed.
+                    let reason = if member
+                        .trim_matches(|c: char| matches!(c, '(' | ')' | '"' | '\'' | '[' | ']'))
+                        == "null"
+                        && member != "null"
+                    {
+                        "the literal `null` is written bare, without anything around it"
+                    } else if !member.contains("://") {
+                        "it is neither `*`, the literal `null`, nor an origin, having no `scheme://`"
+                    } else {
+                        "its authority is no host and port a serialized origin names"
+                    };
+                    format!(
+                        "Access-Control-Allow-Origin contains invalid origin: '{shown}': {reason}"
+                    )
                 };
                 return Some(ctx.report_with(&ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED, message));
             }
@@ -521,6 +537,29 @@ mod tests {
         );
         assert!(v.is_some());
         assert!(v.unwrap().message.contains("invalid origin"));
+    }
+
+    /// A value that is no origin says why: a wrapped `null`, no `scheme://`,
+    /// or an authority no serialized origin names.
+    #[rstest::rstest]
+    #[case("(null)", "the literal `null` is written bare")]
+    #[case("example.com", "having no `scheme://`")]
+    #[case("https://exa mple.com", "")]
+    fn a_value_that_is_no_origin_says_why(#[case] value: &str, #[case] reason: &str) {
+        let tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("access-control-allow-origin", value)],
+        );
+        let v = crate::test_helpers::run_rule(
+            &AccessControlAllowOriginValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "access_control_allow_origin_valid",
+            ]),
+        )
+        .expect("a finding");
+        assert!(v.message.contains(reason), "{}", v.message);
     }
 
     /// The octet is a value deriving from none of the three alternatives, and

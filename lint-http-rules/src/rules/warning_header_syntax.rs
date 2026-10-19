@@ -636,9 +636,19 @@ fn validate_warning_value(member: &str) -> Result<(), Defect> {
     if !after.starts_with('"') {
         return Err(Defect::named(
             &QUOTED_STRING_DELIMITER_MISSING,
+            // The text, not its first octet: fastly's `214 UploadServer
+            // gunzipped` was told its warn-text began with 'g', where what the
+            // operator needs is the unquoted word and the quotes it lacks.
+            // The repair is offered only for one word: past a space the text
+            // may run into a warn-date, which the quotes must not swallow.
             format!(
-                "has a warn-text beginning {}, and a warn-text is a quoted-string",
-                first_octet(after)
+                "has a warn-text '{}' written without the DQUOTEs a warn-text's quoted-string opens and closes with{}",
+                shown_in_finding(after),
+                if after.contains([' ', '"']) {
+                    String::new()
+                } else {
+                    format!(": write \"{}\"", shown_in_finding(after))
+                }
             ),
         ));
     }
@@ -1064,7 +1074,8 @@ mod tests {
     #[case("110-\"bad\"", "where the SP after its warn-code goes")]
     #[case("2140 host \"x\"", "where the SP after its warn-code goes")]
     #[case("214 host", "has a warn-code and a warn-agent and no warn-text")]
-    #[case("214 host text", "has a warn-text beginning 't'")]
+    #[case("214 host text", "has a warn-text 'text' written without the DQUOTEs a warn-text's quoted-string opens and closes with: write \"text\"")]
+    #[case("214 host two words", "has a warn-text 'two words' written without the DQUOTEs a warn-text's quoted-string opens and closes with")]
     #[case(
         "214 host \"unclosed",
         "warn-text whose quoted-string is never closed: '\"unclosed'"
