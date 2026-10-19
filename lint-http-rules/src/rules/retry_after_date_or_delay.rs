@@ -9,6 +9,7 @@ use crate::violations::http_date::{
     http_date_defect, HTTP_DATE_DAY_NAME_CONFLICTING, HTTP_DATE_OBSOLETE, RFC_5322_3_3,
     RFC_9110_5_6_7,
 };
+use crate::violations::http_date::{outside_the_calendar, HTTP_DATE_CALENDAR_INVALID};
 use crate::violations::http_date::{
     HTTP_DATE_EMPTY, HTTP_DATE_MALFORMED, HTTP_DATE_WHITESPACE_FORBIDDEN,
 };
@@ -34,6 +35,7 @@ static DECLARED: &[&ViolationDef] = &[
     &RETRY_AFTER_MALFORMED,
     &HTTP_DATE_OBSOLETE,
     &HTTP_DATE_DAY_NAME_CONFLICTING,
+    &HTTP_DATE_CALENDAR_INVALID,
     // Closure, not reach: a shared reader this rule calls can return the ids
     // below, and no value it reads arrives at them. Declared so an operator's
     // `[violations.<id>]` resolves against this rule rather than being dropped,
@@ -215,7 +217,8 @@ impl Rule for RetryAfterDateOrDelay {
                     Ok(()) => continue,
                     Err(
                         defect @ (crate::http_date::HttpDateDefect::ObsoleteFormat
-                        | crate::http_date::HttpDateDefect::DayNameConflicting),
+                        | crate::http_date::HttpDateDefect::DayNameConflicting
+                        | crate::http_date::HttpDateDefect::CalendarInvalid),
                     ) => {
                         return Some(ctx.report_with(
                             http_date_defect(defect),
@@ -224,8 +227,11 @@ impl Rule for RetryAfterDateOrDelay {
                                 match defect {
                                     crate::http_date::HttpDateDefect::ObsoleteFormat =>
                                         "in one of the two obsolete formats, where a sender must \
-                                         generate IMF-fixdate",
-                                    _ => "naming a weekday its own date does not fall on",
+                                         generate IMF-fixdate"
+                                            .to_string(),
+                                    crate::http_date::HttpDateDefect::CalendarInvalid =>
+                                        format!("that {}", outside_the_calendar(s)),
+                                    _ => "naming a weekday its own date does not fall on".to_string(),
                                 },
                                 crate::helpers::shown::shown_in_finding(s)
                             ),
@@ -317,6 +323,9 @@ mod tests {
         Some("http_date_day_name_conflicting")
     )]
     #[case("Mon Nov  6 08:49:37 1994", Some("http_date_day_name_conflicting"))]
+    // A day September does not have: an HTTP-date by its layout, naming no
+    // instant, and so no delay the field could have meant either.
+    #[case("Thu, 31 Sep 2026 07:38:00 GMT", Some("http_date_calendar_invalid"))]
     #[case("tomorrow", Some("retry_after_malformed"))]
     #[case("", Some("retry_after_malformed"))]
     #[case("Wed, 21 Oct 2015 07:28:00 GMT", None)]

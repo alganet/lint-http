@@ -84,16 +84,52 @@ enum Weekday {
 /// recipient's reader refuses it; the sender's verdict calls it
 /// [`HttpDateDefect::DayNameConflicting`] rather than a value naming nothing.
 fn read_layout(b: &[u8]) -> Option<(DateTime<Utc>, Production, Weekday)> {
-    let tagged = |production| move |(at, weekday)| (at, production, weekday);
-    read_imf_fixdate(b, Calendar::Rfc5322)
+    let (parts, production) = read_parts(b)?;
+    let (at, weekday) = instant(Calendar::Rfc5322, parts)?;
+    Some((at, production, weekday))
+}
+
+/// The parts `b` writes in whichever of the three layouts it is in, and the
+/// production, before any calendar bounds them. The layouts are disjoint, so
+/// at most one reads.
+fn read_parts(b: &[u8]) -> Option<(Parts, Production)> {
+    let tagged = |production| move |parts| (parts, production);
+    imf_fixdate_parts(b)
         .map(tagged(Production::ImfFixdate))
-        .or_else(|| read_rfc850_date(b).map(tagged(Production::Rfc850)))
-        .or_else(|| read_asctime_date(b).map(tagged(Production::Asctime)))
+        .or_else(|| rfc850_parts(b).map(tagged(Production::Rfc850)))
+        .or_else(|| asctime_parts(b).map(tagged(Production::Asctime)))
+}
+
+/// A date as its layout wrote it: every element a `DIGIT` run or a name the
+/// grammar spells, and nothing yet asked of what they mean together.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Parts {
+    written: chrono::Weekday,
+    year: u32,
+    month: u32,
+    day: u32,
+    time: (u32, u32, u32),
 }
 
 /// The twelve `month`s, in the one capitalisation the grammar admits.
 const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/// The twelve months by name, for a sentence about one.
+const MONTHS_LONG: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
 ];
 
 /// RFC 850's `day-name-l`, in the order of [`DAY_NAMES`].
@@ -172,14 +208,14 @@ enum Calendar {
 /// cite(RFC 9110 § 5.6.7): "00:00:00 - 23:59:60 (leap second)"
 /// cite(RFC 5322 § 3.3): "The year is any numeric year 1900 or later."
 /// cite(RFC 5322 § 3.3): "the time-of-day MUST be in the range 00:00:00 through 23:59:60"
-fn instant(
-    calendar: Calendar,
-    written: chrono::Weekday,
-    year: u32,
-    month: u32,
-    day: u32,
-    (hour, minute, second): (u32, u32, u32),
-) -> Option<(DateTime<Utc>, Weekday)> {
+fn instant(calendar: Calendar, parts: Parts) -> Option<(DateTime<Utc>, Weekday)> {
+    let Parts {
+        written,
+        year,
+        month,
+        day,
+        time: (hour, minute, second),
+    } = parts;
     match calendar {
         Calendar::Rfc5322 if year < 1900 => return None,
         Calendar::Rfc2616 if second > 59 => return None,
@@ -203,20 +239,24 @@ fn instant(
 ///
 /// cite(RFC 9110 § 5.6.7): "IMF-fixdate  = day-name "," SP date1 SP time-of-day SP GMT"
 fn read_imf_fixdate(b: &[u8], calendar: Calendar) -> Option<(DateTime<Utc>, Weekday)> {
+    instant(calendar, imf_fixdate_parts(b)?)
+}
+
+/// The parts of an IMF-fixdate's layout.
+fn imf_fixdate_parts(b: &[u8]) -> Option<Parts> {
     let [d1, d2, d3, b',', b' ', y1, y2, b' ', m1, m2, m3, b' ', rest @ ..] = b else {
         return None;
     };
     let [a, b_, c, d, b' ', time @ .., b' ', b'G', b'M', b'T'] = rest else {
         return None;
     };
-    instant(
-        calendar,
-        weekday(&DAY_NAMES, &[*d1, *d2, *d3])?,
-        digits(&[*a, *b_, *c, *d])?,
-        month(&[*m1, *m2, *m3])?,
-        digits(&[*y1, *y2])?,
-        time_of_day(time)?,
-    )
+    Some(Parts {
+        written: weekday(&DAY_NAMES, &[*d1, *d2, *d3])?,
+        year: digits(&[*a, *b_, *c, *d])?,
+        month: month(&[*m1, *m2, *m3])?,
+        day: digits(&[*y1, *y2])?,
+        time: time_of_day(time)?,
+    })
 }
 
 /// `Sunday, 06-Nov-94 08:49:37 GMT`
@@ -225,7 +265,7 @@ fn read_imf_fixdate(b: &[u8], calendar: Calendar) -> Option<(DateTime<Utc>, Week
 /// a fixed pivot. § 5.6.7 asks for a sliding one — a year more than fifty in
 /// the future is the most recent past year with those digits — which needs an
 /// instant to measure from that no caller of this function hands over.
-fn read_rfc850_date(b: &[u8]) -> Option<(DateTime<Utc>, Weekday)> {
+fn rfc850_parts(b: &[u8]) -> Option<Parts> {
     let comma = b.iter().position(|&c| c == b',')?;
     let (name, rest) = b.split_at(comma);
     let [b',', b' ', d1, d2, b'-', m1, m2, m3, b'-', y1, y2, b' ', rest @ ..] = rest else {
@@ -235,18 +275,17 @@ fn read_rfc850_date(b: &[u8]) -> Option<(DateTime<Utc>, Weekday)> {
         return None;
     };
     let yy = digits(&[*y1, *y2])?;
-    instant(
-        Calendar::Rfc5322,
-        weekday(&DAY_NAMES_LONG, name)?,
-        if yy < 70 { 2000 + yy } else { 1900 + yy },
-        month(&[*m1, *m2, *m3])?,
-        digits(&[*d1, *d2])?,
-        time_of_day(time)?,
-    )
+    Some(Parts {
+        written: weekday(&DAY_NAMES_LONG, name)?,
+        year: if yy < 70 { 2000 + yy } else { 1900 + yy },
+        month: month(&[*m1, *m2, *m3])?,
+        day: digits(&[*d1, *d2])?,
+        time: time_of_day(time)?,
+    })
 }
 
 /// `Sun Nov  6 08:49:37 1994`, whose day is two digits or a space and one.
-fn read_asctime_date(b: &[u8]) -> Option<(DateTime<Utc>, Weekday)> {
+fn asctime_parts(b: &[u8]) -> Option<Parts> {
     let [d1, d2, d3, b' ', m1, m2, m3, b' ', x1, x2, b' ', rest @ ..] = b else {
         return None;
     };
@@ -257,14 +296,13 @@ fn read_asctime_date(b: &[u8]) -> Option<(DateTime<Utc>, Weekday)> {
         b' ' => digits(&[*x2])?,
         _ => digits(&[*x1, *x2])?,
     };
-    instant(
-        Calendar::Rfc5322,
-        weekday(&DAY_NAMES, &[*d1, *d2, *d3])?,
-        digits(&[*y1, *y2, *y3, *y4])?,
-        month(&[*m1, *m2, *m3])?,
+    Some(Parts {
+        written: weekday(&DAY_NAMES, &[*d1, *d2, *d3])?,
+        year: digits(&[*y1, *y2, *y3, *y4])?,
+        month: month(&[*m1, *m2, *m3])?,
         day,
-        time_of_day(time)?,
-    )
+        time: time_of_day(time)?,
+    })
 }
 
 /// The named field read as a timestamp, if it carries one a recipient can read.
@@ -377,6 +415,20 @@ pub enum HttpDateDefect {
     /// date that does not exist, and regenerating it as an IMF-fixdate from
     /// the instant it names repairs both.
     DayNameConflicting,
+    /// A value laid out as one of the three productions whose parts name no
+    /// instant: a day its month does not have (`Thu, 31 Sep 2026 11:00:00
+    /// GMT`), a time of day past `23:59:60` (`24:00:00`, `11:60:00`), or a year
+    /// before 1900.
+    ///
+    /// **[`DayNameConflicting`](Self::DayNameConflicting)'s sibling, and for
+    /// the same reason.** `day`, `hour`, `minute` and `second` are `2DIGIT` and
+    /// `year` is `4DIGIT`, so the value derives from the production. What it
+    /// breaks is the meaning § 5.6.7 hands to RFC 5322 § 3.3, where a date-time
+    /// MUST be semantically valid and a year is any year from 1900. It arrived
+    /// as [`Unparsable`](Self::Unparsable) until it had a name, and every
+    /// reader said of it that it derived from no `HTTP-date`.
+    /// [`calendar_fault`] says which bound it crosses, in its own numbers.
+    CalendarInvalid,
     /// Nothing was written: the value is empty, or holds nothing but `OWS`.
     ///
     /// **Separated from [`Unparsable`](Self::Unparsable) because the sender
@@ -542,11 +594,13 @@ fn with_gmt_for_utc(s: &str) -> Option<String> {
 /// — a lowercase day name, a doubled interior `SP`, a zone that is not `GMT` —
 /// so those arrive as [`HttpDateDefect::Unparsable`], which is what they are.
 ///
-/// **One value the parser refuses is not one of them**, and it is asked about
-/// before the verdict is written: a `day-name` in the right spelling that is
-/// simply the wrong day for the date beside it derives from the production and
-/// names its instant unambiguously. See
-/// [`HttpDateDefect::DayNameConflicting`].
+/// **Two values the parser refuses are not among them**, and both are asked
+/// about before the verdict is written: a `day-name` in the right spelling that
+/// is simply the wrong day for the date beside it derives from the production
+/// and names its instant unambiguously, and a day, time or year outside RFC
+/// 5322 § 3.3's bounds derives from it and names none. See
+/// [`HttpDateDefect::DayNameConflicting`] and
+/// [`HttpDateDefect::CalendarInvalid`].
 ///
 /// cite(RFC 9110 § 5.6.7): "When a sender generates a field that contains one or more timestamps defined as HTTP-date, the sender MUST generate those timestamps in the IMF-fixdate format."
 /// cite(RFC 9110 § 5.6.7): "obs-date = rfc850-date / asctime-date"
@@ -562,9 +616,17 @@ pub fn check_imf_fixdate(s: &str) -> Result<(), HttpDateDefect> {
         // production and names the instant it meant.
         //
         // cite(RFC 9110 § 5.6.7): "The semantics of day-name, day, month, year, and time-of-day are the same as those defined for the Internet Message Format constructs with the corresponding name ([RFC5322], Section 3.3)."
-        return Err(match conflicting_day_name(s) {
-            true => HttpDateDefect::DayNameConflicting,
-            false => HttpDateDefect::Unparsable,
+        //
+        // The other derives from the production too, and names nothing: its
+        // day, its time or its year is outside what RFC 5322 § 3.3 gives the
+        // element. Asked second, because a value naming no instant has no
+        // weekday to be wrong about.
+        return Err(if conflicting_day_name(s) {
+            HttpDateDefect::DayNameConflicting
+        } else if calendar_fault(s).is_some() {
+            HttpDateDefect::CalendarInvalid
+        } else {
+            HttpDateDefect::Unparsable
         });
     };
     // The padding is the whole of the distinction: a value that is an
@@ -577,7 +639,87 @@ pub fn check_imf_fixdate(s: &str) -> Result<(), HttpDateDefect> {
     }
 }
 
-/// What a value [`check_imf_fixdate`] calls [`HttpDateDefect::Unparsable`]
+/// What RFC 5322 § 3.3 refuses in a value laid out as one of § 5.6.7's three
+/// productions, said in the value's own numbers: `September 2026 has no day
+/// 31`, `hour 24 is past 23`, `year 1899 is before 1900`. `None` for a value in
+/// no layout, and for one that names an instant.
+///
+/// The value is measured as it was handed over, as [`check_imf_fixdate`]
+/// measures it, so a padded value is in no layout.
+///
+/// The leap second is the one sixtieth second there is: `23:59:60` names the
+/// midnight after it, and a `60` in any other minute names nothing.
+///
+/// cite(RFC 5322 § 3.3): "the numeric day-of-month MUST be between 1 and the number of days allowed for the specified month (in the specified year), the time-of-day MUST be in the range 00:00:00 through 23:59:60"
+/// cite(RFC 5322 § 3.3): "The year is any numeric year 1900 or later."
+pub fn calendar_fault(s: &str) -> Option<String> {
+    if !s.is_ascii() {
+        return None;
+    }
+    fault(Calendar::Rfc5322, read_parts(s.as_bytes())?.0)
+}
+
+/// [`calendar_fault`] for RFC 2616's `rfc1123-date`, which a cookie's
+/// `Expires` is written in: the IMF-fixdate layout under a calendar with no
+/// floor on the year and no leap second.
+///
+/// cite(RFC 2616 § 3.3.1): "; 00:00:00 - 23:59:59"
+pub fn rfc1123_date_fault(s: &str) -> Option<String> {
+    if !s.is_ascii() {
+        return None;
+    }
+    fault(Calendar::Rfc2616, imf_fixdate_parts(s.as_bytes())?)
+}
+
+/// Which of `calendar`'s bounds `parts` cross, or `None` when they name an
+/// instant. The day is asked first, then the time, then the year, so a value
+/// crossing two is told the one a reader meets first.
+fn fault(calendar: Calendar, parts: Parts) -> Option<String> {
+    if instant(calendar, parts).is_some() {
+        return None;
+    }
+    let Parts {
+        year,
+        month,
+        day,
+        time: (hour, minute, second),
+        ..
+    } = parts;
+    let named = usize::try_from(month - 1)
+        .ok()
+        .and_then(|at| MONTHS_LONG.get(at))?;
+    let last = (28..=31)
+        .rev()
+        .find(|&d| {
+            i32::try_from(year)
+                .ok()
+                .and_then(|y| NaiveDate::from_ymd_opt(y, month, d))
+                .is_some()
+        })
+        .unwrap_or(31);
+    let leap = calendar == Calendar::Rfc5322;
+    Some(if day == 0 || day > last {
+        format!("{named} {year:04} has no day {day:02}")
+    } else if hour > 23 {
+        format!("hour {hour:02} is past 23")
+    } else if minute > 59 {
+        format!("minute {minute:02} is past 59")
+    } else if second > 60 || (second == 60 && !leap) {
+        match leap {
+            true => format!("second {second:02} is past the leap second, 60"),
+            false => format!("second {second:02} is past 59, and rfc1123-date has no leap second"),
+        }
+    } else if second == 60 && (hour, minute) != (23, 59) {
+        format!(
+            "second 60 is the leap second, which ends a day at 23:59:60 and not at \
+             {hour:02}:{minute:02}"
+        )
+    } else {
+        format!("year {year:04} is before 1900")
+    })
+}
+
+/// What a value [`check_imf_fixdate`] calls [`HttpDateDefect::CalendarInvalid`]
 /// is when it is RFC 2616's `rfc1123-date`: `None` unless it is written in
 /// that layout with a year before 1900, and otherwise whether its `day-name`
 /// is the day its date falls on, in the proleptic Gregorian calendar.
@@ -680,8 +822,6 @@ mod tests {
         for unparsable in [
             // The zone is not GMT, so no weekday makes this an IMF-fixdate.
             "Fri, 01 Jan 1980 00:00:00 UTC",
-            // No such day of the month, whatever the weekday says.
-            "Sun, 32 Aug 2026 00:31:33 GMT",
             // The dashes are RFC 850's and the year is four digits, so this is
             // neither format.
             "Fri, 01-Jan-1980 00:00:00 GMT",
@@ -731,6 +871,13 @@ mod tests {
         );
         // A recipient's reader refuses it in every format alike.
         assert!(!is_valid_http_date(wrong), "{wrong}");
+
+        // No such day of the month, whatever the weekday says: the layout is
+        // the production's, and the calendar is what refuses it.
+        assert_eq!(
+            check_imf_fixdate("Sun, 32 Aug 2026 00:31:33 GMT"),
+            Err(HttpDateDefect::CalendarInvalid),
+        );
     }
 
     /// The other direction: the right weekday in an obsolete spelling is the
@@ -743,7 +890,7 @@ mod tests {
     )]
     #[case("Sat Sep 26 10:00:00 2026", Err(HttpDateDefect::ObsoleteFormat))]
     #[case(" Sun Sep 26 10:00:00 2026", Err(HttpDateDefect::Unparsable))]
-    #[case("Sunday, 31-Sep-26 10:00:00 GMT", Err(HttpDateDefect::Unparsable))]
+    #[case("Sunday, 31-Sep-26 10:00:00 GMT", Err(HttpDateDefect::CalendarInvalid))]
     #[case("Sun, 26-Sep-26 10:00:00 GMT", Err(HttpDateDefect::Unparsable))]
     fn an_obsolete_spelling_is_judged_by_its_own_faults(
         #[case] value: &str,
@@ -956,9 +1103,79 @@ mod tests {
         if verdict.is_some() {
             assert_eq!(
                 check_imf_fixdate(value),
-                Err(HttpDateDefect::Unparsable),
+                Err(HttpDateDefect::CalendarInvalid),
                 "{value}"
             );
+        }
+    }
+
+    /// The same bounds under `rfc1123-date`'s calendar: no floor on the year,
+    /// and no leap second.
+    #[rstest::rstest]
+    #[case::day_31_sep("Thu, 31 Sep 2026 11:00:00 GMT", Some("September 2026 has no day 31"))]
+    #[case::year_0001("Mon, 01 Jan 0001 00:00:00 GMT", None)]
+    #[case::leap_second(
+        "Sat, 31 Dec 2016 23:59:60 GMT",
+        Some("second 60 is past 59, and rfc1123-date has no leap second")
+    )]
+    #[case::leap_second_before_1900(
+        "Sun, 31 Dec 1899 23:59:60 GMT",
+        Some("second 60 is past 59, and rfc1123-date has no leap second")
+    )]
+    #[case::asctime("Sat Sep 32 11:00:00 2026", None)]
+    fn a_cookie_date_is_bounded_by_its_own_calendar(
+        #[case] value: &str,
+        #[case] fault: Option<&str>,
+    ) {
+        assert_eq!(rfc1123_date_fault(value).as_deref(), fault, "{value}");
+    }
+
+    /// The values that derive from one of the three productions and name no
+    /// instant, and what each is told: the day, the time or the year, in its
+    /// own numbers. The rows that name an instant, or are in no layout, are
+    /// the fence.
+    #[rstest::rstest]
+    #[case::day_31_sep("Thu, 31 Sep 2026 11:00:00 GMT", Some("September 2026 has no day 31"))]
+    #[case::day_00("Sat, 00 Sep 2026 11:00:00 GMT", Some("September 2026 has no day 00"))]
+    #[case::day_32("Sat, 32 Sep 2026 11:00:00 GMT", Some("September 2026 has no day 32"))]
+    #[case::feb_29_2027("Mon, 29 Feb 2027 11:00:00 GMT", Some("February 2027 has no day 29"))]
+    #[case::feb_29_2028("Tue, 29 Feb 2028 11:00:00 GMT", None)]
+    #[case::hour_24("Sat, 26 Sep 2026 24:00:00 GMT", Some("hour 24 is past 23"))]
+    #[case::minute_60("Sat, 26 Sep 2026 11:60:00 GMT", Some("minute 60 is past 59"))]
+    #[case::second_61(
+        "Sat, 26 Sep 2026 23:59:61 GMT",
+        Some("second 61 is past the leap second, 60")
+    )]
+    #[case::second_60_midday(
+        "Sat, 26 Sep 2026 12:00:60 GMT",
+        Some("second 60 is the leap second, which ends a day at 23:59:60 and not at 12:00")
+    )]
+    #[case::leap_second("Sat, 31 Dec 2016 23:59:60 GMT", None)]
+    #[case::year_1899("Sun, 31 Dec 1899 23:59:59 GMT", Some("year 1899 is before 1900"))]
+    #[case::year_0001("Mon, 01 Jan 0001 00:00:00 GMT", Some("year 0001 is before 1900"))]
+    #[case::day_before_year("Wed, 31 Feb 1899 00:00:00 GMT", Some("February 1899 has no day 31"))]
+    #[case::rfc850(
+        "Saturday, 32-Sep-26 11:00:00 GMT",
+        Some("September 2026 has no day 32")
+    )]
+    #[case::asctime("Sat Sep 32 11:00:00 2026", Some("September 2026 has no day 32"))]
+    #[case::asctime_1899("Sun Dec 31 23:59:59 1899", Some("year 1899 is before 1900"))]
+    #[case::padded(" Thu, 31 Sep 2026 11:00:00 GMT", None)]
+    #[case::wrong_weekday_only("Sun, 26 Sep 2026 11:00:00 GMT", None)]
+    #[case::no_layout("not-a-date", None)]
+    #[case::leap_second_before_1900(
+        "Sun, 31 Dec 1899 23:59:60 GMT",
+        Some("year 1899 is before 1900")
+    )]
+    fn a_value_naming_no_instant_says_which_bound(
+        #[case] value: &str,
+        #[case] fault: Option<&str>,
+    ) {
+        assert_eq!(calendar_fault(value).as_deref(), fault, "{value}");
+        let defect = check_imf_fixdate(value);
+        match fault {
+            Some(_) => assert_eq!(defect, Err(HttpDateDefect::CalendarInvalid), "{value}"),
+            None => assert_ne!(defect, Err(HttpDateDefect::CalendarInvalid), "{value}"),
         }
     }
 
@@ -984,7 +1201,7 @@ mod tests {
         );
         assert_eq!(
             check_imf_fixdate("Sat, 31 Dec 1899 23:59:59 GMT"),
-            Err(HttpDateDefect::Unparsable),
+            Err(HttpDateDefect::CalendarInvalid),
         );
     }
 }

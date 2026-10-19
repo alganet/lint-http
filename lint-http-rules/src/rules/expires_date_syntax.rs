@@ -6,6 +6,7 @@ use crate::http_date::HttpDateDefect;
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::expires::{EXPIRES_MALFORMED, RFC_9111_5_3};
+use crate::violations::http_date::{outside_the_calendar, HTTP_DATE_CALENDAR_INVALID};
 use crate::violations::http_date::{
     HTTP_DATE_DAY_NAME_CONFLICTING, HTTP_DATE_OBSOLETE, RFC_5322_3_3, RFC_9110_5_6_7,
 };
@@ -44,6 +45,7 @@ static DECLARED: &[&ViolationDef] = &[
     &EXPIRES_MALFORMED,
     &HTTP_DATE_OBSOLETE,
     &HTTP_DATE_DAY_NAME_CONFLICTING,
+    &HTTP_DATE_CALENDAR_INVALID,
 ];
 
 impl RuleMeta for ExpiresDateSyntax {
@@ -88,6 +90,11 @@ impl RuleMeta for ExpiresDateSyntax {
                 compliance: Compliance::Compliant,
                 label: Some("— a leap second is a time of day, and names the midnight after it"),
                 snippet: "HTTP/1.1 200 OK\nDate: Sat, 31 Dec 2016 23:59:59 GMT\nExpires: Sat, 31 Dec 2016 23:59:60 GMT\n\nHello",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— September has thirty days, so this is laid out as an IMF-fixdate and names no instant"),
+                snippet: "HTTP/1.1 200 OK\nDate: Wed, 30 Sep 2026 07:28:00 GMT\nExpires: Thu, 31 Sep 2026 07:38:00 GMT\n\nHello",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -158,6 +165,10 @@ impl Rule for ExpiresDateSyntax {
                         "Expires '{value}' names a weekday its own date does not fall on \
                          (RFC 9110 §5.6.7, RFC 5322 §3.3)"
                     ),
+                ),
+                HttpDateDefect::CalendarInvalid => (
+                    &HTTP_DATE_CALENDAR_INVALID,
+                    format!("Expires '{value}' {}", outside_the_calendar(value)),
                 ),
                 HttpDateDefect::ObsoleteFormat => (
                     &HTTP_DATE_OBSOLETE,
@@ -318,6 +329,13 @@ mod tests {
     // the same verdict `Last-Modified` draws from the same entry.
     #[case("Sunday, 06-Nov-94 08:49:37 GMT", "http_date_obsolete")]
     #[case("Sun Nov  6 08:49:37 1994", "http_date_obsolete")]
+    // Laid out as an IMF-fixdate, and naming no instant: a day September does
+    // not have, an hour past 23, a year before RFC 5322's 1900. The value
+    // derives from the production, so `expires_malformed` would say what it is
+    // not.
+    #[case("Thu, 31 Sep 2026 07:38:00 GMT", "http_date_calendar_invalid")]
+    #[case("Sat, 26 Sep 2026 24:00:00 GMT", "http_date_calendar_invalid")]
+    #[case("Sun, 31 Dec 1899 23:59:59 GMT", "http_date_calendar_invalid")]
     fn each_way_of_failing_the_production_draws_its_own_id(
         #[case] value: &str,
         #[case] expected: &str,

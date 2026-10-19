@@ -30,6 +30,7 @@ Four consequences of that grammar are worth stating.
 
 ## Violations
 
+- [http_date_calendar_invalid](../violations/http_date_calendar_invalid.md) — Timestamp names a day, time or year outside the bounds RFC 5322 gives it
 - [http_date_day_name_conflicting](../violations/http_date_day_name_conflicting.md) — Timestamp names a weekday its own date does not fall on
 - [http_date_empty](../violations/http_date_empty.md) — A date field is written with no timestamp on it
 - [http_date_malformed](../violations/http_date_malformed.md) — Timestamp derives from no HTTP-date format

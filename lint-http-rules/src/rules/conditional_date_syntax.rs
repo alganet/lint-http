@@ -9,6 +9,7 @@ use crate::violations::http_date::{
     http_date_defect, HTTP_DATE_DAY_NAME_CONFLICTING, HTTP_DATE_EMPTY, HTTP_DATE_MALFORMED,
     HTTP_DATE_OBSOLETE, RFC_5322_3_3, RFC_9110_5_6_7,
 };
+use crate::violations::http_date::{outside_the_calendar, HTTP_DATE_CALENDAR_INVALID};
 use crate::violations::ViolationDef;
 
 /// The two conditional request fields defined as `HTTP-date`, and the one
@@ -55,6 +56,7 @@ static DECLARED: &[&ViolationDef] = &[
     &HTTP_DATE_OBSOLETE,
     &HTTP_DATE_EMPTY,
     &HTTP_DATE_DAY_NAME_CONFLICTING,
+    &HTTP_DATE_CALENDAR_INVALID,
     // Closure, not reach: a shared reader this rule calls can return the ids
     // below, and no value it reads arrives at them. Declared so an operator's
     // `[violations.<id>]` resolves against this rule rather than being dropped,
@@ -224,6 +226,9 @@ impl ConditionalDateSyntax {
                         // every dated field at once.
                         crate::http_date::HttpDateDefect::Empty => {
                             format!("{shown} header is empty or contains only whitespace")
+                        }
+                        crate::http_date::HttpDateDefect::CalendarInvalid => {
+                            format!("{shown} '{written}' {}", outside_the_calendar(value))
                         }
                         // `HTTP-date = IMF-fixdate / obs-date`: the value is a
                         // date every recipient must read, and the sender is the

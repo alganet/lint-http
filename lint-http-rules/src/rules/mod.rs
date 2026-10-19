@@ -4229,10 +4229,17 @@ enabled = "true"
     /// `base64_quantum_malformed` and `base64_pad_bits_invalid` each gain their
     /// second declarer, and `base64_malformed` loses one: the `Digest` reader,
     /// which asks only whether a value decodes, is the last that needs it.
+    ///
+    /// **132, and it is the shared date reader's fifth answer.**
+    /// `http_date_calendar_invalid` is a day, time or year outside RFC 5322
+    /// § 3.3's bounds, which every one of those values used to be told was no
+    /// `HTTP-date` at all. It is declared wherever the reader is, as the
+    /// weekday answer beside it is: seven seams for one defect, arrived at by
+    /// splitting a verdict rather than by adding a rule.
     #[test]
     fn no_violation_is_emitted_by_two_rules() {
         /// Read from what the assertion prints, never incremented.
-        const CEILING: usize = 131;
+        const CEILING: usize = 132;
 
         let mut declarers: std::collections::BTreeMap<&str, Vec<&str>> =
             std::collections::BTreeMap::new();

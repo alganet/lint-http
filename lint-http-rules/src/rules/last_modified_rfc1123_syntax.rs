@@ -9,6 +9,7 @@ use crate::violations::http_date::{
     http_date_defect, HTTP_DATE_DAY_NAME_CONFLICTING, HTTP_DATE_EMPTY, HTTP_DATE_MALFORMED,
     HTTP_DATE_OBSOLETE, RFC_5322_3_3, RFC_9110_5_6_7,
 };
+use crate::violations::http_date::{outside_the_calendar, HTTP_DATE_CALENDAR_INVALID};
 use crate::violations::ViolationDef;
 
 pub struct LastModifiedRfc1123Syntax;
@@ -36,6 +37,7 @@ static DECLARED: &[&ViolationDef] = &[
     &HTTP_DATE_MALFORMED,
     &HTTP_DATE_OBSOLETE,
     &HTTP_DATE_DAY_NAME_CONFLICTING,
+    &HTTP_DATE_CALENDAR_INVALID,
     &HTTP_DATE_EMPTY,
     // Closure, not reach: a shared reader this rule calls can return the ids
     // below, and no value it reads arrives at them. Declared so an operator's
@@ -155,6 +157,9 @@ impl Rule for LastModifiedRfc1123Syntax {
                             crate::http_date::HttpDateDefect::Empty => {
                                 "Last-Modified header is empty or contains only whitespace".into()
                             }
+                            crate::http_date::HttpDateDefect::CalendarInvalid => {
+                                format!("Last-Modified '{shown}' {}", outside_the_calendar(value))
+                            }
                             // `HTTP-date = IMF-fixdate / obs-date`, so this
                             // value *is* an HTTP-date and every recipient is
                             // required to read it. What it breaks is § 5.6.7's
@@ -216,6 +221,17 @@ mod tests {
         assert_eq!(obsolete.violation, "http_date_obsolete");
         assert_eq!(obsolete.severity, crate::lint::Severity::Error);
 
+        // Laid out as an IMF-fixdate, so not the malformed entry's claim: the
+        // sentence names the bound it crosses.
+        let no_instant = last_modified("Thu, 31 Sep 2026 07:38:00 GMT");
+        assert_eq!(no_instant.violation, "http_date_calendar_invalid");
+        assert_eq!(no_instant.severity, crate::lint::Severity::Error);
+        assert!(
+            no_instant.message.contains("September 2026 has no day 31"),
+            "{}",
+            no_instant.message
+        );
+
         let unreadable = last_modified("not-a-date");
         assert_eq!(unreadable.violation, "http_date_malformed");
         assert_eq!(unreadable.severity, crate::lint::Severity::Error);
@@ -268,6 +284,9 @@ mod tests {
                 // fields carry it for the same reason `Last-Modified` does —
                 // one production, one reader, one id.
                 "http_date_day_name_conflicting",
+                // And the fifth: a day, time or year outside RFC 5322 § 3.3's
+                // bounds, which derives from the production and names nothing.
+                "http_date_calendar_invalid",
                 // Closure, not reach: the value is `OWS`-trimmed before the
                 // reader sees it, so this one never arrives, and is declared
                 // so an operator's override for it resolves here.

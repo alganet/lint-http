@@ -216,6 +216,66 @@ defects! {
         spec: &[RFC_9110_5_6_7, RFC_5322_3_3],
         strength: Strength::Must,
     }
+
+    /// A timestamp laid out as one of the three formats whose parts name no
+    /// instant: a day its month does not have (`Thu, 31 Sep 2026 11:00:00
+    /// GMT`, `29 Feb 2027`), a time of day past `23:59:60` (`24:00:00`,
+    /// `11:60:00`), or a year before 1900.
+    ///
+    /// **Not [`HTTP_DATE_MALFORMED`], whose claim is false of these.**
+    /// `day`, `hour`, `minute` and `second` are `2DIGIT` and `year` is
+    /// `4DIGIT`, so every one of them derives from its production, and the
+    /// sentence they used to draw said that it derived from none. What they
+    /// break is the meaning § 5.6.7 hands to RFC 5322 § 3.3, the sentence
+    /// [`HTTP_DATE_DAY_NAME_CONFLICTING`] reads one clause of: a date-time MUST
+    /// be semantically valid, its day-of-month within its month and its
+    /// time-of-day from 00:00:00 through 23:59:60.
+    ///
+    /// **The year is the one bound no keyword states.** § 3.3 says what a
+    /// `year` is, "any numeric year 1900 or later", in the paragraph that says
+    /// what a `day` is, and a value outside it is outside the element in the
+    /// same way a thirty-second day is. It is read here rather than given an
+    /// entry of its own, at this entry's strength, because the repair is the
+    /// same and so is the reader: the instant the sender meant is not one the
+    /// value names. RFC 2616's `rfc1123-date`, which a cookie's `Expires` is
+    /// written in, imports none of § 3.3, and its readers ask about the year
+    /// before they ask this.
+    ///
+    /// `error`: a MUST on the sender, and a recipient holding § 3.3's calendar
+    /// reads no instant from the value, so a cache's freshness arithmetic and a
+    /// conditional request's comparison have nothing to work from, as they have
+    /// nothing from a malformed one. What changes from that entry is the claim,
+    /// not the rank.
+    ///
+    // cite(RFC 9110 § 5.6.7): "The semantics of day-name, day, month, year, and time-of-day are the same as those defined for the Internet Message Format constructs with the corresponding name ([RFC5322], Section 3.3)."
+    // cite(RFC 5322 § 3.3): "the numeric day-of-month MUST be between 1 and the number of days allowed for the specified month (in the specified year), the time-of-day MUST be in the range 00:00:00 through 23:59:60"
+    // cite(RFC 5322 § 3.3): "The year is any numeric year 1900 or later."
+    HTTP_DATE_CALENDAR_INVALID = {
+        id: "http_date_calendar_invalid",
+        title: "Timestamp names a day, time or year outside the bounds RFC 5322 gives it",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9110_5_6_7, RFC_5322_3_3],
+        strength: Strength::Must,
+    }
+}
+
+/// What a [`HttpDateDefect::CalendarInvalid`] value is told after its field
+/// and the value: that it is no date-time RFC 5322 § 3.3 admits, and which of
+/// that section's bounds it crosses, in the value's own numbers. `value` is
+/// the string the verdict was asked of.
+///
+/// Not "names no instant": a year before 1900 names one to any reader that
+/// does not hold § 3.3's calendar, and the claim is about that calendar.
+pub fn outside_the_calendar(value: &str) -> String {
+    match crate::http_date::calendar_fault(value) {
+        Some(fault) => format!(
+            "is no date-time RFC 5322 § 3.3 admits: {fault} (RFC 9110 §5.6.7, RFC 5322 §3.3)"
+        ),
+        None => {
+            "is no date-time RFC 5322 § 3.3 admits (RFC 9110 §5.6.7, RFC 5322 §3.3)".to_string()
+        }
+    }
 }
 
 /// The defect a [`HttpDateDefect`] reports as.
@@ -225,6 +285,7 @@ pub fn http_date_defect(defect: HttpDateDefect) -> &'static ViolationDef {
         HttpDateDefect::ObsoleteFormat => &HTTP_DATE_OBSOLETE,
         HttpDateDefect::SurroundingWhitespace => &HTTP_DATE_WHITESPACE_FORBIDDEN,
         HttpDateDefect::DayNameConflicting => &HTTP_DATE_DAY_NAME_CONFLICTING,
+        HttpDateDefect::CalendarInvalid => &HTTP_DATE_CALENDAR_INVALID,
         HttpDateDefect::Empty => &HTTP_DATE_EMPTY,
     }
 }
