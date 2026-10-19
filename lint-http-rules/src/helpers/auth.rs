@@ -535,12 +535,15 @@ impl AuthDefect<'_> {
     // cite(RFC 9110 § 11.7.1): "The "Proxy-Authenticate" header field consists of at least one challenge that indicates the authentication scheme(s) and parameters applicable to the proxy for this request."
     pub fn message(self, field: &str) -> String {
         match self {
-            Self::EmptyMember => {
-                format!("{field} header contains empty challenge/member")
-            }
-            Self::SchemeMissing => {
-                format!("{field} contains parameter before any auth-scheme")
-            }
+            // Said exactly, where "empty challenge/member" left the reader to
+            // pick which: an element of the list is empty, a comma with
+            // nothing between it and the next.
+            Self::EmptyMember => format!(
+                "{field} holds an empty list member: a comma with no challenge or auth-param between it and the next, and a sender must not generate one"
+            ),
+            Self::SchemeMissing => format!(
+                "{field} writes an auth-param before any auth-scheme, so no challenge names the scheme it belongs to"
+            ),
             Self::ParameterAfterSchemeAlone { scheme, parameter } => format!(
                 "{field} writes the scheme '{scheme}' alone and then ', {parameter}': a challenge's parameters follow its scheme after a space, and after a comma they belong to no challenge -- '{scheme} {parameter}' gives them to it",
                 scheme = crate::helpers::shown::shown_in_finding(scheme),

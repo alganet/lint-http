@@ -640,10 +640,14 @@ fn directive_defect<'a>(
             // The sign of `-1` and the point of `1.5` are the
             // production's defect and answer under its id,
             // whichever field imported it.
-            if digits.chars().any(|ch| !ch.is_ascii_digit()) {
+            if let Some(ch) = digits.chars().find(|ch| !ch.is_ascii_digit()) {
                 return Some((
                     &DELTA_SECONDS_CHARACTER_FORBIDDEN,
-                    "Strict-Transport-Security 'max-age' must be a non-negative integer".into(),
+                    format!(
+                        "Strict-Transport-Security max-age '{}' holds {}, and max-age is delta-seconds, `1*DIGIT`",
+                        crate::helpers::shown::shown_in_finding(digits),
+                        crate::helpers::shown::describe_char(ch)
+                    ),
                 ));
             }
             // A run of digits too long for a `u64` used to be
@@ -906,7 +910,7 @@ mod tests {
     )]
     #[case::max_age_not_a_number(
         "max-age=1.5",
-        "non-negative integer",
+        "max-age '1.5' holds '.'",
         "delta_seconds_character_forbidden"
     )]
     #[case::max_age_empty("max-age=", "must have a numeric value", "delta_seconds_empty")]
@@ -917,7 +921,7 @@ mod tests {
     )]
     #[case::max_age_quoted_not_a_number(
         "max-age=\"1.5\"",
-        "non-negative integer",
+        "max-age '1.5' holds '.'",
         "delta_seconds_character_forbidden"
     )]
     #[case::max_age_quoted_unterminated(

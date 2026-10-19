@@ -436,20 +436,25 @@ fn validate_via(value: &[u8]) -> Vec<Defect> {
                 Defect::named(
                     &VIA_COMMENT_DUPLICATED,
                     format!(
-                        "member {n} carries more than one comment, and the production permits one"
+                        "member {n} '{}' carries more than one comment, and the production permits one",
+                        member_as_written(v, start)
                     ),
                 )
             } else {
                 Defect::named(
                     &VIA_MEMBER_MALFORMED,
                     match commented {
+                        // The member and what follows its end, where the
+                        // sentence named a position and one octet.
                         true => format!(
-                            "member {n} has content after its comment, starting {}",
-                            describe_octet(v[i])
+                            "member {n} '{}' has '{}' after its comment, where the member ends",
+                            member_as_written(v, start),
+                            member_as_written(v, i)
                         ),
                         false => format!(
-                            "member {n} has content after its received-by, starting {}",
-                            describe_octet(v[i])
+                            "member {n} '{}' has '{}' after its received-by, where the member ends",
+                            member_as_written(v, start),
+                            member_as_written(v, i)
                         ),
                     },
                 )
@@ -953,15 +958,15 @@ mod tests {
     )]
     #[case(
         "1.1 exa mple",
-        "member 1 has content after its received-by, starting 'm'"
+        "member 1 '1.1 exa mple' has 'mple' after its received-by, where the member ends"
     )]
     #[case(
         "1.1 fred (a) (b)",
-        "member 1 carries more than one comment, and the production permits one"
+        "member 1 '1.1 fred (a) (b)' carries more than one comment, and the production permits one"
     )]
     #[case(
         "1.1 fred (a) x",
-        "member 1 has content after its comment, starting 'x'"
+        "member 1 '1.1 fred (a) x' has 'x' after its comment, where the member ends"
     )]
     #[case(
         "1.1 fred (unterminated",

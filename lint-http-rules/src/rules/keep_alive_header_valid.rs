@@ -645,7 +645,10 @@ fn validate_keepalive_param(member: &str, max_timeout_seconds: u64) -> Result<()
     if name.is_empty() {
         return Err(Defect::named(
             &KEEP_ALIVE_PARAMETER_NAME_MISSING,
-            "begins with its \"=\", so it names no parameter".into(),
+            format!(
+                "'{}' begins with its \"=\", so it names no parameter",
+                crate::helpers::shown::shown_in_finding(trim_ows(member))
+            ),
         ));
     }
 
@@ -1010,7 +1013,7 @@ mod tests {
     )]
     #[case(
         "=30",
-        "Response Keep-Alive header: member 1 begins with its \"=\", so it names no parameter"
+        "Response Keep-Alive header: member 1 '=30' begins with its \"=\", so it names no parameter"
     )]
     #[case(
         "note=a b",

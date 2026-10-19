@@ -216,14 +216,26 @@ impl DateAndTimeHeadersConsistent {
                     http_date_defect(defect),
                     match defect {
                         crate::http_date::HttpDateDefect::DayNameConflicting => {
-                            "Date header names a weekday its own date does not fall on"
+                            "Date header names a weekday its own date does not fall on".to_string()
                         }
                         crate::http_date::HttpDateDefect::Empty => {
-                            "Date header is empty or contains only whitespace"
+                            "Date header is empty or contains only whitespace".to_string()
                         }
-                        _ => "Date header is not a valid HTTP-date",
-                    }
-                    .into(),
+                        // The value, where the sentence said only that some
+                        // Date was no HTTP-date.
+                        _ => {
+                            let lines =
+                                crate::helpers::headers::field_lines_as_written(headers, "date");
+                            format!(
+                                "Date '{}' is not an HTTP-date: IMF-fixdate is written like 'Sun, 06 Nov 1994 08:49:37 GMT'",
+                                crate::helpers::shown::shown_in_finding(
+                                    crate::helpers::headers::trim_ows(
+                                        lines.first().map_or("", |l| l.as_str())
+                                    )
+                                )
+                            )
+                        }
+                    },
                 ),
             ),
         }
@@ -953,7 +965,10 @@ mod tests {
         if expect_violation {
             assert!(v.is_some());
             let m = v.unwrap().message;
-            assert!(m.contains("Date header is not a valid HTTP-date"), "{m}");
+            assert!(
+                m.contains("is not an HTTP-date: IMF-fixdate is written like"),
+                "{m}"
+            );
         } else {
             assert!(v.is_none());
         }
@@ -1219,7 +1234,7 @@ mod tests {
         );
         assert!(v.is_some());
         let m = v.unwrap().message;
-        assert!(m.contains("Date header is not a valid HTTP-date"));
+        assert!(m.contains("is not an HTTP-date: IMF-fixdate is written like"));
         Ok(())
     }
 
