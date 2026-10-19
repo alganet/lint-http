@@ -335,7 +335,7 @@ impl Rule for RangeRequestAndCaching {
                 {
                     // The client was given an entity tag for this representation, so the
                     // date is the one validator it was not permitted to choose.
-                    // cite(RFC 9110 § 13.1.5): "Range header field containing an HTTP-date unless the client has no entity tag for the corresponding representation and the date is a strong validator in the sense defined by Section 8.8.2.2."
+                    // cite(RFC 9110 § 13.1.5): "A client MUST NOT generate an If-Range header field containing an HTTP-date unless the client has no entity tag for the corresponding representation and the date is a strong validator in the sense defined by Section 8.8.2.2."
                     return Some(ctx.report_with(&IF_RANGE_VALIDATOR_DATE_FORBIDDEN, format!(
                         "If-Range carries the date '{if_range}' although entity tag {stored_etag} was provided for this representation; a date is only permitted there when the client has no entity tag"
                     )));
