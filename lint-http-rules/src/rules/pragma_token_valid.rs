@@ -271,7 +271,11 @@ fn check_pragma_value(s: &str) -> Vec<(&'static ViolationDef, String)> {
     if saw_an_empty_member {
         found.push((
             &LIST_MEMBER_EMPTY,
-            "Empty directive in Pragma header".into(),
+            // The value, as every other list_member_empty site quotes it.
+            format!(
+                "Pragma '{}' holds an empty list member (a leading, trailing or doubled comma), and a sender must not generate empty list elements",
+                crate::helpers::shown::shown_in_finding(s)
+            ),
         ));
     }
 
