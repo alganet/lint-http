@@ -540,7 +540,16 @@ fn validate_warning(value: &str) -> Vec<Defect> {
         out.extend(
             validate_warning_value(member)
                 .err()
-                .map(|d| d.in_context(|e| format!("member {n} {e}"))),
+                // The member as written, beside its number: a count says
+                // where, and the value is what the finding is about.
+                .map(|d| {
+                    d.in_context(|e| {
+                        format!(
+                            "member {n} '{}' {e}",
+                            crate::helpers::shown::shown_in_finding(member)
+                        )
+                    })
+                }),
         );
     }
 

@@ -475,7 +475,7 @@ mod tests {
         assert!(v
             .unwrap()
             .message
-            .contains("parameter before any auth-scheme"));
+            .contains("auth-param before any auth-scheme"));
     }
 
     #[test]
@@ -496,7 +496,7 @@ mod tests {
         );
         if let Some(vv) = v {
             assert!(
-                vv.message.contains("empty parameter") || vv.message.contains("empty challenge")
+                vv.message.contains("empty parameter") || vv.message.contains("empty list member")
             );
         } else {
             panic!("expected violation for trailing empty parameter");
@@ -672,7 +672,7 @@ mod tests {
         );
         if let Some(vv) = v {
             assert!(
-                vv.message.contains("empty parameter") || vv.message.contains("empty challenge")
+                vv.message.contains("empty parameter") || vv.message.contains("empty list member")
             );
         } else {
             panic!("expected violation for consecutive commas");
@@ -702,7 +702,7 @@ mod tests {
         assert!(v
             .unwrap()
             .message
-            .contains("parameter before any auth-scheme"));
+            .contains("auth-param before any auth-scheme"));
     }
 
     #[test]
