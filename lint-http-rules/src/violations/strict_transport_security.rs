@@ -83,7 +83,7 @@ defects! {
     STRICT_TRANSPORT_SECURITY_EMPTY = {
         id: "strict_transport_security_empty",
         title: "The policy is written with nothing in it",
-        message: "Strict-Transport-Security header must not be empty",
+        message: "Strict-Transport-Security is empty: it states no policy, not even the max-age directive § 6.1.1 requires",
         default_severity: Severity::Warn,
         spec: &[],
     }
