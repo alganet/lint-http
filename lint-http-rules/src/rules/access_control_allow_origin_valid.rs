@@ -232,11 +232,30 @@ impl Rule for AccessControlAllowOriginValid {
                         == "null"
                         && member != "null"
                     {
-                        "the literal `null` is written bare, without anything around it"
+                        "the literal `null` is written bare, without anything around it".to_string()
                     } else if !member.contains("://") {
                         "it is neither `*`, the literal `null`, nor an origin, having no `scheme://`"
+                            .to_string()
                     } else {
-                        "its authority is no host and port a serialized origin names"
+                        // The typed reader says which part refused it: a
+                        // trailing `/` is a path, which `https://a.example/`
+                        // carries and no serialized origin does.
+                        use crate::helpers::origin::OriginDefect;
+                        match crate::helpers::origin::validate_origin_value(&member) {
+                            Err(OriginDefect::PathPresent) => {
+                                "it carries a path after its authority, which a serialized origin never does"
+                                    .to_string()
+                            }
+                            Err(OriginDefect::Character(c)) => format!(
+                                "it holds {}, which no part of a URI is composed from",
+                                crate::helpers::shown::describe_char(c)
+                            ),
+                            Err(OriginDefect::Scheme(defect)) => {
+                                format!("its scheme is no scheme name: {}", defect.message())
+                            }
+                            _ => "its authority is no host and port a serialized origin names"
+                                .to_string(),
+                        }
                     };
                     format!(
                         "Access-Control-Allow-Origin contains invalid origin: '{shown}': {reason}"
@@ -545,6 +564,7 @@ mod tests {
     #[case("(null)", "the literal `null` is written bare")]
     #[case("example.com", "having no `scheme://`")]
     #[case("https://exa mple.com", "")]
+    #[case("https://a.example/", "it carries a path after its authority")]
     fn a_value_that_is_no_origin_says_why(#[case] value: &str, #[case] reason: &str) {
         let tx = crate::test_helpers::make_test_transaction_with_response(
             200,
