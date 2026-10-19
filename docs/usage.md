@@ -36,7 +36,8 @@ the command: `lint-http --config c.toml run -- curl` and
 | `--captures <PATH>` | The JSONL capture file this command reads or writes. |
 | `-q`, `--quiet` | One line per defect: its catalogue title and how often it happened. |
 | `-v`, `--verbose` | Everything a finding knows: the rule, the specification reference in full, the docs page, and how to switch it off. |
-| `--group` | One entry per defect, with a count and the targets it happened on, instead of one entry per transaction. |
+| `--group` | One entry per defect, with a count and the targets it happened on, instead of one entry per transaction. A closing report already does this when its findings span more than one origin. |
+| `--no-group` | Keep one entry per transaction, even in a closing report whose findings span more than one origin. |
 | `--color <auto\|always\|never>` | Whether to colour the report. Default `auto`. |
 | `--width <COLUMNS>` | Wrap the report at this column. |
 
@@ -73,6 +74,14 @@ did; the label says why a capture taken without a proxy would not show them.
 and the targets it happened on. Nothing is dropped and the total is unchanged;
 the key is the whole rendered identity, so a parameterised message naming two
 different values stays two entries.
+
+A closing report (`lint-captures`, and the report a session prints when it
+ends) is grouped this way **by default when its findings reached more than one
+origin**: read one block per transaction, a crawl of thirty sites repeats each
+defect once per request. A report about one origin keeps capture order, and
+`--no-group` keeps it for every report. A session's live lines stay one per
+finding either way, since they print before the session knows whether a
+second origin is coming.
 
 ### Diagnostics
 

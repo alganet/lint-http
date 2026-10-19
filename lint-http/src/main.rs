@@ -89,9 +89,14 @@ struct GlobalArgs {
     #[arg(short = 'v', long, global = true)]
     verbose: bool,
     /// Show one entry per defect with a count and the targets it happened on,
-    /// instead of one entry per transaction.
-    #[arg(long, global = true)]
+    /// instead of one entry per transaction. A closing report already does
+    /// this when its findings span more than one origin.
+    #[arg(long, global = true, conflicts_with = "no_group")]
     group: bool,
+    /// Keep one entry per transaction, even in a closing report whose
+    /// findings span more than one origin.
+    #[arg(long, global = true)]
+    no_group: bool,
 }
 
 /// Which stream a report is about to be written to.
@@ -166,7 +171,13 @@ impl GlobalArgs {
             styles,
             detail: self.detail(),
             wrap: self.wrap(is_tty),
-            group: self.group,
+            group: if self.group {
+                Grouping::Always
+            } else if self.no_group {
+                Grouping::Never
+            } else {
+                Grouping::Auto
+            },
         }
     }
 
@@ -917,6 +928,10 @@ fn gated_block(
                 block: (!violations.is_empty()).then(|| {
                     FindingsBlock::HttpTransaction(TransactionFindings {
                         id: tx.id,
+                        origin: lint_http::helpers::request_target::TargetOrigin::of(
+                            &tx.request.uri,
+                            &tx.request.headers,
+                        ),
                         method: tx.request.method.clone(),
                         uri: tx.request.uri.clone(),
                         status: tx.response.as_ref().map(|r| r.status),
@@ -1130,6 +1145,10 @@ fn lint_records(
                     id: tx.id,
                     status: tx.response.as_ref().map(|r| r.status),
                     answered_by_this_proxy: tx.upstream_never_answered,
+                    origin: lint_http::helpers::request_target::TargetOrigin::of(
+                        &tx.request.uri,
+                        &tx.request.headers,
+                    ),
                     method: tx.request.method,
                     uri: tx.request.uri,
                     violations,
@@ -1305,6 +1324,11 @@ struct TransactionFindings {
     id: uuid::Uuid,
     method: String,
     uri: String,
+    /// The origin the request reached, read from its target and `Host`: an
+    /// origin-form `uri` alone names no host. Not in the JSON form, which
+    /// already carries what it is computed from.
+    #[serde(skip)]
+    origin: Option<lint_http::helpers::request_target::TargetOrigin>,
     status: Option<u16>,
     /// True when that status is **this proxy's** answer and not the origin's.
     /// It reads on the block header, because a reader comparing a 502 against
@@ -1592,7 +1616,27 @@ struct RenderOpts {
     /// line but three ragged ones with no indent.
     wrap: Option<usize>,
     /// Collapse findings that read identically into one entry with a count.
-    group: bool,
+    group: Grouping,
+}
+
+/// Whether a report collapses findings that read identically into one entry.
+///
+/// **A report across several origins is grouped unless asked not to be.**
+/// Read one block per transaction, a crawl of thirty sites repeats each
+/// defect once per request, and the reader is left to do the counting
+/// `--group` does. A report about one origin reads better in capture order,
+/// where the order is the session. The live lines of a session stay one per
+/// finding whatever this says: they print before the session knows whether a
+/// second origin is coming, so only a closing report is decided by it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Grouping {
+    /// `--no-group`, and what a test's plain options mean.
+    #[default]
+    Never,
+    /// Neither flag: grouped when the findings span more than one origin.
+    Auto,
+    /// `--group`.
+    Always,
 }
 
 impl RenderOpts {
@@ -1611,7 +1655,13 @@ impl RenderOpts {
     /// `--group` asks for it outright; `-q` implies it, because a tier whose
     /// whole content is a title and a count has nothing to say a second time.
     fn collapse(&self) -> bool {
-        self.group || self.detail == Detail::Brief
+        self.group == Grouping::Always || self.detail == Detail::Brief
+    }
+
+    /// [`Self::collapse`] for a closing report, which also groups by default
+    /// when its findings span more than one origin.
+    fn collapse_report(&self, findings: &[FindingsBlock]) -> bool {
+        self.collapse() || (self.group == Grouping::Auto && spans_origins(findings))
     }
 
     /// What a collapsed row shows of a finding beside its severity and entry,
@@ -2151,9 +2201,34 @@ fn render_lint_report(
     }
 }
 
+/// Whether the transactions a report names reached more than one origin. A
+/// record whose message names no host counts as none, and a WebSocket session
+/// or protocol event as none of its own: each rides a transaction's origin.
+///
+/// **A `CONNECT` counts as none either.** Its target is the `host:port` of a
+/// tunnel, with no scheme to say the port is a default, so
+/// `CONNECT www.akamai.com:443` read as a second origin beside the
+/// `https://www.akamai.com/` requests it carried, and a one-site capture came
+/// out grouped.
+fn spans_origins(findings: &[FindingsBlock]) -> bool {
+    let mut first: Option<&lint_http::helpers::request_target::TargetOrigin> = None;
+    findings.iter().any(|block| match block {
+        FindingsBlock::HttpTransaction(f) if f.method == "CONNECT" => false,
+        FindingsBlock::HttpTransaction(f) => match (&f.origin, first) {
+            (Some(o), None) => {
+                first = Some(o);
+                false
+            }
+            (Some(o), Some(seen)) => !o.same_as(seen),
+            (None, _) => false,
+        },
+        _ => false,
+    })
+}
+
 /// The body of a text report — grouped or in capture order, as asked.
 fn render_findings(findings: &[FindingsBlock], opts: RenderOpts) -> anyhow::Result<String> {
-    if opts.collapse() {
+    if opts.collapse_report(findings) {
         return Ok(render_groups(&group_findings(findings, opts), opts));
     }
     let mut out = String::new();
@@ -2646,7 +2721,7 @@ fn report_session(
             // only the tally is new — unless the report is collapsed, in which
             // case the live pass showed each defect once and *without* a count,
             // and the grouped table is the thing it was counting toward.
-            if !style.live || opts.collapse() {
+            if !style.live || opts.collapse_report(&findings) {
                 out.push_str(&render_findings(&findings, opts)?);
             }
             out.push_str(&render_summary(&summary, opts));
@@ -4321,6 +4396,7 @@ enabled = false
             id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
+            origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
             violations: vec![sample_violation()],
@@ -4336,6 +4412,7 @@ enabled = false
                     id: Uuid::nil(),
                     method: "GET".to_string(),
                     uri: format!("http://example.test/{i}"),
+                    origin: None,
                     status: Some(200),
                     answered_by_this_proxy: false,
                     violations: vec![sample_violation()],
@@ -4361,6 +4438,7 @@ enabled = false
             id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://unreachable.test/".to_string(),
+            origin: None,
             status: Some(502),
             answered_by_this_proxy: true,
             violations: vec![sample_violation()],
@@ -4397,6 +4475,7 @@ enabled = false
             id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
+            origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
             violations: vec![v],
@@ -4460,7 +4539,7 @@ enabled = false
     fn grouping_counts_rather_than_drops() -> anyhow::Result<()> {
         let findings = repeated_findings(6);
         let opts = RenderOpts {
-            group: true,
+            group: Grouping::Always,
             ..RenderOpts::plain()
         };
         let out = render_findings(&findings, opts)?;
@@ -4478,6 +4557,48 @@ enabled = false
         Ok(())
     }
 
+    /// Neither flag: a closing report groups once its transactions reached a
+    /// second origin, and keeps capture order while they all reached one.
+    /// `--no-group` keeps capture order either way. An origin-form target is
+    /// read with its `Host`, since the target alone names no host.
+    #[test]
+    fn a_report_across_origins_groups_by_default() -> anyhow::Result<()> {
+        let block = |uri: &str, host: &str| {
+            let headers = lint_http_core::test_helpers::make_headers_from_pairs(&[("host", host)]);
+            FindingsBlock::HttpTransaction(TransactionFindings {
+                id: Uuid::nil(),
+                method: "GET".to_string(),
+                uri: uri.to_string(),
+                origin: lint_http::helpers::request_target::TargetOrigin::of(uri, &headers),
+                status: Some(200),
+                answered_by_this_proxy: false,
+                violations: vec![sample_violation()],
+            })
+        };
+        let auto = RenderOpts {
+            group: Grouping::Auto,
+            ..RenderOpts::plain()
+        };
+        let never = RenderOpts {
+            group: Grouping::Never,
+            ..RenderOpts::plain()
+        };
+        let mut tunnel = block("a.example:443", "a.example:443");
+        if let FindingsBlock::HttpTransaction(f) = &mut tunnel {
+            f.method = "CONNECT".to_string();
+        }
+        let one = vec![
+            tunnel,
+            block("https://a.example/a", "a.example"),
+            block("https://a.example/b", "a.example"),
+        ];
+        let two = vec![block("/a", "a.example"), block("/b", "b.example")];
+        assert!(!render_findings(&one, auto)?.contains("×2"));
+        assert!(render_findings(&two, auto)?.contains("×2"));
+        assert!(!render_findings(&two, never)?.contains("×2"));
+        Ok(())
+    }
+
     /// Two findings that merely *read* alike are two entries, not one. The key
     /// is the whole rendered identity, so a parameterised message naming two
     /// different values never collapses — which is what makes `--group` safe
@@ -4490,6 +4611,7 @@ enabled = false
             id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
+            origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
             violations: vec![sample_violation(), other],
@@ -4515,6 +4637,7 @@ enabled = false
             id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
+            origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
             violations,
@@ -4540,7 +4663,7 @@ enabled = false
         assert_eq!(out, format!("warn  ×3  {}\n", def.title), "{out}");
 
         let grouped = RenderOpts {
-            group: true,
+            group: Grouping::Always,
             ..RenderOpts::plain()
         };
         let counts: Vec<usize> = group_findings(&findings, grouped)
@@ -4561,7 +4684,7 @@ enabled = false
             ..RenderOpts::plain()
         };
         let grouped = RenderOpts {
-            group: true,
+            group: Grouping::Always,
             ..RenderOpts::plain()
         };
         let titled = one_entry_on("cache_control_missing", &["on '/a'", "on '/b'"]);
@@ -4591,7 +4714,7 @@ enabled = false
         block.violations[1].rule = "another_rule".to_string();
 
         let grouped = RenderOpts {
-            group: true,
+            group: Grouping::Always,
             ..RenderOpts::plain()
         };
         assert_eq!(group_findings(&findings, grouped).len(), 1);
@@ -4617,6 +4740,7 @@ enabled = false
             id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
+            origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
             violations: vec![sample_violation(), loud],
@@ -4639,6 +4763,7 @@ enabled = false
             id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
+            origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
             violations: vec![v],
@@ -4708,6 +4833,7 @@ enabled = false
             id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
+            origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
             violations: vec![v],
@@ -4759,6 +4885,7 @@ enabled = false
             id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
+            origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
             violations: vec![v],
@@ -4964,6 +5091,7 @@ enabled = false
             id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
+            origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
             violations: vec![v, sample_violation()],
@@ -4992,6 +5120,7 @@ enabled = false
                 id: Uuid::nil(),
                 method: "GET".to_string(),
                 uri: "http://a.test/".to_string(),
+                origin: None,
                 status: Some(200),
                 answered_by_this_proxy: false,
                 violations: vec![sample_violation()],
@@ -5000,6 +5129,7 @@ enabled = false
                 id: Uuid::nil(),
                 method: "GET".to_string(),
                 uri: "http://b.test/".to_string(),
+                origin: None,
                 status: Some(200),
                 answered_by_this_proxy: false,
                 violations: vec![sample_violation()],
@@ -5114,6 +5244,7 @@ enabled = false
             id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
+            origin: None,
             status: None,
             answered_by_this_proxy: false,
             violations: vec![sample_violation()],
@@ -5141,6 +5272,7 @@ enabled = false
             id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
+            origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
             violations: vec![v, sample_violation()],
@@ -5172,6 +5304,7 @@ enabled = false
             id: Uuid::nil(),
             method: "GET".to_string(),
             uri: "http://example.test/".to_string(),
+            origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
             violations: vec![v, sample_violation()],
@@ -5693,6 +5826,7 @@ enabled = false
             id: Uuid::nil(),
             method: "GET".into(),
             uri: "https://example.com/".into(),
+            origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
             violations: vec![sample_violation()],
@@ -5701,6 +5835,7 @@ enabled = false
             id: Uuid::nil(),
             method: "GET".into(),
             uri: "https://cdn.other.net/x.js".into(),
+            origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
             violations: vec![sample_violation(), sample_violation()],
