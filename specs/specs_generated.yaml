@@ -8636,7 +8636,7 @@ sources:
     snippet: Idle timeout is disabled when both endpoints omit this transport parameter or specify a value of 0.
     cited_by:
     - file: lint-http-rules/src/rules/quic_transport_parameters_valid.rs
-      line: 232
+      line: 231
   - label: quic_transport_parameters_valid (3)
     section: § 18.2
     snippet: the initial value for the maximum amount of data that can be sent on the connection
@@ -17153,12 +17153,12 @@ sources:
       line: 79
   - label: quic_transport_parameters_valid (3)
     section: § 6.2
-    snippet: Endpoints that excessively restrict the number of streams or the flow-control window of these streams will increase the chance that the remote peer reaches the limit early and becomes blocked.
+    snippet: These transport parameters SHOULD also provide at least 1,024 bytes of flow-control credit to each unidirectional stream.
     cited_by:
     - file: lint-http-rules/src/rules/quic_transport_parameters_valid.rs
-      line: 217
+      line: 218
     - file: lint-http-rules/src/violations/quic_transport_parameters.rs
-      line: 124
+      line: 125
   - label: request_body_length_accuracy
     section: § 4.1.2
     snippet: A request or response that is defined as having content when it contains a Content-Length header field (Section 8.6 of [HTTP]) is malformed if the value of the Content-Length header field does not equal the sum of the DATA frame lengths received.

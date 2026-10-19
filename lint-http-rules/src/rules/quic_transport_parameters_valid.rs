@@ -81,7 +81,7 @@ impl RuleMeta for QuicTransportParametersValid {
     }
 
     fn description(&self) -> &'static str {
-        "Validates that the QUIC transport parameters advertised for HTTP/3 are reasonable. The proxy emits a `QuicTransportParams` event for the parameters **it advertises on its own client-facing HTTP/3 endpoint**, and this rule checks those. It does **not** validate a remote origin's parameters on the upstream leg: the QUIC stack exposes no way to read a peer's transport parameters, so an origin's are not observable and go unchecked here. The checks:\n\n* **Bidirectional streams allowed** — `initial_max_streams_bidi` should be non-zero (RFC 9114 §6.1) so that at least one HTTP/3 request stream can be opened; only an explicit 0 is flagged, not an absent value or a value below the §6.1 floor of 100.\n* **Connection flow control** — `initial_max_data` should be non-zero so that data can actually be transferred (a reasonableness check; RFC 9000 §18.2 permits 0, raisable via MAX_DATA).\n* **Stream flow control** — the per-stream windows should be non-zero so streams can carry data: `initial_max_stream_data_bidi_remote` for the client's request streams (RFC 9114 §6.1) and `initial_max_stream_data_uni` for the control/QPACK streams (RFC 9114 §6.2). `initial_max_stream_data_bidi_local` governs server-initiated bidirectional streams, which HTTP/3 does not use, so its non-zero check is a reasonableness heuristic.\n* **Idle timeout** — `max_idle_timeout_ms` should be set (non-zero) to prevent idle connections from consuming server resources indefinitely, and should not be excessively large (>10 minutes); both are reasonableness heuristics, since 0/absent legally disables the timeout (RFC 9000 §18.2)."
+        "Validates that the QUIC transport parameters advertised for HTTP/3 are reasonable. The proxy emits a `QuicTransportParams` event for the parameters **it advertises on its own client-facing HTTP/3 endpoint**, and this rule checks those. It does **not** validate a remote origin's parameters on the upstream leg: the QUIC stack exposes no way to read a peer's transport parameters, so an origin's are not observable and go unchecked here. The checks:\n\n* **Bidirectional streams allowed** — `initial_max_streams_bidi` should be non-zero (RFC 9114 §6.1) so that at least one HTTP/3 request stream can be opened; only an explicit 0 is flagged, not an absent value or a value below the §6.1 floor of 100.\n* **Connection flow control** — `initial_max_data` should be non-zero so that data can actually be transferred (a reasonableness check; RFC 9000 §18.2 permits 0, raisable via MAX_DATA).\n* **Stream flow control** — the per-stream windows should be non-zero so streams can carry data: `initial_max_stream_data_bidi_remote` for the client's request streams (RFC 9114 §6.1) and `initial_max_stream_data_uni` for the control/QPACK streams, which RFC 9114 §6.2 asks to be at least 1,024 bytes. `initial_max_stream_data_bidi_local` governs server-initiated bidirectional streams, which HTTP/3 does not use, so its non-zero check is a reasonableness heuristic.\n* **Idle timeout** — `max_idle_timeout_ms` should be set (non-zero) to prevent idle connections from consuming server resources indefinitely, and should not be excessively large (>10 minutes); both are reasonableness heuristics, since 0/absent legally disables the timeout (RFC 9000 §18.2)."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -120,7 +120,7 @@ impl RuleMeta for QuicTransportParametersValid {
             Example {
                 compliance: Compliance::NonCompliant,
                 label: Some("(zero bidirectional streams)"),
-                snippet: "initial_max_streams_bidi = 0\n# Violation: HTTP/3 requires at least one bidirectional stream",
+                snippet: "initial_max_streams_bidi = 0\n# Violation: an HTTP/3 server should permit request streams (RFC 9114 §6.1)",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -212,18 +212,17 @@ impl ProtocolRule for QuicTransportParametersValid {
                 );
             }
 
-            // Unidirectional (0x07) windows are §6.2's domain (control, QPACK streams),
-            // not §6.1's bidirectional SHOULD; a 0 window here starves those streams.
-            // cite(RFC 9114 § 6.2): "Endpoints that excessively restrict the number of streams or the flow-control window of these streams will increase the chance that the remote peer reaches the limit early and becomes blocked."
-            if params.initial_max_stream_data_uni == Some(0) {
-                return Some(
-                    ctx.report_with(
-                        &QUIC_CONTROL_STREAM_LIMIT_INVALID,
-                        "QUIC initial_max_stream_data_uni is 0; HTTP/3 unidirectional streams \
-                     (control, QPACK) cannot carry data (RFC 9114 §6.2)"
-                            .into(),
+            // Unidirectional (0x07) windows are §6.2's domain (control, QPACK
+            // streams), and §6.2 states their floor: 1,024 bytes, not merely
+            // non-zero.
+            // cite(RFC 9114 § 6.2): "These transport parameters SHOULD also provide at least 1,024 bytes of flow-control credit to each unidirectional stream."
+            if let Some(window) = params.initial_max_stream_data_uni.filter(|w| *w < 1024) {
+                return Some(ctx.report_with(
+                    &QUIC_CONTROL_STREAM_LIMIT_INVALID,
+                    format!(
+                        "QUIC initial_max_stream_data_uni is {window}, below the 1,024 bytes of flow-control credit RFC 9114 §6.2 asks for each unidirectional stream (control, QPACK)"
                     ),
-                );
+                ));
             }
 
             // Idle timeout: 0/absent legally *disables* the timeout (§18.2), so both
@@ -475,6 +474,30 @@ mod tests {
             .unwrap()
             .message
             .contains("initial_max_stream_data_uni"));
+    }
+
+    /// § 6.2's floor is 1,024 bytes, not merely non-zero.
+    #[rstest::rstest]
+    #[case(1023, true)]
+    #[case(1024, false)]
+    fn stream_data_uni_below_1024_fails(#[case] window: u64, #[case] reported: bool) {
+        let mut p = reasonable_params();
+        p.initial_max_stream_data_uni = Some(window);
+        let result = crate::test_helpers::run_protocol_rule(
+            &QuicTransportParametersValid,
+            &make_event(p),
+            &ProtocolEventHistory::empty(),
+            &make_config(),
+        );
+        assert_eq!(result.is_some(), reported, "{result:?}");
+        if let Some(v) = result {
+            assert!(
+                v.message
+                    .contains(&format!("is {window}, below the 1,024 bytes")),
+                "{}",
+                v.message
+            );
+        }
     }
 
     // ── max_idle_timeout ────────────────────────────────────────────────

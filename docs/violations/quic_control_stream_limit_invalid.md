@@ -14,17 +14,18 @@ _Written where it is reported: this defect's message names the value that caused
 
 ## Obligation
 
-**No one sentence sets this level.** Nothing states a requirement about this defect; or the keyword in the text it cites binds the *recipient* and so says nothing about the peer being reported; or the message cannot show that its sender is the party the keyword binds; or the defect is reported in two places that two sentences of different strength govern, and one level has to answer for both. The severity below is a judgement, argued in the catalogue entry.
+A **`SHOULD`** binding the sender of the message — advice the specification gives in its own voice and the sender declined — so a finding here reports at `warn` by default.
 
 ## Specifications
 
-- [RFC 9000 §18.2](https://www.rfc-editor.org/rfc/rfc9000.html#section-18.2): Transport Parameter Definitions — what each initial limit means, and that a zero or absent value is legal with a defined effect rather than a defect
+- [RFC 9114 §6.2](https://www.rfc-editor.org/rfc/rfc9114.html#section-6.2): Unidirectional Streams — restricting the number or the flow-control window of these streams makes the peer reach the limit early and block, which for HTTP/3 means the control and QPACK streams
 
 ## Configuration
 
 ```toml
 [violations.quic_control_stream_limit_invalid]
 # QUIC parameters leave no room for HTTP/3's control streams
+# SHOULD obliges the sender, so this defaults to warn.
 severity = "warn"
 ```
 
