@@ -3706,7 +3706,7 @@ sources:
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
       line: 248
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 782
+      line: 792
     - file: lint-http-rules/src/violations/uri.rs
       line: 350
   - label: lint-http-rules/src/helpers/authority.rs (9)
@@ -6839,7 +6839,7 @@ sources:
     snippet: warn-agent = ( uri-host [ ":" port ] ) / pseudonym
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 750
+      line: 760
   - label: warn-code grammar
     section: § 5.5
     snippet: warn-code = 3DIGIT warn-agent = ( uri-host [ ":" port ] ) / pseudonym
@@ -6853,9 +6853,9 @@ sources:
     snippet: warn-date = DQUOTE HTTP-date DQUOTE
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 676
+      line: 686
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 823
+      line: 833
   - label: warn-text position
     section: § 5.5
     snippet: warn-text = quoted-string
@@ -10692,7 +10692,7 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 329
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 847
+      line: 857
     - file: lint-http-rules/src/violations/http_date.rs
       line: 170
   - label: lint-http-core/src/http_date.rs (4)
@@ -10726,7 +10726,7 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 564
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 865
+      line: 875
     - file: lint-http-rules/src/violations/http_date.rs
       line: 209
   - label: lint-http-core/src/http_date.rs (7)
@@ -10746,7 +10746,7 @@ sources:
     - file: lint-http-rules/src/rules/retry_after_date_or_delay.rs
       line: 213
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 905
+      line: 915
     - file: lint-http-rules/src/violations/expires.rs
       line: 174
     - file: lint-http-rules/src/violations/http_date.rs
@@ -12454,7 +12454,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 548
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 848
+      line: 858
     - file: lint-http-rules/src/violations/quoted_string.rs
       line: 133
     - file: lint-http-rules/src/violations/quoted_string.rs
@@ -14774,7 +14774,7 @@ sources:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 654
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 787
+      line: 797
   - label: via_header_syntax (11)
     section: § 7.6.3
     snippet: received-protocol = [ protocol-name "/" ] protocol-version
@@ -14810,7 +14810,7 @@ sources:
     snippet: Prior to 1995, there were three different formats commonly used by servers to communicate timestamps.
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 904
+      line: 914
   - label: websocket_handshake_valid
     section: § 7.8
     snippet: A server MAY choose to ignore the order of preference indicated by the client and select the new protocol(s) based on other factors, such as the nature of the request or the current load on the server.
