@@ -361,7 +361,10 @@ fn syntax_finding(
         if crate::helpers::headers::trim_ows(s).is_empty() {
             return Some(ctx.by(party).report_with(
                 &CONTENT_LOCATION_EMPTY,
-                "Content-Location header must not be empty".into(),
+                // What is true of it, where "must not be empty" claimed a
+                // requirement: an empty partial-URI derives, and resolves to
+                // the target, which is the identifier the field exists to add to.
+                "Content-Location is empty, which resolves to the target URI itself: the field states no identifier the recipient did not already have".into(),
             ));
         }
 
