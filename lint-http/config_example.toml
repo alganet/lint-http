@@ -3063,6 +3063,7 @@ severity = "warn"
 
 [violations.quic_control_stream_limit_invalid]
 # QUIC parameters leave no room for HTTP/3's control streams
+# SHOULD obliges the sender, so this defaults to warn.
 severity = "warn"
 
 [violations.quic_idle_timeout_invalid]

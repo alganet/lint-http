@@ -108,26 +108,28 @@ defects! {
         spec: &[RFC_9000_18_2],
     }
 
-    /// `initial_max_stream_data_uni` set to zero, which for HTTP/3 is the
+    /// `initial_max_stream_data_uni` below 1,024, which for HTTP/3 is the
     /// window on the control and QPACK streams.
     ///
-    /// § 6.2 does not phrase this as a limit to configure but as a consequence
-    /// to avoid: an endpoint that restricts these streams makes its peer reach
-    /// the limit early and block. A zero window is that restriction at its
-    /// extreme, and the streams it starves are the ones HTTP/3 needs before any
-    /// request can be encoded — `SETTINGS` on the control stream, the dynamic
-    /// table on the QPACK ones.
+    /// **§ 6.2 states the floor**: the transport parameters "SHOULD also
+    /// provide at least 1,024 bytes of flow-control credit to each
+    /// unidirectional stream". This entry used to read only zero, cite RFC 9000
+    /// § 18.2 (which permits zero) and say § 6.2 phrased no limit, only a
+    /// consequence; the sentence before the consequence is the limit. The
+    /// streams it starves are the ones HTTP/3 needs before any request can be
+    /// encoded — `SETTINGS` on the control stream, the dynamic table on the
+    /// QPACK ones.
     ///
-    /// `warn`, with the request-stream entry: the connection is not broken, and
-    /// nothing moves until a frame raises the limit.
+    /// `warn`, from the `SHOULD`.
     ///
-    // cite(RFC 9114 § 6.2): "Endpoints that excessively restrict the number of streams or the flow-control window of these streams will increase the chance that the remote peer reaches the limit early and becomes blocked."
+    // cite(RFC 9114 § 6.2): "These transport parameters SHOULD also provide at least 1,024 bytes of flow-control credit to each unidirectional stream."
     QUIC_CONTROL_STREAM_LIMIT_INVALID = {
         id: "quic_control_stream_limit_invalid",
         title: "QUIC parameters leave no room for HTTP/3's control streams",
         message: "",
         default_severity: Severity::Warn,
-        spec: &[RFC_9000_18_2],
+        spec: &[RFC_9114_6_2],
+        strength: Strength::Should,
     }
 
     /// An idle timeout that reclaims nothing: absent, zero, or larger than the
