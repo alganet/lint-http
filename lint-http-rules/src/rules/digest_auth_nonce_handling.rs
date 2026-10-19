@@ -347,7 +347,7 @@ fn credential_finding(
             && seen.is_empty()
             && current_nc != 1
         {
-            return Some(ctx.report_with(&DIGEST_CREDENTIALS_NC_INVALID, format!("Digest {shown} with new nonce after a RFC 7616 \u{a7}3.3 stale challenge must reset nc to 00000001")));
+            return Some(ctx.report_with(&DIGEST_CREDENTIALS_NC_INVALID, format!("Digest {shown} answers a RFC 7616 \u{a7}3.3 stale challenge with a new nonce and nc={current_nc:08x}: the count is of requests sent with this nonce, so the first is 00000001")));
         }
     }
     None
@@ -801,7 +801,7 @@ mod tests {
             ]),
         );
         assert!(v.is_some());
-        assert!(v.unwrap().message.contains("must reset nc"));
+        assert!(v.unwrap().message.contains("so the first is 00000001"));
     }
 
     #[test]
@@ -1153,7 +1153,7 @@ mod tests {
             ]),
         );
         assert!(v.is_some());
-        assert!(v.unwrap().message.contains("must reset nc"));
+        assert!(v.unwrap().message.contains("so the first is 00000001"));
     }
 
     #[test]

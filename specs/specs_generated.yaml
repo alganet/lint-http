@@ -3560,7 +3560,7 @@ sources:
     snippet: Some protocol elements allow only the absolute form of a URI without a fragment identifier.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 486
+      line: 489
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
       line: 427
   - label: path-absolute
@@ -3662,7 +3662,7 @@ sources:
     - file: lint-http-rules/src/helpers/uri.rs
       line: 72
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 403
+      line: 406
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 962
     - file: lint-http-rules/src/rules/link_header_valid.rs
@@ -3800,7 +3800,7 @@ sources:
     - file: lint-http-rules/src/helpers/uri.rs
       line: 48
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 382
+      line: 385
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
       line: 250
     - file: lint-http-rules/src/violations/uri.rs
@@ -3934,7 +3934,7 @@ sources:
     - file: lint-http-rules/src/helpers/reference.rs
       line: 152
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 568
+      line: 571
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
       line: 308
   - label: lint-http-rules/src/helpers/reference.rs (11)
@@ -3952,7 +3952,7 @@ sources:
     - file: lint-http-rules/src/helpers/request_target.rs
       line: 404
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 567
+      line: 570
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 326
   - label: lint-http-rules/src/helpers/scheme.rs
@@ -9910,7 +9910,7 @@ sources:
     snippet: A "partial-URI" rule is defined for protocol elements that can contain a relative URI but not a fragment component.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 484
+      line: 487
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
       line: 425
     - file: lint-http-rules/src/violations/content_location.rs
@@ -9920,7 +9920,7 @@ sources:
     snippet: Each protocol element in HTTP that allows a URI reference will indicate in its ABNF production whether the element allows any form of reference (URI-reference), only a URI in absolute form (absolute-URI), only the path and optional query components (partial-URI), or some combination of the above.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 485
+      line: 488
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
       line: 426
   - label: content_location_and_uri_consistent (3)
@@ -9948,43 +9948,43 @@ sources:
     snippet: For a 201 (Created) response to a state-changing method, a Content-Location field value that is identical to the Location field value indicates that this content is a current representation of the newly created resource.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 627
+      line: 630
   - label: content_location_and_uri_consistent (6)
     section: § 8.7
     snippet: For a response to a GET or HEAD request, this is an indication that the target URI refers to a resource that is subject to content negotiation and the Content-Location field value is a more specific identifier for the selected representation.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 626
+      line: 629
   - label: content_location_and_uri_consistent (7)
     section: § 8.7
     snippet: If Content-Location is included in a 2xx (Successful) response message and its field value refers to a URI that differs from the target URI, then the origin server claims that the URI is an identifier for a different resource corresponding to the enclosed representation.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 615
+      line: 618
   - label: content_location_and_uri_consistent (8)
     section: § 8.7
     snippet: If Content-Location is included in a 2xx (Successful) response message and its value refers (after conversion to absolute form) to a URI that is the same as the target URI, then the recipient MAY consider the content to be a current representation of that resource at the time indicated by the message origination date.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 514
+      line: 517
   - label: content_location_and_uri_consistent (9)
     section: § 8.7
     snippet: In the latter case (Section 4), the referenced URI is relative to the target URI ([URI], Section 5).
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 540
+      line: 543
   - label: content_location_and_uri_consistent (10)
     section: § 8.7
     snippet: Otherwise, such a Content-Location indicates that this content is a representation reporting on the requested action's status and that the same report is available (for future access with GET) at the given URI.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 628
+      line: 631
   - label: content_location_and_uri_consistent (11)
     section: § 8.7
     snippet: Such a claim can only be trusted if both identifiers share the same resource owner, which cannot be programmatically determined via HTTP.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 616
+      line: 619
     - file: lint-http-rules/src/violations/content_location.rs
       line: 126
   - label: content_location_and_uri_consistent (12)
@@ -9998,9 +9998,9 @@ sources:
     snippet: The field value is either an absolute-URI or a partial-URI.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 381
+      line: 384
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 483
+      line: 486
   - label: content_range
     section: § 15.3.7
     snippet: A Content-Length header field present in a 206 response indicates the number of octets in the content of this message, which is usually not the complete length of the selected representation.
@@ -10806,7 +10806,7 @@ sources:
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
       line: 255
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 487
+      line: 490
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 460
     - file: lint-http-rules/src/rules/from_header_email_syntax.rs
@@ -11404,7 +11404,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 873
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 591
+      line: 594
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 349
   - label: lint-http-rules/src/helpers/authority.rs (10)
