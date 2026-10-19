@@ -352,8 +352,8 @@ fn check_multipart_boundary(
                         return Some(ctx.by(party).report_with(
                             &BOUNDARY_CHARACTER_FORBIDDEN,
                             format!(
-                                "Invalid multipart Content-Type in {}: boundary contains invalid character '{}'",
-                                which, ch
+                                "Invalid multipart Content-Type in {}: boundary contains invalid character {}",
+                                which, crate::helpers::shown::describe_char(ch)
                             ),
                         ));
                     }

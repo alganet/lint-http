@@ -155,7 +155,10 @@ impl Rule for ContentTransferEncodingValid {
                 // for characters its own grammar admits.
                 // cite(RFC 2045 § 5.1): "x-token := <The two characters "X-" or "x-" followed, with no intervening white space, by any token>"
                 if let Some(c) = crate::helpers::token::find_invalid_mime_token_char(tok) {
-                    return Some(format!("the value contains an invalid character: '{}'", c));
+                    return Some(format!(
+                        "the value contains an invalid character: {}",
+                        crate::helpers::shown::describe_char(c)
+                    ));
                 }
 
                 let lower = tok.to_ascii_lowercase();
@@ -363,7 +366,10 @@ mod tests {
         );
         let v = v.expect("presence is reported whatever the value");
         match bad {
-            Some(c) => assert!(v.message.contains(&format!("invalid character: '{c}'"))),
+            Some(c) => assert!(v.message.contains(&format!(
+                "invalid character: {}",
+                crate::helpers::shown::describe_char(c)
+            ))),
             None => assert!(!v.message.contains("invalid character")),
         }
         Ok(())

@@ -264,8 +264,8 @@ impl Rule for AcceptCharsetValid {
                             found.push(ctx.by(party).report_with(
                                 token_character(c),
                                 format!(
-                                    "Invalid token character '{}' in Accept-Charset member '{}'",
-                                    c.escape_debug(),
+                                    "Invalid token character {} in Accept-Charset member '{}'",
+                                    crate::helpers::shown::describe_char(c),
                                     part
                                 ),
                             ));

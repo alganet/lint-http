@@ -238,8 +238,9 @@ fn member_defect(member: &str) -> Option<(&'static ViolationDef, String)> {
         Err(crate::helpers::word::WordDefect::NotToken(c)) => Some((
             token_character(c),
             format!(
-                "Directive {} value contains invalid character: '{}'",
-                name, c
+                "Directive {} value contains invalid character: {}",
+                name,
+                crate::helpers::shown::describe_char(c)
             ),
         )),
     }

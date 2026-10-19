@@ -589,8 +589,10 @@ fn field_name_list_defect(name: &str, argument: &str, list: &str, side: &str) ->
             out.push(Defect::named(
                 token_character(c),
                 format!(
-                    "{} lists a field-name '{}' with an invalid character: '{}'",
-                    name, field, c
+                    "{} lists a field-name '{}' with an invalid character: {}",
+                    name,
+                    field,
+                    crate::helpers::shown::describe_char(c)
                 ),
             ));
         }

@@ -3071,7 +3071,7 @@ sources:
     snippet: These values are not case sensitive
     cited_by:
     - file: lint-http-rules/src/rules/content_transfer_encoding_valid.rs
-      line: 168
+      line: 171
   - label: content_transfer_encoding_valid (3)
     section: § 6.1
     snippet: mechanism := "7bit" / "8bit" / "binary" / "quoted-printable" / "base64" / ietf-token / x-token
@@ -3083,7 +3083,7 @@ sources:
     snippet: The Content-Transfer-Encoding values "7bit", "8bit", and "binary" all mean that the identity (i.e. NO) encoding transformation has been performed.
     cited_by:
     - file: lint-http-rules/src/rules/content_transfer_encoding_valid.rs
-      line: 194
+      line: 197
     - file: lint-http-rules/src/violations/content_transfer_encoding.rs
       line: 89
   - label: content_transfer_encoding_valid (5)
@@ -3091,7 +3091,7 @@ sources:
     snippet: Implementors may, if necessary, define private Content-Transfer-Encoding values, but must use an x-token, which is a name prefixed by "X-", to indicate its non-standard status
     cited_by:
     - file: lint-http-rules/src/rules/content_transfer_encoding_valid.rs
-      line: 167
+      line: 170
   - label: lint-http-rules/src/helpers/token.rs
     section: § 5.1
     snippet: token := 1*<any (US-ASCII) CHAR except SPACE, CTLs, or tspecials>
@@ -14975,7 +14975,7 @@ sources:
     snippet: This directive uses the quoted-string form of the argument syntax. A sender SHOULD NOT generate the token form (even if quoting appears not to be needed for single-entry lists).
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 617
+      line: 619
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 429
   - label: private argument syntax
@@ -14989,7 +14989,7 @@ sources:
     snippet: This directive uses the quoted-string form of the argument syntax. A sender SHOULD NOT generate the token form (even if quoting appears not to be needed for single-entry lists).
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 618
+      line: 620
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 430
   - label: cache_control_directive_valid (5)
@@ -15864,7 +15864,7 @@ sources:
     snippet: HTTP does not use the Content-Transfer-Encoding field of MIME.
     cited_by:
     - file: lint-http-rules/src/rules/content_transfer_encoding_valid.rs
-      line: 183
+      line: 186
     - file: lint-http-rules/src/violations/content_transfer_encoding.rs
       line: 64
     - file: lint-http-rules/src/violations/content_transfer_encoding.rs
@@ -15874,7 +15874,7 @@ sources:
     snippet: Proxies and gateways from MIME-compliant protocols to HTTP need to remove any Content-Transfer-Encoding prior to delivering the response message to an HTTP client.
     cited_by:
     - file: lint-http-rules/src/rules/content_transfer_encoding_valid.rs
-      line: 184
+      line: 187
   - label: content_type_present
     section: § 6.3
     snippet: Otherwise, this is a response message without a declared message body length, so the message body length is determined by the number of octets received prior to the server closing the connection.
