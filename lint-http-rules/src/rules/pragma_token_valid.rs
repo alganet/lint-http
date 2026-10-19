@@ -257,7 +257,10 @@ fn check_pragma_value(s: &str) -> Vec<(&'static ViolationDef, String)> {
                 Err(crate::helpers::word::WordDefect::NotToken(c)) => {
                     found.push((
                         token_character(c),
-                        format!("Directive value contains invalid character: '{}'", c),
+                        format!(
+                            "Directive value contains invalid character: {}",
+                            crate::helpers::shown::describe_char(c)
+                        ),
                     ));
                     continue 'member;
                 }

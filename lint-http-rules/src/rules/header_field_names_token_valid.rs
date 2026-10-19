@@ -194,8 +194,10 @@ fn check_header_name(
         return Some(ctx.by(party).report_with(
             token_character(c),
             format!(
-                "Field name '{}' in the {} contains invalid character: '{}'",
-                name, section, c
+                "Field name '{}' in the {} contains invalid character: {}",
+                name,
+                section,
+                crate::helpers::shown::describe_char(c)
             ),
         ));
     }

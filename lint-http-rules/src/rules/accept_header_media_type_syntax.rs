@@ -478,8 +478,8 @@ impl Rule for AcceptHeaderMediaTypeSyntax {
                         out.push(ctx.by(party).report_with(
                             token_character(c),
                             format!(
-                                "Invalid character '{}' in parameter name '{}' of media-range '{}' in {} header",
-                                c, k, media, hdr
+                                "Invalid character {} in parameter name '{}' of media-range '{}' in {} header",
+                                crate::helpers::shown::describe_char(c), k, media, hdr
                             ),
                         ));
                         continue;

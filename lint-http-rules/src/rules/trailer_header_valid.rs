@@ -106,8 +106,8 @@ impl TrailerHeaderValid {
                 out.push(ctx.by(party).report_with(
                     token_character(ch),
                     format!(
-                        "Trailer header contains invalid character '{}' in member '{}'; a member is a field-name, which is a token",
-                        ch, member
+                        "Trailer header contains invalid character {} in member '{}'; a member is a field-name, which is a token",
+                        crate::helpers::shown::describe_char(ch), member
                     ),
                 ));
                 continue;

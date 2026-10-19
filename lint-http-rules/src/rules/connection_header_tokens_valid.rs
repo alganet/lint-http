@@ -110,8 +110,8 @@ impl ConnectionHeaderTokensValid {
                 out.push(ctx.by(party).report_with(
                     token_character(ch),
                     format!(
-                        "Connection header holds invalid character '{}' in member '{}'; a member is a connection-option, which is a token",
-                        ch.escape_debug(),
+                        "Connection header holds invalid character {} in member '{}'; a member is a connection-option, which is a token",
+                        crate::helpers::shown::describe_char(ch),
                         shown_in_finding(member)
                     ),
                 ));
@@ -497,7 +497,7 @@ mod tests {
         assert!(v.message.contains("invalid character"), "{}", v.message);
         assert!(
             v.message
-                .contains(&format!("'{}'", expected.escape_debug())),
+                .contains(&crate::helpers::shown::describe_char(expected)),
             "{}",
             v.message
         );

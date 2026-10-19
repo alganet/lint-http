@@ -348,10 +348,10 @@ impl TeHeaderValid {
         // message's encoding.
         if let Some(c) = crate::helpers::token::find_invalid_token_char(name) {
             return Some(ctx.by_client().report_with(token_character(c), format!(
-                "TE parameter name '{}' in member '{}' holds invalid character '{}'; a name is a token",
+                "TE parameter name '{}' in member '{}' holds invalid character {}; a name is a token",
                 shown_in_finding(name),
                 shown_in_finding(member),
-                c.escape_debug()
+                crate::helpers::shown::describe_char(c)
             )));
         }
 
@@ -455,11 +455,11 @@ impl TeHeaderValid {
             return Some(ctx.by_client().report_with(
                 token_character(c),
                 format!(
-                    "TE parameter value '{}' for '{}' in member '{}' holds invalid character '{}'",
+                    "TE parameter value '{}' for '{}' in member '{}' holds invalid character {}",
                     shown_in_finding(value),
                     shown_in_finding(name),
                     shown_in_finding(member),
-                    c.escape_debug()
+                    crate::helpers::shown::describe_char(c)
                 ),
             ));
         }
