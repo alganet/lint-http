@@ -877,7 +877,11 @@ mod tests {
     /// required, that two directives are valueless, and that a directive
     /// appears once.
     #[rstest]
-    #[case::empty_value("", "must not be empty", "strict_transport_security_empty")]
+    #[case::empty_value(
+        "",
+        "states no policy, not even the max-age",
+        "strict_transport_security_empty"
+    )]
     #[case::empty_directive(
         "max-age=1;;preload",
         "'max-age=1;;preload' has an empty directive",

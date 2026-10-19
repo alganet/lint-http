@@ -10,7 +10,7 @@ The policy is written with nothing in it
 
 ## Message
 
-Strict-Transport-Security header must not be empty
+Strict-Transport-Security is empty: it states no policy, not even the max-age directive § 6.1.1 requires
 
 ## Obligation
 
