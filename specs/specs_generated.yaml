@@ -4186,19 +4186,19 @@ sources:
     snippet: The encoding process represents 24-bit groups of input bits as output strings of 4 encoded characters.
     cited_by:
     - file: lint-http-rules/src/violations/base64.rs
-      line: 106
+      line: 112
   - label: base64 rejects non-alphabet
     section: § 3.3
     snippet: Implementations MUST reject the encoded data if it contains characters outside the base alphabet when interpreting base-encoded data, unless the specification referring to this document explicitly states otherwise.
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1400
+      line: 1424
     - file: lint-http-rules/src/helpers/websocket.rs
       line: 249
     - file: lint-http-rules/src/violations/base64.rs
-      line: 72
+      line: 78
     - file: lint-http-rules/src/violations/base64.rs
-      line: 88
+      line: 94
   - label: lint-http-rules/src/helpers/websocket.rs
     section: § 3.5
     snippet: MAY chose to reject an encoding if the pad bits have not been set to zero.
@@ -4212,7 +4212,7 @@ sources:
     - file: lint-http-rules/src/helpers/websocket.rs
       line: 250
     - file: lint-http-rules/src/violations/base64.rs
-      line: 136
+      line: 142
 - label: RFC 4918
   url: https://www.rfc-editor.org/rfc/rfc4918.html
   fragments:
@@ -5610,7 +5610,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 599
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 464
+      line: 467
   - label: lint-http-rules/src/helpers/authority.rs (2)
     section: § 6
     snippet: TCP, UDP, UDP-Lite, SCTP, and DCCP use 16-bit namespaces for their port number registries.
@@ -5618,7 +5618,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 598
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 463
+      line: 466
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 449
 - label: RFC 6350
@@ -6626,7 +6626,7 @@ sources:
     snippet: b64token    = 1*( ALPHA / DIGIT / "-" / "." / "_" / "~" / "+" / "/" ) *"="
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1492
+      line: 1523
   - label: lint-http-rules/src/helpers/auth.rs
     section: § 2.1
     snippet: credentials = "Bearer" 1*SP b64token
@@ -7579,7 +7579,7 @@ sources:
     snippet: For historical reasons, the nc value MUST be exactly 8 hexadecimal digits.
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1650
+      line: 1681
     - file: lint-http-rules/src/violations/digest_credentials.rs
       line: 265
 - label: RFC 7617
@@ -7590,7 +7590,7 @@ sources:
     snippet: The value is computed based on user-id and password as defined below.
     cited_by:
     - file: lint-http-rules/src/rules/basic_auth_base64_valid.rs
-      line: 143
+      line: 148
   - label: lint-http-rules/src/helpers/auth.rs
     section: § 2
     snippet: For credentials, the "token68" syntax defined in Section 2.1 of [RFC7235] is used.
@@ -7602,23 +7602,23 @@ sources:
     snippet: The user-id and password MUST NOT contain any control characters
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1413
+      line: 1444
     - file: lint-http-rules/src/violations/basic_credentials.rs
-      line: 61
+      line: 67
   - label: basic-credentials base64
     section: § 2
     snippet: and obtains the basic-credentials by encoding this octet sequence using Base64
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1397
+      line: 1421
   - label: lint-http-rules/src/helpers/auth.rs (3)
     section: § 2
     snippet: constructs the user-pass by concatenating the user-id, a single colon (":") character, and the password
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1405
+      line: 1436
     - file: lint-http-rules/src/violations/basic_credentials.rs
-      line: 46
+      line: 52
 - label: RFC 7725
   url: https://www.rfc-editor.org/rfc/rfc7725.html
   fragments:
@@ -7684,7 +7684,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_h3_advertisement_valid.rs
       line: 169
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 999
+      line: 1002
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 335
   - label: alt_svc_h3_advertisement_valid (2)
@@ -7704,7 +7704,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 167
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 831
+      line: 834
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 382
   - label: alt_svc_header_syntax
@@ -7712,19 +7712,19 @@ sources:
     snippet: This document uses the Augmented BNF defined in [RFC5234] and updated by [RFC7405] along with the "#rule" extension defined in Section 7 of [RFC7230].
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 1131
+      line: 1134
   - label: alt_svc_header_syntax (2)
     section: § 2
     snippet: Note that for the purpose of this specification, an ALPN protocol name implicitly includes TLS in the suite of protocols it identifies, unless specified otherwise in its definition.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 462
+      line: 465
   - label: alt_svc_header_syntax (3)
     section: § 3
     snippet: Alt-Svc MAY occur in any HTTP response message, regardless of the status code.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 1018
+      line: 1021
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 359
   - label: alt_svc_header_syntax (4)
@@ -7738,7 +7738,7 @@ sources:
     snippet: Each "alt-value" is followed by an OPTIONAL semicolon-separated list of additional parameters, each such "parameter" comprising a name and a value.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 508
+      line: 511
     - file: lint-http-rules/src/violations/alt_svc.rs
       line: 274
   - label: alt_svc_header_syntax (6)
@@ -7788,7 +7788,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 181
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 509
+      line: 512
   - label: alt_svc_header_syntax (12)
     section: § 3
     snippet: When using percent-encoding, uppercase hex digits MUST be used.
@@ -7820,7 +7820,7 @@ sources:
     snippet: alternative   = protocol-id "=" alt-authority
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 822
+      line: 825
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 415
     - file: lint-http-rules/src/violations/alt_svc.rs
@@ -7834,7 +7834,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 180
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 507
+      line: 510
     - file: lint-http-rules/src/violations/alt_svc.rs
       line: 240
     - file: lint-http-rules/src/violations/alt_svc.rs
@@ -7844,7 +7844,7 @@ sources:
     snippet: protocol-id   = token ; percent-encoded ALPN protocol name
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 823
+      line: 826
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 141
   - label: alt_svc_header_syntax (18)
@@ -7852,13 +7852,13 @@ sources:
     snippet: Alternative services that are intended to be longer lived (such as those that are not specific to the client access network) can carry the "persist" parameter with a value "1" as a hint that the service is potentially useful beyond a network configuration change.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 620
+      line: 623
   - label: alt_svc_header_syntax (19)
     section: § 3.1
     snippet: The delta-seconds value indicates the number of seconds since the response was generated for which the alternative service is considered fresh.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 650
+      line: 653
     - file: lint-http-rules/src/violations/alt_svc.rs
       line: 62
     - file: lint-http-rules/src/violations/alt_svc.rs
@@ -9326,7 +9326,7 @@ sources:
     snippet: All HTTP requirements applicable to an origin server also apply to the outbound communication of a gateway.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 1000
+      line: 1003
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 336
     - file: lint-http-rules/src/rules/cache_coherence.rs
@@ -10886,7 +10886,7 @@ sources:
     - file: lint-http-rules/src/helpers/content_range.rs
       line: 89
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 314
+      line: 332
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 60
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
@@ -10906,7 +10906,7 @@ sources:
     - file: lint-http-rules/src/helpers/accept_ranges.rs
       line: 103
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 315
+      line: 333
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 342
     - file: lint-http-rules/src/rules/range_header_syntax.rs
@@ -10982,7 +10982,7 @@ sources:
     - file: lint-http-rules/src/rules/auth_scheme_registered.rs
       line: 190
     - file: lint-http-rules/src/rules/basic_auth_base64_valid.rs
-      line: 126
+      line: 131
     - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
       line: 257
     - file: lint-http-rules/src/rules/bearer_token_syntax.rs
@@ -11006,7 +11006,7 @@ sources:
     snippet: Parameter values can be expressed either as "token" or as "quoted-string" (Section 5.6).
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1639
+      line: 1670
     - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
       line: 84
   - label: auth-param grammar
@@ -11022,7 +11022,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 956
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1576
+      line: 1607
     - file: lint-http-rules/src/violations/auth_param.rs
       line: 87
     - file: lint-http-rules/src/violations/auth_param.rs
@@ -11160,7 +11160,7 @@ sources:
     snippet: syntactical constraints ought to be defined on the field value after parsing (i.e., quoted-string processing)
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1640
+      line: 1671
   - label: lint-http-rules/src/helpers/auth.rs (15)
     section: § 5.6.1.1
     snippet: '#element => [ 1#element ]'
@@ -11218,7 +11218,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1027
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1577
+      line: 1608
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 168
     - file: lint-http-rules/src/helpers/cache_control.rs
@@ -11244,9 +11244,9 @@ sources:
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
       line: 106
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 1088
+      line: 1091
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 1132
+      line: 1135
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
       line: 263
     - file: lint-http-rules/src/rules/connection_header_tokens_valid.rs
@@ -11600,7 +11600,7 @@ sources:
     snippet: This allows the client to wait for an indication that it is worthwhile to send the content before actually doing so, which can improve efficiency when the data is huge or when the client anticipates that an error is likely (e.g., when sending a state-changing method, for the first time, without previously verified authentication credentials).
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
-      line: 203
+      line: 208
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 325
   - label: lint-http-rules/src/helpers/content_length.rs (2)
@@ -11608,13 +11608,13 @@ sources:
     snippet: For example, an HTTP/1.1 message body (Section 6 of [HTTP/1.1]) might consist of a stream of data encoded with the chunked transfer coding -- a sequence of data chunks, one zero-length chunk, and a trailer section -- whereas the content of that same message includes only the data stream after the transfer coding has been decoded; it does not include the chunk lengths, chunked framing syntax, nor the trailer fields (Section 6.5).
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
-      line: 156
+      line: 161
   - label: lint-http-rules/src/helpers/content_length.rs (3)
     section: § 6.4
     snippet: 'HTTP messages often transfer a complete or partial representation as the message "content": a stream of octets sent after the header section, as delineated by the message framing.'
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
-      line: 155
+      line: 160
     - file: lint-http-rules/src/rules/content_type_present.rs
       line: 174
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
@@ -11624,7 +11624,7 @@ sources:
     snippet: Content-Length = 1*DIGIT
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
-      line: 89
+      line: 91
     - file: lint-http-rules/src/violations/content_length.rs
       line: 129
     - file: lint-http-rules/src/violations/content_length.rs
@@ -11634,7 +11634,7 @@ sources:
     snippet: When transferring a representation as content, Content-Length refers specifically to the amount of data enclosed so that it can be used to delimit framing
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
-      line: 234
+      line: 239
   - label: lint-http-rules/src/helpers/content_range.rs
     section: § 14.1
     snippet: This general notion of a "range unit" is used in the Accept-Ranges (Section 14.3) response header field to advertise support for range requests, the Range (Section 14.2) request header field to delineate the parts of a representation that are requested, and the Content-Range (Section 14.4) header field to describe which part of a representation is being transferred.
@@ -11648,7 +11648,7 @@ sources:
     snippet: A valid ranges-specifier is "satisfiable" if it contains at least one range-spec that is satisfiable, as defined by the indicated range-unit.
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 245
+      line: 263
   - label: lint-http-rules/src/helpers/content_range.rs (3)
     section: § 14.1.1
     snippet: 'The range unit name determines what kinds of range-spec are applicable to its own specifiers.  Hence, the following grammar is generic: each range unit is expected to specify requirements on when int-range, suffix-range, and other-range are allowed.'
@@ -11674,7 +11674,7 @@ sources:
     snippet: 'For a GET request, a valid bytes range-spec is satisfiable if it is either:'
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 246
+      line: 264
     - file: lint-http-rules/src/rules/range_header_syntax.rs
       line: 244
     - file: lint-http-rules/src/violations/status.rs
@@ -11684,7 +11684,7 @@ sources:
     snippet: In the byte-range syntax, first-pos, last-pos, and suffix-length are expressed as decimal number of octets.  Since there is no predefined limit to the length of content, recipients MUST anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows.
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 432
+      line: 450
     - file: lint-http-rules/src/rules/range_header_syntax.rs
       line: 519
     - file: lint-http-rules/src/violations/content_range.rs
@@ -11694,9 +11694,9 @@ sources:
     snippet: A Content-Range field value is invalid if it contains a range-resp that has a last-pos value less than its first-pos value, or a complete-length value less than or equal to its last-pos value.
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 377
+      line: 395
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 393
+      line: 411
     - file: lint-http-rules/src/violations/content_range.rs
       line: 215
     - file: lint-http-rules/src/violations/content_range.rs
@@ -11706,7 +11706,7 @@ sources:
     snippet: Content-Range = range-unit SP ( range-resp / unsatisfied-range )
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 330
+      line: 348
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 60
     - file: lint-http-rules/src/violations/content_range.rs
@@ -11722,9 +11722,9 @@ sources:
     snippet: complete-length = 1*DIGIT
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 352
+      line: 370
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 431
+      line: 449
     - file: lint-http-rules/src/violations/content_range.rs
       line: 182
   - label: lint-http-rules/src/helpers/content_range.rs (8)
@@ -11732,7 +11732,7 @@ sources:
     snippet: incl-range = first-pos "-" last-pos
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 362
+      line: 380
     - file: lint-http-rules/src/helpers/response_content.rs
       line: 100
     - file: lint-http-rules/src/violations/content_range.rs
@@ -11742,7 +11742,7 @@ sources:
     snippet: range-resp = incl-range "/" ( complete-length / "*" )
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 361
+      line: 379
     - file: lint-http-rules/src/helpers/response_content.rs
       line: 99
     - file: lint-http-rules/src/violations/content_range.rs
@@ -11752,7 +11752,7 @@ sources:
     snippet: unsatisfied-range = "*/" complete-length
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 345
+      line: 363
     - file: lint-http-rules/src/violations/content_range.rs
       line: 155
   - label: lint-http-rules/src/helpers/content_range.rs (11)
@@ -11760,7 +11760,7 @@ sources:
     snippet: A field value does not include leading or trailing whitespace.
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 331
+      line: 349
     - file: lint-http-rules/src/helpers/product.rs
       line: 197
     - file: lint-http-rules/src/rules/alt_used_valid.rs
@@ -12112,7 +12112,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_language_weight_valid.rs
       line: 181
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 1065
+      line: 1068
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 739
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
@@ -12820,7 +12820,7 @@ sources:
     - file: lint-http-rules/src/helpers/word.rs
       line: 89
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 824
+      line: 827
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 422
     - file: lint-http-rules/src/rules/pragma_token_valid.rs
@@ -12924,7 +12924,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_h3_advertisement_valid.rs
       line: 170
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 1036
+      line: 1039
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 371
     - file: lint-http-rules/src/rules/cache_control_directive_registered.rs
@@ -14839,7 +14839,7 @@ sources:
     snippet: The delta-seconds rule specifies a non-negative integer, representing time in seconds.
     cited_by:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 673
+      line: 676
     - file: lint-http-rules/src/rules/caching_directive_interaction.rs
       line: 243
   - label: cache_coherence
@@ -15197,7 +15197,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 121
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 674
+      line: 677
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
       line: 412
     - file: lint-http-rules/src/violations/delta_seconds.rs
@@ -15209,7 +15209,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 91
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
-      line: 681
+      line: 684
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
       line: 511
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
@@ -16058,7 +16058,7 @@ sources:
     snippet: The presence of a message body in a request is signaled by a Content-Length or Transfer-Encoding header field.
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
-      line: 204
+      line: 209
     - file: lint-http-rules/src/rules/multipart_content_type_and_body_consistent.rs
       line: 221
   - label: lint-http-rules/src/helpers/content_length.rs (2)
@@ -16066,7 +16066,7 @@ sources:
     snippet: If a message is received without Transfer-Encoding and with an invalid Content-Length header field, then the message framing is invalid and the recipient MUST treat it as an unrecoverable error, unless the field value can be successfully parsed as a comma-separated list (Section 5.6.1 of [HTTP]), all values in the list are valid, and all values in the list are the same (in which case, the message is processed with that single value used as the Content-Length field value).
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
-      line: 84
+      line: 86
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 122
     - file: lint-http-rules/src/violations/content_length.rs
@@ -16713,7 +16713,7 @@ sources:
     snippet: A request or response that includes message content can include a content-length header field.
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
-      line: 205
+      line: 210
     - file: lint-http-rules/src/rules/content_length_vs_transfer_encoding.rs
       line: 118
   - label: lint-http-rules/src/helpers/field_placement.rs

@@ -170,15 +170,23 @@ impl Rule for ContentLengthValid {
                                 )
                             }
                             crate::helpers::content_length::ContentLengthError::TooLarge(s) => {
-                                format!("Content-Length value too large: '{}'", s)
+                                // The value, and not this tool's integer: § 8.6 has a
+                                // recipient anticipate large numerals, and one past
+                                // 2^128 frames no message any recipient can hold.
+                                format!(
+                                    "Content-Length '{}' is a numeral of {} digits, past any length a recipient can hold, so no message can be framed by it",
+                                    crate::helpers::shown::shown_in_finding(s),
+                                    crate::helpers::headers::trim_ows(s).len()
+                                )
                             }
                             crate::helpers::content_length::ContentLengthError::MultipleValuesDiffer(
                                 a,
                                 b,
                             ) => {
                                 format!(
-                                    "Multiple Content-Length headers with differing values: '{}' vs '{}'",
-                                    a, b
+                                    "Content-Length states two different lengths, '{}' and '{}', so the message has no length a recipient can frame it by",
+                                    crate::helpers::shown::shown_in_finding(a),
+                                    crate::helpers::shown::shown_in_finding(b)
                                 )
                             }
                         };

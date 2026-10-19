@@ -31,4 +31,5 @@ severity = "error"
 
 ## Reported By
 
+- [basic_auth_base64_valid](../rules/basic_auth_base64_valid.md)
 - [sec_websocket_headers_consistent](../rules/sec_websocket_headers_consistent.md)

@@ -4222,10 +4222,17 @@ enabled = "true"
     /// Basic and Bearer rules that call the same credentials reader, and
     /// `http_date_whitespace_forbidden`, beside `warning_header_syntax`, on
     /// the five rules that read an HTTP-date after an `OWS` trim.
+    ///
+    /// **131, and it is the encoding's fine readers meeting.** The `Basic`
+    /// reader names which of RFC 4648's checks a credential fails, as the
+    /// WebSocket key's does, so `base64_character_forbidden`,
+    /// `base64_quantum_malformed` and `base64_pad_bits_invalid` each gain their
+    /// second declarer, and `base64_malformed` loses one: the `Digest` reader,
+    /// which asks only whether a value decodes, is the last that needs it.
     #[test]
     fn no_violation_is_emitted_by_two_rules() {
         /// Read from what the assertion prints, never incremented.
-        const CEILING: usize = 129;
+        const CEILING: usize = 131;
 
         let mut declarers: std::collections::BTreeMap<&str, Vec<&str>> =
             std::collections::BTreeMap::new();

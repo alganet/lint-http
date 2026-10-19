@@ -1028,7 +1028,6 @@ const WITHOUT_EXAMPLE: &[&str] = &[
     "alpn_protocol_name_length_invalid",
     "alt_svc_parameter_value_empty",
     "authority_tunnel_host_empty",
-    "base64_character_forbidden",
     "base64_pad_bits_invalid",
     "base64_quantum_malformed",
     "basic_credentials_control_character_forbidden",

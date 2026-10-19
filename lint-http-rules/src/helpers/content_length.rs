@@ -41,6 +41,8 @@ pub enum ContentLengthError {
     /// line it sat in.
     InvalidCharacter(char, String),
     TooLarge(String),
+    /// The first length the field states, and the first member stating
+    /// another.
     MultipleValuesDiffer(String, String),
 }
 
@@ -103,14 +105,17 @@ pub fn validate_content_length(headers: &HeaderMap) -> Result<Option<u128>, Cont
                 .map_err(|_| ContentLengthError::TooLarge(s.to_string()))?;
 
             match first_val {
+                // The members, not the lines they sit in: `3, 4` on one line
+                // differs from itself only member by member, and naming the
+                // line twice said nothing about which two lengths disagree.
                 None => {
                     first_val = Some(n);
-                    first_raw = s.to_string();
+                    first_raw = t.to_string();
                 }
                 Some(f) if f != n => {
                     return Err(ContentLengthError::MultipleValuesDiffer(
                         first_raw,
-                        s.to_string(),
+                        t.to_string(),
                     ));
                 }
                 _ => {}

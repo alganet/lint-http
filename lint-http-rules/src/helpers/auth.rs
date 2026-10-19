@@ -1361,7 +1361,31 @@ impl BasicCredentialsDefect {
     pub fn message(self) -> String {
         match self {
             Self::Empty => "Basic credentials token is empty".to_string(),
-            Self::Base64(e) => format!("Invalid base64 in Basic credentials: {}", e),
+            // Each says what is wrong with the encoding, in the reader's
+            // terms, rather than quoting the decoder's error: "Invalid padding"
+            // and "Invalid last symbol 0x52 ('R') at offset 13, decoded as
+            // 0b00010001" said which check failed and not what to fix.
+            Self::Base64(base64::DecodeError::InvalidByte(at, b'=')) => format!(
+                "Basic credentials are not base64: a '=' at offset {at}, where only the end of the encoding is padded"
+            ),
+            Self::Base64(base64::DecodeError::InvalidByte(at, b)) => format!(
+                "Basic credentials are not base64: {} at offset {at} is no character of the base64 alphabet",
+                crate::helpers::shown::describe_octet(b)
+            ),
+            Self::Base64(base64::DecodeError::InvalidLength(n)) => format!(
+                "Basic credentials are not base64: {n} symbols, a count no group of 24 bits encodes to"
+            ),
+            Self::Base64(base64::DecodeError::InvalidPadding) => {
+                "Basic credentials are not base64: the encoding is not padded out to a multiple of four characters with '='".to_string()
+            }
+            Self::Base64(base64::DecodeError::InvalidLastSymbol {
+                offset: at,
+                symbol: b,
+                ..
+            }) => format!(
+                "Basic credentials end in {} at offset {at}, which carries bits a conforming encoder sets to zero",
+                crate::helpers::shown::describe_octet(b)
+            ),
             Self::MissingColon => "Decoded Basic credentials missing ':' separator".to_string(),
             Self::UserIdControlCharacter(b) => {
                 format!("User-id contains control character: 0x{:02x}", b)
@@ -1398,8 +1422,15 @@ pub fn validate_basic_credentials(token68: &str) -> Result<(), BasicCredentialsD
     // Erroring out on a malformed encoding is RFC 4648's own instruction, not
     // strictness for its own sake — and RFC 7617 does not state otherwise.
     // cite(RFC 4648 § 3.3, label: base64 rejects non-alphabet): "Implementations MUST reject the encoded data if it contains characters outside the base alphabet when interpreting base-encoded data, unless the specification referring to this document explicitly states otherwise."
+    // The octets the line holds, not the string's UTF-8: a line read as
+    // written carries %xFF as U+00FF, and decoding its UTF-8 named 0xC3, an
+    // octet the sender never sent, at an offset one too early.
+    let octets: Vec<u8> = s
+        .chars()
+        .map(|c| u8::try_from(u32::from(c)).unwrap_or(0xFF))
+        .collect();
     let decoded = base64::engine::general_purpose::STANDARD
-        .decode(s)
+        .decode(&octets)
         .map_err(BasicCredentialsDefect::Base64)?;
     // find first colon separator
     // cite(RFC 7617 § 2): "constructs the user-pass by concatenating the user-id, a single colon (":") character, and the password"
