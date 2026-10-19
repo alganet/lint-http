@@ -1376,19 +1376,19 @@ sources:
     snippet: If token is an empty string, or if token is not an ASCII string, continue.
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 785
+      line: 789
   - label: content_security_policy_valid (2)
     section: § 2.2.2
     snippet: For each token returned by extracting header list values given Content-Security-Policy and response’s header list
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 750
+      line: 754
   - label: content_security_policy_valid (3)
     section: § 2.3
     snippet: Directive values may contain whitespace and VCHAR characters, ; excluding ";" and ",".
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 751
+      line: 755
   - label: content_security_policy_valid (4)
     section: § 2.3
     snippet: directive-name = 1*( ALPHA / DIGIT / "-" )
@@ -1492,7 +1492,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_report_to_named.rs
       line: 136
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 749
+      line: 753
   - label: lint-http-rules/src/helpers/framing.rs (2)
     section: § 2.2.1
     snippet: directive set contains a directive whose name is directive name
@@ -11256,7 +11256,7 @@ sources:
     - file: lint-http-rules/src/rules/content_encoding_registered.rs
       line: 251
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 762
+      line: 766
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 424
     - file: lint-http-rules/src/rules/language_tag_syntax.rs
