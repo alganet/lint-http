@@ -3474,7 +3474,7 @@ sources:
     snippet: This MUST be specified if a qop directive is sent (see above), and MUST NOT be specified if the server did not send a qop directive in the WWW-Authenticate header field.
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
-      line: 358
+      line: 362
 - label: RFC 2765
   url: https://www.rfc-editor.org/rfc/rfc2765.html
   fragments:
@@ -7465,13 +7465,13 @@ sources:
     snippet: 'For historical reasons, a sender MUST NOT generate the quoted string syntax for the following parameters: algorithm, qop, and nc.'
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
-      line: 410
+      line: 414
   - label: digest_auth_valid (2)
     section: § 3.4
     snippet: 'For historical reasons, a sender MUST only generate the quoted string syntax for the following parameters: username, realm, nonce, uri, response, cnonce, and opaque.'
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
-      line: 409
+      line: 413
     - file: lint-http-rules/src/violations/digest_credentials.rs
       line: 152
   - label: digest_auth_valid (3)
@@ -7479,7 +7479,7 @@ sources:
     snippet: If a parameter or its value is improper, or required parameters are missing, the proper response is a 4xx error code.
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
-      line: 284
+      line: 288
     - file: lint-http-rules/src/violations/digest_credentials.rs
       line: 124
   - label: username-star
@@ -7487,19 +7487,19 @@ sources:
     snippet: If the userhash parameter value is set "false" and the username contains characters not allowed inside the ABNF quoted-string production, the user's name can be sent with this parameter, using the extended notation defined in [RFC5987].
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
-      line: 449
+      line: 453
   - label: username-quoted
     section: § 3.4
     snippet: If the username contains characters not allowed inside the ABNF quoted-string production, the username* parameter can be used.
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
-      line: 311
+      line: 315
   - label: digest_auth_valid (4)
     section: § 3.4
     snippet: Sending both username and username* in the same header option MUST be treated as an error.
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
-      line: 285
+      line: 289
     - file: lint-http-rules/src/violations/digest_credentials.rs
       line: 235
   - label: cnonce
@@ -7507,13 +7507,13 @@ sources:
     snippet: This parameter MUST be used by all implementations.
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
-      line: 357
+      line: 361
   - label: digest_auth_valid (5)
     section: § 3.4.2
     snippet: A1       = unq(username) ":" unq(realm) ":" passwd
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
-      line: 244
+      line: 248
   - label: digest_auth_valid (6)
     section: § 3.8
     snippet: The Digest Authentication scheme can also be used for authenticating users to proxies, proxies to proxies, or proxies to origin servers by use of the Proxy-Authenticate and Proxy-Authorization header fields.
@@ -7922,7 +7922,7 @@ sources:
     snippet: '"Authorization" (as used in HTTP Digest Authentication, defined in [RFC7616]),'
     cited_by:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
-      line: 450
+      line: 454
   - label: reserved
     section: § 3.2.1
     snippet: Extension character encodings (mime-charset) are reserved for future use.
