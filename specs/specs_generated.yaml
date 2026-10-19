@@ -6683,7 +6683,7 @@ sources:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
       line: 604
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 684
+      line: 685
   - label: strict_transport_security_valid (6)
     section: § 6.1
     snippet: quoted-string  = <quoted-string, defined in [RFC2616], Section 2.2>

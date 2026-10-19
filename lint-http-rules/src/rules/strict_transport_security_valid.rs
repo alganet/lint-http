@@ -201,7 +201,7 @@ impl RuleMeta for StrictTransportSecurityValid {
             },
             Example {
                 compliance: Compliance::NonCompliant,
-                label: Some("— `includeSubDomains` must not have a value"),
+                label: Some("— `includeSubDomains` is valueless"),
                 snippet: "Strict-Transport-Security: max-age=63072000; includeSubDomains=1",
             },
             Example {
@@ -658,11 +658,12 @@ fn directive_defect<'a>(
         }
         "includesubdomains" => {
             // canonical name is includeSubDomains, but accept case-insensitively
-            // must NOT have a value (it is "valueless" per §6.1.2)
+            // valueless per § 6.1.2, which states no keyword: asserting the
+            // directive is its whole meaning, and the value is inert
             if kv.next().is_some() {
                 return Some((
                     &STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_FORBIDDEN,
-                    "Strict-Transport-Security 'includeSubDomains' directive must not have a value"
+                    "Strict-Transport-Security 'includeSubDomains' is a valueless directive written with a value, which no user agent reads: asserting the directive is the whole of what it says"
                         .into(),
                 ));
             }
@@ -675,7 +676,7 @@ fn directive_defect<'a>(
             if kv.next().is_some() {
                 return Some((
                     &STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_FORBIDDEN,
-                    "Strict-Transport-Security 'preload' directive must not have a value".into(),
+                    "Strict-Transport-Security 'preload' is a valueless directive written with a value, which no consumer of the preload convention reads".into(),
                 ));
             }
         }
@@ -931,12 +932,12 @@ mod tests {
     )]
     #[case::include_subdomains_valued(
         "max-age=1; includeSubDomains=1",
-        "must not have a value",
+        "a valueless directive written with a value",
         "strict_transport_security_directive_value_forbidden"
     )]
     #[case::preload_valued(
         "max-age=1; preload=1",
-        "must not have a value",
+        "a valueless directive written with a value",
         "strict_transport_security_directive_value_forbidden"
     )]
     #[case::value_character(

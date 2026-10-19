@@ -105,7 +105,7 @@ Strict-Transport-Security: max-age=31536000; includeSubDomains; includesubdomain
 Strict-Transport-Security:
 ```
 
-### ❌ Bad — `includeSubDomains` must not have a value
+### ❌ Bad — `includeSubDomains` is valueless
 
 ```http
 Strict-Transport-Security: max-age=63072000; includeSubDomains=1
