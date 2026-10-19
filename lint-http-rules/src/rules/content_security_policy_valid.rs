@@ -732,7 +732,11 @@ impl Rule for ContentSecurityPolicyValid {
                 }) {
                     out.push(ctx.report_with(
                         &CONTENT_SECURITY_POLICY_EMPTY,
-                        format!("{shown} header MUST not be empty"),
+                        // The grammar's, and not a keyword no document writes:
+                        // `1#serialized-policy` is at least one policy.
+                        format!(
+                            "{shown} names no policy on any of its lines, and the field is `1#serialized-policy`: at least one"
+                        ),
                     ));
                     continue;
                 }
@@ -1349,7 +1353,11 @@ mod tests {
             &cfg,
         )
         .unwrap();
-        assert!(v.message.contains("MUST not be empty"));
+        assert!(
+            v.message.contains("names no policy on any of its lines"),
+            "{}",
+            v.message
+        );
     }
 
     /// The source-expression half, each shape pinned to the entry it draws. The
