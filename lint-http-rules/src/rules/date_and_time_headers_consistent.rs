@@ -112,7 +112,8 @@ enum Timestamp {
 /// Only the first line is read: every field asked here but `Sunset` is a
 /// singleton whose repetition another rule reports. `Sunset` is read line by
 /// line below, through [`Timestamp::of`] in both of the walks that own it,
-/// because no other rule owns its repetition.
+/// because each line is a value to fix; its repetition is
+/// `singleton_fields_not_repeated`'s, as every other field's is.
 fn timestamp(headers: &hyper::HeaderMap, name: &str) -> Timestamp {
     headers.get(name).map_or(Timestamp::Absent, Timestamp::of)
 }
@@ -340,9 +341,10 @@ impl DateAndTimeHeadersConsistent {
     /// while the comparison is measured against an instant the message has to
     /// supply. Only the second has anything to sit behind.
     ///
-    /// Every field line is judged, not just the first: `Sunset` is a singleton
-    /// the repeated-singleton rule does not list, so a second line judged
-    /// nowhere would be a second line judged not at all. Two unreadable lines
+    /// Every field line is judged, not just the first: the repeated-singleton
+    /// rule reports that there are two, and says nothing of either value, so a
+    /// second line judged nowhere here would be a second line judged not at
+    /// all. Two unreadable lines
     /// are two values to fix, so each finding names the one it is about —
     /// without that a response states the same sentence twice and an operator
     /// cannot tell which line either of them is for.

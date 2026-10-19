@@ -5536,7 +5536,7 @@ sources:
     snippet: When the user agent generates an HTTP request, the user agent MUST NOT attach more than one Cookie header field.
     cited_by:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 242
+      line: 263
   - label: trace_method_echo
     section: § 4.2.1
     snippet: The user agent sends stored cookies to the origin server in the Cookie header.
@@ -5699,6 +5699,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/origin.rs
       line: 146
+    - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
+      line: 94
     - file: lint-http-rules/src/violations/origin.rs
       line: 30
   - label: lint-http-rules/src/helpers/origin.rs (7)
@@ -5717,6 +5719,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/request_target.rs
       line: 217
+  - label: singleton_fields_not_repeated
+    section: § 7.3
+    snippet: The user agent MUST NOT include more than one Origin header field in any HTTP request.
+    cited_by:
+    - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
+      line: 95
 - label: RFC 6455
   url: https://www.rfc-editor.org/rfc/rfc6455.html
   fragments:
@@ -8530,9 +8538,11 @@ sources:
     snippet: The Sunset value is an HTTP-date timestamp, as defined in Section 7.1.1.1 of [RFC7231], and SHOULD be a timestamp in the future.
     cited_by:
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 349
+      line: 351
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 396
+      line: 398
+    - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
+      line: 96
     - file: lint-http-rules/src/rules/sunset_and_deprecation_consistent.rs
       line: 137
     - file: lint-http-rules/src/violations/deprecation.rs
@@ -9420,7 +9430,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_coherence.rs
       line: 289
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 207
+      line: 208
   - label: cache_coherence (4)
     section: § 8.8.2
     snippet: The "Last-Modified" header field in a response provides a timestamp indicating the date and time at which the origin server believes the selected representation was last modified
@@ -10216,7 +10226,7 @@ sources:
     snippet: An origin server with a clock (as defined in Section 5.6.7) MUST generate a Date header field in all 2xx (Successful), 3xx (Redirection), and 4xx (Client Error) responses, and MAY generate a Date header field in 1xx (Informational) and 5xx (Server Error) responses.
     cited_by:
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 423
+      line: 425
     - file: lint-http-rules/src/violations/date.rs
       line: 55
   - label: date_and_time_headers_consistent (2)
@@ -10224,7 +10234,7 @@ sources:
     snippet: An origin server with a clock (as defined in Section 5.6.7) MUST NOT generate a Last-Modified date that is later than the server's time of message origination (Date, Section 6.6.1).
     cited_by:
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 318
+      line: 319
     - file: lint-http-rules/src/violations/last_modified.rs
       line: 51
   - label: early_data_header_safe_method
@@ -10724,7 +10734,7 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 29
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 279
+      line: 280
     - file: lint-http-rules/src/violations/http_date.rs
       line: 77
     - file: lint-http-rules/src/violations/http_date.rs
@@ -10762,7 +10772,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_date_syntax.rs
       line: 206
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 280
+      line: 281
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
       line: 153
     - file: lint-http-rules/src/rules/last_modified_rfc1123_syntax.rs
@@ -10814,7 +10824,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_no_fragment.rs
       line: 199
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 221
+      line: 242
   - label: lint-http-core/src/http_version.rs (3)
     section: § 2.5
     snippet: The first digit (major version) indicates the messaging syntax, whereas the second digit (minor version) indicates the highest minor version within that major version to which the sender is conformant (able to understand for future communication).
@@ -12002,7 +12012,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_fetch_user_value_valid.rs
       line: 143
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 523
+      line: 544
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
       line: 282
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
@@ -12052,7 +12062,7 @@ sources:
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
       line: 287
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 525
+      line: 546
   - label: lint-http-rules/src/helpers/headers.rs (7)
     section: § 5.5
     snippet: This is true for both list-based and singleton fields, since a singleton field might be erroneously sent with multiple members and detecting such errors improves interoperability.
@@ -12060,7 +12070,7 @@ sources:
     - file: lint-http-rules/src/helpers/headers.rs
       line: 485
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 526
+      line: 547
   - label: lint-http-rules/src/helpers/headers.rs (8)
     section: § 5.5
     snippet: field-content  = field-vchar [ 1*( SP / HTAB / field-vchar ) field-vchar ]
@@ -14140,7 +14150,7 @@ sources:
     snippet: 'such as an ABNF rule of #(values) defined in Section 5.6.1'
     cited_by:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 524
+      line: 545
   - label: singleton_fields_not_repeated (4)
     section: § 6.6.1
     snippet: The "Date" header field represents the date and time at which the message was originated, having the same semantics as the Origination Date Field (orig-date) defined in Section 3.6.1 of [RFC5322].
@@ -16817,13 +16827,13 @@ sources:
     snippet: This header field contains multiple values, but does not use a COMMA (",") as a separator, thereby preventing cookie-pairs from being sent on multiple field lines (see Section 5.2 of [HTTP]).
     cited_by:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 191
+      line: 212
   - label: singleton_fields_not_repeated (2)
     section: § 8.2.3
     snippet: To allow for better compression efficiency, the Cookie header field MAY be split into separate header fields, each with one or more cookie-pairs.
     cited_by:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 192
+      line: 213
   - label: status
     section: § 8.6
     snippet: HTTP/2 does not support the 101 (Switching Protocols) informational status code (Section 15.2.2 of [HTTP]).
@@ -17222,7 +17232,7 @@ sources:
     snippet: To allow for better compression efficiency, the Cookie header field ([COOKIES]) MAY be split into separate field lines, each with one or more cookie-pairs, before compression.
     cited_by:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 193
+      line: 214
   - label: status_426_upgrade_valid
     section: § 4.5
     snippet: HTTP/3 does not support the HTTP Upgrade mechanism (Section 7.8 of [HTTP]) or the 101 (Switching Protocols) informational status code (Section 15.2.2 of [HTTP]).

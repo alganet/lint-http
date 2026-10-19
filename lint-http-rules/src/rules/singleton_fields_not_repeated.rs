@@ -84,6 +84,16 @@ pub struct SingletonFieldsNotRepeated;
 // those words. Its reader judged two `chat` lines as a token holding a comma.
 // cite(RFC 6455 § 4.3, label: Sec-WebSocket-Protocol-Server): "Sec-WebSocket-Protocol-Server = token"
 // cite(RFC 6455 § 11.3.4): "However, the |Sec-WebSocket-Protocol| header field MUST NOT appear more than once in an HTTP response."
+//
+// `Origin` and `Sunset` each have a reader of their own value that reads every
+// line or the first, and neither counted them, so a second line with one value
+// drew nothing anywhere. `Origin`'s list is space-separated, so a comma join is
+// no value of it, and RFC 6454 states the repetition in a sentence of its own;
+// `Sunset = HTTP-date` is too short to quote, as `Date` is, and its section's
+// definitional sentence carries it.
+// cite(RFC 6454 § 7.1): "origin-list-or-null = %x6E %x75 %x6C %x6C / origin-list"
+// cite(RFC 6454 § 7.3): "The user agent MUST NOT include more than one Origin header field in any HTTP request."
+// cite(RFC 8594 § 3): "The Sunset value is an HTTP-date timestamp, as defined in Section 7.1.1.1 of [RFC7231], and SHOULD be a timestamp in the future."
 const SINGLETON_FIELDS: &[(&str, &str, Split)] = &[
     (
         "server",
@@ -165,6 +175,17 @@ const SINGLETON_FIELDS: &[(&str, &str, Split)] = &[
         "sec-websocket-protocol",
         "`Sec-WebSocket-Protocol-Server = token` (RFC 6455 §4.3)",
         Split::PermittedInARequest,
+    ),
+    (
+        "origin",
+        "`origin-list-or-null = %x6E %x75 %x6C %x6C / origin-list`, a space-separated list \
+         (RFC 6454 §7.1), and a user agent must not send the field more than once (§7.3)",
+        Split::Forbidden,
+    ),
+    (
+        "sunset",
+        "`Sunset = HTTP-date` (RFC 8594 §3)",
+        Split::Forbidden,
     ),
 ];
 
@@ -343,12 +364,12 @@ enabled = true
          grammars this catalogue has read and cited are counted, and an unknown field name is \
          never assumed to be a singleton. They are: `Server`, `User-Agent`, `Date`, \
          `Last-Modified`, `Content-Range`, `Range`, `If-Range`, `Authorization`, \
-         `Proxy-Authorization`, `Age`, `Expires`, `Cookie`, and the WebSocket handshake's \
-         `Sec-WebSocket-Key`, `Sec-WebSocket-Accept`, in a request `Sec-WebSocket-Version` and in a \
-         response `Sec-WebSocket-Protocol` \
+         `Proxy-Authorization`, `Age`, `Expires`, `Cookie`, `Origin`, `Sunset`, and the \
+         WebSocket handshake's `Sec-WebSocket-Key`, `Sec-WebSocket-Accept`, in a request \
+         `Sec-WebSocket-Version` and in a response `Sec-WebSocket-Protocol` \
          — for `Age`, RFC 9111 §5.1 says the word *singleton* outright; for `Cookie` RFC 6265 \
-         §5.4 states the prohibition in as many words, and RFC 6455 §11.3 does for each \
-         handshake field. The server's `Sec-WebSocket-Version` is `1#version`, so a response \
+         §5.4 states the prohibition in as many words, as RFC 6454 §7.3 does for `Origin` and \
+         RFC 6455 §11.3 for each handshake field. The server's `Sec-WebSocket-Version` is `1#version`, so a response \
          may repeat it, and the client's `Sec-WebSocket-Protocol` is `1#token`, so a request \
          may repeat that.\
          \n\n\
@@ -878,6 +899,10 @@ mod tests {
     // helpers build HTTP/1.1 messages, which is what makes this an ordinary row
     // here and what the version cases below say out loud.
     #[case("cookie", "a=1")]
+    // The two rows whose own readers read each line or the first and counted
+    // none, so one value written twice drew nothing anywhere.
+    #[case("origin", "https://a.example")]
+    #[case("sunset", "Sat, 31 Dec 2050 23:59:59 GMT")]
     fn every_table_row_fires_on_its_second_line(#[case] name: &str, #[case] value: &str) {
         let tx = response_with_lines(&[(name, value), (name, value)]);
         let msg = run(&tx).unwrap_or_else(|| panic!("{name} not reported in response"));
