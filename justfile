@@ -165,11 +165,18 @@ genregistries:
         with urllib.request.urlopen(req) as r:
             return r.read().decode("utf-8")
 
+    # IANA moved the date in 2026: the `.xhtml` page now redirects to one that
+    # prints it as an `<h3>` and a one-item list instead of a `<dt>`/`<dd>`
+    # pair. Both are read, so a page served either way still dates the file.
     def updated(index):
-        m = re.search(r"<dt>Last Updated</dt>\s*<dd>(\d{4}-\d{2}-\d{2})</dd>", fetch(index))
+        m = re.search(
+            r"<dt>Last Updated</dt>\s*<dd>(\d{4}-\d{2}-\d{2})</dd>"
+            r"|Last Updated</h3>\s*<ul[^>]*>\s*<li>(\d{4}-\d{2}-\d{2})</li>",
+            fetch(index),
+        )
         if not m:
             raise SystemExit(f"{BASE}{index}: no 'Last Updated' date")
-        return m.group(1)
+        return m.group(1) or m.group(2)
 
     def rows(path, header):
         body = fetch(path)
