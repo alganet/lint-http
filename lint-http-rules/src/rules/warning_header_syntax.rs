@@ -12,6 +12,7 @@ use crate::helpers::shown::{describe_char, shown_in_finding};
 use crate::helpers::token::find_invalid_token_char;
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
+use crate::violations::http_date::{outside_the_calendar, HTTP_DATE_CALENDAR_INVALID};
 use crate::violations::http_date::{
     HTTP_DATE_DAY_NAME_CONFLICTING, HTTP_DATE_EMPTY, HTTP_DATE_MALFORMED, HTTP_DATE_OBSOLETE,
     HTTP_DATE_WHITESPACE_FORBIDDEN, RFC_5322_3_3, RFC_9110_5_6_7,
@@ -92,6 +93,7 @@ static DECLARED: &[&ViolationDef] = &[
     &HTTP_DATE_OBSOLETE,
     &HTTP_DATE_WHITESPACE_FORBIDDEN,
     &HTTP_DATE_DAY_NAME_CONFLICTING,
+    &HTTP_DATE_CALENDAR_INVALID,
     &HTTP_DATE_EMPTY,
     // Closure, not reach: a shared reader this rule calls can return the ids
     // below, and no value it reads arrives at them. Declared so an operator's
@@ -889,6 +891,23 @@ fn validate_warn_date(quoted: &str) -> Result<(), Defect> {
             &HTTP_DATE_DAY_NAME_CONFLICTING,
             format!(
                 "has a warn-date naming a weekday its own date does not fall on: '{}'",
+                shown_in_finding(&inner)
+            ),
+        ));
+    }
+
+    // And a day, time or year outside RFC 5322 § 3.3's bounds derives from the
+    // production as well, and is no date-time that section admits: the same
+    // paragraph's sentence, and not the one below about a value no format reads.
+    // cite(RFC 5322 § 3.3): "A date-time specification MUST be semantically valid."
+    if crate::http_date::check_imf_fixdate(&inner)
+        == Err(crate::http_date::HttpDateDefect::CalendarInvalid)
+    {
+        return Err(Defect::named(
+            &HTTP_DATE_CALENDAR_INVALID,
+            format!(
+                "has a warn-date that {}: '{}'",
+                outside_the_calendar(&inner),
                 shown_in_finding(&inner)
             ),
         ));

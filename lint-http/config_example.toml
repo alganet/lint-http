@@ -2346,6 +2346,11 @@ severity = "error"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.http_date_calendar_invalid]
+# Timestamp names a day, time or year outside the bounds RFC 5322 gives it
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.http_date_day_name_conflicting]
 # Timestamp names a weekday its own date does not fall on
 # MUST obliges the sender, so this defaults to error.

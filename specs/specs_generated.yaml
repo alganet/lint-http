@@ -3411,13 +3411,15 @@ sources:
     snippet: ; 00:00:00 - 23:59:59
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 154
+      line: 190
+    - file: lint-http-core/src/http_date.rs
+      line: 666
   - label: lint-http-core/src/http_date.rs (2)
     section: § 3.3.1
     snippet: date1        = 2DIGIT SP month SP 4DIGIT
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 153
+      line: 189
   - label: lint-http-rules/src/helpers/quoted_string.rs
     section: § 2.2
     snippet: TEXT           = <any OCTET except CTLs, but including LWS>
@@ -3706,7 +3708,7 @@ sources:
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
       line: 248
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 801
+      line: 803
     - file: lint-http-rules/src/violations/uri.rs
       line: 350
   - label: lint-http-rules/src/helpers/authority.rs (9)
@@ -4329,15 +4331,27 @@ sources:
     snippet: The year is any numeric year 1900 or later.
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 173
+      line: 209
     - file: lint-http-core/src/http_date.rs
-      line: 595
+      line: 654
+    - file: lint-http-core/src/http_date.rs
+      line: 737
+    - file: lint-http-rules/src/violations/http_date.rs
+      line: 252
   - label: lint-http-core/src/http_date.rs (2)
+    section: § 3.3
+    snippet: the numeric day-of-month MUST be between 1 and the number of days allowed for the specified month (in the specified year), the time-of-day MUST be in the range 00:00:00 through 23:59:60
+    cited_by:
+    - file: lint-http-core/src/http_date.rs
+      line: 653
+    - file: lint-http-rules/src/violations/http_date.rs
+      line: 251
+  - label: lint-http-core/src/http_date.rs (3)
     section: § 3.3
     snippet: the time-of-day MUST be in the range 00:00:00 through 23:59:60
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 174
+      line: 210
   - label: lint-http-rules/src/helpers/mailbox.rs
     section: § 3.2.1
     snippet: quoted-pair = ("\" (VCHAR / WSP)) / obs-qp
@@ -4576,6 +4590,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/violations/mailbox.rs
       line: 283
+  - label: warning_header_syntax
+    section: § 3.3
+    snippet: A date-time specification MUST be semantically valid.
+    cited_by:
+    - file: lint-http-rules/src/rules/warning_header_syntax.rs
+      line: 902
 - label: RFC 5646
   url: https://www.rfc-editor.org/rfc/rfc5646.html
   fragments:
@@ -5006,7 +5026,7 @@ sources:
     snippet: Change the status of [RFC2109] to Historic (it has already been obsoleted by [RFC2965]).
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 806
+      line: 824
     - file: lint-http-rules/src/violations/cookie.rs
       line: 406
   - label: cookie_attribute_consistent (2)
@@ -5102,7 +5122,7 @@ sources:
     snippet: (Notice that attributes with unrecognized attribute-names are ignored.)
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 807
+      line: 825
     - file: lint-http-rules/src/violations/cookie.rs
       line: 407
   - label: cookie_domain_matching
@@ -5174,7 +5194,7 @@ sources:
     snippet: sane-cookie-date  = <rfc1123-date, defined in [RFC2616], Section 3.3.1>
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 152
+      line: 188
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
       line: 679
   - label: lint-http-rules/src/helpers/cookie.rs
@@ -5273,6 +5293,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 1457
+    - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
+      line: 779
     - file: lint-http-rules/src/violations/cookie.rs
       line: 1127
   - label: lint-http-rules/src/helpers/cookie.rs (6)
@@ -6821,31 +6843,31 @@ sources:
     snippet: Warning = 1#warning-value
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 502
+      line: 504
   - label: warning_header_syntax (2)
     section: § 5.5
     snippet: Warning header fields can in general be applied to any message, however some warn-codes are specific to caches and can only be applied to response messages.
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 293
+      line: 295
   - label: warning_header_syntax (3)
     section: § 5.5
     snippet: Warnings are assigned three digit warn-codes.
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 573
+      line: 575
   - label: warning_header_syntax (4)
     section: § 5.5
     snippet: warn-agent = ( uri-host [ ":" port ] ) / pseudonym
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 769
+      line: 771
   - label: warn-code grammar
     section: § 5.5
     snippet: warn-code = 3DIGIT warn-agent = ( uri-host [ ":" port ] ) / pseudonym
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 572
+      line: 574
     - file: lint-http-rules/src/violations/warning.rs
       line: 105
   - label: warning_header_syntax (5)
@@ -6853,15 +6875,15 @@ sources:
     snippet: warn-date = DQUOTE HTTP-date DQUOTE
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 695
+      line: 697
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 842
+      line: 844
   - label: warn-text position
     section: § 5.5
     snippet: warn-text = quoted-string
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 630
+      line: 632
     - file: lint-http-rules/src/violations/warning.rs
       line: 144
   - label: warning-value assembly
@@ -6869,7 +6891,7 @@ sources:
     snippet: warning-value = warn-code SP warn-agent SP warn-text [ SP warn-date ]
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 566
+      line: 568
     - file: lint-http-rules/src/violations/warning.rs
       line: 50
     - file: lint-http-rules/src/violations/warning.rs
@@ -8508,9 +8530,9 @@ sources:
     snippet: The Sunset value is an HTTP-date timestamp, as defined in Section 7.1.1.1 of [RFC7231], and SHOULD be a timestamp in the future.
     cited_by:
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 335
+      line: 349
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 376
+      line: 396
     - file: lint-http-rules/src/rules/sunset_and_deprecation_consistent.rs
       line: 137
     - file: lint-http-rules/src/violations/deprecation.rs
@@ -9084,7 +9106,7 @@ sources:
     - file: lint-http-rules/src/rules/timing_allow_origin_valid.rs
       line: 271
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 503
+      line: 505
     - file: lint-http-rules/src/violations/list.rs
       line: 118
   - label: accept_patch_header_valid (5)
@@ -9398,7 +9420,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_coherence.rs
       line: 289
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 205
+      line: 207
   - label: cache_coherence (4)
     section: § 8.8.2
     snippet: The "Last-Modified" header field in a response provides a timestamp indicating the date and time at which the origin server believes the selected representation was last modified
@@ -9552,23 +9574,23 @@ sources:
     snippet: If-Modified-Since = HTTP-date
     cited_by:
     - file: lint-http-rules/src/rules/conditional_date_syntax.rs
-      line: 200
+      line: 202
   - label: conditional_date_syntax (2)
     section: § 13.1.4
     snippet: If-Unmodified-Since = HTTP-date
     cited_by:
     - file: lint-http-rules/src/rules/conditional_date_syntax.rs
-      line: 201
+      line: 203
   - label: conditional_date_syntax (3)
     section: § 5.5
     snippet: A field value does not include leading or trailing whitespace
     cited_by:
     - file: lint-http-rules/src/rules/conditional_date_syntax.rs
-      line: 202
+      line: 204
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
-      line: 145
+      line: 152
     - file: lint-http-rules/src/rules/last_modified_rfc1123_syntax.rs
-      line: 134
+      line: 136
   - label: conditional_etag_syntax
     section: § 13.1.1
     snippet: 'If-Match = "*" / #entity-tag'
@@ -9582,9 +9604,9 @@ sources:
     snippet: A recipient MUST ignore the If-Modified-Since header field if the received field value is not a valid HTTP-date, the field value has more than one member, or if the request method is neither GET nor HEAD.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 201
+      line: 203
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 237
+      line: 239
     - file: lint-http-rules/src/violations/conditional.rs
       line: 82
   - label: conditional_headers_consistent (2)
@@ -9592,7 +9614,7 @@ sources:
     snippet: the condition in If-None-Match is considered to be a more accurate replacement for the condition in If-Modified-Since, and the two are only combined for the sake of interoperating with older intermediaries that might not implement If-None-Match.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 236
+      line: 238
     - file: lint-http-rules/src/violations/conditional.rs
       line: 27
   - label: conditional_headers_consistent (3)
@@ -9600,19 +9622,19 @@ sources:
     snippet: A recipient MUST ignore the If-Unmodified-Since header field if the received field value is not a valid HTTP-date (including when the field value appears to be a list of dates).
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 202
+      line: 204
   - label: conditional_headers_consistent (4)
     section: § 13.1.4
     snippet: the condition in If-Match is considered to be a more accurate replacement for the condition in If-Unmodified-Since, and the two are only combined for the sake of interoperating with older intermediaries that might not implement If-Match.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 397
+      line: 405
   - label: conditional_headers_consistent (5)
     section: § 13.1.5
     snippet: A client MUST NOT generate an If-Range header field containing an entity tag that is marked as weak.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 277
+      line: 279
     - file: lint-http-rules/src/violations/if_range.rs
       line: 89
   - label: conditional_headers_consistent (6)
@@ -9620,7 +9642,7 @@ sources:
     snippet: A client MUST NOT generate an If-Range header field in a request that does not contain a Range header field.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 405
+      line: 413
     - file: lint-http-rules/src/rules/status_206_required_fields.rs
       line: 65
     - file: lint-http-rules/src/violations/if_range.rs
@@ -9630,7 +9652,7 @@ sources:
     snippet: A valid entity-tag can be distinguished from a valid HTTP-date by examining the first three characters for a DQUOTE.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 292
+      line: 294
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 677
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
@@ -9640,7 +9662,7 @@ sources:
     snippet: If-Range = entity-tag / HTTP-date
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 291
+      line: 293
     - file: lint-http-rules/src/rules/no_store_enforced.rs
       line: 295
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
@@ -10166,7 +10188,7 @@ sources:
     - file: lint-http-rules/src/rules/context_fields_direction.rs
       line: 62
     - file: lint-http-rules/src/rules/retry_after_date_or_delay.rs
-      line: 130
+      line: 132
     - file: lint-http-rules/src/rules/retry_after_status_valid.rs
       line: 172
     - file: lint-http-rules/src/violations/retry_after.rs
@@ -10194,7 +10216,7 @@ sources:
     snippet: An origin server with a clock (as defined in Section 5.6.7) MUST generate a Date header field in all 2xx (Successful), 3xx (Redirection), and 4xx (Client Error) responses, and MAY generate a Date header field in 1xx (Informational) and 5xx (Server Error) responses.
     cited_by:
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 403
+      line: 423
     - file: lint-http-rules/src/violations/date.rs
       line: 55
   - label: date_and_time_headers_consistent (2)
@@ -10202,7 +10224,7 @@ sources:
     snippet: An origin server with a clock (as defined in Section 5.6.7) MUST NOT generate a Last-Modified date that is later than the server's time of message origination (Date, Section 6.6.1).
     cited_by:
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 304
+      line: 318
     - file: lint-http-rules/src/violations/last_modified.rs
       line: 51
   - label: early_data_header_safe_method
@@ -10592,7 +10614,7 @@ sources:
     snippet: Last-Modified = HTTP-date
     cited_by:
     - file: lint-http-rules/src/rules/last_modified_rfc1123_syntax.rs
-      line: 133
+      line: 135
   - label: link_header_valid
     section: § 5.6.3
     snippet: A recipient MUST parse for such bad whitespace and remove it before interpreting the protocol element.
@@ -10610,7 +10632,7 @@ sources:
     snippet: OWS            = *( SP / HTAB )
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 400
+      line: 452
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1295
     - file: lint-http-rules/src/helpers/headers.rs
@@ -10676,7 +10698,7 @@ sources:
     snippet: 00:00:00 - 23:59:60 (leap second)
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 172
+      line: 208
   - label: lint-http-core/src/http_date.rs (2)
     section: § 5.6.7
     snippet: A recipient that parses a timestamp value in an HTTP field MUST accept all three HTTP-date formats.
@@ -10684,15 +10706,15 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 30
     - file: lint-http-core/src/http_date.rs
-      line: 283
+      line: 321
   - label: lint-http-core/src/http_date.rs (3)
     section: § 5.6.7
     snippet: A sender MUST NOT generate additional whitespace in an HTTP-date beyond that specifically included as SP in the grammar
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 329
+      line: 367
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 866
+      line: 868
     - file: lint-http-rules/src/violations/http_date.rs
       line: 170
   - label: lint-http-core/src/http_date.rs (4)
@@ -10702,7 +10724,7 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 29
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 265
+      line: 279
     - file: lint-http-rules/src/violations/http_date.rs
       line: 77
     - file: lint-http-rules/src/violations/http_date.rs
@@ -10712,41 +10734,43 @@ sources:
     snippet: IMF-fixdate  = day-name "," SP date1 SP time-of-day SP GMT
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 204
+      line: 240
     - file: lint-http-core/src/http_date.rs
-      line: 328
+      line: 366
   - label: lint-http-core/src/http_date.rs (6)
     section: § 5.6.7
     snippet: The semantics of day-name, day, month, year, and time-of-day are the same as those defined for the Internet Message Format constructs with the corresponding name ([RFC5322], Section 3.3).
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 171
+      line: 207
     - file: lint-http-core/src/http_date.rs
-      line: 490
+      line: 542
     - file: lint-http-core/src/http_date.rs
-      line: 564
+      line: 618
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 884
+      line: 886
     - file: lint-http-rules/src/violations/http_date.rs
       line: 209
+    - file: lint-http-rules/src/violations/http_date.rs
+      line: 250
   - label: lint-http-core/src/http_date.rs (7)
     section: § 5.6.7
     snippet: When a sender generates a field that contains one or more timestamps defined as HTTP-date, the sender MUST generate those timestamps in the IMF-fixdate format.
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 551
+      line: 605
     - file: lint-http-rules/src/rules/conditional_date_syntax.rs
-      line: 204
+      line: 206
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 266
+      line: 280
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
-      line: 146
+      line: 153
     - file: lint-http-rules/src/rules/last_modified_rfc1123_syntax.rs
-      line: 136
+      line: 138
     - file: lint-http-rules/src/rules/retry_after_date_or_delay.rs
-      line: 213
+      line: 215
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 924
+      line: 943
     - file: lint-http-rules/src/violations/expires.rs
       line: 174
     - file: lint-http-rules/src/violations/http_date.rs
@@ -10756,7 +10780,7 @@ sources:
     snippet: obs-date = rfc850-date / asctime-date
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 552
+      line: 606
   - label: lint-http-core/src/http_transaction.rs
     section: § 15
     snippet: 'A single request can have multiple associated responses: zero or more "interim" (non-final) responses with status codes in the "informational" (1xx) range, followed by exactly one "final" response with a status code in one of the other ranges.'
@@ -10844,7 +10868,7 @@ sources:
     - file: lint-http-rules/src/rules/status_code_valid_range.rs
       line: 185
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 489
+      line: 491
     - file: lint-http-rules/src/violations/mod.rs
       line: 1535
     - file: lint-http-rules/src/violations/request_target.rs
@@ -11788,7 +11812,7 @@ sources:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 358
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 491
+      line: 493
   - label: lint-http-rules/src/helpers/cookie.rs
     section: § 9.2.1
     snippet: Of the request methods defined by this specification, the GET, HEAD, OPTIONS, and TRACE methods are defined to be safe.
@@ -11948,7 +11972,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_used_valid.rs
       line: 149
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 198
+      line: 200
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
       line: 288
     - file: lint-http-rules/src/rules/content_length_valid.rs
@@ -11966,7 +11990,7 @@ sources:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
       line: 220
     - file: lint-http-rules/src/rules/retry_after_date_or_delay.rs
-      line: 137
+      line: 139
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
       line: 153
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
@@ -12454,7 +12478,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 548
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 867
+      line: 869
     - file: lint-http-rules/src/violations/quoted_string.rs
       line: 133
     - file: lint-http-rules/src/violations/quoted_string.rs
@@ -12580,7 +12604,7 @@ sources:
     - file: lint-http-rules/src/rules/cached_validators_reused.rs
       line: 126
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 250
+      line: 252
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 111
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
@@ -12774,7 +12798,7 @@ sources:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 289
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
-      line: 207
+      line: 218
   - label: lint-http-rules/src/helpers/stored_response.rs (3)
     section: § 9.2.3
     snippet: This specification defines caching semantics for GET, HEAD, and POST
@@ -12796,7 +12820,7 @@ sources:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 290
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
-      line: 208
+      line: 219
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
       line: 179
   - label: lint-http-rules/src/helpers/stored_response.rs (6)
@@ -12892,7 +12916,7 @@ sources:
     - file: lint-http-rules/src/helpers/validator.rs
       line: 148
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 308
+      line: 310
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 361
     - file: lint-http-rules/src/rules/etag_and_content_encoding_consistent.rs
@@ -14032,13 +14056,13 @@ sources:
     snippet: A delay-seconds value is a non-negative decimal integer, representing time in seconds.
     cited_by:
     - file: lint-http-rules/src/rules/retry_after_date_or_delay.rs
-      line: 177
+      line: 179
   - label: retry_after_date_or_delay (2)
     section: § 10.2.3
     snippet: Retry-After = HTTP-date / delay-seconds
     cited_by:
     - file: lint-http-rules/src/rules/retry_after_date_or_delay.rs
-      line: 155
+      line: 157
     - file: lint-http-rules/src/violations/retry_after.rs
       line: 83
   - label: retry_after_status_valid
@@ -14774,7 +14798,7 @@ sources:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 659
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 806
+      line: 808
   - label: via_header_syntax (11)
     section: § 7.6.3
     snippet: received-protocol = [ protocol-name "/" ] protocol-version
@@ -14810,7 +14834,7 @@ sources:
     snippet: Prior to 1995, there were three different formats commonly used by servers to communicate timestamps.
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 923
+      line: 942
   - label: websocket_handshake_valid
     section: § 7.8
     snippet: A server MAY choose to ignore the order of preference indicated by the client and select the new protocol(s) based on other factors, such as the nature of the request or the current load on the server.
@@ -15143,7 +15167,7 @@ sources:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
       line: 310
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
-      line: 188
+      line: 199
     - file: lint-http-rules/src/violations/expires.rs
       line: 111
   - label: expires_and_cache_control_consistent (4)
@@ -15159,7 +15183,7 @@ sources:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
       line: 189
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
-      line: 144
+      line: 151
     - file: lint-http-rules/src/violations/expires.rs
       line: 173
   - label: expires_date_syntax
@@ -15167,7 +15191,7 @@ sources:
     snippet: Likewise, if a response includes the s-maxage directive (Section 5.2.2.10), a shared cache recipient MUST ignore the Expires header field.
     cited_by:
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
-      line: 189
+      line: 200
   - label: immutable_cache_never_stale
     section: § 4
     snippet: When more than one suitable response is stored, a cache MUST use the most recent one (as determined by the Date header field).
@@ -15485,7 +15509,7 @@ sources:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 306
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
-      line: 209
+      line: 220
     - file: lint-http-rules/src/rules/prefer_header_and_preference_applied.rs
       line: 288
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
@@ -15627,7 +15651,7 @@ sources:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 307
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
-      line: 210
+      line: 221
   - label: lint-http-rules/src/helpers/stored_response.rs (25)
     section: § 5.3
     snippet: A cache recipient MUST interpret invalid date formats, especially the value "0", as representing a time in the past (i.e., "already expired").
@@ -15639,7 +15663,7 @@ sources:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
       line: 285
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
-      line: 153
+      line: 160
     - file: lint-http-rules/src/violations/expires.rs
       line: 175
   - label: lint-http-rules/src/helpers/stored_response.rs (26)
@@ -15791,13 +15815,13 @@ sources:
     snippet: The information it carried can be gleaned from examining other header fields, such as Age.
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 434
+      line: 436
   - label: the obsoletion
     section: § 5.5
     snippet: This specification obsoletes it, as it is not widely generated or surfaced to users.
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
-      line: 433
+      line: 435
     - file: lint-http-rules/src/violations/warning.rs
       line: 210
 - label: RFC 9112
@@ -15836,9 +15860,9 @@ sources:
     snippet: field-line   = field-name ":" OWS field-value OWS
     cited_by:
     - file: lint-http-rules/src/rules/conditional_date_syntax.rs
-      line: 203
+      line: 205
     - file: lint-http-rules/src/rules/last_modified_rfc1123_syntax.rs
-      line: 135
+      line: 137
   - label: content_length_vs_transfer_encoding
     section: § 6.3
     snippet: An intermediary that chooses to forward the message MUST first remove the received Content-Length field and process the Transfer-Encoding

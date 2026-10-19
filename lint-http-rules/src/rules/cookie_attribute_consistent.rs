@@ -770,6 +770,24 @@ impl CookieAttributeConsistent {
                 // answerable means the splitter handing the value over as
                 // written, which is every attribute's question and not this
                 // one's.
+                // A day its month lacks, or a time past 23:59:59, written in
+                // the form § 4.1.1 asked for. § 5.1.1 fails to parse a date
+                // that does not exist, and an `rfc1123-date` has no year floor
+                // to cross, which `check_rfc1123_date_before_1900` answered
+                // above, so what is left is the attribute lost.
+                //
+                // cite(RFC 6265 § 5.1.1): "If no such date exists, abort these steps and fail to parse the cookie-date."
+                crate::http_date::HttpDateDefect::CalendarInvalid => ctx.report_with(
+                    &COOKIE_EXPIRES_DATE_MALFORMED,
+                    about(&format!(
+                        "Set-Cookie attribute 'Expires' is no date-time § 5.1.1 can find, \
+                         since {}, so it fails to parse and a user agent ignores the attribute \
+                         and keeps the cookie for the session: '{value}'",
+                        crate::http_date::rfc1123_date_fault(value)
+                            .or_else(|| crate::http_date::calendar_fault(value))
+                            .unwrap_or_else(|| "its parts name no instant".to_string())
+                    )),
+                ),
                 crate::http_date::HttpDateDefect::SurroundingWhitespace
                 | crate::http_date::HttpDateDefect::Unparsable => {
                     if crate::helpers::cookie::cookie_date_is_readable(value) {
@@ -1943,6 +1961,11 @@ mod tests {
     // `rfc1123-date`. § 5.1.1 reads 1899 as itself and 0001 as 2001.
     #[case("SID=1; Expires=Sun, 31 Dec 1899 23:59:59 GMT", None)]
     #[case("SID=1; Expires=Mon, 01 Jan 0001 00:00:00 GMT", None)]
+    // Both: a year RFC 2616 admits, and a leap second it does not.
+    #[case(
+        "SID=1; Expires=Sun, 31 Dec 1899 23:59:60 GMT",
+        Some("cookie_expires_date_malformed")
+    )]
     // The first of January 0001 was a Monday, so this one names a weekday its
     // date does not fall on, as the 1994 row above does.
     #[case(
@@ -1958,6 +1981,12 @@ mod tests {
     // refuses it, so the cookie lasts for the session.
     #[case(
         "SID=1; Expires=Sat, 31 Dec 2016 23:59:60 GMT",
+        Some("cookie_expires_date_malformed")
+    )]
+    // A day September does not have, in the form § 4.1.1 asked for: § 5.1.1
+    // finds no such date, and the attribute is lost.
+    #[case(
+        "SID=1; Expires=Thu, 31 Sep 2026 07:38:00 GMT",
         Some("cookie_expires_date_malformed")
     )]
     fn expires_reports_what_a_user_agent_can_read(

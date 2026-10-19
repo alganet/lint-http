@@ -15,6 +15,7 @@ use crate::violations::http_date::{
     http_date_defect, HTTP_DATE_DAY_NAME_CONFLICTING, HTTP_DATE_MALFORMED, HTTP_DATE_OBSOLETE,
     RFC_5322_3_3, RFC_9110_5_6_7,
 };
+use crate::violations::http_date::{outside_the_calendar, HTTP_DATE_CALENDAR_INVALID};
 use crate::violations::http_date::{HTTP_DATE_EMPTY, HTTP_DATE_WHITESPACE_FORBIDDEN};
 use crate::violations::if_range::{
     IF_RANGE_EMPTY, IF_RANGE_FORBIDDEN, IF_RANGE_VALIDATOR_WEAK_FORBIDDEN, RFC_9110_13_1_5,
@@ -54,6 +55,7 @@ static DECLARED: &[&ViolationDef] = &[
     &HTTP_DATE_MALFORMED,
     &HTTP_DATE_OBSOLETE,
     &HTTP_DATE_DAY_NAME_CONFLICTING,
+    &HTTP_DATE_CALENDAR_INVALID,
     // Closure, not reach: a shared reader this rule calls can return the ids
     // below, and no value it reads arrives at them. Declared so an operator's
     // `[violations.<id>]` resolves against this rule rather than being dropped,
@@ -332,6 +334,12 @@ fn if_range_value_defect(
             crate::http_date::HttpDateDefect::DayNameConflicting => format!(
                 "If-Range timestamp '{shown}' names a weekday its own date does not fall on"
             ),
+            crate::http_date::HttpDateDefect::CalendarInvalid => {
+                format!(
+                    "If-Range timestamp '{shown}' {}",
+                    outside_the_calendar(trimmed)
+                )
+            }
             // `HTTP-date = IMF-fixdate / obs-date`, so an RFC
             // 850 timestamp is one half of the alternation this
             // field offers and not a value outside it. The

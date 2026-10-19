@@ -12,6 +12,7 @@ use crate::violations::http_date::{
     http_date_defect, HTTP_DATE_DAY_NAME_CONFLICTING, HTTP_DATE_EMPTY, HTTP_DATE_MALFORMED,
     HTTP_DATE_OBSOLETE, RFC_5322_3_3, RFC_9110_5_6_7,
 };
+use crate::violations::http_date::{outside_the_calendar, HTTP_DATE_CALENDAR_INVALID};
 use crate::violations::last_modified::{LAST_MODIFIED_CONFLICTING, RFC_9110_8_8_2_1};
 use crate::violations::ViolationDef;
 
@@ -40,6 +41,7 @@ static DECLARED: &[&ViolationDef] = &[
     &HTTP_DATE_MALFORMED,
     &HTTP_DATE_OBSOLETE,
     &HTTP_DATE_DAY_NAME_CONFLICTING,
+    &HTTP_DATE_CALENDAR_INVALID,
     &HTTP_DATE_EMPTY,
     &LAST_MODIFIED_CONFLICTING,
     &SUNSET_INVALID,
@@ -221,6 +223,18 @@ impl DateAndTimeHeadersConsistent {
                         crate::http_date::HttpDateDefect::Empty => {
                             "Date header is empty or contains only whitespace".to_string()
                         }
+                        crate::http_date::HttpDateDefect::CalendarInvalid => {
+                            let lines =
+                                crate::helpers::headers::field_lines_as_written(headers, "date");
+                            let written = crate::helpers::headers::trim_ows(
+                                lines.first().map_or("", |l| l.as_str()),
+                            );
+                            format!(
+                                "Date '{}' {}",
+                                crate::helpers::shown::shown_in_finding(written),
+                                outside_the_calendar(written)
+                            )
+                        }
                         // The value, where the sentence said only that some
                         // Date was no HTTP-date.
                         _ => {
@@ -355,6 +369,12 @@ impl DateAndTimeHeadersConsistent {
                             crate::http_date::HttpDateDefect::Empty => format!(
                                 "Sunset header '{shown}' is empty or contains only whitespace \
                                  (RFC 8594 §3)"
+                            ),
+                            crate::http_date::HttpDateDefect::CalendarInvalid => format!(
+                                "Sunset header '{shown}' {}",
+                                outside_the_calendar(
+                                    &crate::helpers::headers::field_line_as_written(line)
+                                )
                             ),
                             _ => format!(
                                 "Sunset header '{shown}' is not a valid HTTP-date (RFC 8594 §3)"
@@ -843,7 +863,7 @@ mod tests {
     /// reported as the value no format parses, which said the field named no
     /// instant. It names one exactly; what it does not name is the day.
     #[test]
-    fn a_weekday_the_date_does_not_imply_is_not_a_value_that_names_no_instant() {
+    fn a_weekday_the_date_does_not_imply_is_not_a_value_that_outside_the_calendar() {
         let response = |pairs: &[(&str, &str)]| {
             let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
             tx.response.as_mut().expect("a response").headers =

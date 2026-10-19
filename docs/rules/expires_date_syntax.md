@@ -13,6 +13,7 @@ Verifies that the `Expires` response header field (when present) derives from `H
 ## Violations
 
 - [expires_malformed](../violations/expires_malformed.md) — Expires derives from no HTTP-date, so a cache reads it as already expired
+- [http_date_calendar_invalid](../violations/http_date_calendar_invalid.md) — Timestamp names a day, time or year outside the bounds RFC 5322 gives it
 - [http_date_day_name_conflicting](../violations/http_date_day_name_conflicting.md) — Timestamp names a weekday its own date does not fall on
 - [http_date_obsolete](../violations/http_date_obsolete.md) — Timestamp is written in an obsolete date format
 
@@ -47,6 +48,16 @@ Hello
 HTTP/1.1 200 OK
 Date: Sat, 31 Dec 2016 23:59:59 GMT
 Expires: Sat, 31 Dec 2016 23:59:60 GMT
+
+Hello
+```
+
+### ❌ Bad — September has thirty days, so this is laid out as an IMF-fixdate and names no instant
+
+```http
+HTTP/1.1 200 OK
+Date: Wed, 30 Sep 2026 07:28:00 GMT
+Expires: Thu, 31 Sep 2026 07:38:00 GMT
 
 Hello
 ```
