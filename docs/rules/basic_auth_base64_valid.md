@@ -12,7 +12,9 @@ Validate that `Basic` credentials are syntactically valid Base64-encoded `user-i
 
 ## Violations
 
-- [base64_malformed](../violations/base64_malformed.md) — Value is not a base64 encoding
+- [base64_character_forbidden](../violations/base64_character_forbidden.md) — Value holds an octet outside the base64 alphabet
+- [base64_pad_bits_invalid](../violations/base64_pad_bits_invalid.md) — Final base64 symbol carries bits a conforming encoder zeroes
+- [base64_quantum_malformed](../violations/base64_quantum_malformed.md) — Value is not a whole number of base64 groups
 - [basic_credentials_control_character_forbidden](../violations/basic_credentials_control_character_forbidden.md) — Basic credentials hold a control character
 - [basic_credentials_separator_missing](../violations/basic_credentials_separator_missing.md) — Basic credentials hold no ':' separator
 - [credentials_missing](../violations/credentials_missing.md) — Credentials are absent after the scheme
@@ -20,8 +22,9 @@ Validate that `Basic` credentials are syntactically valid Base64-encoded `user-i
 ## Specifications
 
 - [RFC 7617 §2](https://www.rfc-editor.org/rfc/rfc7617.html#section-2): The 'Basic' Authentication Scheme — `user-pass = userid ":" password`, base64-encoded, with control characters forbidden in either half
-- [RFC 4648 §4](https://www.rfc-editor.org/rfc/rfc4648.html#section-4): Base64 encoding used for `token68`
+- [RFC 4648 §4](https://www.rfc-editor.org/rfc/rfc4648.html#section-4): Base 64 Encoding — the 24-bit group written as four characters, and the padding that completes a final group of fewer bits
 - [RFC 4648 §3.3](https://www.rfc-editor.org/rfc/rfc4648.html#section-3.3): Interpretation of non-alphabet characters — a MUST to reject data outside the base alphabet, unless the referring specification says otherwise
+- [RFC 4648 §3.5](https://www.rfc-editor.org/rfc/rfc4648.html#section-3.5): Canonical encoding — the discarded bits of a final symbol MUST be zero in what an encoder writes, and a decoder MAY reject an encoding where they are not
 - [RFC 9110 §11.6.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-11.6.2): Authorization — the field's value *consists of* credentials, which is stricter than § 11.4's optional second half
 
 ## Configuration

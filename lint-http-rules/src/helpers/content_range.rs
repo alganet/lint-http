@@ -204,7 +204,20 @@ impl ContentRangeDefect<'_> {
     pub fn message(self) -> String {
         match self {
             Self::Empty => "empty header value".to_string(),
-            Self::Unit(unit) => format!("invalid range-unit '{}'", unit),
+            // A well-formed unit then `=` is the `Range` spelling written into
+            // the response: the unit is right and the space after it is
+            // missing, and calling the whole value the unit named neither.
+            Self::Unit(unit) => match unit.split_once('=') {
+                Some((name, _))
+                    if !name.is_empty()
+                        && crate::helpers::token::find_invalid_token_char(name).is_none() =>
+                {
+                    format!(
+                        "range-unit '{name}' is followed by '=' where Content-Range writes a space: `{name}=` is how Range spells it"
+                    )
+                }
+                _ => format!("invalid range-unit '{}'", unit),
+            },
             Self::MissingRangeResp => "missing range/spec".to_string(),
             Self::WhitespaceInRangeResp(rest) => {
                 format!("unexpected whitespace in range/spec '{}'", rest)
@@ -218,10 +231,15 @@ impl ContentRangeDefect<'_> {
                 numeral.label(),
                 value
             ),
+            // What is true of the value, and not this parser's limit stated as
+            // the sender's defect: RFC 9110 § 8.6 has a recipient anticipate
+            // large numerals, and one past 2^128 is past any length a recipient
+            // holds, so the range it states is one nobody can serve.
             Self::TooLarge { numeral, value } => format!(
-                "invalid {}: '{}' is larger than this parser can represent",
+                "{} '{}' is a numeral of {} digits, past any length a recipient can hold",
                 numeral.label(),
-                value
+                value,
+                value.len()
             ),
             Self::FirstPosAfterLastPos => "first-pos greater than last-pos".to_string(),
             Self::CompleteLengthNotAfterLastPos { length, last } => format!(
@@ -533,7 +551,10 @@ mod tests {
         );
         assert_eq!(
             parse_content_range(&value).unwrap_err().message(),
-            format!("invalid complete-length: '{past}' is larger than this parser can represent")
+            format!(
+                "complete-length '{past}' is a numeral of {} digits, past any length a recipient can hold",
+                past.len()
+            )
         );
     }
 
@@ -596,6 +617,20 @@ mod tests {
         assert_eq!(
             parse_content_range(" 0-1/3"),
             Err(ContentRangeDefect::Unit("0-1/3"))
+        );
+        // `Range`'s spelling: the unit is named, and so is the missing space.
+        let defect = parse_content_range("bytes=0-99/100").expect_err("no space");
+        assert_eq!(defect, ContentRangeDefect::Unit("bytes=0-99/100"));
+        assert!(
+            defect
+                .message()
+                .starts_with("range-unit 'bytes' is followed by '='"),
+            "{}",
+            defect.message()
+        );
+        assert_eq!(
+            ContentRangeDefect::Unit("by(tes").message(),
+            "invalid range-unit 'by(tes'"
         );
     }
 

@@ -13,18 +13,24 @@
 //! Everything else the value can fail at belongs to somebody else, and that is
 //! most of it: an absent `token68` is [`credentials_missing`], because a scheme
 //! with nothing after it is the framework's defect and not this scheme's, and a
-//! value that does not decode is [`base64_malformed`], because RFC 4648's
-//! sentence answers for every field that carries an encoding. What remains is
-//! the two lines RFC 7617 writes itself.
+//! value that does not decode is the encoding's — [`base64_character_forbidden`],
+//! [`base64_quantum_malformed`] or [`base64_pad_bits_invalid`], by which of
+//! RFC 4648's checks it fails — because those sentences answer for every field
+//! that carries an encoding. What remains is the two lines RFC 7617 writes
+//! itself.
 //!
 //! [`credentials_missing`]: crate::violations::credentials::CREDENTIALS_MISSING
-//! [`base64_malformed`]: crate::violations::base64::BASE64_MALFORMED
+//! [`base64_character_forbidden`]: crate::violations::base64::BASE64_CHARACTER_FORBIDDEN
+//! [`base64_quantum_malformed`]: crate::violations::base64::BASE64_QUANTUM_MALFORMED
+//! [`base64_pad_bits_invalid`]: crate::violations::base64::BASE64_PAD_BITS_INVALID
 
 use crate::helpers::auth::BasicCredentialsDefect;
 use crate::lint::Severity;
 use crate::lint::Strength;
 use crate::rules::SpecRef;
-use crate::violations::base64::BASE64_MALFORMED;
+use crate::violations::base64::{
+    BASE64_CHARACTER_FORBIDDEN, BASE64_PAD_BITS_INVALID, BASE64_QUANTUM_MALFORMED,
+};
 use crate::violations::credentials::CREDENTIALS_MISSING;
 use crate::violations::{defects, ViolationDef};
 
@@ -82,7 +88,23 @@ defects! {
 pub fn basic_credentials_defect(defect: &BasicCredentialsDefect) -> &'static ViolationDef {
     match defect {
         BasicCredentialsDefect::Empty => &CREDENTIALS_MISSING,
-        BasicCredentialsDefect::Base64(_) => &BASE64_MALFORMED,
+        // The finer three of the encoding's entries, each where the decoder
+        // says which check failed: a byte outside the alphabet, a count or a
+        // padding no group of symbols makes, and a last symbol whose spare
+        // bits are set. A `=` out of place is the arithmetic's, not the
+        // alphabet's: it is one of the sixty-five characters.
+        BasicCredentialsDefect::Base64(base64::DecodeError::InvalidByte(_, b'=')) => {
+            &BASE64_QUANTUM_MALFORMED
+        }
+        BasicCredentialsDefect::Base64(base64::DecodeError::InvalidByte(..)) => {
+            &BASE64_CHARACTER_FORBIDDEN
+        }
+        BasicCredentialsDefect::Base64(
+            base64::DecodeError::InvalidLength(_) | base64::DecodeError::InvalidPadding,
+        ) => &BASE64_QUANTUM_MALFORMED,
+        BasicCredentialsDefect::Base64(base64::DecodeError::InvalidLastSymbol { .. }) => {
+            &BASE64_PAD_BITS_INVALID
+        }
         BasicCredentialsDefect::MissingColon => &BASIC_CREDENTIALS_SEPARATOR_MISSING,
         BasicCredentialsDefect::UserIdControlCharacter(_)
         | BasicCredentialsDefect::PasswordControlCharacter(_) => {
@@ -103,8 +125,20 @@ mod tests {
         for (defect, id) in [
             (BasicCredentialsDefect::Empty, "credentials_missing"),
             (
+                BasicCredentialsDefect::Base64(base64::DecodeError::InvalidByte(3, b'-')),
+                "base64_character_forbidden",
+            ),
+            (
+                BasicCredentialsDefect::Base64(base64::DecodeError::InvalidByte(3, b'=')),
+                "base64_quantum_malformed",
+            ),
+            (
                 BasicCredentialsDefect::Base64(base64::DecodeError::InvalidPadding),
-                "base64_malformed",
+                "base64_quantum_malformed",
+            ),
+            (
+                BasicCredentialsDefect::Base64(base64::DecodeError::InvalidLength(5)),
+                "base64_quantum_malformed",
             ),
             (
                 BasicCredentialsDefect::MissingColon,

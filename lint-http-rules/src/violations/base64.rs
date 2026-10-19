@@ -11,15 +11,21 @@
 //! fact about credentials or about WebSockets, and an operator who does not
 //! care about a mangled encoding says so in one place for all of them.
 //!
-//! **Four entries, and one of them is deliberately coarse.**
-//! `base64::DecodeError` is what the `Basic` reader has, and it distinguishes
-//! nothing this catalogue could name, so `base64_malformed` answers for all of
-//! it. The WebSocket reader splits the same failure three ways — the alphabet,
-//! the quantum, and pad bits a conforming encoder zeroes — and those three sit
-//! *beside* the coarse one rather than replacing it. **A coarse def and a fine
-//! one in the same subject are two readers, not two vocabularies**, and an
-//! operator who wants the whole encoding quiet raises four entries rather than
-//! one. Say so here, because the next commit's instinct is to collapse them.
+//! **Four entries, and one of them is coarse.** The `Basic` and WebSocket
+//! readers each say which of RFC 4648's checks a value fails — the alphabet,
+//! the quantum, or pad bits a conforming encoder zeroes — and `base64_malformed`
+//! answers for a reader that asks only whether the value decoded at all, which
+//! is the `Digest` header's. **A coarse def and a fine one in the same subject
+//! are two readers, not two vocabularies**, and an operator who wants the whole
+//! encoding quiet raises four entries rather than one.
+//!
+//! **This said the `Basic` reader could name nothing finer**, on the ground
+//! that `base64::DecodeError` distinguishes nothing this catalogue could name.
+//! It distinguishes exactly the three: `InvalidByte` is the alphabet (or a `=`
+//! where no padding goes, which is the quantum's), `InvalidLength` and
+//! `InvalidPadding` the quantum, `InvalidLastSymbol` the pad bits. So an
+//! unpadded credential and one with its spare bits set drew one sentence about
+//! characters outside the alphabet, which neither held.
 //!
 //! **The whitespace/control split `docs/development.md` mandates is declined,
 //! and the reason is that no second sentence draws it.** Where a subject
@@ -199,14 +205,11 @@ mod tests {
         assert!(read_key("dGhlIHNhbXBsZSBub25jZQ==").is_none());
     }
 
-    /// The coarse entry and the fine ones are one subject read by two readers,
-    /// and each rule declares only what its reader can answer.
-    ///
-    /// Asserted because the shape looks like a mistake from either side: a
-    /// later commit reading `basic_auth_base64_valid` will want to give it the
-    /// three fine ids it cannot reach, and one reading this rule will want to
-    /// delete the coarse one it does not use. Both would be wrong, and the
-    /// module doc says why.
+    /// The coarse entry and the fine ones are one subject read by readers that
+    /// know different amounts, and each rule declares what its reader answers:
+    /// the `Basic` and WebSocket readers the three fine ids, `Digest`'s the
+    /// coarse one. The `Basic` rule declared the coarse one until it was read
+    /// that its decoder's error already says which check failed.
     #[test]
     fn the_coarse_reader_and_the_fine_one_declare_different_halves() {
         let declared = |id: &str| {
@@ -220,8 +223,12 @@ mod tests {
         };
 
         let basic = declared("basic_auth_base64_valid");
-        assert!(basic.contains(&"base64_malformed"), "{basic:?}");
-        assert!(!basic.contains(&"base64_character_forbidden"), "{basic:?}");
+        assert!(!basic.contains(&"base64_malformed"), "{basic:?}");
+        assert!(basic.contains(&"base64_character_forbidden"), "{basic:?}");
+        assert!(basic.contains(&"base64_pad_bits_invalid"), "{basic:?}");
+
+        let digest = declared("digest_header_syntax");
+        assert!(digest.contains(&"base64_malformed"), "{digest:?}");
 
         let websocket = declared("sec_websocket_headers_consistent");
         assert!(

@@ -4,7 +4,10 @@
 
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
-use crate::violations::base64::{BASE64_MALFORMED, RFC_4648_3_3};
+use crate::violations::base64::{
+    BASE64_CHARACTER_FORBIDDEN, BASE64_PAD_BITS_INVALID, BASE64_QUANTUM_MALFORMED, RFC_4648_3_3,
+    RFC_4648_3_5, RFC_4648_4,
+};
 use crate::violations::basic_credentials::{
     basic_credentials_defect, BASIC_CREDENTIALS_CONTROL_CHARACTER_FORBIDDEN,
     BASIC_CREDENTIALS_SEPARATOR_MISSING, RFC_7617_2,
@@ -25,7 +28,9 @@ pub struct BasicAuthBase64Valid;
 static DECLARED: &[&ViolationDef] = &[
     &BASIC_CREDENTIALS_SEPARATOR_MISSING,
     &BASIC_CREDENTIALS_CONTROL_CHARACTER_FORBIDDEN,
-    &BASE64_MALFORMED,
+    &BASE64_CHARACTER_FORBIDDEN,
+    &BASE64_QUANTUM_MALFORMED,
+    &BASE64_PAD_BITS_INVALID,
     // Closure, not reach: a shared reader this rule calls can return the ids
     // below, and no value it reads arrives at them. Declared so an operator's
     // `[violations.<id>]` resolves against this rule rather than being dropped,
@@ -38,15 +43,9 @@ static DECLARED: &[&ViolationDef] = &[
     &CREDENTIALS_MISSING,
 ];
 
-/// The specification references this rule declares, each named so a finding
-/// site can cite the one it enforces. `specifications()` below is built from
-/// exactly these, so the docs and the citations cannot name different text.
-const RFC_4648_4: crate::rules::SpecRef = crate::rules::SpecRef {
-    spec: "RFC 4648",
-    section: Some("4"),
-    url: "https://www.rfc-editor.org/rfc/rfc4648.html#section-4",
-    note: "Base64 encoding used for `token68`",
-};
+// Every reference this rule names lives on the subject it reports through and
+// is imported back for `specifications()`, so a def's citation and the rule's
+// documented reading are the same value rather than two copies of it.
 
 impl RuleMeta for BasicAuthBase64Valid {
     fn id(&self) -> &'static str {
@@ -63,7 +62,13 @@ impl RuleMeta for BasicAuthBase64Valid {
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[RFC_7617_2, RFC_4648_4, RFC_4648_3_3, RFC_9110_11_6_2]
+        &[
+            RFC_7617_2,
+            RFC_4648_4,
+            RFC_4648_3_3,
+            RFC_4648_3_5,
+            RFC_9110_11_6_2,
+        ]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -176,7 +181,21 @@ mod tests {
     /// half in so many words. A `Basic` with nothing after it is the
     /// framework's `credentials_missing`, and this rule draws nothing on it.
     #[rstest]
-    #[case("Basic not-base64", "base64_malformed", crate::lint::Severity::Error)]
+    #[case(
+        "Basic not-base64",
+        "base64_character_forbidden",
+        crate::lint::Severity::Error
+    )]
+    #[case(
+        "Basic dXNlcjpwYXNzMQ",
+        "base64_quantum_malformed",
+        crate::lint::Severity::Error
+    )]
+    #[case(
+        "Basic dXNlcjpwYXNzMR==",
+        "base64_pad_bits_invalid",
+        crate::lint::Severity::Error
+    )]
     #[case(
         "Basic YWJj",
         "basic_credentials_separator_missing",
@@ -334,7 +353,8 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         )
         .expect("a finding");
-        assert_eq!(v.violation, "base64_malformed");
+        assert_eq!(v.violation, "base64_character_forbidden");
+        assert!(v.message.contains("0xFF"), "{}", v.message);
     }
 
     #[test]

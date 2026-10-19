@@ -429,7 +429,10 @@ fn check_alt_authority(shown: &str, authority: &str) -> Option<Defect> {
         return Some(Defect::named(
             &ALT_SVC_PORT_MISSING,
             format!(
-                "Alt-Svc alternative '{shown}' has an alt-authority with no ':' in it. The host is optional and the colon and the port number are not, so '{}' names no port for a client to open the alternative on",
+                "Alt-Svc alternative '{shown}' has an alt-authority with no ':' {}. The host is optional and the colon and the port number are not, so '{}' names no port for a client to open the alternative on",
+                // A bracketed IPv6 host holds colons of its own, and the one
+                // that is missing is the one after its `]`.
+                if inner.starts_with('[') { "after its IPv6 host" } else { "in it" },
                 shown_in_finding(&inner)
             ),
         ));

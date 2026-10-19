@@ -31,5 +31,4 @@ severity = "error"
 
 ## Reported By
 
-- [basic_auth_base64_valid](../rules/basic_auth_base64_valid.md)
 - [digest_header_syntax](../rules/digest_header_syntax.md)
