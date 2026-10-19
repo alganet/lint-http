@@ -8636,13 +8636,13 @@ sources:
     snippet: Idle timeout is disabled when both endpoints omit this transport parameter or specify a value of 0.
     cited_by:
     - file: lint-http-rules/src/rules/quic_transport_parameters_valid.rs
-      line: 231
+      line: 232
   - label: quic_transport_parameters_valid (3)
     section: § 18.2
     snippet: the initial value for the maximum amount of data that can be sent on the connection
     cited_by:
     - file: lint-http-rules/src/rules/quic_transport_parameters_valid.rs
-      line: 178
+      line: 179
     - file: lint-http-rules/src/violations/quic_transport_parameters.rs
       line: 102
 - label: RFC 9101
@@ -17140,7 +17140,7 @@ sources:
     snippet: HTTP/3 does not use server-initiated bidirectional streams
     cited_by:
     - file: lint-http-rules/src/rules/quic_transport_parameters_valid.rs
-      line: 198
+      line: 199
   - label: quic_transport_parameters_valid (2)
     section: § 6.1
     snippet: In order to permit these streams to open, an HTTP/3 server SHOULD configure non-zero minimum values for the number of permitted streams and the initial stream flow-control window.
@@ -17148,7 +17148,7 @@ sources:
     - file: lint-http-rules/src/rules/quic_transport_parameters_valid.rs
       line: 162
     - file: lint-http-rules/src/rules/quic_transport_parameters_valid.rs
-      line: 203
+      line: 204
     - file: lint-http-rules/src/violations/quic_transport_parameters.rs
       line: 79
   - label: quic_transport_parameters_valid (3)
@@ -17156,7 +17156,7 @@ sources:
     snippet: These transport parameters SHOULD also provide at least 1,024 bytes of flow-control credit to each unidirectional stream.
     cited_by:
     - file: lint-http-rules/src/rules/quic_transport_parameters_valid.rs
-      line: 218
+      line: 219
     - file: lint-http-rules/src/violations/quic_transport_parameters.rs
       line: 125
   - label: request_body_length_accuracy

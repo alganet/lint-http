@@ -164,8 +164,9 @@ impl ProtocolRule for QuicTransportParametersValid {
                 return Some(
                     ctx.report_with(
                         &QUIC_REQUEST_STREAM_LIMIT_INVALID,
-                        "QUIC initial_max_streams_bidi is 0; HTTP/3 requires at least one \
-                     bidirectional stream for request/response exchange"
+                        "QUIC initial_max_streams_bidi is 0, so a client can open no request stream \
+                     until a MAX_STREAMS frame raises the limit; RFC 9114 §6.1 asks an HTTP/3 \
+                     server to configure a non-zero number"
                             .into(),
                     ),
                 );
