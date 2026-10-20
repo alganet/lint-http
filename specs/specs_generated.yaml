@@ -15794,6 +15794,8 @@ sources:
       line: 39
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
       line: 474
+    - file: lint-http-rules/src/rules/request_target_no_access_token.rs
+      line: 117
   - label: lint-http-rules/src/helpers/cache_control.rs (21)
     section: § 5.2.2.4
     snippet: The no-cache response directive, in its unqualified form (without an argument), indicates that the response MUST NOT be used to satisfy any other request without forwarding it for validation and receiving a successful response
