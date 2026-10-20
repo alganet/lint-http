@@ -217,6 +217,13 @@ sources:
     # does not define how its own value is *parsed*: § 5.1 defers that to
     # Section 4 of [HTTP-JFV], which is the pinned draft below.
 
+  - label: UA Client Hints
+    url: https://wicg.github.io/ua-client-hints/
+    type: text/html
+    # The WICG draft defining the Sec-CH-UA request fields Chromium sends on
+    # every request. The HTTP Field Name Registry lists none of them, so their
+    # Structured Types come from here.
+
   - label: Reporting API
     url: https://www.w3.org/TR/reporting-1/
     type: text/html
