@@ -982,6 +982,9 @@ allowed = ["chunked", "compress", "x-compress", "deflate", "gzip", "x-gzip"]
 [rules.transfer_encoding_chunked_final]
 enabled = true
 
+[rules.transfer_encoding_version_valid]
+enabled = true
+
 [rules.upgrade_and_connection_consistent]
 enabled = true
 
@@ -3825,6 +3828,15 @@ severity = "error"
 [violations.transfer_encoding_coding_redundant]
 # A coding is applied in transit that the representation already carries
 severity = "info"
+
+[violations.transfer_encoding_version_conflicting]
+# An HTTP/1.0 message carries Transfer-Encoding
+severity = "error"
+
+[violations.transfer_encoding_version_forbidden]
+# A response to an HTTP/1.0 request carries Transfer-Encoding
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.upgrade_101_empty]
 # A 101 response names no protocol on its Upgrade field

@@ -15943,9 +15943,9 @@ sources:
     - file: lint-http-rules/src/rules/compression_and_transfer_encoding_consistent.rs
       line: 104
     - file: lint-http-rules/src/violations/transfer_encoding.rs
-      line: 96
+      line: 103
     - file: lint-http-rules/src/violations/transfer_encoding.rs
-      line: 116
+      line: 123
   - label: compression_and_transfer_encoding_consistent
     section: § 6.1
     snippet: Unlike Content-Encoding (Section 8.4.1 of [HTTP]), Transfer-Encoding is a property of the message, not of the representation.
@@ -16651,13 +16651,13 @@ sources:
     snippet: A sender MUST NOT apply the chunked transfer coding more than once to a message body (i.e., chunking an already chunked message is not allowed).
     cited_by:
     - file: lint-http-rules/src/violations/transfer_encoding.rs
-      line: 73
+      line: 80
   - label: transfer_encoding (2)
     section: § 7.3
     snippet: Names of transfer codings MUST NOT overlap with names of content codings (Section 8.4.1 of [HTTP]) unless the encoding transformation is identical, as is the case for the compression codings defined in Section 7.2.
     cited_by:
     - file: lint-http-rules/src/violations/transfer_encoding.rs
-      line: 143
+      line: 150
   - label: chunked last or the connection closes
     section: § 6.1
     snippet: If any transfer coding other than chunked is applied to a response's content, the sender MUST either apply chunked as the final transfer coding or terminate the message by closing the connection.
@@ -16676,6 +16676,22 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
       line: 271
+  - label: transfer_encoding_version_valid
+    section: § 6.1
+    snippet: A server MUST NOT send a response containing Transfer-Encoding unless the corresponding request indicates HTTP/1.1 (or later minor revisions).
+    cited_by:
+    - file: lint-http-rules/src/rules/transfer_encoding_version_valid.rs
+      line: 97
+    - file: lint-http-rules/src/violations/transfer_encoding.rs
+      line: 170
+  - label: transfer_encoding_version_valid (2)
+    section: § 6.1
+    snippet: A server or client that receives an HTTP/1.0 message containing a Transfer-Encoding header field MUST treat the message as if the framing is faulty, even if a Content-Length is present, and close the connection after processing the message.
+    cited_by:
+    - file: lint-http-rules/src/rules/transfer_encoding_version_valid.rs
+      line: 85
+    - file: lint-http-rules/src/violations/transfer_encoding.rs
+      line: 202
 - label: RFC 9113
   url: https://www.rfc-editor.org/rfc/rfc9113.html
   fragments:
