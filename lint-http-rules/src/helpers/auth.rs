@@ -558,7 +558,8 @@ impl AuthDefect<'_> {
                 parameter = crate::helpers::shown::shown_in_finding(parameter),
             ),
             Self::SchemeCharacter { scheme, character } => format!(
-                "Invalid character '{character}' in {field} auth-scheme '{}'",
+                "Invalid character {} in {field} auth-scheme '{}'",
+                crate::helpers::shown::describe_char(character),
                 crate::helpers::shown::shown_in_finding(scheme)
             ),
             Self::SchemeSeparatorTab { scheme } => format!(
@@ -584,12 +585,14 @@ impl AuthDefect<'_> {
                 "{field} auth-param name is empty in '{}'",
                 crate::helpers::shown::shown_in_finding(member)
             ),
-            Self::ParameterEqualsMissing(name) => {
-                format!("{field} auth-param '{name}' is written without its '='")
-            }
-            Self::ParameterValueEmpty(name) => {
-                format!("{field} auth-param '{name}' has nothing after its '='")
-            }
+            Self::ParameterEqualsMissing(name) => format!(
+                "{field} auth-param '{}' is written without its '='",
+                crate::helpers::shown::shown_in_finding(name)
+            ),
+            Self::ParameterValueEmpty(name) => format!(
+                "{field} auth-param '{}' has nothing after its '='",
+                crate::helpers::shown::shown_in_finding(name)
+            ),
             Self::ParameterMemberEmpty => {
                 format!("{field} auth-param list has an empty member")
             }
@@ -599,11 +602,13 @@ impl AuthDefect<'_> {
             // fields carrying this production had been read, which is the whole
             // reason the argument is here.
             Self::ParameterNameCharacter { name, character } => format!(
-                "Invalid character '{character}' in {field} auth-param name '{}'",
+                "Invalid character {} in {field} auth-param name '{}'",
+                crate::helpers::shown::describe_char(character),
                 crate::helpers::shown::shown_in_finding(name)
             ),
             Self::ParameterValueCharacter { name, character } => format!(
-                "Invalid character '{character}' in {field} auth-param value for '{}'",
+                "Invalid character {} in {field} auth-param value for '{}'",
+                crate::helpers::shown::describe_char(character),
                 crate::helpers::shown::shown_in_finding(name)
             ),
             Self::ParameterQuotedValue {
@@ -1221,9 +1226,10 @@ impl<'a> AuthorizationDefect<'a> {
     pub fn message(self, field: &str) -> String {
         match self {
             Self::Empty => format!("{field} header is empty"),
-            Self::SchemeCharacter(c) => {
-                format!("Invalid character '{c}' in {field} auth-scheme")
-            }
+            Self::SchemeCharacter(c) => format!(
+                "Invalid character {} in {field} auth-scheme",
+                crate::helpers::shown::describe_char(c)
+            ),
             Self::MissingCredentials => {
                 format!("{field} header missing credentials after auth-scheme")
             }
