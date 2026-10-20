@@ -4236,10 +4236,17 @@ enabled = "true"
     /// `HTTP-date` at all. It is declared wherever the reader is, as the
     /// weekday answer beside it is: seven seams for one defect, arrived at by
     /// splitting a verdict rather than by adding a rule.
+    ///
+    /// **133, and it is a fragment's own alphabet.**
+    /// `uri_fragment_character_forbidden` is a `#` inside a fragment, which
+    /// only a `URI-reference` can carry: of the readers that share the URI
+    /// entries, `Location` and `Link` take one, and `Referer` and
+    /// `Content-Location` take no fragment at all. Two declarers, as
+    /// `uri_bracket_forbidden` beside it has more.
     #[test]
     fn no_violation_is_emitted_by_two_rules() {
         /// Read from what the assertion prints, never incremented.
-        const CEILING: usize = 132;
+        const CEILING: usize = 133;
 
         let mut declarers: std::collections::BTreeMap<&str, Vec<&str>> =
             std::collections::BTreeMap::new();

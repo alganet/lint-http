@@ -3769,6 +3769,10 @@ severity = "warn"
 # Value holds a character no URI is written with
 severity = "warn"
 
+[violations.uri_fragment_character_forbidden]
+# A fragment holds a number sign of its own
+severity = "warn"
+
 [violations.uri_host_bracket_forbidden]
 # Host holds a square bracket outside an IP literal
 severity = "warn"

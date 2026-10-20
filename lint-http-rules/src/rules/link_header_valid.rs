@@ -32,6 +32,7 @@ use crate::violations::quoted_string::{
     QUOTED_STRING_CONTROL_CHARACTER_FORBIDDEN, QUOTED_STRING_DELIMITER_MISSING,
     QUOTED_STRING_QUOTE_ESCAPE_MISSING, QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN, RFC_9110_5_6_4,
 };
+use crate::violations::request_target::RFC_3986_3_5;
 use crate::violations::token::{
     token_bws_word_defect, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN, TOKEN_EMPTY,
     TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
@@ -40,11 +41,12 @@ use crate::violations::uri::{
     host_and_port as host_and_port_defect, scheme_name, PERCENT_ENCODING_DIGITS_MISSING,
     PERCENT_ENCODING_MALFORMED, RFC_3986_2, RFC_3986_2_1, RFC_3986_3_1, RFC_3986_3_2_2,
     RFC_3986_3_2_3, RFC_9110_4_2_1, RFC_9110_4_2_2, RFC_9110_4_2_4, URI_BRACKET_FORBIDDEN,
-    URI_CHARACTER_FORBIDDEN, URI_HOST_BRACKET_FORBIDDEN, URI_HOST_CHARACTER_FORBIDDEN,
-    URI_HOST_CLOSING_BRACKET_MISSING, URI_HOST_EMPTY, URI_HOST_IP_LITERAL_DELIMITER_MISSING,
-    URI_HOST_IP_LITERAL_MALFORMED, URI_HOST_TRAILING_CHARACTER_FORBIDDEN,
-    URI_PORT_CHARACTER_FORBIDDEN, URI_SCHEME_CHARACTER_FORBIDDEN, URI_SCHEME_EMPTY,
-    URI_SCHEME_LEADING_LETTER_MISSING, URI_USERINFO_FORBIDDEN,
+    URI_CHARACTER_FORBIDDEN, URI_FRAGMENT_CHARACTER_FORBIDDEN, URI_HOST_BRACKET_FORBIDDEN,
+    URI_HOST_CHARACTER_FORBIDDEN, URI_HOST_CLOSING_BRACKET_MISSING, URI_HOST_EMPTY,
+    URI_HOST_IP_LITERAL_DELIMITER_MISSING, URI_HOST_IP_LITERAL_MALFORMED,
+    URI_HOST_TRAILING_CHARACTER_FORBIDDEN, URI_PORT_CHARACTER_FORBIDDEN,
+    URI_SCHEME_CHARACTER_FORBIDDEN, URI_SCHEME_EMPTY, URI_SCHEME_LEADING_LETTER_MISSING,
+    URI_USERINFO_FORBIDDEN,
 };
 use crate::violations::ViolationDef;
 
@@ -129,6 +131,7 @@ static DECLARED: &[&ViolationDef] = &[
     &PERCENT_ENCODING_DIGITS_MISSING,
     &PERCENT_ENCODING_MALFORMED,
     &URI_BRACKET_FORBIDDEN,
+    &URI_FRAGMENT_CHARACTER_FORBIDDEN,
     &URI_SCHEME_EMPTY,
     &URI_SCHEME_LEADING_LETTER_MISSING,
     &URI_SCHEME_CHARACTER_FORBIDDEN,
@@ -481,6 +484,7 @@ impl RuleMeta for LinkHeaderValid {
             RFC_3986_2_1,
             RFC_3986_3,
             RFC_3986_3_1,
+            RFC_3986_3_5,
             RFC_3986_3_2_2,
             RFC_3986_3_2_3,
             RFC_9110_4_2_1,
@@ -968,6 +972,18 @@ fn link_uri_reference_defect(what: &str, target: &str) -> Option<Defect> {
                 shown_in_finding(target),
                 describe_char(c),
                 c as u32
+            ),
+        ));
+    }
+
+    // The first `#` begins the fragment, and `fragment` lists no `#`.
+    // cite(RFC 3986 § 3.5, label: fragment): "fragment    = *( pchar / "/" / "?" )"
+    if crate::helpers::uri::fragment_holds_hash(target) {
+        return Some(Defect::named(
+            &URI_FRAGMENT_CHARACTER_FORBIDDEN,
+            format!(
+                "{what} '{}' holds a second '#' inside its fragment: the fragment begins at the first '#', and `fragment = *( pchar / \"/\" / \"?\" )` lists no '#', so one meant as data is percent-encoded, as '%23'",
+                shown_in_finding(target)
             ),
         ));
     }
@@ -1758,6 +1774,16 @@ fn relation_type_defect(t: &str) -> Result<(), Defect> {
         ));
     }
 
+    if crate::helpers::uri::fragment_holds_hash(t) {
+        return Err(Defect::named(
+            &URI_FRAGMENT_CHARACTER_FORBIDDEN,
+            format!(
+                "names the extension relation type '{}', whose fragment holds a second '#', which `fragment` does not list, and so is not a URI",
+                shown_in_finding(t)
+            ),
+        ));
+    }
+
     Ok(())
 }
 
@@ -2180,6 +2206,16 @@ mod tests {
     #[case(b"<https://example.com/x?f[x]=1>; rel=next", "uri_bracket_forbidden")]
     #[case(b"</x>; rel=next; anchor=\"/a]b\"", "uri_bracket_forbidden")]
     #[case(b"</a>; rel=\"http://example.com/rel/a[b]\"", "uri_bracket_forbidden")]
+    // The first `#` begins the fragment, which lists no `#` of its own.
+    #[case(
+        b"<https://e.example/a#x#y>; rel=next",
+        "uri_fragment_character_forbidden"
+    )]
+    #[case(b"</x>; rel=next; anchor=\"#a#b\"", "uri_fragment_character_forbidden")]
+    #[case(
+        b"</a>; rel=\"http://example.com/rel#a#b\"",
+        "uri_fragment_character_forbidden"
+    )]
     #[case(b"</a>; rel=\":/b\"", "uri_scheme_empty")]
     #[case(b"</a>; rel=\"9x:/b\"", "uri_scheme_leading_letter_missing")]
     #[case(b"</a>; rel=\"h*p:/b\"", "uri_scheme_character_forbidden")]
@@ -2327,6 +2363,22 @@ mod tests {
             id,
             "value: {}",
             String::from_utf8_lossy(value)
+        );
+    }
+
+    /// A fragment's `#` written as data, and a fragment holding `/` and `?`,
+    /// are what the production lists.
+    #[rstest]
+    #[case(b"<https://e.example/a#x%23y>; rel=next")]
+    #[case(b"<https://e.example/a?q=1#x/y?z>; rel=next")]
+    #[case(b"</x>; rel=next; anchor=\"#a\"")]
+    fn a_fragment_without_a_second_number_sign_is_silent(#[case] value: &[u8]) {
+        let headers = crate::test_helpers::make_headers_from_octet_pairs(&[("Link", value)]);
+        let found = judge(&headers, "Response", true);
+        assert!(
+            found.is_empty(),
+            "{:?}",
+            found.iter().map(|d| &d.message).collect::<Vec<_>>()
         );
     }
 

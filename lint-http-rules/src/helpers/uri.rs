@@ -82,6 +82,21 @@ pub fn find_bracket_outside_authority(reference: &str) -> Option<char> {
         .map(|(_, c)| c)
 }
 
+/// Whether a reference's fragment holds a `#` of its own.
+///
+/// The first `#` begins the fragment wherever it stands, since the authority,
+/// the path and the query each end at one, and `fragment` lists `pchar`, `/`
+/// and `?` and no `#`. So a second `#` is data its component does not list,
+/// written `%23`. The URL Standard leaves it unencoded in a fragment, so a
+/// browser following the reference keeps it; what is reported is the writing.
+// cite(RFC 3986 § 3.5, label: fragment): "fragment    = *( pchar / "/" / "?" )"
+// cite(RFC 3986 § 3.5): "A fragment identifier component is indicated by the presence of a number sign ("#") character and terminated by the end of the URI."
+pub fn fragment_holds_hash(reference: &str) -> bool {
+    reference
+        .split_once('#')
+        .is_some_and(|(_, fragment)| fragment.contains('#'))
+}
+
 /// The byte range of the authority a reference writes after its `//`, or
 /// `None` when it writes none.
 ///
