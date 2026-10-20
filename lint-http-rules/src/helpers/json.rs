@@ -2,7 +2,8 @@
 //
 // SPDX-License-Identifier: ISC
 
-//! What a JSON text a parser refused still is.
+//! What a JSON text says that a parsed value does not keep: why a parser
+//! refused it, and how the sender spelled what it accepted.
 
 /// The first number in a JSON text that an IEEE 754 double cannot hold, when
 /// the text is otherwise JSON; `None` when it is not JSON, or holds no such
@@ -54,6 +55,34 @@ pub fn out_of_range_number(text: &str) -> Option<&str> {
         i += 1;
     }
     None
+}
+
+/// Each member of a JSON object's text, with its value as the sender wrote it:
+/// the octets the parser read, not the value serialized again.
+///
+/// **A parsed number does not remember its spelling.** `serde_json` holds
+/// `-1e3` as the double -1000 and prints it back as `-1000.0`, so a finding
+/// quoting a member through the parsed value names a spelling the sender
+/// never wrote and the operator cannot find in the message. This reads the
+/// same text once more and keeps each value's own octets. A key written twice
+/// keeps its last value, as the parsed object does. `None` where the text is
+/// no object.
+pub fn object_members_as_written(text: &str) -> Option<std::collections::HashMap<String, String>> {
+    let members: std::collections::HashMap<String, Box<serde_json::value::RawValue>> =
+        serde_json::from_str(text).ok()?;
+    Some(
+        members
+            .into_iter()
+            .map(|(k, v)| (k, v.get().to_string()))
+            .collect(),
+    )
+}
+
+/// Each element of a JSON array's text, as written, for the same reason as
+/// [`object_members_as_written`]. `None` where the text is no array.
+pub fn array_elements_as_written(text: &str) -> Option<Vec<String>> {
+    let elements: Vec<Box<serde_json::value::RawValue>> = serde_json::from_str(text).ok()?;
+    Some(elements.into_iter().map(|v| v.get().to_string()).collect())
 }
 
 #[cfg(test)]
