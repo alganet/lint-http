@@ -339,7 +339,7 @@ impl Rule for ExpiresAndCacheControlConsistent {
                             "max-age=0".to_string()
                         },
                         if age > 0 {
-                            format!("the response's 'Age: {age}' has spent, so it is stale on arrival for every cache that implements Cache-Control")
+                            format!("the response's 'Age: {age}' has spent, leaving it stale on arrival for every cache that implements Cache-Control")
                         } else {
                             "makes it stale on arrival for every cache that implements Cache-Control"
                                 .to_string()
@@ -348,7 +348,7 @@ impl Rule for ExpiresAndCacheControlConsistent {
                     )
                 };
                 return Some(ctx.report_with(&EXPIRES_CONFLICTING, format!(
-                        "Expires {expires} tells a cache that reads only it that the response is fresh until then, beside a Cache-Control '{directive}' that {does}, so that cache {so}{as_written}"
+                        "Expires {expires} tells a cache that reads only it that the response is fresh until then, beside a Cache-Control '{directive}' that {does}: that cache {so}{as_written}"
                     )));
             }
 
