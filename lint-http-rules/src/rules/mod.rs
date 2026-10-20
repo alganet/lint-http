@@ -4259,10 +4259,17 @@ enabled = "true"
     /// and in credentials, so it is declared where `auth_scheme_character_forbidden`
     /// beside it is: by the three rules reading the two challenge fields and
     /// the credentials.
+    ///
+    /// **135, and it is a parameter key given twice.**
+    /// `structured_field_parameter_duplicated` is § 4.2.3.2's overwrite, which
+    /// the shared Structured Fields rule reports for the fields it reads, and
+    /// `cross_origin_opener_policy_valid` for the field it owns, whose
+    /// `report-to` is where the repetition costs something. One production,
+    /// two readers, as `structured_field_key_duplicated` beside it has.
     #[test]
     fn no_violation_is_emitted_by_two_rules() {
         /// Read from what the assertion prints, never incremented.
-        const CEILING: usize = 134;
+        const CEILING: usize = 135;
 
         let mut declarers: std::collections::BTreeMap<&str, Vec<&str>> =
             std::collections::BTreeMap::new();

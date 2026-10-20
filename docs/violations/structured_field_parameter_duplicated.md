@@ -30,4 +30,5 @@ severity = "warn"
 
 ## Reported By
 
+- [cross_origin_opener_policy_valid](../rules/cross_origin_opener_policy_valid.md)
 - [structured_headers_valid](../rules/structured_headers_valid.md)

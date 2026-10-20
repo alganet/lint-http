@@ -18,6 +18,7 @@ static DECLARED: &[&ViolationDef] = &[
     &FIELD_LINE_DUPLICATED,
     &CROSS_ORIGIN_OPENER_POLICY_INVALID,
     &CROSS_ORIGIN_OPENER_POLICY_REPORT_TO_MALFORMED,
+    &crate::violations::structured_fields::STRUCTURED_FIELD_PARAMETER_DUPLICATED,
 ];
 
 pub struct CrossOriginOpenerPolicyValid;
@@ -53,7 +54,7 @@ impl RuleMeta for CrossOriginOpenerPolicyValid {
     }
 
     fn description(&self) -> &'static str {
-        "This rule checks the `Cross-Origin-Opener-Policy` response header value and ensures it is one of the allowed tokens: **`same-origin`**, **`same-origin-allow-popups`**, **`noopener-allow-popups`**, or **`unsafe-none`**. `Cross-Origin-Opener-Policy-Report-Only` is read the same way under the same entries, each finding naming its field; its branch of the processing model acts on `same-origin` and `same-origin-allow-popups` only, so `noopener-allow-popups` there watches for nothing. The value is a structured-field token, compared as written — a browser reading `Same-Origin` ignores the header — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. A browser takes that endpoint only from a String, so `report-to=coop` loses the reports: on the enforcing header the policy still holds and its violations go unreported, and on the report-only header, whose reports are all it does, the header does nothing at all. On a subresource's answer, and over a plain `http` target on a host other than this machine, where no opener policy is obtained, the endpoint costs nothing and the finding says no browser reads the header there. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `same-origin-plus-COEP` is an opener policy value, but the HTML Standard states it cannot be set directly through this header — it results from combining `same-origin` with a compatible `Cross-Origin-Embedder-Policy` — so a response carrying it is flagged. This header is response-only; the rule applies to server responses. The policy is a Document's, so on a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a manifest or a `fetch()` call (`empty`) — no browser reads the header at all; a value it could not read is still reported there, and the message says the header has no reader instead of naming what the document gets."
+        "This rule checks the `Cross-Origin-Opener-Policy` response header value and ensures it is one of the allowed tokens: **`same-origin`**, **`same-origin-allow-popups`**, **`noopener-allow-popups`**, or **`unsafe-none`**. `Cross-Origin-Opener-Policy-Report-Only` is read the same way under the same entries, each finding naming its field; its branch of the processing model acts on `same-origin` and `same-origin-allow-popups` only, so `noopener-allow-popups` there watches for nothing. The value is a structured-field token, compared as written — a browser reading `Same-Origin` ignores the header — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. A parameter given twice on the Item (`report-to=\"nowhere\"; report-to=\"default\"`) is reported too, since RFC 9651 §4.2.3.2 keeps the last and the first is dead text. A browser takes that endpoint only from a String, so `report-to=coop` loses the reports: on the enforcing header the policy still holds and its violations go unreported, and on the report-only header, whose reports are all it does, the header does nothing at all. On a subresource's answer, and over a plain `http` target on a host other than this machine, where no opener policy is obtained, the endpoint costs nothing and the finding says no browser reads the header there. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `same-origin-plus-COEP` is an opener policy value, but the HTML Standard states it cannot be set directly through this header — it results from combining `same-origin` with a compatible `Cross-Origin-Embedder-Policy` — so a response carrying it is flagged. This header is response-only; the rule applies to server responses. The policy is a Document's, so on a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a manifest or a `fetch()` call (`empty`) — no browser reads the header at all; a value it could not read is still reported there, and the message says the header has no reader instead of naming what the document gets."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -62,6 +63,7 @@ impl RuleMeta for CrossOriginOpenerPolicyValid {
             HTML_7_1_3_1,
             HTML,
             RFC_9110_5_3,
+            crate::violations::structured_fields::RFC_9651_4_2_3_2,
         ]
     }
 
@@ -150,10 +152,16 @@ impl Rule for CrossOriginOpenerPolicyValid {
             &tx.request.uri,
             &tx.request.headers,
         );
-        [ENFORCED, REPORT_ONLY]
+        let mut out: Vec<Violation> = [ENFORCED, REPORT_ONLY]
             .iter()
             .filter_map(|field| field.finding(&resp.headers, subresource.as_deref(), insecure, ctx))
-            .collect()
+            .collect();
+        out.extend(
+            [ENFORCED, REPORT_ONLY]
+                .iter()
+                .flat_map(|field| field.repeated_parameters(&resp.headers, ctx)),
+        );
+        out
     }
 }
 
@@ -202,6 +210,39 @@ const REPORT_ONLY: Field = Field {
 };
 
 impl Field {
+    /// A parameter key given twice on the one Item: RFC 9651 § 4.2.3.2 keeps
+    /// the last, so `report-to="nowhere"; report-to="default"` sends reports to
+    /// `default` and the first endpoint is dead text. Read beside the value's
+    /// own finding, on a single line that parses.
+    // cite(RFC 9651 § 4.2.3.2): "If parameters already contains a key param_key (comparing character for character), overwrite its value with param_value."
+    fn repeated_parameters(
+        &self,
+        headers: &hyper::HeaderMap,
+        ctx: &crate::rules::RuleContext<'_>,
+    ) -> Vec<Violation> {
+        let mut lines = headers.get_all(self.name).iter();
+        let (Some(hv), None) = (lines.next(), lines.next()) else {
+            return Vec::new();
+        };
+        let line = crate::helpers::headers::field_line_as_written(hv);
+        let val = crate::helpers::headers::trim_ows(&line);
+        if crate::helpers::structured_fields::parse_item(val).is_some() {
+            return Vec::new();
+        }
+        crate::helpers::structured_fields::repeated_parameter_keys(val)
+            .into_iter()
+            .map(|key| {
+                ctx.report_with(
+                    &crate::violations::structured_fields::STRUCTURED_FIELD_PARAMETER_DUPLICATED,
+                    format!(
+                        "{} gives the parameter '{key}' more than once; a browser keeps the last and ignores the others, so the earlier ones have no effect",
+                        self.shown
+                    ),
+                )
+            })
+            .collect()
+    }
+
     fn finding(
         &self,
         headers: &hyper::HeaderMap,
@@ -355,6 +396,40 @@ mod tests {
     /// so the finding says the header has no reader there; a navigation, and a
     /// request that does not say what it is, keep the sentence about the
     /// document. The finding itself is the same on every one.
+    /// RFC 9651 § 4.2.3.2 keeps the last of a repeated parameter key, so the
+    /// first `report-to` is dead text; each field is read for it.
+    #[rstest]
+    #[case::enforced(
+        "cross-origin-opener-policy",
+        r#"same-origin; report-to="nowhere"; report-to="default""#,
+        1
+    )]
+    #[case::report_only(
+        "cross-origin-opener-policy-report-only",
+        r#"same-origin; report-to="a"; report-to="b""#,
+        1
+    )]
+    #[case::once("cross-origin-opener-policy", r#"same-origin; report-to="default""#, 0)]
+    fn a_parameter_given_twice_is_reported(
+        #[case] name: &str,
+        #[case] value: &str,
+        #[case] expected: usize,
+    ) {
+        let tx = crate::test_helpers::make_test_transaction_with_response(200, &[(name, value)]);
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &CrossOriginOpenerPolicyValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "cross_origin_opener_policy_valid",
+            ]),
+        )
+        .into_iter()
+        .filter(|v| v.violation == "structured_field_parameter_duplicated")
+        .collect();
+        assert_eq!(found.len(), expected, "{value}: {found:?}");
+    }
+
     #[rstest]
     #[case::fetch_call(
         Some("empty"),
@@ -689,10 +764,12 @@ mod tests {
         &[("cross-origin-opener-policy", "same-origin; report-to=5")],
         &[("cross_origin_opener_policy_report_to_malformed", "is the Integer 5, and a browser takes the reporting endpoint only from a String, so the policy is enforced and none of its violations is reported; write report-to as a String")]
     )]
+    // The last endpoint wins, so the Token before it draws nothing of its
+    // own; that it is written at all is the repetition's finding.
     #[case::last_endpoint_wins(
         "https://example.com/",
         &[("cross-origin-opener-policy", "same-origin; report-to=a; report-to=\"b\"")],
-        &[]
+        &[("structured_field_parameter_duplicated", "gives the parameter 'report-to' more than once")]
     )]
     #[case::string_endpoint(
         "https://example.com/",
