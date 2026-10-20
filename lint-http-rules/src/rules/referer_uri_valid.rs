@@ -253,32 +253,31 @@ impl Rule for RefererUriValid {
         history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
-        // Single-finding body behind an Option: `?` ends it early, and the
-        // one finding (or none) becomes the vector.
-        let finding = || -> Option<Violation> {
-            let req = &tx.request;
+        let req = &tx.request;
 
-            // The field probe first and the config after it: a request with no
-            // `Referer` should not pay for several map lookups and a hash of the
-            // rule id to learn that there is nothing to read.
-            //
-            // Read as the sender wrote it, one `char` per octet. The `to_str` this
-            // replaced answered "Referer header value is not valid UTF-8" for any
-            // octet above %x7E — a claim about an encoding, where the truth is that
-            // no octet in that range is one a URI is composed from, which is the
-            // finding the check below makes of it.
-            //
-            // The header section only. Whether *any* field may appear in a trailer
-            // section is § 6.5.1's deny-by-default question and
-            // `trailer_fields_valid`'s finding, and a field naming where
-            // the request came from cannot arrive after the request's content.
-            //
-            // cite(RFC 9110 § 10.1.3): "The "Referer" [sic] header field allows the user agent to specify a URI reference for the resource from which the target URI was obtained (i.e., the "referrer", though the field name is misspelled)."
-            // cite(RFC 9110 § 10.1.3, label: Referer grammar): "Referer = absolute-URI / partial-URI"
-            let value = combined_field_value_as_written(&req.headers, "referer")?;
+        // The field probe first and the config after it: a request with no
+        // `Referer` should not pay for several map lookups and a hash of the
+        // rule id to learn that there is nothing to read.
+        //
+        // Read as the sender wrote it, one `char` per octet. The `to_str` this
+        // replaced answered "Referer header value is not valid UTF-8" for any
+        // octet above %x7E — a claim about an encoding, where the truth is that
+        // no octet in that range is one a URI is composed from, which is the
+        // finding the check below makes of it.
+        //
+        // The header section only. Whether *any* field may appear in a trailer
+        // section is § 6.5.1's deny-by-default question and
+        // `trailer_fields_valid`'s finding, and a field naming where
+        // the request came from cannot arrive after the request's content.
+        //
+        // cite(RFC 9110 § 10.1.3): "The "Referer" [sic] header field allows the user agent to specify a URI reference for the resource from which the target URI was obtained (i.e., the "referrer", though the field name is misspelled)."
+        // cite(RFC 9110 § 10.1.3, label: Referer grammar): "Referer = absolute-URI / partial-URI"
+        let Some(value) = combined_field_value_as_written(&req.headers, "referer") else {
+            return Vec::new();
+        };
 
-            let lines = req.headers.get_all("referer").iter().count();
-            if lines > 1 {
+        let lines = req.headers.get_all("referer").iter().count();
+        let repeated = (lines > 1).then(|| {
                 // Neither alternative of the grammar is a `#(...)` list, so § 5.3's
                 // exception does not apply and one message carries at most one
                 // `Referer` line.
@@ -289,7 +288,7 @@ impl Rule for RefererUriValid {
                 // the same fact.
                 //
                 // cite(RFC 3986 § 2.2): "sub-delims  = "!" / "$" / "&" / "'" / "(" / ")" / "*" / "+" / "," / ";" / "=""
-                return Some(ctx.report_with(&FIELD_LINE_DUPLICATED, format!(
+                ctx.report_with(&FIELD_LINE_DUPLICATED, format!(
                     "{}. The comma a recipient joins them with is a `sub-delims` character both alternatives admit inside a path or a query (RFC 3986 §2.2), so the joined value is a well-formed reference to a resource neither line named",
                     crate::helpers::headers::singleton_field_preamble(
                         "Referer",
@@ -297,15 +296,18 @@ impl Rule for RefererUriValid {
                         &shown_referer(&value),
                         "`Referer = absolute-URI / partial-URI`, and neither alternative is a comma-separated list",
                     )
-                )));
-            }
+                ))
+        });
 
+        // Single-finding body behind an Option, over one value: `?` ends it
+        // early, and the one finding (or none) becomes the vector.
+        let finding = |value: &str| -> Option<Violation> {
             // `OWS` and only `OWS`. The value carries one `char` per octet, so U+00A0
             // in it is the octet %xA0 — `obs-text`, which is whitespace in no
             // document and which `str::trim` removed before any check saw it.
             //
             // cite(RFC 9110 § 5.5): "A field value does not include leading or trailing whitespace.  When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value."
-            let value = trim_ows(&value);
+            let value = trim_ows(value);
 
             if value.is_empty() {
                 // The weakest finding here and the only one worded as advice, which
@@ -579,7 +581,23 @@ impl Rule for RefererUriValid {
 
             None
         };
-        Vec::from_iter(finding())
+
+        // The repetition is one finding, and each line is still a value its
+        // sender wrote: read once per distinct line, so a line repeated
+        // verbatim does not answer twice for one defect.
+        if let Some(repeated) = repeated {
+            let mut out = vec![repeated];
+            let mut read: Vec<String> = Vec::new();
+            for hv in req.headers.get_all("referer") {
+                let line = crate::helpers::headers::field_line_as_written(hv);
+                if !read.contains(&line) {
+                    out.extend(finding(&line));
+                    read.push(line);
+                }
+            }
+            return out;
+        }
+        Vec::from_iter(finding(&value))
     }
 }
 
@@ -743,6 +761,49 @@ mod tests {
 
     fn judge(referer: &str) -> Option<String> {
         judge_target("/", &[referer])
+    }
+
+    /// Every finding the rule draws on a request carrying `referer` lines.
+    fn judge_all(target: &str, referer: &[&str]) -> Vec<String> {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.uri = target.to_string();
+        let mut headers = crate::test_helpers::make_headers_from_pairs(&[]);
+        for r in referer {
+            headers.append(
+                HeaderName::from_static("referer"),
+                HeaderValue::from_bytes(r.as_bytes()).expect("a test Referer value"),
+            );
+        }
+        tx.request.headers = headers;
+        crate::test_helpers::run_rule_all(
+            &RefererUriValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["referer_uri_valid"]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect()
+    }
+
+    /// A repetition is reported and each line is still read: two `https`
+    /// Referers on an `http` request are a repeated field and the MUST NOT
+    /// both, and a line repeated verbatim answers once.
+    #[rstest]
+    #[case::same_twice(
+        &["https://example.com/", "https://example.com/"],
+        &["field_line_duplicated", "referer_forbidden"]
+    )]
+    #[case::two_bad_lines(
+        &["https://a.example/", "https://b.example/"],
+        &["field_line_duplicated", "referer_forbidden", "referer_forbidden"]
+    )]
+    #[case::clean_lines(
+        &["http://example.com/", "http://example.com/"],
+        &["field_line_duplicated"]
+    )]
+    fn a_repeated_referer_is_still_read_line_by_line(#[case] lines: &[&str], #[case] ids: &[&str]) {
+        assert_eq!(judge_all("http://example.org/x", lines), ids, "{lines:?}");
     }
 
     #[rstest]

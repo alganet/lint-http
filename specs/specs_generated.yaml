@@ -2067,7 +2067,7 @@ sources:
     snippet: The referrer policies "origin", "origin-when-cross-origin" and "unsafe-url" might leak the origin and the URL of a secure site respectively via insecure transport.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 564
+      line: 566
   - label: referrer_policy_valid
     section: § 11.1
     snippet: As described in §8.1 Parse a referrer policy from a Referrer-Policy header and in the meta referrer algorithm, unknown
@@ -3664,9 +3664,9 @@ sources:
     snippet: Some protocol elements allow only the absolute form of a URI without a fragment identifier.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 489
+      line: 496
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 427
+      line: 429
   - label: path-absolute
     section: § 3.3
     snippet: path-absolute = "/" [ segment-nz *( "/" segment ) ]
@@ -3766,7 +3766,7 @@ sources:
     - file: lint-http-rules/src/helpers/uri.rs
       line: 72
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 406
+      line: 413
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 966
     - file: lint-http-rules/src/rules/link_header_valid.rs
@@ -3774,7 +3774,7 @@ sources:
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
       line: 370
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 394
+      line: 396
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
       line: 276
     - file: lint-http-rules/src/violations/uri.rs
@@ -3904,7 +3904,7 @@ sources:
     - file: lint-http-rules/src/helpers/uri.rs
       line: 48
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 385
+      line: 392
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
       line: 250
     - file: lint-http-rules/src/violations/uri.rs
@@ -4038,7 +4038,7 @@ sources:
     - file: lint-http-rules/src/helpers/reference.rs
       line: 152
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 571
+      line: 582
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
       line: 308
   - label: lint-http-rules/src/helpers/reference.rs (11)
@@ -4056,7 +4056,7 @@ sources:
     - file: lint-http-rules/src/helpers/request_target.rs
       line: 404
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 570
+      line: 581
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 326
   - label: lint-http-rules/src/helpers/scheme.rs
@@ -4078,7 +4078,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1723
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 445
+      line: 447
     - file: lint-http-rules/src/violations/uri.rs
       line: 181
     - file: lint-http-rules/src/violations/uri.rs
@@ -4108,7 +4108,7 @@ sources:
     - file: lint-http-rules/src/helpers/scheme.rs
       line: 43
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 446
+      line: 448
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 168
   - label: lint-http-rules/src/helpers/uri.rs
@@ -4140,13 +4140,13 @@ sources:
     - file: lint-http-rules/src/helpers/uri.rs
       line: 212
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 323
+      line: 328
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 320
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 827
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 291
+      line: 290
   - label: query
     section: § 3.4
     snippet: query       = *( pchar / "/" / "?" )
@@ -4194,7 +4194,7 @@ sources:
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
       line: 328
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 330
+      line: 332
   - label: oauth2_code_flow
     section: § 3.4
     snippet: as query components are often used to carry identifying information in the form of "key=value" pairs
@@ -4212,7 +4212,7 @@ sources:
     snippet: Use of the format "user:password" in the userinfo field is deprecated.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 491
+      line: 493
     - file: lint-http-rules/src/violations/referer.rs
       line: 62
   - label: referer_uri_valid (2)
@@ -4220,7 +4220,7 @@ sources:
     snippet: The fragment identifier component of a URI allows indirect identification of a secondary resource by reference to a primary resource and additional identifying information.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 428
+      line: 430
   - label: request_target_no_fragment
     section: § 2.2
     snippet: If data for a URI component would conflict with a reserved character's purpose as a delimiter, then the conflicting data must be percent-encoded before the URI is formed.
@@ -10214,9 +10214,9 @@ sources:
     snippet: A "partial-URI" rule is defined for protocol elements that can contain a relative URI but not a fragment component.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 487
+      line: 494
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 425
+      line: 427
     - file: lint-http-rules/src/violations/content_location.rs
       line: 76
   - label: content_location_and_uri_consistent (2)
@@ -10224,15 +10224,15 @@ sources:
     snippet: Each protocol element in HTTP that allows a URI reference will indicate in its ABNF production whether the element allows any form of reference (URI-reference), only a URI in absolute form (absolute-URI), only the path and optional query components (partial-URI), or some combination of the above.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 488
+      line: 495
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 426
+      line: 428
   - label: content_location_and_uri_consistent (3)
     section: § 5.5
     snippet: Field values are usually constrained to the range of US-ASCII characters [USASCII].
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 347
+      line: 354
   - label: content_location_and_uri_consistent (4)
     section: § 8.7
     snippet: A user agent that sends Content-Location in a request message is stating that its value refers to where the user agent originally obtained the content of the enclosed representation (prior to any modifications made by that user agent).
@@ -10244,7 +10244,7 @@ sources:
     snippet: Content-Location = absolute-URI / partial-URI
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 322
+      line: 327
     - file: lint-http-rules/src/violations/content_location.rs
       line: 75
   - label: content_location_and_uri_consistent (5)
@@ -10252,43 +10252,43 @@ sources:
     snippet: For a 201 (Created) response to a state-changing method, a Content-Location field value that is identical to the Location field value indicates that this content is a current representation of the newly created resource.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 630
+      line: 641
   - label: content_location_and_uri_consistent (6)
     section: § 8.7
     snippet: For a response to a GET or HEAD request, this is an indication that the target URI refers to a resource that is subject to content negotiation and the Content-Location field value is a more specific identifier for the selected representation.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 629
+      line: 640
   - label: content_location_and_uri_consistent (7)
     section: § 8.7
     snippet: If Content-Location is included in a 2xx (Successful) response message and its field value refers to a URI that differs from the target URI, then the origin server claims that the URI is an identifier for a different resource corresponding to the enclosed representation.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 618
+      line: 629
   - label: content_location_and_uri_consistent (8)
     section: § 8.7
     snippet: If Content-Location is included in a 2xx (Successful) response message and its value refers (after conversion to absolute form) to a URI that is the same as the target URI, then the recipient MAY consider the content to be a current representation of that resource at the time indicated by the message origination date.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 517
+      line: 528
   - label: content_location_and_uri_consistent (9)
     section: § 8.7
     snippet: In the latter case (Section 4), the referenced URI is relative to the target URI ([URI], Section 5).
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 543
+      line: 554
   - label: content_location_and_uri_consistent (10)
     section: § 8.7
     snippet: Otherwise, such a Content-Location indicates that this content is a representation reporting on the requested action's status and that the same report is available (for future access with GET) at the given URI.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 631
+      line: 642
   - label: content_location_and_uri_consistent (11)
     section: § 8.7
     snippet: Such a claim can only be trusted if both identifiers share the same resource owner, which cannot be programmatically determined via HTTP.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 619
+      line: 630
     - file: lint-http-rules/src/violations/content_location.rs
       line: 126
   - label: content_location_and_uri_consistent (12)
@@ -10296,15 +10296,15 @@ sources:
     snippet: The "Content-Location" header field references a URI that can be used as an identifier for a specific resource corresponding to the representation in this message's content.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 309
+      line: 314
   - label: content_location_and_uri_consistent (13)
     section: § 8.7
     snippet: The field value is either an absolute-URI or a partial-URI.
     cited_by:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 384
+      line: 391
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 486
+      line: 493
   - label: content_range
     section: § 15.3.7
     snippet: A Content-Length header field present in a 206 response indicates the number of octets in the content of this message, which is usually not the complete length of the selected representation.
@@ -10428,7 +10428,7 @@ sources:
     - file: lint-http-rules/src/rules/context_fields_direction.rs
       line: 31
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 276
+      line: 273
   - label: context_fields_direction (5)
     section: § 10.1.4
     snippet: The "TE" header field describes capabilities of the client with regard to transfer codings and trailer sections.
@@ -11106,7 +11106,7 @@ sources:
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
       line: 255
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 490
+      line: 497
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 460
     - file: lint-http-rules/src/rules/from_header_email_syntax.rs
@@ -11126,7 +11126,7 @@ sources:
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
       line: 443
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 351
+      line: 353
     - file: lint-http-rules/src/rules/request_method_token_valid.rs
       line: 194
     - file: lint-http-rules/src/rules/request_method_token_valid.rs
@@ -11708,7 +11708,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 873
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 594
+      line: 605
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 349
   - label: lint-http-rules/src/helpers/authority.rs (10)
@@ -11718,7 +11718,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 163
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 276
+      line: 278
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
       line: 265
     - file: lint-http-rules/src/rules/link_header_valid.rs
@@ -12312,7 +12312,7 @@ sources:
     - file: lint-http-rules/src/rules/charset_registered.rs
       line: 350
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
-      line: 348
+      line: 355
     - file: lint-http-rules/src/rules/content_type_valid.rs
       line: 291
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
@@ -12520,7 +12520,7 @@ sources:
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 258
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 307
+      line: 309
     - file: lint-http-rules/src/rules/status_426_upgrade_valid.rs
       line: 247
     - file: lint-http-rules/src/rules/te_header_valid.rs
@@ -12836,7 +12836,7 @@ sources:
     - file: lint-http-rules/src/helpers/request_target.rs
       line: 291
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 559
+      line: 561
     - file: lint-http-rules/src/violations/referer.rs
       line: 123
   - label: lint-http-rules/src/helpers/request_target.rs (2)
@@ -14140,7 +14140,7 @@ sources:
     snippet: A user agent MUST NOT include the fragment and userinfo components of the URI reference [URI], if any, when generating the Referer field value.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 424
+      line: 426
     - file: lint-http-rules/src/violations/referer.rs
       line: 61
     - file: lint-http-rules/src/violations/referer.rs
@@ -14150,7 +14150,7 @@ sources:
     snippet: A user agent MUST NOT send a Referer header field in an unsecured HTTP request if the referring resource was accessed with a secure protocol.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 555
+      line: 557
     - file: lint-http-rules/src/violations/referer.rs
       line: 122
   - label: referer_uri_valid (3)
@@ -14158,7 +14158,7 @@ sources:
     snippet: If the target URI was obtained from a source that does not have its own URI (e.g., input from the user keyboard, or an entry within the user's bookmarks/favorites), the user agent MUST either exclude the Referer header field or send it with a value of "about:blank".
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 331
+      line: 333
     - file: lint-http-rules/src/violations/referer.rs
       line: 152
   - label: Referer grammar
@@ -14166,13 +14166,13 @@ sources:
     snippet: Referer = absolute-URI / partial-URI
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 277
+      line: 274
   - label: referer_uri_valid (4)
     section: § 17.9
     snippet: Since the Referer header field tells a target site about the context that resulted in a request, it has the potential to reveal information about the user's immediate browsing history and any personal information that might be found in the referring resource's URI.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 565
+      line: 567
     - file: lint-http-rules/src/violations/referer.rs
       line: 23
   - label: partial-URI
@@ -14180,25 +14180,25 @@ sources:
     snippet: partial-URI   = relative-part [ "?" query ]
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 329
+      line: 331
   - label: referer_uri_valid (5)
     section: § 4.2.1
     snippet: The "http" URI scheme is hereby defined for minting identifiers within the hierarchical namespace governed by a potential HTTP origin server listening for TCP ([TCP]) connections on a given port.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 558
+      line: 560
   - label: referer_uri_valid (6)
     section: § 4.2.2
     snippet: A client MUST ensure that its HTTP requests for an "https" resource are secured, prior to being communicated, and that it only accepts secured responses to those requests.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 557
+      line: 559
   - label: referer_uri_valid (7)
     section: § 4.2.2
     snippet: The "https" URI scheme is hereby defined for minting identifiers within the hierarchical namespace governed by a potential origin server listening for TCP connections on a given port and capable of establishing a TLS ([TLS13]) connection that has been secured for HTTP communication.
     cited_by:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
-      line: 556
+      line: 558
   - label: request_method_token_valid
     section: § 18.2
     snippet: The method name "*" is reserved because using "*" as a method name would conflict with its usage as a wildcard in some fields (e.g., "Access-Control-Request-Method").
