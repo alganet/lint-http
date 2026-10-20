@@ -5,7 +5,6 @@
 use crate::helpers::cookie::find_invalid_cookie_octet;
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
-use crate::violations::cookie::DRAFT_IETF_HTTPBIS_RFC6265BIS;
 use crate::violations::cookie::{
     COOKIE_ATTRIBUTE_DUPLICATED, COOKIE_ATTRIBUTE_EMPTY, COOKIE_ATTRIBUTE_OBSOLETE,
     COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING, COOKIE_ATTRIBUTE_WHITESPACE_FORBIDDEN,
@@ -13,10 +12,13 @@ use crate::violations::cookie::{
     COOKIE_EXPIRES_MALFORMED, COOKIE_EXPIRES_MISSING, COOKIE_FLAG_VALUE_FORBIDDEN,
     COOKIE_MAX_AGE_MALFORMED, COOKIE_MAX_AGE_MISSING, COOKIE_MAX_AGE_NUMERAL_MALFORMED,
     COOKIE_NAME_CHARACTER_FORBIDDEN, COOKIE_NAME_DUPLICATED, COOKIE_NAME_EMPTY,
-    COOKIE_PAIR_EQUALS_MISSING, COOKIE_PAIR_MISSING, COOKIE_PREFIX_CONFLICTING,
-    COOKIE_SAME_SITE_INVALID, COOKIE_SAME_SITE_MISSING, COOKIE_SECURE_CONFLICTING,
-    COOKIE_SECURE_MISSING, COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1, RFC_6265_4_1_1,
-    RFC_6265_5_1_1, RFC_6265_5_2, RFC_6265_5_2_2, RFC_6265_5_2_3, SET_COOKIE_EMPTY,
+    COOKIE_PAIR_EQUALS_MISSING, COOKIE_PAIR_MISSING, COOKIE_PARTITIONED_CONFLICTING,
+    COOKIE_PREFIX_CONFLICTING, COOKIE_SAME_SITE_INVALID, COOKIE_SAME_SITE_MISSING,
+    COOKIE_SECURE_CONFLICTING, COOKIE_SECURE_MISSING, COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1,
+    RFC_6265_4_1_1, RFC_6265_5_1_1, RFC_6265_5_2, RFC_6265_5_2_2, RFC_6265_5_2_3, SET_COOKIE_EMPTY,
+};
+use crate::violations::cookie::{
+    DRAFT_CUTLER_HTTPBIS_PARTITIONED_COOKIES_01, DRAFT_IETF_HTTPBIS_RFC6265BIS,
 };
 use crate::violations::http_date::{HTTP_DATE_DAY_NAME_CONFLICTING, RFC_5322_3_3, RFC_9110_5_6_7};
 use crate::violations::token::RFC_9110_5_6_2;
@@ -53,8 +55,8 @@ pub struct CookieAttributeConsistent;
 ///
 /// What is left in the rule's own words is the shape of the field line and the
 /// attributes nothing else reads — `SameSite`, `Max-Age`, the two flags, and
-/// the four things that make a cookie disappear: a `SameSite=None` with no
-/// `Secure`, a name prefix its attributes do not meet, a `Secure` cookie set
+/// the five things that make a cookie disappear: a `SameSite=None` with no
+/// `Secure`, a `Partitioned` with no `Secure`, a name prefix its attributes do not meet, a `Secure` cookie set
 /// over a connection that is not secure, and a `Domain` that does not include
 /// the host that set it — § 4.1.1's two
 /// repetitions: an attribute name a line writes twice, and a cookie-name a
@@ -75,6 +77,7 @@ static DECLARED: &[&ViolationDef] = &[
     &COOKIE_NAME_DUPLICATED,
     &COOKIE_SECURE_MISSING,
     &COOKIE_PREFIX_CONFLICTING,
+    &COOKIE_PARTITIONED_CONFLICTING,
     &COOKIE_SECURE_CONFLICTING,
     &COOKIE_DOMAIN_CONFLICTING,
     &crate::violations::cookie::COOKIE_DOMAIN_INVALID,
@@ -853,7 +856,7 @@ impl RuleMeta for CookieAttributeConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Validate `Set-Cookie` attributes for syntactic correctness and common security consistency rules. This rule parses `Set-Cookie` header values and flags:\n\n- Invalid cookie-name tokens.\n- Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).\n- A `Max-Age` a user agent reads that is not the numeral § 4.1.1 asks a server for (`Max-Age=0`, `Max-Age=-1`, `Max-Age=060`), as advice: § 5.2.2 expires a cookie at zero or less, which is the deletion the sender meant, and the grammar's spelling for it is an `Expires` in the past.\n- `SameSite` values other than `Strict`, `Lax`, or `None`.\n- `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).\n- A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.\n- A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust.\n- A `Domain` the request host does not domain-match; a host that is an IP address matches only itself. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.\n- `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).\n- One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).\n- One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.\n\nA `Path` or `Domain` value written wrong — bare, empty, a path not starting with `/`, a domain holding a space — is `cookie_path_valid`'s or `cookie_domain_valid`'s finding, and this rule reads past it.\n\nIt also reports, at `info`, whitespace § 4.1.1's grammar does not print beside an attribute (before a `;`, past the one space after it, around an attribute's or the cookie-pair's `=`), which every user agent strips; and the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both."
+        "Validate `Set-Cookie` attributes for syntactic correctness and common security consistency rules. This rule parses `Set-Cookie` header values and flags:\n\n- Invalid cookie-name tokens.\n- Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).\n- A `Max-Age` a user agent reads that is not the numeral § 4.1.1 asks a server for (`Max-Age=0`, `Max-Age=-1`, `Max-Age=060`), as advice: § 5.2.2 expires a cookie at zero or less, which is the deletion the sender meant, and the grammar's spelling for it is an `Expires` in the past.\n- `SameSite` values other than `Strict`, `Lax`, or `None`.\n- `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).\n- A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.\n- A `Partitioned` cookie that is not `Secure`, which the CHIPS draft defining the attribute (an expired individual Internet-Draft, the attribute's only definition) has a user agent ignore entirely.\n- A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust.\n- A `Domain` the request host does not domain-match; a host that is an IP address matches only itself. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.\n- `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).\n- One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).\n- One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.\n\nA `Path` or `Domain` value written wrong — bare, empty, a path not starting with `/`, a domain holding a space — is `cookie_path_valid`'s or `cookie_domain_valid`'s finding, and this rule reads past it.\n\nIt also reports, at `info`, whitespace § 4.1.1's grammar does not print beside an attribute (before a `;`, past the one space after it, around an attribute's or the cookie-pair's `=`), which every user agent strips; and the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -865,6 +868,7 @@ impl RuleMeta for CookieAttributeConsistent {
             RFC_6265_5_2_2,
             RFC_6265_5_2_3,
             DRAFT_IETF_HTTPBIS_RFC6265BIS,
+            DRAFT_CUTLER_HTTPBIS_PARTITIONED_COOKIES_01,
             MDN_SET_COOKIE,
             RFC_9110_5_6_7,
             RFC_5322_3_3,
@@ -938,6 +942,11 @@ impl RuleMeta for CookieAttributeConsistent {
                 compliance: Compliance::NonCompliant,
                 label: Some("— SameSite=None must be Secure"),
                 snippet: "Set-Cookie: id=1; SameSite=None",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— a Partitioned cookie must be Secure, or a user agent implementing CHIPS ignores it"),
+                snippet: "Set-Cookie: id=1; Path=/; Partitioned",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -1107,8 +1116,9 @@ impl Rule for CookieAttributeConsistent {
 }
 
 impl CookieAttributeConsistent {
-    /// The cookies a user agent ignores entirely, for the three reasons only
-    /// this rule names: a name prefix the attributes do not meet, a `Secure`
+    /// The cookies a user agent ignores entirely, for the four reasons only
+    /// this rule names: a `Partitioned` cookie that is not `Secure`, a name
+    /// prefix the attributes do not meet, a `Secure`
     /// cookie set over a connection the target says was not secure, and a
     /// `Domain` the request host does not domain-match.
     ///
@@ -1184,6 +1194,14 @@ impl CookieAttributeConsistent {
                          does not domain-match; a user agent ignores the cookie entirely"
                     )),
                 )),
+                StorageRefusal::PartitionedNotSecure => Some(ctx.report_with(
+                    &COOKIE_PARTITIONED_CONFLICTING,
+                    about(
+                        "Set-Cookie marks the cookie Partitioned without Secure; a user agent \
+                         implementing partitioned cookies ignores it entirely, so the line sets \
+                         nothing there: add Secure, or drop Partitioned",
+                    ),
+                )),
                 StorageRefusal::SameSiteNoneNotSecure => None,
             })
             .collect()
@@ -1242,6 +1260,32 @@ mod tests {
                     found[0].message
                 );
             }
+        }
+    }
+
+    /// A `Partitioned` cookie a user agent implementing CHIPS stores is a
+    /// `Secure` one; the attribute name folds case, as every attribute's does.
+    #[rstest]
+    #[case("a=1; Path=/; Partitioned", true)]
+    #[case("a=1; Path=/; partitioned; SameSite=Lax", true)]
+    #[case("a=1; Path=/; Secure; Partitioned", false)]
+    #[case("a=1; Path=/; PARTITIONED; SECURE", false)]
+    #[case("a=1; Path=/", false)]
+    fn a_partitioned_cookie_is_secure(#[case] line: &str, #[case] reported: bool) {
+        let found = all_set_cookie(line);
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(
+            ids.contains(&"cookie_partitioned_conflicting"),
+            reported,
+            "{line}: {ids:?}"
+        );
+        if reported {
+            let m = &found
+                .iter()
+                .find(|v| v.violation == "cookie_partitioned_conflicting")
+                .expect("the finding")
+                .message;
+            assert!(m.contains("add Secure, or drop Partitioned"), "{m}");
         }
     }
 

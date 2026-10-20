@@ -204,6 +204,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [cookie_name_empty](violations/cookie_name_empty.md) — A cookie-pair is written with an empty cookie-name
 - [cookie_pair_equals_missing](violations/cookie_pair_equals_missing.md) — A cookie-pair is written without its '='
 - [cookie_pair_missing](violations/cookie_pair_missing.md) — Set-Cookie carries no cookie-pair
+- [cookie_partitioned_conflicting](violations/cookie_partitioned_conflicting.md) — A Partitioned cookie is not Secure
 - [cookie_path_control_character_forbidden](violations/cookie_path_control_character_forbidden.md) — Set-Cookie Path attribute holds a control character
 - [cookie_path_empty](violations/cookie_path_empty.md) — Set-Cookie Path attribute is empty
 - [cookie_path_leading_slash_missing](violations/cookie_path_leading_slash_missing.md) — Set-Cookie Path attribute is not rooted at `/`

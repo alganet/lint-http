@@ -515,6 +515,8 @@ struct Written {
     max_age: Option<i64>,
     expires: Option<chrono::DateTime<chrono::Utc>>,
     same_site: SameSite,
+    /// Whether the line wrote `Partitioned`, in any case.
+    partitioned: bool,
 }
 
 /// Why a user agent ignores a `Set-Cookie` line entirely: the steps of RFC
@@ -539,6 +541,9 @@ pub enum StorageRefusal {
     SecureOverInsecure,
     /// `SameSite=None` with no `Secure`.
     SameSiteNoneNotSecure,
+    /// `Partitioned` with no `Secure`, which the document defining the
+    /// attribute has a user agent ignore.
+    PartitionedNotSecure,
     /// A name beginning `__Secure-` with no `Secure`.
     SecurePrefixUnmet,
     /// A name beginning `__Host-` without all three of `Secure`, a host-only
@@ -566,6 +571,7 @@ fn read_set_cookie(header_value: &str, request_uri: &str) -> Option<Written> {
         max_age: None,
         expires: None,
         same_site: SameSite::Unspecified,
+        partitioned: false,
     };
     for attr in split_set_cookie(header_value).1 {
         let val_opt = attr.value;
@@ -617,6 +623,7 @@ fn read_set_cookie(header_value: &str, request_uri: &str) -> Option<Written> {
                     }
                 }
             }
+            "partitioned" => written.partitioned = true,
             "samesite" => {
                 if let Some(v) = val_opt {
                     let norm = v.to_ascii_lowercase();
@@ -686,6 +693,12 @@ impl Written {
         // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the cookie's "same-site-flag" is "None", abort this algorithm and ignore the cookie entirely unless the cookie's secure-only-flag is true."
         if self.same_site == SameSite::None && !self.secure {
             out.push(StorageRefusal::SameSiteNoneNotSecure);
+        }
+        // The step CHIPS adds to the storage model, in the expired draft that is
+        // the attribute's only definition and that user agents implement.
+        // cite(draft-cutler-httpbis-partitioned-cookies-01 § 2.3): "If the cookie-attribute-list does contain an attribute with an attribute-name of "Partitioned" and the secure-only-flag is false, abort these steps and ignore the cookie entirely."
+        if self.partitioned && !self.secure {
+            out.push(StorageRefusal::PartitionedNotSecure);
         }
         // cite(draft-ietf-httpbis-rfc6265bis § 5.7): "If the cookie-name begins with a case-insensitive match for the string "__Secure-", abort this algorithm and ignore the cookie entirely unless the cookie's secure-only-flag is true."
         if has_prefix(&self.name, "__Secure-") && !self.secure {
@@ -2496,5 +2509,22 @@ mod tests {
             readable,
             "§ 5.1.1 disagrees about '{value}'"
         );
+    }
+
+    /// A `Partitioned` cookie that is not `Secure` is one no user agent
+    /// implementing CHIPS stores, so the store does not hold it either.
+    #[test]
+    fn a_partitioned_cookie_without_secure_is_not_stored() {
+        let headers = hyper::HeaderMap::new();
+        assert_eq!(
+            storage_refusals("a=1; Path=/; Partitioned", "https://example.com/", &headers),
+            vec![StorageRefusal::PartitionedNotSecure]
+        );
+        assert!(storage_refusals(
+            "a=1; Path=/; Partitioned; Secure",
+            "https://example.com/",
+            &headers
+        )
+        .is_empty());
     }
 }
