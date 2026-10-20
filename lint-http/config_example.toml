@@ -264,6 +264,9 @@ enabled = true
 [rules.cache_control_token_valid]
 enabled = true
 
+[rules.cache_status_valid]
+enabled = true
+
 [rules.cache_validation_chain]
 enabled = true
 
@@ -1453,6 +1456,15 @@ severity = "warn"
 
 [violations.cache_response_conflicting]
 # Two responses for one URI disagree about which version is current
+severity = "warn"
+
+[violations.cache_status_member_invalid]
+# A Cache-Status member identifies its cache with something other than a String or Token
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
+[violations.cache_status_parameter_invalid]
+# A Cache-Status parameter is written in a type its definition does not give it
 severity = "warn"
 
 [violations.cdn_cache_control_directive_invalid]

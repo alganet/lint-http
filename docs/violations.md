@@ -104,6 +104,8 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [cache_control_s_maxage_ignored](violations/cache_control_s_maxage_ignored.md) — A cache that s-maxage does not address used it for freshness
 - [cache_control_storage_conflicting](violations/cache_control_storage_conflicting.md) — Two Cache-Control directives disagree about storing the response
 - [cache_response_conflicting](violations/cache_response_conflicting.md) — Two responses for one URI disagree about which version is current
+- [cache_status_member_invalid](violations/cache_status_member_invalid.md) — A Cache-Status member identifies its cache with something other than a String or Token
+- [cache_status_parameter_invalid](violations/cache_status_parameter_invalid.md) — A Cache-Status parameter is written in a type its definition does not give it
 - [cdn_cache_control_directive_invalid](violations/cdn_cache_control_directive_invalid.md) — A CDN-Cache-Control directive's value violates the type its definition infers
 - [challenge_member_empty](violations/challenge_member_empty.md) — Authentication challenge list has an empty member
 - [challenge_parameter_duplicated](violations/challenge_parameter_duplicated.md) — Authentication challenge names one parameter more than once
