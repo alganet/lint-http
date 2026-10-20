@@ -16681,7 +16681,7 @@ sources:
     snippet: A server MUST NOT send a response containing Transfer-Encoding unless the corresponding request indicates HTTP/1.1 (or later minor revisions).
     cited_by:
     - file: lint-http-rules/src/rules/transfer_encoding_version_valid.rs
-      line: 97
+      line: 101
     - file: lint-http-rules/src/violations/transfer_encoding.rs
       line: 170
   - label: transfer_encoding_version_valid (2)
@@ -16689,7 +16689,7 @@ sources:
     snippet: A server or client that receives an HTTP/1.0 message containing a Transfer-Encoding header field MUST treat the message as if the framing is faulty, even if a Content-Length is present, and close the connection after processing the message.
     cited_by:
     - file: lint-http-rules/src/rules/transfer_encoding_version_valid.rs
-      line: 85
+      line: 89
     - file: lint-http-rules/src/violations/transfer_encoding.rs
       line: 202
 - label: RFC 9113
