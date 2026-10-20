@@ -97,6 +97,66 @@ pub fn fragment_holds_hash(reference: &str) -> bool {
         .is_some_and(|(_, fragment)| fragment.contains('#'))
 }
 
+/// What a URI reference written in a field value holds that its octets
+/// refuse: a character no URI is written with, a `%` that opens no triplet, a
+/// square bracket past the authority, or a `#` inside the fragment.
+///
+/// **The four readings the reference fields share, in the order they ask.**
+/// `Location`, `Link`, `Referer`, `Content-Location` and the request target
+/// each ask them inline with sentences of their own; a reader that splits URLs
+/// out of a field of another kind (a CSP `report-uri`, a `Reporting-Endpoints`
+/// member) asks them here, so the readings are not copied a fifth time.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ReferenceOctetDefect<'a> {
+    /// A character outside `unreserved`, `gen-delims`, `sub-delims` and `%`.
+    Character(char),
+    /// A `%` that opens no `pct-encoded` triplet.
+    PercentEncoding(super::percent_encoding::PercentEncodingDefect<'a>),
+    /// `[` or `]` past the authority.
+    Bracket(char),
+    /// A second `#`, inside the fragment.
+    FragmentHash,
+}
+
+/// The first [`ReferenceOctetDefect`] a reference holds, asked in that order,
+/// since each later question reads octets an earlier one may have condemned.
+pub fn reference_octet_defect(reference: &str) -> Option<ReferenceOctetDefect<'_>> {
+    if let Some(c) = find_non_uri_char(reference) {
+        return Some(ReferenceOctetDefect::Character(c));
+    }
+    if let Some(d) = super::percent_encoding::percent_encoding_defect(reference) {
+        return Some(ReferenceOctetDefect::PercentEncoding(d));
+    }
+    if let Some(c) = find_bracket_outside_authority(reference) {
+        return Some(ReferenceOctetDefect::Bracket(c));
+    }
+    fragment_holds_hash(reference).then_some(ReferenceOctetDefect::FragmentHash)
+}
+
+impl ReferenceOctetDefect<'_> {
+    /// The sentence, naming what the reader calls the reference, with the
+    /// password half of any userinfo withheld.
+    pub fn message(&self, subject: &str, reference: &str) -> String {
+        let withheld = super::authority::reference_password_withheld(reference);
+        let shown = super::shown::shown_in_finding(withheld.as_deref().unwrap_or(reference));
+        match self {
+            Self::Character(c) => format!(
+                "{subject} '{shown}' holds {}, which is no character a URI is written with: percent-encode it",
+                super::shown::describe_char(*c)
+            ),
+            Self::PercentEncoding(d) => format!("{subject} '{shown}': {}", d.message()),
+            Self::Bracket(c) => format!(
+                "{subject} '{shown}' holds {} in its path, query or fragment, where a square bracket is data: the URI syntax allows one only around an IP-literal host, so anywhere else it is percent-encoded, as '%{:02X}'",
+                super::shown::describe_char(*c),
+                *c as u32
+            ),
+            Self::FragmentHash => format!(
+                "{subject} '{shown}' holds a second '#' inside its fragment: the fragment begins at the first '#', and `fragment = *( pchar / \"/\" / \"?\" )` lists no '#', so one meant as data is percent-encoded, as '%23'"
+            ),
+        }
+    }
+}
+
 /// The byte range of the authority a reference writes after its `//`, or
 /// `None` when it writes none.
 ///

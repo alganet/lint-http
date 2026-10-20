@@ -31,7 +31,9 @@ severity = "warn"
 ## Reported By
 
 - [content_location_and_uri_consistent](../rules/content_location_and_uri_consistent.md)
+- [content_security_policy_valid](../rules/content_security_policy_valid.md)
 - [link_header_valid](../rules/link_header_valid.md)
 - [location_header_uri_valid](../rules/location_header_uri_valid.md)
 - [referer_uri_valid](../rules/referer_uri_valid.md)
+- [reporting_endpoints_url_valid](../rules/reporting_endpoints_url_valid.md)
 - [request_uri_percent_encoding_valid](../rules/request_uri_percent_encoding_valid.md)

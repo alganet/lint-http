@@ -551,6 +551,20 @@ pub fn percent_encoding(defect: PercentEncodingDefect<'_>) -> &'static Violation
     }
 }
 
+/// The defect a [`ReferenceOctetDefect`](crate::helpers::uri::ReferenceOctetDefect)
+/// reports as: the same ids the reference fields answer with.
+pub fn reference_octet(
+    defect: crate::helpers::uri::ReferenceOctetDefect<'_>,
+) -> &'static ViolationDef {
+    use crate::helpers::uri::ReferenceOctetDefect;
+    match defect {
+        ReferenceOctetDefect::Character(_) => &URI_CHARACTER_FORBIDDEN,
+        ReferenceOctetDefect::PercentEncoding(d) => percent_encoding(d),
+        ReferenceOctetDefect::Bracket(_) => &URI_BRACKET_FORBIDDEN,
+        ReferenceOctetDefect::FragmentHash => &URI_FRAGMENT_CHARACTER_FORBIDDEN,
+    }
+}
+
 /// The defect a parsed [`UriHostDefect`] reports as.
 ///
 /// The percent arm delegates rather than naming a host-shaped id of its own: a

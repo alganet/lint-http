@@ -36,6 +36,11 @@ use crate::violations::ViolationDef;
 /// The last two are the list's empty element, which every other `#` field's
 /// reader reports, and a `report-uri` carrying a userinfo.
 static DECLARED: &[&ViolationDef] = &[
+    &crate::violations::uri::URI_CHARACTER_FORBIDDEN,
+    &crate::violations::uri::PERCENT_ENCODING_DIGITS_MISSING,
+    &crate::violations::uri::PERCENT_ENCODING_MALFORMED,
+    &crate::violations::uri::URI_BRACKET_FORBIDDEN,
+    &crate::violations::uri::URI_FRAGMENT_CHARACTER_FORBIDDEN,
     &CONTENT_SECURITY_POLICY_EMPTY,
     &LIST_MEMBER_EMPTY,
     &CONTENT_SECURITY_POLICY_DIRECTIVE_EMPTY,
@@ -263,6 +268,14 @@ impl ContentSecurityPolicyValid {
         if name.eq_ignore_ascii_case("report-uri") {
             let subject = format!("{shown} report-uri value");
             for value in &values {
+                // The octets a URI reference is written with, the readings the
+                // reference fields share.
+                if let Some(d) = crate::helpers::uri::reference_octet_defect(value) {
+                    out.push(ctx.report_with(
+                        crate::violations::uri::reference_octet(d),
+                        d.message(&subject, value),
+                    ));
+                }
                 if let Some(userinfo) = crate::helpers::authority::http_reference_userinfo(value) {
                     out.push(ctx.report_with(&URI_USERINFO_FORBIDDEN, userinfo.message(&subject)));
                 }
@@ -587,7 +600,7 @@ impl RuleMeta for ContentSecurityPolicyValid {
     }
 
     fn description(&self) -> &'static str {
-        "Validate basic policy syntax in responses, in both fields § 3 delivers a policy in — `Content-Security-Policy` and `Content-Security-Policy-Report-Only`, whose § 3.1 and § 3.2 write the identical `1#serialized-policy`. The report-only field is the one it matters most to read: § 3.2 exists so a developer can watch a policy while *monitoring (but not enforcing)* its effects, so a directive the user agent cannot parse breaks nothing and is never noticed. Each finding names the field it read. This rule checks that the header value is UTF-8, not empty, directives are present and well-formed (directive names follow CSP's `directive-name = 1*( ALPHA / DIGIT / \"-\" )` grammar — narrower than the HTTP `token`), and common structural issues are flagged (unterminated single-quoted keywords, empty directives due to trailing semicolons, empty nonces/hashes). A nonce or hash written without its single quotes is read for what it is: `nonce-abc123` and `sha256-abc` are a `host-source` (CSP3 § 2.3.1's `host-char` is `ALPHA / DIGIT / \"-\"`) that a user agent matches against hosts, reported at `warn` as a source spelled like a nonce or hash, since no grammar is broken; one no source expression derives, such as `sha256-abc+def=`, is the grammar's finding. In a directive whose value is a source list, every source is read against CSP3's `source-expression`: a quoted word that is no keyword, nonce or hash (`'wasm-eval'` is the name a violation report gives, not a keyword) and an unquoted one that is no host-source or scheme-source (`exa'mple.com`) match nothing in a user agent, and are reported at `warn`, since `keyword-source` is a list other documents extend. A hash's digest is read against `base64-value`, as a nonce's is.\n\nA `report-uri` value is a URI reference rather than a source expression, and it is where a violation report is sent, so an `http` or `https` one carrying a userinfo is reported: RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in such a reference sent as a field value. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). One naming no host — `https:///csp` — is reported too, since RFC 9110 §4.2.1 and §4.2.2 forbid a sender to generate an `http` or `https` URI with an empty host identifier, and one naming no authority at all (`https:/csp`) fails the two schemes' own grammars.\n\nThe value grammars of the directives that take no source list (`sandbox`, `trusted-types`, `require-trusted-types-for`, `webrtc`) are not read."
+        "Validate basic policy syntax in responses, in both fields § 3 delivers a policy in — `Content-Security-Policy` and `Content-Security-Policy-Report-Only`, whose § 3.1 and § 3.2 write the identical `1#serialized-policy`. The report-only field is the one it matters most to read: § 3.2 exists so a developer can watch a policy while *monitoring (but not enforcing)* its effects, so a directive the user agent cannot parse breaks nothing and is never noticed. Each finding names the field it read. This rule checks that the header value is UTF-8, not empty, directives are present and well-formed (directive names follow CSP's `directive-name = 1*( ALPHA / DIGIT / \"-\" )` grammar — narrower than the HTTP `token`), and common structural issues are flagged (unterminated single-quoted keywords, empty directives due to trailing semicolons, empty nonces/hashes). A nonce or hash written without its single quotes is read for what it is: `nonce-abc123` and `sha256-abc` are a `host-source` (CSP3 § 2.3.1's `host-char` is `ALPHA / DIGIT / \"-\"`) that a user agent matches against hosts, reported at `warn` as a source spelled like a nonce or hash, since no grammar is broken; one no source expression derives, such as `sha256-abc+def=`, is the grammar's finding. In a directive whose value is a source list, every source is read against CSP3's `source-expression`: a quoted word that is no keyword, nonce or hash (`'wasm-eval'` is the name a violation report gives, not a keyword) and an unquoted one that is no host-source or scheme-source (`exa'mple.com`) match nothing in a user agent, and are reported at `warn`, since `keyword-source` is a list other documents extend. A hash's digest is read against `base64-value`, as a nonce's is.\n\nA `report-uri` value is a URI reference rather than a source expression, and it is where a violation report is sent, so an `http` or `https` one carrying a userinfo is reported: RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in such a reference sent as a field value. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). One naming no host — `https:///csp` — is reported too, since RFC 9110 §4.2.1 and §4.2.2 forbid a sender to generate an `http` or `https` URI with an empty host identifier, and one naming no authority at all (`https:/csp`) fails the two schemes' own grammars. Each value is also read in the URI alphabet, as every other reference field's is: a character RFC 3986 §2 gives no place (`{`, `|`), a `%` not followed by two hex digits (§2.1), a square bracket anywhere but around an IP-literal host (§3.2.2), and a second `#` inside the fragment (§3.5).\n\nThe value grammars of the directives that take no source list (`sandbox`, `trusted-types`, `require-trusted-types-for`, `webrtc`) are not read."
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -610,6 +623,10 @@ impl RuleMeta for ContentSecurityPolicyValid {
             RFC_9110_4_2_1,
             RFC_9110_4_2_2,
             RFC_9110_4_2_4,
+            crate::violations::uri::RFC_3986_2,
+            crate::violations::uri::RFC_3986_2_1,
+            crate::violations::uri::RFC_3986_3_2_2,
+            crate::violations::request_target::RFC_3986_3_5,
             MDN_CONTENT_SECURITY_POLICY,
         ]
     }
@@ -671,6 +688,11 @@ impl RuleMeta for ContentSecurityPolicyValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(the second script-src is ignored, so the CDN is never allowed)"),
                 snippet: "HTTP/1.1 200 OK\nContent-Security-Policy: script-src 'self'; script-src https://cdn.example",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(a report-uri is a URI reference, and a brace is no character one is written with)"),
+                snippet: "HTTP/1.1 200 OK\nContent-Security-Policy: default-src 'self'; report-uri /csp{1}",
             },
         ]
     }
@@ -875,6 +897,62 @@ mod tests {
         .collect();
         assert_eq!(v.len(), expected, "{policy}: {v:?}");
         assert!(v.iter().all(|f| !f.message.contains(":pw@")), "{v:?}");
+    }
+
+    /// The octets of each `report-uri` value, read as every other URI
+    /// reference field's are: a character no URI is written with, a broken
+    /// percent-encoding, a bracket outside the host, a second `#`. A source
+    /// list is not read this way, since its expressions are no references.
+    #[rstest]
+    #[case::brace("report-uri /csp{1}", &["uri_character_forbidden"])]
+    #[case::bad_percent("report-uri /csp%zz", &["percent_encoding_malformed"])]
+    #[case::bracket("report-uri https://r.example/csp[1]", &["uri_bracket_forbidden"])]
+    #[case::second_hash("report-uri /csp#a#b", &["uri_fragment_character_forbidden"])]
+    #[case::second_value("report-uri /csp /c|sp", &["uri_character_forbidden"])]
+    #[case::ip_literal("report-uri https://[::1]/csp", &[])]
+    #[case::encoded("report-uri /csp%7B1%7D", &[])]
+    #[case::other_directive("img-src https://img.example/{1}", &["content_security_policy_source_malformed"])]
+    fn the_octets_of_a_report_uri_are_read(#[case] policy: &str, #[case] ids: &[&str]) {
+        let tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("content-security-policy", policy)],
+        );
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &ContentSecurityPolicyValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(found, ids, "{policy}");
+    }
+
+    /// A finding about the octets shows the reference, and a password in it
+    /// is withheld there as the userinfo finding withholds it.
+    #[test]
+    fn an_octet_finding_withholds_the_password() {
+        let tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[(
+                "content-security-policy",
+                "report-uri https://u:pw@r.example/c{1}",
+            )],
+        );
+        let v = crate::test_helpers::run_rule_all(
+            &ContentSecurityPolicyValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        );
+        assert_eq!(v.len(), 2, "{v:?}");
+        assert!(v.iter().all(|f| !f.message.contains(":pw@")), "{v:?}");
+        assert!(
+            v[0].message.contains("report-uri value"),
+            "{}",
+            v[0].message
+        );
     }
 
     /// **Both fields § 3 delivers a policy in, and each finding names the one
