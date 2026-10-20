@@ -20,6 +20,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [accept_ranges_missing](violations/accept_ranges_missing.md) — A partial response advertises no range units
 - [accept_ranges_none_conflicting](violations/accept_ranges_none_conflicting.md) — Accept-Ranges says 'none' where range requests demonstrably work
 - [accept_ranges_unit_missing](violations/accept_ranges_unit_missing.md) — A range unit in use is absent from what the response advertises
+- [accept_signature_member_invalid](violations/accept_signature_member_invalid.md) — An Accept-Signature member is not an Inner List of Strings
 - [access_control_allow_credentials_conflicting](violations/access_control_allow_credentials_conflicting.md) — Access-Control-Allow-Credentials claims `true` beside a wildcard origin
 - [access_control_allow_credentials_invalid](violations/access_control_allow_credentials_invalid.md) — Access-Control-Allow-Credentials was written to share with credentials and shares nothing
 - [access_control_allow_credentials_redundant](violations/access_control_allow_credentials_redundant.md) — Access-Control-Allow-Credentials states the `false` its own absence states
@@ -528,6 +529,11 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [server_timing_param_value_empty](violations/server_timing_param_value_empty.md) — Server-Timing parameter is written with no value after its '='
 - [server_timing_param_value_malformed](violations/server_timing_param_value_malformed.md) — Server-Timing parameter value carries content past the alternative it derives from
 - [set_cookie_empty](violations/set_cookie_empty.md) — Set-Cookie is written with no value on it
+- [signature_component_case_invalid](violations/signature_component_case_invalid.md) — A field is named as a covered component in upper case
+- [signature_component_duplicated](violations/signature_component_duplicated.md) — A list of covered components names one component twice
+- [signature_input_member_invalid](violations/signature_input_member_invalid.md) — A Signature-Input member is not an Inner List of Strings
+- [signature_member_invalid](violations/signature_member_invalid.md) — A Signature member is not a Byte Sequence
+- [signature_parameter_invalid](violations/signature_parameter_invalid.md) — A signature parameter is written in a type RFC 9421 does not give it
 - [status_101_forbidden](violations/status_101_forbidden.md) — A 101 completes a WebSocket handshake the server had to refuse
 - [status_101_ignored](violations/status_101_ignored.md) — HTTP continues on a connection a 101 handed off
 - [status_101_protocol_forbidden](violations/status_101_protocol_forbidden.md) — A 101 switches to a protocol the client did not indicate
