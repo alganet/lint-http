@@ -3,14 +3,16 @@
 // SPDX-License-Identifier: ISC
 
 //! `Clear-Site-Data` defects — a field nothing asks for, on a request nothing
-//! identifies.
+//! identifies, and a member the field's grammar does not write.
 //!
-//! The one entry here is the catalogue's furthest-out heuristic and the subject
-//! exists to say so: the specification's own sign-out example is what this
-//! encodes, and both halves of the guess — that the request is a sign-out, and
-//! that a sign-out ought to clear storage — are this crate's.
+//! The first entry is the catalogue's furthest-out heuristic and the subject
+//! says so: the specification's own sign-out example is what it encodes, and
+//! both halves of the guess — that the request is a sign-out, and that a
+//! sign-out ought to clear storage — are this crate's. The second is the
+//! grammar, which is the document's: every member a `quoted-string`.
 
 use crate::lint::Severity;
+use crate::lint::Strength;
 use crate::rules::SpecRef;
 use crate::violations::defects;
 
@@ -44,6 +46,26 @@ defects! {
         message: "",
         default_severity: Severity::Info,
         spec: &[CLEAR_SITE_DATA_3_1],
+    }
+
+    /// A member that is no `quoted-string`: `Clear-Site-Data: cache`, a type
+    /// written bare, or `("cache")`.
+    ///
+    /// § 3.1 writes the field as a list of `quoted-string`s, and § 4.1's
+    /// parser compares each member with its quotes, `"cache"` and not `cache`,
+    /// so a bare type matches nothing and the user agent clears nothing for
+    /// it, while the field reads to the operator as though it asked.
+    ///
+    /// `error`, from the production.
+    ///
+    // cite(Clear-Site-Data § 3.1): "Clear-Site-Data = 1#( quoted-string )"
+    CLEAR_SITE_DATA_MEMBER_MALFORMED = {
+        id: "clear_site_data_member_malformed",
+        title: "A Clear-Site-Data member is no quoted-string",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[CLEAR_SITE_DATA_3_1],
+        strength: Strength::Grammar,
     }
 }
 

@@ -298,6 +298,9 @@ paths = ["/logout", "/signout", "/auth/logout", "/api/v1/logout"]
 
 # Correctness rules examples
 
+[rules.clear_site_data_syntax_valid]
+enabled = true
+
 [rules.compression_and_transfer_encoding_consistent]
 enabled = true
 
@@ -1533,6 +1536,11 @@ severity = "info"
 [violations.charset_unregistered]
 # A charset name is not in the IANA registry
 severity = "warn"
+
+[violations.clear_site_data_member_malformed]
+# A Clear-Site-Data member is no quoted-string
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.clear_site_data_missing]
 # A sign-out response does not ask the client to clear its storage

@@ -1,0 +1,151 @@
+// SPDX-FileCopyrightText: 2026 Alexandre Gomes Gaigalas <alganet@gmail.com>
+//
+// SPDX-License-Identifier: ISC
+
+use crate::lint::Violation;
+use crate::rules::{Rule, RuleMeta};
+use crate::violations::clear_site_data::{CLEAR_SITE_DATA_3_1, CLEAR_SITE_DATA_MEMBER_MALFORMED};
+use crate::violations::ViolationDef;
+
+static DECLARED: &[&ViolationDef] = &[&CLEAR_SITE_DATA_MEMBER_MALFORMED];
+
+/// A `Clear-Site-Data` response header read for the grammar its § 3.1 writes.
+pub struct ClearSiteDataSyntaxValid;
+
+impl RuleMeta for ClearSiteDataSyntaxValid {
+    fn id(&self) -> &'static str {
+        "clear_site_data_syntax_valid"
+    }
+
+    fn config_example(&self) -> &'static str {
+        "enabled = true\n"
+    }
+
+    fn title(&self) -> Option<&'static str> {
+        Some("Clear-Site-Data Members Are Quoted")
+    }
+
+    fn description(&self) -> &'static str {
+        "Reads each member of a `Clear-Site-Data` response header against the grammar Clear Site Data §3.1 writes: `Clear-Site-Data = 1#( quoted-string )`. §4.1's parser compares every member with its quotes — `\"cache\"`, `\"cookies\"`, `\"storage\"`, `\"executionContexts\"`, `\"*\"` — so a type written bare (`cache`) or inside parentheses matches nothing, and the user agent clears nothing for it while the field reads as though it asked. Each such member is reported, with the quoted form to write.\n\n**What this rule does not decide.** Which types a `quoted-string` names is not judged: §3.1 has a user agent ignore an unknown type, and future versions may define more. Whether the field should be sent at all is `clear_site_data_present`'s heuristic."
+    }
+
+    fn specifications(&self) -> &'static [crate::rules::SpecRef] {
+        &[CLEAR_SITE_DATA_3_1]
+    }
+
+    fn violations(&self) -> &'static [&'static ViolationDef] {
+        DECLARED
+    }
+
+    /// A response header, written by the server asking the user agent to clear.
+    fn party(&self) -> crate::rules::RuleParty {
+        crate::rules::RuleParty::Presumed(crate::lint::Party::Server)
+    }
+
+    fn examples(&self) -> &'static [crate::rules::Example] {
+        use crate::rules::{Compliance, Example};
+        &[
+            Example {
+                compliance: Compliance::Compliant,
+                label: None,
+                snippet: "HTTP/1.1 200 OK\nClear-Site-Data: \"cache\", \"cookies\"",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(a type written bare, which no user agent matches)"),
+                snippet: "HTTP/1.1 200 OK\nClear-Site-Data: cache, cookies",
+            },
+        ]
+    }
+}
+
+impl Rule for ClearSiteDataSyntaxValid {
+    fn needs_response(&self) -> bool {
+        true
+    }
+
+    fn findings(
+        &self,
+        tx: &crate::http_transaction::HttpTransaction,
+        _history: &crate::transaction_history::TransactionHistory,
+        ctx: &crate::rules::RuleContext<'_>,
+    ) -> Vec<Violation> {
+        let Some(value) = tx.response.as_ref().and_then(|r| {
+            crate::helpers::headers::combined_field_value_as_written(&r.headers, "clear-site-data")
+        }) else {
+            return Vec::new();
+        };
+        // cite(Clear-Site-Data § 3.1): "Clear-Site-Data = 1#( quoted-string )"
+        // cite(Clear-Site-Data § 4.1): "For each type in header, execute the first matching statement, if any, switching on type:"
+        crate::helpers::list::split_commas_respecting_quotes(&value)
+            .into_iter()
+            .map(crate::helpers::headers::trim_ows)
+            .filter(|m| !m.is_empty())
+            .filter(|m| crate::helpers::quoted_string::check_quoted_string(m).is_err())
+            .map(|m| {
+                let shown = crate::helpers::shown::shown_in_finding(m);
+                let repair = if crate::helpers::token::find_invalid_token_char(m).is_none() {
+                    format!(": write \"{shown}\"")
+                } else {
+                    String::new()
+                };
+                ctx.report_with(
+                    &CLEAR_SITE_DATA_MEMBER_MALFORMED,
+                    format!(
+                        "Clear-Site-Data member '{shown}' is no quoted-string, where Clear Site Data \u{a7}3.1 writes every member as one and \u{a7}4.1 matches each with its quotes, so a user agent clears nothing for it{repair}"
+                    ),
+                )
+            })
+            .collect()
+    }
+}
+
+/// Registers this rule into the engine's auto-collected catalogue.
+#[linkme::distributed_slice(crate::rules::REGISTERED_RULES)]
+static REGISTRATION: &dyn crate::rules::Rule = &ClearSiteDataSyntaxValid;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rstest::rstest;
+
+    fn run(value: &str) -> Vec<Violation> {
+        let tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("clear-site-data", value)],
+        );
+        crate::test_helpers::run_rule_all(
+            &ClearSiteDataSyntaxValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_shipped_config(&ClearSiteDataSyntaxValid),
+        )
+    }
+
+    #[rstest]
+    #[case::quoted("\"cache\", \"cookies\"", 0)]
+    #[case::wildcard("\"*\"", 0)]
+    #[case::unknown_type_unread("\"future-type\"", 0)]
+    #[case::bare("cache", 1)]
+    #[case::two_bare("cache, cookies", 2)]
+    #[case::one_of_two("\"cache\", cookies", 1)]
+    #[case::parenthesised("(\"cache\")", 1)]
+    #[case::unterminated("\"cache", 1)]
+    fn every_member_is_a_quoted_string(#[case] value: &str, #[case] n: usize) {
+        let found = run(value);
+        assert_eq!(found.len(), n, "{value}: {found:?}");
+        assert!(found
+            .iter()
+            .all(|v| v.violation == "clear_site_data_member_malformed"));
+    }
+
+    #[test]
+    fn a_bare_type_is_told_its_quoted_form() {
+        let found = run("cache");
+        assert!(
+            found[0].message.contains("write \"cache\""),
+            "{}",
+            found[0].message
+        );
+    }
+}

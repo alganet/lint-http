@@ -1551,13 +1551,27 @@ sources:
     - file: lint-http-rules/src/rules/clear_site_data_present.rs
       line: 207
     - file: lint-http-rules/src/violations/clear_site_data.rs
-      line: 40
+      line: 42
   - label: clear_site_data_present (3)
     section: § 4.2
     snippet: If response’s url is not an a priori authenticated URL, then break.
     cited_by:
     - file: lint-http-rules/src/rules/clear_site_data_present.rs
       line: 179
+  - label: clear_site_data_syntax_valid
+    section: § 3.1
+    snippet: Clear-Site-Data = 1#( quoted-string )
+    cited_by:
+    - file: lint-http-rules/src/rules/clear_site_data_syntax_valid.rs
+      line: 78
+    - file: lint-http-rules/src/violations/clear_site_data.rs
+      line: 61
+  - label: clear_site_data_syntax_valid (2)
+    section: § 4.1
+    snippet: 'For each type in header, execute the first matching statement, if any, switching on type:'
+    cited_by:
+    - file: lint-http-rules/src/rules/clear_site_data_syntax_valid.rs
+      line: 79
   - label: mod
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
