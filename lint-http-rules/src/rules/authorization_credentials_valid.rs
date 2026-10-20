@@ -604,6 +604,40 @@ mod tests {
         );
     }
 
+    /// **An obs-text octet is named by its octet.** Printed as the character it
+    /// decodes to, %xA0 is U+00A0, which reads as the SP every one of these
+    /// sentences is about: the finding named a space the value does not carry,
+    /// at the one place a space is the separator. An ASCII character is still
+    /// shown quoted, as the rows above pin.
+    #[rstest]
+    #[case(
+        b"B\xa0arer abc",
+        "Invalid character 0xA0 in Authorization auth-scheme"
+    )]
+    #[case(
+        b"Custom a=b\xa0c",
+        "Invalid character 0xA0 in Authorization auth-param value for 'a'"
+    )]
+    #[case(
+        b"Custom r\xa0alm=b",
+        "Invalid character 0xA0 in Authorization auth-param name 'r\\u{a0}alm'"
+    )]
+    #[case(
+        b"Digest username=\"u\", \xa0",
+        "Authorization auth-param '\\u{a0}' is written without its '='"
+    )]
+    fn an_obs_text_octet_is_named_by_its_octet(#[case] value: &[u8], #[case] message: &str) {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_octet_pairs(&[("authorization", value)]);
+        assert!(
+            judge_all(&tx).iter().any(|m| m == message),
+            "{:?}: {:?}",
+            String::from_utf8_lossy(value),
+            judge_all(&tx)
+        );
+    }
+
     /// Grammar and policy are two questions, and this rule answers only the
     /// first — which is what taking it out of `auth_scheme_registered` bought.
     /// An unknown-but-well-formed scheme is nothing to this rule, and its

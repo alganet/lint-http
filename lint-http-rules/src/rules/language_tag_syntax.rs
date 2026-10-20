@@ -183,7 +183,12 @@ impl Rule for LanguageTagSyntax {
                     if let Err(e) = crate::helpers::language::validate_language_tag(tag) {
                         return Some(ctx.by(party).report_with(
                             tag_defect(e),
-                            format!("Invalid language tag '{}' in {}: {}", tag, hdr, e.message()),
+                            format!(
+                                "Invalid language tag '{}' in {}: {}",
+                                crate::helpers::shown::shown_in_finding(tag),
+                                hdr,
+                                e.message()
+                            ),
                         ));
                     }
                     None
@@ -772,6 +777,31 @@ mod tests {
             &cfg,
         );
         assert!(v.is_some(), "{field} carrying %xA0 drew nothing");
+    }
+
+    /// The octet is named in hex and the tag carrying it is escaped. Printed as
+    /// itself, %xA0 reads as a space, so `en\xA0US` was shown as the tag
+    /// `en US` holding the character ' ', a finding about an octet the value
+    /// does not carry.
+    #[test]
+    fn an_obs_text_octet_is_named_by_its_octet() {
+        let rule = LanguageTagSyntax;
+        let cfg =
+            crate::test_helpers::make_test_config_with_enabled_rules(&["language_tag_syntax"]);
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_octet_pairs(&[("accept-language", b"en\xA0US")]);
+        let v = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg,
+        )
+        .expect("a finding");
+        assert_eq!(
+            v.message,
+            "Invalid language tag 'en\\u{a0}US' in Accept-Language: invalid character 0xA0 in language tag"
+        );
     }
 
     /// The empty member and the empty tag are two findings, and which one a

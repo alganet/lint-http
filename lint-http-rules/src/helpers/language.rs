@@ -42,7 +42,10 @@ impl LanguageTagDefect<'_> {
             Self::WhitespaceOrControl => {
                 "language tag contains control characters or whitespace".to_string()
             }
-            Self::BadCharacter(c) => format!("invalid character '{c}' in language tag"),
+            Self::BadCharacter(c) => format!(
+                "invalid character {} in language tag",
+                crate::helpers::shown::describe_char(c)
+            ),
             Self::HyphenPlacement => "invalid hyphen placement in language tag".to_string(),
             // Two sentences for one defect, because `e1` begins with a letter
             // and was told it did not: what the first subtag holds that it
@@ -50,8 +53,9 @@ impl LanguageTagDefect<'_> {
             Self::FirstSubtagNotLetters(sub) => {
                 match sub.chars().find(|c| !c.is_ascii_alphabetic()) {
                     Some(c) if !sub.starts_with(c) => format!(
-                        "language tag's first subtag '{sub}' holds '{c}', and the first subtag is \
-                     letters alone"
+                        "language tag's first subtag '{sub}' holds {}, and the first subtag is \
+                     letters alone",
+                        crate::helpers::shown::describe_char(c)
                     ),
                     _ => format!(
                         "language tag does not begin with a letter: its first subtag is '{sub}'"
