@@ -8,10 +8,11 @@ SPDX-License-Identifier: ISC
 
 ## Description
 
-Validate `Cache-Control` directive names and unquoted values follow the `token` grammar. Values that are quoted-strings are validated as quoted strings. An empty directive member within the list (for example a stray or trailing comma) is flagged; an entirely empty header value is not, because `Cache-Control` is a comma-separated list and an empty value is a legal zero-element list.
+Validate `Cache-Control` directive names and unquoted values follow the `token` grammar. Values that are quoted-strings are validated as quoted strings. Whitespace beside a directive's `=` (`max-age = 60`) is flagged, since `cache-directive` prints none there, not even `BWS`. An empty directive member within the list (for example a stray or trailing comma) is flagged; an entirely empty header value is not, because `Cache-Control` is a comma-separated list and an empty value is a legal zero-element list.
 
 ## Violations
 
+- [cache_control_directive_equals_whitespace_forbidden](../violations/cache_control_directive_equals_whitespace_forbidden.md) — Cache-Control directive writes whitespace beside its '='
 - [cache_control_directive_value_empty](../violations/cache_control_directive_value_empty.md) — Cache-Control directive writes an '=' and no value after it
 - [list_member_empty](../violations/list_member_empty.md) — List holds an empty element
 - [quoted_pair_malformed](../violations/quoted_pair_malformed.md) — Escape is not a quoted-pair
@@ -56,4 +57,10 @@ Cache-Control: ma x-age=1
 Cache-Control: private=Set Cookie
 Cache-Control: private=bad@val
 Cache-Control: max-age=
+```
+
+### ❌ Bad whitespace beside the '=', which cache-directive does not print
+
+```http
+Cache-Control: max-age = 3600
 ```

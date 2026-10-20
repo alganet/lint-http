@@ -355,6 +355,25 @@ defects! {
         strength: Strength::Grammar,
     }
 
+    /// Whitespace beside a directive's `=`: `max-age = 60`, `max-age= 60`,
+    /// `no-cache ="Set-Cookie"`.
+    ///
+    /// `cache-directive` prints the `=` between the `token` and its argument
+    /// with nothing around it, and unlike the parameters of § 5.6.6 or a
+    /// transfer coding's, no `BWS` either. A cache that splits the directive
+    /// at the `=` without trimming reads a name `max-age ` it does not know
+    /// and keeps the response under its heuristic.
+    ///
+    // cite(RFC 9111 § 5.2): "cache-directive = token [ "=" ( token / quoted-string ) ]"
+    CACHE_CONTROL_DIRECTIVE_EQUALS_WHITESPACE_FORBIDDEN = {
+        id: "cache_control_directive_equals_whitespace_forbidden",
+        title: "Cache-Control directive writes whitespace beside its '='",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9111_5_2],
+        strength: Strength::Grammar,
+    }
+
     /// `max-age="60"`: a `delta-seconds` argument written as a `quoted-string`.
     ///
     /// **The grammar admits it and the directive refuses it.** `cache-directive

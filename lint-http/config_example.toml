@@ -1439,6 +1439,11 @@ severity = "warn"
 # A Cache-Control directive that requires an argument carries none
 severity = "error"
 
+[violations.cache_control_directive_equals_whitespace_forbidden]
+# Cache-Control directive writes whitespace beside its '='
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.cache_control_directive_unregistered]
 # A Cache-Control directive names nothing any cache implements
 severity = "warn"
