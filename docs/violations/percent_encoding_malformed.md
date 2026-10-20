@@ -35,6 +35,7 @@ severity = "error"
 - [alt_used_valid](../rules/alt_used_valid.md)
 - [content_location_and_uri_consistent](../rules/content_location_and_uri_consistent.md)
 - [content_security_policy_valid](../rules/content_security_policy_valid.md)
+- [digest_challenge_valid](../rules/digest_challenge_valid.md)
 - [forwarded_header_valid](../rules/forwarded_header_valid.md)
 - [host_header](../rules/host_header.md)
 - [http2_pseudo_headers_valid](../rules/http2_pseudo_headers_valid.md)

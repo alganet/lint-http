@@ -16,6 +16,12 @@ use crate::violations::ViolationDef;
 static DECLARED: &[&ViolationDef] = &[
     &DIGEST_CHALLENGE_QUOTING_INVALID,
     &DIGEST_CHALLENGE_ALGORITHM_DUPLICATED,
+    &crate::violations::digest_challenge::DIGEST_CHALLENGE_PARAMETER_INVALID,
+    &crate::violations::uri::URI_CHARACTER_FORBIDDEN,
+    &crate::violations::uri::PERCENT_ENCODING_DIGITS_MISSING,
+    &crate::violations::uri::PERCENT_ENCODING_MALFORMED,
+    &crate::violations::uri::URI_BRACKET_FORBIDDEN,
+    &crate::violations::uri::URI_FRAGMENT_CHARACTER_FORBIDDEN,
 ];
 
 /// The parameters § 3.3 requires a challenge to write as a `quoted-string`.
@@ -63,11 +69,18 @@ impl RuleMeta for DigestChallengeValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a `Digest` challenge that writes one of its parameters in the syntax RFC 7616 §3.3 refuses for it. The section closes with two sentences: \"For historical reasons, a sender MUST only generate the quoted string syntax values for the following parameters: realm, domain, nonce, opaque, and qop\", and \"For historical reasons, a sender MUST NOT generate the quoted string syntax values for the following parameters: stale and algorithm\".\n\n**The lists are the challenge's, not the credential's.** §3.4 writes the same pair of sentences about what a client sends back, over a different set of names — and `qop` is on the opposite side of each: a server must quote it, a client must not. `digest_auth_valid` enforces §3.4 over `Authorization` and `Proxy-Authorization`; this rule enforces §3.3 over `WWW-Authenticate` and `Proxy-Authenticate`, and neither answers for the other.\n\n**Both spellings derive from the grammar**, which is why this is a rule and not a parse error: §11.2's `auth-param` offers `token / quoted-string` for every value, and RFC 7616 removes the choice per parameter for reasons it states outright. What it costs a sender is that recipients of these parameters were deployed against one spelling each.\n\n**And §3.7's MUST over the challenges beside each other**: \"If the server responds with multiple challenges, then each one of these challenges MUST use a different digest algorithm.\" It is read per realm, because RFC 9110 §11.5 lets one response challenge for several realms with one scheme: two Digest challenges for one realm naming one algorithm (an absent `algorithm` is MD5) are reported, as true under either reading, and two realms each offering MD5 are not. Realms and algorithm names are compared as written.\n\n**Otherwise only the quoting is read here.** §3.3 also says `charset`'s only allowed value is \"UTF-8\", that `userhash` is \"true\" or \"false\", and that `domain` is a space-separated list of URIs. None of that is checked by this rule, and its silence about them is not a claim that they hold.\n\n**A parameter written with nothing after its `=` is not read here either.** It has no spelling to correct, and `auth_param_value_empty` already names it, so `nonce=` draws that finding and not this one beside it."
+        "Reports a `Digest` challenge that writes one of its parameters in the syntax RFC 7616 §3.3 refuses for it. The section closes with two sentences: \"For historical reasons, a sender MUST only generate the quoted string syntax values for the following parameters: realm, domain, nonce, opaque, and qop\", and \"For historical reasons, a sender MUST NOT generate the quoted string syntax values for the following parameters: stale and algorithm\".\n\n**The lists are the challenge's, not the credential's.** §3.4 writes the same pair of sentences about what a client sends back, over a different set of names — and `qop` is on the opposite side of each: a server must quote it, a client must not. `digest_auth_valid` enforces §3.4 over `Authorization` and `Proxy-Authorization`; this rule enforces §3.3 over `WWW-Authenticate` and `Proxy-Authenticate`, and neither answers for the other.\n\n**Both spellings derive from the grammar**, which is why this is a rule and not a parse error: §11.2's `auth-param` offers `token / quoted-string` for every value, and RFC 7616 removes the choice per parameter for reasons it states outright. What it costs a sender is that recipients of these parameters were deployed against one spelling each.\n\n**And §3.7's MUST over the challenges beside each other**: \"If the server responds with multiple challenges, then each one of these challenges MUST use a different digest algorithm.\" It is read per realm, because RFC 9110 §11.5 lets one response challenge for several realms with one scheme: two Digest challenges for one realm naming one algorithm (an absent `algorithm` is MD5) are reported, as true under either reading, and two realms each offering MD5 are not. Realms and algorithm names are compared as written.\n\n**And three values.** §3.3 also says `charset`'s only allowed value is \"UTF-8\" and that `userhash` is \"true\" or \"false\"; a value outside those is reported at `warn`, compared without regard to case. `domain` is a space-separated list of URIs, and each is read in the URI alphabet, as every other reference field's value is (RFC 3986 §2, §2.1, §3.2.2 and §3.5).\n\n**A parameter written with nothing after its `=` is not read here either.** It has no spelling to correct, and `auth_param_value_empty` already names it, so `nonce=` draws that finding and not this one beside it."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[RFC_7616_3_3, RFC_7616_3_7]
+        &[
+            RFC_7616_3_3,
+            RFC_7616_3_7,
+            crate::violations::uri::RFC_3986_2,
+            crate::violations::uri::RFC_3986_2_1,
+            crate::violations::uri::RFC_3986_3_2_2,
+            crate::violations::request_target::RFC_3986_3_5,
+        ]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -109,6 +122,11 @@ impl RuleMeta for DigestChallengeValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(two challenges for one realm, both MD5 by default: § 3.7 gives each its own algorithm)"),
                 snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Digest realm=\"users\", nonce=\"a\"\nWWW-Authenticate: Digest realm=\"users\", nonce=\"b\"",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(charset's only allowed value is UTF-8)"),
+                snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Digest realm=\"users\", nonce=\"abc\", charset=ISO-8859-1",
             },
             Example {
                 compliance: Compliance::Compliant,
@@ -293,10 +311,57 @@ impl Rule for DigestChallengeValid {
                         ));
                     }
                 }
+                out.extend(value_findings(field.shown, &params, ctx));
             }
         }
         out
     }
+}
+
+/// What § 3.3 says each of three parameters' values may be: `charset` one,
+/// `userhash` two, and `domain` a space-separated list of URIs, whose octets
+/// are read as every other reference's are.
+// cite(RFC 7616 § 3.3): "domain A quoted, space-separated list of URIs, as specified in [RFC3986], that define the protection space."
+fn value_findings(
+    shown: &str,
+    params: &std::collections::HashMap<String, String>,
+    ctx: &crate::rules::RuleContext<'_>,
+) -> Vec<Violation> {
+    let interior = |v: &str| {
+        crate::helpers::quoted_string::unescape_quoted_string(v).unwrap_or_else(|_| v.to_string())
+    };
+    let mut out = Vec::new();
+    for (name, allowed) in [
+        ("charset", &["UTF-8"][..]),
+        ("userhash", &["true", "false"][..]),
+    ] {
+        let Some(value) = params.get(name).filter(|v| !v.is_empty()) else {
+            continue;
+        };
+        let value = interior(value);
+        if !allowed.iter().any(|a| a.eq_ignore_ascii_case(&value)) {
+            out.push(ctx.by_server().report_with(
+                &crate::violations::digest_challenge::DIGEST_CHALLENGE_PARAMETER_INVALID,
+                format!(
+                    "{shown} gives the Digest challenge parameter '{name}' the value '{}', where RFC 7616 \u{a7}3.3 allows only {}",
+                    crate::helpers::shown::shown_in_finding(&value),
+                    allowed.iter().map(|a| format!("'{a}'")).collect::<Vec<_>>().join(" or ")
+                ),
+            ));
+        }
+    }
+    if let Some(domain) = params.get("domain") {
+        let subject = format!("{shown} Digest domain URI");
+        for uri in interior(domain).split(' ').filter(|u| !u.is_empty()) {
+            if let Some(d) = crate::helpers::uri::reference_octet_defect(uri) {
+                out.push(ctx.by_server().report_with(
+                    crate::violations::uri::reference_octet(d),
+                    d.message(&subject, uri),
+                ));
+            }
+        }
+    }
+    out
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -319,6 +384,23 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_test_config_with_enabled_rules(&["digest_challenge_valid"]),
         )
+    }
+
+    /// § 3.3's three values: `charset`, `userhash`, and the URIs of `domain`.
+    #[rstest]
+    #[case::charset(r#"Digest realm="r", nonce="n", charset=ISO-8859-1"#, &["digest_challenge_parameter_invalid"])]
+    #[case::charset_utf8(r#"Digest realm="r", nonce="n", charset=UTF-8"#, &[])]
+    #[case::charset_lowercase(r#"Digest realm="r", nonce="n", charset=utf-8"#, &[])]
+    #[case::userhash(r#"Digest realm="r", nonce="n", userhash=maybe"#, &["digest_challenge_parameter_invalid"])]
+    #[case::userhash_true(r#"Digest realm="r", nonce="n", userhash=true"#, &[])]
+    #[case::domain_space_uri(r#"Digest realm="r", nonce="n", domain="/a /b{1}""#, &["uri_character_forbidden"])]
+    #[case::domain_fine(r#"Digest realm="r", nonce="n", domain="/a https://e.example/b""#, &[])]
+    fn the_three_values_section_3_3_gives(#[case] value: &str, #[case] ids: &[&str]) {
+        let found: Vec<_> = judge(401, "www-authenticate", value)
+            .into_iter()
+            .map(|v| v.violation)
+            .collect();
+        assert_eq!(found, ids, "{value}");
     }
 
     /// The two lists of § 3.3, and the parameter that sits on the opposite one
