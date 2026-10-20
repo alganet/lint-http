@@ -211,7 +211,7 @@ impl Rule for CacheStatusValid {
             // An Inner List's parameters follow its `)`; the member is
             // reported for what it is, and its parameters are not read.
             let (bare, inner_list) = if member.starts_with('(') {
-                (member.split_once(')').map_or(member, |(l, _)| l), true)
+                (member.find(')').map_or(member, |at| &member[..=at]), true)
             } else {
                 (split_item(member).0, false)
             };
@@ -222,7 +222,7 @@ impl Rule for CacheStatusValid {
             };
             // cite(RFC 9211 § 2): "Each List member identifies the cache that inserted it, and this identifier MUST be a String or Token."
             if !matches!(kind, Some("String" | "Token")) {
-                let shown = shown_in_finding(if inner_list { member } else { bare });
+                let shown = shown_in_finding(bare);
                 let as_string = matches!(kind, Some("Integer" | "Decimal"))
                     .then(|| format!(" \u{2014} write it as the String \"{shown}\""))
                     .unwrap_or_default();
@@ -331,6 +331,7 @@ mod tests {
     #[case("ExampleCache; fwd=\"miss\"", &["write fwd=miss"])]
     #[case("ExampleCache; hit; key=abc", &["write key=\"abc\""])]
     #[case("1; hit", &["Integer 1", "String \"1\""])]
+    #[case("(ExampleCache); hit", &["member '(ExampleCache)'", "Inner List (ExampleCache),"])]
     fn the_finding_names_what_was_written_and_what_to_write(
         #[case] value: &str,
         #[case] said: &[&str],
