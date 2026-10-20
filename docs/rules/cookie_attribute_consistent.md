@@ -23,6 +23,8 @@ Validate `Set-Cookie` attributes for syntactic correctness and common security c
 - One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).
 - One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.
 
+- An attribute RFC 6265 does not define holding a byte at or above %x80, as advice at `warn`: it derives only as an `extension-av`, which is US-ASCII, and §4.1.1 has a server not send a line outside the grammar.
+
 A `Path` or `Domain` value written wrong — bare, empty, a path not starting with `/`, a domain holding a space — is `cookie_path_valid`'s or `cookie_domain_valid`'s finding, and this rule reads past it.
 
 It also reports, at `info`, whitespace § 4.1.1's grammar does not print beside an attribute (before a `;`, past the one space after it, around an attribute's or the cookie-pair's `=`), which every user agent strips; and the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both.
@@ -40,6 +42,7 @@ It also reports, at `info`, whitespace § 4.1.1's grammar does not print beside 
 - [cookie_expires_empty](../violations/cookie_expires_empty.md) — Set-Cookie Expires is written with no date after its '='
 - [cookie_expires_malformed](../violations/cookie_expires_malformed.md) — Set-Cookie Expires is readable but is not an rfc1123-date
 - [cookie_expires_missing](../violations/cookie_expires_missing.md) — Set-Cookie Expires attribute carries no value
+- [cookie_extension_non_ascii_character_forbidden](../violations/cookie_extension_non_ascii_character_forbidden.md) — A Set-Cookie extension attribute holds a raw non-ASCII character
 - [cookie_flag_value_forbidden](../violations/cookie_flag_value_forbidden.md) — Set-Cookie writes a value on a flag attribute
 - [cookie_max_age_malformed](../violations/cookie_max_age_malformed.md) — Set-Cookie Max-Age is not a number a user agent will read
 - [cookie_max_age_missing](../violations/cookie_max_age_missing.md) — Set-Cookie Max-Age attribute carries no value
@@ -137,6 +140,12 @@ Set-Cookie:
 
 ```http
 Set-Cookie: id=1; SameSite=None
+```
+
+### ❌ Bad — an attribute RFC 6265 does not define is an extension-av, and an extension-av is US-ASCII
+
+```http
+Set-Cookie: id=1; Path=/; Theme=café
 ```
 
 ### ❌ Bad — a Partitioned cookie must be Secure, or a user agent implementing CHIPS ignores it
