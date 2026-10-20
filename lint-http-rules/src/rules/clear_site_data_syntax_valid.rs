@@ -8,7 +8,21 @@ use crate::violations::clear_site_data::{CLEAR_SITE_DATA_3_1, CLEAR_SITE_DATA_ME
 use crate::violations::list::{LIST_MEMBER_EMPTY, RFC_9110_5_6_1_1};
 use crate::violations::ViolationDef;
 
-static DECLARED: &[&ViolationDef] = &[&CLEAR_SITE_DATA_MEMBER_MALFORMED, &LIST_MEMBER_EMPTY];
+static DECLARED: &[&ViolationDef] = &[
+    &CLEAR_SITE_DATA_MEMBER_MALFORMED,
+    &crate::violations::clear_site_data::CLEAR_SITE_DATA_TYPE_CASE_INVALID,
+    &LIST_MEMBER_EMPTY,
+];
+
+/// The types § 4.1 switches on, as written.
+// cite(Clear-Site-Data § 4.1): "For each type in header, execute the first matching statement, if any, switching on type:"
+const TYPES: [&str; 5] = [
+    "\"cache\"",
+    "\"cookies\"",
+    "\"storage\"",
+    "\"executionContexts\"",
+    "\"*\"",
+];
 
 /// A `Clear-Site-Data` response header read for the grammar its § 3.1 writes.
 pub struct ClearSiteDataSyntaxValid;
@@ -27,11 +41,15 @@ impl RuleMeta for ClearSiteDataSyntaxValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads each member of a `Clear-Site-Data` response header against the grammar Clear Site Data §3.1 writes: `Clear-Site-Data = 1#( quoted-string )`. §4.1's parser compares every member with its quotes — `\"cache\"`, `\"cookies\"`, `\"storage\"`, `\"executionContexts\"`, `\"*\"` — so a type written bare (`cache`) or inside parentheses matches nothing, and the user agent clears nothing for it while the field reads as though it asked. Each such member is reported, with the quoted form to write.\n\n**What this rule does not decide.** A comma with nothing beside it is `list_member_empty`, once for the field. Which types a `quoted-string` names is not judged: §3.1 has a user agent ignore an unknown type, and future versions may define more. Whether the field should be sent at all is `clear_site_data_present`'s heuristic."
+        "Reads each member of a `Clear-Site-Data` response header against the grammar Clear Site Data §3.1 writes: `Clear-Site-Data = 1#( quoted-string )`. §4.1's parser compares every member with its quotes — `\"cache\"`, `\"cookies\"`, `\"storage\"`, `\"executionContexts\"`, `\"*\"` — so a type written bare (`cache`) or inside parentheses matches nothing, and the user agent clears nothing for it while the field reads as though it asked. Each such member is reported, with the quoted form to write.\n\n**What this rule does not decide.** A comma with nothing beside it is `list_member_empty`, once for the field. Which types a `quoted-string` names is not judged, except one §4.1 knows written in another case (`\"Cache\"`), which matches nothing as a bare type does and is reported at `warn`: §3.1 has a user agent ignore an unknown type, and future versions may define more. Whether the field should be sent at all is `clear_site_data_present`'s heuristic."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[CLEAR_SITE_DATA_3_1, RFC_9110_5_6_1_1]
+        &[
+            CLEAR_SITE_DATA_3_1,
+            crate::violations::clear_site_data::CLEAR_SITE_DATA_4_1,
+            RFC_9110_5_6_1_1,
+        ]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -55,6 +73,11 @@ impl RuleMeta for ClearSiteDataSyntaxValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(a type written bare, which no user agent matches)"),
                 snippet: "HTTP/1.1 200 OK\nClear-Site-Data: cache, cookies",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("a known type in another case, which a user agent matches as written and so clears nothing for"),
+                snippet: "HTTP/1.1 200 OK\nClear-Site-Data: \"Cache\"",
             },
         ]
     }
@@ -115,6 +138,26 @@ impl Rule for ClearSiteDataSyntaxValid {
                     ),
                 )
             }));
+        // A known type in another case matches nothing, as a bare one does;
+        // a type no case of a known one spells is left alone, since future
+        // versions may define it.
+        out.extend(
+            crate::helpers::list::split_commas_respecting_quotes(&value)
+                .into_iter()
+                .map(crate::helpers::headers::trim_ows)
+                .filter_map(|m| {
+                    let known = TYPES
+                        .iter()
+                        .find(|t| t.eq_ignore_ascii_case(m) && **t != m)?;
+                    Some(ctx.report_with(
+                        &crate::violations::clear_site_data::CLEAR_SITE_DATA_TYPE_CASE_INVALID,
+                        format!(
+                            "Clear-Site-Data member {} is the type {known} in another case, and Clear Site Data \u{a7}4.1 matches each type as written, so a user agent clears nothing for it: write {known}",
+                            crate::helpers::shown::shown_in_finding(m)
+                        ),
+                    ))
+                }),
+        );
         out
     }
 }
@@ -139,6 +182,22 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_shipped_config(&ClearSiteDataSyntaxValid),
         )
+    }
+
+    /// § 4.1 matches each type as written, so a known type in another case
+    /// is reported and an unknown type, which a later version may define, is
+    /// not.
+    #[rstest::rstest]
+    #[case::cache(r#""Cache""#, 1)]
+    #[case::contexts(r#""executioncontexts", "cookies""#, 1)]
+    #[case::exact(r#""cache", "executionContexts", "*""#, 0)]
+    #[case::unknown(r#""prefetchCache""#, 0)]
+    fn a_known_type_in_another_case_is_reported(#[case] value: &str, #[case] expected: usize) {
+        let v: Vec<_> = run(value)
+            .into_iter()
+            .filter(|v| v.violation == "clear_site_data_type_case_invalid")
+            .collect();
+        assert_eq!(v.len(), expected, "{value}: {v:?}");
     }
 
     #[rstest]

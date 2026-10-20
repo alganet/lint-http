@@ -121,6 +121,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [charset_unregistered](violations/charset_unregistered.md) — A charset name is not in the IANA registry
 - [clear_site_data_member_malformed](violations/clear_site_data_member_malformed.md) — A Clear-Site-Data member is no quoted-string
 - [clear_site_data_missing](violations/clear_site_data_missing.md) — A sign-out response does not ask the client to clear its storage
+- [clear_site_data_type_case_invalid](violations/clear_site_data_type_case_invalid.md) — A Clear-Site-Data type is written in another case than the one a user agent matches
 - [comment_character_forbidden](violations/comment_character_forbidden.md) — Comment holds a character ctext does not admit
 - [comment_delimiter_missing](violations/comment_delimiter_missing.md) — Comment is never closed
 - [conditional_date_conflicting](violations/conditional_date_conflicting.md) — A date precondition names a time after the request's own Date

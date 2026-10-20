@@ -1565,6 +1565,10 @@ severity = "error"
 # A sign-out response does not ask the client to clear its storage
 severity = "info"
 
+[violations.clear_site_data_type_case_invalid]
+# A Clear-Site-Data type is written in another case than the one a user agent matches
+severity = "warn"
+
 [violations.comment_character_forbidden]
 # Comment holds a character ctext does not admit
 # GRAMMAR obliges the sender, so this defaults to error.
