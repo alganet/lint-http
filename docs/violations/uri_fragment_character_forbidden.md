@@ -30,5 +30,7 @@ severity = "warn"
 
 ## Reported By
 
+- [content_security_policy_valid](../rules/content_security_policy_valid.md)
 - [link_header_valid](../rules/link_header_valid.md)
 - [location_header_uri_valid](../rules/location_header_uri_valid.md)
+- [reporting_endpoints_url_valid](../rules/reporting_endpoints_url_valid.md)

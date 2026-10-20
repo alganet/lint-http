@@ -15,6 +15,11 @@ use crate::violations::ViolationDef;
 /// carries, so the ids are the ones `Location`, `Content-Location`, `Link`,
 /// `Refresh`, a CSP `report-uri` and a `Report-To` endpoint answer with.
 static DECLARED: &[&ViolationDef] = &[
+    &crate::violations::uri::URI_CHARACTER_FORBIDDEN,
+    &crate::violations::uri::PERCENT_ENCODING_DIGITS_MISSING,
+    &crate::violations::uri::PERCENT_ENCODING_MALFORMED,
+    &crate::violations::uri::URI_BRACKET_FORBIDDEN,
+    &crate::violations::uri::URI_FRAGMENT_CHARACTER_FORBIDDEN,
     &REPORTING_ENDPOINTS_MEMBER_INVALID,
     &REPORTING_ENDPOINTS_URL_FORBIDDEN,
     &URI_HOST_EMPTY,
@@ -46,7 +51,7 @@ impl RuleMeta for ReportingEndpointsUrlValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads the URL each `Reporting-Endpoints` member declares, which is where a user agent sends the origin's reports.\n\n**Each member is a String naming a potentially trustworthy URL.** The Reporting API §3.2: \"The entry value MUST be a string\", and \"the URL that the member's value represents MUST be potentially trustworthy\" — \"Non-secure endpoints will be ignored.\" A member that is a Token, a bare key or an Inner List, and one naming an `http` URL to a host other than the user agent's own machine (which Secure Contexts trusts over any scheme), are each reported: the user agent skips the endpoint, and the reports naming it go nowhere. A relative reference resolves against the response, whose own trustworthiness §3.3 asks before any member is read.\n\n**An `http` or `https` endpoint may not carry a userinfo.** The Reporting API defines each endpoint as \"a String Item, which is interpreted as a URI-reference\", so the member's string is a reference generated in a field value, and RFC 9110 §4.2.4 forbids a sender to generate the userinfo subcomponent and its `@` in one. A network-path reference (`//user@host/r`) takes the response's scheme and is read the same way; a reference under another scheme is outside the sentence. The finding names the member's key and withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). A member naming no host — `https:///r` — is reported too, under RFC 9110 §4.2.1 and §4.2.2, which forbid a sender to generate an `http` or `https` URI with an empty host identifier; one URL may draw both findings. A member naming no authority at all (`https:/r`) fails the two schemes' own grammars and is reported as that.\n\n**What this rule does not decide.** Whether the field parses as a Dictionary is `structured_headers_valid`'s finding, and a field that does not parse declares no endpoint here either. "
+        "Reads the URL each `Reporting-Endpoints` member declares, which is where a user agent sends the origin's reports.\n\n**Each member is a String naming a potentially trustworthy URL.** The Reporting API §3.2: \"The entry value MUST be a string\", and \"the URL that the member's value represents MUST be potentially trustworthy\" — \"Non-secure endpoints will be ignored.\" A member that is a Token, a bare key or an Inner List, and one naming an `http` URL to a host other than the user agent's own machine (which Secure Contexts trusts over any scheme), are each reported: the user agent skips the endpoint, and the reports naming it go nowhere. A relative reference resolves against the response, whose own trustworthiness §3.3 asks before any member is read.\n\n**An `http` or `https` endpoint may not carry a userinfo.** The Reporting API defines each endpoint as \"a String Item, which is interpreted as a URI-reference\", so the member's string is a reference generated in a field value, and RFC 9110 §4.2.4 forbids a sender to generate the userinfo subcomponent and its `@` in one. A network-path reference (`//user@host/r`) takes the response's scheme and is read the same way; a reference under another scheme is outside the sentence. The finding names the member's key and withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). A member naming no host — `https:///r` — is reported too, under RFC 9110 §4.2.1 and §4.2.2, which forbid a sender to generate an `http` or `https` URI with an empty host identifier; one URL may draw both findings. A member naming no authority at all (`https:/r`) fails the two schemes' own grammars and is reported as that.\n\n**Each endpoint is written in the URI alphabet.** The string is a `URI-reference`, so it is read as every other reference field's value is: a character RFC 3986 §2 gives no place (`{`, `|`, a space), a `%` not followed by two hex digits (§2.1), a square bracket anywhere but around an IP-literal host (§3.2.2), and a second `#` inside the fragment (§3.5) are each reported, with any password withheld from the finding.\n\n**What this rule does not decide.** Whether the field parses as a Dictionary is `structured_headers_valid`'s finding, and a field that does not parse declares no endpoint here either. "
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -55,6 +60,10 @@ impl RuleMeta for ReportingEndpointsUrlValid {
             RFC_9110_4_2_1,
             RFC_9110_4_2_2,
             RFC_9110_4_2_4,
+            crate::violations::uri::RFC_3986_2,
+            crate::violations::uri::RFC_3986_2_1,
+            crate::violations::uri::RFC_3986_3_2_2,
+            crate::violations::request_target::RFC_3986_3_5,
         ]
     }
 
@@ -90,6 +99,11 @@ impl RuleMeta for ReportingEndpointsUrlValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("an endpoint over plain http, which a user agent ignores"),
                 snippet: "HTTP/1.1 200 OK\nReporting-Endpoints: default=\"http://reports.example/r\"",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("a brace is no character a URI is written with, so the endpoint names no URL until it is percent-encoded"),
+                snippet: "HTTP/1.1 200 OK\nReporting-Endpoints: default=\"https://reports.example/r?x={1}\"",
             },
         ]
     }
@@ -181,6 +195,14 @@ impl Rule for ReportingEndpointsUrlValid {
                 ));
             }
             let subject = format!("Reporting-Endpoints endpoint '{key}' URL");
+            // The octets a URI reference is written with, the readings the
+            // reference fields share.
+            if let Some(d) = crate::helpers::uri::reference_octet_defect(&url) {
+                out.push(ctx.report_with(
+                    crate::violations::uri::reference_octet(d),
+                    d.message(&subject, &url),
+                ));
+            }
             if let Some(userinfo) = crate::helpers::authority::http_reference_userinfo(&url) {
                 out.push(ctx.report_with(&URI_USERINFO_FORBIDDEN, userinfo.message(&subject)));
             }
@@ -255,6 +277,24 @@ mod tests {
     #[case::https(&[r#"default="https://r.example/r""#], &[])]
     #[case::relative(&[r#"default="/r""#], &[])]
     fn each_endpoint_is_a_trustworthy_string(#[case] lines: &[&str], #[case] ids: &[&str]) {
+        let found: Vec<_> = run(lines).into_iter().map(|v| v.violation).collect();
+        assert_eq!(found, ids, "{lines:?}");
+    }
+
+    /// The octets of each endpoint's URL, read as every other URI reference
+    /// field's are, beside the trustworthiness of the URL.
+    #[rstest]
+    #[case::brace(&[r#"default="https://r.example/r?x={1}""#], &["uri_character_forbidden"])]
+    #[case::bad_percent(&[r#"default="/r%zz""#], &["percent_encoding_malformed"])]
+    #[case::bracket(&[r#"default="/r[1]""#], &["uri_bracket_forbidden"])]
+    #[case::second_hash(&[r#"default="/r#a#b""#], &["uri_fragment_character_forbidden"])]
+    #[case::over_http(
+        &[r#"default="http://r.example/r{1}""#],
+        &["reporting_endpoints_url_forbidden", "uri_character_forbidden"]
+    )]
+    #[case::ip_literal(&[r#"default="https://[::1]/r""#], &[])]
+    #[case::encoded(&[r#"default="/r%7B1%7D""#], &[])]
+    fn the_octets_of_an_endpoint_are_read(#[case] lines: &[&str], #[case] ids: &[&str]) {
         let found: Vec<_> = run(lines).into_iter().map(|v| v.violation).collect();
         assert_eq!(found, ids, "{lines:?}");
     }
