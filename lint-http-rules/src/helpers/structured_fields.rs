@@ -622,12 +622,18 @@ pub(crate) fn parse_dictionary(s: &str) -> Result<Vec<DictMember<'_>>, SfDefect>
         // the member's first "=" instead finds the one in `flag;p=1` and blames
         // a key of `flag;p`, which is not a key and not what is wrong.
         // cite(RFC 9651 § 4.2.2): "Let this_key be the result of running Parsing a Key (Section 4.2.3.3) with input_string."
+        if let Some(defect) = parameter_whitespace(m) {
+            return Err(defect);
+        }
         let parts = split_semicolons_outside_quotes(m);
         let head = parts.first().map(|p| trim_ows(p)).unwrap_or("");
         // cite(RFC 9651 § 4.2.2): "If the first character of input_string is "=":"
         let (key, value) = match find_char_outside_quotes(head, '=') {
             Some(eq) => {
                 let (k, v) = head.split_at(eq);
+                if let Some(defect) = whitespace_beside_equals(k, &v[1..]) {
+                    return Err(defect);
+                }
                 (trim_ows(k), Some(trim_ows(&v[1..])))
             }
             // cite(RFC 9651 § 4.2.2): "Let value be Boolean true."
@@ -677,6 +683,9 @@ pub(crate) fn parse_list(s: &str) -> Option<SfDefect> {
 
 /// § 4.2.1.1 -- an Item or an Inner List, either of them parameterized.
 pub(crate) fn parse_item_or_inner_list(s: &str) -> Option<SfDefect> {
+    if let Some(defect) = parameter_whitespace(s) {
+        return Some(defect);
+    }
     let parts = split_semicolons_outside_quotes(s);
     let head = parts.first().map(|p| trim_ows(p)).unwrap_or("");
     parse_member_value(head).or_else(|| parse_parameters(&parts[1..]))
@@ -800,7 +809,8 @@ pub(crate) fn split_item(s: &str) -> (&str, Option<SfDefect>) {
         None => (s, None),
         Some(at) => {
             let parts = split_semicolons_outside_quotes(&s[at..]);
-            (&s[..at], parse_parameters(&parts[1..]))
+            let defect = parameter_whitespace(s).or_else(|| parse_parameters(&parts[1..]));
+            (&s[..at], defect)
         }
     }
 }
@@ -864,6 +874,9 @@ pub(crate) fn string_repair(key: &str, written: &str, value: &str) -> String {
 
 /// § 4.2.3 -- a bare Item and its Parameters.
 pub(crate) fn parse_item(s: &str) -> Option<SfDefect> {
+    if let Some(defect) = parameter_whitespace(s) {
+        return Some(defect);
+    }
     let parts = split_semicolons_outside_quotes(s);
     let head = parts.first().map(|p| trim_ows(p)).unwrap_or("");
     if head.is_empty() {
@@ -878,6 +891,64 @@ pub(crate) fn parse_item(s: &str) -> Option<SfDefect> {
     }
     // cite(RFC 9651 § 4.2.3): "Let parameters be the result of running Parsing Parameters (Section 4.2.3.2) with input_string."
     parse_parameters(&parts[1..])
+}
+
+/// The whitespace § 4.2.3.2 does not skip around a member's parameters,
+/// read from the member as written: before a `;`, a tab after one (only
+/// spaces are discarded there), and beside a parameter's `=`. The member was
+/// trimmed by the walk that cut it, so whitespace at a piece's end can only
+/// stand before a `;`.
+// cite(RFC 9651 § 4.2.3.2): "If the first character of input_string is not ";", exit the loop."
+// cite(RFC 9651 § 4.2.3.2): "Discard any leading SP characters from input_string."
+fn parameter_whitespace(member: &str) -> Option<SfDefect> {
+    let pieces = crate::helpers::list::split_top_level_as_written(member, b";");
+    let last = pieces.len().checked_sub(1)?;
+    for (at, piece) in pieces.iter().enumerate() {
+        if at < last && piece.ends_with([' ', '\t']) {
+            return Some(SfDefect::at(
+                SfDefectKind::ValueMalformed,
+                format!(
+                    "whitespace before the ';' after '{}', where the next parameter follows it directly",
+                    trim_ows(piece)
+                ),
+            ));
+        }
+        if at == 0 {
+            continue;
+        }
+        let after_sp = piece.trim_start_matches(' ');
+        if after_sp.starts_with('\t') {
+            return Some(SfDefect::at(
+                SfDefectKind::KeyMalformed,
+                "a tab after a ';', where only spaces may stand before the parameter's key",
+            ));
+        }
+        if let Some(eq) = find_char_outside_quotes(after_sp, '=') {
+            if let Some(defect) = whitespace_beside_equals(&after_sp[..eq], &after_sp[eq + 1..]) {
+                return Some(defect);
+            }
+        }
+    }
+    None
+}
+
+/// Whitespace beside a key's `=`, in a parameter or a Dictionary member,
+/// which neither algorithm skips: the `=` is the character right after the
+/// key, and the value is parsed from the character right after the `=`.
+// cite(RFC 9651 § 4.2.3.2): "If the first character of input_string is "=":"
+fn whitespace_beside_equals(key: &str, value: &str) -> Option<SfDefect> {
+    if key.ends_with([' ', '\t']) {
+        return Some(SfDefect::at(
+            SfDefectKind::KeyMalformed,
+            format!("whitespace between the key '{}' and its '='", trim_ows(key)),
+        ));
+    }
+    value.starts_with([' ', '\t']).then(|| {
+        SfDefect::at(
+            SfDefectKind::ValueMalformed,
+            format!("whitespace after the '=' of the key '{}'", trim_ows(key)),
+        )
+    })
 }
 
 /// § 4.2.3.2 -- `;key` or `;key=value`, where a value is any bare Item.
@@ -992,11 +1063,48 @@ mod tests {
     #[case(" navigate\t", Some("navigate"))]
     #[case("navigate;x=1", Some("navigate"))]
     #[case("navigate;x=\"a, b;c\"", Some("navigate"))]
-    #[case("navigate ;x=1", Some("navigate "))]
+    // § 4.2.3.2 looks for the `;` at the very next character, so a space
+    // before it fails the parameters, and the field states no bare item.
+    #[case("navigate ;x=1", None)]
     #[case("navigate;X=1", None)]
     #[case("navigate\u{a0}", Some("navigate\u{a0}"))]
     fn a_consumer_reads_the_bare_item(#[case] line: &str, #[case] bare: Option<&str>) {
         assert_eq!(item_bare(line), bare, "{line:?}");
+    }
+
+    /// § 4.2.3.2 skips the spaces after a `;` and nothing else, and § 4.2.2
+    /// reads a Dictionary member's value from the character after its `=`.
+    #[rstest]
+    #[case::space_before_semicolon(
+        "same-origin ; report-to=\"d\"",
+        Some(SfDefectKind::ValueMalformed)
+    )]
+    #[case::tab_after_semicolon("same-origin;\treport-to=\"d\"", Some(SfDefectKind::KeyMalformed))]
+    #[case::space_before_equals("same-origin; report-to =\"d\"", Some(SfDefectKind::KeyMalformed))]
+    #[case::space_after_equals("same-origin; report-to= \"d\"", Some(SfDefectKind::ValueMalformed))]
+    #[case::space_between_parameters("a;x=1 ;y=2", Some(SfDefectKind::ValueMalformed))]
+    #[case::spaces_after_semicolon("same-origin;  report-to=\"d\"", None)]
+    fn whitespace_the_parameters_algorithm_does_not_skip(
+        #[case] item: &str,
+        #[case] kind: Option<SfDefectKind>,
+    ) {
+        assert_eq!(parse_item(item).map(|d| d.kind), kind, "{item:?}");
+    }
+
+    #[rstest]
+    #[case::spaced_key("u = 1", Some(SfDefectKind::KeyMalformed))]
+    #[case::spaced_value("u= 1", Some(SfDefectKind::ValueMalformed))]
+    #[case::conforming("u=1, i", None)]
+    #[case::member_spacing("u=1,   i", None)]
+    fn a_dictionary_value_follows_its_equals_directly(
+        #[case] dict: &str,
+        #[case] kind: Option<SfDefectKind>,
+    ) {
+        assert_eq!(
+            parse_dictionary(dict).err().map(|d| d.kind),
+            kind,
+            "{dict:?}"
+        );
     }
 
     #[rstest]
@@ -1015,8 +1123,9 @@ mod tests {
 
     /// %xA0 and %x85 beside a delimiter are octets the sender wrote, and each
     /// reader refuses them where it refuses %xA4: `str::trim` took the first two
-    /// as whitespace, so the key, parameter or token beside them parsed. SP and
-    /// HTAB are still trimmed, which is the control.
+    /// as whitespace, so the key, parameter or token beside them parsed. The
+    /// control is the value with the octet removed: SP and HTAB are not one,
+    /// since § 4.2.3.2 skips neither beside a parameter's `=`.
     #[rstest]
     #[case::item_head("\u{a0}same-origin")]
     #[case::item_tail("same-origin\u{85}")]
@@ -1025,7 +1134,7 @@ mod tests {
     #[case::reference("same-origin;\u{a4}report-to=\"e\"")]
     fn an_obs_text_octet_at_an_item_edge_is_not_trimmed(#[case] input: &str) {
         assert!(parse_item(input).is_some(), "{input:?}");
-        assert!(parse_item(&input.replace(['\u{a0}', '\u{85}', '\u{a4}'], " \t")).is_none());
+        assert!(parse_item(&input.replace(['\u{a0}', '\u{85}', '\u{a4}'], "")).is_none());
     }
 
     #[rstest]
