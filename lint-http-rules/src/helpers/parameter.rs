@@ -131,6 +131,108 @@ pub fn parameter_of(segment: &str) -> Option<Result<Parameter<'_>, ParameterDefe
     })
 }
 
+// ── `transfer-parameter`, the parameter a transfer coding takes ──────
+//
+// The same pair with `BWS` printed around its `=`, and the `=` mandatory as in
+// § 5.6.6. `TE` and `Transfer-Encoding` both write `transfer-coding`, so one
+// reading serves the two fields; what differs is `TE`'s `q`, which is a
+// `weight` and not a `transfer-parameter`, and which its own rule asks about
+// between the name and the value.
+
+/// One `transfer-parameter` whose name half derives, with the value as
+/// written.
+pub struct TransferParameter<'a> {
+    /// The `token` before the `=`, `BWS` removed.
+    pub name: &'a str,
+    /// What follows the `=`, `BWS` removed and DQUOTEs kept.
+    pub value: &'a str,
+    /// Whether `BWS` sat on either side of the `=`.
+    pub whitespace_around_equals: bool,
+}
+
+/// Why a segment after a transfer coding's name is no `transfer-parameter`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransferParameterDefect {
+    /// No `=`: the production does not bracket it.
+    EqualsMissing,
+    /// Nothing before the `=`: `token = 1*tchar`.
+    NameEmpty,
+    /// A character no `tchar` admits in the name.
+    NameCharacter(char),
+    /// Whitespace beside the `=`, which is `BWS` here.
+    Bws,
+    /// Nothing after the `=`: neither alternative derives the empty string.
+    ValueEmpty,
+    /// An unquoted value holding a character no `tchar` admits.
+    ValueCharacter(char),
+    /// A value opening with a DQUOTE that is no `quoted-string`.
+    ValueQuotedString(crate::helpers::quoted_string::QuotedStringDefect),
+}
+
+impl TransferParameterDefect {
+    /// The clause a finding states after naming the parameter; `value` is the
+    /// parameter's value half, which a `quoted-string` defect describes.
+    pub fn clause(&self, value: &str) -> String {
+        use crate::helpers::shown::describe_char;
+        match self {
+            Self::EqualsMissing => "has no '='; a transfer-parameter is a name, an '=' and a value".to_string(),
+            Self::NameEmpty => "names no parameter; a transfer-parameter's name is a token".to_string(),
+            Self::NameCharacter(c) => format!("holds {} in its name, which a token does not admit", describe_char(*c)),
+            Self::Bws => "writes whitespace around its '='; the production admits it there as BWS, which a sender must not generate".to_string(),
+            Self::ValueEmpty => "has an empty value; the alternatives are a token and a quoted-string, and neither is empty".to_string(),
+            Self::ValueCharacter(c) => format!("holds {} in its value, which is then neither a token nor a quoted-string", describe_char(*c)),
+            Self::ValueQuotedString(d) => format!("has a value that is no quoted-string: {}", d.message(value)),
+        }
+    }
+}
+
+/// Read the name half of one `transfer-parameter` segment, already split
+/// from its neighbours: the `=`, then the name as a `token`.
+///
+/// What follows the name is [`TransferParameter::defect`]'s, asked
+/// separately because `TE` reads a `q` there as a weight first.
+///
+// cite(RFC 9110 § A): "transfer-parameter = token BWS "=" BWS ( token / quoted-string )"
+pub fn transfer_parameter(segment: &str) -> Result<TransferParameter<'_>, TransferParameterDefect> {
+    let (raw_name, raw_value) = segment
+        .split_once('=')
+        .ok_or(TransferParameterDefect::EqualsMissing)?;
+    let name = trim_ows(raw_name);
+    let value = trim_ows(raw_value);
+    if name.is_empty() {
+        return Err(TransferParameterDefect::NameEmpty);
+    }
+    if let Some(c) = crate::helpers::token::find_invalid_token_char(name) {
+        return Err(TransferParameterDefect::NameCharacter(c));
+    }
+    Ok(TransferParameter {
+        name,
+        value,
+        whitespace_around_equals: name.len() != raw_name.len() || value.len() != raw_value.len(),
+    })
+}
+
+impl TransferParameter<'_> {
+    /// The rest of the production: the `BWS`, then `( token / quoted-string )`.
+    ///
+    // cite(RFC 9110 § 5.6.3): "The BWS rule is used where the grammar allows optional whitespace only for historical reasons.  A sender MUST NOT generate BWS in messages.  A recipient MUST parse for such bad whitespace and remove it before interpreting the protocol element."
+    pub fn defect(&self) -> Option<TransferParameterDefect> {
+        if self.whitespace_around_equals {
+            return Some(TransferParameterDefect::Bws);
+        }
+        if self.value.starts_with('"') {
+            return crate::helpers::quoted_string::check_quoted_string(self.value)
+                .err()
+                .map(TransferParameterDefect::ValueQuotedString);
+        }
+        if self.value.is_empty() {
+            return Some(TransferParameterDefect::ValueEmpty);
+        }
+        crate::helpers::token::find_invalid_token_char(self.value)
+            .map(TransferParameterDefect::ValueCharacter)
+    }
+}
+
 // ── `ext-value`, the other form a parameter value takes ──────────────
 //
 // RFC 8187's `filename*=UTF-8''...`. Not a separate question and so not a
@@ -347,6 +449,31 @@ pub fn ext_value_utf8_invalid(val: &str) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `transfer-parameter`: the name half refuses, then the value half, and
+    /// `BWS` is reported before the value is read.
+    #[test]
+    fn a_transfer_parameter_is_read_in_two_halves() {
+        use TransferParameterDefect as D;
+        let whole = |seg: &str| match transfer_parameter(seg) {
+            Err(d) => Some(d),
+            Ok(p) => p.defect(),
+        };
+        assert_eq!(whole("a"), Some(D::EqualsMissing));
+        assert_eq!(whole("=b"), Some(D::NameEmpty));
+        assert_eq!(whole("a@b=c"), Some(D::NameCharacter('@')));
+        assert_eq!(whole("a = b"), Some(D::Bws));
+        assert_eq!(whole("a="), Some(D::ValueEmpty));
+        assert_eq!(whole("a=x\"b\""), Some(D::ValueCharacter('"')));
+        assert!(matches!(whole("a=\"x"), Some(D::ValueQuotedString(_))));
+        assert_eq!(whole("a=\"x y\""), None);
+        assert_eq!(whole("a=b"), None);
+        let read = transfer_parameter("q = 1").ok().unwrap();
+        assert_eq!(
+            (read.name, read.value, read.whitespace_around_equals),
+            ("q", "1", true)
+        );
+    }
 
     /// The four decisions the walk makes, and the one it deliberately does not.
     #[test]

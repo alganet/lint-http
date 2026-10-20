@@ -52,6 +52,7 @@ severity = "error"
 - [server_timing_header_syntax](../rules/server_timing_header_syntax.md)
 - [strict_transport_security_valid](../rules/strict_transport_security_valid.md)
 - [te_header_valid](../rules/te_header_valid.md)
+- [transfer_coding_registered](../rules/transfer_coding_registered.md)
 - [user_agent_token_valid](../rules/user_agent_token_valid.md)
 - [via_header_syntax](../rules/via_header_syntax.md)
 - [warning_header_syntax](../rules/warning_header_syntax.md)
