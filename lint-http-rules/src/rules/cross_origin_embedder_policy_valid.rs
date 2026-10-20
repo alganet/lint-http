@@ -16,6 +16,7 @@ use crate::violations::ViolationDef;
 /// what § 5.3 forbids is there being two lines at all.
 static DECLARED: &[&ViolationDef] = &[
     &FIELD_LINE_DUPLICATED,
+    &crate::violations::structured_fields::STRUCTURED_FIELD_PARAMETER_DUPLICATED,
     &CROSS_ORIGIN_EMBEDDER_POLICY_INVALID,
     &CROSS_ORIGIN_EMBEDDER_POLICY_ISOLATION_MISSING,
     &CROSS_ORIGIN_EMBEDDER_POLICY_REPORT_TO_MALFORMED,
@@ -48,11 +49,16 @@ impl RuleMeta for CrossOriginEmbedderPolicyValid {
     }
 
     fn description(&self) -> &'static str {
-        "This rule checks the `Cross-Origin-Embedder-Policy` response header value and ensures it uses one of the secure tokens that enable cross-origin isolation: **`require-corp`** or **`credentialless`**. `Cross-Origin-Embedder-Policy-Report-Only` is read the same way under the same entries, each finding naming its field. The value is a structured-field token, compared as written — a browser reading `Require-Corp` isolates nothing — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. A browser takes that endpoint only from a String, so `report-to=coep` beside a value that isolates loses the reports: on the enforcing header the policy still holds and its violations go unreported, and on the report-only header, whose reports are all it does, the header does nothing at all. On a subresource's answer, and over a plain `http` target on a host other than this machine, the endpoint costs nothing and the finding says no browser reads the header there. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `unsafe-none` is a valid COEP token per the specification, but it does not enable cross-origin isolation; this rule rejects it intentionally to encourage more secure configurations. That preference is not asked of a response to a plain `http` target on a host other than this machine: a user agent obtains no embedder policy for a non-secure context, so `require-corp` there isolates nothing either. Nor is it asked of a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a stylesheet or a `fetch()` call (`empty`) — which becomes no Document and no worker, so no browser reads the header on it; a value no browser could read is still reported there, and the message says the header has no reader instead of naming what the document gets. The rule applies to server responses."
+        "This rule checks the `Cross-Origin-Embedder-Policy` response header value and ensures it uses one of the secure tokens that enable cross-origin isolation: **`require-corp`** or **`credentialless`**. `Cross-Origin-Embedder-Policy-Report-Only` is read the same way under the same entries, each finding naming its field. The value is a structured-field token, compared as written — a browser reading `Require-Corp` isolates nothing — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. A parameter given twice on the Item is reported too, since RFC 9651 §4.2.3.2 keeps the last and the first is dead text. A browser takes that endpoint only from a String, so `report-to=coep` beside a value that isolates loses the reports: on the enforcing header the policy still holds and its violations go unreported, and on the report-only header, whose reports are all it does, the header does nothing at all. On a subresource's answer, and over a plain `http` target on a host other than this machine, the endpoint costs nothing and the finding says no browser reads the header there. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `unsafe-none` is a valid COEP token per the specification, but it does not enable cross-origin isolation; this rule rejects it intentionally to encourage more secure configurations. That preference is not asked of a response to a plain `http` target on a host other than this machine: a user agent obtains no embedder policy for a non-secure context, so `require-corp` there isolates nothing either. Nor is it asked of a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a stylesheet or a `fetch()` call (`empty`) — which becomes no Document and no worker, so no browser reads the header on it; a value no browser could read is still reported there, and the message says the header has no reader instead of naming what the document gets. The rule applies to server responses."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[MDN_CROSS_ORIGIN_EMBEDDER_POLICY, HTML_7_1_4, RFC_9110_5_3]
+        &[
+            MDN_CROSS_ORIGIN_EMBEDDER_POLICY,
+            HTML_7_1_4,
+            RFC_9110_5_3,
+            crate::violations::structured_fields::RFC_9651_4_2_3_2,
+        ]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -151,10 +157,16 @@ impl Rule for CrossOriginEmbedderPolicyValid {
             &tx.request.uri,
             &tx.request.headers,
         );
-        [ENFORCED, REPORT_ONLY]
+        let mut out: Vec<Violation> = [ENFORCED, REPORT_ONLY]
             .iter()
             .filter_map(|field| field.finding(&resp.headers, subresource.as_deref(), insecure, ctx))
-            .collect()
+            .collect();
+        out.extend(
+            [ENFORCED, REPORT_ONLY]
+                .iter()
+                .flat_map(|field| field.repeated_parameters(&resp.headers, ctx)),
+        );
+        out
     }
 }
 
@@ -196,6 +208,38 @@ const REPORT_ONLY: Field = Field {
 };
 
 impl Field {
+    /// A parameter key given twice on the one Item: RFC 9651 § 4.2.3.2 keeps
+    /// the last, so the first `report-to` is dead text. Read beside the
+    /// value's own finding, on a single line that parses.
+    // cite(RFC 9651 § 4.2.3.2): "If parameters already contains a key param_key (comparing character for character), overwrite its value with param_value."
+    fn repeated_parameters(
+        &self,
+        headers: &hyper::HeaderMap,
+        ctx: &crate::rules::RuleContext<'_>,
+    ) -> Vec<Violation> {
+        let mut lines = headers.get_all(self.name).iter();
+        let (Some(hv), None) = (lines.next(), lines.next()) else {
+            return Vec::new();
+        };
+        let line = crate::helpers::headers::field_line_as_written(hv);
+        let val = crate::helpers::headers::trim_ows(&line);
+        if crate::helpers::structured_fields::parse_item(val).is_some() {
+            return Vec::new();
+        }
+        crate::helpers::structured_fields::repeated_parameter_keys(val)
+            .into_iter()
+            .map(|key| {
+                ctx.report_with(
+                    &crate::violations::structured_fields::STRUCTURED_FIELD_PARAMETER_DUPLICATED,
+                    format!(
+                        "{} gives the parameter '{key}' more than once; a browser keeps the last and ignores the others, so the earlier ones have no effect",
+                        self.shown
+                    ),
+                )
+            })
+            .collect()
+    }
+
     fn finding(
         &self,
         headers: &hyper::HeaderMap,
@@ -374,6 +418,39 @@ mod tests {
     /// at all: as over a non-secure target, the repair it names changes
     /// nothing. A navigation, a worker script and a request that does not say
     /// what it is keep the sentences about the document.
+    /// RFC 9651 § 4.2.3.2 keeps the last of a repeated parameter key.
+    #[rstest]
+    #[case::enforced(
+        "cross-origin-embedder-policy",
+        r#"require-corp; report-to="a"; report-to="b""#,
+        1
+    )]
+    #[case::report_only(
+        "cross-origin-embedder-policy-report-only",
+        r#"require-corp; report-to="a"; report-to="b""#,
+        1
+    )]
+    #[case::once("cross-origin-embedder-policy", r#"require-corp; report-to="a""#, 0)]
+    fn a_parameter_given_twice_is_reported(
+        #[case] name: &str,
+        #[case] value: &str,
+        #[case] expected: usize,
+    ) {
+        let tx = crate::test_helpers::make_test_transaction_with_response(200, &[(name, value)]);
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &CrossOriginEmbedderPolicyValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "cross_origin_embedder_policy_valid",
+            ]),
+        )
+        .into_iter()
+        .filter(|v| v.violation == "structured_field_parameter_duplicated")
+        .collect();
+        assert_eq!(found.len(), expected, "{value}: {found:?}");
+    }
+
     #[rstest]
     #[case::fetch_call(
         Some("empty"),
