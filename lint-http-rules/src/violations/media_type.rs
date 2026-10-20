@@ -13,11 +13,13 @@
 //! itself**: the `/` that separates it, the two halves that must not be empty,
 //! and what the pair can be wrong about once both are well formed.
 //!
-//! Two of the four entries are about the pair failing to exist — nothing
-//! written, or nothing on one side of the `/` — and the other two are about a
-//! well-formed pair saying something it may not: a *range* where one type
-//! belongs, and a name the deployment does not expect. That last one is the
-//! second registry entry of the catalogue, after
+//! Two entries are about the pair failing to exist — nothing written, or
+//! nothing on one side of the `/`. Two are about a well-formed pair saying
+//! something it may not: a *range* where one type belongs, and a name the
+//! deployment does not expect. Three read the subtype's `+suffix` (empty, the
+//! whole of the name, or unregistered), and one the parameters, which RFC 6838
+//! § 4.3 forbids naming twice. The unexpected name is the second registry
+//! entry of the catalogue, after
 //! [`auth_scheme_unregistered`](crate::violations::auth_scheme::AUTH_SCHEME_UNREGISTERED):
 //! an `ought to` addressed to whoever defines the name, measured against a list
 //! the operator wrote, with the id naming the sentence rather than the list so
@@ -63,6 +65,15 @@ pub const RFC_6838_4_2_8: SpecRef = SpecRef {
     section: Some("4.2.8"),
     url: "https://www.rfc-editor.org/rfc/rfc6838.html#section-4.2.8",
     note: "Structured Syntax Name Suffixes: that an unregistered `+suffix` SHOULD NOT be used, and — the sharper half — that a suffix MUST NOT name a syntax the type does not employ",
+};
+
+/// Parameter Requirements: parameter names are case-insensitive, unordered,
+/// and named once.
+pub const RFC_6838_4_3: SpecRef = SpecRef {
+    spec: "RFC 6838",
+    section: Some("4.3"),
+    url: "https://www.rfc-editor.org/rfc/rfc6838.html#section-4.3",
+    note: "Parameter Requirements: parameter names are case-insensitive, their order carries no meaning, and it is an error for a specific parameter to be specified more than once",
 };
 
 defects! {
@@ -230,6 +241,33 @@ defects! {
         default_severity: Severity::Warn,
         spec: &[RFC_6838_4_2_8],
         strength: Strength::Should,
+    }
+
+    /// A media type naming one parameter twice: `text/html; charset=utf-8;
+    /// charset=iso-8859-1`, or `Charset` beside `charset`, since names fold
+    /// case.
+    ///
+    /// **The grammar does not forbid it and a sentence does**, the shape
+    /// [`content_disposition_parameter_duplicated`](crate::violations::content_disposition::CONTENT_DISPOSITION_PARAMETER_DUPLICATED)
+    /// has: `parameters = *( OWS ";" OWS [ parameter ] )` repeats freely, and
+    /// RFC 6838 § 4.3 calls a parameter specified more than once an error.
+    /// The sentence sits in the registration procedures and names no
+    /// addressee; what it describes is a media type, and the sender that
+    /// wrote one twice is the one this reports.
+    ///
+    /// `warn`, with that sibling and for its reason: a recipient given two
+    /// `charset`s has no rule telling it which to decode by, and one keeping
+    /// the first and another the last read the content two ways.
+    ///
+    // cite(RFC 6838 § 4.3): "Parameter names are case-insensitive and no meaning is attached to the order in which they appear."
+    // cite(RFC 6838 § 4.3): "It is an error for a specific parameter to be specified more than once."
+    MEDIA_TYPE_PARAMETER_DUPLICATED = {
+        id: "media_type_parameter_duplicated",
+        title: "A media type names one parameter twice",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_6838_4_3],
+        strength: Strength::Unstated,
     }
 }
 

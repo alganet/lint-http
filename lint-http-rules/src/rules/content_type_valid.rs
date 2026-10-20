@@ -48,6 +48,7 @@ pub struct ContentTypeValid;
 /// reading of every body rather than to this list.
 static DECLARED: &[&ViolationDef] = &[
     &FIELD_LINE_DUPLICATED,
+    &crate::violations::media_type::MEDIA_TYPE_PARAMETER_DUPLICATED,
     &MEDIA_TYPE_EMPTY,
     &MEDIA_TYPE_MALFORMED,
     &MEDIA_TYPE_WILDCARD_FORBIDDEN,
@@ -94,6 +95,7 @@ impl RuleMeta for ContentTypeValid {
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
         &[
+            crate::violations::media_type::RFC_6838_4_3,
             RFC_9110_8_3,
             RFC_9110_8_3_1,
             RFC_9110_5_6_6,
@@ -155,6 +157,11 @@ impl RuleMeta for ContentTypeValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(empty subtype)"),
                 snippet: "Content-Type: text/",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(one parameter named twice, which no rule says how to read)"),
+                snippet: "Content-Type: text/html; charset=utf-8; charset=iso-8859-1",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -384,7 +391,7 @@ fn check_content_type(
     // still here, with the clause the reader rendered inside it. One finding per
     // part: each names the part it is about, so two of them in one value are
     // two things to correct and not one said twice.
-    crate::helpers::media_type::media_type_parts_defects(&parsed)
+    let mut out: Vec<Violation> = crate::helpers::media_type::media_type_parts_defects(&parsed)
         .into_iter()
         .map(|defect| {
             ctx.by(party).report_with(
@@ -392,7 +399,44 @@ fn check_content_type(
                 format!("Invalid Content-Type '{}': {}", val, defect.message()),
             )
         })
-        .collect()
+        .collect();
+
+    // A parameter named twice, its name folded: the grammar repeats freely and
+    // RFC 6838 § 4.3 calls it an error. One finding per name, quoting both
+    // values, since which the recipient keeps is not written anywhere.
+    // cite(RFC 6838 § 4.3): "It is an error for a specific parameter to be specified more than once."
+    let mut named: Vec<(String, Vec<&str>)> = Vec::new();
+    for p in crate::helpers::list::split_semicolons_respecting_quotes(parsed.params.unwrap_or("")) {
+        let p = crate::helpers::headers::trim_ows(p);
+        // A name that is no token is the token entry's to report, and an
+        // empty one is no parameter to have named twice.
+        let Some((name, _)) = p.split_once('=').filter(|(n, _)| {
+            !n.is_empty() && crate::helpers::token::find_invalid_token_char(n).is_none()
+        }) else {
+            continue;
+        };
+        let folded = name.to_ascii_lowercase();
+        match named.iter_mut().find(|(n, _)| *n == folded) {
+            Some((_, written)) => written.push(p),
+            None => named.push((folded, vec![p])),
+        }
+    }
+    for (name, written) in named.iter().filter(|(_, w)| w.len() > 1) {
+        out.push(ctx.by(party).report_with(
+            &crate::violations::media_type::MEDIA_TYPE_PARAMETER_DUPLICATED,
+            format!(
+                "Content-Type '{}' names the parameter '{name}' {} times ({}), and RFC 6838 \u{a7}4.3 calls a parameter specified more than once an error: no rule says which one a recipient keeps",
+                crate::helpers::shown::shown_in_finding(val),
+                written.len(),
+                written
+                    .iter()
+                    .map(|w| format!("'{}'", crate::helpers::shown::shown_in_finding(w)))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        ));
+    }
+    out
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -455,6 +499,12 @@ mod tests {
     #[case("text/plain; charset=\tutf-8", true)]
     // The `OWS` the production *does* print sits beside the `;`, not the `=`.
     #[case("text/plain ;  charset=utf-8", false)]
+    // RFC 6838 § 4.3: a parameter named twice, in any case, is an error; two
+    // different names are not.
+    #[case("text/html; charset=utf-8; charset=iso-8859-1", true)]
+    #[case("text/html; charset=utf-8; Charset=utf-8", true)]
+    #[case("multipart/mixed; boundary=abc; boundary=def", true)]
+    #[case("text/plain; charset=utf-8; format=flowed", false)]
     fn content_type_parsing_cases(#[case] val: &str, #[case] expect_violation: bool) {
         let res = check_one_value(val);
         if expect_violation {

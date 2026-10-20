@@ -384,6 +384,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [media_type_empty](violations/media_type_empty.md) — Media type is written with nothing in it
 - [media_type_malformed](violations/media_type_malformed.md) — Media type is not a type/subtype pair
 - [media_type_name_empty](violations/media_type_name_empty.md) — A media type subtype is a suffix with no base name
+- [media_type_parameter_duplicated](violations/media_type_parameter_duplicated.md) — A media type names one parameter twice
 - [media_type_suffix_empty](violations/media_type_suffix_empty.md) — A media type subtype ends in a bare plus
 - [media_type_suffix_unregistered](violations/media_type_suffix_unregistered.md) — A structured syntax suffix is not one the deployment recognises
 - [media_type_unregistered](violations/media_type_unregistered.md) — A media type is not in the IANA registry

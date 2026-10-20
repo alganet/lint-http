@@ -23,6 +23,7 @@ Check that a `Content-Type` header — in a request or a response — reads as a
 - [field_line_duplicated](../violations/field_line_duplicated.md) — A field is written on more lines than its definition allows
 - [media_type_empty](../violations/media_type_empty.md) — Media type is written with nothing in it
 - [media_type_malformed](../violations/media_type_malformed.md) — Media type is not a type/subtype pair
+- [media_type_parameter_duplicated](../violations/media_type_parameter_duplicated.md) — A media type names one parameter twice
 - [media_type_wildcard_forbidden](../violations/media_type_wildcard_forbidden.md) — A media range is written where one media type belongs
 - [parameter_equals_missing](../violations/parameter_equals_missing.md) — Parameter is written without its '='
 - [parameter_equals_whitespace_forbidden](../violations/parameter_equals_whitespace_forbidden.md) — Parameter writes whitespace beside its '='
@@ -38,6 +39,7 @@ Check that a `Content-Type` header — in a request or a response — reads as a
 
 ## Specifications
 
+- [RFC 6838 §4.3](https://www.rfc-editor.org/rfc/rfc6838.html#section-4.3): Parameter Requirements: parameter names are case-insensitive, their order carries no meaning, and it is an error for a specific parameter to be specified more than once
 - [RFC 9110 §8.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.3): Content-Type: `Content-Type = media-type`, and the paragraph naming duplicated field lines as an error whose recipient handling differs between implementations
 - [RFC 9110 §8.3.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.3.1): Media Type: `media-type = type "/" subtype parameters`, both halves `token` and both case-insensitive, and the "ought to be registered with IANA" guidance — guidance rather than a requirement, and not something this crate verifies
 - [RFC 9110 §5.6.6](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.6): Parameters — `parameters = *( OWS ";" OWS [ parameter ] )`, the `name=value` pair inside it with neither half optional, and the bracketing that leaves a trailing `;` conforming
@@ -83,6 +85,12 @@ Content-Type: text
 
 ```http
 Content-Type: text/
+```
+
+### ❌ Bad (one parameter named twice, which no rule says how to read)
+
+```http
+Content-Type: text/html; charset=utf-8; charset=iso-8859-1
 ```
 
 ### ❌ Bad (a media-range names a set of types; Accept takes those, Content-Type does not)
