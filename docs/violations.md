@@ -435,6 +435,9 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [parameter_value_empty](violations/parameter_value_empty.md) — Parameter is written with no value after its '='
 - [percent_encoding_digits_missing](violations/percent_encoding_digits_missing.md) — Percent-encoding stops before its two hexadecimal digits
 - [percent_encoding_malformed](violations/percent_encoding_malformed.md) — Percent-encoding is not two hexadecimal digits
+- [permessage_deflate_client_max_window_bits_forbidden](violations/permessage_deflate_client_max_window_bits_forbidden.md) — A permessage-deflate response limits a client window the offer did not let it limit
+- [permessage_deflate_parameter_duplicated](violations/permessage_deflate_parameter_duplicated.md) — An accepted permessage-deflate names one parameter twice
+- [permessage_deflate_parameter_invalid](violations/permessage_deflate_parameter_invalid.md) — An accepted permessage-deflate carries a parameter or value RFC 7692 does not define
 - [permissions_policy_allowlist_invalid](violations/permissions_policy_allowlist_invalid.md) — A directive's allowlist is none of the permitted forms
 - [permissions_policy_report_to_malformed](violations/permissions_policy_report_to_malformed.md) — A directive's report-to parameter is not a Token
 - [pragma_conflicting](violations/pragma_conflicting.md) — A request asks for no-cache and only-if-cached at once

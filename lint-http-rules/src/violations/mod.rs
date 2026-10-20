@@ -117,6 +117,7 @@ pub mod origin;
 pub mod origin_agent_cluster;
 pub mod p3p;
 pub mod parameter;
+pub mod permessage_deflate;
 pub mod permissions_policy;
 pub mod pragma;
 pub mod prefer;
@@ -2276,6 +2277,8 @@ mod tests {
         "method_case_invalid",
         "method_head_content_length_ambiguous",
         "oauth2_state_conflicting",
+        "permessage_deflate_parameter_duplicated",
+        "permessage_deflate_parameter_invalid",
         "preference_applied_unsolicited",
         "problem_details_member_invalid",
         "referer_empty",
