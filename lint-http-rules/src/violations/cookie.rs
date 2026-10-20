@@ -661,6 +661,26 @@ defects! {
         strength: Strength::Unstated,
     }
 
+    /// An attribute no step of § 5.2 recognises, holding a byte at or above
+    /// %x80: `a=1; Path=/; X=caf<%xE9>`, `a=1; caf<%xE9>`, and
+    /// `a=1; HttpOnly<%xE9>`, which is no longer `HttpOnly` and so is an
+    /// extension too.
+    ///
+    /// Such an attribute derives only as an `extension-av`, which is built on
+    /// `CHAR` = %x01-7F, as `path-value` is: the same SHOULD NOT reaches it,
+    /// at the level `cookie_path_non_ascii_character_forbidden` has.
+    ///
+    // cite(RFC 6265 § 4.1.1): "extension-av      = <any CHAR except CTLs or ";">"
+    // cite(RFC 6265 § 4.1.1): "Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:"
+    COOKIE_EXTENSION_NON_ASCII_CHARACTER_FORBIDDEN = {
+        id: "cookie_extension_non_ascii_character_forbidden",
+        title: "A Set-Cookie extension attribute holds a raw non-ASCII character",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_6265_4_1_1],
+        strength: Strength::Should,
+    }
+
     /// A `cookie-pair` with no `=` anywhere in it, in either field that
     /// carries one: a segment of a `Cookie` request field between its `;`s,
     /// or the start of a `Set-Cookie` line (`Set-Cookie: SID`).

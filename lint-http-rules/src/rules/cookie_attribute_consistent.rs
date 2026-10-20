@@ -63,6 +63,7 @@ pub struct CookieAttributeConsistent;
 /// response sets on two lines — and the two attributes RFC 2109 defined and
 /// RFC 6265 left out.
 static DECLARED: &[&ViolationDef] = &[
+    &crate::violations::cookie::COOKIE_EXTENSION_NON_ASCII_CHARACTER_FORBIDDEN,
     &HTTP_DATE_DAY_NAME_CONFLICTING,
     &SET_COOKIE_EMPTY,
     &COOKIE_PAIR_MISSING,
@@ -841,7 +842,22 @@ impl CookieAttributeConsistent {
             ));
         }
 
-        None
+        // Every other attribute is an `extension-av`, built on `CHAR`, so a
+        // byte at or above %x80 in it derives from nothing.
+        // cite(RFC 6265 § 4.1.1): "extension-av      = <any CHAR except CTLs or ";">"
+        let written = match attribute.value {
+            Some(value) => format!("{}={value}", attribute.name),
+            None => attribute.name.to_string(),
+        };
+        let c = written.chars().find(|c| !c.is_ascii())?;
+        Some(ctx.report_with(
+            &crate::violations::cookie::COOKIE_EXTENSION_NON_ASCII_CHARACTER_FORBIDDEN,
+            about(&format!(
+                "Set-Cookie attribute '{written}' holds {}; an attribute RFC 6265 does not \
+                 define is an extension-av, which is US-ASCII",
+                crate::helpers::shown::describe_char(c)
+            )),
+        ))
     }
 }
 
@@ -856,7 +872,7 @@ impl RuleMeta for CookieAttributeConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Validate `Set-Cookie` attributes for syntactic correctness and common security consistency rules. This rule parses `Set-Cookie` header values and flags:\n\n- Invalid cookie-name tokens.\n- Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).\n- A `Max-Age` a user agent reads that is not the numeral § 4.1.1 asks a server for (`Max-Age=0`, `Max-Age=-1`, `Max-Age=060`), as advice: § 5.2.2 expires a cookie at zero or less, which is the deletion the sender meant, and the grammar's spelling for it is an `Expires` in the past.\n- `SameSite` values other than `Strict`, `Lax`, or `None`.\n- `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).\n- A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.\n- A `Partitioned` cookie that is not `Secure`, which the CHIPS draft defining the attribute (an expired individual Internet-Draft, the attribute's only definition) has a user agent ignore entirely.\n- A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust.\n- A `Domain` the request host does not domain-match; a host that is an IP address matches only itself. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.\n- `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).\n- One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).\n- One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.\n\nA `Path` or `Domain` value written wrong — bare, empty, a path not starting with `/`, a domain holding a space — is `cookie_path_valid`'s or `cookie_domain_valid`'s finding, and this rule reads past it.\n\nIt also reports, at `info`, whitespace § 4.1.1's grammar does not print beside an attribute (before a `;`, past the one space after it, around an attribute's or the cookie-pair's `=`), which every user agent strips; and the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both."
+        "Validate `Set-Cookie` attributes for syntactic correctness and common security consistency rules. This rule parses `Set-Cookie` header values and flags:\n\n- Invalid cookie-name tokens.\n- Malformed attributes (e.g., `Max-Age` non-numeric, `Expires` not an HTTP-date).\n- A `Max-Age` a user agent reads that is not the numeral § 4.1.1 asks a server for (`Max-Age=0`, `Max-Age=-1`, `Max-Age=060`), as advice: § 5.2.2 expires a cookie at zero or less, which is the deletion the sender meant, and the grammar's spelling for it is an `Expires` in the past.\n- `SameSite` values other than `Strict`, `Lax`, or `None`.\n- `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).\n- A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.\n- A `Partitioned` cookie that is not `Secure`, which the CHIPS draft defining the attribute (an expired individual Internet-Draft, the attribute's only definition) has a user agent ignore entirely.\n- A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust.\n- A `Domain` the request host does not domain-match; a host that is an IP address matches only itself. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.\n- `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).\n- One attribute name written twice on a line, compared case-insensitively (`Path=/; path=/`).\n- One cookie-name set on more than one `Set-Cookie` line of a response, compared exactly.\n\n- An attribute RFC 6265 does not define holding a byte at or above %x80, as advice at `warn`: it derives only as an `extension-av`, which is US-ASCII, and §4.1.1 has a server not send a line outside the grammar.\n\nA `Path` or `Domain` value written wrong — bare, empty, a path not starting with `/`, a domain holding a space — is `cookie_path_valid`'s or `cookie_domain_valid`'s finding, and this rule reads past it.\n\nIt also reports, at `info`, whitespace § 4.1.1's grammar does not print beside an attribute (before a `;`, past the one space after it, around an attribute's or the cookie-pair's `=`), which every user agent strips; and the attributes `Version` and `Comment`: RFC 2109 defined them, RFC 6265 did not keep them and moved RFC 2109 to Historic, and a user agent ignores both."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -942,6 +958,11 @@ impl RuleMeta for CookieAttributeConsistent {
                 compliance: Compliance::NonCompliant,
                 label: Some("— SameSite=None must be Secure"),
                 snippet: "Set-Cookie: id=1; SameSite=None",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— an attribute RFC 6265 does not define is an extension-av, and an extension-av is US-ASCII"),
+                snippet: "Set-Cookie: id=1; Path=/; Theme=caf\u{e9}",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -1380,6 +1401,24 @@ mod tests {
     /// the shared fixture's target is `http://example/`, and a `Secure` cookie
     /// set over `http`, or a `Domain` that does not include the host, is a
     /// finding of its own, about the exchange rather than the line.
+    /// § 4.1.1's `extension-av` is `CHAR`: a byte at or above %x80 in an
+    /// attribute no step of § 5.2 recognises is reported, once per attribute,
+    /// and the known attributes are left to their own readings.
+    #[rstest]
+    #[case::value("a=1; Path=/; X=caf\u{e9}", 1)]
+    #[case::bare_name("a=1; caf\u{e9}", 1)]
+    #[case::spoiled_flag("a=1; HttpOnly\u{e9}", 1)]
+    #[case::two("a=1; X=\u{e9}; Y=\u{e9}", 2)]
+    #[case::path_is_not_an_extension("a=1; Path=/caf\u{e9}", 0)]
+    #[case::ascii("a=1; X=cafe; Partitioned; Secure", 0)]
+    fn a_non_ascii_extension_attribute_is_reported(#[case] line: &str, #[case] expected: usize) {
+        let found: Vec<_> = all_set_cookie(line)
+            .into_iter()
+            .filter(|v| v.violation == "cookie_extension_non_ascii_character_forbidden")
+            .collect();
+        assert_eq!(found.len(), expected, "{line}: {found:?}");
+    }
+
     fn all_set_cookie(value: &str) -> Vec<Violation> {
         use crate::test_helpers::make_test_transaction_with_response;
         let mut tx = make_test_transaction_with_response(200, &[("set-cookie", value)]);
