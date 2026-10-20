@@ -7,7 +7,8 @@ use std::collections::HashSet;
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::content_disposition::{
-    CONTENT_DISPOSITION_PARAMETER_DUPLICATED, CONTENT_DISPOSITION_SIZE_INVALID, RFC_6266_4_1,
+    CONTENT_DISPOSITION_PARAMETER_DUPLICATED, CONTENT_DISPOSITION_PARAMETER_EMPTY,
+    CONTENT_DISPOSITION_SIZE_INVALID, RFC_6266_4_1,
 };
 use crate::violations::ext_value::{
     EXT_VALUE_CHARSET_FORBIDDEN, EXT_VALUE_MALFORMED, EXT_VALUE_UTF8_INVALID, RFC_8187_3_2_1,
@@ -55,6 +56,7 @@ pub struct ContentDispositionParameterValid;
 /// `ext-value` is RFC 8187's production with no subject written — both are
 /// named here so the omission is a decision rather than an oversight.
 static DECLARED: &[&ViolationDef] = &[
+    &CONTENT_DISPOSITION_PARAMETER_EMPTY,
     &CONTENT_DISPOSITION_PARAMETER_DUPLICATED,
     &CONTENT_DISPOSITION_SIZE_INVALID,
     &EXT_VALUE_MALFORMED,
@@ -144,7 +146,12 @@ impl RuleMeta for ContentDispositionParameterValid {
             Example {
                 compliance: Compliance::NonCompliant,
                 label: None,
-                snippet: "Content-Disposition: attachment; filename=\"unclosed   # the quoted-string never closes\nContent-Disposition: attachment; filename*=UTF-8'%e2%82%ac   ;  # missing second quote\nContent-Disposition: attachment; size=12a\nContent-Disposition: attachment; filename=foo; filename=bar  # duplicate parameter name",
+                snippet: "Content-Disposition: attachment; filename=\"unclosed   # the quoted-string never closes\nContent-Disposition: attachment; filename*=UTF-8'%e2%82%ac  # missing second quote\nContent-Disposition: attachment; size=12a\nContent-Disposition: attachment; filename=foo; filename=bar  # duplicate parameter name",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(a semicolon with no parameter behind it)"),
+                snippet: "Content-Disposition: attachment; filename=example.txt;",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -203,13 +210,34 @@ impl Rule for ContentDispositionParameterValid {
 
                 let mut parts = s.splitn(2, ';');
                 let _dispo = parts.next().unwrap_or("");
-                let params_part = parts
-                    .next()
-                    .map(crate::helpers::headers::trim_ows)
-                    .unwrap_or("");
-
-                if params_part.is_empty() {
+                let Some(params_part) = parts.next().map(crate::helpers::headers::trim_ows) else {
                     return Vec::new();
+                };
+
+                // Every `;` the repetition writes is followed by a
+                // `disposition-parm`, so an empty place after one -- the
+                // value ending on it, or two in a row -- is the writing at
+                // fault, reported once for the line beside whatever its
+                // parameters carry.
+                // cite(RFC 6266 § 4.1, label: disposition-parm repetition): "content-disposition = "Content-Disposition" ":" disposition-type *( ";" disposition-parm )"
+                let params = crate::helpers::list::split_semicolons_respecting_quotes(params_part);
+                let mut out = Vec::new();
+                if params_part.is_empty()
+                    || params
+                        .iter()
+                        .any(|p| crate::helpers::headers::trim_ows(p).is_empty())
+                {
+                    out.push(ctx.by(party).report_with(
+                        &CONTENT_DISPOSITION_PARAMETER_EMPTY,
+                        format!(
+                            "{hdr_name} '{}' has a ';' with no disposition-parm behind it: the \
+                             repetition `*( \";\" disposition-parm )` generates no bare semicolon",
+                            crate::helpers::shown::shown_in_finding(s)
+                        ),
+                    ));
+                }
+                if params_part.is_empty() {
+                    return out;
                 }
 
                 // One finding per parameter. `content-disposition =
@@ -221,12 +249,10 @@ impl Rule for ContentDispositionParameterValid {
                 // `ext-token` and a value that is no `value` are two readings
                 // of one `disposition-parm`, and the second reads text the
                 // first has already condemned.
-                let mut out = Vec::new();
-
                 // Track parameter names (case-insensitive) to detect duplicates
                 let mut seen: HashSet<String> = HashSet::new();
 
-                for p_raw in crate::helpers::list::split_semicolons_respecting_quotes(params_part) {
+                for p_raw in params {
                     let p = crate::helpers::headers::trim_ows(p_raw);
                     if p.is_empty() {
                         continue;
@@ -1002,24 +1028,34 @@ mod tests {
         assert!(v.is_some());
     }
 
-    #[test]
-    fn empty_param_is_ignored() {
-        let rule = ContentDispositionParameterValid;
-        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
-        tx.response.as_mut().unwrap().headers = crate::test_helpers::make_headers_from_pairs(&[(
-            "content-disposition",
-            "attachment; ; filename=a",
-        )]);
-        let config = crate::test_helpers::make_test_config_with_enabled_rules(&[
-            "content_disposition_parameter_valid",
-        ]);
-        let v = crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &config,
+    /// `*( ";" disposition-parm )` owes a parameter after every semicolon,
+    /// so an empty place is the one finding, however many the line has, and
+    /// a semicolon inside a quoted value is no delimiter at all.
+    #[rstest]
+    #[case::trailing("attachment;", true)]
+    #[case::trailing_with_ows("attachment; ", true)]
+    #[case::doubled("attachment;; filename=a.txt", true)]
+    #[case::spaced("attachment; ; filename=a", true)]
+    #[case::after_a_parameter("attachment; filename=a.txt;", true)]
+    #[case::twice("attachment;; filename=a.txt;", true)]
+    #[case::inside_a_quoted_value("attachment; filename=\"a;;b.txt\"", false)]
+    #[case::one_parameter("attachment; filename=a.txt", false)]
+    #[case::no_parameter("attachment", false)]
+    fn a_semicolon_owes_a_parameter(#[case] value: &str, #[case] reported: bool) {
+        let found = all_disposition(value);
+        let empty: Vec<_> = found
+            .iter()
+            .filter(|v| v.violation == "content_disposition_parameter_empty")
+            .collect();
+        assert_eq!(empty.len(), usize::from(reported), "{value}: {found:?}");
+        assert_eq!(
+            found.len(),
+            empty.len(),
+            "{value}: nothing else is wrong: {found:?}"
         );
-        assert!(v.is_none());
+        if let Some(v) = empty.first() {
+            assert!(v.message.contains(value.trim_end()), "{}", v.message);
+        }
     }
 
     #[test]

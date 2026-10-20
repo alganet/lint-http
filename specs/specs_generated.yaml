@@ -5557,29 +5557,33 @@ sources:
     snippet: OPTIONAL whitespace can appear between words (token or quoted-string) and separator characters.
     cited_by:
     - file: lint-http-rules/src/rules/content_disposition_parameter_valid.rs
-      line: 367
-  - label: content_disposition_parameter_valid (2)
+      line: 393
+  - label: disposition-parm repetition
     section: § 4.1
     snippet: content-disposition = "Content-Disposition" ":" disposition-type *( ";" disposition-parm )
     cited_by:
     - file: lint-http-rules/src/rules/content_disposition_parameter_valid.rs
-      line: 194
+      line: 201
+    - file: lint-http-rules/src/rules/content_disposition_parameter_valid.rs
+      line: 222
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
       line: 194
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
       line: 286
-  - label: content_disposition_parameter_valid (3)
+    - file: lint-http-rules/src/violations/content_disposition.rs
+      line: 94
+  - label: content_disposition_parameter_valid (2)
     section: § 4.1
     snippet: quoted-string = <quoted-string, defined in [RFC2616], Section 2.2>
     cited_by:
     - file: lint-http-rules/src/rules/content_disposition_parameter_valid.rs
-      line: 267
-  - label: content_disposition_parameter_valid (4)
+      line: 293
+  - label: content_disposition_parameter_valid (3)
     section: § 4.1
     snippet: '| ext-token "=" ext-value'
     cited_by:
     - file: lint-http-rules/src/rules/content_disposition_parameter_valid.rs
-      line: 413
+      line: 439
   - label: content_disposition_token_valid
     section: § 1
     snippet: This document does not apply to Content-Disposition header fields appearing in payload bodies transmitted over HTTP, such as when using the media type "multipart/form-data" ([RFC2388]).
@@ -7456,7 +7460,7 @@ sources:
     - file: lint-http-rules/src/rules/form_data_content_disposition_valid.rs
       line: 307
     - file: lint-http-rules/src/violations/content_disposition.rs
-      line: 116
+      line: 145
   - label: form_data_content_disposition_valid (2)
     section: § 4.2
     snippet: The Content-Disposition header field MUST also contain an additional parameter of "name"; the value of the "name" parameter is the original field name from the form
@@ -7464,7 +7468,7 @@ sources:
     - file: lint-http-rules/src/rules/form_data_content_disposition_valid.rs
       line: 351
     - file: lint-http-rules/src/violations/content_disposition.rs
-      line: 149
+      line: 178
   - label: form_data_content_disposition_valid (3)
     section: § 4.2
     snippet: where the disposition type is "form-data".
@@ -7472,7 +7476,7 @@ sources:
     - file: lint-http-rules/src/rules/form_data_content_disposition_valid.rs
       line: 308
     - file: lint-http-rules/src/violations/content_disposition.rs
-      line: 117
+      line: 146
 - label: RFC 7616
   url: https://www.rfc-editor.org/rfc/rfc7616.html
   fragments:
@@ -12410,7 +12414,7 @@ sources:
     - file: lint-http-rules/src/helpers/parameter.rs
       line: 111
     - file: lint-http-rules/src/rules/content_disposition_parameter_valid.rs
-      line: 345
+      line: 371
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 610
     - file: lint-http-rules/src/violations/parameter.rs
