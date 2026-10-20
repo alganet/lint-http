@@ -2267,6 +2267,7 @@ mod tests {
         "cookie_name_character_forbidden",
         "cookie_name_empty",
         "cookie_pair_equals_missing",
+        "cookie_separator_malformed",
         "cookie_path_percent_encoding_invalid",
         "cookie_scope_ignored",
         "cookie_value_character_forbidden",

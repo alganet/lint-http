@@ -2040,6 +2040,10 @@ severity = "warn"
 # A SameSite=None cookie is not Secure
 severity = "error"
 
+[violations.cookie_separator_malformed]
+# Cookie pairs are not separated by a semicolon and one space
+severity = "error"
+
 [violations.cookie_value_character_forbidden]
 # Cookie value holds a character outside cookie-octet
 severity = "warn"
