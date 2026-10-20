@@ -1055,6 +1055,10 @@ enabled = true
 [rules.websocket_frame_rsv_bits]
 enabled = true
 
+[violations.accept_ch_conflicting]
+# Accept-CH is sent on a response a user agent ignores it on
+severity = "warn"
+
 [violations.accept_ch_member_invalid]
 # An Accept-CH member is not a Token
 # MUST obliges the sender, so this defaults to error.

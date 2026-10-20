@@ -6,12 +6,12 @@ use crate::helpers::shown::shown_in_finding;
 use crate::helpers::structured_fields::{bare_item_type, split_commas_outside_quotes, split_item};
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
-use crate::violations::accept_ch::{ACCEPT_CH_MEMBER_INVALID, RFC_8942_3_1};
+use crate::violations::accept_ch::{ACCEPT_CH_CONFLICTING, ACCEPT_CH_MEMBER_INVALID, RFC_8942_3_1};
 use crate::violations::ViolationDef;
 
-/// One entry: the type of a member. Whether the field parses as a List is
-/// `structured_headers_valid`'s.
-static DECLARED: &[&ViolationDef] = &[&ACCEPT_CH_MEMBER_INVALID];
+/// The type of a member, and the transport the response answered. Whether the
+/// field parses as a List is `structured_headers_valid`'s.
+static DECLARED: &[&ViolationDef] = &[&ACCEPT_CH_MEMBER_INVALID, &ACCEPT_CH_CONFLICTING];
 
 /// An `Accept-CH` response header read for the members RFC 8942 § 3.1 gives
 /// it.
@@ -31,7 +31,7 @@ impl RuleMeta for AcceptChValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads each member of an `Accept-CH` response header for the type RFC 8942 §3.1 gives it: \"Its value MUST be an sf-list (Section 3.1 of [RFC8941]) whose members are Tokens\". A member of another type — a hint written as a String, an Inner List of hints, a number — is reported, with the Token to write, since a user agent matching the members against the hints it knows finds none there.\n\n**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. Whether a Token names a hint any document defines is not read, and neither is §3.1's sentence that a user agent ignores the opt-in over a transport that is not secure."
+        "Reads each member of an `Accept-CH` response header for the type RFC 8942 §3.1 gives it: \"Its value MUST be an sf-list (Section 3.1 of [RFC8941]) whose members are Tokens\". A member of another type — a hint written as a String, an Inner List of hints, a number — is reported, with the Token to write, since a user agent matching the members against the hints it knows finds none there.\n\n**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. Whether a Token names a hint any document defines is not read.\n\n**The transport.** §3.1: \"The opt-in MUST be ignored if delivered over non-secure transport\". An `Accept-CH` answering a request whose target is a plain `http` URL to a host other than the user agent's own machine is reported, since no hint it names will be sent; an origin-form target states no scheme and is not read for this, and `http://localhost` is a secure context browsers act on the field in."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -65,6 +65,11 @@ impl RuleMeta for AcceptChValid {
                 label: Some("hints grouped in an Inner List"),
                 snippet: "HTTP/1.1 200 OK\nAccept-CH: (Sec-CH-UA-Platform Sec-CH-UA-Model)",
             },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("an opt-in on a response to a plain http request, which a user agent ignores"),
+                snippet: "> GET http://example.com/ HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< Accept-CH: Sec-CH-UA-Model",
+            },
         ]
     }
 }
@@ -95,6 +100,19 @@ impl Rule for AcceptChValid {
             return Vec::new();
         }
         let mut out = Vec::new();
+        // cite(RFC 8942 § 3.1): "The opt-in MUST be ignored if delivered over non-secure transport (using a scheme different from HTTPS)."
+        if crate::helpers::request_target::target_is_known_insecure(
+            &tx.request.uri,
+            &tx.request.headers,
+        ) {
+            out.push(ctx.report_with(
+                &ACCEPT_CH_CONFLICTING,
+                format!(
+                    "Accept-CH answers the http request '{}', and RFC 8942 \u{a7}3.1 has a user agent ignore an opt-in delivered over a transport that is not secure, so none of the hints it names is sent on later requests: serve the response over https",
+                    shown_in_finding(&tx.request.uri)
+                ),
+            ));
+        }
         // cite(RFC 8942 § 3.1): "Its value MUST be an sf-list (Section 3.1 of [RFC8941]) whose members are Tokens (Section 3.3.4 of [RFC8941])."
         for member in split_commas_outside_quotes(&value) {
             let member = crate::helpers::headers::trim_ows(member);
@@ -144,9 +162,11 @@ mod tests {
     use super::*;
     use rstest::rstest;
 
+    /// Over `https`, so the member is the only question asked.
     fn run(value: &str) -> Vec<Violation> {
-        let tx =
+        let mut tx =
             crate::test_helpers::make_test_transaction_with_response(200, &[("accept-ch", value)]);
+        tx.request.uri = "https://example.com/".into();
         crate::test_helpers::run_rule_all(
             &AcceptChValid,
             &tx,
@@ -171,6 +191,35 @@ mod tests {
         assert!(found
             .iter()
             .all(|v| v.violation == "accept_ch_member_invalid"));
+    }
+
+    /// Over a plain `http` target the opt-in is ignored; over `https`, to the
+    /// user agent's own machine, or on a target stating no scheme, it is not
+    /// this entry.
+    #[rstest]
+    #[case("http://example.com/", true)]
+    #[case("https://example.com/", false)]
+    #[case("http://localhost:3000/", false)]
+    #[case("http://127.0.0.1/", false)]
+    #[case("/", false)]
+    fn an_opt_in_over_http_is_ignored(#[case] target: &str, #[case] reported: bool) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("accept-ch", "Sec-CH-UA-Model")],
+        );
+        tx.request.uri = target.into();
+        let found = crate::test_helpers::run_rule_all(
+            &AcceptChValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_shipped_config(&AcceptChValid),
+        );
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(
+            ids.contains(&"accept_ch_conflicting"),
+            reported,
+            "{target}: {ids:?}"
+        );
     }
 
     /// The finding names the member and what to write.
@@ -201,9 +250,24 @@ mod tests {
             let value = ex
                 .snippet
                 .lines()
-                .find_map(|l| l.strip_prefix("Accept-CH: "))
+                .find_map(|l| l.trim_start_matches("< ").strip_prefix("Accept-CH: "))
                 .expect("each example writes the field");
-            let found = run(value);
+            let mut tx = crate::test_helpers::make_test_transaction_with_response(
+                200,
+                &[("accept-ch", value)],
+            );
+            tx.request.uri = ex
+                .snippet
+                .lines()
+                .find_map(|l| l.strip_prefix("> GET ").and_then(|r| r.split(' ').next()))
+                .unwrap_or("https://example.com/")
+                .into();
+            let found = crate::test_helpers::run_rule_all(
+                &AcceptChValid,
+                &tx,
+                &crate::transaction_history::TransactionHistory::empty(),
+                &crate::test_helpers::make_shipped_config(&AcceptChValid),
+            );
             match ex.compliance {
                 Compliance::Compliant => assert!(found.is_empty(), "{value}: {found:?}"),
                 Compliance::NonCompliant => assert!(!found.is_empty(), "{value}"),
