@@ -2679,7 +2679,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 902
     - file: lint-http-rules/src/rules/cookie_pair_valid.rs
-      line: 219
+      line: 222
   - label: lint-http-rules/src/helpers/cookie.rs (23)
     section: § 5.8.3
     snippet: Typically, user agents consider a connection secure if the connection makes use of transport-layer security, such as SSL or TLS [TLS13], or if the host is trusted. For example, most user agents consider "https" to be a scheme that denotes a secure protocol and "localhost" to be trusted host.
@@ -3435,7 +3435,7 @@ sources:
     snippet: cookie-version = "$Version" "=" value
     cited_by:
     - file: lint-http-rules/src/rules/cookie_pair_valid.rs
-      line: 262
+      line: 265
 - label: RFC 2119
   url: https://www.rfc-editor.org/rfc/rfc2119.html
   fragments:
@@ -5290,7 +5290,7 @@ sources:
     - file: lint-http-rules/src/rules/cookie_pair_valid.rs
       line: 177
     - file: lint-http-rules/src/rules/cookie_pair_valid.rs
-      line: 285
+      line: 287
     - file: lint-http-rules/src/violations/cookie.rs
       line: 653
   - label: cookie_lifecycle (3)
@@ -5386,7 +5386,7 @@ sources:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
       line: 469
     - file: lint-http-rules/src/rules/cookie_pair_valid.rs
-      line: 204
+      line: 207
     - file: lint-http-rules/src/violations/cookie.rs
       line: 678
     - file: lint-http-rules/src/violations/cookie.rs
@@ -5632,7 +5632,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 980
     - file: lint-http-rules/src/rules/cookie_pair_valid.rs
-      line: 218
+      line: 221
   - label: lint-http-rules/src/helpers/cookie.rs (32)
     section: § 5.4
     snippet: The cookie's host-only-flag is true and the canonicalized request-host is identical to the cookie's domain.

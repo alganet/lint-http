@@ -181,18 +181,21 @@ impl CookiePairValid {
         handed: &[String],
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
-        let mut out: Vec<Violation> = line
-            .split(';')
+        // Every `;` on the line is a separator: neither a `cookie-name` nor a
+        // `cookie-value` holds one.
+        let segments: Vec<&str> = line.split(';').collect();
+        let mut out: Vec<Violation> = segments
+            .iter()
             // SP and HTAB only: `str::trim` would take the octets %xA0 and
             // %x85 as well, and a pair ending in one is a `cookie-value`
             // carrying an octet `cookie-octet` does not admit.
-            .map(crate::helpers::headers::trim_ows)
+            .map(|segment| crate::helpers::headers::trim_ows(segment))
             // An empty segment is a separator with no pair after it, which
             // `separator_defects` reports; there is no pair here to judge.
             .filter(|segment| !segment.is_empty())
             .filter_map(|segment| self.pair_defect(segment, handed, ctx))
             .collect();
-        out.extend(separator_defects(line, ctx));
+        out.extend(separator_defects(line, &segments, ctx));
         out
     }
 
@@ -279,12 +282,14 @@ impl CookiePairValid {
 /// One finding per `;` on a `Cookie` line that is not § 4.2.1's separator:
 /// whitespace before it, or anything but one SP and the next pair after it.
 ///
-/// A `cookie-value` holds no `;`, and neither does a `cookie-name`, so every
-/// `;` on the line is a separator, and the text around each is what the
-/// production fixes.
+/// `segments` is the line split at every `;`, and the text around each
+/// split is what the production fixes.
 // cite(RFC 6265 § 4.2.1): "cookie-string = cookie-pair *( ";" SP cookie-pair )"
-fn separator_defects(line: &str, ctx: &crate::rules::RuleContext<'_>) -> Vec<Violation> {
-    let segments: Vec<&str> = line.split(';').collect();
+fn separator_defects(
+    line: &str,
+    segments: &[&str],
+    ctx: &crate::rules::RuleContext<'_>,
+) -> Vec<Violation> {
     let last = segments.len() - 1;
     segments
         .iter()
