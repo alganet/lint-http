@@ -14,8 +14,11 @@ Reports a request whose target carries an `access_token` parameter in its query:
 
 The parameter is found by its name in the query component (after the first `?`, before any `#`, members separated by `&`). A token in the fragment, as an implicit-grant redirect carries one, is not in the request target and is not read; the finding shows the parameter's length, not the token.
 
+**And the server's half of §2.3.** "Server success (2XX status) responses to these requests SHOULD contain a Cache-Control header with the "private" option": a shared cache keys the response by a URI holding the token. A `2xx` answering such a request whose `Cache-Control` holds neither `private` nor `no-store` is reported at `warn`, about the server.
+
 ## Violations
 
+- [access_token_response_private_missing](../violations/access_token_response_private_missing.md) — A success answering an access_token in the query is not marked private
 - [request_target_access_token_forbidden](../violations/request_target_access_token_forbidden.md) — A request target carries an access token in its query
 
 ## Specifications
@@ -56,4 +59,14 @@ Upgrade: websocket
 Connection: Upgrade
 Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==
 Sec-WebSocket-Version: 13
+```
+
+### ❌ Bad (the server's half: a success to a query token, cacheable by anyone)
+
+```http
+GET /resource?access_token=mF_9.B5f-4.1JqM HTTP/1.1
+Host: server.example.com
+
+HTTP/1.1 200 OK
+Cache-Control: public, max-age=3600
 ```

@@ -54,6 +54,15 @@ use crate::violations::defects;
 /// invalid request-line is asked to answer. The three entries below that are
 /// read out of an HTTP/1.x request-line name it; the two above are about the
 /// element whichever way it arrived.
+/// The query-parameter method RFC 6750 § 2.3 defined, and what it asked of a
+/// server answering one.
+pub const RFC_6750_2_3: SpecRef = SpecRef {
+    spec: "RFC 6750",
+    section: Some("2.3"),
+    url: "https://www.rfc-editor.org/rfc/rfc6750.html#section-2.3",
+    note: "URI Query Parameter — the access_token parameter in the request URI's query, which the document already advised against for the logging it invites",
+};
+
 pub const RFC_9112_3_2: SpecRef = SpecRef {
     spec: "RFC 9112",
     section: Some("3.2"),
@@ -382,6 +391,28 @@ defects! {
         strength: Strength::Grammar,
     }
 
+
+    /// A success answering a request whose target's query carries an
+    /// `access_token`, with no `Cache-Control: private`: `GET
+    /// /r?access_token=x` answered `200` with `Cache-Control: public,
+    /// max-age=3600`.
+    ///
+    /// The token is in the URI, so a shared cache keys the response by it and
+    /// hands what the token unlocked to whoever asks for that URI. A response
+    /// carrying `no-store` is not reported: nothing stores it at all.
+    ///
+    /// `warn`, from the SHOULD, beside the request's own entry: this one is
+    /// the server's.
+    ///
+    // cite(RFC 6750 § 2.3): "Server success (2XX status) responses to these requests SHOULD contain a Cache-Control header with the "private" option."
+    ACCESS_TOKEN_RESPONSE_PRIVATE_MISSING = {
+        id: "access_token_response_private_missing",
+        title: "A success answering an access_token in the query is not marked private",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_6750_2_3],
+        strength: Strength::Should,
+    }
 }
 
 /// Access Token in Browser History: the OAuth security BCP's countermeasure,
