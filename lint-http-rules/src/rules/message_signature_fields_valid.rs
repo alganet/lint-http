@@ -14,6 +14,7 @@ use crate::violations::message_signature::{
     ACCEPT_SIGNATURE_MEMBER_INVALID, RFC_9421_2, RFC_9421_2_1, RFC_9421_2_3, RFC_9421_4_1,
     RFC_9421_4_2, RFC_9421_5_1, SIGNATURE_COMPONENT_CASE_INVALID, SIGNATURE_COMPONENT_DUPLICATED,
     SIGNATURE_INPUT_MEMBER_INVALID, SIGNATURE_MEMBER_INVALID, SIGNATURE_PARAMETER_INVALID,
+    SIGNATURE_PARAMS_COMPONENT_FORBIDDEN,
 };
 use crate::violations::ViolationDef;
 
@@ -24,6 +25,7 @@ static DECLARED: &[&ViolationDef] = &[
     &SIGNATURE_PARAMETER_INVALID,
     &SIGNATURE_COMPONENT_DUPLICATED,
     &SIGNATURE_COMPONENT_CASE_INVALID,
+    &SIGNATURE_PARAMS_COMPONENT_FORBIDDEN,
 ];
 
 /// The members of RFC 9421's three fields, read for the types it gives them.
@@ -134,7 +136,7 @@ impl RuleMeta for MessageSignatureFieldsValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads the members of `Signature-Input`, `Signature` and `Accept-Signature` against the types RFC 9421 gives them, in the header section and in the trailer section, each on its own.\n\n**The members.** `Signature-Input` (§4.1) and `Accept-Signature` (§5.1) carry a signature's covered components, which §2.3 serializes \"as an ordered Inner List of String values\"; `Signature` (§4.2) carries a Byte Sequence. A member of another type — a component list written as one String, a signature written as base64 in a String or a Token, a bare label — is reported.\n\n**The parameters.** §2.3 types each signature parameter: `created` and `expires` Integers, `nonce`, `alg`, `keyid` and `tag` Strings. In an `Accept-Signature`, §5.1 has `created` and `expires` carry no value, so there the bare parameter and an Integer are both read as asking, and only a third type is reported. A parameter a registry adds is not judged.\n\n**The covered components.** §2 has each component identifier \"occur only once\" in a list, an identifier being its name with its parameters, and §2.1 has a field named as a component be lowercased; both are MUSTs and are reported at `error`. A derived component (`@method`) is not a field name and is not read for its case.\n\n**What this rule does not decide.** Whether a field parses as a Dictionary is `structured_headers_valid`'s finding, and a field that does not parse is not read here. Whether a signature verifies, whether `Signature-Input` and `Signature` name the same labels, and whether the components exist in the message are not read: each needs the key, or the signature base."
+        "Reads the members of `Signature-Input`, `Signature` and `Accept-Signature` against the types RFC 9421 gives them, in the header section and in the trailer section, each on its own.\n\n**The members.** `Signature-Input` (§4.1) and `Accept-Signature` (§5.1) carry a signature's covered components, which §2.3 serializes \"as an ordered Inner List of String values\"; `Signature` (§4.2) carries a Byte Sequence. A member of another type — a component list written as one String, a signature written as base64 in a String or a Token, a bare label — is reported.\n\n**The parameters.** §2.3 types each signature parameter: `created` and `expires` Integers, `nonce`, `alg`, `keyid` and `tag` Strings. In an `Accept-Signature`, §5.1 has `created` and `expires` carry no value, so there the bare parameter and an Integer are both read as asking, and only a third type is reported. A parameter a registry adds is not judged.\n\n**The covered components.** §2.3 has `@signature-params` never be one, §2 has each component identifier \"occur only once\" in a list, an identifier being its name with its parameters, and §2.1 has a field named as a component be lowercased; all three are MUSTs and are reported at `error`. A derived component (`@method`) is not a field name and is not read for its case.\n\n**What this rule does not decide.** Whether a field parses as a Dictionary is `structured_headers_valid`'s finding, and a field that does not parse is not read here. Whether a signature verifies, whether `Signature-Input` and `Signature` name the same labels, and whether the components exist in the message are not read: each needs the key, or the signature base."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -186,6 +188,11 @@ impl RuleMeta for MessageSignatureFieldsValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("one component named twice in a list of covered components"),
                 snippet: "POST /foo HTTP/1.1\nSignature-Input: sig1=(\"@method\" \"date\" \"date\");created=1618884475",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("the signature parameters listed as a covered component"),
+                snippet: "POST /foo HTTP/1.1\nSignature-Input: sig1=(\"@method\" \"@signature-params\");created=1618884475",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -302,6 +309,16 @@ impl MessageSignatureFieldsValid {
                     ));
                 } else {
                     seen.push(id);
+                }
+                // cite(RFC 9421 § 2.3): "Specifically, the signature parameters message component is REQUIRED as the last line of the signature base (Section 2.5), and the component identifier MUST NOT be enumerated within the set of covered components for any signature, including itself."
+                if name == "@signature-params" {
+                    out.push(ctx.by(party).report_with(
+                        &SIGNATURE_PARAMS_COMPONENT_FORBIDDEN,
+                        format!(
+                            "{} member '{label}' lists \"@signature-params\" among its covered components, and RFC 9421 \u{a7}2.3 has that identifier be the signature base's last line and never a covered component: remove it from the list",
+                            field.shown()
+                        ),
+                    ));
                 }
                 // cite(RFC 9421 § 2.1): "While HTTP field names are case insensitive, implementations MUST use lowercased field names (e.g., content-type, date, etag) when using them as component names."
                 if !name.starts_with('@') && name.bytes().any(|b| b.is_ascii_uppercase()) {
@@ -427,6 +444,8 @@ mod tests {
     #[case::component_twice(SI, r#"sig1=("@method" "date" "date")"#, &["signature_component_duplicated"])]
     #[case::component_uppercase(SI, r#"sig1=("@method" "Content-Type")"#, &["signature_component_case_invalid"])]
     #[case::derived_uppercase_unread(SI, r#"sig1=("@Method")"#, &[])]
+    #[case::signature_params_listed(SI, r#"sig1=("@method" "@signature-params")"#, &["signature_params_component_forbidden"])]
+    #[case::signature_params_requested(AS, r#"sig1=("@signature-params")"#, &["signature_params_component_forbidden"])]
     fn each_member_is_read_against_its_types(
         #[case] field: &str,
         #[case] value: &str,

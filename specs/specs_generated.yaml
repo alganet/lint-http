@@ -17677,7 +17677,7 @@ sources:
     snippet: Within a single list of covered components, each component identifier MUST occur only once.
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 292
+      line: 299
     - file: lint-http-rules/src/violations/message_signature.rs
       line: 171
   - label: message_signature_fields_valid (2)
@@ -17685,53 +17685,61 @@ sources:
     snippet: While HTTP field names are case insensitive, implementations MUST use lowercased field names (e.g., content-type, date, etag) when using them as component names.
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 306
+      line: 323
+    - file: lint-http-rules/src/violations/message_signature.rs
+      line: 211
+  - label: message_signature_fields_valid (3)
+    section: § 2.3
+    snippet: Specifically, the signature parameters message component is REQUIRED as the last line of the signature base (Section 2.5), and the component identifier MUST NOT be enumerated within the set of covered components for any signature, including itself.
+    cited_by:
+    - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
+      line: 313
     - file: lint-http-rules/src/violations/message_signature.rs
       line: 191
-  - label: message_signature_fields_valid (3)
+  - label: message_signature_fields_valid (4)
     section: § 2.3
     snippet: 'alg: The HTTP message signature algorithm from the "HTTP Signature Algorithms" registry, as a String value.'
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 68
-  - label: message_signature_fields_valid (4)
+      line: 70
+  - label: message_signature_fields_valid (5)
     section: § 2.3
     snippet: 'expires: Expiration time as a UNIX timestamp value of type Integer.'
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 66
-  - label: message_signature_fields_valid (5)
+      line: 68
+  - label: message_signature_fields_valid (6)
     section: § 2.3
     snippet: 'nonce: A random unique value generated for this signature as a String value.'
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 67
-  - label: message_signature_fields_valid (6)
+      line: 69
+  - label: message_signature_fields_valid (7)
     section: § 2.3
     snippet: 'tag: An application-specific tag for the signature as a String value.'
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 69
-  - label: message_signature_fields_valid (7)
+      line: 71
+  - label: message_signature_fields_valid (8)
     section: § 4.1
     snippet: The signer MAY include the Signature-Input field as a trailer to facilitate signing a message after its content has been processed by the signer.
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 357
-  - label: message_signature_fields_valid (8)
+      line: 374
+  - label: message_signature_fields_valid (9)
     section: § 4.2
     snippet: 'The member''s value is a Byte Sequence containing the signature value for the message signature identified by the label:'
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 226
+      line: 233
     - file: lint-http-rules/src/violations/message_signature.rs
       line: 128
-  - label: message_signature_fields_valid (9)
+  - label: message_signature_fields_valid (10)
     section: § 5.1
     snippet: 'created: The signer is requested to generate and include a creation time. This parameter has no associated value when sent as a signature request.'
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 325
+      line: 342
     - file: lint-http-rules/src/violations/message_signature.rs
       line: 152
   - label: structured_headers_valid
@@ -18021,7 +18029,7 @@ sources:
     - file: lint-http-rules/src/rules/link_template_valid.rs
       line: 138
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 373
+      line: 390
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 171
     - file: lint-http-rules/src/rules/priority_header_syntax.rs

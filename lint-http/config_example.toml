@@ -3464,6 +3464,11 @@ severity = "warn"
 # A signature parameter is written in a type RFC 9421 does not give it
 severity = "warn"
 
+[violations.signature_params_component_forbidden]
+# A list of covered components names @signature-params
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.status_101_forbidden]
 # A 101 completes a WebSocket handshake the server had to refuse
 # MUST obliges the sender, so this defaults to error.
