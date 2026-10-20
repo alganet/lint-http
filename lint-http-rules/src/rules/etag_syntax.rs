@@ -122,14 +122,15 @@ impl Rule for EtagSyntax {
         _history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
-        // Single-finding body behind an Option: `?` ends it early, and the
-        // one finding (or none) becomes the vector.
-        let finding = || -> Option<Violation> {
+        // One finding per distinct line that is no `entity-tag`, and the
+        // repetition beside them: a bad first line used to end the reading
+        // before the second line was counted.
+        let finding = || -> Vec<Violation> {
             // ETag is a response field, which is why this rule is Server-scoped and only
             // inspects the response.
             // cite(RFC 9110 § 8.8.3): "The "ETag" field in a response provides the current entity tag for the selected representation, as determined at the conclusion of handling the request."
             let Some(resp) = &tx.response else {
-                return None;
+                return Vec::new();
             };
 
             // Both field sections. § 8.8.3 lets a sender put the field after the
@@ -137,6 +138,8 @@ impl Rule for EtagSyntax {
             // written there was sent and is read against the same production.
             // cite(RFC 9110 § 8.8.3): "A sender MAY send the ETag field in a trailer section"
             let mut count = 0usize;
+            let mut out = Vec::new();
+            let mut read: Vec<String> = Vec::new();
             let lines = crate::helpers::headers::response_field_sections(resp).flat_map(
                 |(section, fields)| fields.get_all("etag").iter().map(move |hv| (section, hv)),
             );
@@ -150,6 +153,10 @@ impl Rule for EtagSyntax {
                 // encoding. The two conditional fields that quote this value
                 // back have read it this way since their own conversion.
                 let s = crate::helpers::headers::field_line_as_written(hv);
+                if read.contains(&s) {
+                    continue;
+                }
+                read.push(s.clone());
 
                 // `trim_ows` and not `str::trim`. § 5.5's `OWS` around a field
                 // value is `*( SP / HTAB )`; `str::trim` removes every character
@@ -169,12 +176,13 @@ impl Rule for EtagSyntax {
                 // the conditional fields that do take it.
                 // cite(RFC 9110 § 8.8.3): "An entity tag consists of an opaque quoted string, possibly prefixed by a weakness indicator."
                 if t == "*" {
-                    return Some(ctx.report(&ETAG_WILDCARD_FORBIDDEN));
+                    out.push(ctx.report(&ETAG_WILDCARD_FORBIDDEN));
+                    continue;
                 }
 
                 // The entity-tag grammar itself (§8.8.3) is owned by `check_entity_tag`.
                 if let Err(defect) = crate::helpers::validator::check_entity_tag(t) {
-                    return Some(ctx.report_with(
+                    out.push(ctx.report_with(
                         entity_tag_defect(defect),
                         // The value is quoted back, as the two conditional
                         // fields carrying the same ids have always quoted
@@ -225,7 +233,7 @@ impl Rule for EtagSyntax {
                     })
                     .collect::<Vec<_>>()
                     .join(" and ");
-                return Some(ctx.report_with(
+                out.push(ctx.report_with(
                     &FIELD_LINE_DUPLICATED,
                     format!(
                         "ETag is written on {count} field lines, {written}; `ETag = entity-tag` has \
@@ -234,9 +242,8 @@ impl Rule for EtagSyntax {
                          §5.3), and a recipient reading both holds two tags for one representation"
                     ),
                 ));
-            }
-            if count > 1 {
-                return Some(ctx.report_with(&FIELD_LINE_DUPLICATED, format!(
+            } else if count > 1 {
+                out.push(ctx.report_with(&FIELD_LINE_DUPLICATED, format!(
                         "{}. The comma a recipient joins them with is no part of `entity-tag`, so the combined value is a tag for no representation at all",
                         crate::helpers::headers::singleton_field_preamble(
                             "ETag",
@@ -247,9 +254,9 @@ impl Rule for EtagSyntax {
                     )));
             }
 
-            None
+            out
         };
-        Vec::from_iter(finding())
+        finding()
     }
 }
 
@@ -278,6 +285,30 @@ mod tests {
     /// octet — which is no `entity-tag` at all. `str::trim` removed it and left
     /// a tag that read as perfectly good, because on a value carrying one
     /// `char` per octet `char::is_whitespace` is true of %xA0 and `OWS` is not.
+    /// Each distinct line is read and the repetition is reported beside it: a
+    /// bad first line used to end the reading before the second was counted.
+    #[rstest::rstest]
+    #[case::bad_first(&["\"a", "\"b\""], &["etag_delimiter_missing", "field_line_duplicated"])]
+    #[case::same_bad_twice(&["\"a", "\"a"], &["etag_delimiter_missing", "field_line_duplicated"])]
+    #[case::two_good(&["\"a\"", "\"b\""], &["field_line_duplicated"])]
+    fn a_repeated_etag_answers_for_its_lines_and_the_repetition(
+        #[case] lines: &[&str],
+        #[case] ids: &[&str],
+    ) {
+        let pairs: Vec<(&str, &str)> = lines.iter().map(|l| ("etag", *l)).collect();
+        let tx = crate::test_helpers::make_test_transaction_with_response(200, &pairs);
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &EtagSyntax,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["etag_syntax"]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(found, ids, "{lines:?}");
+    }
+
     #[test]
     fn an_obs_text_octet_after_the_tag_is_not_whitespace_around_the_value() {
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);

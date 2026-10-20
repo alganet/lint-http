@@ -4431,7 +4431,7 @@ sources:
     snippet: It is therefore incumbent upon implementations to conform to the syntax of addresses for the context in which they are used.
     cited_by:
     - file: lint-http-rules/src/rules/from_header_email_syntax.rs
-      line: 339
+      line: 341
   - label: http_date
     section: § 3.3
     snippet: A date-time specification MUST be semantically valid.  That is, the day-of-week (if included) MUST be the day implied by the date
@@ -4637,7 +4637,7 @@ sources:
     - file: lint-http-rules/src/helpers/mailbox.rs
       line: 52
     - file: lint-http-rules/src/rules/from_header_email_syntax.rs
-      line: 338
+      line: 340
   - label: lint-http-rules/src/helpers/mailbox.rs (24)
     section: § 3.4.1
     snippet: The locally interpreted string is either a quoted-string or a dot-atom.
@@ -4695,7 +4695,7 @@ sources:
     - file: lint-http-rules/src/helpers/mailbox.rs
       line: 37
     - file: lint-http-rules/src/rules/from_header_email_syntax.rs
-      line: 376
+      line: 378
   - label: the at-sign between the two parts
     section: § 3.4.1
     snippet: addr-spec       =   local-part "@" domain
@@ -6829,7 +6829,7 @@ sources:
     snippet: All directives MUST appear only once in an STS header field.
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 372
+      line: 373
     - file: lint-http-rules/src/violations/strict_transport_security.rs
       line: 141
   - label: strict_transport_security_valid (2)
@@ -6837,7 +6837,7 @@ sources:
     snippet: Directive names are case-insensitive.
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 373
+      line: 374
   - label: strict_transport_security_valid (3)
     section: § 6.1
     snippet: UAs MUST ignore any STS header field containing directives, or other header field value data, that does not conform to the syntax defined in this specification.
@@ -6849,27 +6849,27 @@ sources:
     snippet: directive-name            = token
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 575
+      line: 579
   - label: strict_transport_security_valid (5)
     section: § 6.1
     snippet: directive-value           = token | quoted-string
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 604
+      line: 608
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 689
+      line: 693
   - label: strict_transport_security_valid (6)
     section: § 6.1
     snippet: quoted-string  = <quoted-string, defined in [RFC2616], Section 2.2>
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 449
+      line: 450
   - label: max-age carries a value
     section: § 6.1.1
     snippet: 'The syntax of the max-age directive''s REQUIRED value (after quoted-string unescaping, if necessary) is defined as:'
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 605
+      line: 609
     - file: lint-http-rules/src/violations/strict_transport_security.rs
       line: 157
   - label: strict_transport_security_valid (7)
@@ -6883,7 +6883,7 @@ sources:
     snippet: An HSTS Host MUST NOT include the STS header field in HTTP responses conveyed over non-secure transport.
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 485
+      line: 489
     - file: lint-http-rules/src/violations/strict_transport_security.rs
       line: 217
   - label: strict_transport_security_valid (9)
@@ -6897,7 +6897,7 @@ sources:
     snippet: If an HTTP response is received over insecure transport, the UA MUST ignore any present STS header field(s).
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 486
+      line: 490
     - file: lint-http-rules/src/violations/strict_transport_security.rs
       line: 218
 - label: RFC 6838
@@ -6914,7 +6914,7 @@ sources:
     snippet: It is an error for a specific parameter to be specified more than once.
     cited_by:
     - file: lint-http-rules/src/rules/content_type_valid.rs
-      line: 407
+      line: 413
     - file: lint-http-rules/src/violations/media_type.rs
       line: 263
   - label: link_header_valid
@@ -10420,7 +10420,7 @@ sources:
     - file: lint-http-rules/src/rules/context_fields_direction.rs
       line: 30
     - file: lint-http-rules/src/rules/from_header_email_syntax.rs
-      line: 250
+      line: 247
   - label: context_fields_direction (4)
     section: § 10.1.3
     snippet: The "Referer" [sic] header field allows the user agent to specify a URI reference for the resource from which the target URI was obtained (i.e., the "referrer", though the field name is misspelled).
@@ -10580,7 +10580,7 @@ sources:
     snippet: The "ETag" field in a response provides the current entity tag for the selected representation, as determined at the conclusion of handling the request.
     cited_by:
     - file: lint-http-rules/src/rules/etag_syntax.rs
-      line: 130
+      line: 131
   - label: expect_header_valid
     section: § 10.1.1
     snippet: A "100-continue" expectation informs recipients that the client is about to send (presumably large) content in this request
@@ -10692,7 +10692,7 @@ sources:
     snippet: The address ought to be machine-usable, as defined by "mailbox" in Section 3.4 of [RFC5322]
     cited_by:
     - file: lint-http-rules/src/rules/from_header_email_syntax.rs
-      line: 251
+      line: 248
   - label: head_response_headers_match_get
     section: § 12.5.5
     snippet: A Vary field value is either the wildcard member "*" or a list of request field names, known as the selecting header fields, that might have had a role in selecting the representation for this response.
@@ -11110,7 +11110,7 @@ sources:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 460
     - file: lint-http-rules/src/rules/from_header_email_syntax.rs
-      line: 299
+      line: 301
     - file: lint-http-rules/src/rules/http_version_syntax.rs
       line: 102
     - file: lint-http-rules/src/rules/http_version_syntax.rs
@@ -12210,7 +12210,7 @@ sources:
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
       line: 152
     - file: lint-http-rules/src/rules/etag_syntax.rs
-      line: 138
+      line: 139
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 681
     - file: lint-http-rules/src/rules/trailer_fields_valid.rs
@@ -12268,7 +12268,7 @@ sources:
     - file: lint-http-rules/src/rules/deprecation_header_syntax.rs
       line: 136
     - file: lint-http-rules/src/rules/etag_syntax.rs
-      line: 208
+      line: 216
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 332
     - file: lint-http-rules/src/rules/host_header.rs
@@ -12314,7 +12314,7 @@ sources:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 355
     - file: lint-http-rules/src/rules/content_type_valid.rs
-      line: 291
+      line: 293
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
       line: 313
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
@@ -12494,7 +12494,7 @@ sources:
     - file: lint-http-rules/src/helpers/mailbox.rs
       line: 33
     - file: lint-http-rules/src/rules/from_header_email_syntax.rs
-      line: 252
+      line: 249
   - label: lint-http-rules/src/helpers/media_type.rs
     section: § 5.5
     snippet: A field value does not include leading or trailing whitespace.  When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value.
@@ -12510,7 +12510,7 @@ sources:
     - file: lint-http-rules/src/rules/connection_header_tokens_valid.rs
       line: 78
     - file: lint-http-rules/src/rules/from_header_email_syntax.rs
-      line: 289
+      line: 291
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 360
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
@@ -13206,7 +13206,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
       line: 211
     - file: lint-http-rules/src/rules/etag_syntax.rs
-      line: 170
+      line: 177
     - file: lint-http-rules/src/violations/etag.rs
       line: 186
   - label: entity-tag grammar

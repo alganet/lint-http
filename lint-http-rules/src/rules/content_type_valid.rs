@@ -90,7 +90,7 @@ impl RuleMeta for ContentTypeValid {
     }
 
     fn description(&self) -> &'static str {
-        "Check that a `Content-Type` header — in a request or a response — reads as a valid `media-type`: a non-empty `type` and `subtype`, each a `token`, separated by `/`, followed by well-formed parameters if any are present. A parameter is a `name=value` pair whose name is a `token` and whose value is a `token` or a `quoted-string`; a trailing `;` with nothing after it is fine, since the grammar brackets each parameter as optional.\n\n**More than one `Content-Type` field line is reported.** RFC 9110 §8.3 calls Content-Type a singleton and says duplicated ones are handled by recipients \"using the last syntactically valid member of the list, leading to potential interoperability and security issues if different implementations have different error handling behaviors\" — so the media type a peer acts on is not the one the message states. Header and trailer sections are counted together.\n\n**A wildcard is reported**, though `*` is a legal `token` and `text/*` parses as a `media-type`. The asterisk is defined in §12.5.1 as what groups media types into *ranges* — `media-range`, which Accept takes and Content-Type does not — so a Content-Type carrying one names a set where a single media type is expected. This is the rule's judgement, not a grammar violation. (`*/plain` is rejected too, though it is not a valid `media-range` either: `media-range` allows `*/*` and `type/*`, never a wildcard type with a concrete subtype.)\n\n**Precedence:** when more than one field line is present, the duplication is reported and the individual values are not validated. That section yields the one finding, since which value applies comes before whether a value is well formed. With one line, every malformed part of its value is reported: the type, the subtype and each parameter are written separately, and are separate things to correct. The precedence is within a section: a defective request `Content-Type` and a defective response `Content-Type` are two peers' defects and are both reported.\n\n**Whitespace beside a parameter's `=` is reported.** RFC 9110 §5.6.6 forbids it in the production and again in prose — not even the \"bad\" whitespace HTTP tolerates elsewhere — so `charset =utf-8` derives from nothing. This rule used to trim it and publish the leniency here; the other two ways a `parameter` fails to derive were already reported from the same reader, and enforcing two thirds of one sentence made a claim about the third that nothing backed."
+        "Check that a `Content-Type` header — in a request or a response — reads as a valid `media-type`: a non-empty `type` and `subtype`, each a `token`, separated by `/`, followed by well-formed parameters if any are present. A parameter is a `name=value` pair whose name is a `token` and whose value is a `token` or a `quoted-string`; a trailing `;` with nothing after it is fine, since the grammar brackets each parameter as optional.\n\n**More than one `Content-Type` field line is reported.** RFC 9110 §8.3 calls Content-Type a singleton and says duplicated ones are handled by recipients \"using the last syntactically valid member of the list, leading to potential interoperability and security issues if different implementations have different error handling behaviors\" — so the media type a peer acts on is not the one the message states. Header and trailer sections are counted together.\n\n**A wildcard is reported**, though `*` is a legal `token` and `text/*` parses as a `media-type`. The asterisk is defined in §12.5.1 as what groups media types into *ranges* — `media-range`, which Accept takes and Content-Type does not — so a Content-Type carrying one names a set where a single media type is expected. This is the rule's judgement, not a grammar violation. (`*/plain` is rejected too, though it is not a valid `media-range` either: `media-range` allows `*/*` and `type/*`, never a wildcard type with a concrete subtype.)\n\n**Both, when there are two.** When more than one field line is present, the duplication is reported and each distinct line is still validated: a malformed line is a value its sender generated, whichever member a recipient settles on. That section yields the one finding, since which value applies comes before whether a value is well formed. With one line, every malformed part of its value is reported: the type, the subtype and each parameter are written separately, and are separate things to correct. The precedence is within a section: a defective request `Content-Type` and a defective response `Content-Type` are two peers' defects and are both reported.\n\n**Whitespace beside a parameter's `=` is reported.** RFC 9110 §5.6.6 forbids it in the production and again in prose — not even the \"bad\" whitespace HTTP tolerates elsewhere — so `charset =utf-8` derives from nothing. This rule used to trim it and publish the leniency here; the other two ways a `parameter` fails to derive were already reported from the same reader, and enforcing two thirds of one sentence made a claim about the third that nothing backed."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -250,14 +250,15 @@ impl Rule for ContentTypeValid {
                 // cite(RFC 9110 § 8.3): "Although Content-Type is defined as a singleton field, it is sometimes incorrectly generated multiple times, resulting in a combined field value that appears to be a list."
                 // cite(RFC 9110 § 8.3): "Recipients often attempt to handle this error by using the last syntactically valid member of the list, leading to potential interoperability and security issues if different implementations have different error handling behaviors."
                 // cite(RFC 9110 § 5.3): "a sender MUST NOT generate multiple field lines with the same name in a message (whether in the headers or trailers) or append a field line when a field line of the same name already exists in the message, unless that field's definition allows multiple field line values to be recombined as a comma-separated list"
-                // This returns before any value is validated, and that is the
-                // choice: a section yields one violation, and when two field lines
-                // are present the question of *which value applies* comes before
-                // the question of whether a value is well formed. The other
-                // section is read regardless — this ends the reading of the
-                // message that carries the duplication, not of the transaction. Naming the malformed
-                // one would imply the recipient reads it, which is the thing §8.3
-                // says cannot be assumed.
+                // The repetition is reported and every line is still read. This
+                // used to return before any value was validated, on the
+                // argument that naming a malformed line would imply the
+                // recipient reads it, which § 8.3 says cannot be assumed; but a
+                // line's grammar is a claim about what its sender generated
+                // (RFC 9110 § 2.2), not about which member a recipient keeps,
+                // and the return hid `text/html; charset="utf-8` behind the
+                // repetition beside it.
+                let mut found = Vec::new();
                 if vals.len() > 1 {
                     // Built from `vals` rather than from one header map: this is
                     // the one duplication site that counts the trailer section
@@ -274,13 +275,14 @@ impl Rule for ContentTypeValid {
                         })
                         .collect::<Vec<_>>()
                         .join(", ");
-                    return vec![ctx.by(party).report_with(&FIELD_LINE_DUPLICATED, format!(
-                            "The {} writes {} Content-Type field lines, which recombine into the one value '{}'; Content-Type is a singleton field (RFC 9110 §8.3) and recipients differ over which member wins, so the media type the peer acts on is not the one this message states. Individual values are not validated while more than one is present",
+                    found.push(ctx.by(party).report_with(&FIELD_LINE_DUPLICATED, format!(
+                            "The {} writes {} Content-Type field lines, which recombine into the one value '{}'; Content-Type is a singleton field (RFC 9110 §8.3) and recipients differ over which member wins, so the media type the peer acts on is not the one this message states",
                             which, vals.len(), joined
-                        ))];
+                        )));
                 }
 
-                let mut found = Vec::new();
+                // A line repeated verbatim is one value, read once.
+                let mut read: Vec<String> = Vec::new();
                 for hv in vals {
                     // Decoded from the raw octets rather than through `to_str`, which
                     // refuses anything outside visible US-ASCII and so refuses
@@ -290,7 +292,11 @@ impl Rule for ContentTypeValid {
                     // reject it, so the decode decides nothing on its own.
                     // cite(RFC 9110 § 5.5): "A recipient SHOULD treat other allowed octets in field content (i.e., obs-text) as opaque data."
                     let s = crate::helpers::headers::field_line_as_written(hv);
+                    if read.contains(&s) {
+                        continue;
+                    }
                     found.extend(check_content_type(which, &s, party, ctx));
+                    read.push(s);
                 }
 
                 found
@@ -625,6 +631,26 @@ mod tests {
             &cfg,
         );
         assert_eq!(v.is_some(), expect_violation, "{values:?} -> {v:?}");
+    }
+
+    /// A repetition does not withdraw the lines' own readings: a line whose
+    /// quoted-string never closes is reported beside it, and a line repeated
+    /// verbatim answers once.
+    #[rstest::rstest]
+    #[case::unclosed_first(&["text/html; charset=\"utf-8", "text/plain"], 2)]
+    #[case::two_clean(&["text/plain", "text/html"], 1)]
+    #[case::same_bad_twice(&["text/html; charset=\"utf-8", "text/html; charset=\"utf-8"], 2)]
+    fn a_repeated_content_type_is_still_read(#[case] lines: &[&str], #[case] expected: usize) {
+        let pairs: Vec<(&str, &str)> = lines.iter().map(|l| ("content-type", *l)).collect();
+        let tx = crate::test_helpers::make_test_transaction_with_response(200, &pairs);
+        let found = crate::test_helpers::run_rule_all(
+            &ContentTypeValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["content_type_valid"]),
+        );
+        assert_eq!(found.len(), expected, "{lines:?}: {found:?}");
+        assert_eq!(found[0].violation, "field_line_duplicated");
     }
 
     #[test]
