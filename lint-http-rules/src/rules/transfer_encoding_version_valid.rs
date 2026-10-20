@@ -81,7 +81,11 @@ impl Rule for TransferEncodingVersionValid {
                 )
             })
         };
-        let request_10 = tx.request.version == "HTTP/1.0";
+        // The digits, not a spelling: § 2.6 has the version be `HTTP-name "/"
+        // DIGIT "." DIGIT`, and HTTP/1.0 is major 1, minor 0.
+        let is_http_10 =
+            |v: &str| crate::http_version::parse(v).is_ok_and(|p| p.major == 1 && p.minor == 0);
+        let request_10 = is_http_10(&tx.request.version);
         // cite(RFC 9112 § 6.1): "A server or client that receives an HTTP/1.0 message containing a Transfer-Encoding header field MUST treat the message as if the framing is faulty, even if a Content-Length is present, and close the connection after processing the message."
         if let Some(te) = te_of(&tx.request.headers).filter(|_| request_10) {
             out.push(ctx.by_client().report_with(
@@ -101,7 +105,7 @@ impl Rule for TransferEncodingVersionValid {
                             "Response carries Transfer-Encoding '{te}' to an HTTP/1.0 request, and RFC 9112 \u{a7}6.1 has a server send the field only to a request that indicates HTTP/1.1: an HTTP/1.0 client reads the chunk framing as content; frame the response with Content-Length or by closing the connection"
                         ),
                     ));
-                } else if resp.version == "HTTP/1.0" {
+                } else if is_http_10(&resp.version) {
                     out.push(ctx.by_server().report_with(
                         &TRANSFER_ENCODING_VERSION_CONFLICTING,
                         format!(
