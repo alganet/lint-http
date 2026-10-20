@@ -325,9 +325,9 @@ impl TeHeaderValid {
                         shown_in_finding(parameter),
                         shown_in_finding(member)
                     ),
-                    D::NameCharacter(c) => format!(
+                    D::NameCharacter(name, c) => format!(
                         "TE parameter name '{}' in member '{}' holds invalid character {}; a name is a token",
-                        shown_in_finding(trim_ows(parameter.split('=').next().unwrap_or_default())),
+                        shown_in_finding(name),
                         shown_in_finding(member),
                         crate::helpers::shown::describe_char(c)
                     ),

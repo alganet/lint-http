@@ -135,7 +135,7 @@ pub fn parameter_of(segment: &str) -> Option<Result<Parameter<'_>, ParameterDefe
 //
 // The same pair with `BWS` printed around its `=`, and the `=` mandatory as in
 // § 5.6.6. `TE` and `Transfer-Encoding` both write `transfer-coding`, so one
-// reading serves the two fields; what differs is `TE`'s `q`, which is a
+// reading serves both; what differs is `TE`'s `q`, which is a
 // `weight` and not a `transfer-parameter`, and which its own rule asks about
 // between the name and the value.
 
@@ -152,13 +152,13 @@ pub struct TransferParameter<'a> {
 
 /// Why a segment after a transfer coding's name is no `transfer-parameter`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TransferParameterDefect {
+pub enum TransferParameterDefect<'a> {
     /// No `=`: the production does not bracket it.
     EqualsMissing,
     /// Nothing before the `=`: `token = 1*tchar`.
     NameEmpty,
-    /// A character no `tchar` admits in the name.
-    NameCharacter(char),
+    /// A character no `tchar` admits in the name, carried with the name.
+    NameCharacter(&'a str, char),
     /// Whitespace beside the `=`, which is `BWS` here.
     Bws,
     /// Nothing after the `=`: neither alternative derives the empty string.
@@ -169,7 +169,7 @@ pub enum TransferParameterDefect {
     ValueQuotedString(crate::helpers::quoted_string::QuotedStringDefect),
 }
 
-impl TransferParameterDefect {
+impl TransferParameterDefect<'_> {
     /// The clause a finding states after naming the parameter; `value` is the
     /// parameter's value half, which a `quoted-string` defect describes.
     pub fn clause(&self, value: &str) -> String {
@@ -177,7 +177,7 @@ impl TransferParameterDefect {
         match self {
             Self::EqualsMissing => "has no '='; a transfer-parameter is a name, an '=' and a value".to_string(),
             Self::NameEmpty => "names no parameter; a transfer-parameter's name is a token".to_string(),
-            Self::NameCharacter(c) => format!("holds {} in its name, which a token does not admit", describe_char(*c)),
+            Self::NameCharacter(_, c) => format!("holds {} in its name, which a token does not admit", describe_char(*c)),
             Self::Bws => "writes whitespace around its '='; the production admits it there as BWS, which a sender must not generate".to_string(),
             Self::ValueEmpty => "has an empty value; the alternatives are a token and a quoted-string, and neither is empty".to_string(),
             Self::ValueCharacter(c) => format!("holds {} in its value, which is then neither a token nor a quoted-string", describe_char(*c)),
@@ -193,7 +193,9 @@ impl TransferParameterDefect {
 /// separately because `TE` reads a `q` there as a weight first.
 ///
 // cite(RFC 9110 § A): "transfer-parameter = token BWS "=" BWS ( token / quoted-string )"
-pub fn transfer_parameter(segment: &str) -> Result<TransferParameter<'_>, TransferParameterDefect> {
+pub fn transfer_parameter(
+    segment: &str,
+) -> Result<TransferParameter<'_>, TransferParameterDefect<'_>> {
     let (raw_name, raw_value) = segment
         .split_once('=')
         .ok_or(TransferParameterDefect::EqualsMissing)?;
@@ -203,7 +205,7 @@ pub fn transfer_parameter(segment: &str) -> Result<TransferParameter<'_>, Transf
         return Err(TransferParameterDefect::NameEmpty);
     }
     if let Some(c) = crate::helpers::token::find_invalid_token_char(name) {
-        return Err(TransferParameterDefect::NameCharacter(c));
+        return Err(TransferParameterDefect::NameCharacter(name, c));
     }
     Ok(TransferParameter {
         name,
@@ -212,11 +214,11 @@ pub fn transfer_parameter(segment: &str) -> Result<TransferParameter<'_>, Transf
     })
 }
 
-impl TransferParameter<'_> {
+impl<'a> TransferParameter<'a> {
     /// The rest of the production: the `BWS`, then `( token / quoted-string )`.
     ///
     // cite(RFC 9110 § 5.6.3): "The BWS rule is used where the grammar allows optional whitespace only for historical reasons.  A sender MUST NOT generate BWS in messages.  A recipient MUST parse for such bad whitespace and remove it before interpreting the protocol element."
-    pub fn defect(&self) -> Option<TransferParameterDefect> {
+    pub fn defect(&self) -> Option<TransferParameterDefect<'a>> {
         if self.whitespace_around_equals {
             return Some(TransferParameterDefect::Bws);
         }
@@ -455,13 +457,15 @@ mod tests {
     #[test]
     fn a_transfer_parameter_is_read_in_two_halves() {
         use TransferParameterDefect as D;
-        let whole = |seg: &str| match transfer_parameter(seg) {
-            Err(d) => Some(d),
-            Ok(p) => p.defect(),
-        };
+        fn whole(seg: &str) -> Option<TransferParameterDefect<'_>> {
+            match transfer_parameter(seg) {
+                Err(d) => Some(d),
+                Ok(p) => p.defect(),
+            }
+        }
         assert_eq!(whole("a"), Some(D::EqualsMissing));
         assert_eq!(whole("=b"), Some(D::NameEmpty));
-        assert_eq!(whole("a@b=c"), Some(D::NameCharacter('@')));
+        assert_eq!(whole("a@b=c"), Some(D::NameCharacter("a@b", '@')));
         assert_eq!(whole("a = b"), Some(D::Bws));
         assert_eq!(whole("a="), Some(D::ValueEmpty));
         assert_eq!(whole("a=x\"b\""), Some(D::ValueCharacter('"')));

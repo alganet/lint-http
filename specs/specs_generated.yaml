@@ -8090,7 +8090,7 @@ sources:
     snippet: Inside the value part, characters not contained in attr-char are encoded into an octet sequence using the specified character encoding.
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 419
+      line: 421
     - file: lint-http-rules/src/violations/ext_value.rs
       line: 150
   - label: folding
@@ -8098,7 +8098,7 @@ sources:
     snippet: Note that both character encoding names and language tags are restricted to the US-ASCII coded character set and are matched case-insensitively
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 403
+      line: 405
     - file: lint-http-rules/src/violations/ext_value.rs
       line: 116
   - label: producers
@@ -8106,9 +8106,9 @@ sources:
     snippet: Producers MUST use the "UTF-8" ([RFC3629]) character encoding.
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 402
+      line: 404
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 420
+      line: 422
     - file: lint-http-rules/src/violations/ext_value.rs
       line: 114
     - file: lint-http-rules/src/violations/ext_value.rs
@@ -8118,49 +8118,49 @@ sources:
     snippet: attr-char     = ALPHA / DIGIT / "!" / "#" / "$" / "&" / "+" / "-" / "." / "^" / "_" / "`" / "|" / "~" ; token except ( "*" / "'" / "%" )
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 349
+      line: 351
   - label: lint-http-rules/src/helpers/parameter.rs (2)
     section: § 3.2.1
     snippet: ext-value = charset  "'" [ language ] "'" value-chars
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 265
+      line: 267
   - label: language
     section: § 3.2.1
     snippet: language      = <Language-Tag, see [RFC5646], Section 2.1>
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 384
+      line: 386
   - label: mime-charset
     section: § 3.2.1
     snippet: mime-charset  = 1*mime-charsetc
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 295
+      line: 297
   - label: mime-charsetc
     section: § 3.2.1
     snippet: mime-charsetc = ALPHA / DIGIT
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 296
+      line: 298
   - label: lint-http-rules/src/helpers/parameter.rs (3)
     section: § 3.2.1
     snippet: pct-encoded   = "%" HEXDIG HEXDIG
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 333
+      line: 335
   - label: lint-http-rules/src/helpers/parameter.rs (4)
     section: § 3.2.1
     snippet: value-chars   = *( pct-encoded / attr-char )
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 327
+      line: 329
   - label: lint-http-rules/src/helpers/parameter.rs (5)
     section: § 3.2.2
     snippet: The <mime-charset> ABNF defined here differs from the one in Section 2.3 of [RFC2978] in that it does not allow the single quote character
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 297
+      line: 299
 - label: RFC 8246
   url: https://www.rfc-editor.org/rfc/rfc8246.html
   fragments:
@@ -12531,7 +12531,7 @@ sources:
     snippet: The BWS rule is used where the grammar allows optional whitespace only for historical reasons.  A sender MUST NOT generate BWS in messages.  A recipient MUST parse for such bad whitespace and remove it before interpreting the protocol element.
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 218
+      line: 220
   - label: lint-http-rules/src/helpers/parameter.rs (2)
     section: § 5.6.6
     snippet: parameter       = parameter-name "=" parameter-value
