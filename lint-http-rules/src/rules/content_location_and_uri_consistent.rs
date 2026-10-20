@@ -239,11 +239,7 @@ impl Rule for ContentLocationAndUriConsistent {
         // check; what it is written as is the sender's, and is checked here.
         // The comparison with the target URI is a 2xx response's alone.
         // cite(RFC 9110 § 8.7): "A user agent that sends Content-Location in a request message is stating that its value refers to where the user agent originally obtained the content of the enclosed representation (prior to any modifications made by that user agent)."
-        let mut out = Vec::from_iter(syntax_finding(
-            *ctx,
-            &tx.request.headers,
-            crate::lint::Party::Client,
-        ));
+        let mut out = syntax_findings(*ctx, &tx.request.headers, crate::lint::Party::Client);
         out.extend(userinfo_findings(
             *ctx,
             &tx.request.headers,
@@ -252,9 +248,15 @@ impl Rule for ContentLocationAndUriConsistent {
         let Some(resp) = &tx.response else {
             return out;
         };
-        match syntax_finding(*ctx, &resp.headers, crate::lint::Party::Server) {
-            Some(v) => out.push(v),
-            None => out.extend(comparison(*ctx, tx, resp)),
+        // The comparison reads the value, so it waits on the value's own
+        // findings and not on a repetition of it.
+        let syntax = syntax_findings(*ctx, &resp.headers, crate::lint::Party::Server);
+        let value_defective = syntax
+            .iter()
+            .any(|v| v.violation != FIELD_LINE_DUPLICATED.id);
+        out.extend(syntax);
+        if !value_defective {
+            out.extend(comparison(*ctx, tx, resp));
         }
         out.extend(userinfo_findings(
             *ctx,
@@ -268,7 +270,7 @@ impl Rule for ContentLocationAndUriConsistent {
 /// One message's `Content-Location` lines that are an `http` or `https`
 /// reference carrying a userinfo, each reported about `party`.
 ///
-/// Beside [`syntax_finding`] rather than one more `return` in it: the
+/// Beside [`syntax_findings`] rather than one more `return` in it: the
 /// userinfo is no defect of the grammar, a malformed host or a stray octet
 /// beside it would hide it, and the credential is out either way. Each line is
 /// read on its own, since a second line is a reference the sender generated
@@ -298,11 +300,14 @@ fn userinfo_findings(
 /// What one message's `Content-Location` field lines are written as, judged
 /// against `Content-Location = absolute-URI / partial-URI` and § 5.3's single
 /// line, and reported about `party`, the peer that wrote the section.
-fn syntax_finding(
+///
+/// A repetition is reported and the lines are still read: each is a value its
+/// sender wrote, and the repetition is a second thing wrong with the section.
+fn syntax_findings(
     ctx: crate::rules::RuleContext<'_>,
     headers: &hyper::HeaderMap,
     party: crate::lint::Party,
-) -> Option<Violation> {
+) -> Vec<Violation> {
     // The field this rule recognizes, and the reason a mismatch is worth
     // saying anything about at all: the value is a claim about *which*
     // resource the enclosed representation belongs to.
@@ -321,11 +326,12 @@ fn syntax_finding(
     // operator — along with how many lines there were and what they join into.
     // cite(RFC 9110 § 8.7): "Content-Location = absolute-URI / partial-URI"
     // cite(RFC 3986 § 2.2): "sub-delims  = "!" / "$" / "&" / "'" / "(" / ")" / "*" / "+" / "," / ";" / "=""
+    let mut out = Vec::new();
     if vals.len() > 1 {
         let joined =
             crate::helpers::headers::combined_field_value_as_written(headers, "content-location")
                 .expect("the branch is reached only when the field has more than one line");
-        return Some(ctx.by(party).report_with(&FIELD_LINE_DUPLICATED, format!(
+        out.push(ctx.by(party).report_with(&FIELD_LINE_DUPLICATED, format!(
                         "{}. The comma a recipient joins them with is a `sub-delims` character both alternatives admit inside a path or a query (RFC 3986 §2.2), so the joined value is a well-formed reference to a resource neither line named",
                         crate::helpers::headers::singleton_field_preamble(
                             "Content-Location",
@@ -336,173 +342,178 @@ fn syntax_finding(
                     )));
     }
 
-    for hv in vals {
-        // One `char` per octet, which is what the branch above already does
-        // for the joined value. `to_str` stood here and refused every octet
-        // at or above %x80 with the message *"is not valid UTF-8"* — a claim
-        // about an encoding where the truth is about the URI alphabet, and
-        // one that put the octet class most obviously outside that alphabet
-        // beyond the reach of the check that names it. The finding for such
-        // an octet is the alphabet's, below.
-        // cite(RFC 9110 § 5.5): "Field values are usually constrained to the range of US-ASCII characters [USASCII]."
-        // cite(RFC 9110 § 5.5): "A recipient SHOULD treat other allowed octets in field content (i.e., obs-text) as opaque data."
-        let value = crate::helpers::headers::field_line_as_written(hv);
-        let s = value.as_str();
+    let line_defect = || -> Option<Violation> {
+        for hv in vals {
+            // One `char` per octet, which is what the branch above already does
+            // for the joined value. `to_str` stood here and refused every octet
+            // at or above %x80 with the message *"is not valid UTF-8"* — a claim
+            // about an encoding where the truth is about the URI alphabet, and
+            // one that put the octet class most obviously outside that alphabet
+            // beyond the reach of the check that names it. The finding for such
+            // an octet is the alphabet's, below.
+            // cite(RFC 9110 § 5.5): "Field values are usually constrained to the range of US-ASCII characters [USASCII]."
+            // cite(RFC 9110 § 5.5): "A recipient SHOULD treat other allowed octets in field content (i.e., obs-text) as opaque data."
+            let value = crate::helpers::headers::field_line_as_written(hv);
+            let s = value.as_str();
 
-        // No honest quote for this one, and it is worth saying so. An empty
-        // value is a *legal* `partial-URI` — `relative-part` admits
-        // `path-empty` — and reference resolution gives it the target URI, so
-        // the grammar has no complaint. The rule is deliberately stricter:
-        // a sender that emits `Content-Location:` with nothing after it is
-        // stating nothing, and means to state something.
-        // Empty after `OWS`, not after `str::trim`: a value that is the octet
-        // %xA0 or %x85 holds a character no URI is composed from, which the
-        // alphabet check below names.
-        if crate::helpers::headers::trim_ows(s).is_empty() {
-            return Some(ctx.by(party).report_with(
+            // No honest quote for this one, and it is worth saying so. An empty
+            // value is a *legal* `partial-URI` — `relative-part` admits
+            // `path-empty` — and reference resolution gives it the target URI, so
+            // the grammar has no complaint. The rule is deliberately stricter:
+            // a sender that emits `Content-Location:` with nothing after it is
+            // stating nothing, and means to state something.
+            // Empty after `OWS`, not after `str::trim`: a value that is the octet
+            // %xA0 or %x85 holds a character no URI is composed from, which the
+            // alphabet check below names.
+            if crate::helpers::headers::trim_ows(s).is_empty() {
+                return Some(ctx.by(party).report_with(
                 &CONTENT_LOCATION_EMPTY,
                 // What is true of it, where "must not be empty" claimed a
                 // requirement: an empty partial-URI derives, and resolves to
                 // the target, which is the identifier the field exists to add to.
                 "Content-Location is empty, which resolves to the target URI itself: the field states no identifier the recipient did not already have".into(),
             ));
-        }
+            }
 
-        // What follows validates the value as a URI reference, which is what
-        // the field definition says it is. The alphabet comes first, before
-        // any component question: the union of every component's character
-        // set is a floor and not a ceiling, so a character passing here has
-        // only been found somewhere in the generic syntax.
-        //
-        // **The sentence below was already here and the check under it was
-        // one sixth of it.** `contains_whitespace` found SP, HTAB, CR, LF
-        // and FF; `<`, `>`, `"`, `{`, `}`, `|`, `\`, `^`, `` ` `` and every
-        // octet at or above %x80 are the rest of the characters no URI is
-        // composed from, and each of them was clean in a field whose value
-        // *is* a URI reference.
-        //
-        // cite(RFC 9110 § 8.7): "The field value is either an absolute-URI or a partial-URI."
-        // cite(RFC 3986 § 2): "A URI is composed from a limited set of characters consisting of digits, letters, and a few graphic symbols."
-        if let Some(c) = crate::helpers::uri::find_non_uri_char(s) {
-            return Some(ctx.by(party).report_with(&URI_CHARACTER_FORBIDDEN, format!(
+            // What follows validates the value as a URI reference, which is what
+            // the field definition says it is. The alphabet comes first, before
+            // any component question: the union of every component's character
+            // set is a floor and not a ceiling, so a character passing here has
+            // only been found somewhere in the generic syntax.
+            //
+            // **The sentence below was already here and the check under it was
+            // one sixth of it.** `contains_whitespace` found SP, HTAB, CR, LF
+            // and FF; `<`, `>`, `"`, `{`, `}`, `|`, `\`, `^`, `` ` `` and every
+            // octet at or above %x80 are the rest of the characters no URI is
+            // composed from, and each of them was clean in a field whose value
+            // *is* a URI reference.
+            //
+            // cite(RFC 9110 § 8.7): "The field value is either an absolute-URI or a partial-URI."
+            // cite(RFC 3986 § 2): "A URI is composed from a limited set of characters consisting of digits, letters, and a few graphic symbols."
+            if let Some(c) = crate::helpers::uri::find_non_uri_char(s) {
+                return Some(ctx.by(party).report_with(&URI_CHARACTER_FORBIDDEN, format!(
                             "Content-Location value holds {}, which no part of a URI is composed from: an octet outside that set is percent-encoded before the reference is formed, or the value is not a URI reference at all",
                             crate::helpers::shown::describe_char(c)
                         )));
-        }
+            }
 
-        // The `pct-encoded` production and the `scheme` production are the
-        // helpers' to state; both carry the grammar at their definitions.
-        if let Some(defect) = crate::helpers::percent_encoding::percent_encoding_defect(s) {
-            return Some(ctx.by(party).report_with(
-                crate::violations::uri::percent_encoding(defect),
-                defect.message(),
-            ));
-        }
+            // The `pct-encoded` production and the `scheme` production are the
+            // helpers' to state; both carry the grammar at their definitions.
+            if let Some(defect) = crate::helpers::percent_encoding::percent_encoding_defect(s) {
+                return Some(ctx.by(party).report_with(
+                    crate::violations::uri::percent_encoding(defect),
+                    defect.message(),
+                ));
+            }
 
-        // The brackets passed the alphabet because a host is written with them,
-        // and the host is the only place they are; past the authority they are
-        // data the path and query do not list. Inside it they are the host
-        // readers' below.
-        // cite(RFC 3986 § 3.2.2): "This is the only place where square bracket characters are allowed in the URI syntax."
-        if let Some(ch) = crate::helpers::uri::find_bracket_outside_authority(s) {
-            return Some(ctx.by(party).report_with(&URI_BRACKET_FORBIDDEN, format!(
+            // The brackets passed the alphabet because a host is written with them,
+            // and the host is the only place they are; past the authority they are
+            // data the path and query do not list. Inside it they are the host
+            // readers' below.
+            // cite(RFC 3986 § 3.2.2): "This is the only place where square bracket characters are allowed in the URI syntax."
+            if let Some(ch) = crate::helpers::uri::find_bracket_outside_authority(s) {
+                return Some(ctx.by(party).report_with(&URI_BRACKET_FORBIDDEN, format!(
                 "Content-Location value '{}' holds {} in its path, query or fragment, where a square bracket is data: the URI syntax allows one only around an IP-literal host, so anywhere else it is percent-encoded, as '%{:02X}'",
                 crate::helpers::shown::shown_in_finding(s),
                 crate::helpers::shown::describe_char(ch),
                 ch as u32
             )));
-        }
+            }
 
-        // Only the `absolute-URI` alternative has a scheme; the helper is a
-        // no-op on a `partial-URI`, which is why nothing here gates on form.
-        if let Some(defect) = crate::helpers::scheme::scheme_if_present(s) {
-            return Some(ctx.by(party).report_with(
-                scheme_name(defect),
-                format!(
-                    "Content-Location value's scheme is not one: {}",
-                    defect.message()
-                ),
-            ));
-        }
+            // Only the `absolute-URI` alternative has a scheme; the helper is a
+            // no-op on a `partial-URI`, which is why nothing here gates on form.
+            if let Some(defect) = crate::helpers::scheme::scheme_if_present(s) {
+                return Some(ctx.by(party).report_with(
+                    scheme_name(defect),
+                    format!(
+                        "Content-Location value's scheme is not one: {}",
+                        defect.message()
+                    ),
+                ));
+            }
 
-        // A scheme that *is* one, naming no host after it. Not a grammar
-        // finding — `reg-name` is `*( ... )`, so the generic syntax
-        // generates `https:///p` — but each of the two schemes HTTP mints
-        // identifiers in says a sender may not, because the authority is
-        // what identifies the origin server this field claims a
-        // representation on. The reader carries the condition and the case
-        // fold; the entry names both sentences, so the message names the
-        // one that governs the value read.
-        if let Some(empty) = crate::helpers::authority::http_reference_empty_host(s) {
-            return Some(
-                ctx.by(party)
-                    .report_with(&URI_HOST_EMPTY, empty.message("Content-Location value")),
-            );
-        }
-        if let Some(missing) = crate::helpers::authority::http_reference_authority_missing(s) {
-            return Some(ctx.by(party).report_with(
-                &crate::violations::uri::URI_AUTHORITY_MISSING,
-                missing.message("Content-Location value"),
-            ));
-        }
+            // A scheme that *is* one, naming no host after it. Not a grammar
+            // finding — `reg-name` is `*( ... )`, so the generic syntax
+            // generates `https:///p` — but each of the two schemes HTTP mints
+            // identifiers in says a sender may not, because the authority is
+            // what identifies the origin server this field claims a
+            // representation on. The reader carries the condition and the case
+            // fold; the entry names both sentences, so the message names the
+            // one that governs the value read.
+            if let Some(empty) = crate::helpers::authority::http_reference_empty_host(s) {
+                return Some(
+                    ctx.by(party)
+                        .report_with(&URI_HOST_EMPTY, empty.message("Content-Location value")),
+                );
+            }
+            if let Some(missing) = crate::helpers::authority::http_reference_authority_missing(s) {
+                return Some(ctx.by(party).report_with(
+                    &crate::violations::uri::URI_AUTHORITY_MISSING,
+                    missing.message("Content-Location value"),
+                ));
+            }
 
-        // `uri-host [ ":" port ]` is one question with one answer, and
-        // the shared reader is where it lives. Asked after the empty
-        // host because that one is not a grammar finding and this one
-        // is: § 8.7 borrows `absolute-URI / partial-URI` whole, and
-        // § 2.2 forbids a sender to generate a protocol element that
-        // does not match its ABNF — the same footing the fragment
-        // finding below rests on, for the same reason. `Referer` and
-        // `Location` reach the same reader from the same production.
-        // The userinfo is stepped over here because it is § 4.2.4's
-        // finding, which `userinfo_findings` makes beside this one.
-        if let Some(defect) = crate::helpers::authority::reference_host_defect(s) {
-            return Some(ctx.by(party).report_with(
-                host_and_port_defect(defect),
-                format!(
-                    "Content-Location value '{}' does not carry a well-formed authority: {}",
-                    crate::helpers::shown::shown_in_finding(s),
-                    defect.message()
-                ),
-            ));
-        }
+            // `uri-host [ ":" port ]` is one question with one answer, and
+            // the shared reader is where it lives. Asked after the empty
+            // host because that one is not a grammar finding and this one
+            // is: § 8.7 borrows `absolute-URI / partial-URI` whole, and
+            // § 2.2 forbids a sender to generate a protocol element that
+            // does not match its ABNF — the same footing the fragment
+            // finding below rests on, for the same reason. `Referer` and
+            // `Location` reach the same reader from the same production.
+            // The userinfo is stepped over here because it is § 4.2.4's
+            // finding, which `userinfo_findings` makes beside this one.
+            if let Some(defect) = crate::helpers::authority::reference_host_defect(s) {
+                return Some(ctx.by(party).report_with(
+                    host_and_port_defect(defect),
+                    format!(
+                        "Content-Location value '{}' does not carry a well-formed authority: {}",
+                        crate::helpers::shown::shown_in_finding(s),
+                        defect.message()
+                    ),
+                ));
+            }
 
-        // The value's production is not `URI-reference`, and the fragment
-        // is the whole difference: `URI` and `relative-ref` each end in an
-        // optional `[ "#" fragment ]` group, and § 8.7 hands this field the
-        // two rules that are those two with the group dropped. A number
-        // sign is the only character that opens the component and appears
-        // in no other one — `query` is `*( pchar / "/" / "?" )` and `pchar`
-        // has none — so finding one is finding a fragment, and a
-        // percent-encoded `%23` is data and is not this.
-        //
-        // Unlike `Referer`, no MUST NOT names the component for this field:
-        // the finding rests on the grammar and § 2.2's sender requirement
-        // alone, and the message cites those rather than borrowing the
-        // neighbour's stronger sentence. The same character reaching the
-        // 2xx comparison below used to be silently carried into resolution,
-        // which is a reading `partial-URI` does not have.
-        //
-        // cite(RFC 9110 § 8.7): "The field value is either an absolute-URI or a partial-URI."
-        // cite(RFC 9110 § 4.1): "A "partial-URI" rule is defined for protocol elements that can contain a relative URI but not a fragment component."
-        // cite(RFC 9110 § 4.1): "Each protocol element in HTTP that allows a URI reference will indicate in its ABNF production whether the element allows any form of reference (URI-reference), only a URI in absolute form (absolute-URI), only the path and optional query components (partial-URI), or some combination of the above."
-        // cite(RFC 3986 § 4.3): "Some protocol elements allow only the absolute form of a URI without a fragment identifier."
-        // cite(RFC 9110 § 2.2): "A sender MUST NOT generate protocol elements that do not match the grammar defined by the corresponding ABNF rules."
-        if let Some(hash) = s.find('#') {
-            return Some(ctx.by(party).report_with(&CONTENT_LOCATION_FRAGMENT_FORBIDDEN, format!(
+            // The value's production is not `URI-reference`, and the fragment
+            // is the whole difference: `URI` and `relative-ref` each end in an
+            // optional `[ "#" fragment ]` group, and § 8.7 hands this field the
+            // two rules that are those two with the group dropped. A number
+            // sign is the only character that opens the component and appears
+            // in no other one — `query` is `*( pchar / "/" / "?" )` and `pchar`
+            // has none — so finding one is finding a fragment, and a
+            // percent-encoded `%23` is data and is not this.
+            //
+            // Unlike `Referer`, no MUST NOT names the component for this field:
+            // the finding rests on the grammar and § 2.2's sender requirement
+            // alone, and the message cites those rather than borrowing the
+            // neighbour's stronger sentence. The same character reaching the
+            // 2xx comparison below used to be silently carried into resolution,
+            // which is a reading `partial-URI` does not have.
+            //
+            // cite(RFC 9110 § 8.7): "The field value is either an absolute-URI or a partial-URI."
+            // cite(RFC 9110 § 4.1): "A "partial-URI" rule is defined for protocol elements that can contain a relative URI but not a fragment component."
+            // cite(RFC 9110 § 4.1): "Each protocol element in HTTP that allows a URI reference will indicate in its ABNF production whether the element allows any form of reference (URI-reference), only a URI in absolute form (absolute-URI), only the path and optional query components (partial-URI), or some combination of the above."
+            // cite(RFC 3986 § 4.3): "Some protocol elements allow only the absolute form of a URI without a fragment identifier."
+            // cite(RFC 9110 § 2.2): "A sender MUST NOT generate protocol elements that do not match the grammar defined by the corresponding ABNF rules."
+            if let Some(hash) = s.find('#') {
+                return Some(ctx.by(party).report_with(&CONTENT_LOCATION_FRAGMENT_FORBIDDEN, format!(
                             "Content-Location value '{}' carries the fragment component '{}': neither alternative of `Content-Location = absolute-URI / partial-URI` generates one — each is a URI rule with the `[ \"#\" fragment ]` group dropped (RFC 9110 §4.1, RFC 3986 §4.3) — so the value derives from no reading of the grammar (RFC 9110 §2.2)",
                             crate::helpers::shown::shown_in_finding(s),
                             crate::helpers::shown::shown_in_finding(&s[hash..])
                         )));
+            }
         }
-    }
 
-    None
+        None
+    };
+    out.extend(line_defect());
+    out
 }
 
 /// The one reading that is not a grammar: a 2xx response's value set against
-/// the target URI. Reached only once [`syntax_finding`] found the response's
-/// field sound, so it is one line naming one reference.
+/// the target URI. Reached only once [`syntax_findings`] found the response's
+/// value sound, so it reads one reference: the first line, which a repetition
+/// beside it does not change.
 fn comparison(
     ctx: crate::rules::RuleContext<'_>,
     tx: &crate::http_transaction::HttpTransaction,
@@ -772,6 +783,36 @@ mod tests {
         )
         .expect("a finding");
         assert_eq!(found.violation, "field_line_duplicated");
+    }
+
+    /// The repetition does not withdraw the value's own reading: a
+    /// Content-Location naming another resource than a 200's target is still
+    /// compared, and a line with a fragment is still that line's defect.
+    #[rstest]
+    #[case::compared(&["/a", "/a"], &["field_line_duplicated", "content_location_ambiguous"])]
+    #[case::line_defect(&["/a#x", "/a#x"], &["field_line_duplicated", "content_location_fragment_forbidden"])]
+    #[case::the_target(&["/foo", "/foo"], &["field_line_duplicated"])]
+    fn a_repeated_content_location_is_still_read(#[case] lines: &[&str], #[case] ids: &[&str]) {
+        let mut tx = make_tx_with_req_uri("/foo", 200, &[]);
+        let headers = &mut tx.response.as_mut().expect("a response").headers;
+        for line in lines {
+            headers.append(
+                "content-location",
+                HeaderValue::from_str(line).expect("a value"),
+            );
+        }
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &ContentLocationAndUriConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "content_location_and_uri_consistent",
+            ]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(found, ids, "{lines:?}");
     }
 
     /// The field claims a representation at a URI, and a scheme with no host
