@@ -120,13 +120,15 @@ defects! {
 /// The entry a [`TransferParameterDefect`](crate::helpers::parameter::TransferParameterDefect)
 /// is reported under: each half's own production holds it.
 pub fn transfer_parameter(
-    defect: crate::helpers::parameter::TransferParameterDefect,
+    defect: crate::helpers::parameter::TransferParameterDefect<'_>,
 ) -> &'static crate::violations::ViolationDef {
     use crate::helpers::parameter::TransferParameterDefect as D;
     match defect {
         D::EqualsMissing => &crate::violations::parameter::PARAMETER_EQUALS_MISSING,
         D::NameEmpty => &crate::violations::token::TOKEN_EMPTY,
-        D::NameCharacter(c) | D::ValueCharacter(c) => crate::violations::token::token_character(c),
+        D::NameCharacter(_, c) | D::ValueCharacter(c) => {
+            crate::violations::token::token_character(c)
+        }
         D::Bws => &crate::violations::bws::BWS_FORBIDDEN,
         D::ValueEmpty => &crate::violations::parameter::PARAMETER_VALUE_EMPTY,
         D::ValueQuotedString(d) => crate::violations::quoted_string::quoted_string_defect(d),
