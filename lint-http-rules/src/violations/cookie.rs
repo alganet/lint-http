@@ -861,6 +861,40 @@ defects! {
         strength: Strength::Should,
     }
 
+    /// `Partitioned` on a cookie that is not `Secure`:
+    /// `Set-Cookie: a=1; Path=/; Partitioned`.
+    ///
+    /// The attribute asks for a cookie keyed to the top-level site, and the
+    /// document defining it took the occasion to require `Secure` of it: its
+    /// storage step has a user agent that sees `Partitioned` with the
+    /// secure-only-flag false abort and ignore the cookie entirely. So the
+    /// line sets nothing in a user agent implementing partitioned cookies,
+    /// and a cookie the server meant to replace stays as it was.
+    ///
+    /// **`_conflicting`, as [`COOKIE_PREFIX_CONFLICTING`] is**: the line asks
+    /// for a scope its attributes do not let it have, and either half is the
+    /// repair — add `Secure`, or drop `Partitioned`. Not
+    /// [`COOKIE_SECURE_MISSING`], whose condition is `SameSite=None` and whose
+    /// sentence is 6265bis's.
+    ///
+    /// **The document is an expired individual Internet-Draft**, the only one
+    /// that defines the attribute; it is read as what user agents implementing
+    /// it do, never as a requirement in force, and the entry states no
+    /// strength.
+    ///
+    /// `error`, with [`COOKIE_SECURE_MISSING`]: the cookie is discarded, not
+    /// weakened.
+    ///
+    // cite(draft-cutler-httpbis-partitioned-cookies-01 § 2.3): "If the cookie-attribute-list does contain an attribute with an attribute-name of "Partitioned" and the secure-only-flag is false, abort these steps and ignore the cookie entirely."
+    // cite(draft-cutler-httpbis-partitioned-cookies-01 § 3.1): "This proposal takes the opportunity of defining the semantics of a new cookie attribute in order to require the Secure attribute, restricting this feature to secure protocols."
+    COOKIE_PARTITIONED_CONFLICTING = {
+        id: "cookie_partitioned_conflicting",
+        title: "A Partitioned cookie is not Secure",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[DRAFT_CUTLER_HTTPBIS_PARTITIONED_COOKIES_01],
+    }
+
     /// `Secure` on a cookie set in answer to a request the target says
     /// travelled over a connection that is not secure. A user agent ignores
     /// such a cookie entirely, so a server setting it on an `http` response
@@ -1343,6 +1377,15 @@ pub const RFC_6265_5_2_2: SpecRef = SpecRef {
 
 /// The `SameSite` attribute, in the draft that defines it. No section: a draft
 /// renumbers between revisions, and the value list has moved once already.
+/// CHIPS: the `Partitioned` attribute, and the storage step that ignores a
+/// partitioned cookie that is not `Secure`.
+pub const DRAFT_CUTLER_HTTPBIS_PARTITIONED_COOKIES_01: SpecRef = SpecRef {
+    spec: "draft-cutler-httpbis-partitioned-cookies-01",
+    section: Some("2.3"),
+    url: "https://datatracker.ietf.org/doc/html/draft-cutler-httpbis-partitioned-cookies-01#section-2.3",
+    note: "Cookies Having Independent Partitioned State — an expired individual Internet-Draft (revision -01, 2022), the only published definition of the `Partitioned` attribute, whose storage step has a user agent ignore a partitioned cookie whose secure-only-flag is false",
+};
+
 pub const DRAFT_IETF_HTTPBIS_RFC6265BIS: SpecRef = SpecRef {
     spec: "draft-ietf-httpbis-rfc6265bis",
     section: None,

@@ -300,6 +300,14 @@ sources:
     url: https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-rfc6265bis
     type: text/html
 
+  # Pinned for the timeout draft's reason: an individual submission, never
+  # adopted, expired on 2023-05-14 at revision -01, so the archived text is the
+  # final state. It is the only published definition of the `Partitioned`
+  # cookie attribute (CHIPS), which user agents implement, and the step that
+  # has a user agent ignore a `Partitioned` cookie that is not `Secure`.
+  - label: draft-cutler-httpbis-partitioned-cookies-01
+    url: https://datatracker.ietf.org/doc/html/draft-cutler-httpbis-partitioned-cookies-01
+
   # The exception to the sentence above: this one does not move. It is an
   # *individual* submission, never adopted by a working group, and it expired
   # on 2013-01-18 at revision -03 — so the revision is pinned in the label and

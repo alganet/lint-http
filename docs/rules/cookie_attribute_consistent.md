@@ -16,6 +16,7 @@ Validate `Set-Cookie` attributes for syntactic correctness and common security c
 - `SameSite` values other than `Strict`, `Lax`, or `None`.
 - `SameSite=None` cookies that are not marked `Secure` (browser behaviour / compatibility requirement).
 - A `__Secure-` or `__Host-` cookie name whose attributes do not meet the prefix (RFC 6265bis §4.1.3): `Secure` for both, and for `__Host-` no `Domain` and a `Path` of `/`. The prefix is matched in any case, as a user agent matches it.
+- A `Partitioned` cookie that is not `Secure`, which the CHIPS draft defining the attribute (an expired individual Internet-Draft, the attribute's only definition) has a user agent ignore entirely.
 - A `Secure` cookie set in answer to a request the target says was `http`, to a host the user agent does not trust.
 - A `Domain` the request host does not domain-match; a host that is an IP address matches only itself. RFC 6265bis §5.7 has a user agent ignore all of these cookies entirely.
 - `Secure` and `HttpOnly` attributes that incorrectly include a value (they must be flags).
@@ -48,6 +49,7 @@ It also reports, at `info`, whitespace § 4.1.1's grammar does not print beside 
 - [cookie_name_empty](../violations/cookie_name_empty.md) — A cookie-pair is written with an empty cookie-name
 - [cookie_pair_equals_missing](../violations/cookie_pair_equals_missing.md) — A cookie-pair is written without its '='
 - [cookie_pair_missing](../violations/cookie_pair_missing.md) — Set-Cookie carries no cookie-pair
+- [cookie_partitioned_conflicting](../violations/cookie_partitioned_conflicting.md) — A Partitioned cookie is not Secure
 - [cookie_prefix_conflicting](../violations/cookie_prefix_conflicting.md) — A cookie name prefix asks for attributes the cookie does not carry
 - [cookie_same_site_invalid](../violations/cookie_same_site_invalid.md) — Set-Cookie SameSite names no policy the grammar defines
 - [cookie_same_site_missing](../violations/cookie_same_site_missing.md) — Set-Cookie SameSite attribute carries no value
@@ -66,6 +68,7 @@ It also reports, at `info`, whitespace § 4.1.1's grammar does not print beside 
 - [RFC 6265 §5.2.2](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.2.2): The Max-Age attribute — ignored unless it is a `-`-or-DIGIT first character with an all-DIGIT remainder
 - [RFC 6265 §5.2.3](https://www.rfc-editor.org/rfc/rfc6265.html#section-5.2.3): `Domain` attribute processing — an empty value is undefined (the user agent ignores it) and a leading dot is stripped; the value's *format* is § 4.1.1 and RFC 1035
 - [draft-ietf-httpbis-rfc6265bis](https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-rfc6265bis): `SameSite` value grammar, the `SameSite=None` requires `Secure` rule, the `__Secure-` and `__Host-` name prefixes, and the storage model's other refusals. No section: a draft renumbers between revisions
+- [draft-cutler-httpbis-partitioned-cookies-01 §2.3](https://datatracker.ietf.org/doc/html/draft-cutler-httpbis-partitioned-cookies-01#section-2.3): Cookies Having Independent Partitioned State — an expired individual Internet-Draft (revision -01, 2022), the only published definition of the `Partitioned` attribute, whose storage step has a user agent ignore a partitioned cookie whose secure-only-flag is false
 - [MDN Set-Cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie): SameSite cookies (SameSite=None should be Secure) — browser compatibility guidance on `SameSite` usage
 - [RFC 9110 §5.6.7](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.7): Date/Time Formats — `HTTP-date = IMF-fixdate / obs-date`, the recipient's MUST to accept all three, and the sender's MUST to generate only the first
 - [RFC 5322 §3.3](https://www.rfc-editor.org/rfc/rfc5322.html#section-3.3): Date and Time Specification — the semantics § 5.6.7 borrows, including the requirement that a date-time be semantically valid
@@ -134,6 +137,12 @@ Set-Cookie:
 
 ```http
 Set-Cookie: id=1; SameSite=None
+```
+
+### ❌ Bad — a Partitioned cookie must be Secure, or a user agent implementing CHIPS ignores it
+
+```http
+Set-Cookie: id=1; Path=/; Partitioned
 ```
 
 ### ❌ Bad — a __Host- cookie names no Domain, so a user agent ignores this one
