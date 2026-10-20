@@ -534,6 +534,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [signature_input_member_invalid](violations/signature_input_member_invalid.md) — A Signature-Input member is not an Inner List of Strings
 - [signature_member_invalid](violations/signature_member_invalid.md) — A Signature member is not a Byte Sequence
 - [signature_parameter_invalid](violations/signature_parameter_invalid.md) — A signature parameter is written in a type RFC 9421 does not give it
+- [signature_params_component_forbidden](violations/signature_params_component_forbidden.md) — A list of covered components names @signature-params
 - [status_101_forbidden](violations/status_101_forbidden.md) — A 101 completes a WebSocket handshake the server had to refuse
 - [status_101_ignored](violations/status_101_ignored.md) — HTTP continues on a connection a 101 handed off
 - [status_101_protocol_forbidden](violations/status_101_protocol_forbidden.md) — A 101 switches to a protocol the client did not indicate

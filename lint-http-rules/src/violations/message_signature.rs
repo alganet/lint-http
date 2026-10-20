@@ -19,7 +19,7 @@
 //! **The four type entries are `warn` and `Unstated`**: each type is stated
 //! with no keyword, and what a member of another type costs is the field, which
 //! is the cost the Structured Fields entries rank at `warn` for. The two MUSTs
-//! are `error`.
+//! are `error`, and so is the third, which § 2.3 states about `@signature-params`.
 
 use crate::lint::Severity;
 use crate::lint::Strength;
@@ -175,6 +175,26 @@ defects! {
         message: "",
         default_severity: Severity::Error,
         spec: &[RFC_9421_2],
+        strength: Strength::Must,
+    }
+
+    /// `@signature-params` listed among the covered components:
+    /// `("@method" "@signature-params")`.
+    ///
+    /// The signature parameters are the signature base's last line, always,
+    /// and § 2.3 forbids naming them as a component of any signature, its own
+    /// included; a verifier building the base from such a list builds a
+    /// different one than the signer could have.
+    ///
+    /// `error`, from the MUST NOT.
+    ///
+    // cite(RFC 9421 § 2.3): "Specifically, the signature parameters message component is REQUIRED as the last line of the signature base (Section 2.5), and the component identifier MUST NOT be enumerated within the set of covered components for any signature, including itself."
+    SIGNATURE_PARAMS_COMPONENT_FORBIDDEN = {
+        id: "signature_params_component_forbidden",
+        title: "A list of covered components names @signature-params",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9421_2_3],
         strength: Strength::Must,
     }
 

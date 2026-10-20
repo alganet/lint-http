@@ -14,7 +14,7 @@ Reads the members of `Signature-Input`, `Signature` and `Accept-Signature` again
 
 **The parameters.** §2.3 types each signature parameter: `created` and `expires` Integers, `nonce`, `alg`, `keyid` and `tag` Strings. In an `Accept-Signature`, §5.1 has `created` and `expires` carry no value, so there the bare parameter and an Integer are both read as asking, and only a third type is reported. A parameter a registry adds is not judged.
 
-**The covered components.** §2 has each component identifier "occur only once" in a list, an identifier being its name with its parameters, and §2.1 has a field named as a component be lowercased; both are MUSTs and are reported at `error`. A derived component (`@method`) is not a field name and is not read for its case.
+**The covered components.** §2.3 has `@signature-params` never be one, §2 has each component identifier "occur only once" in a list, an identifier being its name with its parameters, and §2.1 has a field named as a component be lowercased; all three are MUSTs and are reported at `error`. A derived component (`@method`) is not a field name and is not read for its case.
 
 **What this rule does not decide.** Whether a field parses as a Dictionary is `structured_headers_valid`'s finding, and a field that does not parse is not read here. Whether a signature verifies, whether `Signature-Input` and `Signature` name the same labels, and whether the components exist in the message are not read: each needs the key, or the signature base.
 
@@ -26,6 +26,7 @@ Reads the members of `Signature-Input`, `Signature` and `Accept-Signature` again
 - [signature_input_member_invalid](../violations/signature_input_member_invalid.md) — A Signature-Input member is not an Inner List of Strings
 - [signature_member_invalid](../violations/signature_member_invalid.md) — A Signature member is not a Byte Sequence
 - [signature_parameter_invalid](../violations/signature_parameter_invalid.md) — A signature parameter is written in a type RFC 9421 does not give it
+- [signature_params_component_forbidden](../violations/signature_params_component_forbidden.md) — A list of covered components names @signature-params
 
 ## Specifications
 
@@ -79,6 +80,13 @@ Signature-Input: sig1="@method @authority";created=1618884475
 ```http
 POST /foo HTTP/1.1
 Signature-Input: sig1=("@method" "date" "date");created=1618884475
+```
+
+### ❌ Bad the signature parameters listed as a covered component
+
+```http
+POST /foo HTTP/1.1
+Signature-Input: sig1=("@method" "@signature-params");created=1618884475
 ```
 
 ### ❌ Bad a request for a signature whose components are one String
