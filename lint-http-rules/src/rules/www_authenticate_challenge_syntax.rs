@@ -38,6 +38,7 @@ pub struct WwwAuthenticateChallengeSyntax;
 /// own defect is shared with the request side of the framework, where
 /// `authorization_credentials_valid` reports it about an `Authorization`.
 static DECLARED: &[&ViolationDef] = &[
+    &crate::violations::auth_scheme::AUTH_SCHEME_SEPARATOR_MALFORMED,
     &CHALLENGE_MEMBER_EMPTY,
     &CHALLENGE_SCHEME_MISSING,
     &AUTH_SCHEME_CHARACTER_FORBIDDEN,
@@ -128,6 +129,11 @@ impl RuleMeta for WwwAuthenticateChallengeSyntax {
                 compliance: Compliance::NonCompliant,
                 label: Some("(a parameter with no scheme before it)"),
                 snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: realm=\"example\"",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(a tab after the scheme, where the challenge writes spaces)"),
+                snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Basic\trealm=\"example\"",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -223,6 +229,30 @@ mod tests {
 
     fn make_resp(v: &str) -> crate::http_transaction::HttpTransaction {
         crate::test_helpers::make_test_transaction_with_response(401, &[("www-authenticate", v)])
+    }
+
+    /// `challenge = auth-scheme [ 1*SP ... ]`: a tab after the scheme is the
+    /// separator's own finding, and the parameters after it are still read.
+    #[rstest]
+    #[case::tab("Basic\trealm=\"x\"", &["auth_scheme_separator_malformed"])]
+    #[case::space_then_tab("Basic \trealm=\"x\"", &["auth_scheme_separator_malformed"])]
+    #[case::tab_and_a_bad_param("Basic\trealm=", &["auth_scheme_separator_malformed", "auth_param_value_empty"])]
+    #[case::spaces("Basic  realm=\"x\"", &[])]
+    #[case::second_challenge("Basic realm=\"x\", Bearer\trealm=\"y\"", &["auth_scheme_separator_malformed"])]
+    fn a_tab_after_the_scheme_is_reported(#[case] value: &str, #[case] ids: &[&str]) {
+        let tx = make_resp(value);
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &WwwAuthenticateChallengeSyntax,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "www_authenticate_challenge_syntax",
+            ]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(found, ids, "{value}");
     }
 
     #[rstest]

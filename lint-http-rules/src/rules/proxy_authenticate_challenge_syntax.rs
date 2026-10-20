@@ -61,6 +61,7 @@ pub struct ProxyAuthenticateChallengeSyntax;
 /// are the production's rather than the field's. A defect list that differed
 /// between the two fields would be claiming the grammar does.
 static DECLARED: &[&ViolationDef] = &[
+    &crate::violations::auth_scheme::AUTH_SCHEME_SEPARATOR_MALFORMED,
     &CHALLENGE_MEMBER_EMPTY,
     &CHALLENGE_SCHEME_MISSING,
     &AUTH_SCHEME_CHARACTER_FORBIDDEN,

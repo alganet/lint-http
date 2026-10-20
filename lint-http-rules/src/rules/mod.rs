@@ -4243,10 +4243,17 @@ enabled = "true"
     /// entries, `Location` and `Link` take one, and `Referer` and
     /// `Content-Location` take no fragment at all. Two declarers, as
     /// `uri_bracket_forbidden` beside it has more.
+    ///
+    /// **134, and it is the scheme's separator.**
+    /// `auth_scheme_separator_malformed` is a tab where `auth-scheme [ 1*SP
+    /// ... ]` writes spaces, and the production is the same in a challenge
+    /// and in credentials, so it is declared where `auth_scheme_character_forbidden`
+    /// beside it is: by the three rules reading the two challenge fields and
+    /// the credentials.
     #[test]
     fn no_violation_is_emitted_by_two_rules() {
         /// Read from what the assertion prints, never incremented.
-        const CEILING: usize = 133;
+        const CEILING: usize = 134;
 
         let mut declarers: std::collections::BTreeMap<&str, Vec<&str>> =
             std::collections::BTreeMap::new();

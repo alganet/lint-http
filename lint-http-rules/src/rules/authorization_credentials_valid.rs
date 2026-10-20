@@ -83,6 +83,7 @@ pub struct AuthorizationCredentialsValid;
 /// the value is read as octets, and each octet reaches the production that
 /// refuses it — or, in the credentials, the scheme's own document next door.
 static DECLARED: &[&ViolationDef] = &[
+    &crate::violations::auth_scheme::AUTH_SCHEME_SEPARATOR_MALFORMED,
     &CREDENTIALS_EMPTY,
     &CREDENTIALS_MISSING,
     &CREDENTIALS_CONTROL_CHARACTER_FORBIDDEN,

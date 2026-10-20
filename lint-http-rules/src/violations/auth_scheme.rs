@@ -67,6 +67,25 @@ defects! {
         strength: Strength::Grammar,
     }
 
+    /// A tab between the `auth-scheme` and what follows it, in a challenge or
+    /// in credentials: `Basic<HTAB>dXNlcjpwYXNz`, `Basic<HTAB>realm="x"`.
+    ///
+    /// Both productions write `1*SP` there, spaces only, where most of the
+    /// field grammar writes `OWS` and admits a tab. A recipient that splits
+    /// at a space reads the whole value as one scheme it does not know.
+    ///
+    /// `error`, from the production, as the scheme's own alphabet is.
+    ///
+    // cite(RFC 9110 § 11.3): "challenge   = auth-scheme [ 1*SP ( token68 / #auth-param ) ]"
+    AUTH_SCHEME_SEPARATOR_MALFORMED = {
+        id: "auth_scheme_separator_malformed",
+        title: "A tab separates an authentication scheme from what follows it",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[crate::violations::challenge::RFC_9110_11_3],
+        strength: Strength::Grammar,
+    }
+
     /// A scheme name that is a perfectly good `token` and that the IANA HTTP
     /// Authentication Scheme registry does not hold. Nothing about the value is
     /// malformed: what is reported is that a recipient meeting it has nothing

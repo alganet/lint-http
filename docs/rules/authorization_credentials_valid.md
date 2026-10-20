@@ -19,6 +19,7 @@ The `Authorization` and `Proxy-Authorization` request header fields both carry c
 - [auth_param_value_character_forbidden](../violations/auth_param_value_character_forbidden.md) — An authentication parameter value holds a character outside token
 - [auth_param_value_empty](../violations/auth_param_value_empty.md) — An authentication parameter is written with no value after its '='
 - [auth_scheme_character_forbidden](../violations/auth_scheme_character_forbidden.md) — Authentication scheme holds a character outside token
+- [auth_scheme_separator_malformed](../violations/auth_scheme_separator_malformed.md) — A tab separates an authentication scheme from what follows it
 - [bws_forbidden](../violations/bws_forbidden.md) — Whitespace written where the grammar admits BWS
 - [challenge_member_empty](../violations/challenge_member_empty.md) — Authentication challenge list has an empty member
 - [challenge_parameter_duplicated](../violations/challenge_parameter_duplicated.md) — Authentication challenge names one parameter more than once

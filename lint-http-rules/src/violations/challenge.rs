@@ -195,6 +195,9 @@ pub fn challenge_defect(defect: AuthDefect<'_>) -> &'static ViolationDef {
             &CHALLENGE_SCHEME_MISSING
         }
         AuthDefect::SchemeCharacter { .. } => &AUTH_SCHEME_CHARACTER_FORBIDDEN,
+        AuthDefect::SchemeSeparatorTab { .. } => {
+            &crate::violations::auth_scheme::AUTH_SCHEME_SEPARATOR_MALFORMED
+        }
         AuthDefect::Token68ControlCharacter => &TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN,
         AuthDefect::Token68Character { character, .. } if is_ows_or_ctl(character) => {
             &TOKEN68_WHITESPACE_OR_CONTROL_FORBIDDEN

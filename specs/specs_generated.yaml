@@ -4306,7 +4306,7 @@ sources:
     snippet: Implementations MUST reject the encoded data if it contains characters outside the base alphabet when interpreting base-encoded data, unless the specification referring to this document explicitly states otherwise.
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1427
+      line: 1448
     - file: lint-http-rules/src/helpers/websocket.rs
       line: 249
     - file: lint-http-rules/src/violations/base64.rs
@@ -6800,13 +6800,13 @@ sources:
     snippet: b64token    = 1*( ALPHA / DIGIT / "-" / "." / "_" / "~" / "+" / "/" ) *"="
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1526
+      line: 1547
   - label: lint-http-rules/src/helpers/auth.rs
     section: § 2.1
     snippet: credentials = "Bearer" 1*SP b64token
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 789
+      line: 810
     - file: lint-http-rules/src/rules/bearer_token_syntax.rs
       line: 134
 - label: RFC 6797
@@ -7763,19 +7763,19 @@ sources:
     snippet: 'The value of the header field can include parameters from the following list:'
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 805
+      line: 826
   - label: lint-http-rules/src/helpers/auth.rs (2)
     section: § 3.4
     snippet: 'The request can include parameters from the following list:'
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 806
+      line: 827
   - label: lint-http-rules/src/helpers/auth.rs (3)
     section: § 3.5
     snippet: For historical reasons, the nc value MUST be exactly 8 hexadecimal digits.
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1684
+      line: 1705
     - file: lint-http-rules/src/violations/digest_credentials.rs
       line: 265
 - label: RFC 7617
@@ -7792,13 +7792,13 @@ sources:
     snippet: For credentials, the "token68" syntax defined in Section 2.1 of [RFC7235] is used.
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 788
+      line: 809
   - label: lint-http-rules/src/helpers/auth.rs (2)
     section: § 2
     snippet: The user-id and password MUST NOT contain any control characters
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1447
+      line: 1468
     - file: lint-http-rules/src/violations/basic_credentials.rs
       line: 67
   - label: basic-credentials base64
@@ -7806,13 +7806,13 @@ sources:
     snippet: and obtains the basic-credentials by encoding this octet sequence using Base64
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1424
+      line: 1445
   - label: lint-http-rules/src/helpers/auth.rs (3)
     section: § 2
     snippet: constructs the user-pass by concatenating the user-id, a single colon (":") character, and the password
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1439
+      line: 1460
     - file: lint-http-rules/src/violations/basic_credentials.rs
       line: 52
 - label: RFC 7692
@@ -9644,7 +9644,7 @@ sources:
     snippet: New and existing authentication schemes are specified independently and ought to be registered
     cited_by:
     - file: lint-http-rules/src/violations/auth_scheme.rs
-      line: 88
+      line: 107
   - label: authentication_failure_loop
     section: § 11.6.2
     snippet: The "Authorization" header field allows a user agent to authenticate itself with an origin server -- usually, but not necessarily, after receiving a 401 (Unauthorized) response.
@@ -9676,7 +9676,7 @@ sources:
     snippet: Its value consists of credentials containing the authentication information of the user agent for the realm of the resource being requested
     cited_by:
     - file: lint-http-rules/src/rules/authorization_credentials_valid.rs
-      line: 310
+      line: 311
     - file: lint-http-rules/src/violations/credentials.rs
       line: 90
   - label: cache_coherence
@@ -9774,7 +9774,7 @@ sources:
     snippet: 'Proxy-Authenticate = #challenge'
     cited_by:
     - file: lint-http-rules/src/violations/challenge.rs
-      line: 239
+      line: 242
   - label: charset
     section: § 8.3.2
     snippet: In the fields defined by this document, charset names appear either in parameters (Content-Type), or, for Accept-Encoding, in the form of a plain token.
@@ -10910,7 +10910,7 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 452
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1295
+      line: 1316
     - file: lint-http-rules/src/helpers/headers.rs
       line: 394
     - file: lint-http-rules/src/helpers/headers.rs
@@ -11278,7 +11278,7 @@ sources:
     snippet: It uses a case-insensitive token to identify the authentication scheme
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1253
+      line: 1274
     - file: lint-http-rules/src/registries/mod.rs
       line: 54
     - file: lint-http-rules/src/rules/auth_scheme_registered.rs
@@ -11300,7 +11300,7 @@ sources:
     snippet: Authentication parameters are name/value pairs, where the name token is matched case-insensitively and each parameter name MUST only occur once per challenge.
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1080
+      line: 1101
     - file: lint-http-rules/src/violations/challenge.rs
       line: 174
   - label: lint-http-rules/src/helpers/auth.rs (3)
@@ -11308,7 +11308,7 @@ sources:
     snippet: Parameter values can be expressed either as "token" or as "quoted-string" (Section 5.6).
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1673
+      line: 1694
     - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
       line: 84
   - label: auth-param grammar
@@ -11318,13 +11318,13 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 294
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 829
+      line: 850
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 916
+      line: 937
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 959
+      line: 980
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1610
+      line: 1631
     - file: lint-http-rules/src/violations/auth_param.rs
       line: 87
     - file: lint-http-rules/src/violations/auth_param.rs
@@ -11340,7 +11340,7 @@ sources:
     snippet: token68        = 1*( ALPHA / DIGIT / "-" / "." / "_" / "~" / "+" / "/" ) *"="
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 874
+      line: 895
     - file: lint-http-rules/src/violations/token68.rs
       line: 49
     - file: lint-http-rules/src/violations/token68.rs
@@ -11354,11 +11354,11 @@ sources:
     snippet: token68    = 1*( ALPHA / DIGIT / "-" / "." / "_" / "~" / "+" / "/" ) *"="
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 634
+      line: 646
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 645
+      line: 657
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 908
+      line: 929
   - label: lint-http-rules/src/helpers/auth.rs (6)
     section: § 11.3
     snippet: 'challenge   = auth-scheme [ 1*SP ( token68 / #auth-param ) ]'
@@ -11368,15 +11368,17 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 314
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 674
+      line: 686
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 747
+      line: 759
+    - file: lint-http-rules/src/violations/auth_scheme.rs
+      line: 79
   - label: lint-http-rules/src/helpers/auth.rs (7)
     section: § 11.3
     snippet: 'challenge = auth-scheme [ 1*SP ( token68 / #auth-param ) ]'
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 760
+      line: 772
     - file: lint-http-rules/src/rules/auth_scheme_registered.rs
       line: 238
     - file: lint-http-rules/src/violations/challenge.rs
@@ -11388,9 +11390,9 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 210
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 748
+      line: 760
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1274
+      line: 1295
     - file: lint-http-rules/src/rules/auth_scheme_registered.rs
       line: 275
     - file: lint-http-rules/src/violations/credentials.rs
@@ -11402,7 +11404,7 @@ sources:
     snippet: For historical reasons, a sender MUST only generate the quoted-string syntax.
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1060
+      line: 1081
     - file: lint-http-rules/src/violations/auth_param.rs
       line: 204
   - label: lint-http-rules/src/helpers/auth.rs (9)
@@ -11414,7 +11416,7 @@ sources:
     - file: lint-http-rules/src/violations/challenge.rs
       line: 89
     - file: lint-http-rules/src/violations/challenge.rs
-      line: 238
+      line: 241
   - label: lint-http-rules/src/helpers/auth.rs (10)
     section: § 11.7.1
     snippet: A proxy MUST send at least one Proxy-Authenticate header field in each 407 (Proxy Authentication Required) response that it generates.
@@ -11422,7 +11424,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 99
     - file: lint-http-rules/src/rules/proxy_authenticate_challenge_syntax.rs
-      line: 184
+      line: 185
     - file: lint-http-rules/src/rules/status_code_semantics.rs
       line: 186
     - file: lint-http-rules/src/rules/status_code_semantics.rs
@@ -11438,7 +11440,7 @@ sources:
     snippet: The "Proxy-Authenticate" header field consists of at least one challenge that indicates the authentication scheme(s) and parameters applicable to the proxy for this request.
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 535
+      line: 543
     - file: lint-http-rules/src/rules/status_code_semantics.rs
       line: 185
   - label: lint-http-rules/src/helpers/auth.rs (13)
@@ -11454,7 +11456,7 @@ sources:
     snippet: Proxy-Authorization = credentials
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1199
+      line: 1220
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 64
   - label: lint-http-rules/src/helpers/auth.rs (14)
@@ -11462,7 +11464,7 @@ sources:
     snippet: syntactical constraints ought to be defined on the field value after parsing (i.e., quoted-string processing)
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1674
+      line: 1695
   - label: lint-http-rules/src/helpers/auth.rs (15)
     section: § 5.6.1.1
     snippet: '#element => [ 1#element ]'
@@ -11518,9 +11520,9 @@ sources:
     snippet: In any production that uses the list construct, a sender MUST NOT generate empty list elements.
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1030
+      line: 1051
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1611
+      line: 1632
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 168
     - file: lint-http-rules/src/helpers/cache_control.rs
@@ -11606,7 +11608,7 @@ sources:
     snippet: A sender MUST NOT generate BWS in messages.
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1088
+      line: 1109
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1293
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
@@ -14726,7 +14728,7 @@ sources:
     - file: lint-http-rules/src/rules/status_code_semantics.rs
       line: 184
     - file: lint-http-rules/src/rules/www_authenticate_challenge_syntax.rs
-      line: 198
+      line: 204
   - label: status_code_semantics (5)
     section: § 11.7.1
     snippet: Note that the parsing considerations for WWW-Authenticate apply to this header field as well; see Section 11.6.1 for details.
