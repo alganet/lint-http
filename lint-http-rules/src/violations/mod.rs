@@ -106,6 +106,7 @@ pub mod mailbox;
 pub mod max_forwards;
 pub mod media_range;
 pub mod media_type;
+pub mod message_signature;
 pub mod method;
 pub mod multipart_body;
 pub mod nel;

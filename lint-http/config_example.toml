@@ -601,6 +601,9 @@ allowed = ["ber", "cbor", "cbor-seq", "cose", "csv", "cwt", "der",
     "sd-cwt", "sd-jwt", "sqlite3", "tlv", "uper", "wbxml", "xml", "yaml",
     "zip", "zstd"]
 
+[rules.message_signature_fields_valid]
+enabled = true
+
 [rules.multipart_boundary_syntax]
 enabled = true
 
@@ -1089,6 +1092,10 @@ severity = "warn"
 [violations.accept_ranges_unit_missing]
 # A range unit in use is absent from what the response advertises
 severity = "info"
+
+[violations.accept_signature_member_invalid]
+# An Accept-Signature member is not an Inner List of Strings
+severity = "warn"
 
 [violations.access_control_allow_credentials_conflicting]
 # Access-Control-Allow-Credentials claims `true` beside a wildcard origin
@@ -3433,6 +3440,28 @@ severity = "error"
 [violations.set_cookie_empty]
 # Set-Cookie is written with no value on it
 # SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
+
+[violations.signature_component_case_invalid]
+# A field is named as a covered component in upper case
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
+[violations.signature_component_duplicated]
+# A list of covered components names one component twice
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
+[violations.signature_input_member_invalid]
+# A Signature-Input member is not an Inner List of Strings
+severity = "warn"
+
+[violations.signature_member_invalid]
+# A Signature member is not a Byte Sequence
+severity = "warn"
+
+[violations.signature_parameter_invalid]
+# A signature parameter is written in a type RFC 9421 does not give it
 severity = "warn"
 
 [violations.status_101_forbidden]
