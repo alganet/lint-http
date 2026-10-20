@@ -320,23 +320,30 @@ impl Rule for ExpiresAndCacheControlConsistent {
                 let (directive, does, so) = if cc_no_cache {
                     (
                         "no-cache".to_string(),
-                        "has every cache that implements Cache-Control revalidate it before each reuse",
+                        "has every cache that implements Cache-Control revalidate it before each reuse"
+                            .to_string(),
                         "reuses unasked what every other cache asks about first (RFC 9111 \u{a7}5.2.2.4, \u{a7}5.3)",
                     )
                 } else if cc_no_store {
                     (
                         "no-store".to_string(),
-                        "keeps every cache that implements Cache-Control from storing it at all",
+                        "keeps every cache that implements Cache-Control from storing it at all"
+                            .to_string(),
                         "may store and reuse what no other cache keeps (RFC 9111 \u{a7}5.2.2.5, \u{a7}5.3)",
                     )
                 } else {
                     (
                         if age > 0 {
-                            format!("max-age={max_age_as_written}' beside 'Age: {age}")
+                            format!("max-age={max_age_as_written}")
                         } else {
                             "max-age=0".to_string()
                         },
-                        "makes it stale on arrival for every cache that implements Cache-Control",
+                        if age > 0 {
+                            format!("the response's 'Age: {age}' has spent, so it is stale on arrival for every cache that implements Cache-Control")
+                        } else {
+                            "makes it stale on arrival for every cache that implements Cache-Control"
+                                .to_string()
+                        },
                         "keeps reusing what every other cache revalidates (RFC 9111 \u{a7}4.2.1, \u{a7}5.3)",
                     )
                 };
