@@ -444,6 +444,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [permessage_deflate_parameter_duplicated](violations/permessage_deflate_parameter_duplicated.md) — An accepted permessage-deflate names one parameter twice
 - [permessage_deflate_parameter_invalid](violations/permessage_deflate_parameter_invalid.md) — An accepted permessage-deflate carries a parameter or value RFC 7692 does not define
 - [permissions_policy_allowlist_invalid](violations/permissions_policy_allowlist_invalid.md) — A directive's allowlist is none of the permitted forms
+- [permissions_policy_allowlist_item_ignored](violations/permissions_policy_allowlist_item_ignored.md) — A Permissions-Policy allowlist holds an item a browser ignores
 - [permissions_policy_report_to_malformed](violations/permissions_policy_report_to_malformed.md) — A directive's report-to parameter is not a Token
 - [pragma_conflicting](violations/pragma_conflicting.md) — A request asks for no-cache and only-if-cached at once
 - [pragma_obsolete](violations/pragma_obsolete.md) — A message carries a field this specification deprecates

@@ -32,6 +32,7 @@ pub struct PermissionsPolicyDirectivesValid;
 /// has silenced it here.
 static DECLARED: &[&ViolationDef] = &[
     &PERMISSIONS_POLICY_ALLOWLIST_INVALID,
+    &crate::violations::permissions_policy::PERMISSIONS_POLICY_ALLOWLIST_ITEM_IGNORED,
     &PERMISSIONS_POLICY_REPORT_TO_MALFORMED,
     &STRUCTURED_FIELD_CHARACTER_FORBIDDEN,
     &STRUCTURED_FIELD_EMPTY,
@@ -59,7 +60,7 @@ impl RuleMeta for PermissionsPolicyDirectivesValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a `Permissions-Policy` response header carrying something a browser will not enforce. Neither specification calls any of this \"invalid\" — both define **ignore** semantics — so the finding is that the server wrote a policy that will not take effect, at one of two scopes — or, for a `report-to` parameter that is not a Token, a policy that takes effect and reports nowhere: §9.2 reads the parameter only if it is a Token, and the directive beside it is enforced as written.\n\n**The whole field, or one directive.** A Structured Fields parse failure discards everything: RFC 9651 §4.2, \"If parsing fails, either the entire field value MUST be ignored … or alternatively the complete HTTP message MUST be treated as malformed\", and field specifications are explicitly not allowed to loosen that. So one uppercase letter in a member name costs every directive in the header. A value that parses but is not an allowlist costs only its own directive — §5.2, \"Member Values of any other form will cause the entire Dictionary Member to be ignored\". The messages say which, and so does their number: a parse failure is reported alone because nothing else in the field survived it, while every directive that parsed and will be ignored is reported beside the others like it. A member with no `=` at all belongs to the second group — §4.2.2 reads a bare key as the Boolean true, which parses, so the cost is that one directive; and the `=` that decides this is the one in the member's *head*, so `geolocation;report-to=\"x\"` is a bare member with a parameter and not a member whose allowlist is a String. Where a member has both — an allowlist §5.2 would drop and something §4.2 cannot parse — the parse failure is what is reported, because it is what is true of the header: `geolocation=SELF;Q=1` does not leave one directive unenforced, it leaves the whole policy unenforced.\n\n**Member names are SF keys, not §5.1 feature-identifiers.** The Permissions Policy spec serializes a policy directive twice: §5.1 for the HTML `allow` attribute, where `feature-identifier = 1*( ALPHA / DIGIT / \"-\" )`, and §5.2 for this header, where the value is an `sf-dictionary`. This rule reads the header, so a member name is an SF key: lowercase only, beginning with a letter or `*`, and permitting `_`, `.` and `*`. It used to apply §5.1's production here, which accepted `Geolocation=(self)` and rejected `a_b=(self)`.\n\n**Allowlist values are a closed list.** §5.2 permits a String, the Token `*`, the Token `self`, or an Inner List of those — nothing else. Tokens keep their case, so `SELF` is not `self`. Inside an inner list two questions are kept apart: an item that **derives** and is not one of those forms is deliberately not policed — §5.2 says unknown ones are ignored and the member is processed without them, which costs one origin rather than the directive — while an item that derives from no structured type at all is RFC 9651 §4.2's failure and takes the whole field. `(self 42)` is enforced as `(self)`; `(1abc)` discards every directive in the header. Space against a parenthesis is neither: §4.2.1.2 discards leading SP before asking whether the list has ended, so `( self )` is the same list as `(self)`.\n\n**Field lines are joined before parsing**, as RFC 9651 §4.2 requires — a Dictionary may have its members spread across lines, so judging a line on its own describes a message nobody sent. A member repeated across the joined value loses all but its last allowlist (§4.2.2), which is not an error and not visible in the header, so it is reported.\n\n**Unknown feature names are not reported.** §5.2 says a member naming no supported feature is ignored, and RFC 9651 §3.2 says recipients MUST ignore members with unknown keys — so a name this rule does not recognise is not a defect, and there is no allowlist of features here."
+        "Reports a `Permissions-Policy` response header carrying something a browser will not enforce. Neither specification calls any of this \"invalid\" — both define **ignore** semantics — so the finding is that the server wrote a policy that will not take effect, at one of two scopes — or, for a `report-to` parameter that is not a Token, a policy that takes effect and reports nowhere: §9.2 reads the parameter only if it is a Token, and the directive beside it is enforced as written.\n\n**The whole field, or one directive.** A Structured Fields parse failure discards everything: RFC 9651 §4.2, \"If parsing fails, either the entire field value MUST be ignored … or alternatively the complete HTTP message MUST be treated as malformed\", and field specifications are explicitly not allowed to loosen that. So one uppercase letter in a member name costs every directive in the header. A value that parses but is not an allowlist costs only its own directive — §5.2, \"Member Values of any other form will cause the entire Dictionary Member to be ignored\". The messages say which, and so does their number: a parse failure is reported alone because nothing else in the field survived it, while every directive that parsed and will be ignored is reported beside the others like it. A member with no `=` at all belongs to the second group — §4.2.2 reads a bare key as the Boolean true, which parses, so the cost is that one directive; and the `=` that decides this is the one in the member's *head*, so `geolocation;report-to=\"x\"` is a bare member with a parameter and not a member whose allowlist is a String. Where a member has both — an allowlist §5.2 would drop and something §4.2 cannot parse — the parse failure is what is reported, because it is what is true of the header: `geolocation=SELF;Q=1` does not leave one directive unenforced, it leaves the whole policy unenforced.\n\n**Member names are SF keys, not §5.1 feature-identifiers.** The Permissions Policy spec serializes a policy directive twice: §5.1 for the HTML `allow` attribute, where `feature-identifier = 1*( ALPHA / DIGIT / \"-\" )`, and §5.2 for this header, where the value is an `sf-dictionary`. This rule reads the header, so a member name is an SF key: lowercase only, beginning with a letter or `*`, and permitting `_`, `.` and `*`. It used to apply §5.1's production here, which accepted `Geolocation=(self)` and rejected `a_b=(self)`.\n\n**Allowlist values are a closed list.** §5.2 permits a String, the Token `*`, the Token `self`, or an Inner List of those — nothing else. Tokens keep their case, so `SELF` is not `self`. Inside an inner list two questions are kept apart: an item that **derives** and is not one of those forms is reported at `info` — §5.2 says unknown ones are ignored and the member is processed without them, which costs one origin rather than the directive, and an origin written as a Token is one the policy does not grant — while an item that derives from no structured type at all is RFC 9651 §4.2's failure and takes the whole field. `(self 42)` is enforced as `(self)`; `(1abc)` discards every directive in the header. Space against a parenthesis is neither: §4.2.1.2 discards leading SP before asking whether the list has ended, so `( self )` is the same list as `(self)`.\n\n**Field lines are joined before parsing**, as RFC 9651 §4.2 requires — a Dictionary may have its members spread across lines, so judging a line on its own describes a message nobody sent. A member repeated across the joined value loses all but its last allowlist (§4.2.2), which is not an error and not visible in the header, so it is reported.\n\n**Unknown feature names are not reported.** §5.2 says a member naming no supported feature is ignored, and RFC 9651 §3.2 says recipients MUST ignore members with unknown keys — so a name this rule does not recognise is not a defect, and there is no allowlist of features here."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -132,9 +133,16 @@ impl RuleMeta for PermissionsPolicyDirectivesValid {
             Example {
                 compliance: Compliance::Compliant,
                 label: Some(
-                    "(\u{a7}4.2.1.2 discards leading SP before asking whether the list has ended, so space against a parenthesis changes nothing; and an item that derives and is not an origin is ignored while the allowlist stands)",
+                    "(\u{a7}4.2.1.2 discards leading SP before asking whether the list has ended, so space against a parenthesis changes nothing)",
                 ),
-                snippet: "HTTP/1.1 200 OK\nPermissions-Policy: geolocation=( self ), camera=(self 42)\n",
+                snippet: "HTTP/1.1 200 OK\nPermissions-Policy: geolocation=( self )\n",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some(
+                    "(an item that derives and is not an origin, 'self' or '*' is dropped while the allowlist stands)",
+                ),
+                snippet: "HTTP/1.1 200 OK\nPermissions-Policy: camera=(self 42)\n",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -293,7 +301,9 @@ fn validate_permissions_policy(s: &str) -> Vec<(&'static ViolationDef, String)> 
             // The whole field is gone, so there are no surviving directives to
             // describe and no reason to keep reading.
             Verdict::FieldDiscarded(def, message) => return vec![(def, message)],
-            Verdict::DirectiveIgnored(def, message) => ignored.push((def, message)),
+            Verdict::DirectiveIgnored(def, message) | Verdict::ItemsIgnored(def, message) => {
+                ignored.push((def, message))
+            }
             Verdict::Enforced => {}
         }
     }
@@ -311,6 +321,8 @@ enum Verdict {
     FieldDiscarded(&'static ViolationDef, String),
     /// This directive parses and is then ignored by the processing steps.
     DirectiveIgnored(&'static ViolationDef, String),
+    /// The directive is enforced without some items of its allowlist.
+    ItemsIgnored(&'static ViolationDef, String),
     /// The directive is enforced as written.
     Enforced,
 }
@@ -436,6 +448,40 @@ fn judge_member(member: &str, seen_keys: &mut std::collections::HashSet<String>)
     }
 }
 
+/// The items of a parsed Inner List allowlist that § 5.2 has the processing
+/// steps ignore: anything but a String, the Token `self` and the Token `*`.
+// cite(Permissions Policy § 5.2): "Any other items inside of an Inner List will be ignored by the processing steps, and the Member Value will be processed as if they were not present."
+fn ignored_items(list: &str, feature: &str) -> Verdict {
+    let inner = list
+        .strip_prefix('(')
+        .and_then(|rest| rest.rfind(')').map(|at| &rest[..at]))
+        .unwrap_or("");
+    let dropped: Vec<&str> = split_spaces_outside_quotes(inner)
+        .into_iter()
+        .map(|item| split_item(item).0)
+        .filter(|bare| {
+            !bare.is_empty() && !bare.starts_with('"') && *bare != "self" && *bare != "*"
+        })
+        .collect();
+    if dropped.is_empty() {
+        return Verdict::Enforced;
+    }
+    Verdict::ItemsIgnored(
+        &crate::violations::permissions_policy::PERMISSIONS_POLICY_ALLOWLIST_ITEM_IGNORED,
+        format!(
+            "member '{}' has {} in its allowlist, which a browser drops while enforcing the rest: \
+             § 5.2 permits a string, the token '*' or the token 'self' inside the list, so an \
+             origin is written as a string, as \"https://a.example\"",
+            feature,
+            dropped
+                .iter()
+                .map(|d| format!("'{d}'"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    )
+}
+
 /// Judge the Member Value: is it one of the forms § 5.2 permits?
 // cite(Permissions Policy § 5.2): "The Member Values represent allowlists, and must be one of:"
 // cite(Permissions Policy § 5.2): "Member Values of any other form will cause the entire Dictionary Member to be ignored by the processing steps."
@@ -481,11 +527,12 @@ fn judge_allowlist(item: &str, feature: &str) -> Verdict {
         // contents said nothing about it.
         // cite(RFC 9651 § 4.2.1.2): "If the first character of input_string is not SP or ")", fail parsing."
         //
-        // The permissiveness that was deliberate is kept, and it is about a
-        // different thing: an item that *derives* and is not a String, `self`
-        // or `*` -- a Number, a Date, some other Token -- is ignored by the
-        // processing steps while the Member Value stands, which is why nothing
-        // below asks what the members mean.
+        // An item that *derives* and is not a String, `self` or `*` -- a
+        // Number, a Date, some other Token -- is ignored by the processing
+        // steps while the Member Value stands. That used to be left unread on
+        // the argument that it costs one origin rather than the directive; it
+        // is reported at its own level instead, since the origin a sender
+        // wrote as a Token is one the policy does not grant.
         // cite(Permissions Policy § 5.2): "Any other items inside of an Inner List will be ignored by the processing steps, and the Member Value will be processed as if they were not present."
         return match parse_inner_list(item) {
             Some(defect) => Verdict::FieldDiscarded(
@@ -495,7 +542,7 @@ fn judge_allowlist(item: &str, feature: &str) -> Verdict {
                     feature, defect.message
                 ),
             ),
-            None => Verdict::Enforced,
+            None => ignored_items(item, feature),
         };
     }
 
@@ -772,7 +819,10 @@ mod tests {
     // a Member Value "of any other form", and the directive is dropped.
     #[case(Some("feature=SELF"), true)]
     #[case(Some("feature=Self"), true)]
-    #[case(Some("feature=(SELF)"), false)]
+    // Inside a list the same Token is an item § 5.2 has the processing
+    // steps drop while the allowlist stands, which is reported at its own
+    // level.
+    #[case(Some("feature=(SELF)"), true)]
     // `_` is an ordinary SF key character. This asserted a violation, which
     // was § 5.1's HTML-attribute grammar speaking.
     #[case(Some("bad_feature_name=(self)"), false)]
@@ -1089,16 +1139,27 @@ mod tests {
     /// neither SP nor ")", which fails parsing outright -- so the whole field
     /// goes, and the entry is the one naming a value that does not derive.
     ///
-    /// What stays permissive is the item that *does* derive and is not an
-    /// allowlist entry: § 5.2 has the processing steps ignore it while the
-    /// Member Value stands, so `(self 42)` is enforced as `(self)`.
+    /// The item that *does* derive and is not an allowlist entry is the other
+    /// finding: § 5.2 has the processing steps ignore it while the Member
+    /// Value stands, so `(self 42)` is enforced as `(self)`, and the `42` is
+    /// reported at `info`.
     // cite(RFC 9651 § 4.2.1.2): "If the first character of input_string is not SP or ")", fail parsing."
     #[rstest]
     #[case("geolocation=(1abc)", Some("structured_field_value_malformed"))]
     #[case("geolocation=(a\"b)", Some("structured_field_value_malformed"))]
-    #[case("geolocation=(self 42)", None)]
-    #[case("geolocation=(self @1659578233)", None)]
-    #[case("geolocation=(self :YWJj:)", None)]
+    #[case(
+        "geolocation=(self 42)",
+        Some("permissions_policy_allowlist_item_ignored")
+    )]
+    #[case(
+        "geolocation=(self @1659578233)",
+        Some("permissions_policy_allowlist_item_ignored")
+    )]
+    #[case(
+        "geolocation=(self :YWJj:)",
+        Some("permissions_policy_allowlist_item_ignored")
+    )]
+    #[case("geolocation=(self \"https://a.example\" *)", None)]
     fn an_inner_list_member_is_asked_whether_it_derives(
         #[case] value: &str,
         #[case] expected: Option<&str>,

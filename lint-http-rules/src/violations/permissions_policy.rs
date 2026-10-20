@@ -134,6 +134,27 @@ defects! {
             the policy bites — the low end of the bracket \
             `cross_origin_opener_policy_report_to_malformed` argues its own level in.",
     }
+
+    /// An item inside an allowlist's Inner List that is none of the forms
+    /// § 5.2 permits there: `geolocation=(self 42)`, `(self example)`, a
+    /// Boolean, a Date. The member stands and the item is dropped, so an
+    /// origin written as a Token where a String belongs is an origin the
+    /// policy does not grant.
+    ///
+    /// `info`, and `Unstated`. What it costs is one item of an allowlist the
+    /// browser otherwise enforces, which narrows the grant rather than
+    /// widening it; `permissions_policy_allowlist_invalid` costs the
+    /// directive and is `warn`.
+    ///
+    // cite(Permissions Policy § 5.2): "Any other items inside of an Inner List will be ignored by the processing steps, and the Member Value will be processed as if they were not present."
+    PERMISSIONS_POLICY_ALLOWLIST_ITEM_IGNORED = {
+        id: "permissions_policy_allowlist_item_ignored",
+        title: "A Permissions-Policy allowlist holds an item a browser ignores",
+        message: "",
+        default_severity: Severity::Info,
+        spec: &[PERMISSIONS_POLICY_5_2],
+        strength: Strength::Unstated,
+    }
 }
 
 #[cfg(test)]

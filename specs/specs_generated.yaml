@@ -1910,17 +1910,21 @@ sources:
     snippet: Any other items inside of an Inner List will be ignored by the processing steps, and the Member Value will be processed as if they were not present.
     cited_by:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 489
+      line: 453
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 541
+      line: 536
+    - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
+      line: 588
+    - file: lint-http-rules/src/violations/permissions_policy.rs
+      line: 149
   - label: permissions_policy_directives_valid (2)
     section: § 5.2
     snippet: Member Values of any other form will cause the entire Dictionary Member to be ignored by the processing steps.
     cited_by:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 230
+      line: 238
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 441
+      line: 487
     - file: lint-http-rules/src/violations/permissions_policy.rs
       line: 83
   - label: permissions_policy_directives_valid (3)
@@ -1928,7 +1932,7 @@ sources:
     snippet: The Member Names must be Tokens.
     cited_by:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 672
+      line: 719
     - file: lint-http-rules/src/violations/permissions_policy.rs
       line: 29
   - label: permissions_policy_directives_valid (4)
@@ -1936,21 +1940,21 @@ sources:
     snippet: 'The Member Values represent allowlists, and must be one of:'
     cited_by:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 440
+      line: 486
   - label: permissions_policy_directives_valid (5)
     section: § 6.1
     snippet: The `Permissions-Policy` HTTP header field can be used in the response (server to client) to communicate the permissions policy that should be enforced by the client.
     cited_by:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 234
+      line: 242
   - label: permissions_policy_directives_valid (6)
     section: § 9.2
     snippet: If params["report-to"] exists, and is a token, then set reporting-config[feature] to params["report-to"].
     cited_by:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 240
+      line: 248
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 627
+      line: 674
 - label: P3P
   url: https://www.w3.org/TR/P3P/
   type: text/html
@@ -18294,7 +18298,7 @@ sources:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
       line: 390
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 171
+      line: 179
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
       line: 100
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
@@ -18336,7 +18340,7 @@ sources:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
       line: 798
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 407
+      line: 419
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
       line: 364
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
@@ -18422,7 +18426,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 498
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 179
+      line: 187
     - file: lint-http-rules/src/violations/structured_fields.rs
       line: 110
   - label: lint-http-rules/src/helpers/structured_fields.rs (10)
@@ -18442,11 +18446,11 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 833
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 226
+      line: 234
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 339
+      line: 351
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 1067
+      line: 1117
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
       line: 344
     - file: lint-http-rules/src/violations/structured_fields.rs
@@ -18496,9 +18500,9 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 767
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 476
+      line: 522
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 1023
+      line: 1073
   - label: lint-http-rules/src/helpers/structured_fields.rs (19)
     section: § 4.2.1.2
     snippet: 'If the first character of input_string is ")":'
@@ -18584,9 +18588,9 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 624
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 330
+      line: 342
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 1041
+      line: 1091
   - label: lint-http-rules/src/helpers/structured_fields.rs (32)
     section: § 4.2.2
     snippet: Let value be Boolean true.
@@ -18594,7 +18598,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 639
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 354
+      line: 366
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
       line: 425
   - label: lint-http-rules/src/helpers/structured_fields.rs (33)
@@ -18604,7 +18608,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 606
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 205
+      line: 213
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
       line: 437
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
@@ -18682,7 +18686,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 984
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 642
+      line: 689
   - label: lint-http-rules/src/helpers/structured_fields.rs (45)
     section: § 4.2.3.3
     snippet: If the first character of input_string is not lcalpha or "*", fail parsing.
@@ -18690,7 +18694,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 257
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 595
+      line: 642
   - label: lint-http-rules/src/helpers/structured_fields.rs (46)
     section: § 4.2.3.3
     snippet: If the first character of input_string is not one of lcalpha, DIGIT, "_", "-", ".", or "*", return output_string.
@@ -18854,7 +18858,7 @@ sources:
     snippet: As with Lists, an empty Dictionary is represented by omitting the entire field.
     cited_by:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 206
+      line: 214
     - file: lint-http-rules/src/violations/structured_fields.rs
       line: 354
   - label: permissions_policy_directives_valid (2)
@@ -18862,17 +18866,17 @@ sources:
     snippet: Member keys cannot contain uppercase characters.
     cited_by:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 524
+      line: 571
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 673
+      line: 720
   - label: permissions_policy_directives_valid (3)
     section: § 4.2.1.2
     snippet: If the first character of input_string is not SP or ")", fail parsing.
     cited_by:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 482
+      line: 528
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 1095
+      line: 1146
   - label: priority_header_syntax
     section: § 3.3.1
     snippet: While it is possible to serialize Integers with leading zeros (e.g., "0002", "-01") and signed zero ("-0"), these distinctions may not be preserved by implementations.
