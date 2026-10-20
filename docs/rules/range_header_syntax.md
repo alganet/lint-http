@@ -25,6 +25,7 @@ Checks that a `Range` request header field is a well-formed `ranges-specifier`: 
 - [list_member_empty](../violations/list_member_empty.md) — List holds an empty element
 - [list_member_missing](../violations/list_member_missing.md) — List with a one-element floor holds no element
 - [range_equals_missing](../violations/range_equals_missing.md) — Range value is written without its '='
+- [range_equals_whitespace_forbidden](../violations/range_equals_whitespace_forbidden.md) — Range value writes whitespace before its '='
 - [range_position_malformed](../violations/range_position_malformed.md) — Range position is not 1*DIGIT
 - [range_positions_conflicting](../violations/range_positions_conflicting.md) — Range asks for a last-pos below its first-pos
 - [range_spec_character_forbidden](../violations/range_spec_character_forbidden.md) — Range specifier holds an octet no range-spec admits
@@ -90,4 +91,12 @@ Range: bytes=abc
 GET /big-file HTTP/1.1
 Host: example.com
 Range: bytes=5-3
+```
+
+### ❌ Bad (whitespace between the unit and the '=', which ranges-specifier does not print)
+
+```http
+GET /big-file HTTP/1.1
+Host: example.com
+Range: bytes = 0-499
 ```

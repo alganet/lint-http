@@ -51,6 +51,7 @@ static DECLARED: &[&ViolationDef] = &[
     &RANGE_POSITION_MALFORMED,
     &RANGE_POSITIONS_CONFLICTING,
     &RANGE_EQUALS_MISSING,
+    &crate::violations::range::RANGE_EQUALS_WHITESPACE_FORBIDDEN,
     &TOKEN_EMPTY,
     &TOKEN_CHARACTER_FORBIDDEN,
     &TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
@@ -149,6 +150,11 @@ impl RuleMeta for RangeHeaderSyntax {
                 compliance: Compliance::NonCompliant,
                 label: None,
                 snippet: "GET /big-file HTTP/1.1\nHost: example.com\nRange: bytes=abc\n\nGET /big-file HTTP/1.1\nHost: example.com\nRange: bytes=5-3",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(whitespace between the unit and the '=', which ranges-specifier does not print)"),
+                snippet: "GET /big-file HTTP/1.1\nHost: example.com\nRange: bytes = 0-499",
             },
         ]
     }
@@ -273,18 +279,38 @@ fn specifier_findings(value: &str, ctx: &crate::rules::RuleContext<'_>) -> Vec<V
         }
     };
 
+    // The reader trims beside the `=`, as a server that reads the value
+    // anyway would; the production prints none between the unit and the `=`,
+    // so the value as written is asked there, and the range-set is still
+    // read. After the `=` is § 14.1.2's own example spelling, and left alone.
+    // cite(RFC 9110 § 14.1.1, label: ranges-specifier grammar): "ranges-specifier = range-unit "=" range-set"
+    let mut out = Vec::new();
+    if let Some((before, _)) = value.trim().split_once('=') {
+        if before.ends_with([' ', '\t']) {
+            out.push(ctx.report_with(
+                &crate::violations::range::RANGE_EQUALS_WHITESPACE_FORBIDDEN,
+                format!(
+                    "Invalid Range header '{}': whitespace before the '=', where `ranges-specifier = range-unit \"=\" range-set` prints none: write '{unit}={range_set}'",
+                    value
+                ),
+            ));
+        }
+    }
+
     // The one sentence that makes any of the checks below mean something. It
     // is also what bounds them: invalidity is decided per range-unit, and this
     // rule knows one range-unit.
     //
     // cite(RFC 9110 § 14.1.1): "A ranges-specifier is invalid if it contains any range-spec that is invalid or undefined for the indicated range-unit."
-    validate_range_set(&unit, range_set)
-        .into_iter()
-        .map(|defect| {
-            let message = format!("Invalid Range header '{}': {}", value, defect.message);
-            ctx.report_with(defect.def, message)
-        })
-        .collect()
+    out.extend(
+        validate_range_set(&unit, range_set)
+            .into_iter()
+            .map(|defect| {
+                let message = format!("Invalid Range header '{}': {}", value, defect.message);
+                ctx.report_with(defect.def, message)
+            }),
+    );
+    out
 }
 
 /// Walk a range-set, checking first what holds for every range unit and then, if
@@ -632,6 +658,10 @@ mod tests {
     // labels valid but not canonical.
     #[case("bytes= 0-999, 4500-5499, -1000", false)]
     #[case("bytes=500-600,601-999", false)]
+    // Whitespace before the `=`, which the production does not print and no
+    // example does either.
+    #[case("bytes = 0-1", true)]
+    #[case("bytes\t=0-1", true)]
     #[case("bytes=500-700,601-999", false)]
     // Inside `suffix-length = 1*DIGIT` and outside the satisfiable specifiers,
     // which is a question about the representation and not about the field.
