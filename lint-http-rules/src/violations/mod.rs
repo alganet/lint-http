@@ -99,6 +99,7 @@ pub mod keep_alive;
 pub mod language;
 pub mod last_modified;
 pub mod link;
+pub mod link_template;
 pub mod list;
 pub mod location;
 pub mod mailbox;
