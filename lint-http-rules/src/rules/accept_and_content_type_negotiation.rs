@@ -87,7 +87,7 @@ impl RuleMeta for AcceptAndContentTypeNegotiation {
     }
 
     fn description(&self) -> &'static str {
-        "Report a response whose `Content-Type` is not covered by any `media-range` the request's `Accept` header listed with a non-zero weight — `Accept: application/json` answered with `Content-Type: text/html`. The suggested remedies are the two the specification names: send a representation the client asked for, or say so with `406 (Not Acceptable)`.\n\n**This is advice, not a conformance check, and the specification is explicit about it.** RFC 9110 §12.4.1 gives the origin server the choice in as many words: when no available representation is acceptable it \"can either honor the header field by sending a 406 (Not Acceptable) response or disregard the header field by treating the response as if it is not subject to content negotiation\". §12.1 says the same from the other side — a user agent \"cannot rely on proactive negotiation preferences being consistently honored\". So **a message this rule reports may be perfectly conforming**, and the finding is worded as a suggestion because that is all it can be. It is worth having anyway: a response the client cannot use is usually not what the server meant to send.\n\n**A redirect or an error is never reported, and neither is a 406.** The 406 is a status with one meaning, an answer about the target resource's representations, so it can stand in only for a response whose content is the representation the negotiation selected: a 2xx, or a 304 naming the stored one. A 3xx says the request is not fulfilled yet, and a 4xx or 5xx carries the explanation of an error that RFC 9110 §15.5 and §15.6 ask for; a 406 in place of either would drop what the status said. RFC 9457 §3 prints `Accept: application/json` answered by a 422 in `application/problem+json` and calls it allowed by HTTP. A 406 itself is the server taking the other branch of the choice.\n\n**Weights:** a member with `q=0` is a refusal and does not count as accepting anything. `q` is read wherever it appears in the member and its name is matched case-insensitively, which is what §12.5.1 tells recipients to do. A `q` whose value is not a `qvalue` (`q=-1`, `q=0.0001`, `q=1e-9`) is not a weight at all; the member keeps the default weight of 1, and reporting the malformed value is `accept_header_media_type_syntax`'s job.\n\n**Nothing is reported when the question has no answer.** If no member of `Accept` is a `media-range` — `Accept: *`, `Accept: not-a-media-range`, an empty value — then no preference was expressed that this rule can read, and naming the response for a defect in the request would be the wrong finding about the wrong message. Likewise if the response carries more than one `Content-Type` field line: recipients differ over which one they act on, so which media type the client actually got is unknown.\n\n**Quoting that never closes is declined too.** After a stray `\"` no separator can be trusted — the rest of the field collapses into one member — so `Accept: text/html;foo=\"x, application/json` is not reported against an `application/json` response it plainly asks for.\n\n**Known leniency: media-range parameters are ignored.** §12.5.1 lets a range carry media type parameters and makes a more specific range take precedence, so `text/plain;format=flowed` and `text/plain;format=fixed` are different preferences. This rule compares only type and subtype, which can only make it quieter — a response whose *parameters* nobody asked for goes unmentioned."
+        "Report a response whose `Content-Type` is not covered by any `media-range` the request's `Accept` header listed with a non-zero weight — `Accept: application/json` answered with `Content-Type: text/html`. The suggested remedies are the two the specification names: send a representation the client asked for, or say so with `406 (Not Acceptable)`.\n\n**This is advice, not a conformance check, and the specification is explicit about it.** RFC 9110 §12.4.1 gives the origin server the choice in as many words: when no available representation is acceptable it \"can either honor the header field by sending a 406 (Not Acceptable) response or disregard the header field by treating the response as if it is not subject to content negotiation\". §12.1 says the same from the other side — a user agent \"cannot rely on proactive negotiation preferences being consistently honored\". So **a message this rule reports may be perfectly conforming**, and the finding is worded as a suggestion because that is all it can be. It is worth having anyway: a response the client cannot use is usually not what the server meant to send.\n\n**A redirect or an error is never reported, and neither is a 406.** The 406 is a status with one meaning, an answer about the target resource's representations, so it can stand in only for a response whose content is the representation the negotiation selected: a 2xx, or a 304 naming the stored one. A 3xx says the request is not fulfilled yet, and a 4xx or 5xx carries the explanation of an error that RFC 9110 §15.5 and §15.6 ask for; a 406 in place of either would drop what the status said. RFC 9457 §3 prints `Accept: application/json` answered by a 422 in `application/problem+json` and calls it allowed by HTTP. A 406 itself is the server taking the other branch of the choice.\n\n**Weights:** a member with `q=0` is a refusal and does not count as accepting anything. `q` is read wherever it appears in the member and its name is matched case-insensitively, which is what §12.5.1 tells recipients to do. A `q` whose value is not a `qvalue` (`q=-1`, `q=0.0001`, `q=1e-9`) is not a weight at all; the member keeps the default weight of 1, and reporting the malformed value is `accept_header_media_type_syntax`'s job.\n\n**Nothing is reported when the question has no answer.** If no member of `Accept` is a `media-range` — `Accept: *`, `Accept: not-a-media-range`, an empty value — then no preference was expressed that this rule can read, and naming the response for a defect in the request would be the wrong finding about the wrong message. Likewise if the response carries more than one `Content-Type` field line: recipients differ over which one they act on, so which media type the client actually got is unknown.\n\n**Quoting that never closes is declined too.** After a stray `\"` no separator can be trusted — the rest of the field collapses into one member — so `Accept: text/html;foo=\"x, application/json` is not reported against an `application/json` response it plainly asks for.\n\n**The most specific range decides.** §12.5.1 makes a more specific reference take precedence, so `Accept: text/*, text/html;q=0` refuses `text/html` though `text/*` accepts it, and `text/*;q=0, text/html` accepts it. A range's media type parameters make it more specific only for a response carrying each of them: a refusal of `text/html;level=1` does not refuse a bare `text/html`.\n\n**Known leniency: an accepting range's parameters are not required of the response.** `text/plain;format=flowed` and `text/plain;format=fixed` are different preferences, and a range accepting one is read as accepting the type, which can only make this rule quieter — a response whose *parameters* nobody asked for goes unmentioned."
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -247,8 +247,6 @@ impl Rule for AcceptAndContentTypeNegotiation {
                 Err(_) => return None, // content-type parsing is handled by other rules
             };
 
-            // Iterate Accept members and see if any non-zero-q member matches the response Content-Type
-            let mut matched = false;
             // Whether the header expressed a preference this rule could read at
             // all. A finding here says the response is not among the media types
             // the client asked for, and that is a claim about what the client
@@ -275,6 +273,21 @@ impl Rule for AcceptAndContentTypeNegotiation {
             // pieces as members of their own, so `text/plain;foo="a,image/png,b"` —
             // which accepts `text/plain` and nothing else — was read as accepting
             // `image/png` too, and a response nobody asked for went unreported.
+            // Every member that applies to the response's media type, with how
+            // specific it is and whether it refuses: § 12.5.1 has the most
+            // specific reference take precedence, so `text/*, text/html;q=0`
+            // refuses `text/html` though `text/*` accepts it.
+            // cite(RFC 9110 § 12.5.1): "If more than one media range applies to a given type, the most specific reference has precedence."
+            let mut applicable: Vec<((bool, bool, usize), bool)> = Vec::new();
+            let response_params: Vec<(&str, &str)> = parsed_ct
+                .params
+                .map(|p| {
+                    crate::helpers::parameter::parameters(p)
+                        .filter_map(Result::ok)
+                        .map(|p| (p.name, p.value))
+                        .collect()
+                })
+                .unwrap_or_default();
             for member in crate::helpers::list::split_commas_respecting_quotes(accept) {
                 if member.is_empty() {
                     continue;
@@ -316,10 +329,14 @@ impl Rule for AcceptAndContentTypeNegotiation {
                 // `accept_header_media_type_syntax`'s finding, and this rule
                 // is only asking whether the member refuses what the response sent.
                 let mut qval: Option<&str> = None;
+                // The range's other parameters, which make it more specific.
+                let mut extra: Vec<(&str, &str)> = Vec::new();
                 for parameter in parts.filter_map(crate::helpers::parameter::parameter_of) {
                     let Ok(parameter) = parameter else { continue };
                     if parameter.name.eq_ignore_ascii_case("q") {
                         qval = Some(parameter.value);
+                    } else {
+                        extra.push((parameter.name, parameter.value));
                     }
                 }
 
@@ -333,13 +350,10 @@ impl Rule for AcceptAndContentTypeNegotiation {
                 // default weight of 1, which is also what a member with no `q` gets.
                 // cite(RFC 9110 § 12.4.2): "The weight is normalized to a real number in the range 0 through 1, where 0.001 is the least preferred and 1 is the most preferred; a value of 0 means "not acceptable"."
                 // cite(RFC 9110 § 12.4.2): "If no "q" parameter is present, the default weight is 1."
-                if let Some(q) = qval {
-                    if crate::helpers::qvalue::valid_qvalue(q)
+                let refuses = qval.is_some_and(|q| {
+                    crate::helpers::qvalue::valid_qvalue(q)
                         && q.parse::<f32>().is_ok_and(|n| n == 0.0)
-                    {
-                        continue;
-                    }
-                }
+                });
 
                 // The three shapes, matched by what each one ranges over: `*/*`
                 // covers every media type, `type/*` every subtype of its type, and
@@ -362,9 +376,22 @@ impl Rule for AcceptAndContentTypeNegotiation {
                     range.type_ == "*" || range.type_.eq_ignore_ascii_case(parsed_ct.type_);
                 let subtype_matches =
                     range.subtype == "*" || range.subtype.eq_ignore_ascii_case(parsed_ct.subtype);
-                if type_matches && subtype_matches {
-                    matched = true;
-                    break;
+                // A range with parameters is more specific only for a response
+                // carrying each of them with the same value. An accepting range
+                // still applies without them, the leniency this rule has always
+                // kept; a refusing one applies only where they are carried, so a
+                // refusal of `text/html;level=1` does not refuse `text/html`.
+                let carries = |(name, value): &(&str, &str)| {
+                    response_params.iter().any(|(n, v)| {
+                        n.eq_ignore_ascii_case(name)
+                            && crate::helpers::word::token_or_quoted_string(v).ok()
+                                == crate::helpers::word::token_or_quoted_string(value).ok()
+                    })
+                };
+                let carried = extra.iter().all(carries);
+                if type_matches && subtype_matches && (carried || !refuses) {
+                    let params = if carried { extra.len() } else { 0 };
+                    applicable.push(((range.type_ != "*", range.subtype != "*", params), refuses));
                 }
             }
 
@@ -379,6 +406,10 @@ impl Rule for AcceptAndContentTypeNegotiation {
                 return None;
             }
 
+            let best = applicable.iter().map(|(rank, _)| *rank).max();
+            let matched = applicable
+                .iter()
+                .any(|(rank, refuses)| Some(*rank) == best && !refuses);
             if !matched {
                 return Some(ctx.report_with(&ACCEPT_IGNORED, format!(
                         "Response Content-Type '{}' does not match request Accept header '{}', consider returning 406 Not Acceptable",
@@ -463,6 +494,28 @@ mod tests {
     #[case(Some("text/html;foo=\"a;q=1\";q=0"), Some("text/html"), 200, true)]
     // The forms `qvalue` admits, at both ends of the range.
     #[case(Some("text/html;q=0"), Some("text/html"), 200, true)]
+    // § 12.5.1's precedence: the most specific range that applies decides.
+    #[case(Some("text/*, text/html;q=0"), Some("text/html"), 200, true)]
+    #[case(
+        Some("*/*, text/html;q=0"),
+        Some("text/html; charset=utf-8"),
+        200,
+        true
+    )]
+    #[case(Some("text/*;q=0, text/html"), Some("text/html"), 200, false)]
+    #[case(Some("text/*, text/html;level=1;q=0"), Some("text/html"), 200, false)]
+    #[case(
+        Some("text/*, text/html;level=1;q=0"),
+        Some("text/html;level=1"),
+        200,
+        true
+    )]
+    #[case(
+        Some("text/html;level=1, text/html;q=0"),
+        Some("text/html;level=1"),
+        200,
+        false
+    )]
     #[case(Some("text/html;q=0.000"), Some("text/html"), 200, true)]
     #[case(Some("text/html;q=0.001"), Some("text/html"), 200, false)]
     #[case(Some("text/html;q=1"), Some("text/html"), 200, false)]

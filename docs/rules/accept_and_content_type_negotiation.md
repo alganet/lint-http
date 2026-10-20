@@ -20,7 +20,9 @@ Report a response whose `Content-Type` is not covered by any `media-range` the r
 
 **Quoting that never closes is declined too.** After a stray `"` no separator can be trusted — the rest of the field collapses into one member — so `Accept: text/html;foo="x, application/json` is not reported against an `application/json` response it plainly asks for.
 
-**Known leniency: media-range parameters are ignored.** §12.5.1 lets a range carry media type parameters and makes a more specific range take precedence, so `text/plain;format=flowed` and `text/plain;format=fixed` are different preferences. This rule compares only type and subtype, which can only make it quieter — a response whose *parameters* nobody asked for goes unmentioned.
+**The most specific range decides.** §12.5.1 makes a more specific reference take precedence, so `Accept: text/*, text/html;q=0` refuses `text/html` though `text/*` accepts it, and `text/*;q=0, text/html` accepts it. A range's media type parameters make it more specific only for a response carrying each of them: a refusal of `text/html;level=1` does not refuse a bare `text/html`.
+
+**Known leniency: an accepting range's parameters are not required of the response.** `text/plain;format=flowed` and `text/plain;format=fixed` are different preferences, and a range accepting one is read as accepting the type, which can only make this rule quieter — a response whose *parameters* nobody asked for goes unmentioned.
 
 ## Violations
 
