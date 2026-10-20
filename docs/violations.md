@@ -435,6 +435,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [parameter_value_empty](violations/parameter_value_empty.md) — Parameter is written with no value after its '='
 - [percent_encoding_digits_missing](violations/percent_encoding_digits_missing.md) — Percent-encoding stops before its two hexadecimal digits
 - [percent_encoding_malformed](violations/percent_encoding_malformed.md) — Percent-encoding is not two hexadecimal digits
+- [permessage_deflate_acceptance_forbidden](violations/permessage_deflate_acceptance_forbidden.md) — A 101 accepts a permessage-deflate offer the server had to decline
 - [permessage_deflate_client_max_window_bits_forbidden](violations/permessage_deflate_client_max_window_bits_forbidden.md) — A permessage-deflate response limits a client window the offer did not let it limit
 - [permessage_deflate_parameter_duplicated](violations/permessage_deflate_parameter_duplicated.md) — An accepted permessage-deflate names one parameter twice
 - [permessage_deflate_parameter_invalid](violations/permessage_deflate_parameter_invalid.md) — An accepted permessage-deflate carries a parameter or value RFC 7692 does not define
