@@ -656,6 +656,9 @@ enabled = true
 [rules.patch_partial_update]
 enabled = true
 
+[rules.permessage_deflate_response_valid]
+enabled = true
+
 [rules.permissions_policy_directives_valid]
 enabled = true
 
@@ -3014,6 +3017,19 @@ severity = "error"
 [violations.percent_encoding_malformed]
 # Percent-encoding is not two hexadecimal digits
 # GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
+
+[violations.permessage_deflate_client_max_window_bits_forbidden]
+# A permessage-deflate response limits a client window the offer did not let it limit
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
+[violations.permessage_deflate_parameter_duplicated]
+# An accepted permessage-deflate names one parameter twice
+severity = "error"
+
+[violations.permessage_deflate_parameter_invalid]
+# An accepted permessage-deflate carries a parameter or value RFC 7692 does not define
 severity = "error"
 
 [violations.permissions_policy_allowlist_invalid]
