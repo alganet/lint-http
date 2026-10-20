@@ -116,6 +116,30 @@ defects! {
         spec: &[RFC_7616_3_7],
         strength: Strength::Must,
     }
+
+    /// A Digest challenge parameter whose value is none § 3.3 gives it:
+    /// `charset=ISO-8859-1`, where "The only allowed value is "UTF-8"", or
+    /// `userhash=maybe`, where "Valid values are: "true" or "false"".
+    ///
+    /// Each derives from `auth-param` and is refused by its own paragraph,
+    /// so a client reads a parameter it cannot act on. Compared without
+    /// regard to case, which keeps the reading on the value and not its
+    /// spelling.
+    ///
+    /// `warn`, and `Unstated`: neither sentence carries a keyword, and what
+    /// is lost is the one parameter, since § 3.3 has a client ignore an
+    /// option it does not recognise.
+    ///
+    // cite(RFC 7616 § 3.3): "The only allowed value is "UTF-8"."
+    // cite(RFC 7616 § 3.3): "Valid values are: "true" or "false"."
+    DIGEST_CHALLENGE_PARAMETER_INVALID = {
+        id: "digest_challenge_parameter_invalid",
+        title: "A Digest challenge parameter carries a value RFC 7616 does not give it",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_7616_3_3],
+        strength: Strength::Unstated,
+    }
 }
 
 #[cfg(test)]

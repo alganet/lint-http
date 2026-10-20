@@ -248,6 +248,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [delta_seconds_empty](violations/delta_seconds_empty.md) — A time in seconds is stated with no digits
 - [deprecation_malformed](violations/deprecation_malformed.md) — A Deprecation is not a Structured Field Date
 - [digest_challenge_algorithm_duplicated](violations/digest_challenge_algorithm_duplicated.md) — Two Digest challenges for one realm offer the same algorithm
+- [digest_challenge_parameter_invalid](violations/digest_challenge_parameter_invalid.md) — A Digest challenge parameter carries a value RFC 7616 does not give it
 - [digest_challenge_quoting_invalid](violations/digest_challenge_quoting_invalid.md) — A Digest challenge parameter is written in the syntax its definition refuses
 - [digest_credentials_challenge_missing](violations/digest_credentials_challenge_missing.md) — Digest credentials name a nonce no observed challenge offered
 - [digest_credentials_nc_invalid](violations/digest_credentials_nc_invalid.md) — A Digest nonce-count is not the number the exchange calls for

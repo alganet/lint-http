@@ -32,6 +32,7 @@ severity = "warn"
 
 - [content_location_and_uri_consistent](../rules/content_location_and_uri_consistent.md)
 - [content_security_policy_valid](../rules/content_security_policy_valid.md)
+- [digest_challenge_valid](../rules/digest_challenge_valid.md)
 - [link_header_valid](../rules/link_header_valid.md)
 - [location_header_uri_valid](../rules/location_header_uri_valid.md)
 - [problem_details_structure_valid](../rules/problem_details_structure_valid.md)
