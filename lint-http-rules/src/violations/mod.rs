@@ -53,6 +53,7 @@ pub mod boundary;
 pub mod bws;
 pub mod cache;
 pub mod cache_control;
+pub mod cache_status;
 pub mod cdn_cache_control;
 pub mod challenge;
 pub mod charset;
