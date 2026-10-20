@@ -41,6 +41,7 @@ severity = "error"
 - [http3_pseudo_headers_valid](../rules/http3_pseudo_headers_valid.md)
 - [link_header_valid](../rules/link_header_valid.md)
 - [location_header_uri_valid](../rules/location_header_uri_valid.md)
+- [problem_details_structure_valid](../rules/problem_details_structure_valid.md)
 - [referer_uri_valid](../rules/referer_uri_valid.md)
 - [reporting_endpoints_url_valid](../rules/reporting_endpoints_url_valid.md)
 - [request_uri_percent_encoding_valid](../rules/request_uri_percent_encoding_valid.md)
