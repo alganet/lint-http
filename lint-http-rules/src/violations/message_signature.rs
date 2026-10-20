@@ -16,8 +16,10 @@
 //! the covered components themselves do carry one: a component identifier
 //! occurs once in a list, and a field name used as one is lowercased.
 //!
-//! **The member entries are `warn` and `Unstated`, with the Structured Fields
-//! subject**, whose cost is the same: the field. The two MUSTs are `error`.
+//! **The four type entries are `warn` and `Unstated`**: each type is stated
+//! with no keyword, and what a member of another type costs is the field, which
+//! is the cost the Structured Fields entries rank at `warn` for. The two MUSTs
+//! are `error`.
 
 use crate::lint::Severity;
 use crate::lint::Strength;
@@ -82,7 +84,7 @@ defects! {
     /// values". A verifier reading the member finds no list of components,
     /// or one holding an item that names none.
     ///
-    /// `warn`, and `Unstated`, with the subject.
+    /// `warn`, and `Unstated`, for the reason the module doc gives.
     ///
     // cite(RFC 9421 § 4.1): "The member's value is the covered components ordered set serialized as an Inner List, including all signature metadata parameters identified by the label:"
     // cite(RFC 9421 § 2.3): "Serialize the component identifiers of the covered components, including all parameters, as an ordered Inner List of String values according to Section 4.1.1.1 of [STRUCTURED-FIELDS]; then, append this to the output."
@@ -102,7 +104,7 @@ defects! {
     /// § 2.3 serializes them, an Inner List of Strings, so a signer asked for
     /// one finds no components to sign.
     ///
-    /// `warn`, and `Unstated`, with the subject.
+    /// `warn`, and `Unstated`, for the reason the module doc gives.
     ///
     // cite(RFC 9421 § 5.1): "The member's value is the serialization of the desired covered components of the target message, including any allowed component metadata parameters, using the serialization process defined in Section 2.3:"
     ACCEPT_SIGNATURE_MEMBER_INVALID = {
@@ -121,7 +123,7 @@ defects! {
     /// signature written as base64 in a String or a Token is another type: a
     /// verifier looking for the bytes finds none.
     ///
-    /// `warn`, and `Unstated`, with the subject.
+    /// `warn`, and `Unstated`, for the reason the module doc gives.
     ///
     // cite(RFC 9421 § 4.2): "The member's value is a Byte Sequence containing the signature value for the message signature identified by the label:"
     SIGNATURE_MEMBER_INVALID = {
@@ -143,7 +145,7 @@ defects! {
     /// asking, and only a third type is reported. A parameter a registry adds
     /// is not judged.
     ///
-    /// `warn`, and `Unstated`, with the subject.
+    /// `warn`, and `Unstated`, for the reason the module doc gives.
     ///
     // cite(RFC 9421 § 2.3): "created: Creation time as a UNIX timestamp value of type Integer."
     // cite(RFC 9421 § 2.3): "keyid: The identifier for the key material as a String value."

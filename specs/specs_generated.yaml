@@ -17647,31 +17647,31 @@ sources:
     snippet: Serialize the component identifiers of the covered components, including all parameters, as an ordered Inner List of String values according to Section 4.1.1.1 of [STRUCTURED-FIELDS]; then, append this to the output.
     cited_by:
     - file: lint-http-rules/src/violations/message_signature.rs
-      line: 88
+      line: 90
   - label: message_signature (2)
     section: § 2.3
     snippet: 'created: Creation time as a UNIX timestamp value of type Integer.'
     cited_by:
     - file: lint-http-rules/src/violations/message_signature.rs
-      line: 148
+      line: 150
   - label: message_signature (3)
     section: § 2.3
     snippet: 'keyid: The identifier for the key material as a String value.'
     cited_by:
     - file: lint-http-rules/src/violations/message_signature.rs
-      line: 149
+      line: 151
   - label: message_signature (4)
     section: § 4.1
     snippet: 'The member''s value is the covered components ordered set serialized as an Inner List, including all signature metadata parameters identified by the label:'
     cited_by:
     - file: lint-http-rules/src/violations/message_signature.rs
-      line: 87
+      line: 89
   - label: message_signature (5)
     section: § 5.1
     snippet: 'The member''s value is the serialization of the desired covered components of the target message, including any allowed component metadata parameters, using the serialization process defined in Section 2.3:'
     cited_by:
     - file: lint-http-rules/src/violations/message_signature.rs
-      line: 107
+      line: 109
   - label: message_signature_fields_valid
     section: § 2
     snippet: Within a single list of covered components, each component identifier MUST occur only once.
@@ -17679,7 +17679,7 @@ sources:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
       line: 292
     - file: lint-http-rules/src/violations/message_signature.rs
-      line: 169
+      line: 171
   - label: message_signature_fields_valid (2)
     section: § 2.1
     snippet: While HTTP field names are case insensitive, implementations MUST use lowercased field names (e.g., content-type, date, etag) when using them as component names.
@@ -17687,7 +17687,7 @@ sources:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
       line: 306
     - file: lint-http-rules/src/violations/message_signature.rs
-      line: 189
+      line: 191
   - label: message_signature_fields_valid (3)
     section: § 2.3
     snippet: 'alg: The HTTP message signature algorithm from the "HTTP Signature Algorithms" registry, as a String value.'
@@ -17725,7 +17725,7 @@ sources:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
       line: 226
     - file: lint-http-rules/src/violations/message_signature.rs
-      line: 126
+      line: 128
   - label: message_signature_fields_valid (9)
     section: § 5.1
     snippet: 'created: The signer is requested to generate and include a creation time. This parameter has no associated value when sent as a signature request.'
@@ -17733,7 +17733,7 @@ sources:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
       line: 325
     - file: lint-http-rules/src/violations/message_signature.rs
-      line: 150
+      line: 152
   - label: structured_headers_valid
     section: § 5.1
     snippet: The Accept-Signature field is a Dictionary Structured Field
