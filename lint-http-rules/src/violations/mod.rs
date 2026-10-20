@@ -2236,6 +2236,7 @@ mod tests {
     /// states what the keyword obliges, or someone writes its id here and says
     /// in the entry above it why not.
     const READ_AND_UNSTATED: &[&str] = &[
+        "accept_ch_conflicting",
         "accept_ranges_ignored",
         "access_control_allow_credentials_redundant",
         "alt_svc_persist_invalid",

@@ -8703,9 +8703,17 @@ sources:
     snippet: Its value MUST be an sf-list (Section 3.1 of [RFC8941]) whose members are Tokens (Section 3.3.4 of [RFC8941]).
     cited_by:
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
-      line: 98
+      line: 116
     - file: lint-http-rules/src/violations/accept_ch.rs
-      line: 35
+      line: 36
+  - label: accept_ch_valid (2)
+    section: § 3.1
+    snippet: The opt-in MUST be ignored if delivered over non-secure transport (using a scheme different from HTTPS).
+    cited_by:
+    - file: lint-http-rules/src/rules/accept_ch_valid.rs
+      line: 103
+    - file: lint-http-rules/src/violations/accept_ch.rs
+      line: 66
 - label: RFC 9000
   url: https://www.rfc-editor.org/rfc/rfc9000.html
   fragments:
@@ -18028,7 +18036,7 @@ sources:
     snippet: When generating input_bytes, parsers MUST combine all field lines in the same section (header or trailer) that case-insensitively match the field name into one comma-separated field-value, as per Section 5.2 of [HTTP]; this assures that the entire field value is processed correctly.
     cited_by:
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
-      line: 88
+      line: 93
     - file: lint-http-rules/src/rules/cache_status_valid.rs
       line: 198
     - file: lint-http-rules/src/rules/cdn_cache_control_valid.rs
