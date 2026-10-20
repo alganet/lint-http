@@ -558,6 +558,9 @@ enabled = true
 [rules.link_header_valid]
 enabled = true
 
+[rules.link_template_valid]
+enabled = true
+
 [rules.location_header_uri_valid]
 enabled = true
 
@@ -2570,6 +2573,15 @@ severity = "error"
 [violations.link_target_delimiter_missing]
 # Link member's target is not inside angle brackets
 # GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
+
+[violations.link_template_member_invalid]
+# A Link-Template member is not a String
+severity = "warn"
+
+[violations.link_template_parameter_invalid]
+# A Link-Template parameter is written in a type RFC 9652 refuses it
+# MUST obliges the sender, so this defaults to error.
 severity = "error"
 
 [violations.link_type_malformed]
