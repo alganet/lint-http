@@ -54,6 +54,14 @@ use crate::violations::defects;
 /// invalid request-line is asked to answer. The three entries below that are
 /// read out of an HTTP/1.x request-line name it; the two above are about the
 /// element whichever way it arrived.
+/// Authenticated Requests: the three methods, and one per request.
+pub const RFC_6750_2: SpecRef = SpecRef {
+    spec: "RFC 6750",
+    section: Some("2"),
+    url: "https://www.rfc-editor.org/rfc/rfc6750.html#section-2",
+    note: "Authenticated Requests — three methods of sending a bearer token, and a client MUST NOT use more than one in a request",
+};
+
 /// The query-parameter method RFC 6750 § 2.3 defined, and what it asked of a
 /// server answering one.
 pub const RFC_6750_2_3: SpecRef = SpecRef {
@@ -412,6 +420,25 @@ defects! {
         default_severity: Severity::Warn,
         spec: &[RFC_6750_2_3],
         strength: Strength::Should,
+    }
+
+    /// A request sending a bearer token two ways: `Authorization: Bearer x`
+    /// and `?access_token=y` in its target.
+    ///
+    /// A resource server reading one method may not read the other, and two
+    /// tokens on one request leave which one authorises it to whichever
+    /// reader comes first.
+    ///
+    /// `error`, from the MUST NOT.
+    ///
+    // cite(RFC 6750 § 2): "Clients MUST NOT use more than one method to transmit the token in each request."
+    ACCESS_TOKEN_METHODS_CONFLICTING = {
+        id: "access_token_methods_conflicting",
+        title: "A request sends a bearer token both in Authorization and in its query",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_6750_2],
+        strength: Strength::Must,
     }
 }
 

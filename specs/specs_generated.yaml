@@ -4182,7 +4182,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_no_fragment.rs
       line: 160
     - file: lint-http-rules/src/violations/request_target.rs
-      line: 383
+      line: 391
     - file: lint-http-rules/src/violations/uri.rs
       line: 362
   - label: fragment
@@ -6759,7 +6759,7 @@ sources:
     - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
       line: 95
     - file: lint-http-rules/src/rules/request_target_no_access_token.rs
-      line: 91
+      line: 101
   - label: bearer_challenge_valid (4)
     section: § 3
     snippet: If the protected resource request included an access token and failed authentication, the resource server SHOULD include the "error" attribute to provide the client with the reason why the access request was declined.
@@ -6837,13 +6837,21 @@ sources:
     - file: lint-http-rules/src/rules/bearer_token_syntax.rs
       line: 134
   - label: request_target_no_access_token
+    section: § 2
+    snippet: Clients MUST NOT use more than one method to transmit the token in each request.
+    cited_by:
+    - file: lint-http-rules/src/rules/request_target_no_access_token.rs
+      line: 118
+    - file: lint-http-rules/src/violations/request_target.rs
+      line: 434
+  - label: request_target_no_access_token (2)
     section: § 2.3
     snippet: Server success (2XX status) responses to these requests SHOULD contain a Cache-Control header with the "private" option.
     cited_by:
     - file: lint-http-rules/src/rules/request_target_no_access_token.rs
-      line: 109
+      line: 140
     - file: lint-http-rules/src/violations/request_target.rs
-      line: 407
+      line: 415
 - label: RFC 6797
   url: https://www.rfc-editor.org/rfc/rfc6797.html
   fragments:
@@ -11214,11 +11222,11 @@ sources:
     - file: lint-http-rules/src/violations/mod.rs
       line: 1546
     - file: lint-http-rules/src/violations/request_target.rs
-      line: 328
+      line: 336
     - file: lint-http-rules/src/violations/request_target.rs
-      line: 349
+      line: 357
     - file: lint-http-rules/src/violations/request_target.rs
-      line: 384
+      line: 392
   - label: lint-http-core/src/serde_helpers.rs
     section: § 5.5
     snippet: field-value    = *field-content
@@ -14290,7 +14298,7 @@ sources:
     snippet: For OPTIONS (Section 9.3.7), the request target can be a single asterisk ("*").
     cited_by:
     - file: lint-http-rules/src/violations/request_target.rs
-      line: 135
+      line: 143
   - label: absolute-path
     section: § 4.1
     snippet: absolute-path = 1*( "/" segment )
@@ -14304,7 +14312,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 421
     - file: lint-http-rules/src/violations/request_target.rs
-      line: 170
+      line: 178
   - label: request_target_form_valid (2)
     section: § 7.1
     snippet: For historical reasons, the parsed target URI components, collectively referred to as the "request target", are sent within the message control data and the Host header field
@@ -14328,9 +14336,9 @@ sources:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 409
     - file: lint-http-rules/src/violations/request_target.rs
-      line: 136
+      line: 144
     - file: lint-http-rules/src/violations/request_target.rs
-      line: 171
+      line: 179
   - label: request_target_form_valid (5)
     section: § 7.1
     snippet: This reconstruction is specific to each major protocol version.
@@ -15795,7 +15803,7 @@ sources:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
       line: 474
     - file: lint-http-rules/src/rules/request_target_no_access_token.rs
-      line: 117
+      line: 148
   - label: lint-http-rules/src/helpers/cache_control.rs (21)
     section: § 5.2.2.4
     snippet: The no-cache response directive, in its unqualified form (without an argument), indicates that the response MUST NOT be used to satisfy any other request without forwarding it for validation and receiving a successful response
@@ -16698,7 +16706,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 377
     - file: lint-http-rules/src/violations/request_target.rs
-      line: 304
+      line: 312
   - label: request_target_form_valid (3)
     section: § 3.2
     snippet: Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded.
@@ -16778,7 +16786,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 448
     - file: lint-http-rules/src/violations/request_target.rs
-      line: 240
+      line: 248
   - label: asterisk-form target
     section: § 3.2.4
     snippet: The "asterisk-form" of request-target is only used for a server-wide OPTIONS request
@@ -17189,7 +17197,7 @@ sources:
     snippet: All HTTP/2 requests MUST include exactly one valid value for the ":method", ":scheme", and ":path" pseudo-header fields, unless they are CONNECT requests (Section 8.5).
     cited_by:
     - file: lint-http-rules/src/violations/request_target.rs
-      line: 273
+      line: 281
   - label: request_target_form_valid
     section: § 8.3.1
     snippet: Note that request targets for CONNECT or asterisk-form OPTIONS requests never include authority information
@@ -17594,7 +17602,7 @@ sources:
     snippet: This pseudo-header field MUST NOT be empty for "http" or "https" URIs; "http" or "https" URIs that do not contain a path component MUST include a value of / (ASCII 0x2f).
     cited_by:
     - file: lint-http-rules/src/violations/request_target.rs
-      line: 274
+      line: 282
   - label: request_target_form_valid
     section: § 4.3.1
     snippet: An OPTIONS request that does not include a path component includes the value * (ASCII 0x2a) for the :path pseudo-header field
@@ -19049,9 +19057,9 @@ sources:
     snippet: Clients MUST NOT pass access tokens in a URI query parameter in the way described in Section 2.3 of [RFC6750].
     cited_by:
     - file: lint-http-rules/src/rules/request_target_no_access_token.rs
-      line: 98
+      line: 108
     - file: lint-http-rules/src/violations/request_target.rs
-      line: 447
+      line: 474
 - label: RFC 9745
   url: https://www.rfc-editor.org/rfc/rfc9745.html
   fragments:

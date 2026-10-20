@@ -11,6 +11,7 @@ use crate::violations::ViolationDef;
 static DECLARED: &[&ViolationDef] = &[
     &REQUEST_TARGET_ACCESS_TOKEN_FORBIDDEN,
     &crate::violations::request_target::ACCESS_TOKEN_RESPONSE_PRIVATE_MISSING,
+    &crate::violations::request_target::ACCESS_TOKEN_METHODS_CONFLICTING,
 ];
 
 // The method RFC 6750 § 2.3 described and RFC 9700 § 4.3.2 forbids: the query
@@ -37,11 +38,15 @@ impl RuleMeta for RequestTargetNoAccessToken {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a request whose target carries an `access_token` parameter in its query: an OAuth access token sent the way RFC 6750 §2.3 described. RFC 9700 §4.3.2, which updates RFC 6750, takes the method away: \"Clients MUST NOT pass access tokens in a URI query parameter in the way described in Section 2.3 of [RFC6750].\" The reason is where a URI goes — browser history, every proxy's and server's access log, a `Referer` sent onward — and none of those records `Authorization`.\n\n**A WebSocket handshake or an `EventSource` request is reported too.** A browser cannot set `Authorization` on either, which is why client libraries put the token in the query, and RFC 6750 §2.3 had excused the method where the header was impossible; RFC 9700 does not, and the handshake's URI is logged like any other. A short-lived single-use ticket in the query, or a cookie, is the repair there.\n\nThe parameter is found by its name in the query component (after the first `?`, before any `#`, members separated by `&`). A token in the fragment, as an implicit-grant redirect carries one, is not in the request target and is not read; the finding shows the parameter's length, not the token.\n\n**And the server's half of §2.3.** \"Server success (2XX status) responses to these requests SHOULD contain a Cache-Control header with the \"private\" option\": a shared cache keys the response by a URI holding the token. A `2xx` answering such a request whose `Cache-Control` holds neither `private` nor `no-store` is reported at `warn`, about the server."
+        "Reports a request whose target carries an `access_token` parameter in its query: an OAuth access token sent the way RFC 6750 §2.3 described. RFC 9700 §4.3.2, which updates RFC 6750, takes the method away: \"Clients MUST NOT pass access tokens in a URI query parameter in the way described in Section 2.3 of [RFC6750].\" The reason is where a URI goes — browser history, every proxy's and server's access log, a `Referer` sent onward — and none of those records `Authorization`.\n\n**A WebSocket handshake or an `EventSource` request is reported too.** A browser cannot set `Authorization` on either, which is why client libraries put the token in the query, and RFC 6750 §2.3 had excused the method where the header was impossible; RFC 9700 does not, and the handshake's URI is logged like any other. A short-lived single-use ticket in the query, or a cookie, is the repair there.\n\nThe parameter is found by its name in the query component (after the first `?`, before any `#`, members separated by `&`). A token in the fragment, as an implicit-grant redirect carries one, is not in the request target and is not read; the finding shows the parameter's length, not the token.\n\n**And the server's half of §2.3.** \"Server success (2XX status) responses to these requests SHOULD contain a Cache-Control header with the \"private\" option\": a shared cache keys the response by a URI holding the token. A `2xx` answering such a request whose `Cache-Control` holds neither `private` nor `no-store` is reported at `warn`, about the server.\n\n**And one method per request.** RFC 6750 §2: \"Clients MUST NOT use more than one method to transmit the token in each request\", so a request carrying `Authorization: Bearer` beside the query parameter is reported at `error` as well."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[RFC_9700_4_3_2, RFC_6750_2_3]
+        &[
+            RFC_9700_4_3_2,
+            RFC_6750_2_3,
+            crate::violations::request_target::RFC_6750_2,
+        ]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -77,6 +82,11 @@ impl RuleMeta for RequestTargetNoAccessToken {
                 label: Some("(the server's half: a success to a query token, cacheable by anyone)"),
                 snippet: "GET /resource?access_token=mF_9.B5f-4.1JqM HTTP/1.1\nHost: server.example.com\n\nHTTP/1.1 200 OK\nCache-Control: public, max-age=3600",
             },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(a token in Authorization and another in the query: one method per request)"),
+                snippet: "GET /resource?access_token=mF_9.B5f-4.1JqM HTTP/1.1\nHost: server.example.com\nAuthorization: Bearer mF_9.B5f-4.1JqM",
+            },
         ]
     }
 }
@@ -103,6 +113,27 @@ impl Rule for RequestTargetNoAccessToken {
                 token.chars().count()
             ),
         )];
+        // § 2's one method per request: the query and an `Authorization:
+        // Bearer` together are two.
+        // cite(RFC 6750 § 2): "Clients MUST NOT use more than one method to transmit the token in each request."
+        let bearer = tx
+            .request
+            .headers
+            .get_all("authorization")
+            .iter()
+            .any(|hv| {
+                crate::helpers::headers::field_line_as_written(hv)
+                    .trim_start_matches([' ', '\t'])
+                    .get(..6)
+                    .is_some_and(|scheme| scheme.eq_ignore_ascii_case("bearer"))
+            });
+        if bearer {
+            out.push(ctx.report_with(
+                &crate::violations::request_target::ACCESS_TOKEN_METHODS_CONFLICTING,
+                "The request sends a bearer token in Authorization and another in its target's access_token query parameter, and RFC 6750 \u{a7}2 has a client use one method per request: a resource server reading one may not read the other".to_string(),
+            ));
+        }
+
         // The server's half of § 2.3: a success to such a request keyed by a
         // URI holding the token, unless it keeps every cache out with
         // `private` or `no-store`.
@@ -173,6 +204,34 @@ mod tests {
     }
 
     /// The finding never copies the credential it is about.
+    /// § 2's one method per request.
+    #[rstest::rstest]
+    #[case::both(Some("Bearer abc"), 1)]
+    #[case::other_scheme(Some("Basic dXNlcjpwYXNz"), 0)]
+    #[case::query_only(None, 0)]
+    fn a_token_sent_two_ways_is_reported(
+        #[case] authorization: Option<&str>,
+        #[case] expected: usize,
+    ) {
+        let pairs: Vec<(&str, &str)> = authorization
+            .map(|a| vec![("authorization", a)])
+            .unwrap_or_default();
+        let mut tx = crate::test_helpers::make_test_transaction_with_headers(&pairs);
+        tx.request.uri = "/r?access_token=abc".into();
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &RequestTargetNoAccessToken,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "request_target_no_access_token",
+            ]),
+        )
+        .into_iter()
+        .filter(|v| v.violation == "access_token_methods_conflicting")
+        .collect();
+        assert_eq!(found.len(), expected, "{authorization:?}: {found:?}");
+    }
+
     /// § 2.3's server half: a 2xx answering a query token keeps every shared
     /// cache out with `private` or `no-store`.
     #[rstest::rstest]
