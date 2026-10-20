@@ -37,4 +37,5 @@ severity = "error"
 - [preference_applied_header_valid](../rules/preference_applied_header_valid.md)
 - [proxy_authenticate_challenge_syntax](../rules/proxy_authenticate_challenge_syntax.md)
 - [te_header_valid](../rules/te_header_valid.md)
+- [transfer_coding_registered](../rules/transfer_coding_registered.md)
 - [www_authenticate_challenge_syntax](../rules/www_authenticate_challenge_syntax.md)

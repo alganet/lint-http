@@ -37,3 +37,4 @@ severity = "error"
 - [content_type_valid](../rules/content_type_valid.md)
 - [expect_header_valid](../rules/expect_header_valid.md)
 - [te_header_valid](../rules/te_header_valid.md)
+- [transfer_coding_registered](../rules/transfer_coding_registered.md)
