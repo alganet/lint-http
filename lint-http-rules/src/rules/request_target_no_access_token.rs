@@ -112,9 +112,12 @@ impl Rule for RequestTargetNoAccessToken {
             .as_ref()
             .filter(|r| (200..300).contains(&r.status))
         {
-            if !crate::helpers::cache_control::has(&resp.headers, "private")
-                && !crate::helpers::cache_control::has(&resp.headers, "no-store")
-            {
+            // `no-store` keeps every cache out only without `must-understand`
+            // beside it, which a cache implementing it obeys in its place.
+            // cite(RFC 9111 § 5.2.2.3): "When a cache that implements the must-understand directive receives a response that includes it, the cache SHOULD ignore the no-store directive if it understands and implements the status code's caching requirements."
+            let stores_nothing = crate::helpers::cache_control::has(&resp.headers, "no-store")
+                && !crate::helpers::cache_control::has(&resp.headers, "must-understand");
+            if !crate::helpers::cache_control::has(&resp.headers, "private") && !stores_nothing {
                 out.push(ctx.by_server().report_with(
                     &crate::violations::request_target::ACCESS_TOKEN_RESPONSE_PRIVATE_MISSING,
                     format!(
@@ -177,6 +180,7 @@ mod tests {
     #[case::no_field(200, "", 1)]
     #[case::private(200, "private, max-age=60", 0)]
     #[case::no_store(200, "no-store", 0)]
+    #[case::no_store_beside_must_understand(200, "no-store, must-understand, public", 1)]
     #[case::not_a_success(401, "public", 0)]
     fn a_success_to_a_query_token_is_private(
         #[case] status: u16,
