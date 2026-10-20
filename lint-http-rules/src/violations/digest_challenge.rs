@@ -34,6 +34,15 @@ pub const RFC_7616_3_3: SpecRef = SpecRef {
     note: "The WWW-Authenticate Response Header Field — the parameters a Digest challenge may carry, and the two lists saying which of them must and must not be written as a quoted-string",
 };
 
+/// Specifying Authentication Parameters: how a server orders the challenges it
+/// offers, one per digest algorithm.
+pub const RFC_7616_3_7: SpecRef = SpecRef {
+    spec: "RFC 7616",
+    section: Some("3.7"),
+    url: "https://www.rfc-editor.org/rfc/rfc7616.html#section-3.7",
+    note: "Hash Algorithms for HTTP Digest Authentication — a server offering several Digest challenges MUST use a different digest algorithm in each and MUST list them most preferred first; a client SHOULD use the first it supports",
+};
+
 defects! {
     /// A challenge parameter written in the one syntax § 3.3 does not admit for
     /// it: an unquoted `realm`, `domain`, `nonce`, `opaque` or `qop`, or a
@@ -73,6 +82,38 @@ defects! {
         message: "",
         default_severity: Severity::Error,
         spec: &[RFC_7616_3_3],
+        strength: Strength::Must,
+    }
+
+    /// Two Digest challenges in one field for one realm and one algorithm:
+    /// `Digest realm="r", nonce="a", Digest realm="r", nonce="b"`, both MD5
+    /// by § 3.3's default.
+    ///
+    /// § 3.7 has every challenge of a server's response use a different
+    /// algorithm, and the client take the first it supports, so of two with
+    /// the same algorithm the second is one no client following that
+    /// sentence answers. **Read per realm**, because RFC 9110 § 11.5 lets one
+    /// response challenge for several realms with one scheme, and a
+    /// protection space is a realm: two realms each offering MD5 are two
+    /// offers § 3.7's sentence may not have meant to forbid, and are not
+    /// reported. What is reported is true under either reading.
+    ///
+    /// The realms are compared as written, since RFC 9110 § 11.5 makes the
+    /// value case-sensitive. The algorithms are compared as written too, an
+    /// absent one being MD5, so `MD5` and `md5` are two offers here: § 3.3
+    /// says nothing about the case of the name, and a recipient matching it
+    /// exactly sees two algorithms.
+    ///
+    /// `error`, from the server's MUST.
+    ///
+    // cite(RFC 7616 § 3.7): "If the server responds with multiple challenges, then each one of these challenges MUST use a different digest algorithm."
+    // cite(RFC 9110 § 11.5): "Note that a response can have multiple challenges with the same auth-scheme but with different realms."
+    DIGEST_CHALLENGE_ALGORITHM_DUPLICATED = {
+        id: "digest_challenge_algorithm_duplicated",
+        title: "Two Digest challenges for one realm offer the same algorithm",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_7616_3_7],
         strength: Strength::Must,
     }
 }

@@ -4,12 +4,19 @@
 
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
-use crate::violations::digest_challenge::{DIGEST_CHALLENGE_QUOTING_INVALID, RFC_7616_3_3};
+use crate::violations::digest_challenge::{
+    DIGEST_CHALLENGE_ALGORITHM_DUPLICATED, DIGEST_CHALLENGE_QUOTING_INVALID, RFC_7616_3_3,
+    RFC_7616_3_7,
+};
 use crate::violations::ViolationDef;
 
-/// One entry, for the one thing § 3.3 says about a challenge's parameters that
-/// nothing else in this crate reads.
-static DECLARED: &[&ViolationDef] = &[&DIGEST_CHALLENGE_QUOTING_INVALID];
+/// The thing § 3.3 says about a challenge's parameters that nothing else in
+/// this crate reads, and the thing § 3.7 says about a response's challenges
+/// against each other.
+static DECLARED: &[&ViolationDef] = &[
+    &DIGEST_CHALLENGE_QUOTING_INVALID,
+    &DIGEST_CHALLENGE_ALGORITHM_DUPLICATED,
+];
 
 /// The parameters § 3.3 requires a challenge to write as a `quoted-string`.
 // cite(RFC 7616 § 3.3): "For historical reasons, a sender MUST only generate the quoted string syntax values for the following parameters: realm, domain, nonce, opaque, and qop."
@@ -31,7 +38,13 @@ const MUST_NOT_QUOTE: &[&str] = &["stale", "algorithm"];
 /// contradictory claims about one parameter name, and a finding names a
 /// different sender each way.
 ///
-/// **Only the quoting.** § 3.3 says a good deal more about a challenge — that
+/// **And one thing § 3.7 says of the challenges beside each other**: a server
+/// offering several gives each a different algorithm. Read per realm, since RFC
+/// 9110 § 11.5 lets one response challenge for several, so two challenges for
+/// one realm with one algorithm are reported and two realms each offering MD5
+/// are not.
+///
+/// **Otherwise only the quoting.** § 3.3 says a good deal more about a challenge — that
 /// `charset` admits one value, that `userhash` admits two, that `domain` is a
 /// space-separated list of URIs — and none of it is read here. Those are
 /// further entries on this subject rather than this rule's silence being an
@@ -50,11 +63,11 @@ impl RuleMeta for DigestChallengeValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a `Digest` challenge that writes one of its parameters in the syntax RFC 7616 §3.3 refuses for it. The section closes with two sentences: \"For historical reasons, a sender MUST only generate the quoted string syntax values for the following parameters: realm, domain, nonce, opaque, and qop\", and \"For historical reasons, a sender MUST NOT generate the quoted string syntax values for the following parameters: stale and algorithm\".\n\n**The lists are the challenge's, not the credential's.** §3.4 writes the same pair of sentences about what a client sends back, over a different set of names — and `qop` is on the opposite side of each: a server must quote it, a client must not. `digest_auth_valid` enforces §3.4 over `Authorization` and `Proxy-Authorization`; this rule enforces §3.3 over `WWW-Authenticate` and `Proxy-Authenticate`, and neither answers for the other.\n\n**Both spellings derive from the grammar**, which is why this is a rule and not a parse error: §11.2's `auth-param` offers `token / quoted-string` for every value, and RFC 7616 removes the choice per parameter for reasons it states outright. What it costs a sender is that recipients of these parameters were deployed against one spelling each.\n\n**Only the quoting is read here.** §3.3 also says `charset`'s only allowed value is \"UTF-8\", that `userhash` is \"true\" or \"false\", and that `domain` is a space-separated list of URIs. None of that is checked by this rule, and its silence about them is not a claim that they hold.\n\n**A parameter written with nothing after its `=` is not read here either.** It has no spelling to correct, and `auth_param_value_empty` already names it, so `nonce=` draws that finding and not this one beside it."
+        "Reports a `Digest` challenge that writes one of its parameters in the syntax RFC 7616 §3.3 refuses for it. The section closes with two sentences: \"For historical reasons, a sender MUST only generate the quoted string syntax values for the following parameters: realm, domain, nonce, opaque, and qop\", and \"For historical reasons, a sender MUST NOT generate the quoted string syntax values for the following parameters: stale and algorithm\".\n\n**The lists are the challenge's, not the credential's.** §3.4 writes the same pair of sentences about what a client sends back, over a different set of names — and `qop` is on the opposite side of each: a server must quote it, a client must not. `digest_auth_valid` enforces §3.4 over `Authorization` and `Proxy-Authorization`; this rule enforces §3.3 over `WWW-Authenticate` and `Proxy-Authenticate`, and neither answers for the other.\n\n**Both spellings derive from the grammar**, which is why this is a rule and not a parse error: §11.2's `auth-param` offers `token / quoted-string` for every value, and RFC 7616 removes the choice per parameter for reasons it states outright. What it costs a sender is that recipients of these parameters were deployed against one spelling each.\n\n**And §3.7's MUST over the challenges beside each other**: \"If the server responds with multiple challenges, then each one of these challenges MUST use a different digest algorithm.\" It is read per realm, because RFC 9110 §11.5 lets one response challenge for several realms with one scheme: two Digest challenges for one realm naming one algorithm (an absent `algorithm` is MD5) are reported, as true under either reading, and two realms each offering MD5 are not. Realms and algorithm names are compared as written.\n\n**Otherwise only the quoting is read here.** §3.3 also says `charset`'s only allowed value is \"UTF-8\", that `userhash` is \"true\" or \"false\", and that `domain` is a space-separated list of URIs. None of that is checked by this rule, and its silence about them is not a claim that they hold.\n\n**A parameter written with nothing after its `=` is not read here either.** It has no spelling to correct, and `auth_param_value_empty` already names it, so `nonce=` draws that finding and not this one beside it."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[RFC_7616_3_3]
+        &[RFC_7616_3_3, RFC_7616_3_7]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -91,6 +104,16 @@ impl RuleMeta for DigestChallengeValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(and the list pointing the other way)"),
                 snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Digest realm=\"users\", nonce=\"abc\", stale=\"true\"",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(two challenges for one realm, both MD5 by default: § 3.7 gives each its own algorithm)"),
+                snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Digest realm=\"users\", nonce=\"a\"\nWWW-Authenticate: Digest realm=\"users\", nonce=\"b\"",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("(one realm, an algorithm per challenge, most preferred first)"),
+                snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Digest realm=\"users\", nonce=\"a\", algorithm=SHA-256\nWWW-Authenticate: Digest realm=\"users\", nonce=\"b\", algorithm=MD5",
             },
         ]
     }
@@ -129,6 +152,9 @@ impl Rule for DigestChallengeValid {
             // `challenge_list_defects` reports it under the production it
             // broke, and the challenges beside it are read here as any others.
             let (challenges, _) = crate::helpers::auth::split_and_group_challenges(&value);
+            // (realm, algorithm) of each Digest challenge with a realm, in the
+            // order written, for § 3.7's one-algorithm-per-challenge MUST.
+            let mut offered: Vec<(String, String)> = Vec::new();
             for challenge in &challenges {
                 // The scheme is a case-insensitive token, and only this one
                 // scheme's document writes the lists below.
@@ -145,6 +171,52 @@ impl Rule for DigestChallengeValid {
                 // A malformed member is the framework reader's finding; the
                 // members beside it are graded here as they would be alone.
                 let (params, _) = crate::helpers::auth::parse_auth_params(rest);
+                // A realm is case-sensitive (RFC 9110 § 11.5) and an absent
+                // algorithm is MD5 (RFC 7616 § 3.3); both are compared as
+                // written, which is the comparison true under any reading of
+                // the name's case. A challenge with no realm is the framework's
+                // to report and names no protection space to compare.
+                // cite(RFC 7616 § 3.3): "If this is not present, it is assumed to be "MD5"."
+                if let Some(realm) = params.get("realm") {
+                    let unquote = |v: &str| {
+                        crate::helpers::quoted_string::unescape_quoted_string(v)
+                            .unwrap_or_else(|_| v.to_string())
+                    };
+                    let algorithm = params.get("algorithm").map_or_else(
+                        || "MD5".to_string(),
+                        |a| {
+                            if a.starts_with('"') {
+                                unquote(a)
+                            } else {
+                                a.clone()
+                            }
+                        },
+                    );
+                    let realm = if realm.starts_with('"') {
+                        unquote(realm)
+                    } else {
+                        realm.clone()
+                    };
+                    let pair = (realm, algorithm);
+                    if offered.contains(&pair) {
+                        let (realm, algorithm) = &pair;
+                        let named = if params.contains_key("algorithm") {
+                            format!("'{}'", crate::helpers::shown::shown_in_finding(algorithm))
+                        } else {
+                            "MD5, by default".to_string()
+                        };
+                        out.push(ctx.by_server().report_with(
+                            &DIGEST_CHALLENGE_ALGORITHM_DUPLICATED,
+                            format!(
+                                "{} offers a second Digest challenge for realm '{}' with the algorithm {named}, and RFC 7616 \u{a7}3.7 has each of a server's challenges use a different digest algorithm: a client uses the first it supports, so no client following that section answers this one",
+                                field.shown,
+                                crate::helpers::shown::shown_in_finding(realm),
+                            ),
+                        ));
+                    } else {
+                        offered.push(pair);
+                    }
+                }
                 // **Every parameter, not the first.** A challenge writing two
                 // of them in the wrong syntax is two values to respell, and one
                 // finding naming one of them would leave the sender to
@@ -294,6 +366,55 @@ mod tests {
     /// **Every parameter, not the first.** A challenge misspelling two of them
     /// is two values to respell, and the walk that answered once left the
     /// sender to rediscover the second after fixing the first.
+    /// § 3.7's one algorithm per challenge, read per realm: an absent
+    /// `algorithm` is MD5, and realms and names are compared as written.
+    #[rstest]
+    #[case::both_md5_by_default(r#"Digest realm="r", nonce="a", Digest realm="r", nonce="b""#, 1)]
+    #[case::md5_named_and_by_default(
+        r#"Digest realm="r", nonce="a", algorithm=MD5, Digest realm="r", nonce="b""#,
+        1
+    )]
+    #[case::sha256_twice(r#"Digest realm="r", nonce="a", algorithm=SHA-256, Digest realm="r", nonce="b", algorithm=SHA-256"#, 1)]
+    #[case::three_md5_is_two(
+        r#"Digest realm="r", nonce="a", Digest realm="r", nonce="b", Digest realm="r", nonce="c""#,
+        2
+    )]
+    #[case::two_algorithms(r#"Digest realm="r", nonce="a", algorithm=SHA-256, Digest realm="r", nonce="b", algorithm=MD5"#, 0)]
+    #[case::two_realms(r#"Digest realm="a", nonce="a", Digest realm="b", nonce="b""#, 0)]
+    #[case::realm_case_differs(r#"Digest realm="R", nonce="a", Digest realm="r", nonce="b""#, 0)]
+    #[case::name_case_differs(
+        r#"Digest realm="r", nonce="a", algorithm=MD5, Digest realm="r", nonce="b", algorithm=md5"#,
+        0
+    )]
+    #[case::another_scheme(r#"Digest realm="r", nonce="a", Basic realm="r""#, 0)]
+    fn each_challenge_for_a_realm_offers_its_own_algorithm(#[case] value: &str, #[case] n: usize) {
+        let v = judge(401, "www-authenticate", value);
+        let dup: Vec<_> = v
+            .iter()
+            .filter(|v| v.violation == "digest_challenge_algorithm_duplicated")
+            .collect();
+        assert_eq!(dup.len(), n, "{value}: {v:?}");
+        assert_eq!(v.len(), dup.len(), "{value}: nothing else is wrong: {v:?}");
+    }
+
+    #[test]
+    fn a_second_field_line_is_a_second_challenge_of_the_field() {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(407, &[]);
+        tx.response.as_mut().expect("a response").headers =
+            crate::test_helpers::make_headers_from_pairs(&[
+                ("proxy-authenticate", r#"Digest realm="p", nonce="a""#),
+                ("proxy-authenticate", r#"Digest realm="p", nonce="b""#),
+            ]);
+        let v = crate::test_helpers::run_rule_all(
+            &DigestChallengeValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["digest_challenge_valid"]),
+        );
+        assert_eq!(v.len(), 1, "{v:?}");
+        assert!(v[0].message.starts_with("Proxy-Authenticate offers a second Digest challenge for realm 'p' with the algorithm MD5, by default"), "{}", v[0].message);
+    }
+
     #[test]
     fn a_challenge_answers_for_each_parameter_it_misspells() {
         let v = judge(
