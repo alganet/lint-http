@@ -1934,6 +1934,10 @@ severity = "warn"
 # A cookie-pair is written with an empty cookie-name
 severity = "error"
 
+[violations.cookie_name_obsolete]
+# A Cookie pair is named as RFC 2109's attributes were
+severity = "info"
+
 [violations.cookie_pair_equals_missing]
 # A cookie-pair is written without its '='
 severity = "error"
