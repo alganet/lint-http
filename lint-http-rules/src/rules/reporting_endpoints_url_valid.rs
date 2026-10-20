@@ -9,11 +9,14 @@ use crate::violations::uri::{
 };
 use crate::violations::ViolationDef;
 
-/// One entry, and it is not this field's: § 4.2.4's userinfo is the same
-/// defect on every reference a field value carries, so the id is the one
-/// `Location`, `Content-Location`, `Link`, `Refresh`, a CSP `report-uri` and a
-/// `Report-To` endpoint already answer with.
+/// The Reporting API's two requirements on a member, and three that are not
+/// this field's: § 4.2.4's userinfo and § 4.2.1/§ 4.2.2's empty host and
+/// missing authority are the same defects on every reference a field value
+/// carries, so the ids are the ones `Location`, `Content-Location`, `Link`,
+/// `Refresh`, a CSP `report-uri` and a `Report-To` endpoint answer with.
 static DECLARED: &[&ViolationDef] = &[
+    &REPORTING_ENDPOINTS_MEMBER_INVALID,
+    &REPORTING_ENDPOINTS_URL_FORBIDDEN,
     &URI_HOST_EMPTY,
     &crate::violations::uri::URI_AUTHORITY_MISSING,
     &URI_USERINFO_FORBIDDEN,
@@ -25,11 +28,8 @@ static DECLARED: &[&ViolationDef] = &[
 /// hands back.
 pub struct ReportingEndpointsUrlValid;
 
-const REPORTING_3_2: crate::rules::SpecRef = crate::rules::SpecRef {
-    spec: "Reporting API",
-    section: Some("3.2"),
-    url: "https://www.w3.org/TR/reporting-1/#header",
-    note: "`Reporting-Endpoints` — a Dictionary whose every member is an endpoint, defined by a String Item interpreted as a URI-reference",
+use crate::violations::reporting_endpoints::{
+    REPORTING_3_2, REPORTING_ENDPOINTS_MEMBER_INVALID, REPORTING_ENDPOINTS_URL_FORBIDDEN,
 };
 
 impl RuleMeta for ReportingEndpointsUrlValid {
@@ -46,7 +46,7 @@ impl RuleMeta for ReportingEndpointsUrlValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads the URL each `Reporting-Endpoints` member declares, which is where a user agent sends the origin's reports.\n\n**An `http` or `https` endpoint may not carry a userinfo.** The Reporting API defines each endpoint as \"a String Item, which is interpreted as a URI-reference\", so the member's string is a reference generated in a field value, and RFC 9110 §4.2.4 forbids a sender to generate the userinfo subcomponent and its `@` in one. A network-path reference (`//user@host/r`) takes the response's scheme and is read the same way; a reference under another scheme is outside the sentence. The finding names the member's key and withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). A member naming no host — `https:///r` — is reported too, under RFC 9110 §4.2.1 and §4.2.2, which forbid a sender to generate an `http` or `https` URI with an empty host identifier; one URL may draw both findings. A member naming no authority at all (`https:/r`) fails the two schemes' own grammars and is reported as that.\n\n**What this rule does not decide.** Whether the field parses as a Dictionary is `structured_headers_valid`'s finding, and a field that does not parse declares no endpoint here either. A member whose value is not a String carries no URL to read, and the Reporting API's requirements that it be one and that the URL be potentially trustworthy are not read yet."
+        "Reads the URL each `Reporting-Endpoints` member declares, which is where a user agent sends the origin's reports.\n\n**Each member is a String naming a potentially trustworthy URL.** The Reporting API §3.2: \"The entry value MUST be a string\", and \"the URL that the member's value represents MUST be potentially trustworthy\" — \"Non-secure endpoints will be ignored.\" A member that is a Token, a bare key or an Inner List, and one naming an `http` URL to a host other than the user agent's own machine (which Secure Contexts trusts over any scheme), are each reported: the user agent skips the endpoint, and the reports naming it go nowhere. A relative reference resolves against the response, whose own trustworthiness §3.3 asks before any member is read.\n\n**An `http` or `https` endpoint may not carry a userinfo.** The Reporting API defines each endpoint as \"a String Item, which is interpreted as a URI-reference\", so the member's string is a reference generated in a field value, and RFC 9110 §4.2.4 forbids a sender to generate the userinfo subcomponent and its `@` in one. A network-path reference (`//user@host/r`) takes the response's scheme and is read the same way; a reference under another scheme is outside the sentence. The finding names the member's key and withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). A member naming no host — `https:///r` — is reported too, under RFC 9110 §4.2.1 and §4.2.2, which forbid a sender to generate an `http` or `https` URI with an empty host identifier; one URL may draw both findings. A member naming no authority at all (`https:/r`) fails the two schemes' own grammars and is reported as that.\n\n**What this rule does not decide.** Whether the field parses as a Dictionary is `structured_headers_valid`'s finding, and a field that does not parse declares no endpoint here either. "
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -80,6 +80,16 @@ impl RuleMeta for ReportingEndpointsUrlValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("an `https` endpoint may not carry a userinfo, and every report sent there carries the credential"),
                 snippet: "HTTP/1.1 200 OK\nReporting-Endpoints: default=\"https://collector:s3cret@reports.example/r\"",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("an endpoint written as a Token, which a user agent skips"),
+                snippet: "HTTP/1.1 200 OK\nReporting-Endpoints: default=reports",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("an endpoint over plain http, which a user agent ignores"),
+                snippet: "HTTP/1.1 200 OK\nReporting-Endpoints: default=\"http://reports.example/r\"",
             },
         ]
     }
@@ -137,13 +147,40 @@ impl Rule for ReportingEndpointsUrlValid {
         // cite(RFC 9110 § 4.2.2): "A sender MUST NOT generate an "https" URI with an empty host identifier."
         let mut out = Vec::new();
         for member in &members {
+            let key = crate::helpers::shown::shown_in_finding(member.key);
+            // cite(Reporting API § 3.2): "The entry value MUST be a string."
             let Some(url) = member.value.and_then(member_string) else {
+                let written = match member.value {
+                    None => "the Boolean true, written with no value".to_string(),
+                    Some(v) => match crate::helpers::structured_fields::bare_item_type(v) {
+                        Some(kind) => {
+                            format!("the {kind} {}", crate::helpers::shown::shown_in_finding(v))
+                        }
+                        None => crate::helpers::shown::shown_in_finding(v),
+                    },
+                };
+                out.push(ctx.report_with(
+                    &REPORTING_ENDPOINTS_MEMBER_INVALID,
+                    format!(
+                        "Reporting-Endpoints endpoint '{key}' is {written}, where the Reporting API \u{a7}3.2 has every endpoint be a String naming its URL, and a user agent skips any other, so no report reaches it"
+                    ),
+                ));
                 continue;
             };
-            let subject = format!(
-                "Reporting-Endpoints endpoint '{}' URL",
-                crate::helpers::shown::shown_in_finding(member.key)
-            );
+            // cite(Reporting API § 3.2): "Moreover, the URL that the member’s value represents MUST be potentially trustworthy [SECURE-CONTEXTS]."
+            if crate::helpers::request_target::target_is_known_insecure(
+                &url,
+                &hyper::HeaderMap::new(),
+            ) {
+                out.push(ctx.report_with(
+                    &REPORTING_ENDPOINTS_URL_FORBIDDEN,
+                    format!(
+                        "Reporting-Endpoints endpoint '{key}' names '{}', an http URL to a host other than the user agent's own, and the Reporting API \u{a7}3.2 requires a potentially trustworthy one: \"Non-secure endpoints will be ignored\", so serve the endpoint over https",
+                        crate::helpers::shown::shown_in_finding(&url)
+                    ),
+                ));
+            }
+            let subject = format!("Reporting-Endpoints endpoint '{key}' URL");
             if let Some(userinfo) = crate::helpers::authority::http_reference_userinfo(&url) {
                 out.push(ctx.report_with(&URI_USERINFO_FORBIDDEN, userinfo.message(&subject)));
             }
@@ -184,8 +221,8 @@ mod tests {
     }
 
     /// § 4.2.4 on each endpoint: one finding per member carrying a userinfo,
-    /// and nothing for an `@` outside the authority, another scheme, a member
-    /// that is no String, or a field that is no Dictionary.
+    /// and nothing for an `@` outside the authority, another scheme, or a
+    /// field that is no Dictionary.
     #[rstest]
     #[case::password(&[r#"default="https://u:s3cret@r.example/r""#], 1)]
     #[case::user_only(&[r#"csp="https://u@r.example/csp", default="/r""#], 1)]
@@ -195,7 +232,6 @@ mod tests {
     #[case::with_a_parameter(&[r#"default="https://u@r.example/r";x=1"#], 1)]
     #[case::at_in_path(&[r#"default="https://r.example/u@x""#], 0)]
     #[case::other_scheme(&[r#"default="ftp://u@r.example/r""#], 0)]
-    #[case::not_a_string(&["default=token"], 0)]
     #[case::not_a_dictionary(&[r#""https://u@r.example/r""#], 0)]
     fn a_userinfo_in_an_endpoint_is_reported(#[case] lines: &[&str], #[case] expected: usize) {
         let v = run(lines);
@@ -204,6 +240,23 @@ mod tests {
             v.iter().all(|f| f.violation == "uri_userinfo_forbidden"),
             "{v:?}"
         );
+    }
+
+    /// The Reporting API § 3.2: every member a String, naming a potentially
+    /// trustworthy URL. A plain `http` URL to the user agent's own machine is
+    /// one, and so is a relative reference, which the response's own
+    /// trustworthiness decides.
+    #[rstest]
+    #[case::token(&["default=token"], &["reporting_endpoints_member_invalid"])]
+    #[case::bare(&["default"], &["reporting_endpoints_member_invalid"])]
+    #[case::inner_list(&[r#"e=("https://a.example/r")"#], &["reporting_endpoints_member_invalid"])]
+    #[case::http(&[r#"default="http://r.example/r""#], &["reporting_endpoints_url_forbidden"])]
+    #[case::http_localhost(&[r#"default="http://localhost:8080/r""#], &[])]
+    #[case::https(&[r#"default="https://r.example/r""#], &[])]
+    #[case::relative(&[r#"default="/r""#], &[])]
+    fn each_endpoint_is_a_trustworthy_string(#[case] lines: &[&str], #[case] ids: &[&str]) {
+        let found: Vec<_> = run(lines).into_iter().map(|v| v.violation).collect();
+        assert_eq!(found, ids, "{lines:?}");
     }
 
     /// The member's key is how an operator finds the endpoint, and the

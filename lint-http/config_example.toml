@@ -3270,6 +3270,16 @@ severity = "error"
 # A response declares its endpoint groups in a field that has been replaced
 severity = "info"
 
+[violations.reporting_endpoints_member_invalid]
+# A Reporting-Endpoints member is not a String
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
+[violations.reporting_endpoints_url_forbidden]
+# A Reporting-Endpoints endpoint names a URL that is not potentially trustworthy
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.request_target_access_token_forbidden]
 # A request target carries an access token in its query
 # MUST obliges the sender, so this defaults to error.
