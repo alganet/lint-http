@@ -12,10 +12,11 @@ Reads the User-Agent Client Hints request fields for the structures and types th
 
 **Each field is parsed first.** No registry lists these fields, so `structured_headers_valid` does not read them, and a field that does not parse as its structure — `Sec-CH-UA: (`, `Sec-CH-UA: "Chromium";v=` — is reported here, through the Structured Fields entries, joined across its lines as RFC 9651 §4.2 has a parser join it. The draft's lists are `Sec-CH-UA`, `-Full-Version-List` and `-Form-Factors`; the rest are Items.
 
-**What this rule does not decide.** `Sec-CH-UA-Full-Version-List` and `Sec-CH-UA-Form-Factors` are Lists whose items no sentence types, so their members are not read; nor is the `v` parameter, which the draft asks for with a SHOULD, nor which platform or brand is named.
+**What this rule does not decide.** `Sec-CH-UA-Full-Version-List` and `Sec-CH-UA-Form-Factors` are Lists whose items no sentence types, so their members' types are not read; `Sec-CH-UA-Form-Factors`' values are read for the lexical order §3.4 requires of them, compared case-sensitively; nor is the `v` parameter, which the draft asks for with a SHOULD, nor which platform or brand is named.
 
 ## Violations
 
+- [sec_ch_ua_form_factors_order_invalid](../violations/sec_ch_ua_form_factors_order_invalid.md) — Sec-CH-UA-Form-Factors values are not in lexical order
 - [sec_ch_ua_value_invalid](../violations/sec_ch_ua_value_invalid.md) — A Sec-CH-UA field is written in a type the draft does not give it
 - [structured_field_inner_list_malformed](../violations/structured_field_inner_list_malformed.md) — Structured field Inner List has no closing parenthesis
 - [structured_field_key_malformed](../violations/structured_field_key_malformed.md) — Structured field key is not a key production
@@ -54,6 +55,13 @@ Sec-CH-UA-Platform: "Linux"
 ```http
 GET / HTTP/1.1
 Sec-CH-UA-Platform: Linux
+```
+
+### ❌ Bad form-factors out of lexical order, which the draft fixes against fingerprinting
+
+```http
+GET / HTTP/1.1
+Sec-CH-UA-Form-Factors: "XR", "Desktop"
 ```
 
 ### ❌ Bad a brand written as a Token, where each Sec-CH-UA item is a String

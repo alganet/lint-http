@@ -3388,6 +3388,11 @@ severity = "error"
 # Retry-After is sent on a status no document pairs it with
 severity = "info"
 
+[violations.sec_ch_ua_form_factors_order_invalid]
+# Sec-CH-UA-Form-Factors values are not in lexical order
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.sec_ch_ua_value_invalid]
 # A Sec-CH-UA field is written in a type the draft does not give it
 # MUST obliges the sender, so this defaults to error.

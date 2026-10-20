@@ -50,4 +50,24 @@ defects! {
         spec: &[UA_CLIENT_HINTS_3],
         strength: Strength::Must,
     }
+
+    /// A `Sec-CH-UA-Form-Factors` whose values are not in lexical order:
+    /// `"XR", "Desktop"`, where `"Desktop", "XR"` is the order.
+    ///
+    /// The draft fixes the order so that the field's spelling carries no
+    /// entropy beyond the set it names, and compares case-sensitively, so
+    /// `"desktop"` sorts after `"XR"`. A String is compared by its content,
+    /// any other item as written.
+    ///
+    /// `error`, from the MUST.
+    ///
+    // cite(UA Client Hints § 3.4): "In order to avoid providing additional fingerprinting entropy, the header’s values MUST be given in lexical order, and values are case-sensitive."
+    SEC_CH_UA_FORM_FACTORS_ORDER_INVALID = {
+        id: "sec_ch_ua_form_factors_order_invalid",
+        title: "Sec-CH-UA-Form-Factors values are not in lexical order",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[UA_CLIENT_HINTS_3],
+        strength: Strength::Must,
+    }
 }

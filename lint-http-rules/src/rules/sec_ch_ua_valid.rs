@@ -9,7 +9,9 @@ use crate::helpers::structured_fields::{
 };
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
-use crate::violations::sec_ch_ua::{SEC_CH_UA_VALUE_INVALID, UA_CLIENT_HINTS_3};
+use crate::violations::sec_ch_ua::{
+    SEC_CH_UA_FORM_FACTORS_ORDER_INVALID, SEC_CH_UA_VALUE_INVALID, UA_CLIENT_HINTS_3,
+};
 use crate::violations::structured_fields::{
     structured_field_defect, RFC_9651_4_2_1_2, RFC_9651_4_2_2, RFC_9651_4_2_3_1, RFC_9651_4_2_3_3,
     STRUCTURED_FIELD_INNER_LIST_MALFORMED, STRUCTURED_FIELD_KEY_MALFORMED,
@@ -23,6 +25,7 @@ use crate::violations::ViolationDef;
 /// this one does.
 static DECLARED: &[&ViolationDef] = &[
     &SEC_CH_UA_VALUE_INVALID,
+    &SEC_CH_UA_FORM_FACTORS_ORDER_INVALID,
     &STRUCTURED_FIELD_MEMBER_EMPTY,
     &STRUCTURED_FIELD_KEY_MALFORMED,
     &STRUCTURED_FIELD_VALUE_EMPTY,
@@ -67,7 +70,7 @@ impl RuleMeta for SecChUaValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads the User-Agent Client Hints request fields for the structures and types the WICG draft gives them, each \"a Structured Header whose value MUST be\" one. `Sec-CH-UA-Mobile` and `Sec-CH-UA-WoW64` are Booleans (`?0`, `?1`); `Sec-CH-UA-Arch`, `-Bitness`, `-Full-Version`, `-Model`, `-Platform` and `-Platform-Version` are Strings; and `Sec-CH-UA` is a List whose items MUST be Strings, each a brand with its `v` parameter. A value of another type — `Sec-CH-UA-Mobile: 1`, `Sec-CH-UA-Platform: Linux`, a brand written as a Token — is reported once per field or member, naming the type it is and the one it should be.\n\n**Each field is parsed first.** No registry lists these fields, so `structured_headers_valid` does not read them, and a field that does not parse as its structure — `Sec-CH-UA: (`, `Sec-CH-UA: \"Chromium\";v=` — is reported here, through the Structured Fields entries, joined across its lines as RFC 9651 §4.2 has a parser join it. The draft's lists are `Sec-CH-UA`, `-Full-Version-List` and `-Form-Factors`; the rest are Items.\n\n**What this rule does not decide.** `Sec-CH-UA-Full-Version-List` and `Sec-CH-UA-Form-Factors` are Lists whose items no sentence types, so their members are not read; nor is the `v` parameter, which the draft asks for with a SHOULD, nor which platform or brand is named."
+        "Reads the User-Agent Client Hints request fields for the structures and types the WICG draft gives them, each \"a Structured Header whose value MUST be\" one. `Sec-CH-UA-Mobile` and `Sec-CH-UA-WoW64` are Booleans (`?0`, `?1`); `Sec-CH-UA-Arch`, `-Bitness`, `-Full-Version`, `-Model`, `-Platform` and `-Platform-Version` are Strings; and `Sec-CH-UA` is a List whose items MUST be Strings, each a brand with its `v` parameter. A value of another type — `Sec-CH-UA-Mobile: 1`, `Sec-CH-UA-Platform: Linux`, a brand written as a Token — is reported once per field or member, naming the type it is and the one it should be.\n\n**Each field is parsed first.** No registry lists these fields, so `structured_headers_valid` does not read them, and a field that does not parse as its structure — `Sec-CH-UA: (`, `Sec-CH-UA: \"Chromium\";v=` — is reported here, through the Structured Fields entries, joined across its lines as RFC 9651 §4.2 has a parser join it. The draft's lists are `Sec-CH-UA`, `-Full-Version-List` and `-Form-Factors`; the rest are Items.\n\n**What this rule does not decide.** `Sec-CH-UA-Full-Version-List` and `Sec-CH-UA-Form-Factors` are Lists whose items no sentence types, so their members' types are not read; `Sec-CH-UA-Form-Factors`' values are read for the lexical order §3.4 requires of them, compared case-sensitively; nor is the `v` parameter, which the draft asks for with a SHOULD, nor which platform or brand is named."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -101,6 +104,11 @@ impl RuleMeta for SecChUaValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("the platform written as a Token, where the draft has a String"),
                 snippet: "GET / HTTP/1.1\nSec-CH-UA-Platform: Linux",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("form-factors out of lexical order, which the draft fixes against fingerprinting"),
+                snippet: "GET / HTTP/1.1\nSec-CH-UA-Form-Factors: \"XR\", \"Desktop\"",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -178,6 +186,35 @@ fn list_members_of_another_type(
         .collect()
 }
 
+/// The finding for a `Sec-CH-UA-Form-Factors` that parsed and whose values
+/// are not in lexical order, compared case-sensitively.
+// cite(UA Client Hints § 3.4): "In order to avoid providing additional fingerprinting entropy, the header’s values MUST be given in lexical order, and values are case-sensitive."
+fn form_factors_out_of_order(
+    ctx: &crate::rules::RuleContext<'_>,
+    value: &str,
+) -> Option<Violation> {
+    let values: Vec<String> = split_commas_outside_quotes(value)
+        .into_iter()
+        .map(|member| {
+            let bare = split_item(trim_ows(member)).0;
+            crate::helpers::word::token_or_quoted_string(bare)
+                .map_or_else(|_| bare.to_string(), std::borrow::Cow::into_owned)
+        })
+        .collect();
+    let mut sorted = values.clone();
+    sorted.sort();
+    (values != sorted).then(|| {
+        ctx.report_with(
+            &SEC_CH_UA_FORM_FACTORS_ORDER_INVALID,
+            format!(
+                "Sec-CH-UA-Form-Factors gives its values as {}, where the draft has them in lexical order, compared case-sensitively: {}",
+                values.iter().map(|v| format!("\"{v}\"")).collect::<Vec<_>>().join(", "),
+                sorted.iter().map(|v| format!("\"{v}\"")).collect::<Vec<_>>().join(", ")
+            ),
+        )
+    })
+}
+
 impl Rule for SecChUaValid {
     fn findings(
         &self,
@@ -212,6 +249,9 @@ impl Rule for SecChUaValid {
             }
             if let Some(wanted) = wanted {
                 out.extend(list_members_of_another_type(ctx, name, &value, wanted));
+            }
+            if name == "Sec-CH-UA-Form-Factors" {
+                out.extend(form_factors_out_of_order(ctx, &value));
             }
         }
         out
@@ -296,6 +336,21 @@ mod tests {
             .map(|v| v.violation)
             .collect();
         assert_eq!(found, [id], "{name}: {value}");
+    }
+
+    /// § 3.4's order, case-sensitive: the uppercase letters sort first.
+    #[rstest]
+    #[case::sorted(r#""Desktop", "XR""#, 0)]
+    #[case::reversed(r#""XR", "Desktop""#, 1)]
+    #[case::case_sensitive(r#""XR", "desktop""#, 0)]
+    #[case::lowercase_first(r#""desktop", "XR""#, 1)]
+    #[case::one(r#""Mobile""#, 0)]
+    fn form_factors_are_in_lexical_order(#[case] value: &str, #[case] expected: usize) {
+        let v: Vec<_> = run(&[("sec-ch-ua-form-factors", value)])
+            .into_iter()
+            .filter(|v| v.violation == "sec_ch_ua_form_factors_order_invalid")
+            .collect();
+        assert_eq!(v.len(), expected, "{value}: {v:?}");
     }
 
     /// The finding says what was written and what is due.
