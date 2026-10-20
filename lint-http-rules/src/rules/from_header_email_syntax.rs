@@ -227,33 +227,32 @@ impl Rule for FromHeaderEmailSyntax {
         _history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
-        // Single-finding body behind an Option: `?` ends it early, and the
-        // one finding (or none) becomes the vector.
-        let finding = || -> Option<Violation> {
-            let req = &tx.request;
+        let req = &tx.request;
 
-            // A request with no `From` — which is nearly all of them, since § 10.1.2
-            // says the field is rarely sent — ends the rule at one field probe.
-            //
-            // Read as the sender wrote it, one `char` per octet. The `to_str` this
-            // replaced answered "From header value is not valid UTF-8" for any octet
-            // above %x7E: a claim about an encoding where the truth is about a value,
-            // and the octets it hid are exactly the ones no production here admits,
-            // since RFC 5322 writes every character class as a range stopping at
-            // %x7E.
-            //
-            // The header section only. Whether *any* field may appear in a trailer
-            // section is § 6.5.1's deny-by-default question and
-            // `trailer_fields_valid`'s finding, and an address identifying
-            // the user who sent a request cannot arrive after the request's content.
-            //
-            // cite(RFC 9110 § 10.1.2): "The "From" header field contains an Internet email address for a human user who controls the requesting user agent."
-            // cite(RFC 9110 § 10.1.2): "The address ought to be machine-usable, as defined by "mailbox" in Section 3.4 of [RFC5322]"
-            // cite(RFC 9110 § 10.1.2): "mailbox = <mailbox, see [RFC5322], Section 3.4>"
-            let value = combined_field_value_as_written(&req.headers, "from")?;
+        // A request with no `From` — which is nearly all of them, since § 10.1.2
+        // says the field is rarely sent — ends the rule at one field probe.
+        //
+        // Read as the sender wrote it, one `char` per octet. The `to_str` this
+        // replaced answered "From header value is not valid UTF-8" for any octet
+        // above %x7E: a claim about an encoding where the truth is about a value,
+        // and the octets it hid are exactly the ones no production here admits,
+        // since RFC 5322 writes every character class as a range stopping at
+        // %x7E.
+        //
+        // The header section only. Whether *any* field may appear in a trailer
+        // section is § 6.5.1's deny-by-default question and
+        // `trailer_fields_valid`'s finding, and an address identifying
+        // the user who sent a request cannot arrive after the request's content.
+        //
+        // cite(RFC 9110 § 10.1.2): "The "From" header field contains an Internet email address for a human user who controls the requesting user agent."
+        // cite(RFC 9110 § 10.1.2): "The address ought to be machine-usable, as defined by "mailbox" in Section 3.4 of [RFC5322]"
+        // cite(RFC 9110 § 10.1.2): "mailbox = <mailbox, see [RFC5322], Section 3.4>"
+        let Some(value) = combined_field_value_as_written(&req.headers, "from") else {
+            return Vec::new();
+        };
 
-            let lines = req.headers.get_all("from").iter().count();
-            if lines > 1 {
+        let lines = req.headers.get_all("from").iter().count();
+        let repeated = (lines > 1).then(|| {
                 // `From`'s value is one `mailbox`, and neither of that production's
                 // alternatives is a comma-separated list — so § 5.3's exception does
                 // not apply and one message carries at most one `From` line.
@@ -271,7 +270,7 @@ impl Rule for FromHeaderEmailSyntax {
                 // resource, and this one joins into a *well-formed production of the
                 // same document* — `mailbox-list`, two lines below `mailbox` in
                 // RFC 5322 § 3.4 and not imported by this field.
-                return Some(ctx.report_with(&FIELD_LINE_DUPLICATED, format!(
+                ctx.report_with(&FIELD_LINE_DUPLICATED, format!(
                     "{}. The comma a recipient joins them with is `mailbox-list`'s separator (RFC 5322 §3.4), a production this field does not import, so the joined value names no one address",
                     crate::helpers::headers::singleton_field_preamble(
                         "From",
@@ -279,15 +278,18 @@ impl Rule for FromHeaderEmailSyntax {
                         &shown_in_finding(&value),
                         "its value is a single RFC 5322 `mailbox`, which has no comma-separated-list alternative",
                     )
-                )));
-            }
+                ))
+        });
 
+        // Single-finding body behind an Option, over one value: `?` ends it
+        // early, and the one finding (or none) becomes the vector.
+        let finding = |value: &str| -> Option<Violation> {
             // `OWS` and only `OWS`. The value carries one `char` per octet, so U+00A0
             // in it is the octet %xA0 — `obs-text`, which is whitespace in no
             // document and which `str::trim` removed before any check saw it.
             //
             // cite(RFC 9110 § 5.5): "A field value does not include leading or trailing whitespace.  When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value."
-            let value = trim_ows(&value);
+            let value = trim_ows(value);
 
             if value.is_empty() {
                 // The argument is on the def, which is the mailbox production's
@@ -385,7 +387,22 @@ impl Rule for FromHeaderEmailSyntax {
                 }
             }
         };
-        Vec::from_iter(finding())
+
+        // The repetition is one finding, and each distinct line is still an
+        // address its sender wrote.
+        if let Some(repeated) = repeated {
+            let mut out = vec![repeated];
+            let mut read: Vec<String> = Vec::new();
+            for hv in req.headers.get_all("from") {
+                let line = crate::helpers::headers::field_line_as_written(hv);
+                if !read.contains(&line) {
+                    out.extend(finding(&line));
+                    read.push(line);
+                }
+            }
+            return out;
+        }
+        Vec::from_iter(finding(&value))
     }
 }
 
@@ -436,6 +453,26 @@ mod tests {
     /// The premise. Both halves are asserted on the exact sentence, because the
     /// two findings a comma can produce — a list where one address goes, and a
     /// second field line — are written in different branches and read alike.
+    /// The repetition is one finding and each distinct line is still read.
+    #[rstest::rstest]
+    #[case::bad_first(&["not-a-mailbox", "b@example.com"], 2)]
+    #[case::two_good(&["a@example.com", "b@example.com"], 1)]
+    #[case::same_bad_twice(&["not-a-mailbox", "not-a-mailbox"], 2)]
+    fn a_repeated_from_is_still_read_line_by_line(#[case] lines: &[&str], #[case] expected: usize) {
+        let pairs: Vec<(&str, &str)> = lines.iter().map(|l| ("from", *l)).collect();
+        let tx = crate::test_helpers::make_test_transaction_with_headers(&pairs);
+        let found = crate::test_helpers::run_rule_all(
+            &FromHeaderEmailSyntax,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "from_header_email_syntax",
+            ]),
+        );
+        assert_eq!(found.len(), expected, "{lines:?}: {found:?}");
+        assert_eq!(found[0].violation, "field_line_duplicated");
+    }
+
     #[test]
     fn a_comma_separated_from_is_a_mailbox_list() {
         let v = judge_value("Alice <alice@example.com>, bob@example.org")

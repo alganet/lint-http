@@ -280,6 +280,7 @@ impl Rule for StrictTransportSecurityValid {
             // cite(RFC 6797 § 7.1): "If an STS header field is included, the HSTS Host MUST include only one such header field."
             // cite(RFC 6797 § 8.1): "If a UA receives more than one STS header field in an HTTP response message over secure transport, then the UA MUST process only the first such header field."
             // cite(RFC 9110 § 5.3): "a sender MUST NOT generate multiple field lines with the same name in a message (whether in the headers or trailers) or append a field line when a field line of the same name already exists in the message, unless that field's definition allows multiple field line values to be recombined as a comma-separated list"
+            let mut repeated = Vec::new();
             if lines.len() > 1 {
                 let shown: Vec<String> = lines
                     .iter()
@@ -292,7 +293,7 @@ impl Rule for StrictTransportSecurityValid {
                         )
                     })
                     .collect();
-                return vec![ctx.report_with(
+                repeated.push(ctx.report_with(
                     &FIELD_LINE_DUPLICATED,
                     format!(
                         "Strict-Transport-Security is written on {} header lines ({}); \
@@ -304,11 +305,11 @@ impl Rule for StrictTransportSecurityValid {
                         lines.len(),
                         shown.join(", ")
                     ),
-                )];
+                ));
             }
 
-            // Exactly one line past the check above, which returns on two or
-            // more: `Strict-Transport-Security` is a singleton and a second
+            // The first line is the policy in force, since § 8.1 has a UA
+            // process only it, so it is judged whatever follows it; a later
             // line is `field_line_duplicated`'s subject rather than a second
             // policy to judge.
             let Some(line) = lines.into_iter().next() else {
@@ -447,7 +448,10 @@ impl Rule for StrictTransportSecurityValid {
             // 9110's escape reads it as never closing, or as closing on the
             // next directive's quote.
             // cite(RFC 6797 § 6.1): "quoted-string  = <quoted-string, defined in [RFC2616], Section 2.2>"
-            crate::helpers::quoted_string::judged_with_backslash_as_qdtext(&line, judge)
+            repeated.extend(
+                crate::helpers::quoted_string::judged_with_backslash_as_qdtext(&line, judge),
+            );
+            repeated
         };
         // Beside what the value reading collected, and ahead of it. The two
         // are independent repairs: a policy in the wrong place is still
@@ -807,6 +811,32 @@ mod tests {
     /// edits — the field is in the wrong place, and the spelling is still
     /// wrong on the `https` responses this transaction cannot see — so an
     /// operator who is told only one of them makes one of two changes.
+    /// § 8.1 has a UA process only the first line, so it is judged beside
+    /// the repetition: a first line whose quote never closes is reported.
+    #[rstest::rstest]
+    #[case::unclosed_first(&["max-age=\"1", "includeSubDomains"], &["field_line_duplicated", "quoted_string_delimiter_missing"])]
+    #[case::clean_first(&["max-age=60", "max-age=60"], &["field_line_duplicated"])]
+    fn the_first_of_two_lines_is_still_judged(#[case] lines: &[&str], #[case] ids: &[&str]) {
+        let pairs: Vec<(&str, &str)> = lines
+            .iter()
+            .map(|l| ("strict-transport-security", *l))
+            .collect();
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &pairs);
+        tx.request.uri = "https://example.com/".into();
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &StrictTransportSecurityValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "strict_transport_security_valid",
+            ]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(found, ids, "{lines:?}");
+    }
+
     #[test]
     fn a_misplaced_policy_and_a_misspelled_one_are_two_findings() {
         let tx = on_target(
