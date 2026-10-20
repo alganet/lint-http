@@ -21,6 +21,7 @@ When a parameter value is syntactically invalid, the rule raises a `warn`-level 
 ## Violations
 
 - [content_disposition_parameter_duplicated](../violations/content_disposition_parameter_duplicated.md) — Content-Disposition names one parameter twice
+- [content_disposition_parameter_empty](../violations/content_disposition_parameter_empty.md) — Content-Disposition writes a semicolon with no parameter behind it
 - [content_disposition_size_invalid](../violations/content_disposition_size_invalid.md) — A Content-Disposition size parameter is not a number
 - [ext_value_charset_forbidden](../violations/ext_value_charset_forbidden.md) — An extended parameter value names a character encoding reserved for future use
 - [ext_value_malformed](../violations/ext_value_malformed.md) — An extended parameter value is no ext-value
@@ -74,9 +75,15 @@ Content-Disposition: attachment; filename=example.txt; size=12345
 
 ```http
 Content-Disposition: attachment; filename="unclosed   # the quoted-string never closes
-Content-Disposition: attachment; filename*=UTF-8'%e2%82%ac   ;  # missing second quote
+Content-Disposition: attachment; filename*=UTF-8'%e2%82%ac  # missing second quote
 Content-Disposition: attachment; size=12a
 Content-Disposition: attachment; filename=foo; filename=bar  # duplicate parameter name
+```
+
+### ❌ Bad (a semicolon with no parameter behind it)
+
+```http
+Content-Disposition: attachment; filename=example.txt;
 ```
 
 ### ❌ Bad (a well-formed ext-value in an encoding a producer may not use)

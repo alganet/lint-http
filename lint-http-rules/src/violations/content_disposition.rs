@@ -13,9 +13,9 @@
 //! inherited, and what RFC 7578 says a part of a form must carry.
 //!
 //! **The entries sit either side of a line worth naming**: three quote a sentence
-//! from a document in force, and two quote nothing — one because RFC 6266
-//! deliberately dropped the parameter it is about, one because no document
-//! refuses the value it reports.
+//! from a document in force and one quotes the production, and two quote
+//! nothing — one because RFC 6266 deliberately dropped the parameter it is
+//! about, one because no document refuses the value it reports.
 //!
 //! **The `name` pair is RFC 7578's requirement, read where it is stated, and
 //! the subject is still the field.** § 4.2 states its MUST about a *part* of a
@@ -70,6 +70,35 @@ defects! {
         message: "",
         default_severity: Severity::Warn,
         spec: &[RFC_6266_4_1],
+    }
+
+    /// A semicolon with no `disposition-parm` behind it: `attachment;`,
+    /// `attachment;; filename=a.txt`, `attachment; filename=a.txt;`.
+    ///
+    /// `*( ";" disposition-parm )` repeats a group that holds one parameter
+    /// and brackets nothing inside it, so every semicolon the repetition
+    /// generates owes a `disposition-parm` after it. The shape
+    /// [`link_param_empty`](crate::violations::link::LINK_PARAM_EMPTY) and
+    /// [`server_timing_param_empty`](crate::violations::server_timing::SERVER_TIMING_PARAM_EMPTY)
+    /// report on their own repetitions; `Prefer` is the opposite, bracketing
+    /// its parameter so that a bare `;` conforms.
+    ///
+    /// `_empty` rather than `_missing`: the semicolon is the repetition's
+    /// delimiter, so a sender that wrote one knew a parameter was due.
+    ///
+    /// `error`, from the production, as both of those rank. Nothing is lost,
+    /// since a recipient reading leniently finds the same disposition type and
+    /// the same parameters, so what is reported is the writing, once per field
+    /// line however many empty places it has.
+    ///
+    // cite(RFC 6266 § 4.1, label: disposition-parm repetition): "content-disposition = "Content-Disposition" ":" disposition-type *( ";" disposition-parm )"
+    CONTENT_DISPOSITION_PARAMETER_EMPTY = {
+        id: "content_disposition_parameter_empty",
+        title: "Content-Disposition writes a semicolon with no parameter behind it",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_6266_4_1],
+        strength: Strength::Grammar,
     }
 
     /// A `size` parameter whose value is not a run of digits.

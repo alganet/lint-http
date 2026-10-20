@@ -1579,6 +1579,11 @@ severity = "error"
 # Content-Disposition names one parameter twice
 severity = "warn"
 
+[violations.content_disposition_parameter_empty]
+# Content-Disposition writes a semicolon with no parameter behind it
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.content_disposition_size_invalid]
 # A Content-Disposition size parameter is not a number
 severity = "info"
