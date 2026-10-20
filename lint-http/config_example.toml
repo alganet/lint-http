@@ -1158,6 +1158,11 @@ severity = "error"
 # A CORS `*` is written beside credentials, for which it is no wildcard
 severity = "warn"
 
+[violations.access_token_response_private_missing]
+# A success answering an access_token in the query is not marked private
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
+
 [violations.activate_storage_access_allowed_origin_conflicting]
 # An allowed-origin names another origin than the request's, so nothing is retried
 severity = "warn"

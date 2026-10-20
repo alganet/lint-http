@@ -8,17 +8,16 @@ use crate::violations::request_target::{REQUEST_TARGET_ACCESS_TOKEN_FORBIDDEN, R
 use crate::violations::ViolationDef;
 
 /// One entry: an OAuth access token carried in the request target's query.
-static DECLARED: &[&ViolationDef] = &[&REQUEST_TARGET_ACCESS_TOKEN_FORBIDDEN];
+static DECLARED: &[&ViolationDef] = &[
+    &REQUEST_TARGET_ACCESS_TOKEN_FORBIDDEN,
+    &crate::violations::request_target::ACCESS_TOKEN_RESPONSE_PRIVATE_MISSING,
+];
 
-/// The method RFC 6750 § 2.3 described and RFC 9700 § 4.3.2 forbids: the
-/// query parameter the first document defined, and the countermeasure the
-/// second wrote against it.
-const RFC_6750_2_3: crate::rules::SpecRef = crate::rules::SpecRef {
-    spec: "RFC 6750",
-    section: Some("2.3"),
-    url: "https://www.rfc-editor.org/rfc/rfc6750.html#section-2.3",
-    note: "URI Query Parameter — the access_token parameter in the request URI's query, which the document already advised against for the logging it invites",
-};
+// The method RFC 6750 § 2.3 described and RFC 9700 § 4.3.2 forbids: the query
+// parameter the first document defined, and the countermeasure the second
+// wrote against it. The SpecRef lives on the subject, beside the entry that
+// cites it.
+use crate::violations::request_target::RFC_6750_2_3;
 
 /// Report a request whose target's query carries an `access_token` parameter.
 ///
@@ -38,7 +37,7 @@ impl RuleMeta for RequestTargetNoAccessToken {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a request whose target carries an `access_token` parameter in its query: an OAuth access token sent the way RFC 6750 §2.3 described. RFC 9700 §4.3.2, which updates RFC 6750, takes the method away: \"Clients MUST NOT pass access tokens in a URI query parameter in the way described in Section 2.3 of [RFC6750].\" The reason is where a URI goes — browser history, every proxy's and server's access log, a `Referer` sent onward — and none of those records `Authorization`.\n\n**A WebSocket handshake or an `EventSource` request is reported too.** A browser cannot set `Authorization` on either, which is why client libraries put the token in the query, and RFC 6750 §2.3 had excused the method where the header was impossible; RFC 9700 does not, and the handshake's URI is logged like any other. A short-lived single-use ticket in the query, or a cookie, is the repair there.\n\nThe parameter is found by its name in the query component (after the first `?`, before any `#`, members separated by `&`). A token in the fragment, as an implicit-grant redirect carries one, is not in the request target and is not read; the finding shows the parameter's length, not the token."
+        "Reports a request whose target carries an `access_token` parameter in its query: an OAuth access token sent the way RFC 6750 §2.3 described. RFC 9700 §4.3.2, which updates RFC 6750, takes the method away: \"Clients MUST NOT pass access tokens in a URI query parameter in the way described in Section 2.3 of [RFC6750].\" The reason is where a URI goes — browser history, every proxy's and server's access log, a `Referer` sent onward — and none of those records `Authorization`.\n\n**A WebSocket handshake or an `EventSource` request is reported too.** A browser cannot set `Authorization` on either, which is why client libraries put the token in the query, and RFC 6750 §2.3 had excused the method where the header was impossible; RFC 9700 does not, and the handshake's URI is logged like any other. A short-lived single-use ticket in the query, or a cookie, is the repair there.\n\nThe parameter is found by its name in the query component (after the first `?`, before any `#`, members separated by `&`). A token in the fragment, as an implicit-grant redirect carries one, is not in the request target and is not read; the finding shows the parameter's length, not the token.\n\n**And the server's half of §2.3.** \"Server success (2XX status) responses to these requests SHOULD contain a Cache-Control header with the \"private\" option\": a shared cache keys the response by a URI holding the token. A `2xx` answering such a request whose `Cache-Control` holds neither `private` nor `no-store` is reported at `warn`, about the server."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -73,6 +72,11 @@ impl RuleMeta for RequestTargetNoAccessToken {
                 label: Some("(a WebSocket handshake is not excepted)"),
                 snippet: "GET /hub?id=1&access_token=mF_9.B5f-4.1JqM HTTP/1.1\nHost: server.example.com\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\nSec-WebSocket-Version: 13",
             },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(the server's half: a success to a query token, cacheable by anyone)"),
+                snippet: "GET /resource?access_token=mF_9.B5f-4.1JqM HTTP/1.1\nHost: server.example.com\n\nHTTP/1.1 200 OK\nCache-Control: public, max-age=3600",
+            },
         ]
     }
 }
@@ -92,13 +96,35 @@ impl Rule for RequestTargetNoAccessToken {
         // and a report is one more place a URI's contents would be copied to,
         // which is the harm the sentence is about.
         // cite(RFC 9700 § 4.3.2): "Clients MUST NOT pass access tokens in a URI query parameter in the way described in Section 2.3 of [RFC6750]."
-        vec![ctx.report_with(
+        let mut out = vec![ctx.report_with(
             &REQUEST_TARGET_ACCESS_TOKEN_FORBIDDEN,
             format!(
                 "The request target's query carries access_token ({} characters, not shown here): a URI is kept by browser history and by every access log on the path, which keep no Authorization field, so the token is handed to each of them. Send it as Authorization: Bearer; where the header cannot be set, as on a browser WebSocket or EventSource, send a short-lived single-use ticket or use a cookie",
                 token.chars().count()
             ),
-        )]
+        )];
+        // The server's half of § 2.3: a success to such a request keyed by a
+        // URI holding the token, unless it keeps every cache out with
+        // `private` or `no-store`.
+        // cite(RFC 6750 § 2.3): "Server success (2XX status) responses to these requests SHOULD contain a Cache-Control header with the "private" option."
+        if let Some(resp) = tx
+            .response
+            .as_ref()
+            .filter(|r| (200..300).contains(&r.status))
+        {
+            if !crate::helpers::cache_control::has(&resp.headers, "private")
+                && !crate::helpers::cache_control::has(&resp.headers, "no-store")
+            {
+                out.push(ctx.by_server().report_with(
+                    &crate::violations::request_target::ACCESS_TOKEN_RESPONSE_PRIVATE_MISSING,
+                    format!(
+                        "This {} answers a request whose target carries access_token in its query, and its Cache-Control holds neither private nor no-store: a shared cache keys the response by a URI holding the token and can hand it to anyone asking for that URI (RFC 6750 \u{a7}2.3: \"SHOULD contain a Cache-Control header with the \"private\" option\")",
+                        resp.status
+                    ),
+                ));
+            }
+        }
+        out
     }
 }
 
@@ -144,6 +170,43 @@ mod tests {
     }
 
     /// The finding never copies the credential it is about.
+    /// § 2.3's server half: a 2xx answering a query token keeps every shared
+    /// cache out with `private` or `no-store`.
+    #[rstest::rstest]
+    #[case::public(200, "public, max-age=3600", 1)]
+    #[case::no_field(200, "", 1)]
+    #[case::private(200, "private, max-age=60", 0)]
+    #[case::no_store(200, "no-store", 0)]
+    #[case::not_a_success(401, "public", 0)]
+    fn a_success_to_a_query_token_is_private(
+        #[case] status: u16,
+        #[case] cc: &str,
+        #[case] expected: usize,
+    ) {
+        let pairs: Vec<(&str, &str)> = if cc.is_empty() {
+            vec![]
+        } else {
+            vec![("cache-control", cc)]
+        };
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(status, &pairs);
+        tx.request.uri = "/r?access_token=abc".into();
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &RequestTargetNoAccessToken,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "request_target_no_access_token",
+            ]),
+        )
+        .into_iter()
+        .filter(|v| v.violation == "access_token_response_private_missing")
+        .collect();
+        assert_eq!(found.len(), expected, "{status} {cc}: {found:?}");
+        assert!(found
+            .iter()
+            .all(|v| v.party == Some(crate::lint::Party::Server)));
+    }
+
     #[test]
     fn the_token_is_not_repeated() {
         let v = judge("/resource?access_token=secret-value-123");
