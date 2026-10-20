@@ -117,6 +117,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [charset_empty](violations/charset_empty.md) — Charset parameter carries no name
 - [charset_label_unregistered](violations/charset_label_unregistered.md) — A charset label the Encoding Standard reads is not in the IANA registry
 - [charset_unregistered](violations/charset_unregistered.md) — A charset name is not in the IANA registry
+- [clear_site_data_member_malformed](violations/clear_site_data_member_malformed.md) — A Clear-Site-Data member is no quoted-string
 - [clear_site_data_missing](violations/clear_site_data_missing.md) — A sign-out response does not ask the client to clear its storage
 - [comment_character_forbidden](violations/comment_character_forbidden.md) — Comment holds a character ctext does not admit
 - [comment_delimiter_missing](violations/comment_delimiter_missing.md) — Comment is never closed
