@@ -612,6 +612,8 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [transfer_encoding_chunked_missing](violations/transfer_encoding_chunked_missing.md) — A coding is applied and chunked never is
 - [transfer_encoding_chunked_position_invalid](violations/transfer_encoding_chunked_position_invalid.md) — The chunked transfer coding is not the final one
 - [transfer_encoding_coding_redundant](violations/transfer_encoding_coding_redundant.md) — A coding is applied in transit that the representation already carries
+- [transfer_encoding_version_conflicting](violations/transfer_encoding_version_conflicting.md) — An HTTP/1.0 message carries Transfer-Encoding
+- [transfer_encoding_version_forbidden](violations/transfer_encoding_version_forbidden.md) — A response to an HTTP/1.0 request carries Transfer-Encoding
 - [upgrade_101_empty](violations/upgrade_101_empty.md) — A 101 response names no protocol on its Upgrade field
 - [upgrade_101_invalid](violations/upgrade_101_invalid.md) — A 101 response names a protocol its handshake does not permit
 - [upgrade_101_missing](violations/upgrade_101_missing.md) — A 101 response carries no Upgrade field

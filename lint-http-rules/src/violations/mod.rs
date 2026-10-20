@@ -2288,6 +2288,7 @@ mod tests {
         "structured_field_malformed",
         "trailer_member_invalid",
         "transfer_encoding_coding_redundant",
+        "transfer_encoding_version_conflicting",
         "well_known_name_empty",
         "well_known_name_malformed",
     ];

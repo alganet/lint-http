@@ -30,6 +30,13 @@
 //! only where the transformation is identical — so `gzip` at both layers is the
 //! same algorithm run twice and not two things that happen to be spelled alike.
 //!
+//! **Two are about the version, not the sequence.** The coding was added in
+//! HTTP/1.1, and § 6.1 writes two sentences about HTTP/1.0: a server sends the
+//! field only to a request that indicates HTTP/1.1, and a recipient of an
+//! HTTP/1.0 message carrying it treats the framing as faulty. The first binds
+//! the server and is `error` by its keyword; the second binds the recipient,
+//! so its entry states no strength.
+//!
 //! **What is deliberately not here.** Whether a coding name is registered, and
 //! whether a member parses at all, are `transfer_coding_registered`'s findings
 //! and the `token` subject's ids; a value whose quoting never closes is declined
@@ -147,6 +154,58 @@ defects! {
         message: "",
         default_severity: Severity::Info,
         spec: &[RFC_9112_7_3],
+        strength: Strength::Unstated,
+    }
+
+    /// A response carrying `Transfer-Encoding` to a request that indicates
+    /// HTTP/1.0: `HTTP/1.1 200` with `Transfer-Encoding: chunked`, answering
+    /// `GET / HTTP/1.0`.
+    ///
+    /// The coding was added in HTTP/1.1, and § 6.1 binds the server to the
+    /// version its client stated: an HTTP/1.0 client is assumed not to undo
+    /// a transfer coding, and reads the chunk framing as content.
+    ///
+    /// `error`, from the MUST NOT, which binds the server.
+    ///
+    // cite(RFC 9112 § 6.1): "A server MUST NOT send a response containing Transfer-Encoding unless the corresponding request indicates HTTP/1.1 (or later minor revisions)."
+    TRANSFER_ENCODING_VERSION_FORBIDDEN = {
+        id: "transfer_encoding_version_forbidden",
+        title: "A response to an HTTP/1.0 request carries Transfer-Encoding",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9112_6_1],
+        strength: Strength::Must,
+    }
+
+    /// An HTTP/1.0 message carrying `Transfer-Encoding`: `POST / HTTP/1.0` with
+    /// `Transfer-Encoding: chunked`, or an `HTTP/1.0` response with it to a
+    /// request that indicated HTTP/1.1.
+    ///
+    /// § 6.1 has the recipient of an HTTP/1.0 message carrying the field treat
+    /// its framing as faulty, even beside a `Content-Length`, and close the
+    /// connection after processing it, since such a message is likely to
+    /// have been forwarded without its chunking undone. So the message is
+    /// misread, whatever its sender meant by it. A response to an HTTP/1.0
+    /// request is [`TRANSFER_ENCODING_VERSION_FORBIDDEN`]'s, by its own
+    /// sentence, and not this.
+    ///
+    /// **`_conflicting`**: the version the message states and the field it
+    /// carries disagree, and neither is wrong alone. **No strength**: the
+    /// sentence that settles it binds the recipient, and a client's own MUST
+    /// NOT turns on whether it knows the server handles HTTP/1.1, which no
+    /// message shows.
+    ///
+    /// `error`, the level of a message its recipient treats as broken framing
+    /// rather than one it reads with a weaker meaning, as
+    /// `cookie_secure_conflicting` ranks a cookie a user agent discards.
+    ///
+    // cite(RFC 9112 § 6.1): "A server or client that receives an HTTP/1.0 message containing a Transfer-Encoding header field MUST treat the message as if the framing is faulty, even if a Content-Length is present, and close the connection after processing the message."
+    TRANSFER_ENCODING_VERSION_CONFLICTING = {
+        id: "transfer_encoding_version_conflicting",
+        title: "An HTTP/1.0 message carries Transfer-Encoding",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9112_6_1],
         strength: Strength::Unstated,
     }
 }
