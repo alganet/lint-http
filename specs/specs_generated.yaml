@@ -2270,6 +2270,14 @@ sources:
     cited_by:
     - file: lint-http-rules/src/violations/sec_ch_ua.rs
       line: 44
+  - label: sec_ch_ua_valid
+    section: § 3.4
+    snippet: In order to avoid providing additional fingerprinting entropy, the header’s values MUST be given in lexical order, and values are case-sensitive.
+    cited_by:
+    - file: lint-http-rules/src/rules/sec_ch_ua_valid.rs
+      line: 191
+    - file: lint-http-rules/src/violations/sec_ch_ua.rs
+      line: 64
 - label: Reporting API
   url: https://www.w3.org/TR/reporting-1/
   type: text/html
@@ -18292,7 +18300,7 @@ sources:
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
       line: 145
     - file: lint-http-rules/src/rules/sec_ch_ua_valid.rs
-      line: 190
+      line: 227
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
       line: 70
   - label: cache_status
