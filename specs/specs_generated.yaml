@@ -3427,7 +3427,7 @@ sources:
     snippet: Many HTTP/1.0 cache implementations will treat an Expires value that is less than or equal to the response Date value as being equivalent to the Cache-Control response directive "no-cache".
     cited_by:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 340
+      line: 360
   - label: expires_and_cache_control_consistent (2)
     section: § 14.9.3
     snippet: This rule allows an origin server to provide, for a given response, a longer expiration time to an HTTP/1.1 (or later) cache than to an HTTP/1.0 cache.
@@ -15256,8 +15256,14 @@ sources:
     snippet: apparent_age = max(0, response_time - date_value)
     cited_by:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 368
+      line: 388
   - label: expires_and_cache_control_consistent (3)
+    section: § 5.2.2.4
+    snippet: The no-cache response directive, in its unqualified form (without an argument), indicates that the response MUST NOT be used to satisfy any other request without forwarding it for validation and receiving a successful response; see Section 4.3.
+    cited_by:
+    - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
+      line: 318
+  - label: expires_and_cache_control_consistent (4)
     section: § 5.3
     snippet: If a response includes a Cache-Control header field with the max-age directive (Section 5.2.2.1), a recipient MUST ignore the Expires header field.
     cited_by:
@@ -15267,12 +15273,12 @@ sources:
       line: 199
     - file: lint-http-rules/src/violations/expires.rs
       line: 111
-  - label: expires_and_cache_control_consistent (4)
+  - label: expires_and_cache_control_consistent (5)
     section: § 5.3
     snippet: In both these cases, the value in Expires is only intended for recipients that have not yet implemented the Cache-Control header field.
     cited_by:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 339
+      line: 359
   - label: expires
     section: § 5.3
     snippet: The Expires field value is an HTTP-date timestamp, as defined in Section 5.6.7 of [HTTP].
@@ -15320,7 +15326,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 677
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 412
+      line: 432
     - file: lint-http-rules/src/violations/delta_seconds.rs
       line: 39
   - label: delta-seconds
@@ -15543,6 +15549,8 @@ sources:
       line: 318
     - file: lint-http-rules/src/rules/caching_directive_interaction.rs
       line: 205
+    - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
+      line: 319
     - file: lint-http-rules/src/rules/no_store_enforced.rs
       line: 245
     - file: lint-http-rules/src/rules/no_store_enforced.rs

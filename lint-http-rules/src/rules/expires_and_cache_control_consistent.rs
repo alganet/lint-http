@@ -310,18 +310,38 @@ impl Rule for ExpiresAndCacheControlConsistent {
             // cite(RFC 9111 § 5.3): "If a response includes a Cache-Control header field with the max-age directive (Section 5.2.2.1), a recipient MUST ignore the Expires header field."
             // cite(RFC 9111 § 4.2.1): "If the max-age response directive (Section 5.2.2.1) is present, use its value, or If the Expires response header field (Section 5.3) is present, use its value minus the value of the Date response header field"
             if cc_stale_on_arrival && expires > date_ref {
-                let directives = if cc_no_cache {
-                    "no-cache".to_string()
+                // What the directive does for the caches that read it, said of
+                // the directive the response wrote: `no-cache` and `no-store`
+                // do not make a response stale, they ask for validation before
+                // each reuse and for no storage at all, and only a spent
+                // lifetime is a freshness the two populations disagree on.
+                // cite(RFC 9111 § 5.2.2.4): "The no-cache response directive, in its unqualified form (without an argument), indicates that the response MUST NOT be used to satisfy any other request without forwarding it for validation and receiving a successful response; see Section 4.3."
+                // cite(RFC 9111 § 5.2.2.5): "The no-store response directive indicates that a cache MUST NOT store any part of either the immediate request or the response and MUST NOT use the response to satisfy any other request."
+                let (directive, does, so) = if cc_no_cache {
+                    (
+                        "no-cache".to_string(),
+                        "has every cache that implements Cache-Control revalidate it before each reuse",
+                        "reuses unasked what every other cache asks about first (RFC 9111 \u{a7}5.2.2.4, \u{a7}5.3)",
+                    )
                 } else if cc_no_store {
-                    "no-store".to_string()
-                } else if age > 0 {
-                    format!("max-age={max_age_as_written} beside Age: {age}")
+                    (
+                        "no-store".to_string(),
+                        "keeps every cache that implements Cache-Control from storing it at all",
+                        "may store and reuse what no other cache keeps (RFC 9111 \u{a7}5.2.2.5, \u{a7}5.3)",
+                    )
                 } else {
-                    "max-age=0".to_string()
+                    (
+                        if age > 0 {
+                            format!("max-age={max_age_as_written}' beside 'Age: {age}")
+                        } else {
+                            "max-age=0".to_string()
+                        },
+                        "makes it stale on arrival for every cache that implements Cache-Control",
+                        "keeps reusing what every other cache revalidates (RFC 9111 \u{a7}4.2.1, \u{a7}5.3)",
+                    )
                 };
                 return Some(ctx.report_with(&EXPIRES_CONFLICTING, format!(
-                        "Response contains Cache-Control directives {:?} that make it non-fresh, but Expires indicates freshness until {} — Cache-Control takes precedence (RFC 9111 §4.2.1){}",
-                        directives, expires, as_written
+                        "Expires {expires} tells a cache that reads only it that the response is fresh until then, beside a Cache-Control '{directive}' that {does}, so that cache {so}{as_written}"
                     )));
             }
 
@@ -591,6 +611,37 @@ mod tests {
             "headers={headers:?} gave {v:?}"
         );
         Ok(())
+    }
+
+    /// The sentence says what the directive does for the caches that read it:
+    /// `no-cache` asks for validation and `no-store` for no storage, neither
+    /// makes a response stale, and only a spent lifetime is one.
+    #[rstest]
+    #[case("no-cache", &["'no-cache'", "revalidate it before each reuse", "\u{a7}5.2.2.4"])]
+    #[case("no-store", &["'no-store'", "from storing it at all", "\u{a7}5.2.2.5"])]
+    #[case("max-age=0", &["'max-age=0'", "stale on arrival", "\u{a7}4.2.1"])]
+    fn the_sentence_names_what_the_directive_does(#[case] cc: &str, #[case] said: &[&str]) {
+        let tx = make_test_transaction_with_response(
+            200,
+            &[
+                ("cache-control", cc),
+                ("date", "Sun, 30 Aug 2026 01:00:00 GMT"),
+                ("expires", "Sun, 30 Aug 2026 02:00:00 GMT"),
+            ],
+        );
+        let v = crate::test_helpers::run_rule(
+            &ExpiresAndCacheControlConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "expires_and_cache_control_consistent",
+            ]),
+        )
+        .expect("a finding");
+        for s in said {
+            assert!(v.message.contains(s), "{s:?} not in {}", v.message);
+        }
+        assert!(!v.message.contains("non-fresh"), "{}", v.message);
     }
 
     /// A lifetime past 2^31 is 2^31 (RFC 9111 § 1.2.2), so `Date + max-age`
