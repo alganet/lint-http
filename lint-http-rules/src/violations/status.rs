@@ -254,6 +254,15 @@ pub const RFC_9110_15_3_5: SpecRef = SpecRef {
     note: "204 (No Content) — the same sentence, written again for this status",
 };
 
+/// 205 Reset Content: the user agent resets the view the request came from,
+/// and the server generates no content.
+pub const RFC_9110_15_3_6: SpecRef = SpecRef {
+    spec: "RFC 9110",
+    section: Some("15.3.6"),
+    url: "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.6",
+    note: "205 Reset Content — the server desires that the user agent reset the document view, and MUST NOT generate content; the framing is ordinary, so a Content-Length of 0 conforms",
+};
+
 /// Content Semantics: the one sentence that names all three bodyless statuses
 /// together.
 pub const RFC_9110_6_4_1: SpecRef = SpecRef {
@@ -1300,6 +1309,30 @@ defects! {
         message: "",
         default_severity: Severity::Error,
         spec: &[RFC_9110_6_4_1],
+    }
+
+    /// A `205 (Reset Content)` carrying content: `HTTP/1.1 205` with ten octets
+    /// after its header section.
+    ///
+    /// **Not [`STATUS_CONTENT_FORBIDDEN`]**, whose statuses end at their header
+    /// section whatever their fields say. A 205's framing is ordinary, so a
+    /// `Content-Length: 0` on it conforms and only content generated is
+    /// reported: octets received, or, where none were captured, a
+    /// `Content-Length` above zero on a response that is not to `HEAD`.
+    ///
+    /// What it costs is the status's purpose: the user agent asked to reset
+    /// the view it submitted from is handed something to show instead.
+    ///
+    /// `error`, from the MUST NOT, which binds the server.
+    ///
+    // cite(RFC 9110 § 15.3.6): "Since the 205 status code implies that no additional content will be provided, a server MUST NOT generate content in a 205 response."
+    STATUS_205_CONTENT_FORBIDDEN = {
+        id: "status_205_content_forbidden",
+        title: "A 205 Reset Content response carries content",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9110_15_3_6],
+        strength: Strength::Must,
     }
 
     /// A trailer section on a `1xx`, a `204` or a `304`.

@@ -546,6 +546,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [status_1xx_forbidden](violations/status_1xx_forbidden.md) — An interim response answers a client whose version has none
 - [status_200_ambiguous](violations/status_200_ambiguous.md) — A 200 carries no content, where a 204 would say so on purpose
 - [status_201_missing](violations/status_201_missing.md) — A PUT whose If-None-Match: * held created its target, and is answered without 201
+- [status_205_content_forbidden](violations/status_205_content_forbidden.md) — A 205 Reset Content response carries content
 - [status_206_field_missing](violations/status_206_field_missing.md) — A 206 omits a header field the 200 it is a part of carried
 - [status_206_multipart_forbidden](violations/status_206_multipart_forbidden.md) — A multipart 206 answers a request that asked for a single range
 - [status_206_unsolicited](violations/status_206_unsolicited.md) — 206 Partial Content answers a request that asked for no range

@@ -21,7 +21,7 @@ A `1xx (Informational)`, `204 (No Content)` or `304 (Not Modified)` response *"i
 
 **Versions.** §8.6 is RFC 9110's and applies to every version, so the `Content-Length` check is not gated. RFC 9112 §6.1 is HTTP/1.1's, and HTTP/2 and HTTP/3 do not have `Transfer-Encoding` at all — there the field's *presence* is the defect and the status is beside the point, so this rule declines: `no_connection_specific_fields` reports it on both, against whichever version carried the field section it is in.
 
-**`205 (Reset Content)` is not in this set.** Its prohibition (§15.3.6, *"a server MUST NOT generate content in a 205 response"*) is about generating content, and its framing is ordinary — so `Content-Length: 0` on a `205` is conforming where the same field on a `204` violates a MUST NOT. It needs its own rule, not a fourth status here.
+**`205 (Reset Content)` is not in this set.** Its prohibition (§15.3.6, *"a server MUST NOT generate content in a 205 response"*) is about generating content, and its framing is ordinary — so `Content-Length: 0` on a `205` is conforming where the same field on a `204` violates a MUST NOT. It has its own rule, `status_205_reset_content`, not a fourth status here.
 
 ## Violations
 
@@ -37,7 +37,7 @@ A `1xx (Informational)`, `204 (No Content)` or `304 (Not Modified)` response *"i
 - [RFC 9110 §15.4.5](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.4.5): 304 Not Modified — the fields a 304 MUST send, the SHOULD NOT against any other representation metadata unless it guides cache updates, and the response being terminated by the end of the header section
 - [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.6): Content-Length — a MUST NOT on 1xx and 204 at any value, and a MAY on a 304 to a conditional GET. That MAY's own MUST NOT (the value must equal the unsent 200's content length) is undecidable from one exchange and is left unenforced
 - [RFC 9110 §6.4.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-6.4.1): Content Semantics — the summary that names 1xx, 204 and 304 in one sentence. It is about content, not about header fields; taking it for a rule about fields is what put the 304 in front of two prohibitions that exempt it
-- [RFC 9110 §15.3.6](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.6): 205 (Reset Content) — bodiless by a MUST NOT of its own, but with ordinary framing, so it is not reported by this rule and has none of its own
+- [RFC 9110 §15.3.6](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.6): 205 (Reset Content) — bodiless by a MUST NOT of its own, but with ordinary framing, so it is not reported by this rule; `status_205_reset_content` reports it
 - [RFC 9112 §6.3](https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3): Message body length, item 1 — these responses end at the first empty line "regardless of the header fields present", which is why a field's presence is its own defect rather than evidence of a body
 - [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112.html#section-6.1): Transfer-Encoding — a MUST NOT on 1xx and 204, and a MAY on a 304 to a GET. HTTP/1.1's document, so the check does not run on later versions
 - [RFC 9113 §8.2.2](https://www.rfc-editor.org/rfc/rfc9113.html#section-8.2.2): HTTP/2 — Transfer-Encoding is connection-specific and must not appear at all, whatever the status; no_connection_specific_fields reports it
