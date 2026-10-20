@@ -846,6 +846,9 @@ enabled = true
 [rules.sec_fetch_user_value_valid]
 enabled = true
 
+[rules.sec_purpose_valid]
+enabled = true
+
 [rules.sec_websocket_extensions_syntax]
 enabled = true
 
@@ -3310,6 +3313,11 @@ severity = "warn"
 [violations.sec_fetch_value_malformed]
 # A Sec-Fetch-* value is no Structured Field token
 severity = "warn"
+
+[violations.sec_purpose_value_invalid]
+# Sec-Purpose is not a Token
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.sec_websocket_accept_conflicting]
 # Sec-WebSocket-Accept is not the value the request's key derives

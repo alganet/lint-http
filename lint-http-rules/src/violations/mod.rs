@@ -135,6 +135,7 @@ pub mod report_to;
 pub mod request_target;
 pub mod retry_after;
 pub mod sec_fetch;
+pub mod sec_purpose;
 pub mod sec_websocket_accept;
 pub mod sec_websocket_extensions;
 pub mod sec_websocket_key;
