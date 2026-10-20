@@ -184,7 +184,9 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [content_security_policy_source_trailing_character_forbidden](violations/content_security_policy_source_trailing_character_forbidden.md) — A single-quoted source is followed by something after its closing quote
 - [content_transfer_encoding_forbidden](violations/content_transfer_encoding_forbidden.md) — A MIME field HTTP does not use survived into an HTTP message
 - [content_transfer_encoding_redundant](violations/content_transfer_encoding_redundant.md) — A MIME field HTTP does not use names the identity transformation
+- [content_type_calendar_charset_missing](violations/content_type_calendar_charset_missing.md) — A text/calendar response names no charset, which iCalendar requires in MIME transports
 - [content_type_charset_missing](violations/content_type_charset_missing.md) — A text media type does not say which character encoding it used
+- [content_type_markdown_charset_missing](violations/content_type_markdown_charset_missing.md) — A text/markdown response names no charset, which its registration requires
 - [content_type_missing](violations/content_type_missing.md) — A message carries content and does not say what it is
 - [cookie_attribute_duplicated](violations/cookie_attribute_duplicated.md) — Set-Cookie writes one attribute name more than once
 - [cookie_attribute_empty](violations/cookie_attribute_empty.md) — Set-Cookie writes a ';' with no attribute after it

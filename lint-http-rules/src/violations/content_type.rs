@@ -24,6 +24,22 @@ use crate::violations::defects;
 
 /// Content-Type: the SHOULD, the exception that excuses a sender who does not
 /// know the type, and what a recipient does when the field is not there.
+/// The `text/markdown` registration: its required `charset`.
+pub const RFC_7763_2: SpecRef = SpecRef {
+    spec: "RFC 7763",
+    section: Some("2"),
+    url: "https://www.rfc-editor.org/rfc/rfc7763.html#section-2",
+    note: "Markdown Media Type Registration Application — charset is REQUIRED, with no default",
+};
+
+/// iCalendar's character set: the `charset` a MIME transport must carry.
+pub const RFC_5545_3_1_4: SpecRef = SpecRef {
+    spec: "RFC 5545",
+    section: Some("3.1.4"),
+    url: "https://www.rfc-editor.org/rfc/rfc5545.html#section-3.1.4",
+    note: "Character Set — the charset Content-Type parameter MUST be used in MIME transports",
+};
+
 pub const RFC_9110_8_3: SpecRef = SpecRef {
     spec: "RFC 9110",
     section: Some("8.3"),
@@ -92,6 +108,42 @@ defects! {
         message: "",
         default_severity: Severity::Info,
         spec: &[RFC_9110_8_3_2],
+    }
+
+    /// A `text/markdown` with no `charset`.
+    ///
+    /// Most `text/*` registrations leave the parameter optional, and
+    /// `content_type_charset_missing` is this crate's policy for them. This
+    /// registration requires it, with no default, so a recipient has nothing
+    /// to decode by but a guess.
+    ///
+    /// `error`, from the registration's REQUIRED.
+    ///
+    // cite(RFC 7763 § 2): "Per Section 4.2.1 of [RFC6838], charset is REQUIRED."
+    CONTENT_TYPE_MARKDOWN_CHARSET_MISSING = {
+        id: "content_type_markdown_charset_missing",
+        title: "A text/markdown response names no charset, which its registration requires",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_7763_2],
+        strength: Strength::Must,
+    }
+
+    /// A `text/calendar` with no `charset`.
+    ///
+    /// iCalendar's default is UTF-8, and its § 3.1.4 still has the parameter
+    /// carried in every MIME transport, which an HTTP response is.
+    ///
+    /// `error`, from the MUST.
+    ///
+    // cite(RFC 5545 § 3.1.4): "The "charset" Content-Type parameter MUST be used in MIME transports to specify the charset being used."
+    CONTENT_TYPE_CALENDAR_CHARSET_MISSING = {
+        id: "content_type_calendar_charset_missing",
+        title: "A text/calendar response names no charset, which iCalendar requires in MIME transports",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_5545_3_1_4],
+        strength: Strength::Must,
     }
 }
 

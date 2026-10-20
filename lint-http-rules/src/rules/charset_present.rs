@@ -8,7 +8,11 @@ use crate::violations::content_type::{CONTENT_TYPE_CHARSET_MISSING, RFC_9110_8_3
 use crate::violations::ViolationDef;
 
 /// One entry: a text media type that does not say which encoding it used.
-static DECLARED: &[&ViolationDef] = &[&CONTENT_TYPE_CHARSET_MISSING];
+static DECLARED: &[&ViolationDef] = &[
+    &CONTENT_TYPE_CHARSET_MISSING,
+    &crate::violations::content_type::CONTENT_TYPE_MARKDOWN_CHARSET_MISSING,
+    &crate::violations::content_type::CONTENT_TYPE_CALENDAR_CHARSET_MISSING,
+];
 
 pub struct CharsetPresent;
 
@@ -69,7 +73,7 @@ impl RuleMeta for CharsetPresent {
     }
 
     fn description(&self) -> &'static str {
-        "This rule checks if `Content-Type` headers for text-based resources (starting with `text/`) include a `charset` parameter. Responses only, and the type is matched case-insensitively, so `TEXT/HTML` is in scope.\n\nThe parameter tells a recipient which character encoding the text was written in. Without it the recipient looks to the content itself, and where the content declares nothing either, it decodes by a default or a guess of its own — and text decoded in an encoding it was not written in is garbled. For `text/html` the finding says where else the page may declare it: HTML requires a page with no byte order mark and no `charset` here to carry a `<meta charset>`, and a header reader cannot see which of those a page has.\n\nHTTP does not require the parameter — RFC 9110 defines what `charset` means and mandates nothing about sending it — and most `text/*` registrations leave it optional, so this rule is a deliberate policy rather than a conformance check, reported at one level for every type it asks, the two whose registrations do require it (below) included. Only the parameter's presence is checked; whether its value names a registered charset is a separate rule's concern.\n\n**The JavaScript types are outside the policy**, because their own registration declines it: RFC 9239 §4 makes the parameter optional on `text/javascript` and the other `text/*` names it registers \"despite the recommendation in BCP 13 [RFC6838] for text/* types\", a module script is decoded as UTF-8 whatever the parameter says, and UTF-8 is assumed without it. The names are the ones RFC 9239 registers — `text/javascript` with its alias names, and `text/ecmascript` with its — so `text/x-javascript`, which browsers run and nothing registers, is still asked.\n\n**So are the types whose registration fixes the encoding at UTF-8**, for the same reason in stronger terms. HTML's registration of `text/event-stream` (§17.7) admits the parameter only with the value `utf-8`, says it \"serves no purpose\" and is allowed \"for compatibility with legacy servers\", and HTML decodes every event stream as UTF-8 (§9.2.6). RFC 6350 §3.1 makes vCard's charset UTF-8 with \"no way to override this\". WebVTT registers `text/vtt` with no parameter at all, and its parser decodes every file as UTF-8 (§6.1). There is no recipient guessing the encoding for the finding to warn about. `text/markdown` and `text/calendar` go the other way: RFC 7763 §2 says \"charset is REQUIRED\" and RFC 5545 §3.1 that it \"MUST be used in MIME transports\", so they are asked like the rest.\n\n**A response with no content to render is skipped**: `1xx`, `204`, `205` and `304`. The hazard this rule names is a recipient guessing the encoding of text it is about to render, and none of those messages carries any — the field beside them describes something the recipient is not receiving. A `304` is the case where the advice was not merely idle but contradictory, since §15.4.5 tells the sender not to generate representation metadata on one at all and `status_304_representation_metadata` reports it. **A response to `HEAD` is deliberately not skipped**: §8.2 makes its representation header fields describe the data a `GET` would have enclosed, so a charset absent there is absent from the representation.
+        "This rule checks if `Content-Type` headers for text-based resources (starting with `text/`) include a `charset` parameter. Responses only, and the type is matched case-insensitively, so `TEXT/HTML` is in scope.\n\nThe parameter tells a recipient which character encoding the text was written in. Without it the recipient looks to the content itself, and where the content declares nothing either, it decodes by a default or a guess of its own — and text decoded in an encoding it was not written in is garbled. For `text/html` the finding says where else the page may declare it: HTML requires a page with no byte order mark and no `charset` here to carry a `<meta charset>`, and a header reader cannot see which of those a page has.\n\nHTTP does not require the parameter — RFC 9110 defines what `charset` means and mandates nothing about sending it — and most `text/*` registrations leave it optional, so this rule is a deliberate policy rather than a conformance check, reported at one level for every type it asks except the two whose registrations do require it (below). Only the parameter's presence is checked; whether its value names a registered charset is a separate rule's concern.\n\n**The JavaScript types are outside the policy**, because their own registration declines it: RFC 9239 §4 makes the parameter optional on `text/javascript` and the other `text/*` names it registers \"despite the recommendation in BCP 13 [RFC6838] for text/* types\", a module script is decoded as UTF-8 whatever the parameter says, and UTF-8 is assumed without it. The names are the ones RFC 9239 registers — `text/javascript` with its alias names, and `text/ecmascript` with its — so `text/x-javascript`, which browsers run and nothing registers, is still asked.\n\n**So are the types whose registration fixes the encoding at UTF-8**, for the same reason in stronger terms. HTML's registration of `text/event-stream` (§17.7) admits the parameter only with the value `utf-8`, says it \"serves no purpose\" and is allowed \"for compatibility with legacy servers\", and HTML decodes every event stream as UTF-8 (§9.2.6). RFC 6350 §3.1 makes vCard's charset UTF-8 with \"no way to override this\". WebVTT registers `text/vtt` with no parameter at all, and its parser decodes every file as UTF-8 (§6.1). There is no recipient guessing the encoding for the finding to warn about. `text/markdown` and `text/calendar` go the other way: RFC 7763 §2 says \"charset is REQUIRED\" and RFC 5545 §3.1.4 that it \"MUST be used in MIME transports\", so each is reported under an entry of its own, at `error`.\n\n**A response with no content to render is skipped**: `1xx`, `204`, `205` and `304`. The hazard this rule names is a recipient guessing the encoding of text it is about to render, and none of those messages carries any — the field beside them describes something the recipient is not receiving. A `304` is the case where the advice was not merely idle but contradictory, since §15.4.5 tells the sender not to generate representation metadata on one at all and `status_304_representation_metadata` reports it. **A response to `HEAD` is deliberately not skipped**: §8.2 makes its representation header fields describe the data a `GET` would have enclosed, so a charset absent there is absent from the representation.
 
 The parameter list is read quote-aware, so a `;` inside a quoted value does not start a new parameter and text that merely looks like `charset=` inside another value does not count. If the quoting never closes, the rule declines to judge rather than report a charset missing that the value plainly carries — an unreadable parameter list is `content_type_valid`'s finding, not an absent charset."
     }
@@ -78,6 +82,8 @@ The parameter list is read quote-aware, so a `;` inside a quoted value does not 
         &[
             RFC_9110_8_3_1,
             RFC_9110_8_3_2,
+            crate::violations::content_type::RFC_7763_2,
+            crate::violations::content_type::RFC_5545_3_1_4,
             RFC_9239_4,
             HTML_IANA_17_7,
             RFC_6350_3_1,
@@ -117,6 +123,18 @@ The parameter list is read quote-aware, so a `;` inside a quoted value does not 
                 compliance: Compliance::Compliant,
                 label: Some("An event stream, which is always decoded as UTF-8"),
                 snippet: "HTTP/1.1 200 OK\nContent-Type: text/event-stream",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some(
+                    "(text/markdown's registration requires the parameter, with no default)",
+                ),
+                snippet: "HTTP/1.1 200 OK\nContent-Type: text/markdown",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(iCalendar has the parameter used in every MIME transport)"),
+                snippet: "HTTP/1.1 200 OK\nContent-Type: text/calendar",
             },
         ]
     }
@@ -245,12 +263,27 @@ impl Rule for CharsetPresent {
                         // mandates nothing; MDN defines it and stops there. Requiring it is this
                         // linter's policy, and the cite is the definition it rests on, not a MUST
                         // it does not have. Two registrations do require it (`text/markdown`,
-                        // `text/calendar`), and they are asked at the policy's one level.
+                        // `text/calendar`), and they are their own entries below.
                         // cite(MDN Content-Type): "Indicates the character encoding standard used. The value is case insensitive but lowercase is preferred."
+                        // Two registrations require the parameter, and each is
+                        // its own entry at its own keyword's level.
+                        // cite(RFC 7763 § 2): "Per Section 4.2.1 of [RFC6838], charset is REQUIRED."
+                        // cite(RFC 5545 § 3.1.4): "The "charset" Content-Type parameter MUST be used in MIME transports to specify the charset being used."
                         if !has_charset {
+                            let (def, why) = match essence.as_str() {
+                                "text/markdown" => (
+                                    &crate::violations::content_type::CONTENT_TYPE_MARKDOWN_CHARSET_MISSING,
+                                    "; RFC 7763 \u{a7}2 makes the parameter REQUIRED for text/markdown, with no default",
+                                ),
+                                "text/calendar" => (
+                                    &crate::violations::content_type::CONTENT_TYPE_CALENDAR_CHARSET_MISSING,
+                                    "; RFC 5545 \u{a7}3.1.4 has the parameter used in every MIME transport",
+                                ),
+                                _ => (&CONTENT_TYPE_CHARSET_MISSING, ""),
+                            };
                             return Some(ctx.report_with(
-                                &CONTENT_TYPE_CHARSET_MISSING,
-                                missing_sentence(&ct_str, &essence),
+                                def,
+                                format!("{}{why}", missing_sentence(&ct_str, &essence)),
                             ));
                         }
                     }
@@ -400,12 +433,12 @@ mod tests {
     #[case(
         "text/markdown",
         true,
-        Some("Content-Type 'text/markdown' names no charset, so nothing in the message says which character encoding its text is in, and a recipient decodes it by what the content declares, if anything, or by a default of its own")
+        Some("Content-Type 'text/markdown' names no charset, so nothing in the message says which character encoding its text is in, and a recipient decodes it by what the content declares, if anything, or by a default of its own; RFC 7763 \u{a7}2 makes the parameter REQUIRED for text/markdown, with no default")
     )]
     #[case(
         "text/calendar",
         true,
-        Some("Content-Type 'text/calendar' names no charset, so nothing in the message says which character encoding its text is in, and a recipient decodes it by what the content declares, if anything, or by a default of its own")
+        Some("Content-Type 'text/calendar' names no charset, so nothing in the message says which character encoding its text is in, and a recipient decodes it by what the content declares, if anything, or by a default of its own; RFC 5545 \u{a7}3.1.4 has the parameter used in every MIME transport")
     )]
     // A name that only begins like it is another type, and is asked.
     #[case(
@@ -449,8 +482,21 @@ mod tests {
             // The absence one sentence asks about outranks the one no sentence
             // asks about, which is the whole of this subject's ranking.
             let found = violation.clone().expect("a finding");
-            assert_eq!(found.violation, "content_type_charset_missing");
-            assert_eq!(found.severity, crate::lint::Severity::Info);
+            // Two registrations require the parameter, and each has its own
+            // entry at its keyword's level; every other type is the policy's.
+            let (id, level) = match found.message.as_str() {
+                m if m.contains("'text/markdown'") => (
+                    "content_type_markdown_charset_missing",
+                    crate::lint::Severity::Error,
+                ),
+                m if m.contains("'text/calendar'") => (
+                    "content_type_calendar_charset_missing",
+                    crate::lint::Severity::Error,
+                ),
+                _ => ("content_type_charset_missing", crate::lint::Severity::Info),
+            };
+            assert_eq!(found.violation, id);
+            assert_eq!(found.severity, level);
             assert_eq!(
                 violation.map(|v| v.message),
                 expected_message.map(|s| s.to_string())

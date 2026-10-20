@@ -762,7 +762,7 @@ sources:
     snippet: If an HTML document does not start with a BOM, and its encoding is not explicitly given by Content-Type metadata, and the document is not an iframe srcdoc document, then the encoding must be specified using a meta element with a charset attribute or a meta element with an http-equiv attribute in the Encoding declaration state.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 298
+      line: 331
   - label: link_header_valid
     section: § 4.2.4
     snippet: The as attribute specifies either a preload destination or a module preload destination for a preload request for the resource given by the href attribute. It is an enumerated attribute.
@@ -938,7 +938,7 @@ sources:
     snippet: Streams must be decoded using the UTF-8 decode algorithm.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 283
+      line: 316
     - file: lint-http-rules/src/violations/charset.rs
       line: 275
   - label: etag_or_last_modified_present
@@ -962,7 +962,7 @@ sources:
     snippet: The charset parameter may be provided. The parameter's value must be "utf-8". This parameter serves no purpose; it is only allowed for compatibility with legacy servers.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 282
+      line: 315
   - label: etag_or_last_modified_present
     section: § 17.7
     snippet: Finite resources are not expected to be labeled with this type.
@@ -1529,7 +1529,7 @@ sources:
     snippet: A WebVTT parser, given an input byte stream, a text track list of cues output, and a collection of CSS style sheets stylesheets, must decode the byte stream using the UTF-8 decode algorithm, and then must parse the resulting string according to the WebVTT parser algorithm below.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 285
+      line: 318
   - label: mod
     snippet: For readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
@@ -2778,7 +2778,7 @@ sources:
     snippet: Indicates the character encoding standard used. The value is case insensitive but lowercase is preferred.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 249
+      line: 267
 - label: MDN Expect-CT
   url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Expect-CT
   fragments:
@@ -4724,6 +4724,17 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 902
+- label: RFC 5545
+  url: https://www.rfc-editor.org/rfc/rfc5545.html
+  fragments:
+  - label: charset_present
+    section: § 3.1.4
+    snippet: The "charset" Content-Type parameter MUST be used in MIME transports to specify the charset being used.
+    cited_by:
+    - file: lint-http-rules/src/rules/charset_present.rs
+      line: 271
+    - file: lint-http-rules/src/violations/content_type.rs
+      line: 139
 - label: RFC 5646
   url: https://www.rfc-editor.org/rfc/rfc5646.html
   fragments:
@@ -5813,7 +5824,7 @@ sources:
     snippet: The charset (see [RFC3536] for internationalization terminology) for vCard is UTF-8 as defined in [RFC3629]. There is no way to override this.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 284
+      line: 317
 - label: RFC 6454
   url: https://www.rfc-editor.org/rfc/rfc6454.html
   fragments:
@@ -7921,6 +7932,17 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/status.rs
       line: 26
+- label: RFC 7763
+  url: https://www.rfc-editor.org/rfc/rfc7763.html
+  fragments:
+  - label: charset_present
+    section: § 2
+    snippet: Per Section 4.2.1 of [RFC6838], charset is REQUIRED.
+    cited_by:
+    - file: lint-http-rules/src/rules/charset_present.rs
+      line: 270
+    - file: lint-http-rules/src/violations/content_type.rs
+      line: 122
 - label: RFC 7838
   url: https://www.rfc-editor.org/rfc/rfc7838.html
   fragments:
@@ -9804,15 +9826,15 @@ sources:
     snippet: In a response to a HEAD request, the representation header fields describe the representation data that would have been enclosed in the content if the same request had been a GET.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 169
+      line: 187
   - label: charset_present (2)
     section: § 8.3.2
     snippet: HTTP uses "charset" names to indicate or negotiate the character encoding scheme
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 210
+      line: 228
     - file: lint-http-rules/src/violations/content_type.rs
-      line: 88
+      line: 104
   - label: charset_registered
     section: § 8.3
     snippet: 'The "Content-Type" header field indicates the media type of the associated representation: either the representation enclosed in the message content or the selected representation, as determined by the message semantics.'
@@ -10340,7 +10362,7 @@ sources:
     - file: lint-http-rules/src/rules/patch_partial_update.rs
       line: 162
     - file: lint-http-rules/src/violations/content_type.rs
-      line: 61
+      line: 77
   - label: content_type_present (2)
     section: § 8.3
     snippet: Content-Type = media-type
@@ -12636,7 +12658,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 374
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 184
+      line: 202
     - file: lint-http-rules/src/rules/content_type_registered.rs
       line: 145
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
@@ -12892,7 +12914,7 @@ sources:
     - file: lint-http-rules/src/helpers/response_content.rs
       line: 51
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 154
+      line: 172
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 185
     - file: lint-http-rules/src/rules/status_205_reset_content.rs
@@ -16502,7 +16524,7 @@ sources:
     - file: lint-http-rules/src/helpers/response_content.rs
       line: 45
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 153
+      line: 171
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 178
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
@@ -17873,13 +17895,13 @@ sources:
     snippet: In order to ensure interoperability and align with widespread implementation practices, the charset parameter is optional rather than required, despite the recommendation in BCP 13 [RFC6838] for text/* types.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 198
+      line: 216
   - label: charset_present (2)
     section: § 4.1
     snippet: The charset parameter is only used when processing a Script goal source; Module goal sources MUST always be processed as UTF-8.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 199
+      line: 217
     - file: lint-http-rules/src/rules/media_type_charset_valid.rs
       line: 197
   - label: charset_present (3)
@@ -17887,7 +17909,7 @@ sources:
     snippet: Else, the character encoding scheme is assumed to be UTF-8.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 200
+      line: 218
   - label: charset_registered
     section: § 4.1
     snippet: If present, the value of the charset parameter MUST be a registered charset [CHARSETS] and is considered valid if it matches the mime-charset production defined in Section 2.3 of [RFC2978].
