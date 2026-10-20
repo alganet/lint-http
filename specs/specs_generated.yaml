@@ -9008,13 +9008,13 @@ sources:
     snippet: If no "q" parameter is present, the default weight is 1.
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 335
+      line: 352
   - label: accept_and_content_type_negotiation (5)
     section: § 12.4.2
     snippet: The weight is normalized to a real number in the range 0 through 1, where 0.001 is the least preferred and 1 is the most preferred; a value of 0 means "not acceptable".
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 334
+      line: 351
   - label: accept_and_content_type_negotiation (6)
     section: § 12.5.1
     snippet: 'Accept = #( media-range [ weight ] )'
@@ -9028,13 +9028,15 @@ sources:
     snippet: If more than one media range applies to a given type, the most specific reference has precedence.
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 359
+      line: 280
+    - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
+      line: 373
   - label: accept_and_content_type_negotiation (8)
     section: § 12.5.1
     snippet: Recipients SHOULD process any parameter named "q" as weight, regardless of parameter ordering.
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 311
+      line: 324
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 410
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
@@ -9052,7 +9054,7 @@ sources:
     snippet: The asterisk "*" character is used to group media types into ranges, with "*/*" indicating all media types and "type/*" indicating all subtypes of that type.
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 300
+      line: 313
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 308
     - file: lint-http-rules/src/violations/media_range.rs
@@ -9064,13 +9066,13 @@ sources:
     snippet: The media-range can include media type parameters that are applicable to that range.
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 358
+      line: 372
   - label: accept_and_content_type_negotiation (12)
     section: § 12.5.1
     snippet: media-range    = ( "*/*" / ( type "/" "*" ) / ( type "/" subtype ) ) parameters
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 299
+      line: 312
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 257
   - label: accept_and_content_type_negotiation (13)
@@ -12564,7 +12566,7 @@ sources:
     - file: lint-http-rules/src/helpers/media_type.rs
       line: 514
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 312
+      line: 325
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
       line: 266
   - label: lint-http-rules/src/helpers/media_type.rs (4)
@@ -12632,7 +12634,7 @@ sources:
     - file: lint-http-rules/src/registries/mod.rs
       line: 52
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 360
+      line: 374
     - file: lint-http-rules/src/rules/charset_present.rs
       line: 184
     - file: lint-http-rules/src/rules/content_type_registered.rs
