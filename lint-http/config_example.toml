@@ -2778,6 +2778,10 @@ severity = "error"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.media_type_parameter_duplicated]
+# A media type names one parameter twice
+severity = "warn"
+
 [violations.media_type_suffix_empty]
 # A media type subtype ends in a bare plus
 # GRAMMAR obliges the sender, so this defaults to error.
