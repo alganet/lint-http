@@ -3066,6 +3066,10 @@ severity = "error"
 # A directive's allowlist is none of the permitted forms
 severity = "warn"
 
+[violations.permissions_policy_allowlist_item_ignored]
+# A Permissions-Policy allowlist holds an item a browser ignores
+severity = "info"
+
 [violations.permissions_policy_report_to_malformed]
 # A directive's report-to parameter is not a Token
 # MUST obliges the sender, so this defaults to error.
