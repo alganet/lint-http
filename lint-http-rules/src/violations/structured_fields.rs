@@ -40,6 +40,14 @@ pub const RFC_9651_4_2_3_3: SpecRef = SpecRef {
 
 /// Parsing a Dictionary: the loop that reads member after member, and the two
 /// steps a comma with nothing beside it fails.
+/// Parsing Parameters: a repeated key overwritten by the last.
+pub const RFC_9651_4_2_3_2: SpecRef = SpecRef {
+    spec: "RFC 9651",
+    section: Some("4.2.3.2"),
+    url: "https://www.rfc-editor.org/rfc/rfc9651.html#section-4.2.3.2",
+    note: "Parsing Parameters — a key the parameters already hold has its value overwritten by the later one",
+};
+
 pub const RFC_9651_4_2_2: SpecRef = SpecRef {
     spec: "RFC 9651",
     section: Some("4.2.2"),
@@ -183,6 +191,25 @@ defects! {
         message: "",
         default_severity: Severity::Warn,
         spec: &[RFC_9651_4_2_2],
+    }
+
+    /// One parameter key written twice on one member: `ExampleCache; hit;
+    /// ttl=-10; ttl=60`.
+    ///
+    /// The Dictionary key's sibling, one level down: § 4.2.3.2 overwrites a
+    /// parameter whose key it already holds, so the field parses, the
+    /// recipient acts on the last value, and the earlier one is dead text.
+    ///
+    /// `warn`, for the reason `structured_field_key_duplicated` gives: what is
+    /// lost is one parameter, not the field.
+    ///
+    // cite(RFC 9651 § 4.2.3.2): "If parameters already contains a key param_key (comparing character for character), overwrite its value with param_value."
+    STRUCTURED_FIELD_PARAMETER_DUPLICATED = {
+        id: "structured_field_parameter_duplicated",
+        title: "Structured field gives one parameter key more than once on a member",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_9651_4_2_3_2],
     }
 
     /// A Dictionary member name or a parameter name that is not a `key`:

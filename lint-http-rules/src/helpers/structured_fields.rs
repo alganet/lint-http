@@ -951,6 +951,39 @@ fn whitespace_beside_equals(key: &str, value: &str) -> Option<SfDefect> {
     })
 }
 
+/// The parameter keys one member writes more than once, each once, in the
+/// order of their second appearance. The member has parsed; an Inner List's
+/// own items carry parameters of their own, so only the ones after its `)`
+/// are the member's.
+// cite(RFC 9651 § 4.2.3.2): "If parameters already contains a key param_key (comparing character for character), overwrite its value with param_value."
+pub(crate) fn repeated_parameter_keys(member: &str) -> Vec<&str> {
+    let member = trim_ows(member);
+    let tail = if member.starts_with('(') {
+        match find_char_outside_quotes(member, ')') {
+            Some(close) => &member[close + 1..],
+            None => return Vec::new(),
+        }
+    } else {
+        member
+    };
+    let mut seen: Vec<&str> = Vec::new();
+    let mut repeated: Vec<&str> = Vec::new();
+    for part in split_semicolons_outside_quotes(tail).into_iter().skip(1) {
+        let key = trim_ows(part.split('=').next().unwrap_or(""));
+        if key.is_empty() {
+            continue;
+        }
+        if seen.contains(&key) {
+            if !repeated.contains(&key) {
+                repeated.push(key);
+            }
+        } else {
+            seen.push(key);
+        }
+    }
+    repeated
+}
+
 /// § 4.2.3.2 -- `;key` or `;key=value`, where a value is any bare Item.
 ///
 /// Every one of the seven types is admitted here, and the four that used to be

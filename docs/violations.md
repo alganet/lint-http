@@ -604,6 +604,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [structured_field_key_malformed](violations/structured_field_key_malformed.md) — Structured field key is not a key production
 - [structured_field_malformed](violations/structured_field_malformed.md) — Structured field value derives from no structured type
 - [structured_field_member_empty](violations/structured_field_member_empty.md) — Structured field writes a separator with nothing after it to separate
+- [structured_field_parameter_duplicated](violations/structured_field_parameter_duplicated.md) — Structured field gives one parameter key more than once on a member
 - [structured_field_value_empty](violations/structured_field_value_empty.md) — Structured field writes a value slot with nothing in it
 - [structured_field_value_malformed](violations/structured_field_value_malformed.md) — Structured field value is none of the bare item types
 - [sunset_conflicting](violations/sunset_conflicting.md) — A Sunset names a time before the Deprecation beside it

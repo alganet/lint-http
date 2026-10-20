@@ -28,6 +28,7 @@ Reports a configured header field whose value fails RFC 9651 Structured Fields p
 - [structured_field_key_malformed](../violations/structured_field_key_malformed.md) — Structured field key is not a key production
 - [structured_field_malformed](../violations/structured_field_malformed.md) — Structured field value derives from no structured type
 - [structured_field_member_empty](../violations/structured_field_member_empty.md) — Structured field writes a separator with nothing after it to separate
+- [structured_field_parameter_duplicated](../violations/structured_field_parameter_duplicated.md) — Structured field gives one parameter key more than once on a member
 - [structured_field_value_empty](../violations/structured_field_value_empty.md) — Structured field writes a value slot with nothing in it
 - [structured_field_value_malformed](../violations/structured_field_value_malformed.md) — Structured field value is none of the bare item types
 
@@ -38,6 +39,7 @@ Reports a configured header field whose value fails RFC 9651 Structured Fields p
 - [RFC 9651 §4.2.1.2](https://www.rfc-editor.org/rfc/rfc9651.html#section-4.2.1.2): Parsing an Inner List — space-separated Items between a `(` and a `)`, and the failure when the closing parenthesis never arrives
 - [RFC 9651 §4.2.3.1](https://www.rfc-editor.org/rfc/rfc9651.html#section-4.2.3.1): Parsing a Bare Item — seven types chosen by the value's first character, and a single step for a value that is none of them
 - [RFC 9651 §4.2.3.3](https://www.rfc-editor.org/rfc/rfc9651.html#section-4.2.3.3): Parsing a Key: a `key` opens with `lcalpha` or `*` and continues with `lcalpha`, DIGIT, `_`, `-`, `.` or `*` — the production every Dictionary member name and every parameter name is written in, and the one an uppercase letter fails
+- [RFC 9651 §4.2.3.2](https://www.rfc-editor.org/rfc/rfc9651.html#section-4.2.3.2): Parsing Parameters — a key the parameters already hold has its value overwritten by the later one
 - [RFC 9651 §3.3](https://www.rfc-editor.org/rfc/rfc9651.html#section-3.3): The bare item types, including the Date and Display String added over RFC 8941
 - [RFC 9651 §2.4](https://www.rfc-editor.org/rfc/rfc9651.html#section-2.4): Why a 9651 parser must accept the two new types: it parses everything an 8941 parser does, and more
 - [RFC 9651 §5](https://www.rfc-editor.org/rfc/rfc9651.html#section-5): The registry's "Structured Type" column — where the field_type each field is parsed as is published, for the fields that have one
@@ -139,6 +141,13 @@ Proxy-Status: revdns; digest=:YWJj
 ```http
 HTTP/1.1 200 OK
 Reporting-Endpoints: "https://example.com/reports"
+```
+
+### ❌ Bad one parameter key twice on a member: a recipient keeps the last, so ttl=-10 has no effect
+
+```http
+HTTP/1.1 200 OK
+Cache-Status: ExampleCache; hit; ttl=-10; ttl=60
 ```
 
 ### ❌ Bad Fetch defines Sec-Purpose as a token, and two of them are a List
