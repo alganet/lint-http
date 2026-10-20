@@ -483,6 +483,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [quoted_string_trailing_character_forbidden](violations/quoted_string_trailing_character_forbidden.md) — Quoted-string is followed by something after its closing DQUOTE
 - [qvalue_malformed](violations/qvalue_malformed.md) — Weight is not a qvalue
 - [range_equals_missing](violations/range_equals_missing.md) — Range value is written without its '='
+- [range_equals_whitespace_forbidden](violations/range_equals_whitespace_forbidden.md) — Range value writes whitespace before its '='
 - [range_position_malformed](violations/range_position_malformed.md) — Range position is not 1*DIGIT
 - [range_positions_conflicting](violations/range_positions_conflicting.md) — Range asks for a last-pos below its first-pos
 - [range_spec_character_forbidden](violations/range_spec_character_forbidden.md) — Range specifier holds an octet no range-spec admits

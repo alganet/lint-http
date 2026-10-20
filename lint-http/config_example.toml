@@ -3245,6 +3245,11 @@ severity = "error"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.range_equals_whitespace_forbidden]
+# Range value writes whitespace before its '='
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.range_position_malformed]
 # Range position is not 1*DIGIT
 # GRAMMAR obliges the sender, so this defaults to error.
