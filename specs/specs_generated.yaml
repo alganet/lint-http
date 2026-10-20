@@ -650,7 +650,7 @@ sources:
     - file: lint-http-rules/src/helpers/framing.rs
       line: 28
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 243
+      line: 256
     - file: lint-http-rules/src/violations/x_frame_options.rs
       line: 131
   - label: lint-http-rules/src/helpers/framing.rs (3)
@@ -660,7 +660,7 @@ sources:
     - file: lint-http-rules/src/helpers/framing.rs
       line: 87
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 245
+      line: 258
     - file: lint-http-rules/src/violations/x_frame_options.rs
       line: 70
   - label: lint-http-rules/src/helpers/framing.rs (4)
@@ -696,7 +696,7 @@ sources:
     - file: lint-http-rules/src/helpers/framing.rs
       line: 90
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 247
+      line: 260
   - label: refresh_header_syntax
     section: § 7.8
     snippet: It takes the same value and works largely the same.
@@ -728,19 +728,19 @@ sources:
     snippet: HTTP response header is a way of controlling whether and how a Document may be loaded inside of a child navigable
     cited_by:
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 127
+      line: 126
   - label: x_frame_options_value_valid (2)
     section: § 7.7
     snippet: It was originally defined in HTTP Header Field X-Frame-Options, but the definition and processing model here supersedes that document.
     cited_by:
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 126
+      line: 125
   - label: x_frame_options_value_valid (3)
     section: § 7.7
     snippet: This means it contains multiple invalid values, which we treat the same way as if the header was omitted entirely.
     cited_by:
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 246
+      line: 259
 - label: HTML Semantics
   url: https://html.spec.whatwg.org/multipage/semantics.html
   type: text/html
@@ -1236,7 +1236,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
       line: 519
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 244
+      line: 257
     - file: lint-http-rules/src/violations/x_frame_options.rs
       line: 132
   - label: content_security_policy_and_frame_options_consistent (4)
@@ -3772,7 +3772,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1765
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 370
+      line: 372
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
       line: 396
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
@@ -4180,19 +4180,19 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 980
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 384
+      line: 386
   - label: location_header_uri_valid
     section: § 4.1
     snippet: URI-reference = URI / relative-ref
     cited_by:
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 272
+      line: 271
   - label: location_header_uri_valid (2)
     section: § 4.4
     snippet: The most frequent examples of same-document references are relative references that are empty or include only the number sign ("#") separator followed by a fragment identifier.
     cited_by:
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 328
+      line: 330
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
       line: 332
   - label: oauth2_code_flow
@@ -10460,7 +10460,7 @@ sources:
     - file: lint-http-rules/src/rules/context_fields_direction.rs
       line: 61
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 270
+      line: 269
     - file: lint-http-rules/src/violations/location.rs
       line: 148
   - label: context_fields_direction (8)
@@ -11044,7 +11044,7 @@ sources:
     - file: lint-http-rules/src/rules/last_modified_rfc1123_syntax.rs
       line: 138
     - file: lint-http-rules/src/rules/retry_after_date_or_delay.rs
-      line: 215
+      line: 223
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 943
     - file: lint-http-rules/src/violations/expires.rs
@@ -11122,7 +11122,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1396
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 273
+      line: 272
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
       line: 443
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
@@ -11724,7 +11724,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1051
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 457
+      line: 473
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 443
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
@@ -12276,7 +12276,7 @@ sources:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
       line: 226
     - file: lint-http-rules/src/rules/retry_after_date_or_delay.rs
-      line: 139
+      line: 141
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
       line: 153
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
@@ -12294,7 +12294,7 @@ sources:
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
       line: 226
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 139
+      line: 140
     - file: lint-http-rules/src/rules/x_xss_protection_value_valid.rs
       line: 131
     - file: lint-http-rules/src/violations/field.rs
@@ -12514,7 +12514,7 @@ sources:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 360
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 313
+      line: 315
     - file: lint-http-rules/src/rules/max_forwards_numeric.rs
       line: 180
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
@@ -13398,31 +13398,31 @@ sources:
     snippet: A Location field value cannot allow a list of members because the comma list separator is a valid data character within a URI-reference.
     cited_by:
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 294
+      line: 293
   - label: location_header_uri_valid (2)
     section: § 10.2.2
     snippet: If an invalid message is sent with multiple Location field lines, a recipient along the path might combine those field lines into one value.
     cited_by:
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 295
+      line: 294
   - label: Location grammar
     section: § 10.2.2
     snippet: Location = URI-reference
     cited_by:
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 271
+      line: 270
   - label: location_header_uri_valid (3)
     section: § 16.3.2.2
     snippet: because URIs can include commas, it is not possible to reliably distinguish between a single value that includes a comma from two values
     cited_by:
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 296
+      line: 295
   - label: location_header_uri_valid (4)
     section: § 5.5
     snippet: Fields that expect to contain a comma within a member, such as within an HTTP-date or URI-reference element, ought to be defined with delimiters around that element to distinguish any comma within that data from potential list separators.
     cited_by:
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 293
+      line: 292
   - label: location_on_redirect_present
     section: § 10.2.2
     snippet: For 201 (Created) responses, the Location value refers to the primary resource created by the request.
@@ -14360,13 +14360,13 @@ sources:
     snippet: A delay-seconds value is a non-negative decimal integer, representing time in seconds.
     cited_by:
     - file: lint-http-rules/src/rules/retry_after_date_or_delay.rs
-      line: 179
+      line: 187
   - label: retry_after_date_or_delay (2)
     section: § 10.2.3
     snippet: Retry-After = HTTP-date / delay-seconds
     cited_by:
     - file: lint-http-rules/src/rules/retry_after_date_or_delay.rs
-      line: 157
+      line: 160
     - file: lint-http-rules/src/violations/retry_after.rs
       line: 83
   - label: retry_after_status_valid

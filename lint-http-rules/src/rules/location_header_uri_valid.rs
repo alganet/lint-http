@@ -235,46 +235,45 @@ impl Rule for LocationHeaderUriValid {
     ) -> Vec<Violation> {
         // Single-finding body behind an Option: `?` ends it early, and the
         // one finding (or none) becomes the vector.
-        let finding = || -> Option<Violation> {
-            let Some(resp) = &tx.response else {
-                return None;
-            };
+        let Some(resp) = &tx.response else {
+            return Vec::new();
+        };
 
-            // The field, and the one production its value is measured against. No
-            // status gate: which statuses may carry the field at all is
-            // `redirect_status_and_location_valid`'s question, and the
-            // grammar is the same whatever status line preceded it.
-            //
-            // The value is read as the sender wrote it, every octet decoded to the
-            // `char` of the same value. `to_str` admits only visible US-ASCII, so a
-            // `Location` carrying %xFF would otherwise become "this response has no
-            // `Location` field" — a claim about the message, where the defect belongs
-            // to one octet. A URI *is* written in a subset of US-ASCII, which is why
-            // the old guard produced the right verdict; it announced the wrong reason
-            // ("not valid UTF-8" of a value that may be perfectly good UTF-8) and the
-            // octet check below states the real one.
-            //
-            // The header section only. Whether *any* field may appear in a trailer
-            // section is § 6.5.1's deny-by-default question and
-            // `trailer_fields_valid`'s finding, and a `Location` arriving
-            // after the content could not have redirected anything.
-            //
-            // And the sentence that makes every finding below a violation rather than
-            // advice, which is § 2.2's and not § 10.2.2's: § 10.2.2 defines the field
-            // and forbids nothing about it, so a `Location` on a status that has no use
-            // for one is advice (`redirect_status_and_location_valid` says so
-            // on its own page). A value that is not a `URI-reference` is a different
-            // matter — the field has an ABNF rule, and a sender is forbidden from
-            // generating a protocol element that does not match it.
-            //
-            // cite(RFC 9110 § 10.2.2): "The "Location" header field is used in some responses to refer to a specific resource in relation to the response."
-            // cite(RFC 9110 § 10.2.2, label: Location grammar): "Location = URI-reference"
-            // cite(RFC 3986 § 4.1): "URI-reference = URI / relative-ref"
-            // cite(RFC 9110 § 2.2): "A sender MUST NOT generate protocol elements that do not match the grammar defined by the corresponding ABNF rules."
-            let value = combined_field_value_as_written(&resp.headers, "location")?;
-            let lines = resp.headers.get_all("location").iter().count();
+        // The field, and the one production its value is measured against. No
+        // status gate: which statuses may carry the field at all is
+        // `redirect_status_and_location_valid`'s question, and the
+        // grammar is the same whatever status line preceded it.
+        //
+        // The value is read as the sender wrote it, every octet decoded to the
+        // `char` of the same value. `to_str` admits only visible US-ASCII, so a
+        // `Location` carrying %xFF would otherwise become "this response has no
+        // `Location` field" — a claim about the message, where the defect belongs
+        // to one octet. A URI *is* written in a subset of US-ASCII, which is why
+        // the old guard produced the right verdict; it announced the wrong reason
+        // ("not valid UTF-8" of a value that may be perfectly good UTF-8) and the
+        // octet check below states the real one.
+        //
+        // The header section only. Whether *any* field may appear in a trailer
+        // section is § 6.5.1's deny-by-default question and
+        // `trailer_fields_valid`'s finding, and a `Location` arriving
+        // after the content could not have redirected anything.
+        //
+        // And the sentence that makes every finding below a violation rather than
+        // advice, which is § 2.2's and not § 10.2.2's: § 10.2.2 defines the field
+        // and forbids nothing about it, so a `Location` on a status that has no use
+        // for one is advice (`redirect_status_and_location_valid` says so
+        // on its own page). A value that is not a `URI-reference` is a different
+        // matter — the field has an ABNF rule, and a sender is forbidden from
+        // generating a protocol element that does not match it.
+        //
+        // cite(RFC 9110 § 10.2.2): "The "Location" header field is used in some responses to refer to a specific resource in relation to the response."
+        // cite(RFC 9110 § 10.2.2, label: Location grammar): "Location = URI-reference"
+        // cite(RFC 3986 § 4.1): "URI-reference = URI / relative-ref"
+        // cite(RFC 9110 § 2.2): "A sender MUST NOT generate protocol elements that do not match the grammar defined by the corresponding ABNF rules."
+        let joined = combined_field_value_as_written(&resp.headers, "location");
+        let lines = resp.headers.get_all("location").iter().count();
 
-            if lines > 1 {
+        let repeated = joined.as_ref().filter(|_| lines > 1).map(|value| {
                 // `Location = URI-reference` has no `#(...)` alternative, so § 5.3's
                 // exception does not apply and one message carries at most one field
                 // line.
@@ -294,24 +293,27 @@ impl Rule for LocationHeaderUriValid {
                 // cite(RFC 9110 § 10.2.2): "A Location field value cannot allow a list of members because the comma list separator is a valid data character within a URI-reference."
                 // cite(RFC 9110 § 10.2.2): "If an invalid message is sent with multiple Location field lines, a recipient along the path might combine those field lines into one value."
                 // cite(RFC 9110 § 16.3.2.2): "because URIs can include commas, it is not possible to reliably distinguish between a single value that includes a comma from two values"
-                return Some(ctx.report_with(&FIELD_LINE_DUPLICATED, format!(
+                ctx.report_with(&FIELD_LINE_DUPLICATED, format!(
                     "{}. The comma a recipient joins them with is a valid data character inside a URI-reference, so the combined value is a well-formed reference to neither resource (RFC 9110 §10.2.2)",
                     crate::helpers::headers::singleton_field_preamble(
                         "Location",
                         lines,
-                        &shown_in_finding(&value),
+                        &shown_in_finding(value),
                         "`Location = URI-reference` has no comma-separated-list alternative",
                     )
-                )));
-            }
+                ))
+        });
 
+        // Single-finding body behind an Option, over one value: `?` ends it
+        // early, and the one finding (or none) becomes the vector.
+        let finding = |value: &str| -> Option<Violation> {
             // Trimming `OWS` and only `OWS`: the value carries one `char` per octet, so
             // U+00A0 in it is the octet %xA0, which is `obs-text` and not whitespace of
             // any kind — removing it would report an empty value for a defect that
             // octet has.
             //
             // cite(RFC 9110 § 5.5): "A field value does not include leading or trailing whitespace.  When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value."
-            let value = trim_ows(&value);
+            let value = trim_ows(value);
 
             if value.is_empty() {
                 // **No honest quote for this one**, and it is the rule's only finding
@@ -447,7 +449,21 @@ impl Rule for LocationHeaderUriValid {
 
             None
         };
-        let mut out = Vec::from_iter(finding());
+        // The repetition is one finding, and each distinct line is still a
+        // reference its sender wrote.
+        let mut out = Vec::new();
+        if let Some(repeated) = repeated {
+            out.push(repeated);
+            let mut read: Vec<String> = Vec::new();
+            for line in crate::helpers::headers::field_lines_as_written(&resp.headers, "location") {
+                if !read.contains(&line) {
+                    out.extend(finding(&line));
+                    read.push(line);
+                }
+            }
+        } else if let Some(value) = &joined {
+            out.extend(finding(value));
+        }
 
         // A userinfo is no defect of the grammar, so it is not one more
         // `return` in the walk above: a malformed host or a stray octet
@@ -455,18 +471,13 @@ impl Rule for LocationHeaderUriValid {
         // line is read on its own, since a second line is a reference the
         // sender generated too, and the join above reads neither.
         // cite(RFC 9110 § 4.2.4): "A sender MUST NOT generate the userinfo subcomponent (and its "@" delimiter) when an "http" or "https" URI reference is generated within a message as a target URI or field value."
-        if let Some(resp) = &tx.response {
-            for line in crate::helpers::headers::field_lines_as_written(&resp.headers, "location") {
-                if let Some(userinfo) =
-                    crate::helpers::authority::http_reference_userinfo(trim_ows(&line))
-                {
-                    out.push(
-                        ctx.report_with(
-                            &URI_USERINFO_FORBIDDEN,
-                            userinfo.message("Location value"),
-                        ),
-                    );
-                }
+        for line in crate::helpers::headers::field_lines_as_written(&resp.headers, "location") {
+            if let Some(userinfo) =
+                crate::helpers::authority::http_reference_userinfo(trim_ows(&line))
+            {
+                out.push(
+                    ctx.report_with(&URI_USERINFO_FORBIDDEN, userinfo.message("Location value")),
+                );
             }
         }
         out
@@ -539,6 +550,35 @@ mod tests {
             "{}",
             String::from_utf8_lossy(value)
         );
+    }
+
+    /// The repetition is one finding and each distinct line is still read: a
+    /// malformed first line beside a good one draws its own finding.
+    #[test]
+    fn a_repeated_field_is_still_read_line_by_line() {
+        let ids = |lines: &[&str]| -> Vec<String> {
+            let pairs: Vec<(&str, &str)> = lines.iter().map(|l| ("location", *l)).collect();
+            let tx = crate::test_helpers::make_test_transaction_with_response(302, &pairs);
+            crate::test_helpers::run_rule_all(
+                &LocationHeaderUriValid,
+                &tx,
+                &crate::transaction_history::TransactionHistory::empty(),
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                    "location_header_uri_valid",
+                ]),
+            )
+            .into_iter()
+            .map(|v| v.violation)
+            .collect()
+        };
+        let bad = ids(&["/a b", "/c"]);
+        assert!(bad.iter().any(|v| v == "field_line_duplicated"), "{bad:?}");
+        assert!(
+            bad.iter().any(|v| v == "uri_character_forbidden"),
+            "{bad:?}"
+        );
+        let good = ids(&["/c", "/c"]);
+        assert_eq!(good, ["field_line_duplicated"], "{good:?}");
     }
 
     /// The empty-host finding shows the reference with its password withheld,

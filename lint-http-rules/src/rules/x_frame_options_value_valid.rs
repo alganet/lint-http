@@ -118,20 +118,21 @@ impl Rule for XFrameOptionsValueValid {
         _history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
-        // Single-finding body behind an Option: `?` ends it early, and the
-        // one finding (or none) becomes the vector.
-        let finding = || -> Option<Violation> {
+        // The repetition and each distinct line's value, collected.
+        let finding = || -> Vec<Violation> {
             // It is a response header, so only the response side is inspected. RFC 7034
             // originally defined it; the HTML Standard's §7.7 definition governs now.
             // cite(HTML Speculative Loading § 7.7): "It was originally defined in HTTP Header Field X-Frame-Options, but the definition and processing model here supersedes that document."
             // cite(HTML Speculative Loading § 7.7): "HTTP response header is a way of controlling whether and how a Document may be loaded inside of a child navigable"
-            let resp = tx.response.as_ref()?;
+            let Some(resp) = tx.response.as_ref() else {
+                return Vec::new();
+            };
 
             let headers = &resp.headers;
 
             let count = headers.get_all("x-frame-options").iter().count();
             if count == 0 {
-                return None;
+                return Vec::new();
             }
 
             // The value ABNF is a single token, not a list, so a sender may not repeat
@@ -141,10 +142,13 @@ impl Rule for XFrameOptionsValueValid {
             // What the lines leave in force is not a matter of reading them
             // against each other: HTML's model reads them as the one list their
             // join spells, and says what that list does.
-            let read = crate::helpers::framing::frame_options(headers)?;
+            let Some(read) = crate::helpers::framing::frame_options(headers) else {
+                return Vec::new();
+            };
             let overridden = crate::helpers::framing::FrameAncestors::of(headers).is_some();
+            let mut out = Vec::new();
             if count > 1 {
-                return Some(ctx.report_with(
+                out.push(ctx.report_with(
                     &FIELD_LINE_DUPLICATED,
                     format!(
                         "{}. {}",
@@ -166,34 +170,33 @@ impl Rule for XFrameOptionsValueValid {
             // inside visible US-ASCII, so a value the string reader refuses is a
             // value that is neither of them — which the unsupported-value finding
             // at the end says, and it can quote what arrived.
-            let hv = headers
-                .get_all("x-frame-options")
-                .iter()
-                .next()
-                .expect("a field line, since the count above is one");
-            let line = crate::helpers::headers::field_line_as_written(hv);
-            let val = crate::helpers::headers::trim_ows(&line);
+            // Each distinct line is a value its sender wrote, read beside the
+            // repetition. What a user agent applies is stated in the single
+            // line's wording, which describes the section's joined values
+            // without opening a sentence of its own.
+            let judge = |line: &str| -> Option<Violation> {
+                let val = crate::helpers::headers::trim_ows(line);
 
-            // The two conforming values; the match is case-insensitive because the
-            // processing model lowercases each value before comparing.
-            if val.eq_ignore_ascii_case("DENY") || val.eq_ignore_ascii_case("SAMEORIGIN") {
-                return None;
-            }
+                // The two conforming values; the match is case-insensitive because the
+                // processing model lowercases each value before comparing.
+                if val.eq_ignore_ascii_case("DENY") || val.eq_ignore_ascii_case("SAMEORIGIN") {
+                    return None;
+                }
 
-            // ALLOW-FROM was RFC 7034's third variant, and it reports its own id
-            // rather than the unsupported-value one beside it: the repair is not
-            // in this field at all.
-            // `get` rather than `[..10]`: one `char` per octet is not one *byte*
-            // per octet once an `obs-text` octet is in the value, so a byte index
-            // can land inside a code point and the slice would panic.
-            if val
-                .get(..10)
-                .is_some_and(|prefix| prefix.eq_ignore_ascii_case("ALLOW-FROM"))
-            {
-                // Beside an enforced `frame-ancestors` nothing reads it, and the
-                // directive it would be replaced by is already there: the
-                // response is protected, and the value is only obsolete.
-                return Some(ctx.report_with(
+                // ALLOW-FROM was RFC 7034's third variant, and it reports its own id
+                // rather than the unsupported-value one beside it: the repair is not
+                // in this field at all.
+                // `get` rather than `[..10]`: one `char` per octet is not one *byte*
+                // per octet once an `obs-text` octet is in the value, so a byte index
+                // can land inside a code point and the slice would panic.
+                if val
+                    .get(..10)
+                    .is_some_and(|prefix| prefix.eq_ignore_ascii_case("ALLOW-FROM"))
+                {
+                    // Beside an enforced `frame-ancestors` nothing reads it, and the
+                    // directive it would be replaced by is already there: the
+                    // response is protected, and the value is only obsolete.
+                    return Some(ctx.report_with(
                     match overridden {
                         true => &X_FRAME_OPTIONS_ALLOW_FROM_REDUNDANT,
                         false => &X_FRAME_OPTIONS_ALLOW_FROM_OBSOLETE,
@@ -209,18 +212,28 @@ impl Rule for XFrameOptionsValueValid {
                         what_a_user_agent_applies(&read, false, overridden)
                     ),
                 ));
-            }
+                }
 
-            Some(ctx.report_with(
-                &X_FRAME_OPTIONS_INVALID,
-                format!(
-                    "X-Frame-Options contains unsupported value: '{}', {}",
-                    crate::helpers::shown::shown_in_finding(val),
-                    what_a_user_agent_applies(&read, false, overridden)
-                ),
-            ))
+                Some(ctx.report_with(
+                    &X_FRAME_OPTIONS_INVALID,
+                    format!(
+                        "X-Frame-Options contains unsupported value: '{}', {}",
+                        crate::helpers::shown::shown_in_finding(val),
+                        what_a_user_agent_applies(&read, false, overridden)
+                    ),
+                ))
+            };
+            let mut seen: Vec<String> = Vec::new();
+            for hv in headers.get_all("x-frame-options") {
+                let line = crate::helpers::headers::field_line_as_written(hv);
+                if !seen.contains(&line) {
+                    out.extend(judge(&line));
+                    seen.push(line);
+                }
+            }
+            out
         };
-        Vec::from_iter(finding())
+        finding()
     }
 }
 
@@ -401,6 +414,34 @@ mod tests {
         .expect("a finding");
         assert_eq!(found.violation, id, "{value}");
         assert_eq!(found.severity, crate::lint::Severity::Error, "{value}");
+    }
+    /// The repetition is one finding and each distinct line is still read: a
+    /// malformed first line beside a good one draws its own finding.
+    #[test]
+    fn a_repeated_field_is_still_read_line_by_line() {
+        let ids = |lines: &[&str]| -> Vec<String> {
+            let pairs: Vec<(&str, &str)> = lines.iter().map(|l| ("x-frame-options", *l)).collect();
+            let tx = crate::test_helpers::make_test_transaction_with_response(200, &pairs);
+            crate::test_helpers::run_rule_all(
+                &XFrameOptionsValueValid,
+                &tx,
+                &crate::transaction_history::TransactionHistory::empty(),
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                    "x_frame_options_value_valid",
+                ]),
+            )
+            .into_iter()
+            .map(|v| v.violation)
+            .collect()
+        };
+        let bad = ids(&["ALLOWALL", "DENY"]);
+        assert!(bad.iter().any(|v| v == "field_line_duplicated"), "{bad:?}");
+        assert!(
+            bad.iter().any(|v| v == "x_frame_options_invalid"),
+            "{bad:?}"
+        );
+        let good = ids(&["DENY", "DENY"]);
+        assert_eq!(good, ["field_line_duplicated"], "{good:?}");
     }
 
     #[test]
