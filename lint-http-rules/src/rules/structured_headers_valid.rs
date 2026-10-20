@@ -32,6 +32,7 @@ static DECLARED: &[&ViolationDef] = &[
     &STRUCTURED_FIELD_VALUE_MALFORMED,
     &STRUCTURED_FIELD_INNER_LIST_MALFORMED,
     &STRUCTURED_FIELD_KEY_DUPLICATED,
+    &crate::violations::structured_fields::STRUCTURED_FIELD_PARAMETER_DUPLICATED,
 ];
 
 /// The fields whose registry cell is blank and whose own document states the
@@ -120,20 +121,45 @@ impl StructuredHeadersValid {
                     defect.message
                 ),
             )],
-            Ok(keys) => repeated(&keys)
-                .into_iter()
-                .map(|key| {
-                    ctx.by(party).report_with(
-                        &STRUCTURED_FIELD_KEY_DUPLICATED,
-                        format!(
-                            "The {} header '{}' gives the Dictionary key '{}' more than once; \
-                             a recipient keeps the last and ignores the others, so the earlier \
-                             ones have no effect",
-                            section, hdr, key
-                        ),
-                    )
-                })
-                .collect(),
+            Ok(keys) => {
+                let mut out: Vec<Violation> = repeated(&keys)
+                    .into_iter()
+                    .map(|key| {
+                        ctx.by(party).report_with(
+                            &STRUCTURED_FIELD_KEY_DUPLICATED,
+                            format!(
+                                "The {} header '{}' gives the Dictionary key '{}' more than once; \
+                                 a recipient keeps the last and ignores the others, so the earlier \
+                                 ones have no effect",
+                                section, hdr, key
+                            ),
+                        )
+                    })
+                    .collect();
+                // A member's parameters are keyed too, one level down, and
+                // § 4.2.3.2 resolves a repeated one the same way.
+                let members = match ty {
+                    StructuredType::Item => vec![joined.as_str()],
+                    _ => crate::helpers::structured_fields::split_commas_outside_quotes(&joined),
+                };
+                for member in members {
+                    for key in crate::helpers::structured_fields::repeated_parameter_keys(member) {
+                        out.push(ctx.by(party).report_with(
+                            &crate::violations::structured_fields::STRUCTURED_FIELD_PARAMETER_DUPLICATED,
+                            format!(
+                                "The {} header '{}' gives the parameter '{}' more than once on the member '{}'; \
+                                 a recipient keeps the last and ignores the others, so the earlier \
+                                 ones have no effect",
+                                section,
+                                hdr,
+                                key,
+                                crate::helpers::shown::shown_in_finding(crate::helpers::headers::trim_ows(member))
+                            ),
+                        ));
+                    }
+                }
+                out
+            }
         }
     }
 
@@ -280,6 +306,7 @@ headers = ["Accept-CH", "Accept-Query", "Accept-Signature",
             RFC_9651_4_2_1_2,
             RFC_9651_4_2_3_1,
             RFC_9651_4_2_3_3,
+            crate::violations::structured_fields::RFC_9651_4_2_3_2,
             RFC_9651_3_3,
             RFC_9651_2_4,
             RFC_9651_5,
@@ -348,6 +375,11 @@ headers = ["Accept-CH", "Accept-Query", "Accept-Signature",
                 compliance: Compliance::NonCompliant,
                 label: Some("a String is an Item, and Reporting-Endpoints is a Dictionary"),
                 snippet: "HTTP/1.1 200 OK\nReporting-Endpoints: \"https://example.com/reports\"\n",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("one parameter key twice on a member: a recipient keeps the last, so ttl=-10 has no effect"),
+                snippet: "HTTP/1.1 200 OK\nCache-Status: ExampleCache; hit; ttl=-10; ttl=60\n",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -629,6 +661,34 @@ mod tests {
             "`{}` meets the criterion the list states and is not on it",
             name
         );
+    }
+
+    /// § 4.2.3.2 keeps the last of a repeated parameter key, as § 4.2.2 keeps
+    /// the last Dictionary key: each repeated key is reported once per member,
+    /// and an Inner List's items' own parameters are not the member's.
+    #[rstest]
+    #[case::item_in_a_list("cache-status", "ExampleCache; hit; ttl=-10; ttl=60", &["ttl"])]
+    #[case::proxy_status("proxy-status", "ExampleProxy; error=foo; error=http_protocol_error", &["error"])]
+    #[case::second_member("cache-status", "A; hit, B; fwd=uri-miss; fwd=miss", &["fwd"])]
+    #[case::distinct("cache-status", "ExampleCache; hit; ttl=60", &[])]
+    #[case::inner_items_own("link-template", r#"("/a";x=1 "/b";x=2);y=1"#, &[])]
+    fn a_parameter_key_given_twice_on_a_member_is_reported(
+        #[case] name: &str,
+        #[case] value: &str,
+        #[case] keys: &[&str],
+    ) {
+        let found: Vec<_> = typed_findings(name, value)
+            .into_iter()
+            .filter(|v| v.violation == "structured_field_parameter_duplicated")
+            .collect();
+        assert_eq!(found.len(), keys.len(), "{value}: {found:?}");
+        for (v, key) in found.iter().zip(keys) {
+            assert!(
+                v.message.contains(&format!("parameter '{key}'")),
+                "{}",
+                v.message
+            );
+        }
     }
 
     /// The other half of the same claim, and the half a list can only get wrong
@@ -1206,8 +1266,12 @@ mod tests {
                     let found = found.unwrap_or_else(|| {
                         panic!("rule accepts its NonCompliant example {:?}", ex.snippet)
                     });
-                    // A repeated key is the one finding on a field that parsed.
-                    let said = if found.violation == STRUCTURED_FIELD_KEY_DUPLICATED.id {
+                    // A repeated key, a Dictionary's or a member's parameter's, is
+                    // the one finding on a field that parsed.
+                    let said = if found.violation == STRUCTURED_FIELD_KEY_DUPLICATED.id
+                        || found.violation
+                            == crate::violations::structured_fields::STRUCTURED_FIELD_PARAMETER_DUPLICATED.id
+                    {
                         "keeps the last"
                     } else {
                         "fails Structured Fields"
