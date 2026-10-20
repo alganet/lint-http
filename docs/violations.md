@@ -603,6 +603,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [uri_authority_missing](violations/uri_authority_missing.md) — An http or https reference names no authority
 - [uri_bracket_forbidden](violations/uri_bracket_forbidden.md) — Path, query or fragment holds a square bracket
 - [uri_character_forbidden](violations/uri_character_forbidden.md) — Value holds a character no URI is written with
+- [uri_fragment_character_forbidden](violations/uri_fragment_character_forbidden.md) — A fragment holds a number sign of its own
 - [uri_host_bracket_forbidden](violations/uri_host_bracket_forbidden.md) — Host holds a square bracket outside an IP literal
 - [uri_host_character_forbidden](violations/uri_host_character_forbidden.md) — Host holds a character outside the registered-name alphabet
 - [uri_host_closing_bracket_missing](violations/uri_host_closing_bracket_missing.md) — Host opens an IP literal and never closes it

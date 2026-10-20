@@ -8,15 +8,17 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::field::{FIELD_LINE_DUPLICATED, RFC_9110_5_3};
 use crate::violations::location::LOCATION_EMPTY;
+use crate::violations::request_target::RFC_3986_3_5;
 use crate::violations::uri::{
     host_and_port as host_and_port_defect, scheme_name, PERCENT_ENCODING_DIGITS_MISSING,
     PERCENT_ENCODING_MALFORMED, RFC_3986_2, RFC_3986_2_1, RFC_3986_3_1, RFC_3986_3_2_2,
     RFC_3986_3_2_3, RFC_9110_4_2_1, RFC_9110_4_2_2, RFC_9110_4_2_4, URI_BRACKET_FORBIDDEN,
-    URI_CHARACTER_FORBIDDEN, URI_HOST_BRACKET_FORBIDDEN, URI_HOST_CHARACTER_FORBIDDEN,
-    URI_HOST_CLOSING_BRACKET_MISSING, URI_HOST_EMPTY, URI_HOST_IP_LITERAL_DELIMITER_MISSING,
-    URI_HOST_IP_LITERAL_MALFORMED, URI_HOST_TRAILING_CHARACTER_FORBIDDEN,
-    URI_PORT_CHARACTER_FORBIDDEN, URI_SCHEME_CHARACTER_FORBIDDEN, URI_SCHEME_EMPTY,
-    URI_SCHEME_LEADING_LETTER_MISSING, URI_USERINFO_FORBIDDEN,
+    URI_CHARACTER_FORBIDDEN, URI_FRAGMENT_CHARACTER_FORBIDDEN, URI_HOST_BRACKET_FORBIDDEN,
+    URI_HOST_CHARACTER_FORBIDDEN, URI_HOST_CLOSING_BRACKET_MISSING, URI_HOST_EMPTY,
+    URI_HOST_IP_LITERAL_DELIMITER_MISSING, URI_HOST_IP_LITERAL_MALFORMED,
+    URI_HOST_TRAILING_CHARACTER_FORBIDDEN, URI_PORT_CHARACTER_FORBIDDEN,
+    URI_SCHEME_CHARACTER_FORBIDDEN, URI_SCHEME_EMPTY, URI_SCHEME_LEADING_LETTER_MISSING,
+    URI_USERINFO_FORBIDDEN,
 };
 use crate::violations::ViolationDef;
 
@@ -62,6 +64,7 @@ static DECLARED: &[&ViolationDef] = &[
     &PERCENT_ENCODING_DIGITS_MISSING,
     &PERCENT_ENCODING_MALFORMED,
     &URI_BRACKET_FORBIDDEN,
+    &URI_FRAGMENT_CHARACTER_FORBIDDEN,
     &URI_SCHEME_EMPTY,
     &URI_SCHEME_LEADING_LETTER_MISSING,
     &URI_SCHEME_CHARACTER_FORBIDDEN,
@@ -140,6 +143,7 @@ impl RuleMeta for LocationHeaderUriValid {
             RFC_9110_4_2_4,
             RFC_3986_3_2_2,
             RFC_3986_3_2_3,
+            RFC_3986_3_5,
         ]
     }
 
@@ -198,6 +202,11 @@ impl RuleMeta for LocationHeaderUriValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(text after the bracket that closes an IP literal)"),
                 snippet: "HTTP/1.1 302 Found\nLocation: http://[::1]x/new-location",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(a number sign inside the fragment, which is data written %23)"),
+                snippet: "HTTP/1.1 302 Found\nLocation: /next#section#2",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -367,6 +376,18 @@ impl Rule for LocationHeaderUriValid {
                         shown_in_finding(value),
                         crate::helpers::shown::describe_char(ch),
                         ch as u32
+                    ),
+                ));
+            }
+
+            // The first `#` begins the fragment, and `fragment` lists no `#`.
+            // cite(RFC 3986 § 3.5, label: fragment): "fragment    = *( pchar / "/" / "?" )"
+            if crate::helpers::uri::fragment_holds_hash(value) {
+                return Some(ctx.report_with(
+                    &URI_FRAGMENT_CHARACTER_FORBIDDEN,
+                    format!(
+                        "Location value '{}' holds a second '#' inside its fragment: the fragment begins at the first '#', and `fragment = *( pchar / \"/\" / \"?\" )` lists no '#', so one meant as data is percent-encoded, as '%23'",
+                        shown_in_finding(value)
                     ),
                 ));
             }
@@ -719,6 +740,28 @@ mod tests {
             .map(|v| v.violation)
             .collect();
         assert_eq!(ids, [id], "{:?}", String::from_utf8_lossy(loc));
+    }
+
+    /// The first `#` begins the fragment, and `fragment = *( pchar / "/" /
+    /// "?" )` lists no `#`: a second one is reported, one written `%23` is
+    /// data, and `/` and `?` are the fragment's own.
+    #[rstest]
+    #[case(b"/next#a#b", true)]
+    #[case(b"https://example.com/next#x#", true)]
+    #[case(b"/next#a%23b", false)]
+    #[case(b"/next?q=1#a/b?c", false)]
+    #[case(b"/next#", false)]
+    fn a_fragment_holds_no_number_sign_of_its_own(#[case] loc: &[u8], #[case] reported: bool) {
+        let ids: Vec<_> = judge_all(&make_tx_with_locs(&[loc]))
+            .into_iter()
+            .map(|v| v.violation)
+            .collect();
+        let want: &[&str] = if reported {
+            &["uri_fragment_character_forbidden"]
+        } else {
+            &[]
+        };
+        assert_eq!(ids, want, "{:?}", String::from_utf8_lossy(loc));
     }
 
     /// The scheme's three defects are RFC 3986 § 3.1's, so the id is the

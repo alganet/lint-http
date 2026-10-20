@@ -34,6 +34,7 @@ use crate::helpers::scheme::SchemeNameDefect;
 use crate::lint::Severity;
 use crate::lint::Strength;
 use crate::rules::SpecRef;
+use crate::violations::request_target::RFC_3986_3_5;
 use crate::violations::{defects, ViolationDef};
 
 /// The scheme name: one production, and the three ways a value is not it.
@@ -339,6 +340,32 @@ defects! {
         message: "",
         default_severity: Severity::Warn,
         spec: &[RFC_3986_3_2_2],
+    }
+
+    /// A `#` inside a fragment: `/next#a#b`, `<https://e.example/a#x#y>`.
+    ///
+    /// The first `#` begins the fragment, and `fragment = *( pchar / "/" /
+    /// "?" )` lists no `#`, so a second one is data its component does not
+    /// list. **It is the only character this can be**: `:` and `@` are
+    /// `pchar`, `/` and `?` are listed by name, a bracket is
+    /// `uri_bracket_forbidden`'s, and a character outside the URI alphabet is
+    /// `uri_character_forbidden`'s. The fix is the reserved character's as
+    /// data, `%23`. A browser is unaffected, since the URL Standard leaves a
+    /// `#` in a fragment unencoded; a URI parser built to RFC 3986 refuses
+    /// the reference.
+    ///
+    /// `warn`, with `uri_bracket_forbidden` and for its reason: a gen-delim
+    /// past the component that takes it, refused by RFC 9110 § 2.2's sender
+    /// MUST NOT through § 4.1, as a raw `{` and a bracket in the path are. The
+    /// production is quoted where it is read, in `helpers::uri`.
+    ///
+    // cite(RFC 3986 § 3.5): "A fragment identifier component is indicated by the presence of a number sign ("#") character and terminated by the end of the URI."
+    URI_FRAGMENT_CHARACTER_FORBIDDEN = {
+        id: "uri_fragment_character_forbidden",
+        title: "A fragment holds a number sign of its own",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_3986_3_5],
     }
 
     /// A character no `reg-name` admits: not `unreserved`, not the `%` that

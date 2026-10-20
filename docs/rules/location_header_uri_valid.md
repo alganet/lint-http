@@ -33,6 +33,7 @@ A `%` must open a well-formed `pct-encoded` triplet, and a value that carries a 
 - [uri_authority_missing](../violations/uri_authority_missing.md) — An http or https reference names no authority
 - [uri_bracket_forbidden](../violations/uri_bracket_forbidden.md) — Path, query or fragment holds a square bracket
 - [uri_character_forbidden](../violations/uri_character_forbidden.md) — Value holds a character no URI is written with
+- [uri_fragment_character_forbidden](../violations/uri_fragment_character_forbidden.md) — A fragment holds a number sign of its own
 - [uri_host_bracket_forbidden](../violations/uri_host_bracket_forbidden.md) — Host holds a square bracket outside an IP literal
 - [uri_host_character_forbidden](../violations/uri_host_character_forbidden.md) — Host holds a character outside the registered-name alphabet
 - [uri_host_closing_bracket_missing](../violations/uri_host_closing_bracket_missing.md) — Host opens an IP literal and never closes it
@@ -61,6 +62,7 @@ A `%` must open a well-formed `pct-encoded` triplet, and a value that carries a 
 - [RFC 9110 §4.2.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.4): Deprecation of userinfo in http(s) URIs — a sender MUST NOT generate the subcomponent and its "@" in an http or https reference sent as a target URI or a field value, and a recipient SHOULD treat its presence as an error, since it is likely there to obscure the authority
 - [RFC 3986 §3.2.2](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.2.2): Host — `host = IP-literal / IPv4address / reg-name`, where the square brackets of the IP literal are the only ones the URI syntax admits anywhere
 - [RFC 3986 §3.2.3](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.2.3): Port — `port = *DIGIT`, which has no lower bound, no upper bound, and admits the empty string
+- [RFC 3986 §3.5](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.5): Fragment: indicated by a number sign and terminated by the end of the URI; separated from the rest of the URI before a dereference and resolved solely by the user agent
 
 ## Configuration
 
@@ -133,6 +135,13 @@ Location: https://example.com/ bad
 ```http
 HTTP/1.1 302 Found
 Location: http://[::1]x/new-location
+```
+
+### ❌ Bad (a number sign inside the fragment, which is data written %23)
+
+```http
+HTTP/1.1 302 Found
+Location: /next#section#2
 ```
 
 ### ❌ Bad an `https` reference may not carry a userinfo, and a redirect to one may hide where it leads
