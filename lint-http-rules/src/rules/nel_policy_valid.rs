@@ -277,12 +277,24 @@ impl Rule for NelPolicyValid {
         //
         // cite(Network Error Logging § 4.2): "Let item be the first element of list."
         // cite(Network Error Logging § 4.1): "policy for the origin. The user agent MUST process the first valid"
-        for element in list {
-            if self.policy_findings(element, &value, ctx).is_empty() {
+        // Each element's members as written, so a finding quotes `-1e3` and not
+        // the `-1000.0` the parsed number prints as.
+        let written: Vec<std::collections::HashMap<String, String>> =
+            crate::helpers::json::array_elements_as_written(&bracketed)
+                .unwrap_or_default()
+                .iter()
+                .map(|e| crate::helpers::json::object_members_as_written(e).unwrap_or_default())
+                .collect();
+        let as_written = |i: usize| written.get(i).cloned().unwrap_or_default();
+        for (i, element) in list.iter().enumerate() {
+            if self
+                .policy_findings(element, &as_written(i), &value, ctx)
+                .is_empty()
+            {
                 return Vec::new();
             }
         }
-        self.policy_findings(first, &value, ctx)
+        self.policy_findings(first, &as_written(0), &value, ctx)
     }
 }
 
@@ -296,6 +308,7 @@ impl NelPolicyValid {
     fn policy_findings(
         &self,
         element: &serde_json::Value,
+        written: &std::collections::HashMap<String, String>,
         value: &str,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
@@ -323,7 +336,12 @@ impl NelPolicyValid {
                 format!(
                     "NEL member '{}' is {}, and {}; {}",
                     d.member,
-                    crate::helpers::shown::shown_in_finding(&got.to_string()),
+                    crate::helpers::shown::shown_in_finding(
+                        &written
+                            .get(d.member)
+                            .cloned()
+                            .unwrap_or_else(|| got.to_string())
+                    ),
                     d.requires,
                     costs
                 ),
@@ -610,6 +628,20 @@ mod tests {
     #[case(r#"{"report_to":"d","max_age":1.5}"#)]
     fn a_max_age_that_is_a_number_and_not_an_integer_is_still_wrong(#[case] value: &str) {
         assert_eq!(ids(&[value]), vec!["nel_member_invalid"]);
+    }
+
+    /// A member is quoted as the sender spelled it: `-1e3`, not the
+    /// `-1000.0` the parsed number prints as.
+    #[test]
+    fn a_member_is_quoted_as_written() {
+        let found = findings_for(&[r#"{"report_to":"a","max_age":-1e3}"#]);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].message.contains("is -1e3,"),
+            "{}",
+            found[0].message
+        );
+        assert!(!found[0].message.contains("-1000"), "{}", found[0].message);
     }
 
     /// A value that is not JSON at all, one that is JSON and not an object, and

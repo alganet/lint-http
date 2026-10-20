@@ -252,11 +252,13 @@ const MEMBERS: &[(&str, &str)] = &[
     ("instance", "string"),
 ];
 
-/// A member's value as the sender wrote it, short enough for a sentence: an
-/// array or an object is cut, since the finding is about its type and the
-/// operator needs only enough of it to find the line.
-fn member_as_written(value: &serde_json::Value) -> String {
-    let written = value.to_string();
+/// A member's value short enough for a sentence: an array or an object is
+/// cut, since the finding is about its type and the operator needs only enough
+/// of it to find the line. `written` is the value as the sender spelled it,
+/// where the caller has it; the parsed value printed again is the fallback, and
+/// it respells a number (`1e3` prints as `1000.0`).
+fn member_as_written(written: Option<&str>, value: &serde_json::Value) -> String {
+    let written = written.map_or_else(|| value.to_string(), str::to_string);
     match written.char_indices().nth(40) {
         Some((at, _)) => format!("{}…", &written[..at]),
         None => written,
@@ -314,6 +316,7 @@ impl ProblemDetailsStructureValid {
         ctx: &crate::rules::RuleContext<'_>,
         resp: &crate::http_transaction::ResponseInfo,
         object: &serde_json::Map<String, serde_json::Value>,
+        as_written: &std::collections::HashMap<String, String>,
     ) -> Vec<Violation> {
         let status = resp.status;
         // A member of another type is one the recipient discards, so what it
@@ -330,7 +333,7 @@ impl ProblemDetailsStructureValid {
                         &PROBLEM_DETAILS_MEMBER_INVALID,
                         format!(
                             "Problem details member \"{name}\" is a JSON {written}, {}, where its definition is a JSON {kind}; a recipient ignores the member as if it had not been sent, so write it as a {kind} or leave it out",
-                            member_as_written(value)
+                            member_as_written(as_written.get(name).map(String::as_str), value)
                         ),
                     )
                 })
@@ -348,7 +351,9 @@ impl ProblemDetailsStructureValid {
                 out.push(ctx.report_with(
                     &PROBLEM_DETAILS_STATUS_CONFLICTING,
                     format!(
-                        "Problem details \"status\" member is {n}, but the response's status code is {status}; generic HTTP software acts on the {status} and never reads the member, so send the response with the status the object names or name the status the response carries; where a proxy or cache rewrote the status in transit, the two parted there"
+                        "Problem details \"status\" member is {}, but the response's status code is {status}; generic HTTP software acts on the {status} and never reads the member, so send the response with the status the object names or name the status the response carries; where a proxy or cache rewrote the status in transit, the two parted there",
+                        as_written.get("status").map_or_else(|| n.to_string(), String::clone),
+
                     ),
                 ));
             }
@@ -372,7 +377,7 @@ impl ProblemDetailsStructureValid {
                     &PROBLEM_DETAILS_RELATIVE_REFERENCE_INVALID,
                     format!(
                         "Problem details member \"{name}\" is the relative reference {}, which resolves against the URI of whichever resource sends it, so one value names a different {name} at each; write it as an absolute URI or as a path from the root",
-                        member_as_written(&serde_json::Value::String(reference.clone()))
+                        member_as_written(None, &serde_json::Value::String(reference.clone()))
                     ),
                 ));
             }
@@ -391,7 +396,7 @@ impl ProblemDetailsStructureValid {
                             &PROBLEM_DETAILS_EXTENSION_NAME_INVALID,
                             format!(
                                 "Problem details extension member {} {}; a name starts with a letter, holds only letters, digits and \"_\", and is three characters or longer, so the object can be written in formats other than JSON",
-                                member_as_written(&serde_json::Value::String(name.clone())),
+                                member_as_written(None, &serde_json::Value::String(name.clone())),
                                 breaks.join(", ")
                             ),
                         )
@@ -430,9 +435,9 @@ impl ProblemDetailsStructureValid {
                     &PROBLEM_DETAILS_TYPE_TITLE_CONFLICTING,
                     format!(
                         "Problem details type {} is titled {} here and was titled {} in the response to {} {}; a title summarizes the problem type and should not change from one occurrence to the next, so keep one title for the type and put what varies in \"detail\"",
-                        member_as_written(&serde_json::Value::String(type_.to_owned())),
-                        member_as_written(&serde_json::Value::String(title.to_owned())),
-                        member_as_written(&serde_json::Value::String(earlier_title.to_owned())),
+                        member_as_written(None, &serde_json::Value::String(type_.to_owned())),
+                        member_as_written(None, &serde_json::Value::String(title.to_owned())),
+                        member_as_written(None, &serde_json::Value::String(earlier_title.to_owned())),
                         past.request.method,
                         past.request.uri,
                     ),
@@ -480,7 +485,7 @@ impl ProblemDetailsStructureValid {
             &PROBLEM_DETAILS_TITLE_CONFLICTING,
             format!(
                 "Problem details object {how}, which has nothing to say beyond the status code, and its title {} is not the phrase for {}, \"{phrase}\"; title it \"{phrase}\", or name the problem type the title describes",
-                member_as_written(title),
+                member_as_written(None, title),
                 resp.status,
             ),
         ))
@@ -675,7 +680,11 @@ impl Rule for ProblemDetailsStructureValid {
                     //
                     // An object with members is read for them.
                     Ok(serde_json::Value::Object(object)) => {
-                        let mut out = Self::member_findings(ctx, resp, &object);
+                        let written = std::str::from_utf8(b)
+                            .ok()
+                            .and_then(crate::helpers::json::object_members_as_written)
+                            .unwrap_or_default();
+                        let mut out = Self::member_findings(ctx, resp, &object, &written);
                         out.extend(Self::type_title_finding(ctx, tx, history, &object));
                         Some(out)
                     }
@@ -1261,6 +1270,31 @@ mod tests {
                 v.message
             );
         }
+    }
+
+    /// A member is quoted as the sender spelled it. A parsed number prints
+    /// `4.04e2` back as `404.0` and `1e3` as `1000.0`, neither of which is in
+    /// the message.
+    #[rstest]
+    #[case(404, b"{\"status\":4.0e2}".as_slice(), "member is 4.0e2,")]
+    #[case(404, b"{\"type\":1e3}".as_slice(), "number, 1e3,")]
+    fn a_member_is_quoted_as_written(
+        #[case] status: u16,
+        #[case] body: &'static [u8],
+        #[case] said: &str,
+    ) {
+        let tx = fixture(status, &[PJ], Some(body), Some(body.len() as u64));
+        let found = check_all(&tx);
+        assert!(
+            found.iter().any(|v| v.message.contains(said)),
+            "{said:?} in none of {found:?}"
+        );
+        assert!(
+            found
+                .iter()
+                .all(|v| !v.message.contains("400.0") && !v.message.contains("1000.0")),
+            "{found:?}"
+        );
     }
 
     /// § 3.1: a member that is not its type is one a recipient ignores. Each

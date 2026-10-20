@@ -2151,19 +2151,19 @@ sources:
     snippet: and OPTIONAL if the intent is to remove a previous registration – see
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 392
+      line: 410
   - label: nel_policy_valid (3)
     section: § 4.1.3
     snippet: include_subdomains is present in the object, or its value
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 468
+      line: 486
   - label: nel_policy_valid (4)
     section: § 4.1.4
     snippet: its value MUST be a number between 0.0 and
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 424
+      line: 442
     - file: lint-http-rules/src/violations/nel.rs
       line: 226
   - label: nel_policy_valid (5)
@@ -2171,25 +2171,25 @@ sources:
     snippet: value MUST be a number between 0.0 and 1.0,
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 425
+      line: 443
   - label: nel_policy_valid (6)
     section: § 4.1.7
     snippet: about this origin. If present, its value MUST be a list of
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 446
+      line: 464
   - label: nel_policy_valid (7)
     section: § 4.2
     snippet: If item has a member named request_headers, whose value is not a list, or if any element of that list is not a string, abort these steps.
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 445
+      line: 463
   - label: nel_policy_valid (8)
     section: § 4.2
     snippet: If item has no member named max_age, or that member's value is not a number, abort these steps.
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 347
+      line: 365
     - file: lint-http-rules/src/violations/nel.rs
       line: 156
   - label: nel_policy_valid (9)
@@ -2197,7 +2197,7 @@ sources:
     snippet: If the value of item's max_age member is 0, then remove any NEL policy from the policy cache whose origin is
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 391
+      line: 409
   - label: nel_policy_valid (10)
     section: § 4.2
     snippet: Let item be the first element of list.
@@ -8154,7 +8154,7 @@ sources:
     snippet: This specification allows implementations to set limits on the range and precision of numbers accepted.
     cited_by:
     - file: lint-http-rules/src/helpers/json.rs
-      line: 18
+      line: 19
     - file: lint-http-rules/src/violations/json.rs
       line: 46
   - label: lint-http-rules/src/helpers/json.rs (2)
@@ -8162,7 +8162,7 @@ sources:
     snippet: A JSON parser MUST accept all texts that conform to the JSON grammar.
     cited_by:
     - file: lint-http-rules/src/helpers/json.rs
-      line: 19
+      line: 20
   - label: problem_details
     section: § 2
     snippet: A JSON text is a serialized value.
@@ -8182,7 +8182,7 @@ sources:
     snippet: JSON text exchanged between systems that are not part of a closed ecosystem MUST be encoded using UTF-8
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 694
+      line: 703
 - label: RFC 8288
   url: https://www.rfc-editor.org/rfc/rfc8288.html
   fragments:
@@ -10019,7 +10019,7 @@ sources:
     - file: lint-http-rules/src/rules/content_length_valid.rs
       line: 119
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 750
+      line: 759
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 196
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
@@ -13407,7 +13407,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 195
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 725
+      line: 734
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
       line: 234
   - label: no_body_for_1xx_204_304 (5)
@@ -13573,19 +13573,19 @@ sources:
     snippet: The representation data is in a format and encoding defined by the representation metadata header fields.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 294
+      line: 296
   - label: problem_details_structure_valid (2)
     section: § 8.3
     snippet: In practice, resource owners do not always properly configure their origin server to provide the correct Content-Type for a given representation.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 296
+      line: 298
   - label: problem_details_structure_valid (3)
     section: § 8.3
     snippet: The indicated media type defines both the data format and how that data is intended to be processed by a recipient, within the scope of the received message semantics, after any content codings indicated by Content-Encoding are decoded.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 295
+      line: 297
   - label: proxy_connection_discouraged
     section: § 7.6.1
     snippet: Note that some versions of HTTP prohibit the use of fields for such information, and therefore do not allow the Connection field.
@@ -15981,7 +15981,7 @@ sources:
     - file: lint-http-rules/src/rules/content_length_vs_transfer_encoding.rs
       line: 133
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 748
+      line: 757
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 140
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
@@ -16347,7 +16347,7 @@ sources:
     snippet: If a valid Content-Length header field is present without Transfer-Encoding, its decimal value defines the expected message body length in octets.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 749
+      line: 758
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 135
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
@@ -17870,7 +17870,7 @@ sources:
     snippet: If a member's value type does not match the specified type, the member MUST be ignored -- i.e., processing will continue as if the member had not been present.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 322
+      line: 325
     - file: lint-http-rules/src/violations/problem_details.rs
       line: 255
   - label: problem_details_structure_valid (2)
@@ -17878,7 +17878,7 @@ sources:
     snippet: Problem detail objects can have the following members.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 672
+      line: 677
   - label: problem_details_structure_valid (3)
     section: § 3.1.1
     snippet: The "type" member is a JSON string containing a URI reference [URI] that identifies the problem type.
@@ -17892,19 +17892,19 @@ sources:
     snippet: When "type" contains a relative URI, it is resolved relative to the document's base URI, as per [URI], Section 5.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 363
+      line: 368
   - label: problem_details_structure_valid (5)
     section: § 3.1.1
     snippet: When this member is not present, its value is assumed to be "about:blank".
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 673
+      line: 678
   - label: problem_details_structure_valid (6)
     section: § 3.1.2
     snippet: Generators MUST use the same status code in the actual HTTP response, to assure that generic HTTP software that does not understand this format still behaves correctly.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 343
+      line: 346
     - file: lint-http-rules/src/violations/problem_details.rs
       line: 229
   - label: problem_details_structure_valid (7)
@@ -17920,7 +17920,7 @@ sources:
     snippet: It SHOULD NOT change from occurrence to occurrence of the problem, except for localization (e.g., using proactive content negotiation; see [HTTP], Section 12.1).
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 419
+      line: 424
     - file: lint-http-rules/src/violations/problem_details.rs
       line: 370
   - label: problem_details_structure_valid (9)
@@ -17952,9 +17952,9 @@ sources:
     snippet: Consequently, any problem details object not carrying an explicit "type" member implicitly uses this URI.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 455
+      line: 460
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 674
+      line: 679
     - file: lint-http-rules/src/violations/problem_details.rs
       line: 294
   - label: problem_details_structure_valid (13)
@@ -17962,7 +17962,7 @@ sources:
     snippet: When "about:blank" is used, the title SHOULD be the same as the recommended HTTP status phrase for that code (e.g., "Not Found" for 404, and so on), although it MAY be localized to suit client preferences (expressed with the Accept-Language request header).
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 462
+      line: 467
     - file: lint-http-rules/src/violations/problem_details.rs
       line: 293
 - label: RFC 9530
