@@ -888,6 +888,9 @@ enabled = true
 [rules.status_200_vs_204_body_consistent]
 enabled = true
 
+[rules.status_205_reset_content]
+enabled = true
+
 [rules.status_206_required_fields]
 enabled = true
 
@@ -3518,6 +3521,11 @@ severity = "info"
 
 [violations.status_201_missing]
 # A PUT whose If-None-Match: * held created its target, and is answered without 201
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
+[violations.status_205_content_forbidden]
+# A 205 Reset Content response carries content
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
