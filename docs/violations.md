@@ -60,6 +60,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [auth_param_value_character_forbidden](violations/auth_param_value_character_forbidden.md) — An authentication parameter value holds a character outside token
 - [auth_param_value_empty](violations/auth_param_value_empty.md) — An authentication parameter is written with no value after its '='
 - [auth_scheme_character_forbidden](violations/auth_scheme_character_forbidden.md) — Authentication scheme holds a character outside token
+- [auth_scheme_separator_malformed](violations/auth_scheme_separator_malformed.md) — A tab separates an authentication scheme from what follows it
 - [auth_scheme_unregistered](violations/auth_scheme_unregistered.md) — An authentication scheme is not in the IANA registry
 - [authority_conflicting](violations/authority_conflicting.md) — A request's :authority and Host name different authorities
 - [authority_empty](violations/authority_empty.md) — A request's authority field is present and empty

@@ -1292,6 +1292,11 @@ severity = "error"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.auth_scheme_separator_malformed]
+# A tab separates an authentication scheme from what follows it
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.auth_scheme_unregistered]
 # An authentication scheme is not in the IANA registry
 severity = "warn"

@@ -410,6 +410,14 @@ pub enum AuthDefect<'a> {
         /// The first octet `token` does not admit.
         character: char,
     },
+    /// A tab in the whitespace between the `auth-scheme` and what follows
+    /// it, which `1*SP` writes as spaces only: `Basic<HTAB>dXNlcjpwYXNz`.
+    /// Carries the scheme. The split still reads the tab as the separator, as
+    /// a recipient does, so what follows is read either way.
+    SchemeSeparatorTab {
+        /// The scheme, as written.
+        scheme: &'a str,
+    },
     /// A control octet where a `token68` was read. `token68`'s alphabet is
     /// ALPHA / DIGIT / "-" / "." / "_" / "~" / "+" / "/" and its padding, and a
     /// control octet is in none of it.
@@ -551,6 +559,10 @@ impl AuthDefect<'_> {
             ),
             Self::SchemeCharacter { scheme, character } => format!(
                 "Invalid character '{character}' in {field} auth-scheme '{}'",
+                crate::helpers::shown::shown_in_finding(scheme)
+            ),
+            Self::SchemeSeparatorTab { scheme } => format!(
+                "{field} separates its auth-scheme '{}' from what follows with a tab, where `auth-scheme [ 1*SP ... ]` writes spaces only",
                 crate::helpers::shown::shown_in_finding(scheme)
             ),
             Self::Token68ControlCharacter => {
@@ -767,6 +779,15 @@ pub fn validate_scheme_tail(
     let mut out = Vec::new();
     if let Some(character) = crate::helpers::token::find_invalid_token_char(scheme) {
         out.push(AuthDefect::SchemeCharacter { scheme, character });
+    }
+    // The splitter takes HTAB with SP, so the two agree with the trimmer; the
+    // separator it cut at is asked here for the tab `1*SP` does not write.
+    if let Some(rest) = tail {
+        let written = trim_ows(value);
+        let separator = &written[scheme.len()..written.len() - rest.len()];
+        if separator.contains('\t') {
+            out.push(AuthDefect::SchemeSeparatorTab { scheme });
+        }
     }
 
     if let Some(rest) = tail {
@@ -1765,8 +1786,15 @@ mod tests {
             one(validate_authorization_syntax(&padded)),
             Err(AuthorizationDefect::SchemeCharacter('\u{a0}'))
         ));
-        // The whitespace the grammar does print is still a separator.
-        assert!(one(validate_authorization_syntax("Basic\tx")).is_ok());
+        // A tab is still read as the separator, and is reported as the one
+        // thing `1*SP` does not write: the tail after it is read either way.
+        assert!(one(validate_authorization_syntax("Basic x")).is_ok());
+        assert!(matches!(
+            one(validate_authorization_syntax("Basic\tx")),
+            Err(AuthorizationDefect::Credentials(
+                AuthDefect::SchemeSeparatorTab { scheme: "Basic" }
+            ))
+        ));
     }
 
     /// The splitter itself, over the octets the callers disagreed about. The
