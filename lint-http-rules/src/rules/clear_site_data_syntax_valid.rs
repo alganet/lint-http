@@ -5,9 +5,10 @@
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::clear_site_data::{CLEAR_SITE_DATA_3_1, CLEAR_SITE_DATA_MEMBER_MALFORMED};
+use crate::violations::list::{LIST_MEMBER_EMPTY, RFC_9110_5_6_1_1};
 use crate::violations::ViolationDef;
 
-static DECLARED: &[&ViolationDef] = &[&CLEAR_SITE_DATA_MEMBER_MALFORMED];
+static DECLARED: &[&ViolationDef] = &[&CLEAR_SITE_DATA_MEMBER_MALFORMED, &LIST_MEMBER_EMPTY];
 
 /// A `Clear-Site-Data` response header read for the grammar its § 3.1 writes.
 pub struct ClearSiteDataSyntaxValid;
@@ -26,11 +27,11 @@ impl RuleMeta for ClearSiteDataSyntaxValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads each member of a `Clear-Site-Data` response header against the grammar Clear Site Data §3.1 writes: `Clear-Site-Data = 1#( quoted-string )`. §4.1's parser compares every member with its quotes — `\"cache\"`, `\"cookies\"`, `\"storage\"`, `\"executionContexts\"`, `\"*\"` — so a type written bare (`cache`) or inside parentheses matches nothing, and the user agent clears nothing for it while the field reads as though it asked. Each such member is reported, with the quoted form to write.\n\n**What this rule does not decide.** Which types a `quoted-string` names is not judged: §3.1 has a user agent ignore an unknown type, and future versions may define more. Whether the field should be sent at all is `clear_site_data_present`'s heuristic."
+        "Reads each member of a `Clear-Site-Data` response header against the grammar Clear Site Data §3.1 writes: `Clear-Site-Data = 1#( quoted-string )`. §4.1's parser compares every member with its quotes — `\"cache\"`, `\"cookies\"`, `\"storage\"`, `\"executionContexts\"`, `\"*\"` — so a type written bare (`cache`) or inside parentheses matches nothing, and the user agent clears nothing for it while the field reads as though it asked. Each such member is reported, with the quoted form to write.\n\n**What this rule does not decide.** A comma with nothing beside it is `list_member_empty`, once for the field. Which types a `quoted-string` names is not judged: §3.1 has a user agent ignore an unknown type, and future versions may define more. Whether the field should be sent at all is `clear_site_data_present`'s heuristic."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[CLEAR_SITE_DATA_3_1]
+        &[CLEAR_SITE_DATA_3_1, RFC_9110_5_6_1_1]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -75,9 +76,27 @@ impl Rule for ClearSiteDataSyntaxValid {
         }) else {
             return Vec::new();
         };
+        let members = crate::helpers::list::split_commas_respecting_quotes(&value);
+        // A comma with nothing beside it, once for the field however many gaps
+        // it holds: the list is `1#`, and § 5.6.1.1's MUST NOT is the shared
+        // entry's sentence.
+        let mut out: Vec<Violation> = members
+            .iter()
+            .any(|m| crate::helpers::headers::trim_ows(m).is_empty())
+            .then(|| {
+                ctx.report_with(
+                    &LIST_MEMBER_EMPTY,
+                    format!(
+                        "Clear-Site-Data '{}' holds an empty list element: every position in `1#( quoted-string )` names a type, and a comma with nothing beside it names none",
+                        crate::helpers::shown::shown_in_finding(&value)
+                    ),
+                )
+            })
+            .into_iter()
+            .collect();
         // cite(Clear-Site-Data § 3.1): "Clear-Site-Data = 1#( quoted-string )"
         // cite(Clear-Site-Data § 4.1): "For each type in header, execute the first matching statement, if any, switching on type:"
-        crate::helpers::list::split_commas_respecting_quotes(&value)
+        out.extend(members
             .into_iter()
             .map(crate::helpers::headers::trim_ows)
             .filter(|m| !m.is_empty())
@@ -95,8 +114,8 @@ impl Rule for ClearSiteDataSyntaxValid {
                         "Clear-Site-Data member '{shown}' is no quoted-string, where Clear Site Data \u{a7}3.1 writes every member as one and \u{a7}4.1 matches each with its quotes, so a user agent clears nothing for it{repair}"
                     ),
                 )
-            })
-            .collect()
+            }));
+        out
     }
 }
 
@@ -131,12 +150,15 @@ mod tests {
     #[case::one_of_two("\"cache\", cookies", 1)]
     #[case::parenthesised("(\"cache\")", 1)]
     #[case::unterminated("\"cache", 1)]
+    #[case::doubled_comma("\"cache\",, \"cookies\"", 1)]
+    #[case::trailing_comma("\"cache\", \"cookies\",", 1)]
     fn every_member_is_a_quoted_string(#[case] value: &str, #[case] n: usize) {
         let found = run(value);
         assert_eq!(found.len(), n, "{value}: {found:?}");
         assert!(found
             .iter()
-            .all(|v| v.violation == "clear_site_data_member_malformed"));
+            .all(|v| v.violation == "clear_site_data_member_malformed"
+                || v.violation == "list_member_empty"));
     }
 
     #[test]

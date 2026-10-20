@@ -10,15 +10,17 @@ SPDX-License-Identifier: ISC
 
 Reads each member of a `Clear-Site-Data` response header against the grammar Clear Site Data §3.1 writes: `Clear-Site-Data = 1#( quoted-string )`. §4.1's parser compares every member with its quotes — `"cache"`, `"cookies"`, `"storage"`, `"executionContexts"`, `"*"` — so a type written bare (`cache`) or inside parentheses matches nothing, and the user agent clears nothing for it while the field reads as though it asked. Each such member is reported, with the quoted form to write.
 
-**What this rule does not decide.** Which types a `quoted-string` names is not judged: §3.1 has a user agent ignore an unknown type, and future versions may define more. Whether the field should be sent at all is `clear_site_data_present`'s heuristic.
+**What this rule does not decide.** A comma with nothing beside it is `list_member_empty`, once for the field. Which types a `quoted-string` names is not judged: §3.1 has a user agent ignore an unknown type, and future versions may define more. Whether the field should be sent at all is `clear_site_data_present`'s heuristic.
 
 ## Violations
 
 - [clear_site_data_member_malformed](../violations/clear_site_data_member_malformed.md) — A Clear-Site-Data member is no quoted-string
+- [list_member_empty](../violations/list_member_empty.md) — List holds an empty element
 
 ## Specifications
 
 - [Clear-Site-Data §3.1](https://www.w3.org/TR/clear-site-data/#header): The `Clear-Site-Data` HTTP response header field (its purpose; §1.1.1 is the sign-out example this finding encodes)
+- [RFC 9110 §5.6.1.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.1.1): The list construct — `1#element => element *( OWS "," OWS element )`, and the sender's MUST NOT against an empty element
 
 ## Configuration
 
