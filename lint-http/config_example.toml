@@ -3019,6 +3019,11 @@ severity = "error"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.permessage_deflate_acceptance_forbidden]
+# A 101 accepts a permessage-deflate offer the server had to decline
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.permessage_deflate_client_max_window_bits_forbidden]
 # A permessage-deflate response limits a client window the offer did not let it limit
 # MUST obliges the sender, so this defaults to error.

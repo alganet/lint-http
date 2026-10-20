@@ -11,14 +11,16 @@
 //! gives each its value, and lists what a client fails the connection over:
 //! a parameter not defined for a response, an invalid value, and one name
 //! written twice. § 7.1.2.2 adds the one parameter a server may not send
-//! unless the offer carried it.
+//! unless the offer carried it, and the same § 7 has the server decline an
+//! offer meeting the offer's half of those conditions.
 //!
 //! **The two § 7 entries are `error` and `Unstated`.** The sentence binds the
 //! client — it "MUST _Fail the WebSocket Connection_" — so it states nothing
 //! about the server reported here; what it costs is the connection, which is
 //! the cost `transfer_encoding_version_conflicting` ranks at `error` for a
-//! message whose framing the recipient must refuse. The § 7.1.2.2 entry is
-//! `error` from its MUST NOT, which does bind the server.
+//! message whose framing the recipient must refuse. The § 7.1.2.2 entry and
+//! the acceptance of an offer the server had to decline are `error` from
+//! their MUST NOT and MUST, which do bind the server.
 
 use crate::lint::Severity;
 use crate::lint::Strength;
@@ -136,6 +138,35 @@ defects! {
         message: "",
         default_severity: Severity::Error,
         spec: &[RFC_7692_7_1_2_2],
+        strength: Strength::Must,
+    }
+
+    /// A `101` accepting `permessage-deflate` when every offer of it the
+    /// request made was one § 7 has the server decline: the request offers
+    /// only `permessage-deflate; server_max_window_bits=16`, and the response
+    /// accepts `permessage-deflate`.
+    ///
+    /// § 7 defines the same four parameters for an offer. The two
+    /// `no_context_takeover` ones have no value, `server_max_window_bits` has
+    /// a decimal from 8 to 15, and `client_max_window_bits` has one or none;
+    /// a parameter the offer names twice is the third condition. The fourth,
+    /// a configuration the server does not support, is the server's to know
+    /// and is not read. A request offering a second `permessage-deflate` the
+    /// server could accept is not reported, since the response may be
+    /// accepting that one.
+    ///
+    /// `error`, from the MUST.
+    ///
+    // cite(RFC 7692 § 7): "A server MUST decline an extension negotiation offer for this extension if any of the following conditions are met:"
+    // cite(RFC 7692 § 7): "The negotiation offer contains an extension parameter not defined for use in an offer."
+    // cite(RFC 7692 § 7): "The negotiation offer contains an extension parameter with an invalid value."
+    // cite(RFC 7692 § 7): "The negotiation offer contains multiple extension parameters with the same name."
+    PERMESSAGE_DEFLATE_ACCEPTANCE_FORBIDDEN = {
+        id: "permessage_deflate_acceptance_forbidden",
+        title: "A 101 accepts a permessage-deflate offer the server had to decline",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_7692_7],
         strength: Strength::Must,
     }
 }

@@ -8,19 +8,21 @@ use crate::helpers::shown::shown_in_finding;
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::permessage_deflate::{
-    PERMESSAGE_DEFLATE_CLIENT_MAX_WINDOW_BITS_FORBIDDEN, PERMESSAGE_DEFLATE_PARAMETER_DUPLICATED,
-    PERMESSAGE_DEFLATE_PARAMETER_INVALID, RFC_7692_7, RFC_7692_7_1_1_1, RFC_7692_7_1_1_2,
-    RFC_7692_7_1_2_1, RFC_7692_7_1_2_2,
+    PERMESSAGE_DEFLATE_ACCEPTANCE_FORBIDDEN, PERMESSAGE_DEFLATE_CLIENT_MAX_WINDOW_BITS_FORBIDDEN,
+    PERMESSAGE_DEFLATE_PARAMETER_DUPLICATED, PERMESSAGE_DEFLATE_PARAMETER_INVALID, RFC_7692_7,
+    RFC_7692_7_1_1_1, RFC_7692_7_1_1_2, RFC_7692_7_1_2_1, RFC_7692_7_1_2_2,
 };
 use crate::violations::ViolationDef;
 
 /// The three things RFC 7692 says of the parameters a server accepts the
 /// extension with: each defined and with its value, each once, and
-/// `client_max_window_bits` only where the offer carried it.
+/// `client_max_window_bits` only where the offer carried it. And a fourth,
+/// of the offers it accepts from: none the server had to decline.
 static DECLARED: &[&ViolationDef] = &[
     &PERMESSAGE_DEFLATE_PARAMETER_DUPLICATED,
     &PERMESSAGE_DEFLATE_PARAMETER_INVALID,
     &PERMESSAGE_DEFLATE_CLIENT_MAX_WINDOW_BITS_FORBIDDEN,
+    &PERMESSAGE_DEFLATE_ACCEPTANCE_FORBIDDEN,
 ];
 
 /// The extension token, compared without regard to case.
@@ -43,7 +45,7 @@ impl RuleMeta for PermessageDeflateResponseValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads the `permessage-deflate` extension a `101` accepts in `Sec-WebSocket-Extensions` for the parameters RFC 7692 §7 gives it. RFC 6455 §9.1 leaves an extension's parameters to the extension's own document, and RFC 7692 has the client *Fail the WebSocket Connection* over a response meeting any of three conditions this rule reads: **a parameter not defined for a response**, **a parameter with an invalid value**, and **one parameter written twice**. The four defined parameters are `server_no_context_takeover` and `client_no_context_takeover`, which take no value, and `server_max_window_bits` and `client_max_window_bits`, which in a response take a decimal from 8 to 15 without leading zeroes. Names are compared without regard to case, and a value written as a `quoted-string` is read after unescaping.\n\n**And `client_max_window_bits` only where the offer carried it.** §7.1.2.2: a response to an offer without the parameter MUST NOT include it, since carrying it is how a client says it supports being limited. This is read only when the request offered `permessage-deflate` at all, and a response is compared with every such offer it could be answering: the finding needs none of them to carry the parameter.\n\n**What this rule does not decide.** Whether the field derives from §9.1's grammar is `sec_websocket_extensions_syntax`'s finding, and a value that does not unescape is not read here; whether the server accepted an extension the client never offered is `websocket_handshake_valid`'s. A response that is not a `101` accepts nothing, and the client's offer is not read: §7 has a server decline a malformed offer, which costs the compression and not the connection."
+        "Reads the `permessage-deflate` extension a `101` accepts in `Sec-WebSocket-Extensions` for the parameters RFC 7692 §7 gives it. RFC 6455 §9.1 leaves an extension's parameters to the extension's own document, and RFC 7692 has the client *Fail the WebSocket Connection* over a response meeting any of three conditions this rule reads: **a parameter not defined for a response**, **a parameter with an invalid value**, and **one parameter written twice**. The four defined parameters are `server_no_context_takeover` and `client_no_context_takeover`, which take no value, and `server_max_window_bits` and `client_max_window_bits`, which in a response take a decimal from 8 to 15 without leading zeroes. Names are compared without regard to case, and a value written as a `quoted-string` is read after unescaping.\n\n**And `client_max_window_bits` only where the offer carried it.** §7.1.2.2: a response to an offer without the parameter MUST NOT include it, since carrying it is how a client says it supports being limited. This is read only when the request offered `permessage-deflate` at all, and a response is compared with every such offer it could be answering: the finding needs none of them to carry the parameter.\n\n**What this rule does not decide.** Whether the field derives from §9.1's grammar is `sec_websocket_extensions_syntax`'s finding, and a value that does not unescape is not read here; whether the server accepted an extension the client never offered is `websocket_handshake_valid`'s. A response that is not a `101` accepts nothing.\n\n**And no offer the server had to decline is accepted.** §7 has a server decline an offer naming a parameter twice, one not defined for an offer, or a value it does not take — the same four parameters, where `client_max_window_bits` may be written bare. A `101` accepting `permessage-deflate` when every offer of it the request made is such an offer is reported, naming why each had to be declined; a second offer the server could accept is the one the response may be accepting, and is not reported. The fourth condition, a configuration the server does not support, is the server's own to know."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -82,6 +84,11 @@ impl RuleMeta for PermessageDeflateResponseValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("a window of 2^16 bytes, where RFC 7692 allows 8 to 15"),
                 snippet: "HTTP/1.1 101 Switching Protocols\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Extensions: permessage-deflate; server_max_window_bits=16",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("an offer of a window of 2^16 bytes, which the server had to decline and accepted"),
+                snippet: "GET /chat HTTP/1.1\nHost: example.com\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\nSec-WebSocket-Version: 13\nSec-WebSocket-Extensions: permessage-deflate; server_max_window_bits=16\n\nHTTP/1.1 101 Switching Protocols\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\nSec-WebSocket-Extensions: permessage-deflate",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -149,6 +156,57 @@ fn window_bits(value: &str) -> bool {
     matches!(value, "8" | "9" | "10" | "11" | "12" | "13" | "14" | "15")
 }
 
+/// Why § 7 has a server decline this offer, or `None` when it need not: a
+/// parameter named twice, one not defined for an offer, or a value it does
+/// not take.
+fn decline_reason(params: &[&str]) -> Option<String> {
+    let mut seen: Vec<String> = Vec::new();
+    for param in params {
+        let Ok((name, value)) = parameter(param) else {
+            continue;
+        };
+        let lower = name.to_ascii_lowercase();
+        if seen.contains(&lower) {
+            return Some(format!("names '{}' twice", shown_in_finding(name)));
+        }
+        let defined = match (lower.as_str(), value.as_deref()) {
+            ("server_no_context_takeover" | "client_no_context_takeover", None) => true,
+            ("client_max_window_bits", None) => true,
+            ("server_max_window_bits" | "client_max_window_bits", Some(v)) => window_bits(v),
+            _ => false,
+        };
+        if !defined {
+            return Some(format!(
+                "carries '{}', which is no parameter and value RFC 7692 defines for an offer",
+                shown_in_finding(param)
+            ));
+        }
+        seen.push(lower);
+    }
+    None
+}
+
+/// The acceptance itself, when every `permessage-deflate` the request offered
+/// is one the server had to decline.
+fn acceptance_finding(
+    offers: &[Vec<&str>],
+    ctx: &crate::rules::RuleContext<'_>,
+) -> Option<Violation> {
+    let reasons = offers
+        .iter()
+        .map(|offer| decline_reason(offer))
+        .collect::<Option<Vec<_>>>()?;
+    (!reasons.is_empty()).then(|| {
+        ctx.report_with(
+            &PERMESSAGE_DEFLATE_ACCEPTANCE_FORBIDDEN,
+            format!(
+                "The 101 accepts permessage-deflate, but every offer of it the request made is one RFC 7692 has the server decline: the offer {}",
+                reasons.join("; another ")
+            ),
+        )
+    })
+}
+
 impl Rule for PermessageDeflateResponseValid {
     fn findings(
         &self,
@@ -167,8 +225,12 @@ impl Rule for PermessageDeflateResponseValid {
             combined_field_value_as_written(&tx.request.headers, "sec-websocket-extensions")
                 .unwrap_or_default();
         let offers = deflate_members(&offered_raw);
+        let accepted = deflate_members(&raw);
         let mut out = Vec::new();
-        for params in deflate_members(&raw) {
+        if !accepted.is_empty() {
+            out.extend(acceptance_finding(&offers, ctx));
+        }
+        for params in accepted {
             let mut seen: Vec<String> = Vec::new();
             for param in params {
                 let Ok((name, value)) = parameter(param) else {
@@ -290,6 +352,24 @@ mod tests {
             ids,
             "{offer:?}"
         );
+    }
+
+    /// § 7's MUST decline: the acceptance is reported only when every offer
+    /// is one the server had to decline.
+    #[rstest]
+    #[case::too_wide(Some("permessage-deflate; server_max_window_bits=16"), &["permessage_deflate_acceptance_forbidden"])]
+    #[case::twice(Some("permessage-deflate; client_max_window_bits; client_max_window_bits"), &["permessage_deflate_acceptance_forbidden"])]
+    #[case::undefined(Some("permessage-deflate; level=9"), &["permessage_deflate_acceptance_forbidden"])]
+    #[case::server_bits_bare(Some("permessage-deflate; server_max_window_bits"), &["permessage_deflate_acceptance_forbidden"])]
+    #[case::a_good_second_offer(Some("permessage-deflate; level=9, permessage-deflate"), &[])]
+    #[case::client_bits_bare(Some("permessage-deflate; client_max_window_bits"), &[])]
+    #[case::chromium(Some("permessage-deflate; client_max_window_bits=15"), &[])]
+    #[case::no_offer(None, &[])]
+    fn an_offer_the_server_had_to_decline_is_not_accepted(
+        #[case] offer: Option<&str>,
+        #[case] ids: &[&str],
+    ) {
+        assert_eq!(run(offer, "permessage-deflate", 101), ids, "{offer:?}");
     }
 
     /// A response that is not a `101` accepts nothing.
