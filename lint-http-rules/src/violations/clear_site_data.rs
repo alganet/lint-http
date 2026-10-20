@@ -25,6 +25,14 @@ pub const CLEAR_SITE_DATA_3_1: SpecRef = SpecRef {
     note: "The `Clear-Site-Data` HTTP response header field (its purpose; §1.1.1 is the sign-out example this finding encodes)",
 };
 
+/// The parser: which types a user agent matches, compared as written.
+pub const CLEAR_SITE_DATA_4_1: SpecRef = SpecRef {
+    spec: "Clear-Site-Data",
+    section: Some("4.1"),
+    url: "https://www.w3.org/TR/clear-site-data/#parsing",
+    note: "Parsing — each member switched on as written, quotes and all: \"cache\", \"cookies\", \"storage\", \"executionContexts\" and \"*\"",
+};
+
 defects! {
     /// A response to what looks like a sign-out, carrying no
     /// `Clear-Site-Data`.
@@ -66,6 +74,28 @@ defects! {
         default_severity: Severity::Error,
         spec: &[CLEAR_SITE_DATA_3_1],
         strength: Strength::Grammar,
+    }
+
+    /// A type § 4.1 knows, written in another case: `"Cache"`,
+    /// `"executioncontexts"`.
+    ///
+    /// § 4.1 switches on the member as written, quotes and all, so `"Cache"`
+    /// is no type it knows and the user agent clears nothing for it, while
+    /// the field reads to the operator as though it asked. An unknown type
+    /// is not reported, since future versions may define more; one that
+    /// differs from a known type only in case is not that.
+    ///
+    /// `warn`, and `Unstated`: no keyword asks for the case, and what is lost
+    /// is the clearing the member asked for.
+    ///
+    // cite(Clear-Site-Data § 4.1): "For each type in header, execute the first matching statement, if any, switching on type:"
+    CLEAR_SITE_DATA_TYPE_CASE_INVALID = {
+        id: "clear_site_data_type_case_invalid",
+        title: "A Clear-Site-Data type is written in another case than the one a user agent matches",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[CLEAR_SITE_DATA_4_1],
+        strength: Strength::Unstated,
     }
 }
 
