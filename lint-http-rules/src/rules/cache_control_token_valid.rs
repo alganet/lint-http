@@ -35,6 +35,7 @@ pub struct CacheControlTokenValid;
 static DECLARED: &[&ViolationDef] = &[
     &LIST_MEMBER_EMPTY,
     &CACHE_CONTROL_DIRECTIVE_VALUE_EMPTY,
+    &crate::violations::cache_control::CACHE_CONTROL_DIRECTIVE_EQUALS_WHITESPACE_FORBIDDEN,
     &TOKEN_EMPTY,
     &TOKEN_CHARACTER_FORBIDDEN,
     &TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
@@ -116,7 +117,7 @@ impl RuleMeta for CacheControlTokenValid {
     }
 
     fn description(&self) -> &'static str {
-        "Validate `Cache-Control` directive names and unquoted values follow the `token` grammar. Values that are quoted-strings are validated as quoted strings. An empty directive member within the list (for example a stray or trailing comma) is flagged; an entirely empty header value is not, because `Cache-Control` is a comma-separated list and an empty value is a legal zero-element list."
+        "Validate `Cache-Control` directive names and unquoted values follow the `token` grammar. Values that are quoted-strings are validated as quoted strings. Whitespace beside a directive's `=` (`max-age = 60`) is flagged, since `cache-directive` prints none there, not even `BWS`. An empty directive member within the list (for example a stray or trailing comma) is flagged; an entirely empty header value is not, because `Cache-Control` is a comma-separated list and an empty value is a legal zero-element list."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -153,6 +154,11 @@ impl RuleMeta for CacheControlTokenValid {
                 compliance: Compliance::NonCompliant,
                 label: None,
                 snippet: "Cache-Control: =abc\nCache-Control: ma x-age=1\nCache-Control: private=Set Cookie\nCache-Control: private=bad@val\nCache-Control: max-age=",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("whitespace beside the '=', which cache-directive does not print"),
+                snippet: "Cache-Control: max-age = 3600",
             },
         ]
     }
@@ -197,6 +203,23 @@ fn member_defect(member: &str) -> Option<(&'static ViolationDef, String)> {
     };
     let name = directive.name;
     let argument = directive.argument?;
+
+    // The shared reader trims beside the `=`, as a recipient that reads the
+    // directive anyway would; the grammar prints none there, so the member as
+    // written is asked.
+    if let Some((before, after)) = member.split_once('=') {
+        if before.ends_with([' ', '\t']) || after.starts_with([' ', '\t']) {
+            return Some((
+                &crate::violations::cache_control::CACHE_CONTROL_DIRECTIVE_EQUALS_WHITESPACE_FORBIDDEN,
+                format!(
+                    "directive '{}' writes whitespace beside its '=', where \
+                     `cache-directive = token [ \"=\" ( token / quoted-string ) ]` prints none: \
+                     write '{name}={argument}'",
+                    crate::helpers::shown::shown_in_finding(member)
+                ),
+            ));
+        }
+    }
 
     // The `( token / quoted-string )` alternation is read by the shared helper
     // that owns it; what stays here is what this field says about each answer.
@@ -330,6 +353,11 @@ mod tests {
     #[case("public, max-age=60", false)]
     #[case("", false)] // empty value = legal zero-element list
     #[case("=abc", true)]
+    #[case("max-age = 60", true)]
+    #[case("max-age =60", true)]
+    #[case("public, max-age= 60", true)]
+    #[case("no-cache=\t\"Set-Cookie\"", true)]
+    #[case("public , max-age=60", false)]
     fn response_cases(#[case] value: &str, #[case] expect_violation: bool) -> anyhow::Result<()> {
         let rule = CacheControlTokenValid;
         let tx = make_resp(value);
@@ -552,6 +580,27 @@ mod tests {
         );
         assert!(v.is_some());
         Ok(())
+    }
+
+    /// § 5.2 prints no whitespace beside a directive's `=`, and the finding
+    /// says which directive and how it should be written.
+    #[test]
+    fn whitespace_beside_the_equals_is_its_own_entry() {
+        let tx = make_resp("public, max-age = 60");
+        let v = crate::test_helpers::run_rule_all(
+            &CacheControlTokenValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "cache_control_token_valid",
+            ]),
+        );
+        assert_eq!(v.len(), 1, "{v:?}");
+        assert_eq!(
+            v[0].violation,
+            "cache_control_directive_equals_whitespace_forbidden"
+        );
+        assert!(v[0].message.contains("'max-age=60'"), "{}", v[0].message);
     }
 
     #[test]
