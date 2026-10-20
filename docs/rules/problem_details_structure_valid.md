@@ -20,7 +20,7 @@ Reports a response whose `Content-Type` is `application/problem+json` but whose 
 
 **And a problem with no type of its own is titled with its status's phrase.** An object whose `type` is `about:blank`, or that has no `type` a recipient reads, says nothing beyond the status code, and §4.2.1 has its `title` be the phrase recommended for that code: the HTTP Status Code registry's, or one an earlier specification recommended for the same code (`Unprocessable Entity` for 422), compared without regard to case. A code the registry gives no phrase is not read, and neither is a response whose `Content-Language` names no English language, since the title may be the phrase translated.
 
-**A relative `type` or `instance` carries its full path**, as §3.1.1 and §3.1.5 recommend: a relative reference resolves against the URI of whichever resource sends it, so `"out-of-credit"` names a different problem type at every endpoint. A reference with a scheme, one starting with `/`, and a network-path reference are not reported.
+**A relative `type` or `instance` carries its full path**, as §3.1.1 and §3.1.5 recommend: a relative reference resolves against the URI of whichever resource sends it, so `"out-of-credit"` names a different problem type at every endpoint. A reference with a scheme, one starting with `/`, and a network-path reference are not reported. Either member is also read in the URI alphabet, as every reference field's value is: a character RFC 3986 §2 gives no place (a space, `{`), a `%` not followed by two hex digits (§2.1), a square bracket anywhere but around an IP-literal host (§3.2.2), and a second `#` inside the fragment (§3.5) are each reported.
 
 **A problem type keeps its title from one occurrence to the next**, as §3.1.3 asks: this rule reads the origin's earlier responses, and a problem of the same type — one with a scheme, or a path from the root — titled another way in the same `Content-Language` is reported, naming the request that drew it. What varies between occurrences belongs in `detail`.
 
@@ -35,6 +35,8 @@ Captured bodies are available to rules in memory, and `captures_include_body` de
 ## Violations
 
 - [json_number_invalid](../violations/json_number_invalid.md) — A JSON number is past a double's range
+- [percent_encoding_digits_missing](../violations/percent_encoding_digits_missing.md) — Percent-encoding stops before its two hexadecimal digits
+- [percent_encoding_malformed](../violations/percent_encoding_malformed.md) — Percent-encoding is not two hexadecimal digits
 - [problem_details_empty](../violations/problem_details_empty.md) — A response labelled as problem details carries no content
 - [problem_details_extension_name_invalid](../violations/problem_details_extension_name_invalid.md) — A problem details extension member's name is not letters, digits and "_", from a letter, three or more long
 - [problem_details_invalid](../violations/problem_details_invalid.md) — Content labelled as problem details is a JSON value other than an object
@@ -44,6 +46,9 @@ Captured bodies are available to rules in memory, and `captures_include_body` de
 - [problem_details_status_conflicting](../violations/problem_details_status_conflicting.md) — A problem details status member names another status than the response's
 - [problem_details_title_conflicting](../violations/problem_details_title_conflicting.md) — An about:blank problem is titled with something other than its status code's phrase
 - [problem_details_type_title_conflicting](../violations/problem_details_type_title_conflicting.md) — A problem type is titled differently from one occurrence to the next
+- [uri_bracket_forbidden](../violations/uri_bracket_forbidden.md) — Path, query or fragment holds a square bracket
+- [uri_character_forbidden](../violations/uri_character_forbidden.md) — Value holds a character no URI is written with
+- [uri_fragment_character_forbidden](../violations/uri_fragment_character_forbidden.md) — A fragment holds a number sign of its own
 
 ## Specifications
 
@@ -57,6 +62,10 @@ Captured bodies are available to rules in memory, and `captures_include_body` de
 - [RFC 9110 §8.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.1): Representation data is in the format its metadata names — the sentence that makes a mismatch between the content and the `Content-Type` a contradiction rather than a preference; §8.3 adds what the recipient does with the indicated media type, and §8.4 that a content coding has to be undone first
 - [RFC 8259 §2](https://www.rfc-editor.org/rfc/rfc8259.html#section-2): What a JSON text is — the measure for content that is empty or does not parse; §8.1 adds the UTF-8 requirement the parser also enforces
 - [RFC 8259 §6](https://www.rfc-editor.org/rfc/rfc8259.html#section-6): Numbers — the grammar admits any magnitude, implementations may limit range and precision, and a number past IEEE 754 double's range is named as an interoperability problem
+- [RFC 3986 §2](https://www.rfc-editor.org/rfc/rfc3986.html#section-2): Characters — the limited set a URI is composed from, every other octet being percent-encoded before the reference is formed
+- [RFC 3986 §2.1](https://www.rfc-editor.org/rfc/rfc3986.html#section-2.1): Percent-Encoding — `pct-encoded = "%" HEXDIG HEXDIG`, the two digits every `%` still owes
+- [RFC 3986 §3.2.2](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.2.2): Host — `host = IP-literal / IPv4address / reg-name`, where the square brackets of the IP literal are the only ones the URI syntax admits anywhere
+- [RFC 3986 §3.5](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.5): Fragment: indicated by a number sign and terminated by the end of the URI; separated from the rest of the URI before a dereference and resolved solely by the user agent
 
 ## Configuration
 
@@ -145,6 +154,16 @@ Content-Type: application/problem+json
 Content-Length: 65
 
 {"type":"out-of-credit","title":"You do not have enough credit."}
+```
+
+### ❌ Bad a type holding spaces, which no URI reference does
+
+```http
+HTTP/1.1 403 Forbidden
+Content-Type: application/problem+json
+Content-Length: 76
+
+{"type":"https://example.com/probs/out of credit","title":"No credit left."}
 ```
 
 ### ❌ Bad an extension member named with a hyphen
