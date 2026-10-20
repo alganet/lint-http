@@ -9,8 +9,8 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::cookie::{
     COOKIE_NAME_CHARACTER_FORBIDDEN, COOKIE_NAME_EMPTY, COOKIE_NAME_OBSOLETE,
-    COOKIE_PAIR_EQUALS_MISSING, COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1, RFC_6265_4_1_1,
-    RFC_6265_4_2_1,
+    COOKIE_PAIR_EQUALS_MISSING, COOKIE_SEPARATOR_MALFORMED, COOKIE_VALUE_CHARACTER_FORBIDDEN,
+    RFC_6265_1, RFC_6265_4_1_1, RFC_6265_4_2_1,
 };
 use crate::violations::token::RFC_9110_5_6_2;
 use crate::violations::ViolationDef;
@@ -29,6 +29,7 @@ static DECLARED: &[&ViolationDef] = &[
     &COOKIE_NAME_CHARACTER_FORBIDDEN,
     &COOKIE_VALUE_CHARACTER_FORBIDDEN,
     &COOKIE_NAME_OBSOLETE,
+    &COOKIE_SEPARATOR_MALFORMED,
 ];
 
 /// The sentence that makes an off-grammar `Cookie` value reportable at all.
@@ -53,7 +54,7 @@ impl RuleMeta for CookiePairValid {
     }
 
     fn description(&self) -> &'static str {
-        "This rule measures the `Cookie` request header against RFC 6265 §4.2.1's grammar: `cookie-string = cookie-pair *( \";\" SP cookie-pair )`, `cookie-pair = cookie-name \"=\" cookie-value`, `cookie-name = token`, `cookie-value = *cookie-octet / ( DQUOTE *cookie-octet DQUOTE )`. Each field line is split on `;` into cookie-pairs, and each pair is judged on its own: a segment with no `=` at all, a `cookie-name` that is not a `token` (reported under the same shared id `Set-Cookie`'s cookie-name already uses), and a `cookie-value` carrying an octet outside `cookie-octet` — a comma, a backslash, a bare double-quote, whitespace, a control character, or anything above %x7E, unless the whole value is wrapped in a matching pair of double quotes, which `cookie-octet` also allows (a semicolon is never read as part of the value at all: the outer `;` split takes it as a pair boundary first, and reports it as a second, malformed pair). §4.2.1 states no keyword of its own about the value a sender constructs — it only describes what a user agent sends given that the server and the user agent already conform — so what makes a non-conforming value reportable is RFC 9110 §2.2's blanket MUST NOT on generating a protocol element outside its grammar. A `Cookie` header split across several field lines (RFC 9113 §8.2.3, HTTP/2 and HTTP/3) is judged one line at a time, since each line is independently a well-formed `cookie-string`. A stray empty segment between two `;`s (`a=1;;b=2`) is tolerated rather than reported, matching this crate's treatment of `Set-Cookie`'s attribute list. **A pair a `Set-Cookie` handed this client is not the client's to answer for.** §5.4 builds the field by outputting each stored cookie's name and value as they are, so when a response to this client set exactly that name and value, a conforming user agent had nothing else to send: the defect is the server's, and `cookie_attribute_consistent` reports it on the `Set-Cookie` that carried it. A malformed pair no response set is still the client's own. **A cookie the server set with no name comes back without an `=`.** RFC 6265bis §5.6 stores `Set-Cookie: abc` as a cookie whose name is empty and whose value is `abc`, and §5.8.3 writes it into `Cookie` as `abc` alone: the pair that lacks its `=` is the echo, and the missing `=` is the `Set-Cookie`'s finding. The draft forbids nameless cookies because user agents serialize them unpredictably, so `=abc` is read as the same echo; a nameless value §5.7 refuses to store (empty, or beginning with `__Secure-` or `__Host-`) is not one. **A pair named `$Version`, `$Path` or `$Domain` is RFC 2109's form** (§4.3.4), which RFC 6265 §1 moved to Historic: it derives as a cookie-pair, so a server reading RFC 6265 receives cookies by those names, and it is reported as advice, at `info`, the client's half of `cookie_attribute_obsolete`. Whether a request should carry a `Cookie` field at all, and whether its value matches what was last set, are different questions this rule does not ask."
+        "This rule measures the `Cookie` request header against RFC 6265 §4.2.1's grammar: `cookie-string = cookie-pair *( \";\" SP cookie-pair )`, `cookie-pair = cookie-name \"=\" cookie-value`, `cookie-name = token`, `cookie-value = *cookie-octet / ( DQUOTE *cookie-octet DQUOTE )`. Each field line is split on `;` into cookie-pairs, and each pair is judged on its own: a segment with no `=` at all, a `cookie-name` that is not a `token` (reported under the same shared id `Set-Cookie`'s cookie-name already uses), and a `cookie-value` carrying an octet outside `cookie-octet` — a comma, a backslash, a bare double-quote, whitespace, a control character, or anything above %x7E, unless the whole value is wrapped in a matching pair of double quotes, which `cookie-octet` also allows (a semicolon is never read as part of the value at all: the outer `;` split takes it as a pair boundary first, and reports it as a second, malformed pair). §4.2.1 states no keyword of its own about the value a sender constructs — it only describes what a user agent sends given that the server and the user agent already conform — so what makes a non-conforming value reportable is RFC 9110 §2.2's blanket MUST NOT on generating a protocol element outside its grammar. A `Cookie` header split across several field lines (RFC 9113 §8.2.3, HTTP/2 and HTTP/3) is judged one line at a time, since each line is independently a well-formed `cookie-string`. **The pairs are separated by `;` and one space**, the `\"; \"` §5.4 outputs between them: `a=1;b=2`, `a=1;  b=2`, whitespace before the `;`, and an empty pair (`a=1;;b=2`, a trailing `;`) are each reported once per separator, since the production writes the separator and the pair together. `Set-Cookie`'s attribute list is read through an empty attribute instead, because there the sender's grammar is a SHOULD NOT that §5.2 has every recipient read through; here it is §4.2.1's production under RFC 9110 §2.2. **A pair a `Set-Cookie` handed this client is not the client's to answer for.** §5.4 builds the field by outputting each stored cookie's name and value as they are, so when a response to this client set exactly that name and value, a conforming user agent had nothing else to send: the defect is the server's, and `cookie_attribute_consistent` reports it on the `Set-Cookie` that carried it. A malformed pair no response set is still the client's own. **A cookie the server set with no name comes back without an `=`.** RFC 6265bis §5.6 stores `Set-Cookie: abc` as a cookie whose name is empty and whose value is `abc`, and §5.8.3 writes it into `Cookie` as `abc` alone: the pair that lacks its `=` is the echo, and the missing `=` is the `Set-Cookie`'s finding. The draft forbids nameless cookies because user agents serialize them unpredictably, so `=abc` is read as the same echo; a nameless value §5.7 refuses to store (empty, or beginning with `__Secure-` or `__Host-`) is not one. **A pair named `$Version`, `$Path` or `$Domain` is RFC 2109's form** (§4.3.4), which RFC 6265 §1 moved to Historic: it derives as a cookie-pair, so a server reading RFC 6265 receives cookies by those names, and it is reported as advice, at `info`, the client's half of `cookie_attribute_obsolete`. Whether a request should carry a `Cookie` field at all, and whether its value matches what was last set, are different questions this rule does not ask."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -132,6 +133,11 @@ impl RuleMeta for CookiePairValid {
                 label: Some("(RFC 2109's form: the version and the path return as cookies of their own)"),
                 snippet: "GET / HTTP/1.1\nCookie: $Version=1; sid=abc; $Path=/",
             },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(pairs are separated by a semicolon and one space)"),
+                snippet: "GET / HTTP/1.1\nCookie: SID=31d4d96e407aad42;lang=en-US",
+            },
         ]
     }
 }
@@ -175,18 +181,19 @@ impl CookiePairValid {
         handed: &[String],
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
-        line.split(';')
+        let mut out: Vec<Violation> = line
+            .split(';')
             // SP and HTAB only: `str::trim` would take the octets %xA0 and
             // %x85 as well, and a pair ending in one is a `cookie-value`
             // carrying an octet `cookie-octet` does not admit.
             .map(crate::helpers::headers::trim_ows)
-            // A stray `;;` or a leading/trailing `;` produces an empty
-            // segment, which is this reader's own tolerance rather than a
-            // pair with nothing between its delimiters — `Set-Cookie`'s
-            // attribute list is read the same way.
+            // An empty segment is a separator with no pair after it, which
+            // `separator_defects` reports; there is no pair here to judge.
             .filter(|segment| !segment.is_empty())
             .filter_map(|segment| self.pair_defect(segment, handed, ctx))
-            .collect()
+            .collect();
+        out.extend(separator_defects(line, ctx));
+        out
     }
 
     /// The defect in one `cookie-pair`, if it has one.
@@ -267,6 +274,46 @@ impl CookiePairValid {
 
         None
     }
+}
+
+/// One finding per `;` on a `Cookie` line that is not § 4.2.1's separator:
+/// whitespace before it, or anything but one SP and the next pair after it.
+///
+/// A `cookie-value` holds no `;`, and neither does a `cookie-name`, so every
+/// `;` on the line is a separator, and the text around each is what the
+/// production fixes.
+// cite(RFC 6265 § 4.2.1): "cookie-string = cookie-pair *( ";" SP cookie-pair )"
+fn separator_defects(line: &str, ctx: &crate::rules::RuleContext<'_>) -> Vec<Violation> {
+    let segments: Vec<&str> = line.split(';').collect();
+    let last = segments.len() - 1;
+    segments
+        .iter()
+        .enumerate()
+        .filter_map(|(at, segment)| {
+            let before = if at == 0 && at < last && segment.trim_matches([' ', '\t']).is_empty() {
+                Some("no pair before it")
+            } else {
+                (at < last && segment.ends_with([' ', '\t'])).then_some("whitespace before it")
+            };
+            let after = (at > 0).then(|| {
+                match segment.strip_prefix(' ') {
+                    None if segment.is_empty() => Some("no pair after it"),
+                    None => Some("no space after it"),
+                    Some(rest) if rest.starts_with([' ', '\t']) => Some("more than one space after it"),
+                    Some("") => Some("no pair after it"),
+                    Some(_) => None,
+                }
+            }).flatten();
+            let why = before.or(after)?;
+            Some(ctx.report_with(
+                &COOKIE_SEPARATOR_MALFORMED,
+                format!(
+                    "Cookie line '{}' has a ';' with {why}, where its pairs are separated by \"; \", a semicolon and one space",
+                    crate::helpers::shown::shown_in_finding(line)
+                ),
+            ))
+        })
+        .collect()
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -485,11 +532,8 @@ mod tests {
     #[case("SID=31d4d96e407aad42; lang=en-US")]
     #[case("SID=\"31d4d96e407aad42\"")]
     #[case("empty=")]
-    // A stray empty segment is tolerated, not reported.
-    #[case("a=1;;b=2")]
     #[case("$Versioned=1")]
     #[case("version=1")]
-    #[case("a=1; ;b=2")]
     fn conforming_values_are_silent(#[case] value: &str) {
         assert_eq!(judge(&[value]).map(|v| v.message), None);
     }
@@ -513,6 +557,34 @@ mod tests {
     fn malformed_values_name_their_defect(#[case] value: &str, #[case] violation: &str) {
         let v = judge(&[value]).unwrap_or_else(|| panic!("expected a finding for {value:?}"));
         assert_eq!(v.violation, violation, "{}", v.message);
+    }
+
+    /// § 4.2.1's separator, `"; "`, once per `;` that is not it: a missing or
+    /// doubled space, whitespace before the `;`, and an empty pair.
+    #[rstest]
+    #[case::no_space("a=1;b=2", 1)]
+    #[case::two_spaces("a=1;  b=2", 1)]
+    #[case::tab("a=1;\tb=2", 1)]
+    #[case::space_before("a=1 ; b=2", 1)]
+    #[case::empty_pair("a=1;; b=2", 1)]
+    #[case::spaced_empty_pair("a=1; ;b=2", 2)]
+    #[case::trailing("a=1; b=2;", 1)]
+    #[case::leading("; a=1", 1)]
+    #[case::two_missing("a=1;b=2;c=3", 2)]
+    #[case::conforming("a=1; b=2; c=3", 0)]
+    #[case::one_pair("a=1", 0)]
+    fn each_separator_is_a_semicolon_and_one_space(#[case] value: &str, #[case] expected: usize) {
+        let tx = crate::test_helpers::make_test_transaction_with_headers(&[("cookie", value)]);
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &CookiePairValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_pair_valid"]),
+        )
+        .into_iter()
+        .filter(|v| v.violation == "cookie_separator_malformed")
+        .collect();
+        assert_eq!(found.len(), expected, "{value}: {found:?}");
     }
 
     /// `SID=31d4;d96e` above split on `;` into `SID=31d4` (fine) and `d96e`

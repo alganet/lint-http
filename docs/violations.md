@@ -225,6 +225,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [cookie_secure_conflicting](violations/cookie_secure_conflicting.md) — A Secure cookie is set over a connection that is not secure
 - [cookie_secure_ignored](violations/cookie_secure_ignored.md) — A Secure cookie is sent over a scheme that is not secure
 - [cookie_secure_missing](violations/cookie_secure_missing.md) — A SameSite=None cookie is not Secure
+- [cookie_separator_malformed](violations/cookie_separator_malformed.md) — Cookie pairs are not separated by a semicolon and one space
 - [cookie_value_character_forbidden](violations/cookie_value_character_forbidden.md) — Cookie value holds a character outside cookie-octet
 - [cookie_value_conflicting](violations/cookie_value_conflicting.md) — A cookie carries a value the observed exchange did not set
 - [credentials_control_character_forbidden](violations/credentials_control_character_forbidden.md) — Credentials hold a control character

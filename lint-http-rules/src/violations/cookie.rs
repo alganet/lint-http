@@ -633,6 +633,34 @@ defects! {
         strength: Strength::Should,
     }
 
+    /// A `Cookie` field line whose pairs are not separated by `;` and one
+    /// space: `a=1;b=2`, `a=1;  b=2`, `a=1 ; b=2`, and an empty pair,
+    /// `a=1;; b=2` or a trailing `a=1; b=2;`.
+    ///
+    /// § 4.2.1 writes the separator and the pair together, so a `;` with no
+    /// pair after it is a separator no pair follows. The field is the user
+    /// agent's, and § 4.2.1 states no keyword about it, so what makes it
+    /// reportable is RFC 9110 § 2.2's MUST NOT on generating a protocol element
+    /// outside its grammar, as for `cookie_pair_equals_missing` in this field;
+    /// § 5.4's algorithm, which writes the field, outputs the two characters
+    /// between every pair.
+    ///
+    /// **`error`, and `Unstated`**: the argument is § 2.2's, as above, and
+    /// the strength is not stated as `Grammar` because a cookie entry
+    /// answers in this crate to § 4.1.1's weaker sentence too; this one is
+    /// read in `Cookie` alone.
+    ///
+    // cite(RFC 6265 § 4.2.1): "cookie-string = cookie-pair *( ";" SP cookie-pair )"
+    // cite(RFC 6265 § 5.4): "If there is an unprocessed cookie in the cookie-list, output the characters %x3B and %x20 ("; ")."
+    COOKIE_SEPARATOR_MALFORMED = {
+        id: "cookie_separator_malformed",
+        title: "Cookie pairs are not separated by a semicolon and one space",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_6265_4_2_1],
+        strength: Strength::Unstated,
+    }
+
     /// A `cookie-pair` with no `=` anywhere in it, in either field that
     /// carries one: a segment of a `Cookie` request field between its `;`s,
     /// or the start of a `Set-Cookie` line (`Set-Cookie: SID`).
