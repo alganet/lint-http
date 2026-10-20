@@ -2427,10 +2427,16 @@ enabled = "true"
         //   one invalid member makes the whole ranges-specifier invalid,
         //   which is `range_header_syntax`'s finding and not this walk's.
         //
+        // - a Structured Field fails to parse at its first defect: RFC 9651
+        //   § 4.2 has the whole field ignored, so the parameter whitespace of
+        //   one member is one parse failure, reported the way every other
+        //   step of the shared parser reports one.
+        //
         // The host name's labels left this list when the verdict began naming
         // every label that fails it: one answer for `a_b.c_d.example` named
         // neither label, and the repair is in each.
-        const ONE_VALUE_ONE_VERDICT: [(&str, &str); 3] = [
+        const ONE_VALUE_ONE_VERDICT: [(&str, &str); 4] = [
+            ("structured_fields.rs", "parameter_whitespace"),
             ("content_range.rs", "range_set_satisfiable"),
             ("language.rs", "validate_language_tag"),
             ("content_length.rs", "validate_content_length"),
@@ -2441,7 +2447,7 @@ enabled = "true"
         // without deciding which — the previous form was an allowlist nobody
         // was obliged to keep current, and `cache_control::members_of` walked
         // the most repeated list on the web without appearing in it.
-        const WALKS: [&str; 16] = [
+        const WALKS: [&str; 17] = [
             "list_members(",
             "sender_list_members(",
             "list_members_as_written(",
@@ -2450,6 +2456,9 @@ enabled = "true"
             "entity_tag_members(",
             "split_commas_respecting_quotes(",
             "split_top_level(",
+            // The same pieces as written, for a reader asking about the
+            // whitespace beside the separators.
+            "split_top_level_as_written(",
             "cache_control::members(",
             "cache_control::members_of(",
             "directives_in(",

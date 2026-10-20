@@ -286,6 +286,15 @@ pub fn split_commas_respecting_quotes(s: &str) -> Vec<&str> {
 // cite(RFC 9110 § 5.6.4): "quoted-string  = DQUOTE *( qdtext / quoted-pair ) DQUOTE"
 // cite(RFC 9110 § 5.6.3, label: OWS grammar): "OWS            = *( SP / HTAB )"
 pub fn split_top_level<'a>(s: &'a str, separators: &[u8]) -> Vec<&'a str> {
+    split_top_level_as_written(s, separators)
+        .into_iter()
+        .map(trim_ows)
+        .collect()
+}
+
+/// [`split_top_level`] without the trim: each piece as written, for a reader
+/// asking about the whitespace beside the separators themselves.
+pub fn split_top_level_as_written<'a>(s: &'a str, separators: &[u8]) -> Vec<&'a str> {
     let mut res = Vec::new();
     let mut start = 0usize;
     let mut in_quote = false;
@@ -304,7 +313,7 @@ pub fn split_top_level<'a>(s: &'a str, separators: &[u8]) -> Vec<&'a str> {
         }
     }
     res.push(&s[start..]);
-    res.into_iter().map(trim_ows).collect()
+    res
 }
 
 /// Split a semicolon-separated header value into top-level members while respecting quoted-strings
