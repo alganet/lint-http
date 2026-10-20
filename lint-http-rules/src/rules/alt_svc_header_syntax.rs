@@ -1100,23 +1100,27 @@ impl Rule for AltSvcHeaderSyntax {
                 }
                 return Vec::new();
             }
-            if holds_clear {
-                return vec![ctx.report_with(
-                    &ALT_SVC_CLEAR_CONFLICTING,
-                    format!(
-                        "Alt-Svc response carries both the keyword `clear` and alternative services ('{}'). `Alt-Svc = clear / 1#alt-value` is an alternation, so a value holding both derives from neither half -- the document calls this an invalid reply and has a client invalidate the alternatives named beside the keyword",
-                        shown_in_finding(value)
-                    ),
-                )];
-            }
-
             // `1#alt-value` is a list, and an origin advertising h3 advertises
             // the drafts beside it -- most Alt-Svc values in the wild name more
             // than one alternative. Each is a separate thing the sender wrote
             // and a separate thing to correct, so the walk collects.
             let mut out = Vec::new();
+            // The keyword beside alternatives is the conflict, and the
+            // alternatives are still read: they are what the sender wrote, and
+            // an operator resolving the conflict by deleting `clear` keeps
+            // them, defects and all. This returned here, so `clear, h3=":x"`
+            // named the conflict and never the port.
+            if holds_clear {
+                out.push(ctx.report_with(
+                    &ALT_SVC_CLEAR_CONFLICTING,
+                    format!(
+                        "Alt-Svc response carries both the keyword `clear` and alternative services ('{}'). `Alt-Svc = clear / 1#alt-value` is an alternation, so a value holding both derives from neither half -- the document calls this an invalid reply and has a client invalidate the alternatives named beside the keyword",
+                        shown_in_finding(value)
+                    ),
+                ));
+            }
             let mut saw_an_empty_member = false;
-            for member in members {
+            for member in members.into_iter().filter(|m| *m != CLEAR) {
                 if member.is_empty() {
                     // Stated once however many gaps the value carries: the
                     // sentence is about the list rather than about a member, so
@@ -1646,7 +1650,11 @@ mod tests {
     #[case(&[("alt-svc", "clear, , clear")], &["list_member_empty"])]
     #[case(&[("alt-svc", "clear"), ("alt-svc", "h2=\":443\"")], &["alt_svc_clear_conflicting"])]
     #[case(&[("alt-svc", "clear, clear, h2=\":443\"")], &["alt_svc_clear_conflicting"])]
-    #[case(&[("alt-svc", "clear, CLEAR")], &["alt_svc_clear_conflicting"])]
+    // `clear` is case-sensitive (`%s"clear"`), so `CLEAR` is an alt-value
+    // beside the keyword, and the alternatives beside it are read too: as an
+    // alt-value it has no `=`.
+    #[case(&[("alt-svc", "clear, CLEAR")], &["alt_svc_clear_conflicting", "alt_svc_alternative_equals_missing"])]
+    #[case(&[("alt-svc", "clear, h3=\":x\"")], &["alt_svc_clear_conflicting", "uri_port_character_forbidden"])]
     fn clear_is_in_conflict_only_beside_an_alt_value(
         #[case] headers: &[(&str, &str)],
         #[case] expected: &[&str],
