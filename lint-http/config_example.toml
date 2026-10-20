@@ -2041,6 +2041,11 @@ severity = "error"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.digest_challenge_algorithm_duplicated]
+# Two Digest challenges for one realm offer the same algorithm
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.digest_challenge_quoting_invalid]
 # A Digest challenge parameter is written in the syntax its definition refuses
 # MUST obliges the sender, so this defaults to error.
