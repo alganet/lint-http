@@ -138,6 +138,7 @@ pub mod report_to;
 pub mod reporting_endpoints;
 pub mod request_target;
 pub mod retry_after;
+pub mod sec_ch_ua;
 pub mod sec_fetch;
 pub mod sec_purpose;
 pub mod sec_websocket_accept;
@@ -1396,6 +1397,7 @@ mod tests {
         "https://www.w3.org/TR/referrer-policy/",
         "https://w3c.github.io/webappsec-permissions-policy/",
         "https://wicg.github.io/client-hints-infrastructure/",
+        "https://wicg.github.io/ua-client-hints/",
         "https://privacycg.github.io/storage-access-headers/",
         "https://www.w3.org/TR/webvtt1/",
     ];

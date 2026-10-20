@@ -508,6 +508,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [request_target_whitespace_forbidden](violations/request_target_whitespace_forbidden.md) — A request-target carries whitespace
 - [retry_after_malformed](violations/retry_after_malformed.md) — A Retry-After is neither a date nor a delay
 - [retry_after_redundant](violations/retry_after_redundant.md) — Retry-After is sent on a status no document pairs it with
+- [sec_ch_ua_value_invalid](violations/sec_ch_ua_value_invalid.md) — A Sec-CH-UA field is written in a type the draft does not give it
 - [sec_fetch_dest_value_invalid](violations/sec_fetch_dest_value_invalid.md) — Sec-Fetch-Dest names no request destination Fetch defines
 - [sec_fetch_mode_value_invalid](violations/sec_fetch_mode_value_invalid.md) — Sec-Fetch-Mode names no request mode the document defines
 - [sec_fetch_site_value_invalid](violations/sec_fetch_site_value_invalid.md) — Sec-Fetch-Site names no relationship the document defines

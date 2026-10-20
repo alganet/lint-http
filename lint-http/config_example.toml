@@ -843,6 +843,9 @@ enabled = true
 [rules.s_max_age_enforced]
 enabled = true
 
+[rules.sec_ch_ua_valid]
+enabled = true
+
 [rules.sec_fetch_dest_value_valid]
 enabled = true
 
@@ -3357,6 +3360,11 @@ severity = "error"
 [violations.retry_after_redundant]
 # Retry-After is sent on a status no document pairs it with
 severity = "info"
+
+[violations.sec_ch_ua_value_invalid]
+# A Sec-CH-UA field is written in a type the draft does not give it
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.sec_fetch_dest_value_invalid]
 # Sec-Fetch-Dest names no request destination Fetch defines

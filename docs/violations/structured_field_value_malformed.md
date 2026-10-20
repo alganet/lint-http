@@ -35,6 +35,7 @@ severity = "warn"
 - [origin_isolated_header_valid](../rules/origin_isolated_header_valid.md)
 - [permissions_policy_directives_valid](../rules/permissions_policy_directives_valid.md)
 - [priority_header_syntax](../rules/priority_header_syntax.md)
+- [sec_ch_ua_valid](../rules/sec_ch_ua_valid.md)
 - [sec_fetch_dest_value_valid](../rules/sec_fetch_dest_value_valid.md)
 - [sec_fetch_mode_value_valid](../rules/sec_fetch_mode_value_valid.md)
 - [sec_fetch_site_value_valid](../rules/sec_fetch_site_value_valid.md)
