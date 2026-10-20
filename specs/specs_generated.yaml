@@ -10956,7 +10956,7 @@ sources:
     - file: lint-http-rules/src/rules/language_tag_syntax.rs
       line: 314
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 392
+      line: 390
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
       line: 188
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
@@ -11186,7 +11186,7 @@ sources:
     - file: lint-http-rules/src/helpers/content_range.rs
       line: 89
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 332
+      line: 345
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 60
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
@@ -11196,7 +11196,7 @@ sources:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 124
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 358
+      line: 356
     - file: lint-http-rules/src/violations/content_range.rs
       line: 102
   - label: lint-http-rules/src/helpers/accept_ranges.rs (2)
@@ -11206,11 +11206,11 @@ sources:
     - file: lint-http-rules/src/helpers/accept_ranges.rs
       line: 103
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 333
+      line: 346
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 342
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 359
+      line: 357
   - label: Accept-Ranges grammar
     section: § 14.3
     snippet: Accept-Ranges     = acceptable-ranges acceptable-ranges = 1#range-unit
@@ -11504,7 +11504,7 @@ sources:
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
       line: 297
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 391
+      line: 389
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
       line: 225
     - file: lint-http-rules/src/rules/timing_allow_origin_valid.rs
@@ -11574,7 +11574,7 @@ sources:
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
       line: 313
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 400
+      line: 398
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
       line: 236
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
@@ -11952,7 +11952,7 @@ sources:
     snippet: A valid ranges-specifier is "satisfiable" if it contains at least one range-spec that is satisfiable, as defined by the indicated range-unit.
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 263
+      line: 276
   - label: lint-http-rules/src/helpers/content_range.rs (3)
     section: § 14.1.1
     snippet: 'The range unit name determines what kinds of range-spec are applicable to its own specifiers.  Hence, the following grammar is generic: each range unit is expected to specify requirements on when int-range, suffix-range, and other-range are allowed.'
@@ -11960,13 +11960,15 @@ sources:
     - file: lint-http-rules/src/helpers/content_range.rs
       line: 88
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 360
+      line: 358
   - label: ranges-specifier grammar
     section: § 14.1.1
     snippet: ranges-specifier = range-unit "=" range-set
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
       line: 87
+    - file: lint-http-rules/src/helpers/content_range.rs
+      line: 111
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 248
     - file: lint-http-rules/src/rules/range_header_syntax.rs
@@ -11982,7 +11984,7 @@ sources:
     snippet: 'For a GET request, a valid bytes range-spec is satisfiable if it is either:'
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 264
+      line: 277
     - file: lint-http-rules/src/rules/range_header_syntax.rs
       line: 250
     - file: lint-http-rules/src/violations/status.rs
@@ -11992,9 +11994,9 @@ sources:
     snippet: In the byte-range syntax, first-pos, last-pos, and suffix-length are expressed as decimal number of octets.  Since there is no predefined limit to the length of content, recipients MUST anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows.
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 450
+      line: 463
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 545
+      line: 543
     - file: lint-http-rules/src/violations/content_range.rs
       line: 199
   - label: lint-http-rules/src/helpers/content_range.rs (6)
@@ -12002,9 +12004,9 @@ sources:
     snippet: A Content-Range field value is invalid if it contains a range-resp that has a last-pos value less than its first-pos value, or a complete-length value less than or equal to its last-pos value.
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 395
+      line: 408
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 411
+      line: 424
     - file: lint-http-rules/src/violations/content_range.rs
       line: 215
     - file: lint-http-rules/src/violations/content_range.rs
@@ -12014,7 +12016,7 @@ sources:
     snippet: Content-Range = range-unit SP ( range-resp / unsatisfied-range )
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 348
+      line: 361
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 60
     - file: lint-http-rules/src/violations/content_range.rs
@@ -12030,9 +12032,9 @@ sources:
     snippet: complete-length = 1*DIGIT
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 370
+      line: 383
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 449
+      line: 462
     - file: lint-http-rules/src/violations/content_range.rs
       line: 182
   - label: lint-http-rules/src/helpers/content_range.rs (8)
@@ -12040,7 +12042,7 @@ sources:
     snippet: incl-range = first-pos "-" last-pos
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 380
+      line: 393
     - file: lint-http-rules/src/helpers/response_content.rs
       line: 100
     - file: lint-http-rules/src/violations/content_range.rs
@@ -12050,7 +12052,7 @@ sources:
     snippet: range-resp = incl-range "/" ( complete-length / "*" )
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 379
+      line: 392
     - file: lint-http-rules/src/helpers/response_content.rs
       line: 99
     - file: lint-http-rules/src/violations/content_range.rs
@@ -12060,7 +12062,7 @@ sources:
     snippet: unsatisfied-range = "*/" complete-length
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 363
+      line: 376
     - file: lint-http-rules/src/violations/content_range.rs
       line: 155
   - label: lint-http-rules/src/helpers/content_range.rs (11)
@@ -12068,7 +12070,7 @@ sources:
     snippet: A field value does not include leading or trailing whitespace.
     cited_by:
     - file: lint-http-rules/src/helpers/content_range.rs
-      line: 349
+      line: 362
     - file: lint-http-rules/src/helpers/product.rs
       line: 197
     - file: lint-http-rules/src/rules/alt_used_valid.rs
@@ -13876,13 +13878,13 @@ sources:
     snippet: A ranges-specifier is invalid if it contains any range-spec that is invalid or undefined for the indicated range-unit.
     cited_by:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 304
+      line: 302
   - label: range_header_syntax (2)
     section: § 14.1.1
     snippet: An int-range is invalid if the last-pos value is present and less than the first-pos.
     cited_by:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 518
+      line: 516
     - file: lint-http-rules/src/violations/range.rs
       line: 152
   - label: int-range position grammar
@@ -13890,7 +13892,7 @@ sources:
     snippet: first-pos     = 1*DIGIT last-pos      = 1*DIGIT
     cited_by:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 468
+      line: 466
     - file: lint-http-rules/src/violations/range.rs
       line: 128
   - label: int-range grammar
@@ -13898,7 +13900,7 @@ sources:
     snippet: int-range     = first-pos "-" [ last-pos ]
     cited_by:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 488
+      line: 486
     - file: lint-http-rules/src/violations/range.rs
       line: 104
   - label: other-range grammar
@@ -13908,7 +13910,7 @@ sources:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
       line: 201
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 420
+      line: 418
     - file: lint-http-rules/src/violations/range.rs
       line: 84
   - label: range-set grammar
@@ -13916,19 +13918,19 @@ sources:
     snippet: range-set        = 1#range-spec
     cited_by:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 368
+      line: 366
   - label: suffix-length grammar
     section: § 14.1.1
     snippet: suffix-length = 1*DIGIT
     cited_by:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 472
+      line: 470
   - label: suffix-range grammar
     section: § 14.1.1
     snippet: suffix-range  = "-" suffix-length
     cited_by:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 471
+      line: 469
     - file: lint-http-rules/src/violations/range.rs
       line: 105
   - label: range_header_syntax (3)
@@ -13936,19 +13938,19 @@ sources:
     snippet: A client can limit the number of bytes requested without knowing the size of the selected representation.  If the last-pos value is absent, or if the value is greater than or equal to the current length of the representation data, the byte range is interpreted as the remainder of the representation
     cited_by:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 507
+      line: 505
   - label: range_header_syntax (4)
     section: § 14.1.2
     snippet: A client can refer to the last N bytes (N > 0) of the selected representation using a suffix-range.
     cited_by:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 476
+      line: 474
   - label: range_header_syntax (5)
     section: § 14.1.2
     snippet: Each byte range is expressed as an integer range at some offset, relative to either the beginning (int-range) or end (suffix-range) of the representation data.  Byte ranges do not use the other-range specifier.
     cited_by:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 463
+      line: 461
     - file: lint-http-rules/src/violations/range.rs
       line: 103
   - label: range_header_syntax (6)
@@ -13956,13 +13958,13 @@ sources:
     snippet: The "bytes" range unit is used to express subranges of a representation data's octet sequence.
     cited_by:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 436
+      line: 434
   - label: a bytes range-set the section prints with a leading space
     section: § 14.1.2
     snippet: bytes= 0-999, 4500-5499, -1000
     cited_by:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 362
+      line: 360
     - file: lint-http-rules/src/violations/range.rs
       line: 206
   - label: range_header_syntax (7)
@@ -13984,7 +13986,7 @@ sources:
     snippet: An origin server MUST ignore a Range header field that contains a range unit it does not understand.  A proxy MAY discard a Range header field that contains a range unit it does not understand.
     cited_by:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 361
+      line: 359
   - label: Range grammar
     section: § 14.2
     snippet: Range = ranges-specifier

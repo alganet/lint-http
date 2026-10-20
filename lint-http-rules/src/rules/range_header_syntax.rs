@@ -285,16 +285,14 @@ fn specifier_findings(value: &str, ctx: &crate::rules::RuleContext<'_>) -> Vec<V
     // read. After the `=` is § 14.1.2's own example spelling, and left alone.
     // cite(RFC 9110 § 14.1.1, label: ranges-specifier grammar): "ranges-specifier = range-unit "=" range-set"
     let mut out = Vec::new();
-    if let Some((before, _)) = value.trim().split_once('=') {
-        if before.ends_with([' ', '\t']) {
-            out.push(ctx.report_with(
-                &crate::violations::range::RANGE_EQUALS_WHITESPACE_FORBIDDEN,
-                format!(
-                    "Invalid Range header '{}': whitespace before the '=', where `ranges-specifier = range-unit \"=\" range-set` prints none: write '{unit}={range_set}'",
-                    value
-                ),
-            ));
-        }
+    if crate::helpers::content_range::whitespace_before_equals(value) {
+        out.push(ctx.report_with(
+            &crate::violations::range::RANGE_EQUALS_WHITESPACE_FORBIDDEN,
+            format!(
+                "Invalid Range header '{}': whitespace before the '=', where `ranges-specifier = range-unit \"=\" range-set` prints none: write '{unit}={range_set}'",
+                value
+            ),
+        ));
     }
 
     // The one sentence that makes any of the checks below mean something. It

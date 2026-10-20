@@ -102,6 +102,19 @@ pub fn split_ranges_specifier(value: &str) -> Result<(String, &str), RangesSpeci
     Ok((unit.to_ascii_lowercase(), range_set.trim()))
 }
 
+/// Whether whitespace sits between the `range-unit` and the `=` of a
+/// `ranges-specifier`, which [`split_ranges_specifier`] trims away as a
+/// tolerant recipient does.
+///
+/// The production prints the `=` directly after the unit. Whitespace after it
+/// is not asked: RFC 9110 § 14.1.2 prints one in its own examples.
+// cite(RFC 9110 § 14.1.1, label: ranges-specifier grammar): "ranges-specifier = range-unit "=" range-set"
+pub fn whitespace_before_equals(value: &str) -> bool {
+    crate::helpers::headers::trim_ows(value)
+        .split_once('=')
+        .is_some_and(|(unit, _)| unit.ends_with([' ', '\t']))
+}
+
 /// Which of the three numerals a numeric defect was read from.
 ///
 /// The names are § 14.4's own. `complete-length` is the one worth stating: this
