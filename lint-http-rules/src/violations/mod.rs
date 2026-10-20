@@ -157,6 +157,7 @@ pub mod trailer;
 pub mod transfer_coding;
 pub mod transfer_encoding;
 pub mod upgrade;
+pub mod upgrade_insecure_requests;
 pub mod uri;
 pub mod user_agent;
 pub mod validator;
@@ -1398,6 +1399,7 @@ mod tests {
         "https://w3c.github.io/webappsec-permissions-policy/",
         "https://wicg.github.io/client-hints-infrastructure/",
         "https://wicg.github.io/ua-client-hints/",
+        "https://www.w3.org/TR/upgrade-insecure-requests/",
         "https://privacycg.github.io/storage-access-headers/",
         "https://www.w3.org/TR/webvtt1/",
     ];

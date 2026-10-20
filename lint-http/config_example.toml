@@ -1000,6 +1000,9 @@ enabled = true
 [rules.upgrade_header_syntax]
 enabled = true
 
+[rules.upgrade_insecure_requests_valid]
+enabled = true
+
 [rules.user_agent_present]
 enabled = true
 
@@ -3916,6 +3919,11 @@ severity = "error"
 [violations.upgrade_connection_option_missing]
 # Upgrade is sent with no upgrade connection-option in Connection
 # MUST obliges the sender, so this defaults to error.
+severity = "error"
+
+[violations.upgrade_insecure_requests_malformed]
+# Upgrade-Insecure-Requests carries a value other than 1
+# GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
 [violations.uri_authority_missing]

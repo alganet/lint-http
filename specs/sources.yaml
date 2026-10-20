@@ -217,6 +217,12 @@ sources:
     # does not define how its own value is *parsed*: § 5.1 defers that to
     # Section 4 of [HTTP-JFV], which is the pinned draft below.
 
+  - label: Upgrade Insecure Requests
+    url: https://www.w3.org/TR/upgrade-insecure-requests/
+    type: text/html
+    # The W3C Candidate Recommendation defining the
+    # Upgrade-Insecure-Requests request field and its one value.
+
   - label: UA Client Hints
     url: https://wicg.github.io/ua-client-hints/
     type: text/html
