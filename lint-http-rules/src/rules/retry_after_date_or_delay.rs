@@ -125,12 +125,14 @@ impl Rule for RetryAfterDateOrDelay {
         _history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
-        // Single-finding body behind an Option: `?` ends it early, and the
-        // one finding (or none) becomes the vector.
-        let finding = || -> Option<Violation> {
+        // The repetition and each distinct line's defect, collected: a
+        // repeated field used to answer for the repetition alone.
+        let finding = || -> Vec<Violation> {
             // Retry-After is a server-sent response field, which is why this rule is Server-scoped.
             // cite(RFC 9110 § 10.2.3): "Servers send the "Retry-After" header field to indicate how long the user agent ought to wait before making a follow-up request."
-            let resp = tx.response.as_ref()?;
+            let Some(resp) = tx.response.as_ref() else {
+                return Vec::new();
+            };
 
             // The grammar is a bare disjunction, not a `#list`, so Retry-After is a singleton
             // and a second field line is a sender violation. It cannot even be repaired by
@@ -138,8 +140,9 @@ impl Rule for RetryAfterDateOrDelay {
             // comma of its own, so a comma-joined value is ambiguous rather than merely long.
             // cite(RFC 9110 § 5.3): "a sender MUST NOT generate multiple field lines with the same name in a message (whether in the headers or trailers) or append a field line when a field line of the same name already exists in the message, unless that field's definition allows multiple field line values to be recombined as a comma-separated list"
             let lines = resp.headers.get_all("retry-after").iter().count();
+            let mut out = Vec::new();
             if lines > 1 {
-                return Some(ctx.report_with(&FIELD_LINE_DUPLICATED, format!(
+                out.push(ctx.report_with(&FIELD_LINE_DUPLICATED, format!(
                         "{}. The HTTP-date alternative carries a comma of its own, so the joined value is ambiguous rather than merely long",
                         crate::helpers::headers::singleton_field_preamble(
                             "Retry-After",
@@ -155,12 +158,17 @@ impl Rule for RetryAfterDateOrDelay {
 
             // Each value is either a delay-seconds count or an HTTP-date.
             // cite(RFC 9110 § 10.2.3): "Retry-After = HTTP-date / delay-seconds"
+            let mut read: Vec<String> = Vec::new();
             for val in resp.headers.get_all("retry-after").iter() {
                 // Read as octets. Both alternatives are visible US-ASCII —
                 // `1*DIGIT` and an `HTTP-date` — so a line the string reader
                 // refuses is a line deriving from neither, which is the
                 // finding this rule already makes about such a value.
                 let s = crate::helpers::headers::field_line_as_written(val);
+                if read.contains(&s) {
+                    continue;
+                }
+                read.push(s.clone());
                 // `trim_ows` and not `str::trim`. § 5.5 puts a field value's
                 // leading and trailing `OWS` outside the value, and `OWS` is
                 // `*( SP / HTAB )`; `str::trim` removes every character
@@ -220,7 +228,7 @@ impl Rule for RetryAfterDateOrDelay {
                         | crate::http_date::HttpDateDefect::DayNameConflicting
                         | crate::http_date::HttpDateDefect::CalendarInvalid),
                     ) => {
-                        return Some(ctx.report_with(
+                        out.push(ctx.report_with(
                             http_date_defect(defect),
                             format!(
                                 "Retry-After carries a timestamp {}: '{}'",
@@ -238,7 +246,7 @@ impl Rule for RetryAfterDateOrDelay {
                         ));
                     }
                     Err(_) => {
-                        return Some(ctx.report_with(&RETRY_AFTER_MALFORMED, format!(
+                        out.push(ctx.report_with(&RETRY_AFTER_MALFORMED, format!(
                                 "Retry-After value '{}' is invalid: must be a non-negative delay-seconds integer or an HTTP-date",
                                 crate::helpers::shown::shown_in_finding(s)
                             )));
@@ -246,9 +254,9 @@ impl Rule for RetryAfterDateOrDelay {
                 }
             }
 
-            None
+            out
         };
-        Vec::from_iter(finding())
+        finding()
     }
 }
 
@@ -350,6 +358,32 @@ mod tests {
             expected.map(str::to_owned),
             "{value:?}"
         );
+    }
+
+    /// The repetition is one finding and each distinct line is still read: a
+    /// malformed first line beside a good one draws its own finding.
+    #[test]
+    fn a_repeated_field_is_still_read_line_by_line() {
+        let ids = |lines: &[&str]| -> Vec<String> {
+            let pairs: Vec<(&str, &str)> = lines.iter().map(|l| ("retry-after", *l)).collect();
+            let tx = crate::test_helpers::make_test_transaction_with_response(503, &pairs);
+            crate::test_helpers::run_rule_all(
+                &RetryAfterDateOrDelay,
+                &tx,
+                &crate::transaction_history::TransactionHistory::empty(),
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                    "retry_after_date_or_delay",
+                ]),
+            )
+            .into_iter()
+            .map(|v| v.violation)
+            .collect()
+        };
+        let bad = ids(&["soon", "120"]);
+        assert!(bad.iter().any(|v| v == "field_line_duplicated"), "{bad:?}");
+        assert!(bad.iter().any(|v| v == "retry_after_malformed"), "{bad:?}");
+        let good = ids(&["120", "120"]);
+        assert_eq!(good, ["field_line_duplicated"], "{good:?}");
     }
 
     /// The `OWS` a field value may carry is `*( SP / HTAB )` and nothing else.
