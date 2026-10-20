@@ -230,7 +230,7 @@ sources:
     snippet: This specification depends on the Infra Standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1371
+      line: 1372
   - label: options_method_capabilities
     section: § 3.3.3
     snippet: 'An HTTP response to a CORS-preflight request can include the following headers:'
@@ -592,7 +592,7 @@ sources:
     snippet: This specification depends on Infra.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1370
+      line: 1371
 - label: HTML Links
   url: https://html.spec.whatwg.org/multipage/links.html
   type: text/html
@@ -1008,7 +1008,7 @@ sources:
     snippet: This specification depends on the Infra Standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1373
+      line: 1374
 - label: URL
   url: https://url.spec.whatwg.org/
   type: text/html
@@ -1034,7 +1034,7 @@ sources:
     snippet: This specification depends on Infra.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1372
+      line: 1373
   - label: refresh
     section: § 4.3
     snippet: A path-relative-URL string must be zero or more URL-path-segment strings, separated from each other by U+002F (/), and not start with U+002F (/).
@@ -1106,13 +1106,13 @@ sources:
     snippet: All of the above is applicable to both this standard and any document that uses this standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1369
+      line: 1370
   - label: mod (2)
     section: § 2.1
     snippet: These keywords have equivalent meaning when written in lowercase and cannot appear in non-normative content.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1368
+      line: 1369
   - label: refresh_header_syntax
     section: § 4.5
     snippet: To isomorphic decode a byte sequence input, return a string whose code point length is equal to input’s length and whose code points have the same values as the values of input’s bytes, in the same order.
@@ -1134,7 +1134,7 @@ sources:
     snippet: This specification depends on the Infra Standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1374
+      line: 1375
   - label: x_content_type_options_present
     section: § 4.6
     snippet: 'A JavaScript MIME type is any MIME type whose essence is one of the following:'
@@ -1519,7 +1519,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1375
+      line: 1376
 - label: WebVTT
   url: https://www.w3.org/TR/webvtt1/
   type: text/html
@@ -1534,7 +1534,7 @@ sources:
     snippet: For readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1384
+      line: 1385
 - label: Clear-Site-Data
   url: https://www.w3.org/TR/clear-site-data/
   type: text/html
@@ -1576,7 +1576,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1376
+      line: 1377
 - label: Secure Contexts
   url: https://www.w3.org/TR/secure-contexts/
   type: text/html
@@ -1639,7 +1639,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1377
+      line: 1378
   - label: sec_fetch_dest_value_valid
     section: § 2.1
     snippet: If r’s destination is the empty string, set header’s value to the string "empty"
@@ -1737,7 +1737,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1378
+      line: 1379
   - label: timing_allow_origin_valid
     snippet: Timing-Allow-Origin = 1#( origin-or-null / wildcard )
     cited_by:
@@ -1775,7 +1775,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1379
+      line: 1380
   - label: metric-name grammar
     section: § 2
     snippet: '*( OWS ";" OWS server-timing-param ) metric-name = token'
@@ -1898,7 +1898,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1381
+      line: 1382
   - label: permissions_policy
     section: § 5.2
     snippet: Member Values may have a Parameter named "report-to", whose value must be a Token.
@@ -2061,7 +2061,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1380
+      line: 1381
   - label: referer_uri_valid
     section: § 10.1
     snippet: The referrer policies "origin", "origin-when-cross-origin" and "unsafe-url" might leak the origin and the URL of a secure site respectively via insecure transport.
@@ -2234,6 +2234,20 @@ sources:
       line: 171
     - file: lint-http-rules/src/violations/report_to.rs
       line: 102
+- label: Upgrade Insecure Requests
+  url: https://www.w3.org/TR/upgrade-insecure-requests/
+  type: text/html
+  fragments:
+  - label: singleton_fields_not_repeated
+    section: § 3.2.1
+    snippet: '"Upgrade-Insecure-Requests:" *WSP "1" *WSP'
+    cited_by:
+    - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
+      line: 100
+    - file: lint-http-rules/src/rules/upgrade_insecure_requests_valid.rs
+      line: 84
+    - file: lint-http-rules/src/violations/upgrade_insecure_requests.rs
+      line: 33
 - label: UA Client Hints
   url: https://wicg.github.io/ua-client-hints/
   type: text/html
@@ -2308,7 +2322,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1382
+      line: 1383
   - label: structured_headers_valid
     section: § 3.2
     snippet: for its origin by sending an empty Accept-CH header in a response
@@ -2399,7 +2413,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1383
+      line: 1384
   - label: sec_fetch_storage_access_value_valid
     section: § 4.1
     snippet: In order to support forward-compatibility with as-yet-unknown semantics, servers SHOULD ignore this header if it contains an invalid value.
@@ -4390,19 +4404,19 @@ sources:
     snippet: The equal sign separates the name from the definition of the rule.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1556
+      line: 1558
   - label: mod (2)
     section: § 3.3
     snippet: 'ABNF permits this incremental definition through the construct:'
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1557
+      line: 1559
   - label: mod (3)
     section: § 3.6
     snippet: The operator "*" preceding an element indicates repetition.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1587
+      line: 1589
   - label: problem_details_structure_valid
     section: § B.1
     snippet: ALPHA          =  %x41-5A / %x61-7A   ; A-Z / a-z
@@ -5636,7 +5650,7 @@ sources:
     snippet: When the user agent generates an HTTP request, the user agent MUST NOT attach more than one Cookie header field.
     cited_by:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 262
+      line: 271
   - label: trace_method_echo
     section: § 4.2.1
     snippet: The user agent sends stored cookies to the origin server in the Cookie header.
@@ -8148,19 +8162,19 @@ sources:
     snippet: The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all capitals, as shown here.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1524
+      line: 1526
   - label: mod (2)
     section: § 2
     snippet: The words have the meanings specified herein only when they are in all capitals.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1330
+      line: 1331
   - label: mod (3)
     section: § 2
     snippet: When these words are not capitalized, they have their normal English meanings and are not affected by this document.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1331
+      line: 1332
 - label: RFC 8187
   url: https://www.rfc-editor.org/rfc/rfc8187.html
   fragments:
@@ -11060,7 +11074,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_no_fragment.rs
       line: 199
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 241
+      line: 250
   - label: lint-http-core/src/http_version.rs (3)
     section: § 2.5
     snippet: The first digit (major version) indicates the messaging syntax, whereas the second digit (minor version) indicates the highest minor version within that major version to which the sender is conformant (able to understand for future communication).
@@ -11116,7 +11130,7 @@ sources:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 491
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1544
+      line: 1546
     - file: lint-http-rules/src/violations/request_target.rs
       line: 319
     - file: lint-http-rules/src/violations/request_target.rs
@@ -12250,7 +12264,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_fetch_user_value_valid.rs
       line: 143
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 543
+      line: 552
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
       line: 282
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
@@ -12300,7 +12314,7 @@ sources:
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
       line: 287
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 545
+      line: 554
   - label: lint-http-rules/src/helpers/headers.rs (7)
     section: § 5.5
     snippet: This is true for both list-based and singleton fields, since a singleton field might be erroneously sent with multiple members and detecting such errors improves interoperability.
@@ -12308,7 +12322,7 @@ sources:
     - file: lint-http-rules/src/helpers/headers.rs
       line: 485
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 546
+      line: 555
   - label: lint-http-rules/src/helpers/headers.rs (8)
     section: § 5.5
     snippet: field-content  = field-vchar [ 1*( SP / HTAB / field-vchar ) field-vchar ]
@@ -14404,7 +14418,7 @@ sources:
     snippet: 'such as an ABNF rule of #(values) defined in Section 5.6.1'
     cited_by:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 544
+      line: 553
   - label: singleton_fields_not_repeated (4)
     section: § 6.6.1
     snippet: The "Date" header field represents the date and time at which the message was originated, having the same semantics as the Origination Date Field (orig-date) defined in Section 3.6.1 of [RFC5322].
@@ -17099,13 +17113,13 @@ sources:
     snippet: This header field contains multiple values, but does not use a COMMA (",") as a separator, thereby preventing cookie-pairs from being sent on multiple field lines (see Section 5.2 of [HTTP]).
     cited_by:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 211
+      line: 220
   - label: singleton_fields_not_repeated (2)
     section: § 8.2.3
     snippet: To allow for better compression efficiency, the Cookie header field MAY be split into separate header fields, each with one or more cookie-pairs.
     cited_by:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 212
+      line: 221
   - label: status
     section: § 8.6
     snippet: HTTP/2 does not support the 101 (Switching Protocols) informational status code (Section 15.2.2 of [HTTP]).
@@ -17504,7 +17518,7 @@ sources:
     snippet: To allow for better compression efficiency, the Cookie header field ([COOKIES]) MAY be split into separate field lines, each with one or more cookie-pairs, before compression.
     cited_by:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 213
+      line: 222
   - label: status_426_upgrade_valid
     section: § 4.5
     snippet: HTTP/3 does not support the HTTP Upgrade mechanism (Section 7.8 of [HTTP]) or the 101 (Switching Protocols) informational status code (Section 15.2.2 of [HTTP]).

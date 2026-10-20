@@ -629,6 +629,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [upgrade_426_empty](violations/upgrade_426_empty.md) — A 426 response names no protocol on its Upgrade field
 - [upgrade_426_missing](violations/upgrade_426_missing.md) — A 426 response carries no Upgrade field
 - [upgrade_connection_option_missing](violations/upgrade_connection_option_missing.md) — Upgrade is sent with no upgrade connection-option in Connection
+- [upgrade_insecure_requests_malformed](violations/upgrade_insecure_requests_malformed.md) — Upgrade-Insecure-Requests carries a value other than 1
 - [uri_authority_missing](violations/uri_authority_missing.md) — An http or https reference names no authority
 - [uri_bracket_forbidden](violations/uri_bracket_forbidden.md) — Path, query or fragment holds a square bracket
 - [uri_character_forbidden](violations/uri_character_forbidden.md) — Value holds a character no URI is written with
