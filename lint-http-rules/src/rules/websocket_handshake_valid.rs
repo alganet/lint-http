@@ -402,7 +402,7 @@ impl WebsocketHandshakeValid {
             return Some(Defect::named(
                 &crate::violations::sec_websocket_extensions::SEC_WEBSOCKET_EXTENSIONS_DUPLICATED,
                 format!(
-                    "This 101 writes Sec-WebSocket-Extensions on {lines} field lines; the field \
+                    "it writes Sec-WebSocket-Extensions on {lines} field lines; the field \
                      may repeat in a request and must not in a response, where it states the \
                      extensions in use once"
                 ),
@@ -1392,6 +1392,15 @@ mod tests {
         resp.push(("sec-websocket-extensions", "x-webkit-deflate-frame"));
         let found = run(&make_ws_tx(req.clone(), 101, resp)).expect("a finding");
         assert_eq!(found.violation, "sec_websocket_extensions_duplicated");
+        // The sentence continues the handshake's own, and does not name the
+        // 101 a second time.
+        assert!(
+            found
+                .message
+                .contains("handshake, but it writes Sec-WebSocket-Extensions on 2 field lines"),
+            "{}",
+            found.message
+        );
         let mut one = handshake_response();
         one.push(("sec-websocket-extensions", "permessage-deflate"));
         assert!(run(&make_ws_tx(req, 101, one)).is_none());
