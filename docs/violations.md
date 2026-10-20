@@ -205,6 +205,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [cookie_name_character_forbidden](violations/cookie_name_character_forbidden.md) — Cookie name holds a character outside tchar
 - [cookie_name_duplicated](violations/cookie_name_duplicated.md) — One response sets the same cookie-name on more than one Set-Cookie line
 - [cookie_name_empty](violations/cookie_name_empty.md) — A cookie-pair is written with an empty cookie-name
+- [cookie_name_obsolete](violations/cookie_name_obsolete.md) — A Cookie pair is named as RFC 2109's attributes were
 - [cookie_pair_equals_missing](violations/cookie_pair_equals_missing.md) — A cookie-pair is written without its '='
 - [cookie_pair_missing](violations/cookie_pair_missing.md) — Set-Cookie carries no cookie-pair
 - [cookie_partitioned_conflicting](violations/cookie_partitioned_conflicting.md) — A Partitioned cookie is not Secure

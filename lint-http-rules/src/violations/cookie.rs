@@ -414,6 +414,36 @@ defects! {
         strength: Strength::Unstated,
     }
 
+    /// A `Cookie` pair named `$Version`, `$Path` or `$Domain`: the request in
+    /// RFC 2109's form, `Cookie: $Version=1; sid=abc; $Path=/`.
+    ///
+    /// **Legal, and read as cookies.** `$` is a `tchar`, so each derives as a
+    /// `cookie-pair` under RFC 6265 § 4.2.1, and a server reading that
+    /// document receives cookies called `$Version` and `$Path`. RFC 2109
+    /// § 4.3.4 wrote them as the cookie-version and the per-cookie attributes
+    /// a user agent returned, and RFC 6265 § 1 moved that document to
+    /// Historic; what the pair says is that the client still writes it.
+    ///
+    /// **The client's half of [`COOKIE_ATTRIBUTE_OBSOLETE`]**, which reads the
+    /// same document's attributes on `Set-Cookie`. A name a `Set-Cookie` handed
+    /// this client is its echo and is the server's, as every pair is. Matched
+    /// in any case, as RFC 2109 reads its attribute names.
+    ///
+    /// `info`, and `Unstated`, at its sibling's level for its reason: neither
+    /// document attaches a keyword to the form, and nothing a server reading
+    /// RFC 6265 does with the pair breaks. The production is quoted where it is
+    /// read, in `cookie_pair_valid`.
+    ///
+    // cite(RFC 6265 § 1): "Change the status of [RFC2109] to Historic (it has already been obsoleted by [RFC2965])."
+    COOKIE_NAME_OBSOLETE = {
+        id: "cookie_name_obsolete",
+        title: "A Cookie pair is named as RFC 2109's attributes were",
+        message: "",
+        default_severity: Severity::Info,
+        spec: &[RFC_6265_1],
+        strength: Strength::Unstated,
+    }
+
     /// A dotted-quad where a host name goes. The cookie is not thereby
     /// dangerous, it is inert: domain matching reaches its host-name arm only
     /// for a string that is not an address, so nothing but an identical
