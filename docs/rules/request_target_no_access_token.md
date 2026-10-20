@@ -16,8 +16,11 @@ The parameter is found by its name in the query component (after the first `?`, 
 
 **And the server's half of §2.3.** "Server success (2XX status) responses to these requests SHOULD contain a Cache-Control header with the "private" option": a shared cache keys the response by a URI holding the token. A `2xx` answering such a request whose `Cache-Control` holds neither `private` nor `no-store` is reported at `warn`, about the server.
 
+**And one method per request.** RFC 6750 §2: "Clients MUST NOT use more than one method to transmit the token in each request", so a request carrying `Authorization: Bearer` beside the query parameter is reported at `error` as well.
+
 ## Violations
 
+- [access_token_methods_conflicting](../violations/access_token_methods_conflicting.md) — A request sends a bearer token both in Authorization and in its query
 - [access_token_response_private_missing](../violations/access_token_response_private_missing.md) — A success answering an access_token in the query is not marked private
 - [request_target_access_token_forbidden](../violations/request_target_access_token_forbidden.md) — A request target carries an access token in its query
 
@@ -25,6 +28,7 @@ The parameter is found by its name in the query component (after the first `?`, 
 
 - [RFC 9700 §4.3.2](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.3.2): Access Token in Browser History — clients MUST NOT pass access tokens in a URI query parameter as RFC 6750 §2.3 described
 - [RFC 6750 §2.3](https://www.rfc-editor.org/rfc/rfc6750.html#section-2.3): URI Query Parameter — the access_token parameter in the request URI's query, which the document already advised against for the logging it invites
+- [RFC 6750 §2](https://www.rfc-editor.org/rfc/rfc6750.html#section-2): Authenticated Requests — three methods of sending a bearer token, and a client MUST NOT use more than one in a request
 
 ## Configuration
 
@@ -69,4 +73,12 @@ Host: server.example.com
 
 HTTP/1.1 200 OK
 Cache-Control: public, max-age=3600
+```
+
+### ❌ Bad (a token in Authorization and another in the query: one method per request)
+
+```http
+GET /resource?access_token=mF_9.B5f-4.1JqM HTTP/1.1
+Host: server.example.com
+Authorization: Bearer mF_9.B5f-4.1JqM
 ```

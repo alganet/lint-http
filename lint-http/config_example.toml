@@ -1158,6 +1158,11 @@ severity = "error"
 # A CORS `*` is written beside credentials, for which it is no wildcard
 severity = "warn"
 
+[violations.access_token_methods_conflicting]
+# A request sends a bearer token both in Authorization and in its query
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.access_token_response_private_missing]
 # A success answering an access_token in the query is not marked private
 # SHOULD obliges the sender, so this defaults to warn.
