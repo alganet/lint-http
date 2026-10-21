@@ -244,6 +244,35 @@ mod tests {
     use super::*;
     use rstest::rstest;
 
+    /// The domain defects a `Domain` attribute can carry, each reported by the
+    /// rule: an IPv6 literal, a label opening on a hyphen, a label over 63
+    /// octets and a name over 255.
+    #[rstest]
+    #[case(b"a=1; Domain=[2001:db8::1]", "cookie_domain_ipv6_literal_forbidden")]
+    #[case(b"a=1; Domain=-example.com", "domain_label_edge_hyphen_forbidden")]
+    #[case(
+        b"a=1; Domain=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+        "domain_label_length_invalid"
+    )]
+    #[case(b"a=1; Domain=abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.abcdefgh.com", "domain_name_length_invalid")]
+    fn each_domain_defect_is_reported_by_the_rule(#[case] value: &[u8], #[case] id: &str) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().unwrap().headers =
+            crate::test_helpers::make_headers_from_octet_pairs(&[("set-cookie", value)]);
+        let found = crate::test_helpers::run_rule_all(
+            &CookieDomainValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_domain_valid"]),
+        );
+        let drawn: Vec<&str> = found.iter().map(|v| v.violation.as_ref()).collect();
+        assert!(
+            drawn.contains(&id),
+            "{:?} drew {drawn:?}, not {id}",
+            String::from_utf8_lossy(value)
+        );
+    }
+
     fn check_set_cookie(value: &str) -> Option<Violation> {
         use crate::test_helpers::make_test_transaction_with_response;
         let tx = make_test_transaction_with_response(200, &[("set-cookie", value)]);

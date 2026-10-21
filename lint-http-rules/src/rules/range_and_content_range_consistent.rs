@@ -753,6 +753,40 @@ mod tests {
     use super::*;
     use rstest::rstest;
 
+    /// Every shape `Content-Range` can fail in reaches a finding through the
+    /// rule and not only through its reader, one row per entry: the reader's
+    /// own tests say which defect it returns, and these say the rule reports it.
+    #[rstest]
+    #[case(b"", "content_range_empty")]
+    #[case(b"bytes 0/10", "content_range_incl_range_malformed")]
+    #[case(
+        b"bytes 0-10/9999999999999999999999999999999999999999",
+        "content_range_numeral_invalid"
+    )]
+    #[case(b"bytes", "content_range_spec_missing")]
+    #[case(b"bytes  0-9/10", "content_range_spec_whitespace_forbidden")]
+    #[case(b"bytes **/10", "content_range_unsatisfied_range_malformed")]
+    fn each_content_range_defect_is_reported_by_the_rule(#[case] value: &[u8], #[case] id: &str) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(206, &[]);
+        tx.response.as_mut().unwrap().headers =
+            crate::test_helpers::make_headers_from_octet_pairs(&[("content-range", value)]);
+        tx.request
+            .headers
+            .insert("range", "bytes=0-9".parse().unwrap());
+        let found = crate::test_helpers::run_rule_all(
+            &RangeAndContentRangeConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg_with_units(&["bytes"]),
+        );
+        let drawn: Vec<&str> = found.iter().map(|v| v.violation.as_ref()).collect();
+        assert!(
+            drawn.contains(&id),
+            "{:?} drew {drawn:?}, not {id}",
+            String::from_utf8_lossy(value)
+        );
+    }
+
     /// The rule's config with an explicit `units` list. `["bytes"]` is what
     /// `config_example.toml` ships; a test wanting another unit says so.
     fn cfg_with_units(units: &[&str]) -> crate::config::Config {

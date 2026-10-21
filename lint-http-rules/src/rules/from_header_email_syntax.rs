@@ -415,6 +415,37 @@ mod tests {
     use super::*;
     use rstest::rstest;
 
+    /// The `mailbox` defects no other test drove through the rule, one row
+    /// each; an octet above %x7F is written as the octet, since that is the
+    /// value a comment, a quoted-string or a quoted-pair refuses.
+    #[rstest]
+    #[case(b"a@example.com (x\xc3\xa9)", "mailbox_comment_character_forbidden")]
+    #[case(b". <a@example.com>", "mailbox_display_name_word_missing")]
+    #[case(b"a@[a[b]", "mailbox_domain_literal_character_forbidden")]
+    #[case(b"\"\\\xc3\xa9\"@example.com", "mailbox_quoted_pair_malformed")]
+    #[case(
+        b"\"a\xc3\xa9b\"@example.com",
+        "mailbox_quoted_string_character_forbidden"
+    )]
+    fn each_mailbox_defect_is_reported_by_the_rule(#[case] value: &[u8], #[case] id: &str) {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.headers = crate::test_helpers::make_headers_from_octet_pairs(&[("from", value)]);
+        let found = crate::test_helpers::run_rule_all(
+            &FromHeaderEmailSyntax,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "from_header_email_syntax",
+            ]),
+        );
+        let drawn: Vec<&str> = found.iter().map(|v| v.violation.as_ref()).collect();
+        assert!(
+            drawn.contains(&id),
+            "{:?} drew {drawn:?}, not {id}",
+            String::from_utf8_lossy(value)
+        );
+    }
+
     fn judge(headers: hyper::HeaderMap) -> Option<Violation> {
         let mut tx = crate::test_helpers::make_test_transaction();
         tx.request.headers = headers;
