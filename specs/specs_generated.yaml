@@ -596,7 +596,7 @@ sources:
     snippet: values that are not the structured header boolean true value (i.e., `?1`) will be ignored.
     cited_by:
     - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
-      line: 292
+      line: 294
     - file: lint-http-rules/src/violations/origin_agent_cluster.rs
       line: 135
 - label: HTML Infrastructure
