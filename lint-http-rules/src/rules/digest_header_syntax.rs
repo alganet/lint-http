@@ -883,13 +883,12 @@ fn structured_digest_defect(value: &str) -> Vec<Defect> {
         // field no structured-field parser will accept. The `key` grammar
         // itself is owned by the structured-fields helper.
         // cite(RFC 9530 § 2): "key conveys the hashing algorithm (see Section 5) used to compute the digest;"
-        if !crate::helpers::structured_fields::is_valid_sf_key(&algorithm) {
+        if let Some(why) = crate::helpers::structured_fields::sf_key_refusal(&algorithm) {
             out.push(Defect::named(
                 &STRUCTURED_FIELD_KEY_MALFORMED,
                 format!(
-                    "Digest algorithm key '{}' is not a valid structured-field key (keys are lowercase: try '{}')",
+                    "Digest algorithm key '{}' is not a valid structured-field key: {why}",
                     crate::helpers::shown::shown_in_finding(&algorithm),
-                    crate::helpers::shown::shown_in_finding(&algorithm.to_ascii_lowercase())
                 ),
             ));
             continue;
@@ -971,13 +970,12 @@ fn want_preference_defect(value: &str) -> Vec<Defect> {
             continue;
         }
         // Same Dictionary-key rule as the digest fields above.
-        if !crate::helpers::structured_fields::is_valid_sf_key(&algorithm) {
+        if let Some(why) = crate::helpers::structured_fields::sf_key_refusal(&algorithm) {
             out.push(Defect::named(
                 &STRUCTURED_FIELD_KEY_MALFORMED,
                 format!(
-                    "Want-* algorithm key '{}' is not a valid structured-field key (keys are lowercase: try '{}')",
+                    "Want-* algorithm key '{}' is not a valid structured-field key: {why}",
                     crate::helpers::shown::shown_in_finding(&algorithm),
-                    crate::helpers::shown::shown_in_finding(&algorithm.to_ascii_lowercase())
                 ),
             ));
             continue;

@@ -273,6 +273,49 @@ pub(crate) fn is_valid_sf_key(k: &str) -> bool {
     true
 }
 
+/// Why a value is no SF key, and what to write instead where one change makes
+/// it one; `None` when it is a key.
+///
+/// **The repair is offered only where it is true.** A key is lowercase, and
+/// the deployed shape of this is an algorithm or a directive spelled in its
+/// registry's capitals, `SHA-256` for `sha-256`, so lowercasing is the repair
+/// worth naming. But lowercasing changes no character outside ASCII letters,
+/// and a key holding one was told to "try" the very value that failed; such a
+/// key is told which character no key holds instead.
+// cite(RFC 9651 § 4.2.3.3): "If the first character of input_string is not lcalpha or "*", fail parsing."
+pub(crate) fn sf_key_refusal(k: &str) -> Option<String> {
+    if is_valid_sf_key(k) {
+        return None;
+    }
+    let lower = k.to_ascii_lowercase();
+    if is_valid_sf_key(&lower) {
+        return Some(format!(
+            "keys are lowercase: write '{}'",
+            crate::helpers::shown::shown_in_finding(&lower)
+        ));
+    }
+    let mut chars = lower.chars();
+    let Some(first) = chars.next() else {
+        return Some("a key holds at least one character, and this one holds none".into());
+    };
+    if !(first.is_ascii_lowercase() || first == '*') {
+        return Some(format!(
+            "a key begins with a lowercase letter or '*', and this one begins with {}",
+            crate::helpers::shown::describe_char(first)
+        ));
+    }
+    chars
+        .find(|&c| {
+            !(c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '-' | '.' | '*'))
+        })
+        .map(|c| {
+            format!(
+                "{} is no character a key holds: past its first, each is a lowercase letter, a digit, '_', '-', '.' or '*'",
+                crate::helpers::shown::describe_char(c)
+            )
+        })
+}
+
 /// Validate an SF Integer or Decimal.
 ///
 /// § 4.2.4 parses both with one algorithm and decides which it has by whether a
@@ -1110,6 +1153,30 @@ pub(crate) fn parse_parameters(parts: &[&str]) -> Option<SfDefect> {
 mod tests {
     use super::*;
     use rstest::rstest;
+
+    /// Lowercasing is offered exactly where it makes a key, and a key it
+    /// cannot repair is told which character stops it: `\u{a0}sha-256` was
+    /// told to "try" itself.
+    #[rstest]
+    #[case::a_key("sha-256", None)]
+    #[case::registry_capitals("SHA-256", Some("write 'sha-256'"))]
+    #[case::obs_text_first("\u{a0}sha-256", Some("begins with 0xA0"))]
+    #[case::capitals_and_a_bad_octet("SHA\u{a0}256", Some("0xA0 is no character a key holds"))]
+    #[case::digit_first("1sha", Some("begins with '1'"))]
+    #[case::empty("", Some("holds none"))]
+    fn a_key_is_offered_the_repair_that_makes_it_one(
+        #[case] key: &str,
+        #[case] said: Option<&str>,
+    ) {
+        let refusal = sf_key_refusal(key);
+        match said {
+            None => assert_eq!(refusal, None, "{key:?}"),
+            Some(said) => {
+                let refusal = refusal.unwrap_or_else(|| panic!("{key:?} is no key"));
+                assert!(refusal.contains(said), "{key:?}: {refusal}");
+            }
+        }
+    }
 
     /// A list closed before the member ends goes on past its `)`, which is the
     /// comma § 4.2.1 wants and not the parenthesis § 4.2.1.2 does; a `)` inside
