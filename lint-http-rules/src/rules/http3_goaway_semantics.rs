@@ -127,10 +127,11 @@ impl ProtocolRule for Http3GoawaySemantics {
                                     // The peer whose own GOAWAY identifier went
                                     // backwards, which is the one this arm
                                     // compares against its own earlier frame.
+                                    // cite(RFC 9114 § 5.2): "Receiving a GOAWAY containing a larger identifier than previously received MUST be treated as a connection error of type H3_ID_ERROR."
                                     return Some(ctx.by_direction(*current_dir).report_with(
                                         &HTTP3_GOAWAY_IDENTIFIER_INVALID,
                                         format!(
-                                            "HTTP/3 GOAWAY identifier {} increased from previous {}",
+                                            "HTTP/3 GOAWAY identifier {} increased from previous {}, which the receiver must treat as a connection error of type H3_ID_ERROR, ending the connection",
                                             curr, prev
                                         ),
                                     ));
@@ -174,9 +175,11 @@ impl ProtocolRule for Http3GoawaySemantics {
                                     // blame the peer that behaved correctly.
                                     return Some(ctx.by_client().report_with(
                                         &HTTP3_GOAWAY_IGNORED,
+                                        // cite(RFC 9114 § 5.2): "Upon receipt of a GOAWAY frame, if the client has already sent requests with a stream ID greater than or equal to the identifier contained in the GOAWAY frame, those requests will not be processed."
                                         format!(
                                             "HTTP/3 stream {} opened after server GOAWAY with last \
-                                             stream ID {}",
+                                             stream ID {}, so the server will not process the \
+                                             request; it is lost unless retried on a new connection",
                                             stream_id, goaway_id
                                         ),
                                     ));
