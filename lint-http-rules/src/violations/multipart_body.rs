@@ -48,6 +48,11 @@ defects! {
     /// the fixes differ — a sender who wrote the text without a line break has
     /// a different bug from one who wrote the wrong boundary.
     ///
+    /// `warn`, and no strength. RFC 2046 is older than BCP 14, and its
+    /// "must" is about what a recipient ignores. Nothing here frames the
+    /// message, as the subject paragraph says, so what is lost is the
+    /// recipient's certainty about the parts and not the message.
+    ///
     // cite(RFC 2046 § 5.1.1, label: preamble and epilogue): "implementations must ignore anything that appears before the first boundary delimiter line or after the last one."
     MULTIPART_BODY_DELIMITER_MISSING = {
         id: "multipart_body_delimiter_missing",
@@ -65,6 +70,11 @@ defects! {
     /// One part is not the defect: § 5.1.1 permits a single body part in as
     /// many words, so the floor this entry enforces is one and not two.
     ///
+    /// `warn`, and no strength. RFC 2046 is older than BCP 14, and its
+    /// "must" is about what a recipient ignores. Nothing here frames the
+    /// message, as the subject paragraph says, so what is lost is the
+    /// recipient's certainty about the parts and not the message.
+    ///
     // cite(RFC 2046 § 5.1.1): "The use of the "multipart" media type with only a single body part may be useful in certain contexts, and is explicitly permitted."
     MULTIPART_BODY_PART_MISSING = {
         id: "multipart_body_part_missing",
@@ -78,6 +88,11 @@ defects! {
     /// that the parts have ended, which is the entire function § 5.1.1 gives
     /// that line — so a reader either waits for a part that is not coming or
     /// guesses that the last one it saw was the last.
+    ///
+    /// `warn`, and no strength. RFC 2046 is older than BCP 14, and its
+    /// "must" is about what a recipient ignores. Nothing here frames the
+    /// message, as the subject paragraph says, so what is lost is the
+    /// recipient's certainty about the parts and not the message.
     ///
     // cite(RFC 2046 § 5.1.1, label: close-delimiter): "Such a delimiter line is identical to the previous delimiter lines, with the addition of two more hyphens after the boundary parameter value."
     MULTIPART_BODY_TERMINATOR_MISSING = {
