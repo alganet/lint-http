@@ -16386,7 +16386,7 @@ sources:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
       line: 616
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
-      line: 292
+      line: 299
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
       line: 336
   - label: host_and_authority_consistent
@@ -16645,6 +16645,8 @@ sources:
       line: 171
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 178
+    - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
+      line: 279
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 180
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
@@ -16694,7 +16696,7 @@ sources:
     snippet: A server MUST NOT send a Transfer-Encoding header field in any response with a status code of 1xx (Informational) or 204 (No Content).
     cited_by:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
-      line: 291
+      line: 298
     - file: lint-http-rules/src/violations/status.rs
       line: 1424
   - label: post_creates_resource
@@ -17243,7 +17245,7 @@ sources:
     snippet: An endpoint MUST NOT generate an HTTP/2 message containing connection-specific header fields.
     cited_by:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
-      line: 301
+      line: 308
     - file: lint-http-rules/src/rules/no_connection_specific_fields.rs
       line: 373
     - file: lint-http-rules/src/rules/status_426_upgrade_valid.rs
@@ -17376,7 +17378,7 @@ sources:
     - file: lint-http-rules/src/rules/content_length_vs_transfer_encoding.rs
       line: 119
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
-      line: 302
+      line: 309
     - file: lint-http-rules/src/rules/te_header_valid.rs
       line: 109
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
@@ -17628,7 +17630,7 @@ sources:
     snippet: Interim responses do not contain content or trailer sections.
     cited_by:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
-      line: 306
+      line: 313
   - label: no_connection_specific_fields
     section: § 4.2
     snippet: An intermediary transforming an HTTP/1.x message to HTTP/3 MUST remove connection-specific header fields as discussed in Section 7.6.1 of [HTTP], or their messages will be treated by other HTTP/3 endpoints as malformed.
