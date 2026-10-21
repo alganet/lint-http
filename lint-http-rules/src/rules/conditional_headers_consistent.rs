@@ -322,7 +322,7 @@ fn if_range_value_defect(
             format!(
                 "If-Range entity-tag '{}' is invalid: {}",
                 crate::helpers::shown::shown_in_finding(trimmed),
-                defect.message()
+                defect.message(trimmed)
             ),
         ));
     }
