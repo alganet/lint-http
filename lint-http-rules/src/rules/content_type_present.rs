@@ -280,9 +280,23 @@ fn response_untyped(
     // cite(RFC 9110 § 8.3): "If a Content-Type header field is not present, the recipient MAY either assume a media type of "application/octet-stream" ([RFC2046], Section 4.5.1) or examine the data to determine its type."
     // cite(RFC 9110 § 8.3): "This "MIME sniffing" risks drawing incorrect conclusions about the data, which might expose the user to additional security risks (e.g., "privilege escalation")."
     if has_content {
+        // The evidence names what showed there was content, as the request
+        // half does; the decision above stays this half's own.
+        let evidence = crate::helpers::content_length::content_evidence(
+            &resp.headers,
+            resp.body_length,
+            resp.body_interrupted,
+        )
+        .map(|e| format!(" ({e})"))
+        .unwrap_or_default();
         return Some(ctx.by_server().report_with(
             &CONTENT_TYPE_MISSING,
-            "Response contains content but no Content-Type header".to_string(),
+            format!(
+                "Response carries content{evidence} and no Content-Type, so a recipient either \
+                 assumes application/octet-stream or examines the data to guess its type, which \
+                 § 8.3 warns risks incorrect conclusions and privilege escalation; send the media \
+                 type unless it is unknown to the sender"
+            ),
         ));
     }
 
@@ -309,11 +323,11 @@ mod tests {
     #[case(101, vec![], false, None)]
     #[case(304, vec![], false, None)]
     #[case(200, vec![("content-length", "0")], false, None)]
-    #[case(200, vec![("content-length", "10")], true, Some("Response contains content but no Content-Type header"))]
+    #[case(200, vec![("content-length", "10")], true, Some("and no Content-Type, so a recipient either assumes application/octet-stream"))]
     #[case(404, vec![("content-type", "text/html")], false, None)]
-    #[case(404, vec![("content-length", "10")], true, Some("Response contains content but no Content-Type header"))]
-    #[case(500, vec![("transfer-encoding", "chunked")], true, Some("Response contains content but no Content-Type header"))]
-    #[case(200, vec![("transfer-encoding", "chunked")], true, Some("Response contains content but no Content-Type header"))]
+    #[case(404, vec![("content-length", "10")], true, Some("and no Content-Type, so a recipient either assumes application/octet-stream"))]
+    #[case(500, vec![("transfer-encoding", "chunked")], true, Some("and no Content-Type, so a recipient either assumes application/octet-stream"))]
+    #[case(200, vec![("transfer-encoding", "chunked")], true, Some("and no Content-Type, so a recipient either assumes application/octet-stream"))]
     fn check_response_cases(
         #[case] status: u16,
         #[case] header_pairs: Vec<(&str, &str)>,
@@ -346,9 +360,10 @@ mod tests {
             let found = violation.clone().expect("a finding");
             assert_eq!(found.violation, "content_type_missing");
             assert_eq!(found.severity, crate::lint::Severity::Warn);
-            assert_eq!(
-                violation.map(|v| v.message),
-                expected_message.map(|s| s.to_string())
+            let message = violation.map(|v| v.message).unwrap_or_default();
+            assert!(
+                message.contains(expected_message.expect("a phrase")),
+                "{message}"
             );
         } else {
             assert!(violation.is_none());
@@ -461,10 +476,7 @@ mod tests {
                     let found = found.unwrap_or_else(|| {
                         panic!("rule accepts its NonCompliant example {:?}", ex.snippet)
                     });
-                    assert!(
-                        found.message.contains("no Content-Type header"),
-                        "{found:?}"
-                    );
+                    assert!(found.message.contains("no Content-Type"), "{found:?}");
                 }
             }
         }
@@ -557,9 +569,13 @@ mod tests {
             ],
             "{all:?}"
         );
-        assert_eq!(
-            all[1].message,
-            "Response contains content but no Content-Type header"
+        assert!(
+            all[1].message.starts_with("Response carries content")
+                && all[1]
+                    .message
+                    .contains("and no Content-Type, so a recipient"),
+            "{}",
+            all[1].message
         );
 
         tx.response = None;

@@ -83,7 +83,7 @@ defects! {
     ACCESS_CONTROL_ALLOW_ORIGIN_EMPTY = {
         id: "access_control_allow_origin_empty",
         title: "Access-Control-Allow-Origin is written with no value on it",
-        message: "Access-Control-Allow-Origin is written with no value",
+        message: "Access-Control-Allow-Origin is written with no value, which matches no origin, so the CORS check shares the response with nobody: write the requesting origin, or *",
         default_severity: Severity::Error,
         spec: &[FETCH_3_3_4],
         strength: Strength::Grammar,
