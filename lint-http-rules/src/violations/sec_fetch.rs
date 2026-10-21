@@ -152,6 +152,10 @@ defects! {
     /// `_invalid`: the value derives from the token production and is refused
     /// by the closed set written past it.
     ///
+    /// `warn`, with the rest of the family: the request is answerable, and
+    /// what is lost is one signal about where it came from. The list of valid
+    /// values states no keyword, so the entry states no strength.
+    ///
     // cite(Fetch Metadata § 2.3): "Valid Sec-Fetch-Site values include "cross-site", "same-origin", "same-site", and "none"."
     SEC_FETCH_SITE_VALUE_INVALID = {
         id: "sec_fetch_site_value_invalid",
@@ -163,6 +167,10 @@ defects! {
 
     /// A `Sec-Fetch-Mode` that is none of `cors`, `navigate`, `no-cors`,
     /// `same-origin` and `websocket`.
+    ///
+    /// `warn`, with the rest of the family: the request is answerable, and
+    /// what is lost is one signal about where it came from. The list of valid
+    /// values states no keyword, so the entry states no strength.
     ///
     // cite(Fetch Metadata § 2.2): "Valid Sec-Fetch-Mode values include "cors", "navigate", "no-cors", "same-origin", and "websocket"."
     SEC_FETCH_MODE_VALUE_INVALID = {
@@ -181,6 +189,10 @@ defects! {
     /// section tells servers to ignore an unknown value — and why this entry
     /// reports the *sender* anyway, where an unrecognised destination means the
     /// header came from something that is not implementing Fetch.
+    ///
+    /// `warn`, with the rest of the family: the request is answerable, and
+    /// what is lost is one signal about where it came from. The list of valid
+    /// values states no keyword, so the entry states no strength.
     ///
     // cite(Fetch Metadata § 2.1): "Valid Sec-Fetch-Dest values include the set of valid request destinations defined by [Fetch]."
     SEC_FETCH_DEST_VALUE_INVALID = {
@@ -202,6 +214,10 @@ defects! {
     ///
     /// `_invalid` for that reason rather than `_malformed`: what refuses `?0`
     /// is not the boolean production.
+    ///
+    /// `warn`, with the rest of the family: the request is answerable, and
+    /// what is lost is one signal about where it came from. The list of valid
+    /// values states no keyword, so the entry states no strength.
     ///
     // cite(Fetch Metadata § 2.4): "HTTP request header exposes whether or not a navigation request was triggered by user activation."
     SEC_FETCH_USER_VALUE_INVALID = {

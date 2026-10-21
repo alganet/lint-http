@@ -1644,7 +1644,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
       line: 208
     - file: lint-http-rules/src/violations/sec_fetch.rs
-      line: 167
+      line: 175
   - label: mod
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
@@ -1691,7 +1691,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
       line: 226
     - file: lint-http-rules/src/violations/sec_fetch.rs
-      line: 185
+      line: 197
   - label: sec_fetch_mode_value_valid
     section: § 2.2
     snippet: Set header’s value to r’s mode.
@@ -1719,7 +1719,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_fetch_site_value_valid.rs
       line: 209
     - file: lint-http-rules/src/violations/sec_fetch.rs
-      line: 155
+      line: 159
   - label: sec_fetch_user_value_valid
     snippet: 'Sec-Fetch-User = sf-boolean Note: The header is delivered only for navigation requests, and only when its value is true.'
     cited_by:
@@ -1732,7 +1732,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_fetch_user_value_valid.rs
       line: 134
     - file: lint-http-rules/src/violations/sec_fetch.rs
-      line: 206
+      line: 222
   - label: sec_fetch_user_value_valid (3)
     section: § 2.4
     snippet: It is a Structured Field whose value is a boolean.
@@ -2463,7 +2463,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_fetch_storage_access_value_valid.rs
       line: 218
     - file: lint-http-rules/src/violations/sec_fetch.rs
-      line: 234
+      line: 250
 - label: draft-ietf-httpbis-rfc6265bis
   url: https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-rfc6265bis
   type: text/html
