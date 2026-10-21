@@ -113,8 +113,8 @@ pub fn describe_octet(b: u8) -> String {
 /// Rust literal's sake ([`shown_in_finding`] says why the quotes are shown as
 /// written, and a backslash it doubles is still a backslash on the page).
 ///
-/// This is the test [`RuleContext::report_with`](crate::rules::RuleContext::report_with)
-/// asserts in debug builds, so the class is the octets the readers carry:
+/// Every finding passes through [`unseen_escaped`], so the class is the
+/// octets the readers carry:
 /// a value read one `char` per octet holds %xA0 as U+00A0, and printed raw it
 /// is a space the sender did not write. `Invalid character ' ' in
 /// Authorization auth-scheme` was a wire 0xA0, at the one place a space is the
@@ -123,6 +123,25 @@ pub fn describe_octet(b: u8) -> String {
 /// is about one.
 pub fn is_unseen(c: char) -> bool {
     !matches!(c, ' ' | '"' | '\'' | '\\') && c.escape_debug().nth(1).is_some()
+}
+
+/// A finding's message with every [`is_unseen`] character written as
+/// [`char::escape_debug`] writes it, and nothing else touched: a value a site
+/// already rendered through [`shown_in_finding`] holds none, and the
+/// backslash is left alone so that rendering is not escaped twice.
+pub fn unseen_escaped(message: String) -> String {
+    if !message.chars().any(is_unseen) {
+        return message;
+    }
+    let mut out = String::with_capacity(message.len() + 8);
+    for c in message.chars() {
+        if is_unseen(c) {
+            out.extend(c.escape_debug());
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 pub fn shown_in_finding(s: &str) -> String {
