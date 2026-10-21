@@ -168,7 +168,10 @@ impl Rule for SecFetchSiteValueValid {
             if val.is_empty() {
                 return Some(ctx.report_with(
                     &SEC_FETCH_VALUE_EMPTY,
-                    "Sec-Fetch-Site header is empty".into(),
+                    format!(
+                        "Sec-Fetch-Site header is empty{}",
+                        crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING
+                    ),
                 ));
             }
 
@@ -192,7 +195,10 @@ impl Rule for SecFetchSiteValueValid {
             if let Some(reason) = crate::helpers::structured_fields::sf_token_refusal(val) {
                 return Some(ctx.report_with(
                     &SEC_FETCH_VALUE_MALFORMED,
-                    format!("Sec-Fetch-Site value is no Structured Field token: {reason}"),
+                    format!(
+                        "Sec-Fetch-Site value is no Structured Field token: {reason}{}",
+                        crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING
+                    ),
                 ));
             }
 
@@ -200,8 +206,9 @@ impl Rule for SecFetchSiteValueValid {
                 return Some(ctx.report_with(
                     structured_field_defect(defect.kind),
                     format!(
-                        "Sec-Fetch-Site header carries a parameter that does not parse: {}",
-                        defect.message
+                        "Sec-Fetch-Site header carries a parameter that does not parse: {}{}",
+                        defect.message,
+                        crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING
                     ),
                 ));
             }
@@ -215,7 +222,11 @@ impl Rule for SecFetchSiteValueValid {
                 "cross-site" | "same-origin" | "same-site" | "none" => None,
                 _ => Some(ctx.report_with(
                     &SEC_FETCH_SITE_VALUE_INVALID,
-                    format!("Unrecognized Sec-Fetch-Site value: '{}'", val),
+                    format!(
+                        "Unrecognized Sec-Fetch-Site value: '{}'{}",
+                        crate::helpers::shown::shown_in_finding(val),
+                        crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING
+                    ),
                 )),
             }
         };
@@ -302,7 +313,10 @@ mod tests {
         );
         assert_eq!(
             v.expect("a finding").message,
-            "Sec-Fetch-Site value is no Structured Field token: an sf-token begins with a letter or '*', and this one begins with 0xFF"
+            format!(
+                "Sec-Fetch-Site value is no Structured Field token: an sf-token begins with a letter or '*', and this one begins with 0xFF{}",
+                crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING
+            )
         );
     }
 

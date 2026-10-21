@@ -94,6 +94,15 @@ pub const STORAGE_ACCESS_HEADERS_4_1: SpecRef = SpecRef {
     note: "Storage Access Headers (Privacy CG) — `Sec-Fetch-Storage-Access`: an sf-token whose valid values are the three storage access statuses",
 };
 
+/// What a value a server cannot read costs, said by every site that reports
+/// one for a token-valued `Sec-Fetch-*` field: both documents ask a server to
+/// ignore an invalid value, so the request reaches it carrying none of what
+/// the field exists to tell it. `Sec-Fetch-User` has no such sentence and does
+/// not use this.
+// cite(Fetch Metadata § 2.1): "In order to support forward-compatibility with as-yet-unknown request types, servers SHOULD ignore this header if it contains an invalid value."
+pub const SEC_FETCH_VALUE_IGNORED_WORDING: &str =
+    ", and a server is asked to ignore a value it does not recognise, so the field tells it nothing about the request";
+
 defects! {
     /// A `Sec-Fetch-*` field written with nothing on it.
     ///
@@ -165,8 +174,11 @@ defects! {
         spec: &[FETCH_METADATA_2_3],
     }
 
-    /// A `Sec-Fetch-Mode` that is none of `cors`, `navigate`, `no-cors`,
-    /// `same-origin` and `websocket`.
+    /// A `Sec-Fetch-Mode` that is none of Fetch's request modes: `cors`,
+    /// `navigate`, `no-cors`, `same-origin`, `websocket` and `webtransport`.
+    /// The section's list "includes" the first five and the field is set to
+    /// the request's mode, so the sixth, which Fetch defines and the list
+    /// predates, is a mode a browser sends and not one of these.
     ///
     /// `warn`, with the rest of the subject: the request is answerable, and
     /// what is lost is one signal about where it came from. The list of valid
@@ -254,5 +266,47 @@ defects! {
         message: "",
         default_severity: Severity::Warn,
         spec: &[STORAGE_ACCESS_HEADERS_4_1],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rules::Rule;
+    use rstest::rstest;
+
+    /// Every value of a token-valued field that a server is asked to ignore
+    /// says so, whichever way it fails: nothing written, no token, or a token
+    /// outside the set.
+    #[rstest]
+    #[case::empty("")]
+    #[case::no_token("-x")]
+    #[case::unknown_token("zzz")]
+    fn a_value_a_server_ignores_says_the_field_tells_it_nothing(#[case] value: &str) {
+        let rules: [(&dyn Rule, &str); 4] = [
+            (&crate::rules::sec_fetch_dest_value_valid::SecFetchDestValueValid, "sec-fetch-dest"),
+            (&crate::rules::sec_fetch_mode_value_valid::SecFetchModeValueValid, "sec-fetch-mode"),
+            (&crate::rules::sec_fetch_site_value_valid::SecFetchSiteValueValid, "sec-fetch-site"),
+            (
+                &crate::rules::sec_fetch_storage_access_value_valid::SecFetchStorageAccessValueValid,
+                "sec-fetch-storage-access",
+            ),
+        ];
+        for (rule, field) in rules {
+            let mut tx = crate::test_helpers::make_test_transaction();
+            tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[(field, value)]);
+            let found = crate::test_helpers::run_rule(
+                rule,
+                &tx,
+                &crate::transaction_history::TransactionHistory::empty(),
+                &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+            )
+            .unwrap_or_else(|| panic!("{field}: {value:?} draws a finding"));
+            assert!(
+                found.message.ends_with(SEC_FETCH_VALUE_IGNORED_WORDING),
+                "{field}: {value:?}: {}",
+                found.message
+            );
+        }
     }
 }

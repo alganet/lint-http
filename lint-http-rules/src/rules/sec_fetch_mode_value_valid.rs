@@ -167,7 +167,10 @@ impl Rule for SecFetchModeValueValid {
             if val.is_empty() {
                 return Some(ctx.report_with(
                     &SEC_FETCH_VALUE_EMPTY,
-                    "Sec-Fetch-Mode header is empty".into(),
+                    format!(
+                        "Sec-Fetch-Mode header is empty{}",
+                        crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING
+                    ),
                 ));
             }
 
@@ -191,7 +194,10 @@ impl Rule for SecFetchModeValueValid {
             if let Some(reason) = crate::helpers::structured_fields::sf_token_refusal(val) {
                 return Some(ctx.report_with(
                     &SEC_FETCH_VALUE_MALFORMED,
-                    format!("Sec-Fetch-Mode value is no Structured Field token: {reason}"),
+                    format!(
+                        "Sec-Fetch-Mode value is no Structured Field token: {reason}{}",
+                        crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING
+                    ),
                 ));
             }
 
@@ -199,8 +205,9 @@ impl Rule for SecFetchModeValueValid {
                 return Some(ctx.report_with(
                     structured_field_defect(defect.kind),
                     format!(
-                        "Sec-Fetch-Mode header carries a parameter that does not parse: {}",
-                        defect.message
+                        "Sec-Fetch-Mode header carries a parameter that does not parse: {}{}",
+                        defect.message,
+                        crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING
                     ),
                 ));
             }
@@ -222,7 +229,11 @@ impl Rule for SecFetchModeValueValid {
                 }
                 _ => Some(ctx.report_with(
                     &SEC_FETCH_MODE_VALUE_INVALID,
-                    format!("Unrecognized Sec-Fetch-Mode value: '{}'", val),
+                    format!(
+                        "Unrecognized Sec-Fetch-Mode value: '{}'{}",
+                        crate::helpers::shown::shown_in_finding(val),
+                        crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING
+                    ),
                 )),
             }
         };
@@ -310,7 +321,10 @@ mod tests {
         );
         assert_eq!(
             v.expect("a finding").message,
-            "Sec-Fetch-Mode value is no Structured Field token: an sf-token begins with a letter or '*', and this one begins with 0xFF"
+            format!(
+                "Sec-Fetch-Mode value is no Structured Field token: an sf-token begins with a letter or '*', and this one begins with 0xFF{}",
+                crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING
+            )
         );
     }
 
