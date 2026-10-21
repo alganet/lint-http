@@ -311,6 +311,12 @@ defects! {
     /// not answer with a part), one loss — so its findings carry no citation
     /// and each message names the section it was read from.
     ///
+    /// `warn`, and no strength. The definition binds nobody, and § 14.2's MUST
+    /// is half the entry, so one entry over both states neither half's
+    /// strength. The status and its `Content-Range` say what the client holds,
+    /// so it holds a part knowingly and asks again for the whole: a warning's
+    /// cost, and not the message a recipient misreads that an `error` names.
+    ///
     // cite(RFC 9110 § 15.3.7): "The 206 (Partial Content) status code indicates that the server is successfully fulfilling a range request for the target resource by transferring one or more parts of the selected representation."
     STATUS_206_UNSOLICITED = {
         id: "status_206_unsolicited",
@@ -385,6 +391,10 @@ defects! {
     /// A `Range` on a method other than `GET` is no range set either: § 14.2
     /// has a server ignore it, so there was nothing for the 416 to reject. Two
     /// sentences, as for the 206 beside it.
+    ///
+    /// `warn`, and no strength, as [`STATUS_206_UNSOLICITED`] argues: a
+    /// definition and half of § 14.2's MUST, and a status that says plainly
+    /// the client received no representation, so it can ask again.
     ///
     // cite(RFC 9110 § 15.5.17): "The 416 (Range Not Satisfiable) status code indicates that the set of ranges in the request's Range header field (Section 14.2) has been rejected either because none of the requested ranges are satisfiable or because the client has requested an excessive number of small or overlapping ranges (a potential denial of service attack)."
     STATUS_416_UNSOLICITED = {
@@ -1168,6 +1178,9 @@ defects! {
     /// redirect that preserves the method. That difference is the whole reason
     /// the pair is two entries.
     ///
+    /// `warn`, as [`STATUS_301_AMBIGUOUS`] argues: what the user agent does
+    /// next depends on which answer it takes, and the server cannot know which.
+    ///
     // cite(RFC 9110 § 15.4.3): "For historical reasons, a user agent MAY change the request method from POST to GET for the subsequent request. If this behavior is undesired, the 307 (Temporary Redirect) status code can be used instead."
     STATUS_302_AMBIGUOUS = {
         id: "status_302_ambiguous",
@@ -1247,6 +1260,13 @@ defects! {
     /// have held is the origin server's answer at the time of each request and
     /// moves under the resource, so no other captured message disagrees with
     /// this one.
+    ///
+    /// **`warn`, and no strength, because one of two statements is false and
+    /// only one of the falsehoods breaks § 15.5.6's MUST.** If the `Allow` is
+    /// right, the method is supported and the 405 is the wrong answer, which no
+    /// keyword forbids; if the status is right, the `Allow` lists a method the
+    /// resource does not support, against the MUST. The message cannot say
+    /// which, so the entry reports a contradiction for the operator to resolve.
     ///
     // cite(RFC 9110 § 15.5.6): "The 405 (Method Not Allowed) status code indicates that the method received in the request-line is known by the origin server but not supported by the target resource."
     STATUS_405_ALLOW_CONFLICTING = {
@@ -1349,6 +1369,13 @@ defects! {
     /// body or trailer section", so an empty trailer section is this finding
     /// too — a trailer section exists only inside a message body's framing.
     /// Which fields a trailer section may hold is `trailer_fields_valid`'s.
+    ///
+    /// **`error`, and no strength, with [`STATUS_CONTENT_FORBIDDEN`]: framing is
+    /// the argument.** The three sentences state what these responses are, not
+    /// what a sender must do, so they bind nobody by keyword. RFC 9112 § 6.3
+    /// ends such a response at its header section, so a trailer section after
+    /// it is not something a recipient ignores: it is the start of whatever the
+    /// recipient reads next on that connection.
     ///
     // cite(RFC 9110 § 15.2): "A 1xx response is terminated by the end of the header section; it cannot contain content or trailers."
     STATUS_TRAILERS_FORBIDDEN = {
