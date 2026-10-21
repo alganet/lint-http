@@ -715,6 +715,11 @@ defects! {
     /// entry, this is a reconstruction of a store nobody here can see, and the
     /// second client is the whole of the evidence.
     ///
+    /// `warn`, below the MUST NOT the shared cache broke, and the evidence is
+    /// why: a validator reaching a second client is the shape a shared store
+    /// leaves, and the same shape an origin leaves when it hands both clients
+    /// one validator. The entry is read from the reconstruction, not the store.
+    ///
     // cite(RFC 9111 § 5.2.2.7): "The unqualified private response directive indicates that a shared cache MUST NOT store the response (i.e., the response is intended for a single user)."
     CACHE_CONTROL_PRIVATE_IGNORED = {
         id: "cache_control_private_ignored",
@@ -737,6 +742,11 @@ defects! {
     /// The part names the directive an operator would search for, and the
     /// ending says a stated requirement was not honoured — here the sentence
     /// that says *which* caches the directive is for.
+    ///
+    /// `warn`, with [`CACHE_CONTROL_IMMUTABLE_IGNORED`], and no strength:
+    /// § 5.2.2.10 says which caches the directive addresses and binds none by
+    /// keyword. What it costs is the same as that sibling's, a revalidation
+    /// sooner than the lifetime the cache was given.
     ///
     // cite(RFC 9111 § 5.2.2.10): "The s-maxage response directive indicates that, for a shared cache, the maximum age specified by this directive overrides the maximum age specified by either the max-age directive or the Expires header field."
     CACHE_CONTROL_S_MAXAGE_IGNORED = {

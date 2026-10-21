@@ -182,6 +182,10 @@ defects! {
     /// finds a port. The finding withholds everything after the first colon of
     /// the subcomponent, at the shared helper carrying RFC 3986 § 3.2.1.
     ///
+    /// `error`, with [`AUTHORITY_TUNNEL_HOST_EMPTY`], and no strength: § 9.3.6
+    /// defines the form and states no keyword, and what the value costs is a
+    /// tunnel opened to a host the sender did not mean.
+    ///
     // cite(RFC 9110 § 9.3.6): "CONNECT uses a special form of request target, unique to this method, consisting of only the host and port number of the tunnel destination, separated by a colon."
     AUTHORITY_TUNNEL_USERINFO_FORBIDDEN = {
         id: "authority_tunnel_userinfo_forbidden",
@@ -201,6 +205,10 @@ defects! {
     /// colon says the sender knew the component was there and wrote nothing in
     /// it. [`AUTHORITY_TUNNEL_PORT_MISSING`] is the same line drawn on the other
     /// component, where a value with no colon at all names no port to be empty.
+    ///
+    /// `error`, and no strength: § 9.3.6 defines the form and states no
+    /// keyword, and a recipient holding a port alone has no destination to
+    /// open, so the request cannot be served as it was sent.
     ///
     // cite(RFC 9110 § 9.3.6): "CONNECT uses a special form of request target, unique to this method, consisting of only the host and port number of the tunnel destination, separated by a colon."
     AUTHORITY_TUNNEL_HOST_EMPTY = {

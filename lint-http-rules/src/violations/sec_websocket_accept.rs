@@ -48,6 +48,9 @@ defects! {
     /// handshake this document defines, and a `101` that is not one of those
     /// owes nothing here.
     ///
+    /// `error`, with the rest of the subject, for the reason its paragraph
+    /// gives: § 4.1 has the client fail the WebSocket connection.
+    ///
     // cite(RFC 6455 § 4.2.2): "A |Sec-WebSocket-Accept| header field.  The value of this header field is constructed by concatenating /key/, defined above in step 4 in Section 4.2.2, with the string "258EAFA5-E914-47DA-95CA-C5AB0DC85B11", taking the SHA-1 hash of this concatenated value to obtain a 20-byte value and base64-encoding (see Section 4 of [RFC4648]) this 20-byte hash."
     SEC_WEBSOCKET_ACCEPT_MISSING = {
         id: "sec_websocket_accept_missing",
@@ -75,6 +78,9 @@ defects! {
     /// The derivation is the sentence, so the message names the value the server
     /// should have written. This is the entry whose finding an operator can act
     /// on without reading the specification at all.
+    ///
+    /// `error`, with the rest of the subject, for the reason its paragraph
+    /// gives: § 4.1 has the client fail the WebSocket connection.
     ///
     // cite(RFC 6455 § 4.2.2): "A |Sec-WebSocket-Accept| header field.  The value of this header field is constructed by concatenating /key/, defined above in step 4 in Section 4.2.2, with the string "258EAFA5-E914-47DA-95CA-C5AB0DC85B11", taking the SHA-1 hash of this concatenated value to obtain a 20-byte value and base64-encoding (see Section 4 of [RFC4648]) this 20-byte hash."
     SEC_WEBSOCKET_ACCEPT_CONFLICTING = {

@@ -788,7 +788,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1570
     - file: lint-http-rules/src/violations/link.rs
-      line: 189
+      line: 194
   - label: link_header_valid (3)
     section: § 4.2.4.4
     snippet: If attribs["crossorigin"] exists and is an ASCII case-insensitive match for one of the CORS settings attribute keywords
@@ -802,7 +802,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1595
     - file: lint-http-rules/src/violations/link.rs
-      line: 217
+      line: 225
   - label: link_header_valid (4)
     section: § 4.2.4.4
     snippet: Let destination be the result of translating attribs["as"].
@@ -6554,9 +6554,9 @@ sources:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
       line: 317
     - file: lint-http-rules/src/violations/sec_websocket_accept.rs
-      line: 51
+      line: 54
     - file: lint-http-rules/src/violations/sec_websocket_accept.rs
-      line: 79
+      line: 85
   - label: websocket_handshake_valid (13)
     section: § 4.2.2
     snippet: An |Upgrade| header field with value "websocket" as per RFC 2616 [RFC2616].
@@ -6914,13 +6914,13 @@ sources:
     snippet: The REQUIRED "max-age" directive specifies the number of seconds, after the reception of the STS header field, during which the UA regards the host (from whom the message was received) as a Known HSTS Host.
     cited_by:
     - file: lint-http-rules/src/violations/strict_transport_security.rs
-      line: 126
+      line: 134
   - label: strict_transport_security
     section: § 6.1.2
     snippet: The OPTIONAL "includeSubDomains" directive is a valueless directive which, if present (i.e., it is "asserted"), signals the UA that the HSTS Policy applies to this HSTS Host as well as any subdomains of the host's domain name.
     cited_by:
     - file: lint-http-rules/src/violations/strict_transport_security.rs
-      line: 177
+      line: 190
   - label: strict_transport_security_valid
     section: § 6.1
     snippet: All directives MUST appear only once in an STS header field.
@@ -6928,7 +6928,7 @@ sources:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
       line: 373
     - file: lint-http-rules/src/violations/strict_transport_security.rs
-      line: 141
+      line: 149
   - label: strict_transport_security_valid (2)
     section: § 6.1
     snippet: Directive names are case-insensitive.
@@ -6968,7 +6968,7 @@ sources:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
       line: 609
     - file: lint-http-rules/src/violations/strict_transport_security.rs
-      line: 157
+      line: 165
   - label: strict_transport_security_valid (7)
     section: § 7.1
     snippet: If an STS header field is included, the HSTS Host MUST include only one such header field.
@@ -6982,7 +6982,7 @@ sources:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
       line: 489
     - file: lint-http-rules/src/violations/strict_transport_security.rs
-      line: 217
+      line: 230
   - label: strict_transport_security_valid (9)
     section: § 8.1
     snippet: If a UA receives more than one STS header field in an HTTP response message over secure transport, then the UA MUST process only the first such header field.
@@ -6996,7 +6996,7 @@ sources:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
       line: 490
     - file: lint-http-rules/src/violations/strict_transport_security.rs
-      line: 218
+      line: 231
 - label: RFC 6838
   url: https://www.rfc-editor.org/rfc/rfc6838.html
   fragments:
@@ -7760,7 +7760,7 @@ sources:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
       line: 413
     - file: lint-http-rules/src/violations/digest_credentials.rs
-      line: 152
+      line: 156
   - label: digest_auth_valid (3)
     section: § 3.4
     snippet: If a parameter or its value is improper, or required parameters are missing, the proper response is a 4xx error code.
@@ -7768,7 +7768,7 @@ sources:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
       line: 288
     - file: lint-http-rules/src/violations/digest_credentials.rs
-      line: 124
+      line: 128
   - label: username-star
     section: § 3.4
     snippet: If the userhash parameter value is set "false" and the username contains characters not allowed inside the ABNF quoted-string production, the user's name can be sent with this parameter, using the extended notation defined in [RFC5987].
@@ -7788,7 +7788,7 @@ sources:
     - file: lint-http-rules/src/rules/digest_auth_valid.rs
       line: 289
     - file: lint-http-rules/src/violations/digest_credentials.rs
-      line: 235
+      line: 247
   - label: cnonce
     section: § 3.4
     snippet: This parameter MUST be used by all implementations.
@@ -7854,7 +7854,7 @@ sources:
     snippet: The values of the opaque and algorithm fields must be those supplied in the WWW-Authenticate response header field for the entity being requested.
     cited_by:
     - file: lint-http-rules/src/violations/digest_credentials.rs
-      line: 214
+      line: 226
   - label: lint-http-rules/src/helpers/answered_challenge.rs
     section: § 3.3
     snippet: If this is not present, it is assumed to be "MD5".
@@ -7894,7 +7894,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1714
     - file: lint-http-rules/src/violations/digest_credentials.rs
-      line: 265
+      line: 277
 - label: RFC 7617
   url: https://www.rfc-editor.org/rfc/rfc7617.html
   fragments:
@@ -8434,7 +8434,7 @@ sources:
     - file: lint-http-rules/src/rules/immutable_requires_freshness.rs
       line: 182
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 791
+      line: 801
   - label: immutable_cache_never_stale (2)
     section: § 2
     snippet: The immutable extension only applies during the freshness lifetime of the stored response.
@@ -8444,7 +8444,7 @@ sources:
     - file: lint-http-rules/src/rules/immutable_requires_freshness.rs
       line: 181
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 767
+      line: 777
 - label: RFC 8259
   url: https://www.rfc-editor.org/rfc/rfc8259.html
   fragments:
@@ -8560,7 +8560,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1259
     - file: lint-http-rules/src/violations/link.rs
-      line: 415
+      line: 423
   - label: link-value assembly
     section: § 3
     snippet: link-value = "<" URI-Reference ">" *( OWS ";" OWS link-param )
@@ -8572,11 +8572,11 @@ sources:
     - file: lint-http-rules/src/violations/link.rs
       line: 44
     - file: lint-http-rules/src/violations/link.rs
-      line: 344
+      line: 352
     - file: lint-http-rules/src/violations/link.rs
-      line: 366
+      line: 374
     - file: lint-http-rules/src/violations/link.rs
-      line: 390
+      line: 398
   - label: link_header_valid (10)
     section: § 3.1
     snippet: Each link-value conveys one target IRI as a URI-Reference (after conversion to one, if necessary; see [RFC3987], Section 3.1) inside angle brackets ("<>").
@@ -8584,7 +8584,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 933
     - file: lint-http-rules/src/violations/link.rs
-      line: 343
+      line: 351
   - label: link_header_valid (11)
     section: § 3.2
     snippet: 'The ABNF for the "anchor" parameter''s value is:'
@@ -8608,7 +8608,7 @@ sources:
     - file: lint-http-rules/src/violations/link.rs
       line: 119
     - file: lint-http-rules/src/violations/link.rs
-      line: 237
+      line: 245
   - label: link_header_valid (13)
     section: § 3.3
     snippet: The rel parameter can, however, contain multiple link relation types.
@@ -8642,7 +8642,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1709
     - file: lint-http-rules/src/violations/link.rs
-      line: 319
+      line: 327
   - label: rel value production
     section: § 3.3
     snippet: relation-type *( 1*SP relation-type )
@@ -8650,9 +8650,9 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1653
     - file: lint-http-rules/src/violations/link.rs
-      line: 265
+      line: 273
     - file: lint-http-rules/src/violations/link.rs
-      line: 288
+      line: 296
   - label: link_header_valid (17)
     section: § 3.4.1
     snippet: Its value MUST be quoted if it contains a semicolon (";") or comma (",").
@@ -10956,9 +10956,9 @@ sources:
     - file: lint-http-rules/src/rules/http3_pseudo_headers_valid.rs
       line: 402
     - file: lint-http-rules/src/violations/authority.rs
-      line: 224
+      line: 232
     - file: lint-http-rules/src/violations/authority.rs
-      line: 260
+      line: 268
   - label: http2_pseudo_headers_valid (2)
     section: § 9.3.6
     snippet: CONNECT uses a special form of request target, unique to this method, consisting of only the host and port number of the tunnel destination, separated by a colon.
@@ -10966,9 +10966,9 @@ sources:
     - file: lint-http-rules/src/rules/http2_pseudo_headers_valid.rs
       line: 118
     - file: lint-http-rules/src/violations/authority.rs
-      line: 185
+      line: 189
     - file: lint-http-rules/src/violations/authority.rs
-      line: 205
+      line: 213
   - label: http2_pseudo_headers_valid (3)
     section: § 9.3.6
     snippet: There is no default port; a client MUST send the port number even if the CONNECT request is based on a URI reference that contains an authority component with an elided port (Section 4.1).
@@ -10978,7 +10978,7 @@ sources:
     - file: lint-http-rules/src/rules/http3_pseudo_headers_valid.rs
       line: 401
     - file: lint-http-rules/src/violations/authority.rs
-      line: 285
+      line: 293
   - label: if_range
     section: § 13.1.5
     snippet: A recipient of an If-Range header field MUST ignore the Range header field if the If-Range condition evaluates to false.
@@ -13186,7 +13186,7 @@ sources:
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
       line: 295
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 886
+      line: 896
   - label: lint-http-rules/src/helpers/status.rs (3)
     section: § 15.2
     snippet: Since HTTP/1.0 did not define any 1xx status codes, a server MUST NOT send a 1xx response to an HTTP/1.0 client.
@@ -15485,7 +15485,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_present.rs
       line: 141
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 829
+      line: 839
   - label: cache_validation_chain
     section: § 4
     snippet: request header fields nominated by the stored response (if any) match those presented (see Section 4.1)
@@ -15567,7 +15567,7 @@ sources:
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
       line: 89
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 718
+      line: 723
   - label: caching_directive_interaction (3)
     section: § 5.2.2.9
     snippet: The public response directive indicates that a cache MAY store the response even if it would otherwise be prohibited, subject to the constraints defined in Section 3.
@@ -15831,7 +15831,7 @@ sources:
     - file: lint-http-rules/src/rules/s_max_age_enforced.rs
       line: 200
     - file: lint-http-rules/src/violations/cache_control.rs
-      line: 741
+      line: 751
   - label: lint-http-rules/src/helpers/cache_control.rs (19)
     section: § 5.2.2.3
     snippet: A response that contains the must-understand directive SHOULD also contain the no-store directive.
@@ -17109,7 +17109,7 @@ sources:
     - file: lint-http-rules/src/rules/http2_pseudo_headers_valid.rs
       line: 457
     - file: lint-http-rules/src/violations/authority.rs
-      line: 327
+      line: 335
   - label: http2_pseudo_headers_valid
     section: § 8.2.1
     snippet: A field value MUST NOT start or end with an ASCII whitespace character (ASCII SP or HTAB, 0x20 or 0x09).
@@ -17161,7 +17161,7 @@ sources:
     - file: lint-http-rules/src/rules/http2_pseudo_headers_valid.rs
       line: 458
     - file: lint-http-rules/src/violations/authority.rs
-      line: 328
+      line: 336
   - label: http2_pseudo_headers_valid (9)
     section: § 8.5
     snippet: The ":method" pseudo-header field is set to CONNECT.
@@ -17334,13 +17334,13 @@ sources:
     snippet: 'A CONNECT request MUST be constructed as follows:'
     cited_by:
     - file: lint-http-rules/src/violations/authority.rs
-      line: 329
+      line: 337
   - label: authority (3)
     section: § 4.4
     snippet: The :authority pseudo-header field contains the host and port to connect to (equivalent to the authority-form of the request-target of CONNECT requests; see Section 7.1 of [HTTP]).
     cited_by:
     - file: lint-http-rules/src/violations/authority.rs
-      line: 330
+      line: 338
   - label: compression_and_transfer_encoding_consistent
     section: § 4.1
     snippet: Transfer codings (see Section 7 of [HTTP/1.1]) are not defined for HTTP/3; the Transfer-Encoding header field MUST NOT be used.
@@ -17380,7 +17380,7 @@ sources:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 456
     - file: lint-http-rules/src/violations/authority.rs
-      line: 490
+      line: 498
   - label: host_and_authority_consistent (2)
     section: § 4.3.1
     snippet: If the :scheme pseudo-header field identifies a scheme that has a mandatory authority component (including "http" and "https"), the request MUST contain either an :authority pseudo-header field or a Host header field.
@@ -17394,7 +17394,7 @@ sources:
     - file: lint-http-rules/src/rules/http3_pseudo_headers_valid.rs
       line: 479
     - file: lint-http-rules/src/violations/authority.rs
-      line: 378
+      line: 386
   - label: host_and_authority_consistent (3)
     section: § 4.3.1
     snippet: If these fields are present, they MUST NOT be empty.
@@ -17404,7 +17404,7 @@ sources:
     - file: lint-http-rules/src/rules/http3_pseudo_headers_valid.rs
       line: 505
     - file: lint-http-rules/src/violations/authority.rs
-      line: 423
+      line: 431
   - label: host_header
     section: § 4.3.1
     snippet: If the scheme does not have a mandatory authority component and none is provided in the request target, the request MUST NOT contain the :authority pseudo-header or Host header fields.
