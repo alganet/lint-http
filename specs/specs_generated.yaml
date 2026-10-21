@@ -7037,7 +7037,7 @@ sources:
     snippet: It is an error for a specific parameter to be specified more than once.
     cited_by:
     - file: lint-http-rules/src/rules/content_type_valid.rs
-      line: 420
+      line: 425
     - file: lint-http-rules/src/violations/media_type.rs
       line: 269
   - label: link_header_valid
@@ -10495,6 +10495,8 @@ sources:
       line: 192
     - file: lint-http-rules/src/rules/content_type_present.rs
       line: 280
+    - file: lint-http-rules/src/rules/content_type_valid.rs
+      line: 357
     - file: lint-http-rules/src/rules/patch_partial_update.rs
       line: 200
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
