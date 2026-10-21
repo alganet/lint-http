@@ -156,8 +156,7 @@ defects! {
     ///
     /// `warn`, and no strength, on the subject paragraph's line: the message
     /// names a format its content is not, a contradiction where the `info`
-    /// entry beside these is advice. No sentence states the sender's half as a
-    /// requirement.
+    /// entry beside these is advice.
     ///
     // cite(RFC 8259 § 2): "A JSON text is a serialized value."
     PROBLEM_DETAILS_EMPTY = {
@@ -179,8 +178,7 @@ defects! {
     ///
     /// `warn`, and no strength, on the subject paragraph's line: the message
     /// names a format its content is not, a contradiction where the `info`
-    /// entry beside these is advice. No sentence states the sender's half as a
-    /// requirement.
+    /// entry beside these is advice.
     ///
     // cite(RFC 8259 § 2): "A JSON text is a serialized value."
     PROBLEM_DETAILS_MALFORMED = {
@@ -205,8 +203,7 @@ defects! {
     ///
     /// `warn`, and no strength, on the subject paragraph's line: the message
     /// names a format its content is not, a contradiction where the `info`
-    /// entry beside these is advice. No sentence states the sender's half as a
-    /// requirement.
+    /// entry beside these is advice.
     ///
     // cite(RFC 9457 § 3): "The canonical model for problem details is a JSON [JSON] object."
     PROBLEM_DETAILS_INVALID = {
