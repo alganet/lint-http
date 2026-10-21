@@ -9890,7 +9890,7 @@ sources:
     snippet: In general, it can be used with any method that involves the selection or modification of a representation to abort the request if the selected representation's current entity tag is not a member within the If-Match field value.
     cited_by:
     - file: lint-http-rules/src/rules/cached_validators_reused.rs
-      line: 378
+      line: 402
   - label: cached_validators_reused (2)
     section: § 13.1.2
     snippet: When a client desires to update one or more stored responses that have entity tags, the client SHOULD generate an If-None-Match header field containing a list of those entity tags when making a GET request
