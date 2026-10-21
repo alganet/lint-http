@@ -351,15 +351,20 @@ fn check_content_type(
             // answers about a `media-type` and this caller knows it was read
             // out of a `Content-Type`. The id is the catalogue's, and the two
             // structural verdicts share one — see `media_type_error`.
+            //
+            // All three name no media type, which leaves a recipient where the
+            // field's absence would: § 8.3's two choices, said once.
+            // cite(RFC 9110 § 8.3): "If a Content-Type header field is not present, the recipient MAY either assume a media type of "application/octet-stream" ([RFC2046], Section 4.5.1) or examine the data to determine its type."
+            const UNTYPED: &str = ", so it names no media type and a recipient is left as it would be with no Content-Type at all: it assumes application/octet-stream or examines the data to guess";
             let message = match defect {
-                MediaTypeError::Empty => "Empty Content-Type header".into(),
+                MediaTypeError::Empty => format!("Empty Content-Type header{UNTYPED}"),
                 MediaTypeError::SlashMissing => format!(
-                    "Invalid Content-Type '{}': missing '/' between type and subtype",
+                    "Invalid Content-Type '{}': missing '/' between type and subtype{UNTYPED}",
                     crate::helpers::shown::shown_in_finding(val)
                 ),
                 MediaTypeError::PartEmpty => {
                     format!(
-                        "Invalid Content-Type '{}': empty type or subtype",
+                        "Invalid Content-Type '{}': empty type or subtype{UNTYPED}",
                         crate::helpers::shown::shown_in_finding(val)
                     )
                 }
@@ -770,6 +775,11 @@ mod tests {
         .expect("must be reported")
         .message;
         assert!(msg.contains("empty type or subtype"), "{msg}");
+        // A value that names no type leaves a recipient where no field would.
+        assert!(
+            msg.ends_with("it assumes application/octet-stream or examines the data to guess"),
+            "{msg}"
+        );
     }
 
     /// Every published snippet is run through the rule. Nothing else does this,
