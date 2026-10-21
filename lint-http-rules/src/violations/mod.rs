@@ -2290,6 +2290,7 @@ mod tests {
         "oauth2_state_conflicting",
         "permessage_deflate_parameter_duplicated",
         "permessage_deflate_parameter_invalid",
+        "prefer_preference_invalid",
         "preference_applied_unsolicited",
         "problem_details_member_invalid",
         "referer_empty",

@@ -97,6 +97,13 @@ defects! {
     /// `_invalid`: the value derives from `word` and what refuses it is the
     /// enumeration the preference's own production writes past it.
     ///
+    /// **`warn`, and no strength.** The productions in § 4 carry no keyword,
+    /// and the MUST nearest them binds the server: one that cannot comply with
+    /// a preference ignores it and goes on processing. So what a value no
+    /// production admits loses is the client's preference, and never the
+    /// request.
+    ///
+    // cite(RFC 7240 § 2): "A server that does not recognize or is unable to comply with particular preference tokens in the Prefer header field of a request MUST ignore those tokens and continue processing instead of signaling an error."
     // cite(RFC 7240 § 4): "The following subsections define an initial set of preferences."
     PREFER_PREFERENCE_INVALID = {
         id: "prefer_preference_invalid",
@@ -156,6 +163,10 @@ defects! {
     /// The search for the `;` is quote-aware, because a `;` inside the `word`'s
     /// quoted-string is `qdtext` and not a parameter.
     ///
+    /// `warn`, and no strength: § 3 states the field's syntax and no keyword.
+    /// The member still names its preference, so the client still learns it
+    /// was applied, and the parameters are text the field has no place for.
+    ///
     // cite(RFC 7240 § 3): "The syntax of the Preference-Applied header differs from that of the Prefer header in that parameters are not included."
     PREFERENCE_APPLIED_PARAMETER_FORBIDDEN = {
         id: "preference_applied_parameter_forbidden",
@@ -178,6 +189,10 @@ defects! {
     /// response cannot produce this finding, and a request whose `Prefer` this
     /// observer never saw produces it wrongly. That is the same limit every
     /// two-message entry in this catalogue carries.
+    ///
+    /// `warn`, and no strength: the field is a MAY, and what a member nobody
+    /// asked for costs is a client told its request was processed in a way it
+    /// did not ask about, which it may act on.
     ///
     // cite(RFC 7240 § 3): "The Preference-Applied response header MAY be included within a response message as an indication as to which Prefer tokens were honored by the server and applied to the processing of a request."
     PREFERENCE_APPLIED_UNSOLICITED = {
@@ -202,6 +217,10 @@ defects! {
     /// values are compared case-sensitively "regardless of whether token or
     /// quoted-string values are used", which is the same sentence that makes
     /// the two written forms one value.
+    ///
+    /// `warn`, and no strength, as [`PREFERENCE_APPLIED_UNSOLICITED`] argues:
+    /// the field is a MAY, and a client reading the value it was answered with
+    /// acts on processing the server did not perform.
     ///
     // cite(RFC 7240 § 2): "For both preference token names and parameter names, comparison is case insensitive while values are case sensitive regardless of whether token or quoted-string values are used."
     PREFERENCE_APPLIED_CONFLICTING = {
