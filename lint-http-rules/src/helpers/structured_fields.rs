@@ -957,6 +957,35 @@ fn whitespace_beside_equals(key: &str, value: &str) -> Option<SfDefect> {
     })
 }
 
+/// The parameter keys written more than once on the one Item a field line
+/// holds, for the fields whose value is an Item and whose own rule reads it:
+/// `Cross-Origin-Opener-Policy`, `Cross-Origin-Embedder-Policy`, the two
+/// `Sec-Fetch-*` Items and `Origin-Agent-Cluster`. Each of those rules asked
+/// it with the same eight lines, and the three that had not yet left
+/// `Sec-Fetch-Dest: image;a=1;a=2` unread.
+///
+/// Nothing for a field written on several lines, which is its own defect, or
+/// for a line that does not parse as an Item, which is the reader's other
+/// finding: the keys of a value a recipient discards are not keys it kept.
+pub(crate) fn item_line_repeated_parameter_keys(
+    headers: &hyper::HeaderMap,
+    name: &str,
+) -> Vec<String> {
+    let mut lines = headers.get_all(name).iter();
+    let (Some(hv), None) = (lines.next(), lines.next()) else {
+        return Vec::new();
+    };
+    let line = crate::helpers::headers::field_line_as_written(hv);
+    let val = trim_ows(&line);
+    if parse_item(val).is_some() {
+        return Vec::new();
+    }
+    repeated_parameter_keys(val)
+        .into_iter()
+        .map(str::to_string)
+        .collect()
+}
+
 /// The parameter keys one member writes more than once, each once, in the
 /// order of their second appearance. The member has parsed; an Inner List's
 /// own items carry parameters of their own, so only the ones after its `)`

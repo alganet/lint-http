@@ -297,7 +297,7 @@ sources:
     snippet: 'A destination type is one of: the empty string, "audio", "audioworklet", "document", "embed", "font", "frame", "iframe", "image", "json", "manifest", "object", "paintworklet", "report", "script", "serviceworker", "sharedworker", "style", "text", "track", "video", "webidentity", "worker", or "xslt".'
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 225
+      line: 227
   - label: sec_fetch_mode_value_valid
     section: § 2.2.5
     snippet: A request has an associated mode, which is "same-origin", "cors", "no-cors", "navigate", "websocket", or "webtransport".
@@ -434,7 +434,7 @@ sources:
     snippet: An embedder policy value is one of three strings that controls the fetching of cross-origin resources without explicit permission from resource owners.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 331
+      line: 322
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 148
   - label: cross_origin_embedder_policy_valid (2)
@@ -450,7 +450,7 @@ sources:
     snippet: If parsedItem[1]["report-to"] exists and it is a string, then set policy's report-only reporting endpoint to parsedItem[1]["report-to"].
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 340
+      line: 331
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 252
   - label: cross_origin_embedder_policy_valid (4)
@@ -458,7 +458,7 @@ sources:
     snippet: If parsedItem[1]["report-to"] exists and it is a string, then set policy's reporting endpoint to parsedItem[1]["report-to"].
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 339
+      line: 330
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 251
   - label: cross_origin_embedder_policy_valid (5)
@@ -484,7 +484,7 @@ sources:
     snippet: The processing model fails open (by defaulting to "unsafe-none") in the presence of a header that cannot be parsed as a token.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 303
+      line: 294
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 147
   - label: cross_origin_embedder_policy_valid (9)
@@ -492,7 +492,7 @@ sources:
     snippet: The token may also have attached parameters; of these, the "report-to" parameter can have a string value that is the name of an appropriate endpoint.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 302
+      line: 293
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 250
   - label: cross_origin_opener_policy_valid
@@ -512,7 +512,7 @@ sources:
     snippet: If parsedItem[1]["report-to"] exists and it is a string, then set policy's report-only reporting endpoint to parsedItem[1]["report-to"].
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
-      line: 356
+      line: 347
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 230
   - label: cross_origin_opener_policy_valid (4)
@@ -520,7 +520,7 @@ sources:
     snippet: If parsedItem[1]["report-to"] exists and it is a string, then set policy's reporting endpoint to parsedItem[1]["report-to"].
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
-      line: 355
+      line: 346
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 229
   - label: cross_origin_opener_policy_valid (5)
@@ -528,7 +528,7 @@ sources:
     snippet: If reservedEnvironment is a non-secure context, then return policy.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
-      line: 357
+      line: 348
   - label: cross_origin_opener_policy_valid (6)
     section: § 7.1.3.1
     snippet: Let parsedItem be the result of getting a structured field value given `Cross-Origin-Opener-Policy` and "item" from response's header list.
@@ -542,13 +542,13 @@ sources:
     snippet: Likewise, user agents will ignore this header if the value cannot be parsed as a token.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
-      line: 308
+      line: 299
   - label: cross_origin_opener_policy_valid (8)
     section: § 7.1.3.1
     snippet: Per the processing model described below, user agents will ignore this header if it contains an invalid value.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
-      line: 332
+      line: 323
   - label: cross_origin_opener_policy_valid (9)
     section: § 7.1.3.1
     snippet: Set parsedItem to the result of getting a structured field value given `Cross-Origin-Opener-Policy-Report-Only` and "item" from response's header list.
@@ -560,7 +560,7 @@ sources:
     snippet: The token may also have attached parameters; of these, the "report-to" parameter can have a string value that is the name of an appropriate endpoint.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
-      line: 307
+      line: 298
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 228
   - label: Origin-Agent-Cluster is a boolean
@@ -582,7 +582,7 @@ sources:
     snippet: A Document delivered over a secure context can request that it be placed in an origin-keyed agent cluster, by using the `Origin-Agent-Cluster` HTTP response header.
     cited_by:
     - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
-      line: 149
+      line: 151
 - label: HTML Infrastructure
   url: https://html.spec.whatwg.org/multipage/infrastructure.html
   type: text/html
@@ -716,7 +716,7 @@ sources:
     snippet: Let request be a new request whose URL is url, destination is "speculationrules", and mode is "cors".
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 236
+      line: 238
   - label: x_frame_options
     section: § 7.7
     snippet: In particular, HTTP Header Field X-Frame-Options specified an `ALLOW-FROM` variant of the header, but that is not to be implemented.
@@ -1614,7 +1614,7 @@ sources:
     - file: lint-http-rules/src/helpers/fetch_destination.rs
       line: 20
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 144
+      line: 146
   - label: lint-http-rules/src/helpers/fetch_destination.rs (2)
     section: § 2.1
     snippet: If r’s destination is the empty string, set header’s value to the string "empty".
@@ -1649,13 +1649,13 @@ sources:
     snippet: If r’s destination is the empty string, set header’s value to the string "empty"
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 228
+      line: 230
   - label: sec_fetch_dest_value_valid (2)
     section: § 2.1
     snippet: In order to support forward-compatibility with as-yet-unknown request types, servers SHOULD ignore this header if it contains an invalid value.
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 223
+      line: 225
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
       line: 207
     - file: lint-http-rules/src/rules/sec_fetch_site_value_valid.rs
@@ -1665,9 +1665,9 @@ sources:
     snippet: It is a Structured Field whose value MUST be a token.
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 175
+      line: 177
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 199
+      line: 201
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
       line: 162
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
@@ -1677,13 +1677,13 @@ sources:
     snippet: Otherwise, set header’s value to r’s destination.
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 235
+      line: 237
   - label: sec_fetch_dest_value_valid (5)
     section: § 2.1
     snippet: Valid Sec-Fetch-Dest values include the set of valid request destinations defined by [Fetch].
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 224
+      line: 226
     - file: lint-http-rules/src/violations/sec_fetch.rs
       line: 185
   - label: sec_fetch_mode_value_valid
@@ -2435,27 +2435,27 @@ sources:
     snippet: In order to support forward-compatibility with as-yet-unknown semantics, servers SHOULD ignore this header if it contains an invalid value.
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_storage_access_value_valid.rs
-      line: 215
+      line: 217
   - label: sec_fetch_storage_access_value_valid (2)
     section: § 4.1
     snippet: It is a Structured Field item which is a token.
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_storage_access_value_valid.rs
-      line: 171
+      line: 173
     - file: lint-http-rules/src/rules/sec_fetch_storage_access_value_valid.rs
-      line: 195
+      line: 197
   - label: sec_fetch_storage_access_value_valid (3)
     section: § 4.1
     snippet: The Sec-Fetch-Storage-Access HTTP request header exposes a request’s ability or inability to access cookies to a server.
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_storage_access_value_valid.rs
-      line: 140
+      line: 142
   - label: sec_fetch_storage_access_value_valid (4)
     section: § 4.1
     snippet: Valid Sec-Fetch-Storage-Access values include "none", "inactive", and "active".
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_storage_access_value_valid.rs
-      line: 216
+      line: 218
     - file: lint-http-rules/src/violations/sec_fetch.rs
       line: 234
 - label: draft-ietf-httpbis-rfc6265bis
@@ -12352,13 +12352,13 @@ sources:
     - file: lint-http-rules/src/rules/retry_after_date_or_delay.rs
       line: 141
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 153
+      line: 155
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
       line: 140
     - file: lint-http-rules/src/rules/sec_fetch_site_value_valid.rs
       line: 140
     - file: lint-http-rules/src/rules/sec_fetch_storage_access_value_valid.rs
-      line: 149
+      line: 151
     - file: lint-http-rules/src/rules/sec_fetch_user_value_valid.rs
       line: 143
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
@@ -17827,25 +17827,25 @@ sources:
     snippet: For both the Priority header field and the PRIORITY_UPDATE frame, the set of priority parameters is encoded as a Dictionary (see Section 3.2 of [STRUCTURED-FIELDS]).
     cited_by:
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
-      line: 336
+      line: 338
   - label: priority_header_syntax (2)
     section: § 4
     snippet: Receivers parse the Dictionary as described in Section 4.2 of [STRUCTURED-FIELDS].
     cited_by:
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
-      line: 337
+      line: 339
   - label: priority_header_syntax (3)
     section: § 4
     snippet: When receiving an HTTP request that does not carry these priority parameters, a server SHOULD act as if their default values were specified.
     cited_by:
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
-      line: 80
+      line: 81
   - label: priority_header_syntax (4)
     section: § 4
     snippet: Where the Dictionary is successfully parsed, this document places the additional requirement that unknown priority parameters, priority parameters with out-of-range values, or values of unexpected types MUST be ignored.
     cited_by:
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
-      line: 395
+      line: 418
     - file: lint-http-rules/src/violations/priority.rs
       line: 29
   - label: priority_header_syntax (5)
@@ -17853,7 +17853,7 @@ sources:
     snippet: The urgency (u) parameter value is Integer (see Section 3.3.1 of [STRUCTURED-FIELDS]), between 0 and 7 inclusive, in descending order of priority.
     cited_by:
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
-      line: 418
+      line: 441
     - file: lint-http-rules/src/violations/priority.rs
       line: 86
   - label: priority_header_syntax (6)
@@ -17861,7 +17861,7 @@ sources:
     snippet: between 0 and 7 inclusive, in descending order of priority. The default is 3.
     cited_by:
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
-      line: 449
+      line: 472
     - file: lint-http-rules/src/violations/priority.rs
       line: 111
   - label: priority_header_syntax (7)
@@ -17869,13 +17869,13 @@ sources:
     snippet: The default value of the incremental parameter is false (0).
     cited_by:
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
-      line: 465
+      line: 488
   - label: priority_header_syntax (8)
     section: § 4.2
     snippet: The incremental (i) parameter value is Boolean (see Section 3.3.6 of [STRUCTURED-FIELDS]).
     cited_by:
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
-      line: 458
+      line: 481
     - file: lint-http-rules/src/violations/priority.rs
       line: 134
   - label: priority_header_syntax (9)
@@ -17883,31 +17883,31 @@ sources:
     snippet: Since unknown priority parameters are ignored, new priority parameters should not change the interpretation of, or modify, the urgency (see Section 4.1) or incremental (see Section 4.2) priority parameters in a way that is not backwards compatible or fallback safe.
     cited_by:
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
-      line: 487
+      line: 510
   - label: priority_header_syntax (10)
     section: § 4.3.1
     snippet: New priority parameters can be defined by registering them in the "HTTP Priority" registry.
     cited_by:
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
-      line: 486
+      line: 509
   - label: priority_header_syntax (11)
     section: § 5
     snippet: The Priority HTTP header field is a Dictionary that carries priority parameters (see Section 4).
     cited_by:
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
-      line: 209
+      line: 211
   - label: priority_header_syntax (12)
     section: § 8
     snippet: The absence of a priority parameter in an HTTP response indicates the server's disinterest in changing the client-provided value.
     cited_by:
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
-      line: 52
+      line: 53
   - label: priority_header_syntax (13)
     section: § 8
     snippet: This is different from the request header field, in which omission of a priority parameter implies the use of its default value (see Section 4).
     cited_by:
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
-      line: 53
+      line: 54
 - label: RFC 9220
   url: https://www.rfc-editor.org/rfc/rfc9220.html
   fragments:
@@ -18364,7 +18364,7 @@ sources:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 179
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
-      line: 100
+      line: 101
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
       line: 145
     - file: lint-http-rules/src/rules/sec_ch_ua_valid.rs
@@ -18406,7 +18406,7 @@ sources:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 419
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
-      line: 364
+      line: 366
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
       line: 494
     - file: lint-http-rules/src/violations/structured_fields.rs
@@ -18422,15 +18422,15 @@ sources:
     - file: lint-http-rules/src/rules/deprecation_header_syntax.rs
       line: 161
     - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
-      line: 207
+      line: 209
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 189
+      line: 191
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
       line: 176
     - file: lint-http-rules/src/rules/sec_fetch_site_value_valid.rs
       line: 177
     - file: lint-http-rules/src/rules/sec_fetch_storage_access_value_valid.rs
-      line: 185
+      line: 187
     - file: lint-http-rules/src/rules/sec_fetch_user_value_valid.rs
       line: 178
     - file: lint-http-rules/src/rules/sunset_and_deprecation_consistent.rs
@@ -18448,7 +18448,7 @@ sources:
     snippet: The keys are unique within the scope of the Parameters they occur within, and the values are bare items (i.e., they themselves cannot be parameterized; see Section 3.3).
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 999
+      line: 1028
   - label: lint-http-rules/src/helpers/structured_fields.rs (4)
     section: § 3.3.2
     snippet: Decimals are numbers with an integer and a fractional component.
@@ -18516,7 +18516,7 @@ sources:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 1117
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
-      line: 344
+      line: 346
     - file: lint-http-rules/src/violations/structured_fields.rs
       line: 25
     - file: lint-http-rules/src/violations/structured_fields.rs
@@ -18664,7 +18664,7 @@ sources:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 366
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
-      line: 425
+      line: 448
   - label: lint-http-rules/src/helpers/structured_fields.rs (33)
     section: § 4.2.2
     snippet: No structured data has been found; return dictionary (which is empty).
@@ -18720,11 +18720,19 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 851
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 964
+      line: 993
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
       line: 214
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
       line: 217
+    - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
+      line: 257
+    - file: lint-http-rules/src/rules/priority_header_syntax.rs
+      line: 396
+    - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
+      line: 255
+    - file: lint-http-rules/src/rules/sec_fetch_storage_access_value_valid.rs
+      line: 230
     - file: lint-http-rules/src/violations/structured_fields.rs
       line: 206
   - label: lint-http-rules/src/helpers/structured_fields.rs (40)
@@ -18744,19 +18752,19 @@ sources:
     snippet: Let param_key be the result of running Parsing a Key (Section 4.2.3.3) with input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 1016
+      line: 1045
   - label: lint-http-rules/src/helpers/structured_fields.rs (43)
     section: § 4.2.3.2
     snippet: Let param_value be Boolean true.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 1040
+      line: 1069
   - label: lint-http-rules/src/helpers/structured_fields.rs (44)
     section: § 4.2.3.2
     snippet: Let param_value be the result of running Parsing a Bare Item (Section 4.2.3.1) with input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 1026
+      line: 1055
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 689
   - label: lint-http-rules/src/helpers/structured_fields.rs (45)
@@ -18892,7 +18900,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 486
     - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
-      line: 218
+      line: 220
   - label: lint-http-rules/src/helpers/structured_fields.rs (65)
     section: § 4.2.8
     snippet: No value has matched; fail parsing.
@@ -18954,7 +18962,7 @@ sources:
     snippet: While it is possible to serialize Integers with leading zeros (e.g., "0002", "-01") and signed zero ("-0"), these distinctions may not be preserved by implementations.
     cited_by:
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
-      line: 419
+      line: 442
   - label: structured_headers_valid
     snippet: This document describes a set of data types and associated algorithms that are intended to make it easier and safer to define and handle HTTP header and trailer fields,
     cited_by:

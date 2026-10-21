@@ -31,6 +31,7 @@ static DECLARED: &[&ViolationDef] = &[
     &PRIORITY_URGENCY_INVALID,
     &PRIORITY_INCREMENTAL_MALFORMED,
     &STRUCTURED_FIELD_KEY_DUPLICATED,
+    &crate::violations::structured_fields::STRUCTURED_FIELD_PARAMETER_DUPLICATED,
     &STRUCTURED_FIELD_CHARACTER_FORBIDDEN,
     &STRUCTURED_FIELD_MEMBER_EMPTY,
     &STRUCTURED_FIELD_KEY_MALFORMED,
@@ -182,6 +183,7 @@ impl RuleMeta for PriorityHeaderSyntax {
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
         &[
             RFC_9218_4,
+            crate::violations::structured_fields::RFC_9651_4_2_3_2,
             RFC_9218_4_1,
             RFC_9218_4_2,
             RFC_9218_8,
@@ -388,6 +390,27 @@ fn validate_priority(
         seen.push(m.key);
     }
 
+    // One level down, the same fact about a member's own parameters: no
+    // priority parameter is defined to carry any, and § 4.2.3.2 keeps the
+    // last of a repeated one all the same.
+    // cite(RFC 9651 § 4.2.3.2): "If parameters already contains a key param_key (comparing character for character), overwrite its value with param_value."
+    for member in crate::helpers::structured_fields::split_commas_outside_quotes(s) {
+        for key in crate::helpers::structured_fields::repeated_parameter_keys(member) {
+            out.push((
+                &crate::violations::structured_fields::STRUCTURED_FIELD_PARAMETER_DUPLICATED,
+                format!(
+                    "the {} Priority field gives the parameter '{}' more than once on the member \
+                     '{}'; all but the last are ignored, so the earlier ones have no effect",
+                    section.name(),
+                    crate::helpers::shown::shown_in_finding(key),
+                    crate::helpers::shown::shown_in_finding(crate::helpers::headers::trim_ows(
+                        member
+                    ))
+                ),
+            ));
+        }
+    }
+
     // Everything below is one sentence's worth of work. RFC 9218 adds exactly
     // one requirement on top of a Dictionary that parsed, it is addressed to
     // receivers, and it is to ignore -- so a member this rule objects to is
@@ -500,6 +523,31 @@ static REGISTRATION: &dyn crate::rules::Rule = &PriorityHeaderSyntax;
 mod tests {
     use super::*;
     use rstest::rstest;
+
+    /// A member's parameters are keyed one level below the Dictionary's, and
+    /// § 4.2.3.2 keeps the last of a repeated one the way § 4.2.2 keeps the last
+    /// key. The same parameter on two members is two members' own, and a
+    /// repeated Dictionary key is the other entry.
+    #[rstest]
+    #[case("u=1;a;a", true)]
+    #[case("u=1;a, i;a", false)]
+    #[case("u=1, u=2", false)]
+    #[case("u=1;a;b", false)]
+    fn a_parameter_written_twice_is_reported(#[case] value: &str, #[case] reported: bool) {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[("priority", value)]);
+        let found = crate::test_helpers::run_rule_all(
+            &PriorityHeaderSyntax,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["priority_header_syntax"]),
+        );
+        let drawn = found
+            .iter()
+            .filter(|v| v.violation == "structured_field_parameter_duplicated")
+            .count();
+        assert_eq!(drawn, usize::from(reported), "{value}: {found:?}");
+    }
 
     fn cfg() -> crate::config::Config {
         crate::test_helpers::make_test_config_with_enabled_rules(&["priority_header_syntax"])
