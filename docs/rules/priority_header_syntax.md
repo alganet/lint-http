@@ -32,12 +32,14 @@ Reports a `Priority` header field (RFC 9218) carrying a priority parameter that 
 - [structured_field_key_duplicated](../violations/structured_field_key_duplicated.md) — Structured field gives one Dictionary key more than once
 - [structured_field_key_malformed](../violations/structured_field_key_malformed.md) — Structured field key is not a key production
 - [structured_field_member_empty](../violations/structured_field_member_empty.md) — Structured field writes a separator with nothing after it to separate
+- [structured_field_parameter_duplicated](../violations/structured_field_parameter_duplicated.md) — Structured field gives one parameter key more than once on a member
 - [structured_field_value_empty](../violations/structured_field_value_empty.md) — Structured field writes a value slot with nothing in it
 - [structured_field_value_malformed](../violations/structured_field_value_malformed.md) — Structured field value is none of the bare item types
 
 ## Specifications
 
 - [RFC 9218 §4](https://www.rfc-editor.org/rfc/rfc9218.html#section-4): Priority Parameters — the Dictionary encoding, and the MUST to ignore an unknown parameter, an out-of-range value or a value of unexpected type rather than treat it as an error
+- [RFC 9651 §4.2.3.2](https://www.rfc-editor.org/rfc/rfc9651.html#section-4.2.3.2): Parsing Parameters — a key the parameters already hold has its value overwritten by the later one
 - [RFC 9218 §4.1](https://www.rfc-editor.org/rfc/rfc9218.html#section-4.1): Urgency — an Integer between 0 and 7 inclusive, in descending order of priority, defaulting to 3
 - [RFC 9218 §4.2](https://www.rfc-editor.org/rfc/rfc9218.html#section-4.2): Incremental — a Boolean saying whether the response can be processed as it arrives, defaulting to false
 - [RFC 9218 §8](https://www.rfc-editor.org/rfc/rfc9218.html#section-8): Why an ignored parameter costs different things in a request and in a response: only in a request does omission imply the default

@@ -31,6 +31,7 @@ static DECLARED: &[&ViolationDef] = &[
     &STRUCTURED_FIELD_MEMBER_EMPTY,
     &STRUCTURED_FIELD_KEY_MALFORMED,
     &STRUCTURED_FIELD_VALUE_MALFORMED,
+    &crate::violations::structured_fields::STRUCTURED_FIELD_PARAMETER_DUPLICATED,
     // Closure, not reach: a shared reader this rule calls can return the ids
     // below, and no value it reads arrives at them. Declared so an operator's
     // `[violations.<id>]` resolves against this rule rather than being dropped,
@@ -77,6 +78,7 @@ impl RuleMeta for SecFetchDestValueValid {
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
         &[
             FETCH_METADATA_2_1,
+            crate::violations::structured_fields::RFC_9651_4_2_3_2,
             RFC_9110_5_3,
             RFC_9651_4_2_2,
             RFC_9651_4_2_3_3,
@@ -247,7 +249,30 @@ impl Rule for SecFetchDestValueValid {
                 )),
             }
         };
-        Vec::from_iter(finding())
+        // Beside the value's verdict and not instead of it: the value is
+        // judged whatever its parameters say, and a parameter written twice
+        // is dead text whatever the value is.
+        // cite(RFC 9651 § 4.2.3.2): "If parameters already contains a key param_key (comparing character for character), overwrite its value with param_value."
+        let mut out = Vec::from_iter(finding());
+        if let Some(headers) = Some(&tx.request.headers) {
+            out.extend(
+                crate::helpers::structured_fields::item_line_repeated_parameter_keys(
+                    headers, "sec-fetch-dest",
+                )
+                .into_iter()
+                .map(|key| {
+                    ctx.report_with(
+                        &crate::violations::structured_fields::STRUCTURED_FIELD_PARAMETER_DUPLICATED,
+                        format!(
+                            "Sec-Fetch-Dest gives the parameter '{}' more than once; a server keeps the last \
+                             and ignores the others, so the earlier ones have no effect",
+                            crate::helpers::shown::shown_in_finding(&key)
+                        ),
+                    )
+                }),
+            );
+        }
+        out
     }
 }
 
@@ -259,6 +284,34 @@ static REGISTRATION: &dyn crate::rules::Rule = &SecFetchDestValueValid;
 mod tests {
     use super::*;
     use rstest::rstest;
+
+    /// RFC 9651 § 4.2.3.2 keeps the last of a parameter key written twice, so the
+    /// first is dead text, once per key however many times it repeats. A value
+    /// that does not parse is the reader's other finding, and keys it would have
+    /// kept are not reported beside it.
+    #[rstest]
+    #[case("image;a=1;a=2", true)]
+    #[case("image;a;a;a", true)]
+    #[case("image;a;b", false)]
+    #[case("image", false)]
+    fn a_parameter_written_twice_is_reported(#[case] value: &str, #[case] reported: bool) {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("sec-fetch-dest", value)]);
+        let found = crate::test_helpers::run_rule_all(
+            &SecFetchDestValueValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "sec_fetch_dest_value_valid",
+            ]),
+        );
+        let drawn = found
+            .iter()
+            .filter(|v| v.violation == "structured_field_parameter_duplicated")
+            .count();
+        assert_eq!(drawn, usize::from(reported), "{value}: {found:?}");
+    }
 
     /// %xA0 after the token is an octet the sender wrote, read as U+00A0, and
     /// no `tchar`. Cutting the Item at its parameters must not trim it away:

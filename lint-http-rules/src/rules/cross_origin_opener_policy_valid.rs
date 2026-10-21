@@ -220,16 +220,7 @@ impl Field {
         headers: &hyper::HeaderMap,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
-        let mut lines = headers.get_all(self.name).iter();
-        let (Some(hv), None) = (lines.next(), lines.next()) else {
-            return Vec::new();
-        };
-        let line = crate::helpers::headers::field_line_as_written(hv);
-        let val = crate::helpers::headers::trim_ows(&line);
-        if crate::helpers::structured_fields::parse_item(val).is_some() {
-            return Vec::new();
-        }
-        crate::helpers::structured_fields::repeated_parameter_keys(val)
+        crate::helpers::structured_fields::item_line_repeated_parameter_keys(headers, self.name)
             .into_iter()
             .map(|key| {
                 ctx.report_with(
