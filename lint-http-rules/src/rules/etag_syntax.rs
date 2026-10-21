@@ -198,12 +198,12 @@ impl Rule for EtagSyntax {
                             "trailer section" => format!(
                                 "ETag value '{}' in the trailer section is invalid: {}",
                                 crate::helpers::shown::shown_in_finding(t),
-                                defect.message()
+                                defect.message(t)
                             ),
                             _ => format!(
                                 "ETag header value '{}' is invalid: {}",
                                 crate::helpers::shown::shown_in_finding(t),
-                                defect.message()
+                                defect.message(t)
                             ),
                         },
                     ));

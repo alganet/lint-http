@@ -280,16 +280,26 @@ pub enum EntityTagDefect {
 }
 
 impl EntityTagDefect {
-    /// The finding fragment. Callers name the field the tag came from and put
-    /// this after it.
-    pub fn message(self) -> String {
+    /// The finding fragment for `value`, the tag that failed. Callers name the
+    /// field the tag came from and put this after it.
+    ///
+    /// **A missing delimiter names the tag to write**, where wrapping the value
+    /// makes one: the deployed shape is a hash or a counter written bare, and
+    /// a sentence saying only that DQUOTEs belong around it left the operator
+    /// to work out which characters go inside them. Nothing is offered where
+    /// the wrapped value would still be no `entity-tag`.
+    pub fn message(self, value: &str) -> String {
         match self {
             Self::WeakIndicatorInvalid => {
                 "weakness indicator must be written \"W/\", which is case-sensitive".to_string()
             }
-            Self::DelimiterMissing => {
-                "entity-tag must be an opaque tag between two double quotes".to_string()
-            }
+            Self::DelimiterMissing => match quoted_repair(value) {
+                Some(tag) => format!(
+                    "entity-tag must be an opaque tag between two double quotes: write '{}'",
+                    crate::helpers::shown::shown_in_finding(&tag)
+                ),
+                None => "entity-tag must be an opaque tag between two double quotes".to_string(),
+            },
             Self::BadCharacter(c) => format!(
                 "entity-tag holds {}, which no etagc admits",
                 crate::helpers::shown::describe_char(c)
@@ -306,11 +316,51 @@ impl EntityTagDefect {
     }
 }
 
+/// The `entity-tag` a value missing a DQUOTE was most likely meant to be: its
+/// weakness indicator kept, whatever DQUOTE it has at either end kept, and the
+/// missing one supplied. `None` when that is still no `entity-tag`, or names
+/// an empty opaque tag nobody wrote.
+fn quoted_repair(value: &str) -> Option<String> {
+    let (weak, rest) = match value.strip_prefix("W/") {
+        Some(rest) => ("W/", rest),
+        None => ("", value),
+    };
+    let inner = rest.strip_prefix('"').unwrap_or(rest);
+    let inner = inner.strip_suffix('"').unwrap_or(inner);
+    if inner.is_empty() {
+        return None;
+    }
+    let tag = format!("{weak}\"{inner}\"");
+    check_entity_tag(&tag).is_ok().then_some(tag)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use hyper::header::HeaderValue;
     use rstest::rstest;
+
+    /// A tag written bare, or missing one of its DQUOTEs, is told the tag to
+    /// write; a value whose wrapped form is still no tag is told nothing more.
+    #[rstest]
+    #[case::bare_counter("12154308799697224401", Some("write '\"12154308799697224401\"'"))]
+    #[case::bare_weak("W/abc", Some("write 'W/\"abc\"'"))]
+    #[case::unclosed("\"abc", Some("write '\"abc\"'"))]
+    #[case::unopened("abc\"", Some("write '\"abc\"'"))]
+    #[case::inner_quote("a\"b", None)]
+    #[case::space_inside("a b", None)]
+    fn a_missing_delimiter_names_the_tag_to_write(#[case] value: &str, #[case] said: Option<&str>) {
+        assert_eq!(
+            check_entity_tag(value),
+            Err(EntityTagDefect::DelimiterMissing),
+            "{value:?}"
+        );
+        let message = EntityTagDefect::DelimiterMissing.message(value);
+        match said {
+            Some(said) => assert!(message.ends_with(said), "{value:?}: {message}"),
+            None => assert!(!message.contains("write"), "{value:?}: {message}"),
+        }
+    }
 
     #[test]
     fn strong_etag_and_last_modified_are_returned() {

@@ -274,7 +274,7 @@ impl ConditionalEtagSyntax {
                     format!(
                         "{shown} header has invalid member '{}': {}",
                         crate::helpers::shown::shown_in_finding(member),
-                        defect.message()
+                        defect.message(member)
                     ),
                 ));
             }
