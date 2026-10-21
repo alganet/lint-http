@@ -585,18 +585,20 @@ sources:
       line: 75
     - file: lint-http-rules/src/violations/origin_agent_cluster.rs
       line: 99
-  - label: origin_agent_cluster
-    section: § 7.1.2
-    snippet: values that are not the structured header boolean true value (i.e., `?1`) will be ignored.
-    cited_by:
-    - file: lint-http-rules/src/violations/origin_agent_cluster.rs
-      line: 135
   - label: origin_isolated_header_valid
     section: § 7.1.2
     snippet: A Document delivered over a secure context can request that it be placed in an origin-keyed agent cluster, by using the `Origin-Agent-Cluster` HTTP response header.
     cited_by:
     - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
       line: 151
+  - label: origin_isolated_header_valid (2)
+    section: § 7.1.2
+    snippet: values that are not the structured header boolean true value (i.e., `?1`) will be ignored.
+    cited_by:
+    - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
+      line: 292
+    - file: lint-http-rules/src/violations/origin_agent_cluster.rs
+      line: 135
 - label: HTML Infrastructure
   url: https://html.spec.whatwg.org/multipage/infrastructure.html
   type: text/html

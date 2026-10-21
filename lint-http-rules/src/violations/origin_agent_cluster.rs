@@ -76,7 +76,7 @@ defects! {
     ORIGIN_AGENT_CLUSTER_EMPTY = {
         id: "origin_agent_cluster_empty",
         title: "Origin-Agent-Cluster is written with no boolean on it",
-        message: "Origin-Agent-Cluster is written with no value",
+        message: "Origin-Agent-Cluster is written with no value, which a browser ignores as it ignores an absent header, so the document is not placed in the origin-keyed agent cluster the field was written to request: write `?1`",
         default_severity: Severity::Error,
         spec: &[HTML_7_1_2],
         strength: Strength::Must,

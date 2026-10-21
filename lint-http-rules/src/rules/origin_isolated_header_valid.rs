@@ -198,7 +198,7 @@ impl Rule for OriginIsolatedHeaderValid {
                     &ORIGIN_AGENT_CLUSTER_MALFORMED,
                     format!(
                         "Origin-Agent-Cluster carries {members} values ('{}') where the field's \
-                         value is one boolean",
+                         value is one boolean{IGNORED}",
                         crate::helpers::shown::shown_in_finding(val)
                     ),
                 ));
@@ -227,7 +227,7 @@ impl Rule for OriginIsolatedHeaderValid {
                     &ORIGIN_AGENT_CLUSTER_MALFORMED,
                     format!(
                         "Origin-Agent-Cluster value '{}' is not a structured-field boolean; the \
-                         field carries `?1` or `?0` and nothing else",
+                         field carries `?1` or `?0` and nothing else{IGNORED}",
                         crate::helpers::shown::shown_in_finding(val)
                     ),
                 ));
@@ -237,7 +237,7 @@ impl Rule for OriginIsolatedHeaderValid {
                 return Some(ctx.report_with(
                     structured_field_defect(defect.kind),
                     format!(
-                        "Origin-Agent-Cluster carries a parameter that does not parse: {}",
+                        "Origin-Agent-Cluster carries a parameter that does not parse: {}{IGNORED}",
                         defect.message
                     ),
                 ));
@@ -281,6 +281,16 @@ impl Rule for OriginIsolatedHeaderValid {
         out
     }
 }
+
+/// What a value that does not parse costs, said once for every shape of it
+/// that reports from here; `origin_agent_cluster_empty` holds the same clause
+/// in its own fixed sentence, and a test keeps the two the same.
+/// HTML gets the field as a Structured Field Item, so anything that is not
+/// one -- nothing, a List, a token, a parameter that fails -- comes back null,
+/// and only the boolean true requests anything: the document is placed by
+/// site, exactly as though the header were absent.
+// cite(HTML § 7.1.2): "values that are not the structured header boolean true value (i.e., `?1`) will be ignored."
+const IGNORED: &str = ", which a browser ignores as it ignores an absent header, so the document is not placed in the origin-keyed agent cluster the field was written to request: write `?1`";
 
 /// Registers this rule into the engine's auto-collected catalogue.
 #[linkme::distributed_slice(crate::rules::REGISTERED_RULES)]
@@ -399,6 +409,15 @@ mod tests {
             )
             .expect("a finding");
             assert_eq!(found.violation, id, "{value}");
+            // Every shape but the false boolean fails to parse, and a browser
+            // ignores it exactly as it ignores `?0`; only `?0`'s own sentence
+            // says that in other words, since it is well-formed.
+            assert_eq!(
+                found.message.ends_with(IGNORED),
+                id != "origin_agent_cluster_invalid",
+                "{value}: {}",
+                found.message
+            );
         }
     }
 
@@ -459,8 +478,10 @@ mod tests {
         assert_eq!(found.violation, "origin_agent_cluster_malformed");
         assert_eq!(
             found.message,
-            "Origin-Agent-Cluster value '\u{ff}' is not a structured-field boolean; the field \
-             carries `?1` or `?0` and nothing else"
+            format!(
+                "Origin-Agent-Cluster value '\u{ff}' is not a structured-field boolean; the field \
+                 carries `?1` or `?0` and nothing else{IGNORED}"
+            )
         );
         Ok(())
     }
