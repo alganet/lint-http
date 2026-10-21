@@ -957,6 +957,32 @@ fn whitespace_beside_equals(key: &str, value: &str) -> Option<SfDefect> {
     })
 }
 
+/// The finding for an Item field written on more than one line: the shared
+/// singleton sentence, and what the join costs a recipient. The lines recombine
+/// with a comma, an Item's parse stops before it, and § 4.2 fails a parse that
+/// leaves input behind, so a recipient discards the whole field, not one line.
+// cite(RFC 9651 § 4.2): "If input_string is not empty, fail parsing."
+// cite(RFC 9651 § 4.2): "If parsing fails, either the entire field value MUST be ignored (i.e., treated as if the field were not present in the section), or alternatively the complete HTTP message MUST be treated as malformed."
+pub(crate) fn repeated_item_field_sentence(
+    headers: &hyper::HeaderMap,
+    field: &str,
+    lines: usize,
+) -> String {
+    format!(
+        "{}. Parsed as the Item the field is, the joined value fails at its comma, so a \
+         recipient discards the whole field: write the one line",
+        crate::helpers::headers::singleton_field_preamble(
+            field,
+            lines,
+            &crate::helpers::headers::joined_field_lines_shown(
+                headers,
+                &field.to_ascii_lowercase(),
+            ),
+            "the field is one Structured Field Item, not a List",
+        )
+    )
+}
+
 /// The parameter keys written more than once on the one Item a field line
 /// holds, for the fields whose value is an Item and whose own rule reads it:
 /// `Cross-Origin-Opener-Policy`, `Cross-Origin-Embedder-Policy`, the two

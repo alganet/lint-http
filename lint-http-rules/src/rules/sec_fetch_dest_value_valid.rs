@@ -156,7 +156,11 @@ impl Rule for SecFetchDestValueValid {
             if count > 1 {
                 return Some(ctx.report_with(
                     &FIELD_LINE_DUPLICATED,
-                    "Multiple Sec-Fetch-Dest header fields present".into(),
+                    crate::helpers::structured_fields::repeated_item_field_sentence(
+                        headers,
+                        "Sec-Fetch-Dest",
+                        count,
+                    ),
                 ));
             }
 
@@ -498,7 +502,9 @@ mod tests {
         );
         assert!(v.is_some(), "expected violation for multiple header fields");
         let msg = v.unwrap().message;
-        assert!(msg.contains("Multiple Sec-Fetch-Dest"));
+        assert!(msg.contains("Sec-Fetch-Dest is written on"));
+        // The joined value is no Item, so the finding says the field is lost.
+        assert!(msg.contains("discards the whole field"), "{msg}");
     }
 
     #[test]

@@ -157,7 +157,11 @@ impl Rule for OriginIsolatedHeaderValid {
             if count > 1 {
                 return Some(ctx.report_with(
                     &FIELD_LINE_DUPLICATED,
-                    "Multiple Origin-Agent-Cluster header fields present".into(),
+                    crate::helpers::structured_fields::repeated_item_field_sentence(
+                        &resp.headers,
+                        "Origin-Agent-Cluster",
+                        count,
+                    ),
                 ));
             }
 
@@ -422,7 +426,10 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
         assert!(v.is_some());
-        assert!(v.unwrap().message.contains("Multiple Origin-Agent-Cluster"));
+        assert!(v
+            .unwrap()
+            .message
+            .contains("Origin-Agent-Cluster is written on"));
     }
 
     #[test]

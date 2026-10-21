@@ -152,7 +152,11 @@ impl Rule for SecFetchStorageAccessValueValid {
             if count > 1 {
                 return Some(ctx.report_with(
                     &FIELD_LINE_DUPLICATED,
-                    "Multiple Sec-Fetch-Storage-Access header fields present".into(),
+                    crate::helpers::structured_fields::repeated_item_field_sentence(
+                        headers,
+                        "Sec-Fetch-Storage-Access",
+                        count,
+                    ),
                 ));
             }
 

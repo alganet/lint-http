@@ -141,7 +141,11 @@ impl Rule for SecFetchModeValueValid {
             if count > 1 {
                 return Some(ctx.report_with(
                     &FIELD_LINE_DUPLICATED,
-                    "Multiple Sec-Fetch-Mode header fields present".into(),
+                    crate::helpers::structured_fields::repeated_item_field_sentence(
+                        headers,
+                        "Sec-Fetch-Mode",
+                        count,
+                    ),
                 ));
             }
 
@@ -355,7 +359,7 @@ mod tests {
             &cfg,
         );
         assert!(v.is_some());
-        assert!(v.unwrap().message.contains("Multiple Sec-Fetch-Mode"));
+        assert!(v.unwrap().message.contains("Sec-Fetch-Mode is written on"));
     }
 
     #[test]
@@ -381,7 +385,7 @@ mod tests {
             &cfg,
         );
         assert!(v.is_some());
-        assert!(v.unwrap().message.contains("Multiple Sec-Fetch-Mode"));
+        assert!(v.unwrap().message.contains("Sec-Fetch-Mode is written on"));
     }
 
     #[test]
@@ -407,7 +411,7 @@ mod tests {
             &cfg,
         );
         assert!(v.is_some());
-        assert!(v.unwrap().message.contains("Multiple Sec-Fetch-Mode"));
+        assert!(v.unwrap().message.contains("Sec-Fetch-Mode is written on"));
     }
 
     #[test]

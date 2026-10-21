@@ -141,7 +141,11 @@ impl Rule for SecFetchSiteValueValid {
             if count > 1 {
                 return Some(ctx.report_with(
                     &FIELD_LINE_DUPLICATED,
-                    "Multiple Sec-Fetch-Site header fields present".into(),
+                    crate::helpers::structured_fields::repeated_item_field_sentence(
+                        headers,
+                        "Sec-Fetch-Site",
+                        count,
+                    ),
                 ));
             }
 
@@ -373,7 +377,7 @@ mod tests {
         assert!(v.is_some(), "expected violation for multiple header fields");
         let msg = v.unwrap().message;
         assert!(
-            msg.contains("Multiple Sec-Fetch-Site"),
+            msg.contains("Sec-Fetch-Site is written on"),
             "expected message to mention multiple headers, got: {}",
             msg
         );

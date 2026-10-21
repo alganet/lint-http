@@ -144,7 +144,11 @@ impl Rule for SecFetchUserValueValid {
             if count > 1 {
                 return Some(ctx.report_with(
                     &FIELD_LINE_DUPLICATED,
-                    "Multiple Sec-Fetch-User header fields present".into(),
+                    crate::helpers::structured_fields::repeated_item_field_sentence(
+                        headers,
+                        "Sec-Fetch-User",
+                        count,
+                    ),
                 ));
             }
 
@@ -372,7 +376,7 @@ mod tests {
             &cfg,
         );
         assert!(v.is_some());
-        assert!(v.unwrap().message.contains("Multiple Sec-Fetch-User"));
+        assert!(v.unwrap().message.contains("Sec-Fetch-User is written on"));
     }
 
     #[test]
