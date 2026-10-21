@@ -139,6 +139,12 @@ defects! {
     /// is outside the set is percent-encoded before the URI is formed, whether
     /// it was a SPACE, a `<` or a control octet.
     ///
+    /// `warn`, and no strength, where the subject's other grammar entries are
+    /// `error` and `Grammar`: this one is shared by fields whose documents
+    /// take the URI grammar on different terms, so no one strength governs
+    /// every declarer, and moving it waits on reading each declarer's own
+    /// document rather than on this sentence.
+    ///
     // cite(RFC 3986 § 2): "A URI is composed from a limited set of characters consisting of digits, letters, and a few graphic symbols."
     URI_CHARACTER_FORBIDDEN = {
         id: "uri_character_forbidden",
@@ -285,6 +291,12 @@ defects! {
     /// *distinguishes* an IP literal, and they are the only place in the URI
     /// syntax where a square bracket is allowed.
     ///
+    /// `warn`, and no strength, where the subject's other grammar entries are
+    /// `error` and `Grammar`: this one is shared by fields whose documents
+    /// take the URI grammar on different terms, so no one strength governs
+    /// every declarer, and moving it waits on reading each declarer's own
+    /// document rather than on this sentence.
+    ///
     // cite(RFC 3986 § 3.2.2): "A host identified by an Internet Protocol literal address, version 6 [RFC3513] or later, is distinguished by enclosing the IP literal within square brackets ("[" and "]")."
     URI_HOST_IP_LITERAL_DELIMITER_MISSING = {
         id: "uri_host_ip_literal_delimiter_missing",
@@ -298,6 +310,12 @@ defects! {
     /// nothing that opened it, most often, in a value assembled from an address
     /// and a port by string concatenation. Told apart from the two above
     /// because this value is not trying to be a literal at all.
+    ///
+    /// `warn`, and no strength, where the subject's other grammar entries are
+    /// `error` and `Grammar`: this one is shared by fields whose documents
+    /// take the URI grammar on different terms, so no one strength governs
+    /// every declarer, and moving it waits on reading each declarer's own
+    /// document rather than on this sentence.
     ///
     // cite(RFC 3986 § 3.2.2): "This is the only place where square bracket characters are allowed in the URI syntax."
     URI_HOST_BRACKET_FORBIDDEN = {
@@ -507,6 +525,12 @@ defects! {
     /// defect for a port outside a transport's range: `port = *DIGIT` bounds
     /// nothing, so a number too large for any socket is this production's and
     /// a finding about it needs a sentence naming the transport.
+    ///
+    /// `warn`, and no strength, where the subject's other grammar entries are
+    /// `error` and `Grammar`: this one is shared by fields whose documents
+    /// take the URI grammar on different terms, so no one strength governs
+    /// every declarer, and moving it waits on reading each declarer's own
+    /// document rather than on this sentence.
     ///
     // cite(RFC 3986 § 3.2.3): "The port subcomponent of authority is designated by an optional port number in decimal following the host and delimited from it by a single colon (":") character."
     URI_PORT_CHARACTER_FORBIDDEN = {
