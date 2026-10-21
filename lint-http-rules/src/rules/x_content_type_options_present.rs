@@ -277,14 +277,25 @@ impl Rule for XContentTypeOptionsPresent {
             // after a valid first one is tolerated (the processing model ignores it).
             // cite(Fetch § 3.6): "X-Content-Type-Options = "nosniff" ; case-insensitive"
             // cite(Fetch § 3.6): "If values[0] is an ASCII case-insensitive match for "nosniff", then return true."
-            if let Some(xcto) =
-                crate::helpers::headers::get_header_str(&resp.headers, "x-content-type-options")
-            {
-                let first = xcto.split(',').next().unwrap_or("").trim();
+            //
+            // Read as written, the way *getting, decoding, and splitting* reads
+            // it: isomorphic decode, so an obs-text octet is a character of the
+            // value and `nosniff<%xA4>` is no match. Read through `to_str` the
+            // line was refused there and the rule said nothing, where the same
+            // value misspelt in ASCII was reported.
+            // cite(Fetch § 2.2.2): "Let input be the result of isomorphic decoding value."
+            if let Some(xcto) = crate::helpers::headers::first_field_line_as_written(
+                &resp.headers,
+                "x-content-type-options",
+            ) {
+                let first = crate::helpers::list::split_commas_respecting_quotes(&xcto)
+                    .first()
+                    .copied()
+                    .unwrap_or("");
                 if !first.eq_ignore_ascii_case("nosniff") {
                     return Some(ctx.report_with(&X_CONTENT_TYPE_OPTIONS_INVALID, format!(
                             "X-Content-Type-Options value '{}' does not enable nosniff (the value must be `nosniff`, case-insensitive)",
-                            xcto.trim()
+                            crate::helpers::shown::shown_in_finding(crate::helpers::headers::trim_ows(&xcto))
                         )));
                 }
             }
@@ -394,6 +405,54 @@ mod tests {
     use super::*;
     use crate::test_helpers::enable_rule;
     use rstest::rstest;
+
+    /// Fetch decodes the field isomorphically, so an obs-text octet is one
+    /// more character of the first value and `nosniff` followed by it is no
+    /// match: the protection is off exactly as it is for `nosnif`. Read
+    /// through `to_str`, the line was refused and the rule said nothing. The
+    /// last row is the control: the octet after a comma belongs to a later
+    /// value, and determine-nosniff reads only the first.
+    #[rstest]
+    #[case(b"nosniff\xa4", Some("'nosniff\u{a4}'"))]
+    #[case(b"\xa0nosniff", Some("'\\u{a0}nosniff'"))]
+    #[case(b"nosnif", Some("'nosnif'"))]
+    #[case(b"nosniff, \xa4", None)]
+    fn an_obs_text_octet_in_the_first_value_turns_the_protection_off(
+        #[case] value: &[u8],
+        #[case] shown: Option<&str>,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().unwrap().headers = crate::test_helpers::make_headers_from_octet_pairs(
+            &[("x-content-type-options", value)],
+        );
+        let rule = XContentTypeOptionsPresent;
+        let mut config = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
+        let mut table = rule
+            .config_example()
+            .parse::<toml::Table>()
+            .expect("the rule's own config example parses");
+        table.insert("enabled".into(), toml::Value::Boolean(true));
+        config
+            .rules
+            .insert(rule.id().to_string(), toml::Value::Table(table));
+        let found = crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &config,
+        );
+        let invalid = found
+            .iter()
+            .find(|v| v.violation == "x_content_type_options_invalid");
+        match shown {
+            Some(shown) => assert!(
+                invalid.is_some_and(|v| v.message.contains(shown)),
+                "{:?}: {found:?}",
+                String::from_utf8_lossy(value)
+            ),
+            None => assert!(invalid.is_none(), "{found:?}"),
+        }
+    }
 
     /// The repetition is reported *instead of* the value verdict, and one
     /// finding is all that comes back.
