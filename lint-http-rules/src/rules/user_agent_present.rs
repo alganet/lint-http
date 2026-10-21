@@ -139,7 +139,8 @@ mod tests {
     use rstest::rstest;
 
     #[rstest]
-    #[case(vec![], true, Some("Request missing User-Agent header"))]
+    // The finding says what the absence costs, not only that it is absent.
+    #[case(vec![], true, Some("the server is not told which software sent it"))]
     #[case(vec![("user-agent", "curl/7.68.0")], false, None)]
     fn check_request_cases(
         #[case] header_pairs: Vec<(&str, &str)>,
@@ -161,9 +162,10 @@ mod tests {
             let found = violation.clone().expect("a finding");
             assert_eq!(found.violation, "user_agent_missing");
             assert_eq!(found.severity, crate::lint::Severity::Info);
-            assert_eq!(
-                violation.map(|v| v.message),
-                expected_message.map(|s| s.to_string())
+            let message = violation.map(|v| v.message).unwrap_or_default();
+            assert!(
+                message.contains(expected_message.expect("a phrase")),
+                "{message}"
             );
         } else {
             assert!(violation.is_none());

@@ -10,7 +10,7 @@ A request does not say what sent it
 
 ## Message
 
-Request missing User-Agent header
+Request carries no User-Agent, so the server is not told which software sent it, which is what it uses to scope reported interoperability problems and to work around a client's limitations; a user agent sends one unless it was configured not to
 
 ## Obligation
 

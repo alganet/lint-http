@@ -10,7 +10,7 @@ A response gives a later request nothing to validate against
 
 ## Message
 
-Response 200 without ETag or Last-Modified validator
+Response 200 carries neither ETag nor Last-Modified, so no later request can be conditional on it: a cache holding it fetches it in full again once it is stale, and a client changing the resource cannot ask the server to refuse if someone else changed it first; send either validator wherever its value can be determined
 
 ## Obligation
 

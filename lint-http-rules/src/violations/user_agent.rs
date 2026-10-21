@@ -43,7 +43,7 @@ defects! {
     USER_AGENT_MISSING = {
         id: "user_agent_missing",
         title: "A request does not say what sent it",
-        message: "Request missing User-Agent header",
+        message: "Request carries no User-Agent, so the server is not told which software sent it, which is what it uses to scope reported interoperability problems and to work around a client's limitations; a user agent sends one unless it was configured not to",
         default_severity: Severity::Info,
         spec: &[RFC_9110_10_1_5],
     }
