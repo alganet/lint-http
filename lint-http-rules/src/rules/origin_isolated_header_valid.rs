@@ -287,10 +287,12 @@ impl Rule for OriginIsolatedHeaderValid {
 /// in its own fixed sentence, and a test keeps the two the same.
 /// HTML gets the field as a Structured Field Item, so anything that is not
 /// one -- nothing, a List, a token, a parameter that fails -- comes back null,
-/// and only the boolean true requests anything: the document is placed by
-/// site, exactly as though the header were absent.
+/// and only the boolean true requests anything. The clause says what the
+/// field requests and not where a document lands: this rule does not ask
+/// whether the response is a navigation, and on any other there is no
+/// document for the field to place.
 // cite(HTML § 7.1.2): "values that are not the structured header boolean true value (i.e., `?1`) will be ignored."
-const IGNORED: &str = ", which a browser ignores as it ignores an absent header, so the document is not placed in the origin-keyed agent cluster the field was written to request: write `?1`";
+const IGNORED: &str = ", which a browser ignores as it ignores an absent header, so the field requests no origin-keyed agent cluster: write `?1`";
 
 /// Registers this rule into the engine's auto-collected catalogue.
 #[linkme::distributed_slice(crate::rules::REGISTERED_RULES)]
