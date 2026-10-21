@@ -196,12 +196,13 @@ defects! {
     /// as a purpose — a name is what a receiving application associates the
     /// data with, and nothing associates nothing.
     ///
-    /// **Level with [`CONTENT_DISPOSITION_NAME_MISSING`] and deliberately not
-    /// below it**, though the usual rule is that an entry standing on a reading
-    /// does not outrank one standing on a document. It does not outrank it — it
-    /// ranks *with* it, because the receiving application is in the same
-    /// position either way, and saying a name of nothing is milder than no name
-    /// would describe the documents rather than the form.
+    /// **`error`, level with [`CONTENT_DISPOSITION_NAME_MISSING`] and
+    /// deliberately not below it**, though the usual rule is that an entry
+    /// standing on a reading does not outrank one standing on a document. It
+    /// does not outrank it — it ranks *with* it, because the receiving
+    /// application is in the same position either way, and saying a name of
+    /// nothing is milder than no name would describe the documents rather than
+    /// the form.
     ///
     /// **Both spellings are this entry.** In an HTTP field `name=` would be
     /// [`crate::violations::parameter::PARAMETER_VALUE_EMPTY`], RFC 9110's
@@ -210,6 +211,7 @@ defects! {
     /// HTTP entry citing RFC 9110 would name a document that does not govern
     /// the line. What both spellings share is the purpose they fail: the
     /// receiving application is handed a field name of nothing.
+    ///
     CONTENT_DISPOSITION_NAME_EMPTY = {
         id: "content_disposition_name_empty",
         title: "A form-data Content-Disposition names an empty form field",

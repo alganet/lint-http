@@ -87,6 +87,11 @@ defects! {
     /// they read only what follows the scheme now. A bare `Digest` draws this
     /// and RFC 7616 § 3.4's missing parameters, one finding per document.
     ///
+    /// `warn`, and no strength: each scheme's mandate is its own document's, so
+    /// no one strength governs every scheme this entry is read for. A server
+    /// handed a scheme and nothing else answers with its challenge, so what is
+    /// lost is one round trip.
+    ///
     // cite(RFC 9110 § 11.6.2): "Its value consists of credentials containing the authentication information of the user agent for the realm of the resource being requested"
     CREDENTIALS_MISSING = {
         id: "credentials_missing",

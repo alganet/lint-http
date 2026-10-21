@@ -109,6 +109,10 @@ defects! {
     /// fix is a different fix, and the encoder that produced it failed at a
     /// different step.
     ///
+    /// `error`, with [`BASE64_CHARACTER_FORBIDDEN`], and no strength: § 4
+    /// describes the encoding and states no keyword. A decoder refuses the
+    /// value either way, so what it carried, a digest or a key, is lost.
+    ///
     // cite(RFC 4648 § 4): "The encoding process represents 24-bit groups of input bits as output strings of 4 encoded characters."
     BASE64_QUANTUM_MALFORMED = {
         id: "base64_quantum_malformed",

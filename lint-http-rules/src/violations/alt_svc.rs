@@ -455,6 +455,11 @@ defects! {
     /// `_invalid` rather than `_malformed`, with this subject's other two: every
     /// octet is a DIGIT and the production is satisfied.
     ///
+    /// `warn`, with [`ALT_SVC_PORT_MISSING`] and [`ALT_SVC_PORT_EMPTY`], and no
+    /// strength: § 3's prose names the component and states no keyword. An
+    /// alternative no client can reach is one it does not use, and the origin
+    /// it was advertised by still answers.
+    ///
     // cite(RFC 7838 § 3): "The "alt-authority" component consists of an OPTIONAL uri-host ("host" in Section 3.2.2 of [RFC3986]), a colon (":"), and a port number."
     ALT_SVC_PORT_INVALID = {
         id: "alt_svc_port_invalid",

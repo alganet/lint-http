@@ -251,6 +251,11 @@ defects! {
     /// are all stated by one rule; it cannot answer a def whose sections are
     /// stated one per rule, so the finding names its own section in its message
     /// as it already did.
+    ///
+    /// `error`, with [`QVALUE_MALFORMED`] and the subject's other grammar
+    /// entries, and no strength: the bracket is grammar every section prints
+    /// with no keyword. Two recipients reading the member disagree about the
+    /// preference, which is what a value no production derives costs.
     WEIGHT_DUPLICATED = {
         id: "weight_duplicated",
         title: "Member carries more than one weight",

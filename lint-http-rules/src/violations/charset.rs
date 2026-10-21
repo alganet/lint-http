@@ -98,6 +98,10 @@ defects! {
     /// about how its characters are encoded — which is worse than omitting the
     /// parameter, because a recipient reading the field sees an answer.
     ///
+    /// `warn`, and no strength: § 8.3.2 says where charset names appear and
+    /// states no keyword. The representation is still delivered, and what is
+    /// lost is the one fact the parameter exists to give.
+    ///
     // cite(RFC 9110 § 8.3.2): "In the fields defined by this document, charset names appear either in parameters (Content-Type), or, for Accept-Encoding, in the form of a plain token."
     CHARSET_EMPTY = {
         id: "charset_empty",
