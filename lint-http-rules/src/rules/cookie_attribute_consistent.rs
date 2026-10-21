@@ -511,11 +511,12 @@ impl CookieAttributeConsistent {
         // and not an octet the cookie carries.
         // cite(RFC 6265 § 5.2): "Remove any leading or trailing WSP characters from the name string and the value string."
         let value = crate::helpers::headers::trim_ows(value);
+        // cite(RFC 6265 § 4.1.1): "To maximize compatibility with user agents, servers that wish to store arbitrary data in a cookie-value SHOULD encode that data, for example, using Base64 [RFC4648]."
         find_invalid_cookie_octet(value).map(|c| {
             ctx.report_with(
                 &COOKIE_VALUE_CHARACTER_FORBIDDEN,
                 about(&format!(
-                    "Set-Cookie value '{}' holds {}, which is outside cookie-octet",
+                    "Set-Cookie value '{}' holds {}, which is outside cookie-octet; a server storing arbitrary data in a cookie should encode it, for example in Base64",
                     crate::helpers::shown::shown_in_finding(value),
                     crate::helpers::shown::describe_char(c)
                 )),
@@ -1606,7 +1607,7 @@ mod tests {
     #[case::a_tab_after_the_equals("a=\t1", None)]
     #[case::inside_the_value(
         "a=1 2",
-        Some("Set-Cookie value '1 2' holds ' ', which is outside cookie-octet (cookie 'a')")
+        Some("Set-Cookie value '1 2' holds ' ', which is outside cookie-octet; a server storing arbitrary data in a cookie should encode it, for example in Base64 (cookie 'a')")
     )]
     fn a_cookie_value_is_read_without_its_edges(
         #[case] value: &str,
