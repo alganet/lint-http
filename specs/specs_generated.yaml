@@ -3172,7 +3172,7 @@ sources:
     - file: lint-http-rules/src/helpers/domain.rs
       line: 31
     - file: lint-http-rules/src/helpers/domain.rs
-      line: 217
+      line: 221
     - file: lint-http-rules/src/violations/domain.rs
       line: 143
   - label: lint-http-rules/src/helpers/domain.rs (2)
@@ -3180,7 +3180,7 @@ sources:
     snippet: end with a letter or digit, and have as interior characters only letters, digits, and hyphen.
     cited_by:
     - file: lint-http-rules/src/helpers/domain.rs
-      line: 226
+      line: 230
   - label: lint-http-rules/src/helpers/domain.rs (3)
     section: § 2.3.4
     snippet: names 255 octets or less
@@ -3188,7 +3188,7 @@ sources:
     - file: lint-http-rules/src/helpers/domain.rs
       line: 26
     - file: lint-http-rules/src/helpers/domain.rs
-      line: 204
+      line: 208
     - file: lint-http-rules/src/violations/domain.rs
       line: 70
 - label: RFC 1123
@@ -3199,7 +3199,7 @@ sources:
     snippet: the restriction on the first character is relaxed to allow either a letter or a digit.
     cited_by:
     - file: lint-http-rules/src/helpers/domain.rs
-      line: 227
+      line: 231
 - label: RFC 2045
   url: https://www.rfc-editor.org/rfc/rfc2045.html
   fragments:
@@ -5732,6 +5732,8 @@ sources:
       line: 474
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 771
+    - file: lint-http-rules/src/helpers/domain.rs
+      line: 123
   - label: the secure-only requirement
     section: § 5.4
     snippet: If the cookie's secure-only-flag is true, then the request-uri's scheme must denote a "secure" protocol (as defined by the user agent).
