@@ -199,7 +199,7 @@ impl CookieAttributeConsistent {
         if same_site.as_deref() == Some("none") && !secure_present {
             out.push(ctx.report_with(
                 &COOKIE_SECURE_MISSING,
-                about("Set-Cookie with 'SameSite=None' must also set 'Secure'"),
+                about("Set-Cookie sets 'SameSite=None' without 'Secure', and a user agent ignores such a cookie entirely, so the line sets nothing: add Secure, or drop SameSite=None"),
             ));
         }
 
@@ -546,8 +546,8 @@ impl CookieAttributeConsistent {
                     ctx.report_with(
                         &COOKIE_FLAG_VALUE_FORBIDDEN,
                         about(&format!(
-                            "Set-Cookie attribute '{}' must not have a value",
-                            flag
+                            "Set-Cookie writes '{flag}' with a value, '{}', and the attribute is its name alone: a user agent reads it by name, so the cookie is {flag} whatever the value says; write '{flag}' bare",
+                            crate::helpers::shown::shown_in_finding(attribute.value.unwrap_or_default())
                         )),
                     )
                 });
@@ -1285,6 +1285,38 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// A flag written with a value, and `SameSite=None` without `Secure`, say
+    /// what the user agent does with the line: the value is never read, and
+    /// the cookie is never stored.
+    #[rstest]
+    #[case(
+        "a=1; Secure=false",
+        "cookie_flag_value_forbidden",
+        "so the cookie is Secure whatever the value says; write 'Secure' bare"
+    )]
+    #[case("a=1; HttpOnly=0", "cookie_flag_value_forbidden", "'0'")]
+    #[case(
+        "a=1; SameSite=None",
+        "cookie_secure_missing",
+        "a user agent ignores such a cookie entirely, so the line sets nothing"
+    )]
+    fn the_sentence_says_what_the_user_agent_does_with_the_line(
+        #[case] line: &str,
+        #[case] id: &str,
+        #[case] said: &str,
+    ) {
+        let found: Vec<_> = all_set_cookie(line)
+            .into_iter()
+            .filter(|v| v.violation == id)
+            .collect();
+        assert_eq!(found.len(), 1, "{line}: {found:?}");
+        assert!(
+            found[0].message.contains(said),
+            "{line}: {}",
+            found[0].message
+        );
     }
 
     /// A `Partitioned` cookie a user agent implementing CHIPS stores is a
