@@ -696,7 +696,11 @@ fn legacy_want_digest_defect(value: &str) -> Vec<Defect> {
             if !crate::helpers::qvalue::valid_qvalue(qv) {
                 out.push(Defect::named(
                     &QVALUE_MALFORMED,
-                    format!("Invalid qvalue '{qv}' in Want-Digest member '{member}'"),
+                    format!(
+                        "Invalid qvalue '{}' in Want-Digest member '{}'",
+                        crate::helpers::shown::shown_in_finding(qv),
+                        crate::helpers::shown::shown_in_finding(member)
+                    ),
                 ));
                 break;
             }
@@ -884,8 +888,8 @@ fn structured_digest_defect(value: &str) -> Vec<Defect> {
                 &STRUCTURED_FIELD_KEY_MALFORMED,
                 format!(
                     "Digest algorithm key '{}' is not a valid structured-field key (keys are lowercase: try '{}')",
-                    algorithm,
-                    algorithm.to_ascii_lowercase()
+                    crate::helpers::shown::shown_in_finding(&algorithm),
+                    crate::helpers::shown::shown_in_finding(&algorithm.to_ascii_lowercase())
                 ),
             ));
             continue;
@@ -900,7 +904,8 @@ fn structured_digest_defect(value: &str) -> Vec<Defect> {
                 &DIGEST_VALUE_MALFORMED,
                 format!(
                     "Digest member '{}={}' value must be a byte sequence like ':b64:'",
-                    algorithm, encoded
+                    crate::helpers::shown::shown_in_finding(&algorithm),
+                    crate::helpers::shown::shown_in_finding(&encoded)
                 ),
             ));
             continue;
@@ -971,8 +976,8 @@ fn want_preference_defect(value: &str) -> Vec<Defect> {
                 &STRUCTURED_FIELD_KEY_MALFORMED,
                 format!(
                     "Want-* algorithm key '{}' is not a valid structured-field key (keys are lowercase: try '{}')",
-                    algorithm,
-                    algorithm.to_ascii_lowercase()
+                    crate::helpers::shown::shown_in_finding(&algorithm),
+                    crate::helpers::shown::shown_in_finding(&algorithm.to_ascii_lowercase())
                 ),
             ));
             continue;
@@ -989,7 +994,8 @@ fn want_preference_defect(value: &str) -> Vec<Defect> {
                 &DIGEST_PREFERENCE_MALFORMED,
                 format!(
                     "Want-* weight '{}' for '{}' is not an integer",
-                    weight, algorithm
+                    crate::helpers::shown::shown_in_finding(&weight),
+                    crate::helpers::shown::shown_in_finding(&algorithm)
                 ),
             ));
             continue;
@@ -1002,7 +1008,8 @@ fn want_preference_defect(value: &str) -> Vec<Defect> {
                 &DIGEST_PREFERENCE_INVALID,
                 format!(
                     "Want-* weight '{}' for '{}' out of range 0..=10",
-                    weight, algorithm
+                    crate::helpers::shown::shown_in_finding(&weight),
+                    crate::helpers::shown::shown_in_finding(&algorithm)
                 ),
             ));
         }

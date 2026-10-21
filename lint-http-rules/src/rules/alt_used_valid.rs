@@ -193,7 +193,8 @@ impl Rule for AltUsedValid {
                 return vec![ctx.by(party).report_with(
                     host_and_port(defect),
                     format!(
-                        "Alt-Used field value '{s}' is not a host and port: {}",
+                        "Alt-Used field value '{}' is not a host and port: {}",
+                        crate::helpers::shown::shown_in_finding(s),
                         defect.message()
                     ),
                 )];

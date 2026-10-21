@@ -311,8 +311,9 @@ impl Rule for AcceptEncodingParameterValid {
                                     found.push(ctx.by(party).report_with(
                                         token_character(c),
                                         format!(
-                                            "Invalid token '{}' in Accept-Encoding member '{}'",
-                                            c, part
+                                            "Invalid token {} in Accept-Encoding member '{}'",
+                                            crate::helpers::shown::describe_char(c),
+                                            crate::helpers::shown::shown_in_finding(part)
                                         ),
                                     ));
                                     continue;
@@ -435,7 +436,8 @@ impl Rule for AcceptEncodingParameterValid {
                                         &QVALUE_MALFORMED,
                                         format!(
                                             "Invalid qvalue '{}' in Accept-Encoding member '{}'",
-                                            v, part
+                                            crate::helpers::shown::shown_in_finding(v),
+                                            crate::helpers::shown::shown_in_finding(part)
                                         ),
                                     ));
                                     break;

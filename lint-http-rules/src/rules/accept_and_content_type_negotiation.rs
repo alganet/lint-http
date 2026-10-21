@@ -413,7 +413,7 @@ impl Rule for AcceptAndContentTypeNegotiation {
             if !matched {
                 return Some(ctx.report_with(&ACCEPT_IGNORED, format!(
                         "Response Content-Type '{}' does not match request Accept header '{}', consider returning 406 Not Acceptable",
-                        content_type, accept
+                        crate::helpers::shown::shown_in_finding(content_type), crate::helpers::shown::shown_in_finding(accept)
                     )));
             }
 

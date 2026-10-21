@@ -674,7 +674,8 @@ impl Rule for HeadResponseHeadersMatchGet {
                             if vary_members(&av) != vary_members(&bv) {
                                 out.push(report(format!(
                                     "Vary header in HEAD differs from GET: '{}' vs '{}'",
-                                    bv, av
+                                    crate::helpers::shown::shown_in_finding(&bv),
+                                    crate::helpers::shown::shown_in_finding(&av)
                                 )));
                             }
                             continue;

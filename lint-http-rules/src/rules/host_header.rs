@@ -298,7 +298,7 @@ impl Rule for HostHeader {
                     host_and_port(defect),
                     format!(
                         "Host field value '{}' is not a host and port: {}",
-                        s,
+                        crate::helpers::shown::shown_in_finding(s),
                         defect.message()
                     ),
                 ));
@@ -562,7 +562,7 @@ mod tests {
         assert_eq!(
             violation.map(|v| v.message),
             Some(
-                "Host field value 'ex\u{ff}ample.com' is not a host and port: invalid character '\u{ff}' in host 'ex\u{ff}ample.com'"
+                "Host field value 'ex\u{ff}ample.com' is not a host and port: invalid character 0xFF in host 'ex\u{ff}ample.com'"
                     .to_string()
             )
         );
@@ -594,7 +594,7 @@ mod tests {
         assert_eq!(
             violation.map(|v| v.message),
             Some(
-                "Host field value '\u{a0}' is not a host and port: invalid character '\u{a0}' in host '\u{a0}'"
+                "Host field value '\\u{a0}' is not a host and port: invalid character 0xA0 in host '\\u{a0}'"
                     .to_string()
             ),
             "an obs-text octet is a host of one character no production admits"

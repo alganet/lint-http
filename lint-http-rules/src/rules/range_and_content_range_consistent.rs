@@ -444,7 +444,11 @@ impl Rule for RangeAndContentRangeConsistent {
                     Err(e) => {
                         return Some(ctx.report_with(
                             content_range_defect(e),
-                            format!("Invalid Content-Range header '{}': {}", cr, e.message()),
+                            format!(
+                                "Invalid Content-Range header '{}': {}",
+                                crate::helpers::shown::shown_in_finding(cr),
+                                e.message()
+                            ),
                         ));
                     }
                 }
@@ -488,7 +492,11 @@ impl Rule for RangeAndContentRangeConsistent {
                     Err(e) => {
                         return Some(ctx.report_with(
                             content_range_defect(e),
-                            format!("Invalid Content-Range header '{}': {}", cr, e.message()),
+                            format!(
+                                "Invalid Content-Range header '{}': {}",
+                                crate::helpers::shown::shown_in_finding(cr),
+                                e.message()
+                            ),
                         ));
                     }
                 }

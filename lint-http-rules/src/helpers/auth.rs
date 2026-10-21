@@ -1518,7 +1518,10 @@ impl BearerTokenDefect {
             Self::Empty => "Bearer token is empty".to_string(),
             Self::Whitespace => "Bearer token contains whitespace".to_string(),
             Self::EmptyBody => "Bearer token has empty main part".to_string(),
-            Self::BadCharacter(c) => format!("Invalid character '{}' in Bearer token", c),
+            Self::BadCharacter(c) => format!(
+                "Invalid character {} in Bearer token",
+                crate::helpers::shown::describe_char(c)
+            ),
             Self::BadPadding => "Bearer token padding contains invalid character".to_string(),
         }
     }

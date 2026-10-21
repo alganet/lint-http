@@ -368,16 +368,20 @@ fn if_match_failed(headers: &hyper::HeaderMap, seen: &LastSeen) -> Option<Failed
     if !comparable(&listed, current) {
         return None;
     }
-    let value = listed.join(", ");
+    let value = crate::helpers::shown::shown_in_finding(&listed.join(", "));
     let reason = if is_weak(current) {
         format!(
-            "the resource's entity tag was the weak {current}, which the strong comparison \
-             § 13.1.1 requires of If-Match can never match"
+            "the resource's entity tag was the weak {}, which the strong comparison \
+             § 13.1.1 requires of If-Match can never match",
+            crate::helpers::shown::shown_in_finding(current)
         )
     } else if listed.iter().any(|t| !is_weak(t) && t == current) {
         return None;
     } else {
-        format!("the resource's entity tag was {current} when the request was made")
+        format!(
+            "the resource's entity tag was {} when the request was made",
+            crate::helpers::shown::shown_in_finding(current)
+        )
     };
     Some(Failed {
         field: "If-Match",
@@ -401,11 +405,15 @@ fn if_unmodified_since_failed(headers: &hyper::HeaderMap, seen: &LastSeen) -> Op
     let modified = crate::http_date::parse_http_date_to_datetime(last_modified).ok()?;
     (modified > since).then(|| Failed {
         field: "If-Unmodified-Since",
-        value: crate::helpers::headers::get_header_str(headers, "if-unmodified-since")
-            .unwrap_or_default()
-            .trim()
-            .to_string(),
-        reason: format!("the resource was last modified {last_modified}, which is later"),
+        value: crate::helpers::shown::shown_in_finding(
+            crate::helpers::headers::get_header_str(headers, "if-unmodified-since")
+                .unwrap_or_default()
+                .trim(),
+        ),
+        reason: format!(
+            "the resource was last modified {}, which is later",
+            crate::helpers::shown::shown_in_finding(last_modified)
+        ),
         section: "13.1.4",
         permits_2xx: true,
     })
@@ -419,7 +427,7 @@ fn if_none_match_failed(headers: &hyper::HeaderMap, seen: &LastSeen) -> Option<F
     let listed = listed_tags(headers, "if-none-match");
     let failed = |reason: String| Failed {
         field: "If-None-Match",
-        value: listed.join(", "),
+        value: crate::helpers::shown::shown_in_finding(&listed.join(", ")),
         reason,
         section: "13.1.2",
         permits_2xx: false,
@@ -436,7 +444,9 @@ fn if_none_match_failed(headers: &hyper::HeaderMap, seen: &LastSeen) -> Option<F
         .iter()
         .find(|t| crate::helpers::validator::inm_matches_known(t, current))?;
     Some(failed(format!(
-        "{matched} matches the entity tag the resource was last seen with, {current}"
+        "{} matches the entity tag the resource was last seen with, {}",
+        crate::helpers::shown::shown_in_finding(matched),
+        crate::helpers::shown::shown_in_finding(current)
     )))
 }
 
@@ -1136,10 +1146,12 @@ impl ConditionalRequestHandling {
                 &STATUS_412_MISSING,
                 format!(
                     "{method} carried {field}: {value}, and {reason}, so the condition was \
-                     false; the server answered {status} with {kind} {now}, so the method was \
+                     false; the server answered {status} with {kind} {}, so the method was \
                      performed \u{2014} RFC 9110 \u{a7}{section} says an origin server MUST NOT \
                      perform it, and the 2xx it allows for a change already applied would have \
-                     left the {kind} at {then}"
+                     left the {kind} at {}",
+                    crate::helpers::shown::shown_in_finding(&now),
+                    crate::helpers::shown::shown_in_finding(&then)
                 ),
             )),
             Some(Compared { moved: false, .. }) => None,

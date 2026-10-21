@@ -254,7 +254,8 @@ impl CookiePairValid {
             return Some(ctx.report_with(
                 &COOKIE_VALUE_CHARACTER_FORBIDDEN,
                 format!(
-                    "Cookie value '{value}' holds {}, which is outside cookie-octet",
+                    "Cookie value '{}' holds {}, which is outside cookie-octet",
+                    crate::helpers::shown::shown_in_finding(value),
                     crate::helpers::shown::describe_char(c)
                 ),
             ));

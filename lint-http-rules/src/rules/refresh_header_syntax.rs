@@ -123,7 +123,10 @@ fn find_invalid_url_unit(s: &str) -> Option<String> {
             continue;
         }
         // cite(URL § 1.1): "A code point is found that is not a URL unit."
-        return Some(format!("contains {c:?}, which is not a URL unit"));
+        return Some(format!(
+            "contains {}, which is not a URL unit",
+            crate::helpers::shown::describe_char(c)
+        ));
     }
     None
 }
@@ -431,7 +434,13 @@ impl Rule for RefreshHeaderSyntax {
             // for the `meta` pragma's content attribute; this is the sentence that
             // makes it this field's requirement too.
             refresh_value_error(value).map(|(def, why)| {
-                ctx.report_with(def, format!("Refresh header value '{value}': {why}"))
+                ctx.report_with(
+                    def,
+                    format!(
+                        "Refresh header value '{}': {why}",
+                        crate::helpers::shown::shown_in_finding(value)
+                    ),
+                )
             })
         };
         let mut out = Vec::from_iter(finding());

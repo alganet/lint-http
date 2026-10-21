@@ -248,7 +248,7 @@ impl Rule for TransferEncodingChunkedFinal {
                     format!(
                         "The chunked transfer coding must not be applied more than once: \
                              codings found '{}'",
-                        codings.join(", ")
+                        crate::helpers::shown::shown_in_finding(&codings.join(", "))
                     ),
                 ));
             }
@@ -280,7 +280,7 @@ impl Rule for TransferEncodingChunkedFinal {
                 if pos != codings.len() - 1 {
                     return Some(ctx.by(party).report_with(&TRANSFER_ENCODING_CHUNKED_POSITION_INVALID, format!(
                             "Transfer-Encoding 'chunked' must be the final coding: codings found '{}'",
-                            codings.join(", ")
+                            crate::helpers::shown::shown_in_finding(&codings.join(", "))
                         )));
                 }
             }
@@ -305,7 +305,7 @@ impl Rule for TransferEncodingChunkedFinal {
                     format!(
                         "A request that applies any transfer coding other than chunked must apply \
                              chunked as the final coding: codings found '{}'",
-                        codings.join(", ")
+                        crate::helpers::shown::shown_in_finding(&codings.join(", "))
                     ),
                 ));
             }

@@ -234,7 +234,11 @@ impl Rule for AcceptRangesValuesValid {
                 false => out.extend(defects.into_iter().map(|(def, why)| {
                     ctx.report_with(
                         def,
-                        format!("Invalid Accept-Ranges field value '{}': {}", value, why),
+                        format!(
+                            "Invalid Accept-Ranges field value '{}': {}",
+                            crate::helpers::shown::shown_in_finding(&value),
+                            why
+                        ),
                     )
                 })),
             }
@@ -403,8 +407,9 @@ fn read_units(value: &str, units: &mut Vec<String>) -> Vec<(&'static ViolationDe
             out.push((
                 token_character(c),
                 format!(
-                    "'{}' is not a range-unit: a range unit name is a token, and {:?} is not a token character",
-                    element, c
+                    "'{}' is not a range-unit: a range unit name is a token, and {} is not a token character",
+                    crate::helpers::shown::shown_in_finding(element),
+                    crate::helpers::shown::describe_char(c)
                 ),
             ));
             continue;

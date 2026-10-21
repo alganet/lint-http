@@ -223,7 +223,7 @@ impl CookieDomainValid {
                             domain_defect(&e),
                             about(&format!(
                                 "Invalid Set-Cookie Domain attribute '{}': {}",
-                                val,
+                                crate::helpers::shown::shown_in_finding(val),
                                 e.message()
                             )),
                         ));

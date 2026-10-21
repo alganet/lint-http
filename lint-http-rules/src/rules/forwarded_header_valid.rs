@@ -346,8 +346,11 @@ impl ForwardedHeaderValid {
                     out.push(ctx.by_client().report_with(
                         token_character(c),
                         format!(
-                            "Forwarded element '{}' has a '{}' whose value '{}' is neither a token ({:?} is not a tchar) nor a quoted-string",
-                            elem, name, raw_value, c
+                            "Forwarded element '{}' has a '{}' whose value '{}' is neither a token ({} is not a tchar) nor a quoted-string",
+                            crate::helpers::shown::shown_in_finding(elem),
+                            crate::helpers::shown::shown_in_finding(name),
+                            crate::helpers::shown::shown_in_finding(raw_value),
+                            crate::helpers::shown::describe_char(c)
                         ),
                     ));
                     continue;

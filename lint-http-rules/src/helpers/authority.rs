@@ -504,7 +504,11 @@ impl UriHostDefect<'_> {
             ),
             Self::PercentEncoding(defect) => defect.message(),
             Self::BadCharacter { character, host } => {
-                format!("invalid character '{}' in host '{}'", character, host)
+                format!(
+                    "invalid character {} in host '{}'",
+                    crate::helpers::shown::describe_char(character),
+                    crate::helpers::shown::shown_in_finding(host)
+                )
             }
             Self::TrailingCharacter { character, host } => format!(
                 "{} follows the ']' that closes IP literal '{}'",

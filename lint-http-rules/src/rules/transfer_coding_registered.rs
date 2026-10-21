@@ -396,8 +396,10 @@ impl Rule for TransferCodingRegistered {
                             // '<'` says nothing about which coding carried it.
                             // The name goes in the message.
                             format!(
-                                "Invalid token '{}' in transfer-coding '{}' of {} header",
-                                c, token, hdr_name
+                                "Invalid token {} in transfer-coding '{}' of {} header",
+                                crate::helpers::shown::describe_char(c),
+                                crate::helpers::shown::shown_in_finding(token),
+                                hdr_name
                             ),
                         ));
                         continue;
@@ -504,7 +506,9 @@ impl Rule for TransferCodingRegistered {
                                 format!(
                                     "Transfer-coding '{}' defines no parameters, but '{}' is \
                                      present in the {} header",
-                                    token, param, hdr_name
+                                    crate::helpers::shown::shown_in_finding(token),
+                                    crate::helpers::shown::shown_in_finding(param),
+                                    hdr_name
                                 ),
                             ));
                             continue;

@@ -107,7 +107,8 @@ impl TrailerHeaderValid {
                     token_character(ch),
                     format!(
                         "Trailer header contains invalid character {} in member '{}'; a member is a field-name, which is a token",
-                        crate::helpers::shown::describe_char(ch), member
+                        crate::helpers::shown::describe_char(ch),
+                        crate::helpers::shown::shown_in_finding(member)
                     ),
                 ));
                 continue;

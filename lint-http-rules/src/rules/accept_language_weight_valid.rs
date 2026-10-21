@@ -293,7 +293,8 @@ impl Rule for AcceptLanguageWeightValid {
                                 &QVALUE_MALFORMED,
                                 format!(
                                     "Invalid qvalue '{}' in Accept-Language member '{}'",
-                                    val, member
+                                    crate::helpers::shown::shown_in_finding(val),
+                                    crate::helpers::shown::shown_in_finding(member)
                                 ),
                             ));
                             break;

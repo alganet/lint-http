@@ -345,11 +345,23 @@ impl<'a> RuleContext<'a> {
     ///
     /// In debug builds, on an undeclared def, or on one that holds its own
     /// whole message: reporting that through here would let the site say
-    /// something the catalogue does not.
+    /// something the catalogue does not. And on a message printing a
+    /// character its reader cannot see ([`is_unseen`](crate::helpers::shown::is_unseen)):
+    /// a site that formats a value raw rather than through
+    /// [`shown_in_finding`](crate::helpers::shown::shown_in_finding), or a
+    /// character rather than through
+    /// [`describe_char`](crate::helpers::shown::describe_char), shows an
+    /// obs-text %xA0 as a space nobody sent.
     pub fn report_with(&self, def: &'static ViolationDef, message: String) -> Violation {
         debug_assert!(
             def.message.is_empty(),
             "{}: {} holds its own message; report emits it",
+            self.rule_id,
+            def.id,
+        );
+        debug_assert!(
+            !message.chars().any(crate::helpers::shown::is_unseen),
+            "{}: {} prints a character nobody can see: {message:?}",
             self.rule_id,
             def.id,
         );

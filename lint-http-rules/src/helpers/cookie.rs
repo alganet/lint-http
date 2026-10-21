@@ -390,7 +390,10 @@ pub fn about_cookie(name: &str, sentence: impl std::fmt::Display) -> String {
     if name.is_empty() {
         sentence.to_string()
     } else {
-        format!("{sentence} (cookie '{name}')")
+        format!(
+            "{sentence} (cookie '{}')",
+            crate::helpers::shown::shown_in_finding(name)
+        )
     }
 }
 

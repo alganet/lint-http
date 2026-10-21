@@ -324,8 +324,10 @@ impl Rule for AcceptHeaderMediaTypeSyntax {
                             out.push(ctx.by(party).report_with(
                                 token_character(c),
                                 format!(
-                                    "Invalid token '{}' in media type '{}' of {}",
-                                    c, parsed.type_, hdr
+                                    "Invalid token {} in media type '{}' of {}",
+                                    crate::helpers::shown::describe_char(c),
+                                    crate::helpers::shown::shown_in_finding(parsed.type_),
+                                    hdr
                                 ),
                             ));
                         }
@@ -352,8 +354,10 @@ impl Rule for AcceptHeaderMediaTypeSyntax {
                                 out.push(ctx.by(party).report_with(
                                     token_character(c),
                                     format!(
-                                        "Invalid token '{}' in media subtype '{}' of {}",
-                                        c, parsed.subtype, hdr
+                                        "Invalid token {} in media subtype '{}' of {}",
+                                        crate::helpers::shown::describe_char(c),
+                                        crate::helpers::shown::shown_in_finding(parsed.subtype),
+                                        hdr
                                     ),
                                 ));
                             }
@@ -430,7 +434,7 @@ impl Rule for AcceptHeaderMediaTypeSyntax {
                         }
                         out.push(ctx.by(party).report_with(&MEDIA_RANGE_PARAMETER_FORBIDDEN, format!(
                                     "Parameter '{}' follows the weight of media-range '{}' in {} header: the weight closes a media-range, and the extension parameters that once came after it were removed from the grammar",
-                                    p, media, hdr
+                                    crate::helpers::shown::shown_in_finding(p), crate::helpers::shown::shown_in_finding(media), hdr
                                 )));
                         return out;
                     }
@@ -479,7 +483,7 @@ impl Rule for AcceptHeaderMediaTypeSyntax {
                             token_character(c),
                             format!(
                                 "Invalid character {} in parameter name '{}' of media-range '{}' in {} header",
-                                crate::helpers::shown::describe_char(c), k, media, hdr
+                                crate::helpers::shown::describe_char(c), crate::helpers::shown::shown_in_finding(k), crate::helpers::shown::shown_in_finding(media), hdr
                             ),
                         ));
                         continue;
@@ -521,7 +525,9 @@ impl Rule for AcceptHeaderMediaTypeSyntax {
                                 &QVALUE_MALFORMED,
                                 format!(
                                     "Invalid qvalue '{}' on media-range '{}' in {} header",
-                                    v, media, hdr
+                                    crate::helpers::shown::shown_in_finding(v),
+                                    crate::helpers::shown::shown_in_finding(media),
+                                    hdr
                                 ),
                             ));
                             continue;
@@ -568,8 +574,8 @@ impl Rule for AcceptHeaderMediaTypeSyntax {
                                     quoted_string_defect(defect),
                                     format!(
                                         "Invalid quoted-string parameter '{}' of media-range '{}' in {} header: {}",
-                                        p,
-                                        media,
+                                        crate::helpers::shown::shown_in_finding(p),
+                                        crate::helpers::shown::shown_in_finding(media),
                                         hdr,
                                         defect.message(v)
                                     ),
@@ -585,8 +591,11 @@ impl Rule for AcceptHeaderMediaTypeSyntax {
                                 out.push(ctx.by(party).report_with(
                                     token_character(c),
                                     format!(
-                                        "Invalid token '{}' in the value of parameter '{}' of media-range '{}' in {} header",
-                                        c, p, media, hdr
+                                        "Invalid token {} in the value of parameter '{}' of media-range '{}' in {} header",
+                                        crate::helpers::shown::describe_char(c),
+                                        crate::helpers::shown::shown_in_finding(p),
+                                        crate::helpers::shown::shown_in_finding(media),
+                                        hdr
                                     ),
                                 ));
                             }
