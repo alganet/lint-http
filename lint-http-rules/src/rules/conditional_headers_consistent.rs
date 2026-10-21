@@ -286,7 +286,7 @@ fn if_range_value_defect(
         return Some(ctx.report_with(
             &IF_RANGE_VALIDATOR_WEAK_FORBIDDEN,
             format!(
-                "If-Range carries the weak entity-tag '{}', and a client must not send one there: the condition is evaluated by the strong comparison, which a weak tag never passes, so the server ignores the Range and sends the whole representation every time",
+                "If-Range carries the weak entity-tag '{}', and a client must not send one there: the condition is evaluated by the strong comparison, which a weak tag never passes, so a server ignores the Range and sends the whole representation every time",
                 crate::helpers::shown::shown_in_finding(trimmed)
             ),
         ));
@@ -808,9 +808,10 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
         assert!(v.is_some());
-        assert!(v.unwrap().message.contains(
-            "the server ignores the Range and sends the whole representation every time"
-        ));
+        assert!(v
+            .unwrap()
+            .message
+            .contains("a server ignores the Range and sends the whole representation every time"));
     }
 
     #[rstest]
