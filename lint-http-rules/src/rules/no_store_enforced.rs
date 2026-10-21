@@ -247,8 +247,8 @@ impl Rule for NoStoreEnforced {
                         out.push(ctx.report_with(
                             &CACHE_CONTROL_NO_STORE_IGNORED,
                             format!(
-                                "Conditional request uses ETag '{}' from a no-store response",
-                                member
+                                "Conditional request sends back the ETag '{}' of a no-store response, so the client kept part of a response it was told not to store",
+                                crate::helpers::shown::shown_in_finding(member)
                             ),
                         ));
                     }
@@ -276,8 +276,8 @@ impl Rule for NoStoreEnforced {
                     out.push(ctx.report_with(
                         &CACHE_CONTROL_NO_STORE_IGNORED,
                         format!(
-                            "Conditional request uses Last-Modified '{}' from a no-store response",
-                            candidate
+                            "Conditional request sends back the Last-Modified '{}' of a no-store response, so the client kept part of a response it was told not to store",
+                            crate::helpers::shown::shown_in_finding(candidate)
                         ),
                     ));
                 }
@@ -302,8 +302,8 @@ impl Rule for NoStoreEnforced {
                     out.push(ctx.report_with(
                         &CACHE_CONTROL_NO_STORE_IGNORED,
                         format!(
-                            "Conditional request uses ETag '{}' from a no-store response",
-                            candidate
+                            "Conditional request sends back the ETag '{}' of a no-store response, so the client kept part of a response it was told not to store",
+                            crate::helpers::shown::shown_in_finding(candidate)
                         ),
                     ));
                     continue;
@@ -316,8 +316,8 @@ impl Rule for NoStoreEnforced {
                     out.push(ctx.report_with(
                         &CACHE_CONTROL_NO_STORE_IGNORED,
                         format!(
-                            "Conditional request uses Last-Modified '{}' from a no-store response",
-                            candidate
+                            "Conditional request sends back the Last-Modified '{}' of a no-store response, so the client kept part of a response it was told not to store",
+                            crate::helpers::shown::shown_in_finding(candidate)
                         ),
                     ));
                 }

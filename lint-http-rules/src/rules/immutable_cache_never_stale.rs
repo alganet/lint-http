@@ -234,7 +234,7 @@ impl Rule for ImmutableCacheNeverStale {
                 )
             {
                 return Some(ctx.report_with(&CACHE_CONTROL_IMMUTABLE_IGNORED, format!(
-                        "Unnecessary revalidation of immutable response while still fresh (age {} < freshness {})",
+                        "Request revalidates an immutable response that is still fresh (age {} < freshness {}): `immutable` says its content will not change while it is fresh, so the round trip buys nothing until the response is stale",
                         current_age, freshness_lifetime
                     )));
             }
@@ -610,7 +610,9 @@ mod tests {
         let v = v.expect("a finding");
         assert_eq!(v.violation, "cache_control_immutable_ignored");
         assert_eq!(v.severity, crate::lint::Severity::Warn);
-        assert!(v.message.contains("Unnecessary revalidation"));
+        assert!(v
+            .message
+            .contains("the round trip buys nothing until the response is stale"));
     }
 
     #[test]

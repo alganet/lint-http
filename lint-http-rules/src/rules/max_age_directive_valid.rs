@@ -243,7 +243,7 @@ impl Rule for MaxAgeDirectiveValid {
                 )
             {
                 return Some(ctx.report_with(&CONDITIONAL_REDUNDANT, format!(
-                        "Request revalidated resource while response is still fresh (age {} < max-age {})",
+                        "Request revalidates a response that is still fresh (age {} < max-age {}), which the client could have reused from storage without asking: the round trip buys nothing until the response is stale",
                         current_age, max_age
                     )));
             }
