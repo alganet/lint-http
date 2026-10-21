@@ -458,7 +458,7 @@ impl CookieAttributeConsistent {
         if pair.is_empty() {
             return Some(ctx.report_with(
                 &COOKIE_PAIR_MISSING,
-                about("Set-Cookie header missing cookie-pair"),
+                about("Set-Cookie line carries no cookie-pair before its first ';', and a user agent ignores such a line entirely, so it sets no cookie: write the name=value the attributes describe first"),
             ));
         }
 
@@ -2392,7 +2392,7 @@ mod tests {
         let v = check_set_cookie("; Secure");
         assert!(v.is_some());
         let msg = v.unwrap().message;
-        assert!(msg.contains("missing cookie-pair"));
+        assert!(msg.contains("carries no cookie-pair") && msg.contains("so it sets no cookie"));
     }
 
     /// **A `Path` or `Domain` value is one finding, and it is its own rule's.**

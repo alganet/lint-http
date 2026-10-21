@@ -225,7 +225,7 @@ impl ConditionalDateSyntax {
                         // three lines above the reader that now makes it for
                         // every dated field at once.
                         crate::http_date::HttpDateDefect::Empty => {
-                            format!("{shown} header is empty or contains only whitespace")
+                            format!("{shown} header is empty or contains only whitespace, so the field names no instant")
                         }
                         crate::http_date::HttpDateDefect::CalendarInvalid => {
                             format!("{shown} '{written}' {}", outside_the_calendar(value))
@@ -402,7 +402,7 @@ mod tests {
             .unwrap_or_else(|| panic!("expected a violation for an empty {shown}"));
             assert_eq!(v.violation, "http_date_empty");
             assert!(
-                v.message == format!("{shown} header is empty or contains only whitespace"),
+                v.message == format!("{shown} header is empty or contains only whitespace, so the field names no instant"),
                 "{}",
                 v.message,
             );
