@@ -1179,7 +1179,7 @@ defects! {
     /// the pair is two entries.
     ///
     /// `warn`, as [`STATUS_301_AMBIGUOUS`] argues: what the user agent does
-    /// next depends on which answer it takes, and the server cannot know which.
+    /// next depends on which of the two answers it takes.
     ///
     // cite(RFC 9110 § 15.4.3): "For historical reasons, a user agent MAY change the request method from POST to GET for the subsequent request. If this behavior is undesired, the 307 (Temporary Redirect) status code can be used instead."
     STATUS_302_AMBIGUOUS = {
