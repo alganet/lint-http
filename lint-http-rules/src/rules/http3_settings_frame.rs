@@ -168,9 +168,11 @@ impl ProtocolRule for Http3SettingsFrame {
                 if RESERVED_SETTING_IDS.contains(&id) {
                     return Some(ctx.by_direction(direction).report_with(
                         &HTTP3_SETTINGS_IDENTIFIER_FORBIDDEN,
+                        // cite(RFC 9114 § 7.2.4.1): "These reserved settings MUST NOT be sent, and their receipt MUST be treated as a connection error of type H3_SETTINGS_ERROR."
                         format!(
                             "HTTP/3 SETTINGS contains reserved HTTP/2 setting identifier \
-                             0x{:02X}",
+                             0x{:02X}, which the receiver must treat as a connection error of \
+                             type H3_SETTINGS_ERROR, ending the connection",
                             id
                         ),
                     ));
@@ -185,9 +187,11 @@ impl ProtocolRule for Http3SettingsFrame {
                 if settings[..i].iter().any(|&(prev_id, _)| prev_id == id) {
                     return Some(ctx.by_direction(direction).report_with(
                         &HTTP3_SETTINGS_IDENTIFIER_DUPLICATED,
+                        // cite(RFC 9114 § 7.2.4): "A receiver MAY treat the presence of duplicate setting identifiers as a connection error of type H3_SETTINGS_ERROR."
                         format!(
                             "HTTP/3 SETTINGS contains setting identifier 0x{:02X} more \
-                             than once",
+                             than once, which the receiver may treat as a connection error of \
+                             type H3_SETTINGS_ERROR, ending the connection",
                             id
                         ),
                     ));
