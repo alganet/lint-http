@@ -10066,7 +10066,7 @@ sources:
     snippet: the condition in If-Match is considered to be a more accurate replacement for the condition in If-Unmodified-Since, and the two are only combined for the sake of interoperating with older intermediaries that might not implement If-Match.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 405
+      line: 413
   - label: conditional_headers_consistent (5)
     section: § 13.1.5
     snippet: A client MUST NOT generate an If-Range header field containing an entity tag that is marked as weak.
@@ -10080,17 +10080,25 @@ sources:
     snippet: A client MUST NOT generate an If-Range header field in a request that does not contain a Range header field.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 413
+      line: 421
     - file: lint-http-rules/src/rules/status_206_required_fields.rs
       line: 65
     - file: lint-http-rules/src/violations/if_range.rs
       line: 61
   - label: conditional_headers_consistent (7)
     section: § 13.1.5
+    snippet: A recipient of an If-Range header field MUST ignore the Range header field if the If-Range condition evaluates to false.
+    cited_by:
+    - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
+      line: 284
+    - file: lint-http-rules/src/violations/if_range.rs
+      line: 201
+  - label: conditional_headers_consistent (8)
+    section: § 13.1.5
     snippet: A valid entity-tag can be distinguished from a valid HTTP-date by examining the first three characters for a DQUOTE.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 294
+      line: 302
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 685
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
@@ -10100,7 +10108,7 @@ sources:
     snippet: If-Range = entity-tag / HTTP-date
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 293
+      line: 301
     - file: lint-http-rules/src/rules/no_store_enforced.rs
       line: 295
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
@@ -11013,12 +11021,6 @@ sources:
       line: 401
     - file: lint-http-rules/src/violations/authority.rs
       line: 293
-  - label: if_range
-    section: § 13.1.5
-    snippet: A recipient of an If-Range header field MUST ignore the Range header field if the If-Range condition evaluates to false.
-    cited_by:
-    - file: lint-http-rules/src/violations/if_range.rs
-      line: 201
   - label: keep_alive_header_valid
     section: § 7.6.1
     snippet: Keep-Alive (Section 19.7.1 of [RFC2068])
@@ -13390,7 +13392,7 @@ sources:
     - file: lint-http-rules/src/helpers/validator.rs
       line: 148
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 310
+      line: 318
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 361
     - file: lint-http-rules/src/rules/etag_and_content_encoding_consistent.rs

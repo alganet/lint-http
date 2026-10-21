@@ -277,10 +277,18 @@ fn if_range_value_defect(
     // about either production: a weak validator is a well-formed
     // entity-tag that § 13.1.5 forbids here specifically.
     // cite(RFC 9110 § 13.1.5): "A client MUST NOT generate an If-Range header field containing an entity tag that is marked as weak."
+    //
+    // And what it costs: the condition is evaluated by the strong
+    // comparison, which a weak tag never passes, so the Range is ignored
+    // every time and the whole representation comes back.
+    // cite(RFC 9110 § 13.1.5): "A recipient of an If-Range header field MUST ignore the Range header field if the If-Range condition evaluates to false."
     if trimmed.starts_with("W/") {
         return Some(ctx.report_with(
             &IF_RANGE_VALIDATOR_WEAK_FORBIDDEN,
-            "If-Range MUST not contain a weak entity-tag (W/...)".into(),
+            format!(
+                "If-Range carries the weak entity-tag '{}', and a client must not send one there: the condition is evaluated by the strong comparison, which a weak tag never passes, so the server ignores the Range and sends the whole representation every time",
+                crate::helpers::shown::shown_in_finding(trimmed)
+            ),
         ));
     }
 
@@ -800,7 +808,9 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
         assert!(v.is_some());
-        assert!(v.unwrap().message.contains("MUST not contain a weak"));
+        assert!(v.unwrap().message.contains(
+            "the server ignores the Range and sends the whole representation every time"
+        ));
     }
 
     #[rstest]
