@@ -7410,7 +7410,7 @@ sources:
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
       line: 394
     - file: lint-http-rules/src/violations/prefer.rs
-      line: 206
+      line: 225
   - label: prefer_header_and_preference_applied (3)
     section: § 2
     snippet: If a server supports the optional application of a preference that might result in a variance to a cache's handling of a response entity, a Vary header field MUST be included in the response listing the Prefer header field regardless of whether the client actually used Prefer in the request.
@@ -7438,7 +7438,7 @@ sources:
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
       line: 412
     - file: lint-http-rules/src/violations/prefer.rs
-      line: 182
+      line: 197
   - label: prefer_header_and_preference_applied (5)
     section: § 3
     snippet: applied-pref = token [ BWS "=" BWS word ]
@@ -7448,7 +7448,7 @@ sources:
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
       line: 357
     - file: lint-http-rules/src/violations/prefer.rs
-      line: 138
+      line: 145
   - label: prefer_header_and_preference_applied (6)
     section: § 4.1
     snippet: the server can honor the "respond-async" preference by returning a 202 (Accepted) response.
@@ -7507,6 +7507,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
       line: 82
+    - file: lint-http-rules/src/violations/prefer.rs
+      line: 106
   - label: prefer_header_valid (4)
     section: § 2
     snippet: An optional set of parameters can be specified for any preference token.
@@ -7560,7 +7562,7 @@ sources:
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
       line: 508
     - file: lint-http-rules/src/violations/prefer.rs
-      line: 121
+      line: 128
   - label: prefer_header_valid (11)
     section: § 2
     snippet: parameter  = token [ BWS "=" BWS word ]
@@ -7584,7 +7586,7 @@ sources:
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
       line: 440
     - file: lint-http-rules/src/violations/prefer.rs
-      line: 100
+      line: 107
   - label: prefer_header_valid (14)
     section: § 4.1
     snippet: respond-async = "respond-async"
@@ -7630,7 +7632,7 @@ sources:
     - file: lint-http-rules/src/violations/prefer.rs
       line: 28
     - file: lint-http-rules/src/violations/prefer.rs
-      line: 159
+      line: 170
 - label: RFC 7301
   url: https://www.rfc-editor.org/rfc/rfc7301.html
   fragments:
