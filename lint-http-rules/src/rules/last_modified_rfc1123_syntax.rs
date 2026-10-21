@@ -155,7 +155,7 @@ impl Rule for LastModifiedRfc1123Syntax {
                                  fall on (RFC 9110 §5.6.7, RFC 5322 §3.3)"
                             ),
                             crate::http_date::HttpDateDefect::Empty => {
-                                "Last-Modified header is empty or contains only whitespace".into()
+                                "Last-Modified header is empty or contains only whitespace, so the field names no instant".into()
                             }
                             crate::http_date::HttpDateDefect::CalendarInvalid => {
                                 format!("Last-Modified '{shown}' {}", outside_the_calendar(value))

@@ -222,7 +222,7 @@ impl DateAndTimeHeadersConsistent {
                             "Date header names a weekday its own date does not fall on".to_string()
                         }
                         crate::http_date::HttpDateDefect::Empty => {
-                            "Date header is empty or contains only whitespace".to_string()
+                            "Date header is empty or contains only whitespace, so the field names no instant".to_string()
                         }
                         crate::http_date::HttpDateDefect::CalendarInvalid => {
                             let lines =
