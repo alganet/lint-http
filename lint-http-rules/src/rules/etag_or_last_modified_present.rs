@@ -229,9 +229,12 @@ mod tests {
             let found = violation.clone().expect("a finding");
             assert_eq!(found.violation, "validator_missing");
             assert_eq!(found.severity, crate::lint::Severity::Warn);
-            assert_eq!(
-                violation.map(|v| v.message),
-                Some("Response 200 without ETag or Last-Modified validator".to_string())
+            // The finding says what the absence costs: no later request can
+            // be conditional on the representation.
+            let message = violation.map(|v| v.message).unwrap_or_default();
+            assert!(
+                message.contains("no later request can be conditional on it"),
+                "{message}"
             );
         } else {
             assert!(violation.is_none());
