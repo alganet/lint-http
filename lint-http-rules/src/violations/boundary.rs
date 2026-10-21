@@ -42,6 +42,13 @@ defects! {
     /// that separates anything and the parts are indistinguishable from their
     /// own content.
     ///
+    /// `warn`, and no strength. RFC 2046 is older than BCP 14 and states its
+    /// boundary in prose and a production, not a keyword, so nothing here
+    /// binds a sender by its strength. What is lost is the parts and not
+    /// the message: HTTP does not frame by the boundary, as the subject
+    /// paragraph says, so this is not the framing `error` a stray body on a
+    /// `204` draws.
+    ///
     // cite(RFC 2046 § 5.1.1): "The Content-Type field for multipart entities requires one parameter, "boundary"."
     BOUNDARY_MISSING = {
         id: "boundary_missing",
@@ -56,6 +63,13 @@ defects! {
     /// "known to be very robust through mail gateways", so an octet outside it
     /// is one a gateway may rewrite — and a rewritten delimiter separates
     /// nothing.
+    ///
+    /// `warn`, and no strength. RFC 2046 is older than BCP 14 and states its
+    /// boundary in prose and a production, not a keyword, so nothing here
+    /// binds a sender by its strength. What is lost is the parts and not
+    /// the message: HTTP does not frame by the boundary, as the subject
+    /// paragraph says, so this is not the framing `error` a stray body on a
+    /// `204` draws.
     ///
     // cite(RFC 2046 § 5.1.1, label: bchars with space): "bchars := bcharsnospace / " ""
     // cite(RFC 2046 § 5.1.1, label: bcharsnospace): "bcharsnospace := DIGIT / ALPHA / "'" / "(" / ")" / "+" / "_" / "," / "-" / "." / "/" / ":" / "=" / "?""
@@ -72,6 +86,13 @@ defects! {
     /// the prose states it again in words, so both ends are the document's:
     /// there is no empty alternative, and `boundary=""` reaches this entry
     /// after the quotes come off.
+    ///
+    /// `warn`, and no strength. RFC 2046 is older than BCP 14 and states its
+    /// boundary in prose and a production, not a keyword, so nothing here
+    /// binds a sender by its strength. What is lost is the parts and not
+    /// the message: HTTP does not frame by the boundary, as the subject
+    /// paragraph says, so this is not the framing `error` a stray body on a
+    /// `204` draws.
     ///
     // cite(RFC 2046 § 5.1.1, label: boundary production): "boundary := 0*69<bchars> bcharsnospace"
     // cite(RFC 2046 § 5.1.1): "The only mandatory global parameter for the "multipart" media type is the boundary parameter, which consists of 1 to 70 characters from a set of characters known to be very robust through mail gateways, and NOT ending with white space."
@@ -92,6 +113,13 @@ defects! {
     /// whitespace to a line, so a delimiter that legitimately ends in a space
     /// cannot be told from one that was padded in transit — and the recipient
     /// has to guess which of the two it is holding.
+    ///
+    /// `warn`, and no strength. RFC 2046 is older than BCP 14 and states its
+    /// boundary in prose and a production, not a keyword, so nothing here
+    /// binds a sender by its strength. What is lost is the parts and not
+    /// the message: HTTP does not frame by the boundary, as the subject
+    /// paragraph says, so this is not the framing `error` a stray body on a
+    /// `204` draws.
     ///
     // cite(RFC 2046 § 5.1.1, label: boundary production): "boundary := 0*69<bchars> bcharsnospace"
     BOUNDARY_TRAILING_SPACE_FORBIDDEN = {

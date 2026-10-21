@@ -3237,19 +3237,19 @@ sources:
     snippet: The only mandatory global parameter for the "multipart" media type is the boundary parameter, which consists of 1 to 70 characters from a set of characters known to be very robust through mail gateways, and NOT ending with white space.
     cited_by:
     - file: lint-http-rules/src/violations/boundary.rs
-      line: 77
+      line: 98
   - label: bchars with space
     section: § 5.1.1
     snippet: bchars := bcharsnospace / " "
     cited_by:
     - file: lint-http-rules/src/violations/boundary.rs
-      line: 60
+      line: 74
   - label: bcharsnospace
     section: § 5.1.1
     snippet: bcharsnospace := DIGIT / ALPHA / "'" / "(" / ")" / "+" / "_" / "," / "-" / "." / "/" / ":" / "=" / "?"
     cited_by:
     - file: lint-http-rules/src/violations/boundary.rs
-      line: 61
+      line: 75
   - label: form_data_content_disposition_valid
     section: § 5.1.1
     snippet: Boundary string comparisons must compare the boundary value with the beginning of each candidate line.
@@ -3321,9 +3321,9 @@ sources:
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
       line: 386
     - file: lint-http-rules/src/violations/boundary.rs
-      line: 76
+      line: 97
     - file: lint-http-rules/src/violations/boundary.rs
-      line: 96
+      line: 124
   - label: multipart_content_type_and_body_consistent
     section: § 5.1.1
     snippet: An exact match of the entire candidate line is not required; it is sufficient that the boundary appear in its entirety following the CRLF.
@@ -3345,7 +3345,7 @@ sources:
     - file: lint-http-rules/src/rules/multipart_content_type_and_body_consistent.rs
       line: 146
     - file: lint-http-rules/src/violations/boundary.rs
-      line: 45
+      line: 52
   - label: multipart_content_type_and_body_consistent (3)
     section: § 5.1.1
     snippet: The boundary delimiter MUST occur at the beginning of a line, i.e., following a CRLF, and the initial CRLF is considered to be attached to the boundary delimiter line rather than part of the preceding part.
