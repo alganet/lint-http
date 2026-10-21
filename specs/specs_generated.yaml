@@ -3127,16 +3127,32 @@ sources:
   fragments:
   - label: domain
     section: § 2.3.1
+    snippet: The following syntax will result in fewer problems with many applications that use domain names (e.g., mail, TELNET).
+    cited_by:
+    - file: lint-http-rules/src/violations/domain.rs
+      line: 67
+    - file: lint-http-rules/src/violations/domain.rs
+      line: 92
+    - file: lint-http-rules/src/violations/domain.rs
+      line: 116
+    - file: lint-http-rules/src/violations/domain.rs
+      line: 140
+    - file: lint-http-rules/src/violations/domain.rs
+      line: 165
+    - file: lint-http-rules/src/violations/domain.rs
+      line: 189
+  - label: domain (2)
+    section: § 2.3.1
     snippet: They must start with a letter, end with a letter or digit, and have as interior characters only letters, digits, and hyphen.
     cited_by:
     - file: lint-http-rules/src/violations/domain.rs
-      line: 71
+      line: 95
     - file: lint-http-rules/src/violations/domain.rs
-      line: 83
+      line: 119
     - file: lint-http-rules/src/violations/domain.rs
-      line: 108
+      line: 168
     - file: lint-http-rules/src/violations/domain.rs
-      line: 120
+      line: 192
   - label: lint-http-rules/src/helpers/domain.rs
     section: § 2.3.1
     snippet: Labels must be 63 characters or less.
@@ -3146,7 +3162,7 @@ sources:
     - file: lint-http-rules/src/helpers/domain.rs
       line: 217
     - file: lint-http-rules/src/violations/domain.rs
-      line: 95
+      line: 143
   - label: lint-http-rules/src/helpers/domain.rs (2)
     section: § 2.3.1
     snippet: end with a letter or digit, and have as interior characters only letters, digits, and hyphen.
@@ -3162,7 +3178,7 @@ sources:
     - file: lint-http-rules/src/helpers/domain.rs
       line: 204
     - file: lint-http-rules/src/violations/domain.rs
-      line: 58
+      line: 70
 - label: RFC 1123
   url: https://www.rfc-editor.org/rfc/rfc1123.html
   fragments:
@@ -4454,6 +4470,18 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/from_header_email_syntax.rs
       line: 341
+    - file: lint-http-rules/src/violations/domain.rs
+      line: 69
+    - file: lint-http-rules/src/violations/domain.rs
+      line: 94
+    - file: lint-http-rules/src/violations/domain.rs
+      line: 118
+    - file: lint-http-rules/src/violations/domain.rs
+      line: 142
+    - file: lint-http-rules/src/violations/domain.rs
+      line: 167
+    - file: lint-http-rules/src/violations/domain.rs
+      line: 191
   - label: http_date
     section: § 3.3
     snippet: A date-time specification MUST be semantically valid.  That is, the day-of-week (if included) MUST be the day implied by the date
@@ -5040,6 +5068,18 @@ sources:
     cited_by:
     - file: lint-http-rules/src/violations/cookie.rs
       line: 391
+    - file: lint-http-rules/src/violations/domain.rs
+      line: 68
+    - file: lint-http-rules/src/violations/domain.rs
+      line: 93
+    - file: lint-http-rules/src/violations/domain.rs
+      line: 117
+    - file: lint-http-rules/src/violations/domain.rs
+      line: 141
+    - file: lint-http-rules/src/violations/domain.rs
+      line: 166
+    - file: lint-http-rules/src/violations/domain.rs
+      line: 190
   - label: the flag attributes
     section: § 4.1.1
     snippet: secure-av         = "Secure" httponly-av       = "HttpOnly"

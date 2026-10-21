@@ -55,6 +55,18 @@ defects! {
     /// A name over 255 octets. Not a grammar failure — every label in it may
     /// be well formed — which is why it is `_invalid` and not `_malformed`.
     ///
+    /// `warn`, and no strength, because the two fields that read a name here
+    /// answer to different sentences. A `Set-Cookie` `Domain` is
+    /// `domain-value = <subdomain>` under RFC 6265 § 4.1.1's SHOULD NOT, and a
+    /// `From` mailbox's domain is RFC 5322 § 3.4.1's liberal syntax with an
+    /// implementation asked to hold the syntax of its context. Both land at
+    /// `warn`. RFC 1035's own "must" is a 1987 lower-case word under a syntax
+    /// it offers as the one that "will result in fewer problems", so it binds
+    /// nobody, and no one strength governs both sites.
+    ///
+    // cite(RFC 1035 § 2.3.1): "The following syntax will result in fewer problems with many applications that use domain names (e.g., mail, TELNET)."
+    // cite(RFC 6265 § 4.1.1, label: domain-value): "domain-value      = <subdomain>"
+    // cite(RFC 5322 § 3.4.1): "It is therefore incumbent upon implementations to conform to the syntax of addresses for the context in which they are used."
     // cite(RFC 1035 § 2.3.4): "names 255 octets or less"
     DOMAIN_NAME_LENGTH_INVALID = {
         id: "domain_name_length_invalid",
@@ -68,6 +80,18 @@ defects! {
     /// the whole string, before it is split into labels, because neither can
     /// appear in any of them.
     ///
+    /// `warn`, and no strength, because the two fields that read a name here
+    /// answer to different sentences. A `Set-Cookie` `Domain` is
+    /// `domain-value = <subdomain>` under RFC 6265 § 4.1.1's SHOULD NOT, and a
+    /// `From` mailbox's domain is RFC 5322 § 3.4.1's liberal syntax with an
+    /// implementation asked to hold the syntax of its context. Both land at
+    /// `warn`. RFC 1035's own "must" is a 1987 lower-case word under a syntax
+    /// it offers as the one that "will result in fewer problems", so it binds
+    /// nobody, and no one strength governs both sites.
+    ///
+    // cite(RFC 1035 § 2.3.1): "The following syntax will result in fewer problems with many applications that use domain names (e.g., mail, TELNET)."
+    // cite(RFC 6265 § 4.1.1, label: domain-value): "domain-value      = <subdomain>"
+    // cite(RFC 5322 § 3.4.1): "It is therefore incumbent upon implementations to conform to the syntax of addresses for the context in which they are used."
     // cite(RFC 1035 § 2.3.1): "They must start with a letter, end with a letter or digit, and have as interior characters only letters, digits, and hyphen."
     DOMAIN_NAME_WHITESPACE_OR_CONTROL_FORBIDDEN = {
         id: "domain_name_whitespace_or_control_forbidden",
@@ -80,6 +104,18 @@ defects! {
     /// A `.` with nothing between it and its neighbour: `a..example` or a name
     /// that opens on the separator.
     ///
+    /// `warn`, and no strength, because the two fields that read a name here
+    /// answer to different sentences. A `Set-Cookie` `Domain` is
+    /// `domain-value = <subdomain>` under RFC 6265 § 4.1.1's SHOULD NOT, and a
+    /// `From` mailbox's domain is RFC 5322 § 3.4.1's liberal syntax with an
+    /// implementation asked to hold the syntax of its context. Both land at
+    /// `warn`. RFC 1035's own "must" is a 1987 lower-case word under a syntax
+    /// it offers as the one that "will result in fewer problems", so it binds
+    /// nobody, and no one strength governs both sites.
+    ///
+    // cite(RFC 1035 § 2.3.1): "The following syntax will result in fewer problems with many applications that use domain names (e.g., mail, TELNET)."
+    // cite(RFC 6265 § 4.1.1, label: domain-value): "domain-value      = <subdomain>"
+    // cite(RFC 5322 § 3.4.1): "It is therefore incumbent upon implementations to conform to the syntax of addresses for the context in which they are used."
     // cite(RFC 1035 § 2.3.1): "They must start with a letter, end with a letter or digit, and have as interior characters only letters, digits, and hyphen."
     DOMAIN_LABEL_EMPTY = {
         id: "domain_label_empty",
@@ -92,6 +128,18 @@ defects! {
     /// One label over 63 characters, in a name that may be inside its own
     /// limit.
     ///
+    /// `warn`, and no strength, because the two fields that read a name here
+    /// answer to different sentences. A `Set-Cookie` `Domain` is
+    /// `domain-value = <subdomain>` under RFC 6265 § 4.1.1's SHOULD NOT, and a
+    /// `From` mailbox's domain is RFC 5322 § 3.4.1's liberal syntax with an
+    /// implementation asked to hold the syntax of its context. Both land at
+    /// `warn`. RFC 1035's own "must" is a 1987 lower-case word under a syntax
+    /// it offers as the one that "will result in fewer problems", so it binds
+    /// nobody, and no one strength governs both sites.
+    ///
+    // cite(RFC 1035 § 2.3.1): "The following syntax will result in fewer problems with many applications that use domain names (e.g., mail, TELNET)."
+    // cite(RFC 6265 § 4.1.1, label: domain-value): "domain-value      = <subdomain>"
+    // cite(RFC 5322 § 3.4.1): "It is therefore incumbent upon implementations to conform to the syntax of addresses for the context in which they are used."
     // cite(RFC 1035 § 2.3.1): "Labels must be 63 characters or less."
     DOMAIN_LABEL_LENGTH_INVALID = {
         id: "domain_label_length_invalid",
@@ -105,6 +153,18 @@ defects! {
     /// ends: § 2.3.1 asks for a letter first and RFC 1123 § 2 relaxed that to
     /// a letter or a digit, so a leading digit is not this defect.
     ///
+    /// `warn`, and no strength, because the two fields that read a name here
+    /// answer to different sentences. A `Set-Cookie` `Domain` is
+    /// `domain-value = <subdomain>` under RFC 6265 § 4.1.1's SHOULD NOT, and a
+    /// `From` mailbox's domain is RFC 5322 § 3.4.1's liberal syntax with an
+    /// implementation asked to hold the syntax of its context. Both land at
+    /// `warn`. RFC 1035's own "must" is a 1987 lower-case word under a syntax
+    /// it offers as the one that "will result in fewer problems", so it binds
+    /// nobody, and no one strength governs both sites.
+    ///
+    // cite(RFC 1035 § 2.3.1): "The following syntax will result in fewer problems with many applications that use domain names (e.g., mail, TELNET)."
+    // cite(RFC 6265 § 4.1.1, label: domain-value): "domain-value      = <subdomain>"
+    // cite(RFC 5322 § 3.4.1): "It is therefore incumbent upon implementations to conform to the syntax of addresses for the context in which they are used."
     // cite(RFC 1035 § 2.3.1): "They must start with a letter, end with a letter or digit, and have as interior characters only letters, digits, and hyphen."
     DOMAIN_LABEL_EDGE_HYPHEN_FORBIDDEN = {
         id: "domain_label_edge_hyphen_forbidden",
@@ -117,6 +177,18 @@ defects! {
     /// A label octet outside letters, digits and hyphen — an underscore, most
     /// often.
     ///
+    /// `warn`, and no strength, because the two fields that read a name here
+    /// answer to different sentences. A `Set-Cookie` `Domain` is
+    /// `domain-value = <subdomain>` under RFC 6265 § 4.1.1's SHOULD NOT, and a
+    /// `From` mailbox's domain is RFC 5322 § 3.4.1's liberal syntax with an
+    /// implementation asked to hold the syntax of its context. Both land at
+    /// `warn`. RFC 1035's own "must" is a 1987 lower-case word under a syntax
+    /// it offers as the one that "will result in fewer problems", so it binds
+    /// nobody, and no one strength governs both sites.
+    ///
+    // cite(RFC 1035 § 2.3.1): "The following syntax will result in fewer problems with many applications that use domain names (e.g., mail, TELNET)."
+    // cite(RFC 6265 § 4.1.1, label: domain-value): "domain-value      = <subdomain>"
+    // cite(RFC 5322 § 3.4.1): "It is therefore incumbent upon implementations to conform to the syntax of addresses for the context in which they are used."
     // cite(RFC 1035 § 2.3.1): "They must start with a letter, end with a letter or digit, and have as interior characters only letters, digits, and hyphen."
     DOMAIN_LABEL_CHARACTER_FORBIDDEN = {
         id: "domain_label_character_forbidden",
