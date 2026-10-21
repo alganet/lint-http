@@ -452,24 +452,27 @@ pub fn joined_field_lines_shown(headers: &HeaderMap, name: &str) -> String {
 /// The sentence a singleton field says when a message carries more than one of
 /// its field lines.
 ///
-/// **Only the first sentence, and that is the whole design.** Five rules say it;
-/// four of them then append a second sentence saying *why* the join is wrong,
-/// and those four are four different facts, because the join is wrong in a
-/// different way per field. For `Max-Forwards` the comma is
+/// **Only the first sentence, and that is the whole design.** Most callers
+/// append a second sentence saying *why* the join is wrong, and those are
+/// different facts, because the join is wrong in a different way per field.
+/// For `Max-Forwards` the comma is
 /// malformed inside `1*DIGIT`. For `Location` it is a valid data character
 /// inside a `URI-reference`, so the joined value is a well-formed reference to
 /// neither resource. For `Referer` and `Content-Location`, which share one
 /// production, it is a `sub-delims` character both alternatives admit inside a
 /// path or a query. For `From` it is `mailbox-list`'s separator — a well-formed
-/// production of RFC 5322 that the field does not import. So the caller appends
-/// its own; what is shared ends at the semicolon-joined clause below.
+/// production of RFC 5322 that the field does not import. For
+/// `Cross-Origin-Resource-Policy` the joined value is none of the three
+/// policies, which Fetch reads as no policy, allowing every origin. So the
+/// caller appends its own; what is shared ends at the semicolon-joined clause
+/// below.
 ///
 /// The parameters are in the order the sentence reads them, which is what keeps
 /// two adjacent `&str` arguments from being swappable in silence: the field, how
 /// many lines it was written on, what those lines recombine into, and the
 /// field's own reason for being a singleton.
 ///
-/// `shown_value` is already rendered for a finding, because the four callers
+/// `shown_value` is already rendered for a finding, because the callers
 /// render differently on purpose — `escape_debug`, [`shown_in_finding`](crate::helpers::shown::shown_in_finding), and a
 /// `Referer`-specific one that withholds a userinfo. What a finding may print is
 /// the field's question, not this function's.

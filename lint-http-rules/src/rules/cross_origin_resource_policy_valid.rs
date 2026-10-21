@@ -115,10 +115,30 @@ impl Rule for CrossOriginResourcePolicyValid {
                 return None;
             }
 
+            // Two lines are worse than redundant here. Fetch gets the field as
+            // one value, the lines joined by a comma, and no comma-joined value
+            // is one of the three policies, so the check sets the policy to
+            // null and allows the response to any origin while the embedder
+            // asks for no isolation. The sender wrote a policy twice and has
+            // none.
+            // cite(Fetch § 3.7): "Two or more `Cross-Origin-Resource-Policy` headers will have the same effect."
             if count > 1 {
                 return Some(ctx.report_with(
                     &FIELD_LINE_DUPLICATED,
-                    "Multiple Cross-Origin-Resource-Policy header fields present".into(),
+                    format!(
+                        "{}. Fetch reads the joined value as no policy, so the response is \
+                         allowed to load from any origin unless the embedding document requires \
+                         isolation: write the one line",
+                        crate::helpers::headers::singleton_field_preamble(
+                            "Cross-Origin-Resource-Policy",
+                            count,
+                            &crate::helpers::headers::joined_field_lines_shown(
+                                headers,
+                                "cross-origin-resource-policy",
+                            ),
+                            "`Cross-Origin-Resource-Policy` is one of three literals and not a list",
+                        )
+                    ),
                 ));
             }
 
@@ -276,10 +296,13 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
         assert!(v.is_some());
-        assert!(v
-            .unwrap()
-            .message
-            .contains("Multiple Cross-Origin-Resource-Policy"));
+        // The joined value is no policy, so the finding says what that costs.
+        let message = v.unwrap().message;
+        assert!(
+            message.contains("'same-site, cross-origin'")
+                && message.contains("allowed to load from any origin"),
+            "{message}"
+        );
     }
 
     #[test]

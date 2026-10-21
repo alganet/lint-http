@@ -104,7 +104,7 @@ sources:
     snippet: Cross-Origin-Resource-Policy = %s"same-origin" / %s"same-site" / %s"cross-origin" ; case-sensitive
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_resource_policy_valid.rs
-      line: 167
+      line: 187
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 271
   - label: cross_origin_resource_policy_valid (2)
@@ -112,7 +112,13 @@ sources:
     snippet: If policy is neither `same-origin`, `same-site`, nor `cross-origin`, then set policy to null.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_resource_policy_valid.rs
-      line: 168
+      line: 188
+  - label: cross_origin_resource_policy_valid (3)
+    section: § 3.7
+    snippet: Two or more `Cross-Origin-Resource-Policy` headers will have the same effect.
+    cited_by:
+    - file: lint-http-rules/src/rules/cross_origin_resource_policy_valid.rs
+      line: 124
   - label: lint-http-rules/src/helpers/cookie.rs
     section: § 3.3.2
     snippet: 'A CORS-preflight request is a CORS request that checks to see if the CORS protocol is understood. It uses `OPTIONS` as method and includes the following header:'
@@ -11888,7 +11894,7 @@ sources:
     - file: lint-http-rules/src/helpers/headers.rs
       line: 443
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 486
+      line: 489
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 392
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
@@ -12382,7 +12388,7 @@ sources:
     snippet: a sender MUST NOT generate multiple field lines with the same name in a message (whether in the headers or trailers) or append a field line when a field line of the same name already exists in the message, unless that field's definition allows multiple field line values to be recombined as a comma-separated list
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 487
+      line: 490
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 41
     - file: lint-http-rules/src/rules/alt_used_valid.rs
@@ -12464,7 +12470,7 @@ sources:
     snippet: Fields that only anticipate a single member as the field value are referred to as "singleton fields".
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 484
+      line: 487
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
       line: 287
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
@@ -12474,7 +12480,7 @@ sources:
     snippet: This is true for both list-based and singleton fields, since a singleton field might be erroneously sent with multiple members and detecting such errors improves interoperability.
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 485
+      line: 488
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 555
   - label: lint-http-rules/src/helpers/headers.rs (8)
