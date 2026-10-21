@@ -152,7 +152,7 @@ defects! {
     /// `_invalid`: the value derives from the token production and is refused
     /// by the closed set written past it.
     ///
-    /// `warn`, with the rest of the family: the request is answerable, and
+    /// `warn`, with the rest of the subject: the request is answerable, and
     /// what is lost is one signal about where it came from. The list of valid
     /// values states no keyword, so the entry states no strength.
     ///
@@ -168,7 +168,7 @@ defects! {
     /// A `Sec-Fetch-Mode` that is none of `cors`, `navigate`, `no-cors`,
     /// `same-origin` and `websocket`.
     ///
-    /// `warn`, with the rest of the family: the request is answerable, and
+    /// `warn`, with the rest of the subject: the request is answerable, and
     /// what is lost is one signal about where it came from. The list of valid
     /// values states no keyword, so the entry states no strength.
     ///
@@ -190,7 +190,7 @@ defects! {
     /// reports the *sender* anyway, where an unrecognised destination means the
     /// header came from something that is not implementing Fetch.
     ///
-    /// `warn`, with the rest of the family: the request is answerable, and
+    /// `warn`, with the rest of the subject: the request is answerable, and
     /// what is lost is one signal about where it came from. The list of valid
     /// values states no keyword, so the entry states no strength.
     ///
@@ -215,7 +215,7 @@ defects! {
     /// `_invalid` for that reason rather than `_malformed`: what refuses `?0`
     /// is not the boolean production.
     ///
-    /// `warn`, with the rest of the family: the request is answerable, and
+    /// `warn`, with the rest of the subject: the request is answerable, and
     /// what is lost is one signal about where it came from. The list of valid
     /// values states no keyword, so the entry states no strength.
     ///
