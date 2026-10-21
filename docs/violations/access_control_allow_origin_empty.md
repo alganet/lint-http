@@ -10,7 +10,7 @@ Access-Control-Allow-Origin is written with no value on it
 
 ## Message
 
-Access-Control-Allow-Origin is written with no value, which matches no origin, so the CORS check shares the response with nobody: write the requesting origin, or *
+_Written where it is reported: this defect's message names the value that caused it, so it is not fixed text._
 
 ## Obligation
 
