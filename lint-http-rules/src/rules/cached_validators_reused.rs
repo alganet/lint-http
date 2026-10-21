@@ -263,12 +263,36 @@ impl Rule for CachedValidatorsReused {
                 } else {
                     "validators"
                 };
+                // What the omission costs, and the field that would have
+                // avoided it: § 13.1.2's If-None-Match where there is a tag,
+                // § 13.1.3's If-Modified-Since where there is only a date.
+                let ask = if let Some(tag) = resp.headers.get("etag") {
+                    format!(
+                        "If-None-Match: {}",
+                        crate::helpers::shown::shown_in_finding(
+                            &crate::helpers::headers::field_line_as_written(tag)
+                        )
+                    )
+                } else {
+                    let date = resp
+                        .headers
+                        .get("last-modified")
+                        .expect("a validator, since has_validators held");
+                    format!(
+                        "If-Modified-Since: {}",
+                        crate::helpers::shown::shown_in_finding(
+                            &crate::helpers::headers::field_line_as_written(date)
+                        )
+                    )
+                };
                 Some(ctx.report_with(
                     &CONDITIONAL_MISSING,
                     format!(
                         "Client re-requesting resource with no precondition on it. The server \
                          provided {noun} ({}) and the request carries none of If-None-Match, \
-                         If-Modified-Since, If-Match, If-Unmodified-Since or If-Range.",
+                         If-Modified-Since, If-Match, If-Unmodified-Since or If-Range, so the \
+                         server cannot answer 304 even where nothing changed, and sends the \
+                         whole representation again; '{ask}' would let it answer 304.",
                         offered.join("; ")
                     ),
                 ))
@@ -722,18 +746,23 @@ mod tests {
     /// The message names the validators the response carried and no others,
     /// with the noun agreeing, and shows a value `to_str` would refuse.
     #[rstest]
-    #[case(&[("etag", "\"v1\"")], "a validator (ETag: \"v1\")")]
+    // The request to send names the tag where there is one: § 13.1.2's
+    // If-None-Match, and § 13.1.3's If-Modified-Since only beside no tag.
+    #[case(&[("etag", "\"v1\"")], "a validator (ETag: \"v1\")", "If-None-Match: \"v1\"")]
     #[case(
         &[("last-modified", "Mon, 01 Jan 2020 00:00:00 GMT")],
-        "a validator (Last-Modified: Mon, 01 Jan 2020 00:00:00 GMT)"
+        "a validator (Last-Modified: Mon, 01 Jan 2020 00:00:00 GMT)",
+        "If-Modified-Since: Mon, 01 Jan 2020 00:00:00 GMT"
     )]
     #[case(
         &[("etag", "\"v1\""), ("last-modified", "Mon, 01 Jan 2020 00:00:00 GMT")],
-        "validators (ETag: \"v1\"; Last-Modified: Mon, 01 Jan 2020 00:00:00 GMT)"
+        "validators (ETag: \"v1\"; Last-Modified: Mon, 01 Jan 2020 00:00:00 GMT)",
+        "If-None-Match: \"v1\""
     )]
     fn the_message_names_what_was_offered(
         #[case] offered_headers: &[(&str, &str)],
         #[case] named: &str,
+        #[case] ask: &str,
     ) {
         let rule = CachedValidatorsReused;
         let offered =
@@ -754,7 +783,9 @@ mod tests {
             format!(
                 "Client re-requesting resource with no precondition on it. The server provided \
                  {named} and the request carries none of If-None-Match, If-Modified-Since, \
-                 If-Match, If-Unmodified-Since or If-Range."
+                 If-Match, If-Unmodified-Since or If-Range, so the server cannot answer 304 \
+                 even where nothing changed, and sends the whole representation again; '{ask}' \
+                 would let it answer 304."
             )
         );
         assert!(!v.message.contains("none,") && !v.message.contains(": none"));
