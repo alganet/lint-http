@@ -14,7 +14,9 @@ _Written where it is reported: this defect's message names the value that caused
 
 ## Obligation
 
-**No one sentence sets this level.** Nothing states a requirement about this defect; or the keyword in the text it cites binds the *recipient* and so says nothing about the peer being reported; or the message cannot show that its sender is the party the keyword binds; or the defect is reported in two places that two sentences of different strength govern, and one level has to answer for both. The severity below is a judgement, argued in the catalogue entry.
+A **`MUST`** binding the sender of the message, so a finding here reports at `error` by default.
+
+**It departs from that level.** The MUST is § 5.4's and binds the user agent that sent the field. The store it is judged against is the proxy's rebuilding of the Set-Cookie lines it saw, and a replacement without Secure on an exchange that did not pass through here would make the request right, the doubt that holds `cookie_scope_ignored` at info. What is lost here is the value itself, in clear text, so it stops one level above that sibling.
 
 ## Specifications
 
@@ -25,6 +27,8 @@ _Written where it is reported: this defect's message names the value that caused
 ```toml
 [violations.cookie_secure_ignored]
 # A Secure cookie is sent over a scheme that is not secure
+# MUST obliges the sender, so this defaults to error.
+# Departs from that: The MUST is § 5.4's and binds the user agent that sent the field. The store it is judged against is the proxy's rebuilding of the Set-Cookie lines it saw, and a replacement without Secure on an exchange that did not pass through here would make the request right, the doubt that holds `cookie_scope_ignored` at info. What is lost here is the value itself, in clear text, so it stops one level above that sibling.
 severity = "warn"
 ```
 

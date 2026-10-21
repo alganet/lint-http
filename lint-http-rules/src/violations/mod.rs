@@ -2400,9 +2400,15 @@ mod tests {
     /// Nine with `cookie_max_age_numeral_malformed`, `cookie_expires_malformed`'s
     /// argument on the attribute beside it: § 5.2.2 reads a zero, a sign and a
     /// leading zero, and the deletion the sender meant is the one it performs.
+    /// Ten with `cookie_secure_ignored`, the first argued from what this
+    /// instrument can see rather than from the document: § 5.4's MUST binds
+    /// the user agent, and the store it is judged against is rebuilt from the
+    /// lines the proxy saw, which is the doubt that holds its scope sibling at
+    /// `info`. Its argument had been the subject paragraph's and nobody's on
+    /// the entry until a reading wrote it down.
     #[test]
     fn few_defects_depart_from_their_strength() {
-        const CEILING: usize = 9;
+        const CEILING: usize = 10;
         let departures: Vec<&str> = VIOLATIONS
             .iter()
             .filter(|d| d.departure.is_some())
