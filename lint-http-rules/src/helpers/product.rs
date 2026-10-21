@@ -131,6 +131,66 @@ impl ProductDefect {
     }
 }
 
+impl ProductDefect {
+    /// [`message`](Self::message), and for a missing separator the value to
+    /// write instead: the deployed shape is a version run into its comment,
+    /// `Jetty(9.4.28)`, and the sentence naming the missing whitespace left the
+    /// operator to work out where it goes. The repair is the value with one SP
+    /// put wherever a comment opens or closes against something at comment
+    /// depth zero, offered only when the product reader accepts it.
+    pub fn sentence(self, value: &[u8]) -> String {
+        let message = self.message();
+        if !matches!(
+            self,
+            Self::SeparatorMissingBeforeComment(_) | Self::SeparatorMissingBeforeProduct(_)
+        ) {
+            return message;
+        }
+        let Ok(text) = std::str::from_utf8(value) else {
+            return message;
+        };
+        let spaced = spaced_around_comments(text.trim_matches([' ', '\t']));
+        if check_product_list(spaced.as_bytes()).is_err() {
+            return message;
+        }
+        format!(
+            "{message}: write '{}'",
+            crate::helpers::shown::shown_in_finding(&spaced)
+        )
+    }
+}
+
+/// `value` with one SP before every comment that opens against an element and
+/// after every comment that closes against one, at comment depth zero; a `(`
+/// or `)` inside a comment, or escaped by a `quoted-pair`, is the comment's.
+fn spaced_around_comments(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 4);
+    let mut depth = 0usize;
+    let mut escaped = false;
+    let mut closed = false;
+    for c in value.chars() {
+        if closed && !matches!(c, ' ' | '\t') {
+            out.push(' ');
+        }
+        closed = false;
+        if escaped {
+            escaped = false;
+        } else if depth > 0 && c == '\\' {
+            escaped = true;
+        } else if c == '(' {
+            if depth == 0 && !out.is_empty() && !out.ends_with([' ', '\t']) {
+                out.push(' ');
+            }
+            depth += 1;
+        } else if c == ')' && depth > 0 {
+            depth -= 1;
+            closed = depth == 0;
+        }
+        out.push(c);
+    }
+    out
+}
+
 /// Consume the `product` starting at `start`.
 ///
 /// Returns the offset just past it and whether a `product-version` was present,
@@ -271,6 +331,29 @@ pub fn check_product_list(value: &[u8]) -> Result<(), ProductDefect> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A missing separator names the value to write; one whose spaced form is
+    /// still no product list does not.
+    #[rstest::rstest]
+    #[case::version_into_comment(
+        "Jetty(9.4.28.v20200408)",
+        Some("write 'Jetty (9.4.28.v20200408)'")
+    )]
+    #[case::name_into_comment("nginx(Ubuntu)", Some("write 'nginx (Ubuntu)'"))]
+    #[case::comment_into_product("a/1 (x)b/2", Some("write 'a/1 (x) b/2'"))]
+    #[case::nested_parens_kept("a(b (c) d)", Some("write 'a (b (c) d)'"))]
+    #[case::still_broken("a(b)@", None)]
+    fn a_missing_separator_names_the_value_to_write(
+        #[case] value: &str,
+        #[case] said: Option<&str>,
+    ) {
+        let defect = check_product_list(value.as_bytes()).expect_err(value);
+        let sentence = defect.sentence(value.as_bytes());
+        match said {
+            Some(said) => assert!(sentence.ends_with(said), "{value}: {sentence}"),
+            None => assert!(!sentence.contains("write"), "{value}: {sentence}"),
+        }
+    }
     use rstest::rstest;
 
     #[rstest]

@@ -12214,7 +12214,7 @@ sources:
     - file: lint-http-rules/src/helpers/content_range.rs
       line: 365
     - file: lint-http-rules/src/helpers/product.rs
-      line: 197
+      line: 257
     - file: lint-http-rules/src/rules/alt_used_valid.rs
       line: 174
     - file: lint-http-rules/src/rules/cookie_path_valid.rs
@@ -12850,7 +12850,7 @@ sources:
     snippet: The User-Agent field value consists of one or more product identifiers, each followed by zero or more comments (Section 5.6.5), which together identify the user agent software and its significant subproducts.
     cited_by:
     - file: lint-http-rules/src/helpers/product.rs
-      line: 217
+      line: 277
     - file: lint-http-rules/src/rules/user_agent_present.rs
       line: 120
     - file: lint-http-rules/src/rules/user_agent_token_valid.rs
@@ -12866,13 +12866,13 @@ sources:
     snippet: The Server header field value consists of one or more product identifiers, each followed by zero or more comments (Section 5.6.5), which together identify the origin server software and its significant subproducts.
     cited_by:
     - file: lint-http-rules/src/helpers/product.rs
-      line: 216
+      line: 276
   - label: lint-http-rules/src/helpers/product.rs (4)
     section: § 5.6.3
     snippet: RWS = 1*( SP / HTAB )
     cited_by:
     - file: lint-http-rules/src/helpers/product.rs
-      line: 233
+      line: 293
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 635
     - file: lint-http-rules/src/violations/product.rs
@@ -12882,7 +12882,7 @@ sources:
     snippet: The RWS rule is used when at least one linear whitespace octet is required to separate field tokens.
     cited_by:
     - file: lint-http-rules/src/helpers/product.rs
-      line: 232
+      line: 292
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 634
     - file: lint-http-rules/src/violations/product.rs
@@ -12908,7 +12908,7 @@ sources:
     snippet: product = token [ "/" product-version ] product-version = token
     cited_by:
     - file: lint-http-rules/src/helpers/product.rs
-      line: 139
+      line: 199
   - label: lint-http-rules/src/helpers/quoted_string.rs
     section: § 5.6.4
     snippet: Recipients that process the value of a quoted-string MUST handle a quoted-pair as if it were replaced by the octet following the backslash.
