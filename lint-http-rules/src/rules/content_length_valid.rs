@@ -155,16 +155,27 @@ impl Rule for ContentLengthValid {
                         })
                     }
                     Err(e) => {
+                        // What a value that is no length costs. Over HTTP/1.x
+                        // with no Transfer-Encoding to frame the message
+                        // instead, § 6.3 makes it the end of the connection.
+                        // cite(RFC 9112 § 6.3): "If a message is received without Transfer-Encoding and with an invalid Content-Length header field, then the message framing is invalid and the recipient MUST treat it as an unrecoverable error, unless the field value can be successfully parsed as a comma-separated list (Section 5.6.1 of [HTTP]), all values in the list are valid, and all values in the list are the same (in which case, the message is processed with that single value used as the Content-Length field value)."
+                        let unframed = if crate::http_version::major(&tx.request.version) == Some(1)
+                            && !headers.contains_key("transfer-encoding")
+                        {
+                            "; with no Transfer-Encoding beside it, RFC 9112 \u{a7}6.3 has the recipient treat the framing as an unrecoverable error and close the connection"
+                        } else {
+                            ""
+                        };
                         // The format strings stay where their arguments are; the
                         // id comes from the helper's subject, because the helper
                         // is what four other rules read this field through.
                         let message = match &e {
                             crate::helpers::content_length::ContentLengthError::Empty => {
-                                "Content-Length carries no digits".into()
+                                format!("Content-Length carries no digits, so it states no length a recipient can frame the message by{unframed}")
                             }
                             crate::helpers::content_length::ContentLengthError::InvalidCharacter(c, s) => {
                                 format!(
-                                    "Invalid Content-Length value '{}': contains {}",
+                                    "Invalid Content-Length value '{}': contains {}, so it states no length a recipient can frame the message by{unframed}",
                                     crate::helpers::shown::shown_in_finding(s),
                                     crate::helpers::shown::describe_char(*c),
                                 )
@@ -365,9 +376,32 @@ mod tests {
         )
         .expect("a finding");
         assert_eq!(v.violation, "content_length_character_forbidden");
-        assert_eq!(
-            v.message, "Invalid Content-Length value 'ÿ': contains 0xFF",
-            "the octet is named, and the value is shown as it was written",
+        assert!(
+            v.message.starts_with(
+                "Invalid Content-Length value 'ÿ': contains 0xFF, so it states no length a recipient can frame the message by"
+            ),
+            "the octet is named, and the value is shown as it was written: {}",
+            v.message
+        );
+        // Over HTTP/1.1 with nothing else to frame the message, § 6.3's
+        // consequence is the connection; beside a Transfer-Encoding it is not.
+        assert!(v.message.ends_with("close the connection"), "{}", v.message);
+        tx.request.headers.insert(
+            hyper::header::TRANSFER_ENCODING,
+            HeaderValue::from_static("chunked"),
+        );
+        let framed = crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        );
+        assert!(
+            framed
+                .iter()
+                .any(|v| v.violation == "content_length_character_forbidden"
+                    && !v.message.contains("unrecoverable")),
+            "{framed:?}"
         );
         Ok(())
     }
