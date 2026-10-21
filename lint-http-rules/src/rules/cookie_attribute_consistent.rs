@@ -220,6 +220,7 @@ impl CookieAttributeConsistent {
         // occurrence: whether they agree is what the operator needs to know,
         // and a user agent reads only one of them.
         // cite(RFC 6265 § 4.1.1): "To maximize compatibility with user agents, servers SHOULD NOT produce two attributes with the same name in the same set-cookie-string."
+        // cite(RFC 6265 § 5.3): "set the cookie's path to attribute-value of the last attribute in the cookie-attribute-list with an attribute-name of "Path"."
         for (_, occurrences) in written.iter().filter(|(_, o)| o.len() > 1) {
             let quoted = occurrences
                 .iter()
@@ -229,7 +230,7 @@ impl CookieAttributeConsistent {
             out.push(ctx.report_with(
                 &COOKIE_ATTRIBUTE_DUPLICATED,
                 about(&format!(
-                    "Set-Cookie writes one attribute {} times: {quoted}",
+                    "Set-Cookie writes one attribute {} times: {quoted}; a user agent takes a repeated attribute's value from the last of them, so the earlier ones have no effect",
                     occurrences.len()
                 )),
             ));
@@ -430,7 +431,7 @@ impl CookieAttributeConsistent {
                 ctx.report_with(
                     &COOKIE_NAME_DUPLICATED,
                     format!(
-                        "The response sets cookie '{name}' on {} Set-Cookie lines, with the values {quoted}",
+                        "The response sets cookie '{name}' on {} Set-Cookie lines, with the values {quoted}; a user agent stores them in order, and a line with an earlier one's domain and path replaces it, so under one scope only the last value is kept",
                         values.len()
                     ),
                 )
@@ -2525,7 +2526,7 @@ mod tests {
             .expect("Path written twice");
         assert_eq!(
             v.message,
-            "Set-Cookie writes one attribute 2 times: 'Path=/', 'path=/' (cookie 'lmd')"
+            "Set-Cookie writes one attribute 2 times: 'Path=/', 'path=/'; a user agent takes a repeated attribute's value from the last of them, so the earlier ones have no effect (cookie 'lmd')"
         );
     }
 
@@ -2572,7 +2573,7 @@ mod tests {
             .expect("is_gdpr_b set twice");
         assert_eq!(
             v.message,
-            "The response sets cookie 'is_gdpr_b' on 2 Set-Cookie lines, with the values 'CPLgFhD1nAMoAg==', 'CPLgFhD1nAM='"
+            "The response sets cookie 'is_gdpr_b' on 2 Set-Cookie lines, with the values 'CPLgFhD1nAMoAg==', 'CPLgFhD1nAM='; a user agent stores them in order, and a line with an earlier one's domain and path replaces it, so under one scope only the last value is kept"
         );
     }
 
