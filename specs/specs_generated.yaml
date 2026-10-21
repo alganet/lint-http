@@ -12414,7 +12414,7 @@ sources:
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
       line: 145
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 562
+      line: 578
   - label: lint-http-rules/src/helpers/headers.rs (3)
     section: § 5.3
     snippet: Since it cannot be combined into a single field value, recipients ought to handle "Set-Cookie" as a special case while processing fields.
@@ -12560,7 +12560,7 @@ sources:
     - file: lint-http-rules/src/rules/server_timing_header_syntax.rs
       line: 549
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 574
+      line: 590
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
       line: 158
     - file: lint-http-rules/src/violations/quoted_string.rs
@@ -12956,7 +12956,7 @@ sources:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 126
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 575
+      line: 591
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 869
     - file: lint-http-rules/src/violations/quoted_string.rs
@@ -14998,7 +14998,7 @@ sources:
     - file: lint-http-rules/src/rules/te_header_valid.rs
       line: 96
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 638
+      line: 654
   - label: te_header_valid (3)
     section: § A
     snippet: TE = [ t-codings *( OWS "," OWS t-codings ) ]
@@ -16960,7 +16960,7 @@ sources:
     - file: lint-http-rules/src/rules/te_header_valid.rs
       line: 128
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 637
+      line: 653
   - label: te_header_valid (4)
     section: § 7.4
     snippet: Since the TE header field only applies to the immediate connection, a sender of TE MUST also send a "TE" connection option within the Connection header field (Section 7.6.1 of [HTTP]) in order to prevent the TE header field from being forwarded by intermediaries that do not support its semantics.
@@ -16993,12 +16993,14 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 522
+    - file: lint-http-rules/src/rules/transfer_coding_registered.rs
+      line: 541
   - label: transfer_coding_registered (2)
     section: § 6.1
     snippet: 'Transfer-Encoding = #transfer-coding'
     cited_by:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 603
+      line: 619
     - file: lint-http/src/proxy/exchange.rs
       line: 537
   - label: transfer_coding_registered (3)
@@ -17087,7 +17089,7 @@ sources:
     - file: lint-http-rules/src/rules/compression_and_transfer_encoding_consistent.rs
       line: 166
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 593
+      line: 609
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
       line: 213
   - label: field
@@ -17355,7 +17357,7 @@ sources:
     - file: lint-http-rules/src/rules/te_header_valid.rs
       line: 265
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 594
+      line: 610
     - file: lint-http-rules/src/violations/te.rs
       line: 96
 - label: RFC 9114
@@ -17402,7 +17404,7 @@ sources:
     - file: lint-http-rules/src/rules/te_header_valid.rs
       line: 109
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
-      line: 595
+      line: 611
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
       line: 214
   - label: extension_headers_registered

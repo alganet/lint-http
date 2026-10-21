@@ -533,11 +533,27 @@ impl Rule for TransferCodingRegistered {
                     // is the same sentence the config parser folds by.
                     // cite(RFC 9112 § 7): "All transfer-coding names are case-insensitive and ought to be registered within the HTTP Transfer Coding registry, as defined in Section 7.3."
                     if !allowed.contains(&token.to_ascii_lowercase()) {
+                        // What it costs, on the one field that applies a
+                        // coding: `TE` only offers what a client accepts, and an
+                        // offer nobody knows is passed over. A request's coding
+                        // meets § 6.1's 501; a response's recipient cannot take
+                        // off a coding it does not implement.
+                        // cite(RFC 9112 § 6.1): "A server that receives a request message with a transfer coding it does not understand SHOULD respond with 501 (Not Implemented)."
+                        let cost = match (hdr_name.eq_ignore_ascii_case("Transfer-Encoding"), party) {
+                            (true, crate::lint::Party::Client) => {
+                                ": a server that does not understand it should answer 501 (Not Implemented)"
+                            }
+                            (true, _) => {
+                                ": a recipient that does not implement it cannot remove it, and so cannot read the content"
+                            }
+                            (false, _) => "",
+                        };
                         found.push(ctx.by(party).report_with(
                             &TRANSFER_CODING_UNREGISTERED,
                             format!(
-                                "Unrecognized transfer-coding '{}' in {} header",
-                                token, hdr_name
+                                "Unrecognized transfer-coding '{}' in {} header{cost}",
+                                crate::helpers::shown::shown_in_finding(token),
+                                hdr_name
                             ),
                         ));
                         continue;
@@ -1762,9 +1778,11 @@ mod tests {
         );
         let v = v.expect("a finding");
         assert_eq!(v.violation, "transfer_coding_unregistered");
+        // A response's coding is one its recipient has to remove to read the
+        // content, and the sentence says what happens when it cannot.
         assert_eq!(
             v.message,
-            "Unrecognized transfer-coding 'x-foo' in Transfer-Encoding header"
+            "Unrecognized transfer-coding 'x-foo' in Transfer-Encoding header: a recipient that does not implement it cannot remove it, and so cannot read the content"
         );
         // The rule's `severity = "error"` above no longer reaches a converted
         // finding: the entry's own default is what arrives, and an operator
