@@ -591,7 +591,7 @@ fn field_name_list_defect(name: &str, argument: &str, list: &str, side: &str) ->
                 format!(
                     "{} lists a field-name '{}' with an invalid character: {}",
                     name,
-                    field,
+                    crate::helpers::shown::shown_in_finding(field),
                     crate::helpers::shown::describe_char(c)
                 ),
             ));

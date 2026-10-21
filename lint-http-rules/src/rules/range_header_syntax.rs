@@ -289,8 +289,10 @@ fn specifier_findings(value: &str, ctx: &crate::rules::RuleContext<'_>) -> Vec<V
         out.push(ctx.report_with(
             &crate::violations::range::RANGE_EQUALS_WHITESPACE_FORBIDDEN,
             format!(
-                "Invalid Range header '{}': whitespace before the '=', where `ranges-specifier = range-unit \"=\" range-set` prints none: write '{unit}={range_set}'",
-                value
+                "Invalid Range header '{}': whitespace before the '=', where `ranges-specifier = range-unit \"=\" range-set` prints none: write '{}={}'",
+                crate::helpers::shown::shown_in_finding(value),
+                crate::helpers::shown::shown_in_finding(&unit),
+                crate::helpers::shown::shown_in_finding(range_set)
             ),
         ));
     }

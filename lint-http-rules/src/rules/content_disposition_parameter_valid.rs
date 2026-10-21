@@ -522,7 +522,11 @@ fn parameter_defect(
         if !raw_val.chars().all(|c| c.is_ascii_digit()) {
             return Some((
                 &CONTENT_DISPOSITION_SIZE_INVALID,
-                format!("{} size parameter must be numeric: '{}'", hdr_name, raw_val),
+                format!(
+                    "{} size parameter must be numeric: '{}'",
+                    hdr_name,
+                    crate::helpers::shown::shown_in_finding(&raw_val)
+                ),
             ));
         }
     } else {

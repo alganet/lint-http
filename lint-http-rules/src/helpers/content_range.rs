@@ -229,7 +229,10 @@ impl ContentRangeDefect<'_> {
                         "range-unit '{name}' is followed by '=' where Content-Range writes a space: `{name}=` is how Range spells it"
                     )
                 }
-                _ => format!("invalid range-unit '{}'", unit),
+                _ => format!(
+                    "invalid range-unit '{}'",
+                    crate::helpers::shown::shown_in_finding(unit)
+                ),
             },
             Self::MissingRangeResp => "missing range/spec".to_string(),
             Self::WhitespaceInRangeResp(rest) => {
@@ -242,7 +245,7 @@ impl ContentRangeDefect<'_> {
             Self::NotDigits { numeral, value } => format!(
                 "invalid {}: '{}' is not a 1*DIGIT value",
                 numeral.label(),
-                value
+                crate::helpers::shown::shown_in_finding(value)
             ),
             // What is true of the value, and not this parser's limit stated as
             // the sender's defect: RFC 9110 § 8.6 has a recipient anticipate

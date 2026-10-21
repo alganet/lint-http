@@ -424,7 +424,7 @@ impl CookieAttributeConsistent {
             .map(|(name, values)| {
                 let quoted = values
                     .iter()
-                    .map(|v| format!("'{v}'"))
+                    .map(|v| format!("'{}'", crate::helpers::shown::shown_in_finding(v)))
                     .collect::<Vec<_>>()
                     .join(", ");
                 ctx.report_with(
@@ -514,7 +514,8 @@ impl CookieAttributeConsistent {
             ctx.report_with(
                 &COOKIE_VALUE_CHARACTER_FORBIDDEN,
                 about(&format!(
-                    "Set-Cookie value '{value}' holds {}, which is outside cookie-octet",
+                    "Set-Cookie value '{}' holds {}, which is outside cookie-octet",
+                    crate::helpers::shown::shown_in_finding(value),
                     crate::helpers::shown::describe_char(c)
                 )),
             )
@@ -1211,8 +1212,10 @@ impl CookieAttributeConsistent {
                 StorageRefusal::DomainNotMatched { domain, host } => Some(ctx.report_with(
                     &COOKIE_DOMAIN_CONFLICTING,
                     about(&format!(
-                        "Set-Cookie names Domain '{domain}', which the request host '{host}' \
-                         does not domain-match; a user agent ignores the cookie entirely"
+                        "Set-Cookie names Domain '{}', which the request host '{}' \
+                         does not domain-match; a user agent ignores the cookie entirely",
+                        crate::helpers::shown::shown_in_finding(&domain),
+                        crate::helpers::shown::shown_in_finding(&host)
                     )),
                 )),
                 StorageRefusal::PartitionedNotSecure => Some(ctx.report_with(
@@ -2562,7 +2565,7 @@ mod tests {
             .iter()
             .find(|v| v.violation == "cookie_name_duplicated")
             .expect("a set twice");
-        assert!(v.message.contains("'1\u{a0}', '2'"), "{}", v.message);
+        assert!(v.message.contains("'1\\u{a0}', '2'"), "{}", v.message);
         Ok(())
     }
 

@@ -355,10 +355,13 @@ fn check_content_type(
                 MediaTypeError::Empty => "Empty Content-Type header".into(),
                 MediaTypeError::SlashMissing => format!(
                     "Invalid Content-Type '{}': missing '/' between type and subtype",
-                    val
+                    crate::helpers::shown::shown_in_finding(val)
                 ),
                 MediaTypeError::PartEmpty => {
-                    format!("Invalid Content-Type '{}': empty type or subtype", val)
+                    format!(
+                        "Invalid Content-Type '{}': empty type or subtype",
+                        crate::helpers::shown::shown_in_finding(val)
+                    )
                 }
             };
             return vec![ctx.by(party).report_with(media_type_error(defect), message)];
@@ -402,7 +405,11 @@ fn check_content_type(
         .map(|defect| {
             ctx.by(party).report_with(
                 crate::violations::token::media_type_defect(defect),
-                format!("Invalid Content-Type '{}': {}", val, defect.message()),
+                format!(
+                    "Invalid Content-Type '{}': {}",
+                    crate::helpers::shown::shown_in_finding(val),
+                    defect.message()
+                ),
             )
         })
         .collect();

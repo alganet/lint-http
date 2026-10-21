@@ -703,7 +703,10 @@ pub(crate) fn parse_member_value(head: &str) -> Option<SfDefect> {
     if !is_bare_item(head) {
         return Some(SfDefect::at(
             SfDefectKind::ValueMalformed,
-            format!("invalid item '{}'", head),
+            format!(
+                "invalid item '{}'",
+                crate::helpers::shown::shown_in_finding(head)
+            ),
         ));
     }
     None
@@ -886,7 +889,10 @@ pub(crate) fn parse_item(s: &str) -> Option<SfDefect> {
     if !is_bare_item(head) {
         return Some(SfDefect::at(
             SfDefectKind::ValueMalformed,
-            format!("invalid item '{}'", head),
+            format!(
+                "invalid item '{}'",
+                crate::helpers::shown::shown_in_finding(head)
+            ),
         ));
     }
     // cite(RFC 9651 § 4.2.3): "Let parameters be the result of running Parsing Parameters (Section 4.2.3.2) with input_string."
@@ -1011,14 +1017,21 @@ pub(crate) fn parse_parameters(parts: &[&str]) -> Option<SfDefect> {
                 if !is_valid_sf_key(k) {
                     return Some(SfDefect::at(
                         SfDefectKind::KeyMalformed,
-                        format!("invalid parameter key '{}'", k),
+                        format!(
+                            "invalid parameter key '{}'",
+                            crate::helpers::shown::shown_in_finding(k)
+                        ),
                     ));
                 }
                 // cite(RFC 9651 § 4.2.3.2): "Let param_value be the result of running Parsing a Bare Item (Section 4.2.3.1) with input_string."
                 if !is_bare_item(v) {
                     return Some(SfDefect::at(
                         SfDefectKind::ValueMalformed,
-                        format!("invalid parameter value '{}' for key '{}'", v, k),
+                        format!(
+                            "invalid parameter value '{}' for key '{}'",
+                            crate::helpers::shown::shown_in_finding(v),
+                            crate::helpers::shown::shown_in_finding(k)
+                        ),
                     ));
                 }
             }

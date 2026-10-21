@@ -108,6 +108,23 @@ pub fn describe_octet(b: u8) -> String {
 /// string, and the run form applies it to the front of each run, which is what
 /// the single-quote split did before this and is unchanged by widening it to
 /// two.
+/// Whether a character printed in a finding is one its reader cannot see:
+/// what [`str::escape_debug`] would escape, less the three it escapes for a
+/// Rust literal's sake ([`shown_in_finding`] says why the quotes are shown as
+/// written, and a backslash it doubles is still a backslash on the page).
+///
+/// This is the test [`RuleContext::report_with`](crate::rules::RuleContext::report_with)
+/// asserts in debug builds, so the class is the octets the readers carry:
+/// a value read one `char` per octet holds %xA0 as U+00A0, and printed raw it
+/// is a space the sender did not write. `Invalid character ' ' in
+/// Authorization auth-scheme` was a wire 0xA0, at the one place a space is the
+/// separator. A printable character outside ASCII, `é`, is not in it: that is
+/// legible, and naming the octet is [`describe_char`]'s job where the finding
+/// is about one.
+pub fn is_unseen(c: char) -> bool {
+    !matches!(c, ' ' | '"' | '\'' | '\\') && c.escape_debug().nth(1).is_some()
+}
+
 pub fn shown_in_finding(s: &str) -> String {
     let shown_as_written = |c: char| c == '"' || c == '\'';
     let mut out = String::with_capacity(s.len());
@@ -193,6 +210,29 @@ mod tests {
         #[case] shown: &str,
     ) {
         assert_eq!(first_octet_outside_ascii(line), shown);
+    }
+
+    /// What a reader cannot see is what `escape_debug` escapes, less the
+    /// quotes and the backslash: the space-shaped octets obs-text carries, the
+    /// controls a quoted-string may hold, and the separators.
+    #[rstest]
+    #[case('\u{a0}', true)]
+    #[case('\u{85}', true)]
+    #[case('\t', true)]
+    #[case('\u{1}', true)]
+    #[case('\u{ad}', true)]
+    #[case('\u{2028}', true)]
+    #[case(' ', false)]
+    #[case('"', false)]
+    #[case('\'', false)]
+    #[case('\\', false)]
+    #[case('é', false)]
+    #[case('a', false)]
+    fn a_character_nobody_can_see_is_the_one_escape_debug_escapes(
+        #[case] c: char,
+        #[case] unseen: bool,
+    ) {
+        assert_eq!(is_unseen(c), unseen, "{c:?}");
     }
 
     /// A quote is the thing this rendering exists to get right, and each row is
