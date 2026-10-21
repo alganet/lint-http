@@ -250,11 +250,13 @@ impl CookiePairValid {
             ));
         }
 
+        // A user agent returns what it stored, so the repair is the setter's.
+        // cite(RFC 6265 § 4.1.1): "To maximize compatibility with user agents, servers that wish to store arbitrary data in a cookie-value SHOULD encode that data, for example, using Base64 [RFC4648]."
         if let Some(c) = find_invalid_cookie_octet(value) {
             return Some(ctx.report_with(
                 &COOKIE_VALUE_CHARACTER_FORBIDDEN,
                 format!(
-                    "Cookie value '{}' holds {}, which is outside cookie-octet",
+                    "Cookie value '{}' holds {}, which is outside cookie-octet; a user agent returns the value it was given, so whoever set this cookie wrote it so, and a server storing arbitrary data in a cookie should encode it, for example in Base64",
                     crate::helpers::shown::shown_in_finding(value),
                     crate::helpers::shown::describe_char(c)
                 ),
@@ -563,6 +565,22 @@ mod tests {
     fn malformed_values_name_their_defect(#[case] value: &str, #[case] violation: &str) {
         let v = judge(&[value]).unwrap_or_else(|| panic!("expected a finding for {value:?}"));
         assert_eq!(v.violation, violation, "{}", v.message);
+    }
+
+    /// A value outside `cookie-octet` was set that way by whoever set it: the
+    /// user agent returns what it was given, and § 4.1.1's repair is the
+    /// setter's, which the sentence names.
+    #[test]
+    fn a_value_outside_cookie_octet_names_the_setters_repair() {
+        let v = judge(&[r#"prefs={"a":true}"#]).expect("a finding");
+        assert_eq!(v.violation, "cookie_value_character_forbidden");
+        assert!(
+            v.message.ends_with(
+                "a user agent returns the value it was given, so whoever set this cookie wrote it so, and a server storing arbitrary data in a cookie should encode it, for example in Base64"
+            ),
+            "{}",
+            v.message
+        );
     }
 
     /// § 4.2.1's separator, `"; "`, once per `;` that is not it: a missing or
