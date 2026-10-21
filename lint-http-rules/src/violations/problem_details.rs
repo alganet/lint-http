@@ -154,6 +154,11 @@ defects! {
     /// A content coding does not except it: a coded representation of nothing
     /// is still nothing.
     ///
+    /// `warn`, and no strength, on the subject paragraph's line: the message
+    /// names a format its content is not, a contradiction where the `info`
+    /// entry beside these is advice. No sentence states the sender's half as a
+    /// requirement.
+    ///
     // cite(RFC 8259 § 2): "A JSON text is a serialized value."
     PROBLEM_DETAILS_EMPTY = {
         id: "problem_details_empty",
@@ -171,6 +176,11 @@ defects! {
     /// step and the sender fixes a different thing: here a serializer emitted
     /// something that is not a JSON document, there it emitted the wrong JSON
     /// value.
+    ///
+    /// `warn`, and no strength, on the subject paragraph's line: the message
+    /// names a format its content is not, a contradiction where the `info`
+    /// entry beside these is advice. No sentence states the sender's half as a
+    /// requirement.
     ///
     // cite(RFC 8259 § 2): "A JSON text is a serialized value."
     PROBLEM_DETAILS_MALFORMED = {
@@ -192,6 +202,11 @@ defects! {
     /// optional and an absent `type` is defined to mean `about:blank`, so `{}`
     /// is a conforming problem details object saying the problem has no
     /// semantics beyond the status code.
+    ///
+    /// `warn`, and no strength, on the subject paragraph's line: the message
+    /// names a format its content is not, a contradiction where the `info`
+    /// entry beside these is advice. No sentence states the sender's half as a
+    /// requirement.
     ///
     // cite(RFC 9457 § 3): "The canonical model for problem details is a JSON [JSON] object."
     PROBLEM_DETAILS_INVALID = {

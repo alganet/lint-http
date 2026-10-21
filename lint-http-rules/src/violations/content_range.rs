@@ -196,6 +196,11 @@ defects! {
     /// suffered — a position no recipient can represent addresses the octets of
     /// no representation.
     ///
+    /// `warn`, and no strength: the MUST in § 14.1.2 binds recipients, and the
+    /// numeral is one the grammar generates. The message is still framed by its
+    /// own length, so what is lost is the part's place in the representation,
+    /// which no recipient can compute, and not the message.
+    ///
     // cite(RFC 9110 § 14.1.2): "In the byte-range syntax, first-pos, last-pos, and suffix-length are expressed as decimal number of octets.  Since there is no predefined limit to the length of content, recipients MUST anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows."
     CONTENT_RANGE_NUMERAL_INVALID = {
         id: "content_range_numeral_invalid",
@@ -254,6 +259,8 @@ defects! {
     /// for the field there say so — which is a condition at the site rather
     /// than a second defect.
     ///
+    /// The weaker of the two sentences is the SHOULD, so the entry is `warn`.
+    ///
     // cite(RFC 9110 § 15.3.7.1): "If a single part is being transferred, the server generating the 206 response MUST generate a Content-Range header field, describing what range of the selected representation is enclosed, and a content consisting of the range."
     CONTENT_RANGE_MISSING = {
         id: "content_range_missing",
@@ -291,6 +298,11 @@ defects! {
     /// directions, because the quoted sentence states both meanings at once and
     /// the defect is the same one read from either end — the form and the
     /// status do not describe the same message.
+    ///
+    /// `warn`, and no strength: § 14.4 states what each form means and no
+    /// keyword. Unlike the field's grammar entries at `error`, the value here is
+    /// readable and the status beside it still says what kind of response the
+    /// client holds; what is lost is the field's account of the part.
     ///
     // cite(RFC 9110 § 14.4): "The "Content-Range" header field is sent in a single part 206 (Partial Content) response to indicate the partial range of the selected representation enclosed as the message content, sent in each part of a multipart 206 response to indicate the range enclosed within each body part (Section 14.6), and sent in 416 (Range Not Satisfiable) responses to provide information about the selected representation."
     CONTENT_RANGE_FORM_INVALID = {
