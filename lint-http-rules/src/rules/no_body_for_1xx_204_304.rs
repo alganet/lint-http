@@ -272,6 +272,11 @@ impl Rule for NoBodyFor1xx204304 {
                     // first field line and that is all this is -- a second line is
                     // another instance of the same forbidden field, not a second
                     // finding, and nothing here is measuring a length.
+                    //
+                    // What it costs is nothing a recipient reads, which is the
+                    // repair: the message ends at its header section whatever
+                    // the field says, so the line can only be deleted.
+                    // cite(RFC 9112 § 6.3): "Any response to a HEAD request and any response with a 1xx (Informational), 204 (No Content), or 304 (Not Modified) status code is always terminated by the first empty line after the header fields, regardless of the header fields present in the message, and thus cannot contain a message body or trailer section."
                     let shown = crate::helpers::headers::field_line_as_written(value);
                     return Some(Self::report(
                         ctx,
@@ -279,7 +284,9 @@ impl Rule for NoBodyFor1xx204304 {
                         status,
                         &format!(
                             "must not carry a Content-Length header field at any value, \
-                             including 0, but carries \"{shown}\""
+                             including 0, but carries \"{shown}\": the response ends at its \
+                             header section whatever the field says, so no recipient reads a \
+                             length from it; delete the line"
                         ),
                     ));
                 }
@@ -397,6 +404,8 @@ mod tests {
     // The value is irrelevant: § 8.6's MUST NOT is on the field. This case used to
     // assert the opposite.
     #[case(204, "HTTP/1.1", &[("content-length", "0")], None, None, Some("Content-Length"))]
+    // And it says what the line costs: nothing a recipient reads.
+    #[case(204, "HTTP/1.1", &[("content-length", "0")], None, None, Some("no recipient reads a length from it; delete the line"))]
     #[case(100, "HTTP/1.1", &[("content-length", "0")], None, None, Some("Content-Length"))]
     #[case(199, "HTTP/1.1", &[("content-length", "0")], None, None, Some("Content-Length"))]
     // No parse stands between the field and the finding any more.
