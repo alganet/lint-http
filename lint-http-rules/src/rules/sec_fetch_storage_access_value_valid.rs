@@ -178,7 +178,10 @@ impl Rule for SecFetchStorageAccessValueValid {
             if val.is_empty() {
                 return Some(ctx.report_with(
                     &SEC_FETCH_VALUE_EMPTY,
-                    "Sec-Fetch-Storage-Access header is empty".into(),
+                    format!(
+                        "Sec-Fetch-Storage-Access header is empty{}",
+                        crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING
+                    ),
                 ));
             }
 
@@ -203,7 +206,8 @@ impl Rule for SecFetchStorageAccessValueValid {
                 return Some(ctx.report_with(
                     &SEC_FETCH_VALUE_MALFORMED,
                     format!(
-                        "Sec-Fetch-Storage-Access value is no Structured Field token: {reason}"
+                        "Sec-Fetch-Storage-Access value is no Structured Field token: {reason}{}",
+                        crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING
                     ),
                 ));
             }
@@ -211,7 +215,7 @@ impl Rule for SecFetchStorageAccessValueValid {
             if let Some(defect) = parameters {
                 return Some(ctx.report_with(
                     structured_field_defect(defect.kind),
-                    format!("Sec-Fetch-Storage-Access header carries a parameter that does not parse: {}", defect.message),
+                    format!("Sec-Fetch-Storage-Access header carries a parameter that does not parse: {}{}", defect.message, crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING),
                 ));
             }
 
@@ -224,7 +228,11 @@ impl Rule for SecFetchStorageAccessValueValid {
                 "none" | "inactive" | "active" => None,
                 _ => Some(ctx.report_with(
                     &SEC_FETCH_STORAGE_ACCESS_VALUE_INVALID,
-                    format!("Unrecognized Sec-Fetch-Storage-Access value: '{}'", val),
+                    format!(
+                        "Unrecognized Sec-Fetch-Storage-Access value: '{}'{}",
+                        crate::helpers::shown::shown_in_finding(val),
+                        crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING
+                    ),
                 )),
             }
         };
@@ -402,7 +410,10 @@ mod tests {
         .expect("a finding");
         assert_eq!(
             v.message,
-            "Sec-Fetch-Storage-Access value is no Structured Field token: an sf-token begins with a letter or '*', and this one begins with 0xFF"
+            format!(
+                "Sec-Fetch-Storage-Access value is no Structured Field token: an sf-token begins with a letter or '*', and this one begins with 0xFF{}",
+                crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING
+            )
         );
     }
 
