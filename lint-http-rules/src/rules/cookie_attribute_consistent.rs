@@ -561,7 +561,7 @@ impl CookieAttributeConsistent {
             let Some(value) = attribute.value else {
                 return Some(ctx.report_with(
                     &COOKIE_SAME_SITE_MISSING,
-                    about("Set-Cookie attribute 'SameSite' requires a value"),
+                    about("Set-Cookie attribute 'SameSite' is written with no value, and a user agent gives a SameSite it does not recognise the default enforcement, as though the attribute were not written"),
                 ));
             };
             let known = ["strict", "lax", "none"]
@@ -571,9 +571,9 @@ impl CookieAttributeConsistent {
             // rather than quoting an empty one back as though it were a word.
             return (!known).then(|| {
                 let sentence = if value.is_empty() {
-                    "Set-Cookie attribute 'SameSite' is written with nothing after its '=', where its value is one of 'Strict', 'Lax' or 'None'".to_string()
+                    "Set-Cookie attribute 'SameSite' is written with nothing after its '=', where its value is one of 'Strict', 'Lax' or 'None', and a user agent gives a SameSite it does not recognise the default enforcement, as though the attribute were not written".to_string()
                 } else {
-                    format!("Set-Cookie attribute 'SameSite' has invalid value: '{value}'")
+                    format!("Set-Cookie attribute 'SameSite' has invalid value: '{value}', and a user agent gives a SameSite it does not recognise the default enforcement, as though the attribute were not written")
                 };
                 ctx.report_with(&COOKIE_SAME_SITE_INVALID, about(&sentence))
             });
@@ -583,7 +583,7 @@ impl CookieAttributeConsistent {
             let Some(value) = attribute.value else {
                 return Some(ctx.report_with(
                     &COOKIE_MAX_AGE_MISSING,
-                    about("Set-Cookie attribute 'Max-Age' requires a numeric value"),
+                    about("Set-Cookie attribute 'Max-Age' is written with no value, and a user agent ignores a Max-Age that is not DIGITs, so the cookie keeps no Max-Age lifetime"),
                 ));
             };
             // A leading "-" is accepted on purpose: the ABNF says non-zero-digit
@@ -639,7 +639,7 @@ impl CookieAttributeConsistent {
             let Some(value) = attribute.value else {
                 return Some(ctx.report_with(
                     &COOKIE_EXPIRES_MISSING,
-                    about("Set-Cookie attribute 'Expires' requires a HTTP-date value"),
+                    about("Set-Cookie attribute 'Expires' is written with no value, so it fails to parse as a cookie date and a user agent ignores the attribute: the cookie gets no expiry from it"),
                 ));
             };
             // Two questions, and this used to ask the recipient's for both.
@@ -732,7 +732,7 @@ impl CookieAttributeConsistent {
                 // writing only the first are different things a sender did.
                 crate::http_date::HttpDateDefect::Empty => ctx.report_with(
                     &COOKIE_EXPIRES_EMPTY,
-                    about("Set-Cookie attribute 'Expires' is written with no timestamp on it"),
+                    about("Set-Cookie attribute 'Expires' is written with no timestamp on it, so it fails to parse as a cookie date and a user agent ignores the attribute: the cookie gets no expiry from it"),
                 ),
                 // RFC 850 or asctime. § 5.1.1 reads both, so this is the
                 // readable half — unless the value carries the leap second
@@ -810,7 +810,7 @@ impl CookieAttributeConsistent {
                         ctx.report_with(
                             &COOKIE_EXPIRES_DATE_MALFORMED,
                             about(&format!(
-                                "Set-Cookie attribute 'Expires' is not a valid HTTP-date: '{value}'"
+                                "Set-Cookie attribute 'Expires' is not a valid HTTP-date: '{value}', and no date § 5.1.1 can find either, so a user agent ignores the attribute: the cookie gets no expiry from it"
                             )),
                         )
                     }
@@ -2384,7 +2384,9 @@ mod tests {
         let v = check_set_cookie("SID=1; SameSite");
         assert!(v.is_some());
         let msg = v.unwrap().message;
-        assert!(msg.contains("requires a value"));
+        assert!(
+            msg.contains("is written with no value") && msg.contains("the default enforcement")
+        );
     }
 
     #[test]

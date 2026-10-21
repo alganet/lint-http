@@ -180,11 +180,12 @@ pub const RFC_6265_4_2_1: SpecRef = SpecRef {
 /// `cookie_domain_valid` report them; a second rule once read the same
 /// attributes' presence and wrote the same sentence, which is why the wording
 /// lives here, beside the def whose sentence it is, rather than at a site.
-pub const COOKIE_PATH_MISSING_WORDING: &str = "Set-Cookie attribute 'Path' requires a value";
+pub const COOKIE_PATH_MISSING_WORDING: &str =
+    "Set-Cookie attribute 'Path' is written with no value, so a user agent gives the cookie the default path, as though Path were not written";
 
 /// The wording [`COOKIE_DOMAIN_MISSING`] carries. See
 /// [`COOKIE_PATH_MISSING_WORDING`] for why it is not on the def.
-pub const COOKIE_DOMAIN_MISSING_WORDING: &str = "Set-Cookie attribute 'Domain' requires a value";
+pub const COOKIE_DOMAIN_MISSING_WORDING: &str = "Set-Cookie attribute 'Domain' is written with no value, and a user agent ignores an empty Domain, which leaves the cookie host-only";
 
 defects! {
     /// `Path` written as a bare attribute, with no `=` and nothing after it.
