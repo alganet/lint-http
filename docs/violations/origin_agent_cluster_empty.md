@@ -10,7 +10,7 @@ Origin-Agent-Cluster is written with no boolean on it
 
 ## Message
 
-Origin-Agent-Cluster is written with no value
+Origin-Agent-Cluster is written with no value, which a browser ignores as it ignores an absent header, so the document is not placed in the origin-keyed agent cluster the field was written to request: write `?1`
 
 ## Obligation
 
