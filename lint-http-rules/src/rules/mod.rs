@@ -345,23 +345,11 @@ impl<'a> RuleContext<'a> {
     ///
     /// In debug builds, on an undeclared def, or on one that holds its own
     /// whole message: reporting that through here would let the site say
-    /// something the catalogue does not. And on a message printing a
-    /// character its reader cannot see ([`is_unseen`](crate::helpers::shown::is_unseen)):
-    /// a site that formats a value raw rather than through
-    /// [`shown_in_finding`](crate::helpers::shown::shown_in_finding), or a
-    /// character rather than through
-    /// [`describe_char`](crate::helpers::shown::describe_char), shows an
-    /// obs-text %xA0 as a space nobody sent.
+    /// something the catalogue does not.
     pub fn report_with(&self, def: &'static ViolationDef, message: String) -> Violation {
         debug_assert!(
             def.message.is_empty(),
             "{}: {} holds its own message; report emits it",
-            self.rule_id,
-            def.id,
-        );
-        debug_assert!(
-            !message.chars().any(crate::helpers::shown::is_unseen),
-            "{}: {} prints a character nobody can see: {message:?}",
             self.rule_id,
             def.id,
         );
@@ -399,7 +387,13 @@ impl<'a> RuleContext<'a> {
             rule: self.rule_id.into(),
             violation: def.id.into(),
             severity: self.severity_for(def),
-            message,
+            // Here and not at each site: a site formatting a value raw printed
+            // an obs-text %xA0 as a space the sender did not write, and an
+            // assertion in this place found such sites in some seventy rules
+            // once the fuzzer reached them. Which characters is one decision,
+            // so it is made once. A site that names its octet in hex says
+            // more, and still should where the finding is about that octet.
+            message: crate::helpers::shown::unseen_escaped(message),
             cite: match def.spec {
                 [only] => Some(only.citation()),
                 _ => None,
@@ -3777,6 +3771,19 @@ enabled = "true"
         let resolved = unit_resolved();
         let severities = all_reporting(&[crate::lint::Severity::Warn, crate::lint::Severity::Warn]);
         let _ = reporting_context(&resolved, &severities).report_with(&FIXED, "reworded".into());
+    }
+
+    /// A value interpolated raw reaches the finding escaped: %xA0 printed as
+    /// itself reads as a space, and a C1 control or a tab not at all.
+    #[test]
+    fn a_character_nobody_can_see_is_escaped_in_the_finding() {
+        let resolved = unit_resolved();
+        let severities = all_reporting(&[crate::lint::Severity::Warn, crate::lint::Severity::Warn]);
+        let v = reporting_context(&resolved, &severities).report_with(
+            &PARAMETERISED,
+            "value 'a\u{a0}b\tc\u{80}' is \"wrong\"".into(),
+        );
+        assert_eq!(v.message, "value 'a\\u{a0}b\\tc\\u{80}' is \"wrong\"");
     }
 
     /// The table is the defs' own defaults, in declaration order — the order
