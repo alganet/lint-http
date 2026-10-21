@@ -80,11 +80,19 @@ defects! {
     /// missing `max-age` is the same message from the document's side, and a
     /// value that is empty never reaches it: the two are ordered, and this one
     /// is answered first because it is the one the operator can see.
+    ///
+    /// **`error`, with
+    /// [`STRICT_TRANSPORT_SECURITY_MAX_AGE_MISSING`], whose requirement it
+    /// stands in for.** An empty policy has no `max-age`, and the stray
+    /// separator's entry below argues its own `info` from exactly that: this
+    /// one speaks for a requirement that is broken, at the level a broken
+    /// requirement earns. It sat at `warn` after that sibling moved to `error`
+    /// on its REQUIRED, which is the far end of the comparison going stale.
     STRICT_TRANSPORT_SECURITY_EMPTY = {
         id: "strict_transport_security_empty",
         title: "The policy is written with nothing in it",
         message: "Strict-Transport-Security is empty: it states no policy, not even the max-age directive § 6.1.1 requires",
-        default_severity: Severity::Warn,
+        default_severity: Severity::Error,
         spec: &[],
     }
 
@@ -94,7 +102,7 @@ defects! {
     /// deleted or never expanded, and a policy is small enough that the
     /// difference is worth showing.
     ///
-    /// **`info`, where the entry above is `warn`, and the difference is what
+    /// **`info`, where the entry above is `error`, and the difference is what
     /// each one stands in for.** An empty policy has no `max-age`, so that
     /// entry speaks for a requirement that really is broken and reports at the
     /// level a broken requirement earns. A stray separator breaks nothing: the
@@ -173,6 +181,11 @@ defects! {
     /// extension § 6.1 anticipates being defined elsewhere — so what governs it
     /// here is the convention its consumers implement rather than the sentence
     /// quoted below, which is `includeSubDomains`'.
+    ///
+    /// `warn`, and no strength: § 6.1.2 defines the directive as valueless and
+    /// states no keyword about a value written on it, and what a user agent
+    /// makes of one is not written down, so the sender risks the subdomains
+    /// the directive was meant to cover.
     ///
     // cite(RFC 6797 § 6.1.2): "The OPTIONAL "includeSubDomains" directive is a valueless directive which, if present (i.e., it is "asserted"), signals the UA that the HSTS Policy applies to this HSTS Host as well as any subdomains of the host's domain name."
     STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_FORBIDDEN = {

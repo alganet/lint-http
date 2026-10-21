@@ -186,6 +186,11 @@ defects! {
     /// subject needs: the algorithm reads a *response*, so the same member in a
     /// request is nobody's finding.
     ///
+    /// `warn`, with [`LINK_PRELOAD_AS_INVALID`], and no strength: HTML's step
+    /// discards the member and binds no sender of the field. What is lost is
+    /// the early fetch the server asked for, and the page still loads the
+    /// resource when it needs it.
+    ///
     // cite(HTML Semantics § 4.2.4.4, label: preload as existence): "If attribs["as"] does not exist, then return false."
     LINK_PRELOAD_AS_MISSING = {
         id: "link_preload_as_missing",
@@ -213,6 +218,9 @@ defects! {
     ///
     /// `_invalid` rather than `_malformed`: the value is a perfectly good
     /// `token` and what refuses it is a set one document keeps.
+    ///
+    /// `warn`, with [`LINK_PRELOAD_AS_MISSING`], for its reason: the member is
+    /// discarded and the early fetch is lost.
     ///
     // cite(HTML Semantics § 4.2.4.4, label: preload as translation): "If destination is null, then return false."
     LINK_PRELOAD_AS_INVALID = {

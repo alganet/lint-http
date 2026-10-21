@@ -21,7 +21,7 @@ Strict-Transport-Security is empty: it states no policy, not even the max-age di
 ```toml
 [violations.strict_transport_security_empty]
 # The policy is written with nothing in it
-severity = "warn"
+severity = "error"
 ```
 
 ## Reported By

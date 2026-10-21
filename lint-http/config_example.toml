@@ -3786,7 +3786,7 @@ severity = "error"
 
 [violations.strict_transport_security_empty]
 # The policy is written with nothing in it
-severity = "warn"
+severity = "error"
 
 [violations.strict_transport_security_forbidden]
 # A policy is sent on a response the transport never secured

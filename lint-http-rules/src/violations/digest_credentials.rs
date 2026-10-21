@@ -121,6 +121,10 @@ defects! {
     /// challenge that said `realm=""` is a client that lost nothing, and the
     /// challenge is where the empty value came from.
     ///
+    /// `warn`, as [`DIGEST_CREDENTIALS_PARAMETER_MISSING`] argues: nothing on
+    /// the wire is unreadable, and what the server does with a credential it
+    /// cannot verify, § 3.4's 4xx, is the server's to decide.
+    ///
     // cite(RFC 7616 § 3.4): "If a parameter or its value is improper, or required parameters are missing, the proper response is a 4xx error code."
     DIGEST_CREDENTIALS_PARAMETER_EMPTY = {
         id: "digest_credentials_parameter_empty",
@@ -210,7 +214,15 @@ defects! {
     /// stated requirement. *Where the evidence differs in kind, the entry
     /// differs too, even when the repair is the same.*
     ///
-
+    /// A Digest credential whose `opaque` is not the one the challenge it
+    /// answers supplied. The server wrote the value to have it returned
+    /// unchanged, so a different one is a credential answering some other
+    /// challenge.
+    ///
+    /// `warn`, as [`DIGEST_CREDENTIALS_PARAMETER_MISSING`] argues: nothing on
+    /// the wire is unreadable, and what the server does with it, § 3.4's 4xx,
+    /// is the server's to decide. The sentence's "must" is lower case.
+    ///
     // cite(RFC 7616 § 3.4): "The values of the opaque and algorithm fields must be those supplied in the WWW-Authenticate response header field for the entity being requested."
     DIGEST_CREDENTIALS_OPAQUE_CONFLICTING = {
         id: "digest_credentials_opaque_conflicting",
