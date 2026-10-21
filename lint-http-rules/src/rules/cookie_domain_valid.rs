@@ -195,7 +195,7 @@ impl CookieDomainValid {
                     out.push(ctx.report_with(
                         &COOKIE_DOMAIN_EMPTY,
                         about(
-                            "Set-Cookie attribute 'Domain' is written with nothing after its '='",
+                            "Set-Cookie attribute 'Domain' is written with nothing after its '=', and a user agent ignores an empty Domain, which leaves the cookie host-only",
                         ),
                     ));
                     continue;

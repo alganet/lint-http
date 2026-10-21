@@ -75,9 +75,11 @@ impl CookiePathDefect<'_> {
     /// attribute, which is why it does not name it itself.
     pub fn message(&self) -> String {
         match self {
-            Self::Empty => "Path attribute is empty".to_string(),
+            // What § 5.2.4 does with both: the default-path, as for no Path.
+            // cite(RFC 6265 § 5.2.4): "If the attribute-value is empty or if the first character of the attribute-value is not %x2F ("/"): Let cookie-path be the default-path."
+            Self::Empty => "Path attribute is empty, so a user agent gives the cookie the default path, as though Path were not written".to_string(),
             Self::NotAbsolute(written) => {
-                format!("Path should start with '/': '{written}'")
+                format!("Path should start with '/': '{written}', and one that does not is replaced: a user agent gives the cookie the default path, as though Path were not written")
             }
             Self::PercentEncoding(defect) => {
                 let what = match defect {

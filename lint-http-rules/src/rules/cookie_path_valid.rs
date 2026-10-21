@@ -335,7 +335,10 @@ mod tests {
     fn missing_value_reports() {
         let v = check_set_cookie("SID=1; Path");
         assert!(v.is_some());
-        assert!(v.unwrap().message.contains("requires a value"));
+        assert!(v
+            .unwrap()
+            .message
+            .contains("so a user agent gives the cookie the default path"));
     }
 
     /// The rule still reports through a message, so the message is asserted —
