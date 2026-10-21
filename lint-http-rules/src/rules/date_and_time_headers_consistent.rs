@@ -317,6 +317,7 @@ impl DateAndTimeHeadersConsistent {
     /// or not a recipient could have read it, because § 8.8.2.1 constrains what
     /// the server generated. See [`stated_instant`].
     // cite(RFC 9110 § 8.8.2.1): "An origin server with a clock (as defined in Section 5.6.7) MUST NOT generate a Last-Modified date that is later than the server's time of message origination (Date, Section 6.6.1)."
+    // cite(RFC 9110 § 8.8.2.1, label: the repair the finding names): "If the last modification time is derived from implementation-specific metadata that evaluates to some time in the future, according to the origin server's clock, then the origin server MUST replace that value with the message origination date."
     fn last_modified_not_after_date(
         headers: &hyper::HeaderMap,
         date: chrono::DateTime<chrono::Utc>,
@@ -327,8 +328,10 @@ impl DateAndTimeHeadersConsistent {
         let (last_modified, text) = stated_instant(headers, "last-modified")?;
         if last_modified > date + skew {
             return Some(ctx.by_server().report_with(&LAST_MODIFIED_CONFLICTING, format!(
-                "Last-Modified '{}' is later than Date '{}'; Last-Modified must not be in the future relative to Date",
-                text, date_text
+                "Last-Modified '{}' is later than Date '{}', so the representation claims to have changed after the message carrying it was written; an origin whose modification time is in the future sends the Date instead, '{}'",
+                crate::helpers::shown::shown_in_finding(&text),
+                crate::helpers::shown::shown_in_finding(date_text),
+                crate::helpers::shown::shown_in_finding(date_text)
             )));
         }
         None
@@ -728,6 +731,13 @@ mod tests {
             assert_eq!(v.violation, "last_modified_conflicting", "{later}");
             // The octets, so a reader can find the field in the response.
             assert!(v.message.contains(later), "{}", v.message);
+            // And § 8.8.2.1's repair, which is the Date already on the message.
+            assert!(
+                v.message
+                    .ends_with("sends the Date instead, 'Wed, 21 Oct 2015 07:28:00 GMT'"),
+                "{}",
+                v.message
+            );
         }
 
         // A value that names no instant is not a time this rule can compare,
