@@ -194,7 +194,7 @@ impl Rule for ServerHeaderProductValid {
                         crate::helpers::shown::shown_in_finding(&String::from_utf8_lossy(
                             hv.as_bytes()
                         )),
-                        defect.message()
+                        defect.sentence(hv.as_bytes())
                     );
                     return Some(ctx.report_with(product_defect(defect), message));
                 }
