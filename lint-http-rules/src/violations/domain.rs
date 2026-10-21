@@ -55,7 +55,7 @@ defects! {
     /// A name over 255 octets. Not a grammar failure — every label in it may
     /// be well formed — which is why it is `_invalid` and not `_malformed`.
     ///
-    /// `warn`, and no strength, because the two fields that read a name here
+    /// `warn`, and no strength, because the fields that read a name here
     /// answer to different sentences. A `Set-Cookie` `Domain` is
     /// `domain-value = <subdomain>` under RFC 6265 § 4.1.1's SHOULD NOT, and a
     /// `From` mailbox's domain is RFC 5322 § 3.4.1's liberal syntax with an
@@ -80,7 +80,7 @@ defects! {
     /// the whole string, before it is split into labels, because neither can
     /// appear in any of them.
     ///
-    /// `warn`, and no strength, because the two fields that read a name here
+    /// `warn`, and no strength, because the fields that read a name here
     /// answer to different sentences. A `Set-Cookie` `Domain` is
     /// `domain-value = <subdomain>` under RFC 6265 § 4.1.1's SHOULD NOT, and a
     /// `From` mailbox's domain is RFC 5322 § 3.4.1's liberal syntax with an
@@ -104,7 +104,7 @@ defects! {
     /// A `.` with nothing between it and its neighbour: `a..example` or a name
     /// that opens on the separator.
     ///
-    /// `warn`, and no strength, because the two fields that read a name here
+    /// `warn`, and no strength, because the fields that read a name here
     /// answer to different sentences. A `Set-Cookie` `Domain` is
     /// `domain-value = <subdomain>` under RFC 6265 § 4.1.1's SHOULD NOT, and a
     /// `From` mailbox's domain is RFC 5322 § 3.4.1's liberal syntax with an
@@ -128,7 +128,7 @@ defects! {
     /// One label over 63 characters, in a name that may be inside its own
     /// limit.
     ///
-    /// `warn`, and no strength, because the two fields that read a name here
+    /// `warn`, and no strength, because the fields that read a name here
     /// answer to different sentences. A `Set-Cookie` `Domain` is
     /// `domain-value = <subdomain>` under RFC 6265 § 4.1.1's SHOULD NOT, and a
     /// `From` mailbox's domain is RFC 5322 § 3.4.1's liberal syntax with an
@@ -153,7 +153,7 @@ defects! {
     /// ends: § 2.3.1 asks for a letter first and RFC 1123 § 2 relaxed that to
     /// a letter or a digit, so a leading digit is not this defect.
     ///
-    /// `warn`, and no strength, because the two fields that read a name here
+    /// `warn`, and no strength, because the fields that read a name here
     /// answer to different sentences. A `Set-Cookie` `Domain` is
     /// `domain-value = <subdomain>` under RFC 6265 § 4.1.1's SHOULD NOT, and a
     /// `From` mailbox's domain is RFC 5322 § 3.4.1's liberal syntax with an
@@ -177,7 +177,7 @@ defects! {
     /// A label octet outside letters, digits and hyphen — an underscore, most
     /// often.
     ///
-    /// `warn`, and no strength, because the two fields that read a name here
+    /// `warn`, and no strength, because the fields that read a name here
     /// answer to different sentences. A `Set-Cookie` `Domain` is
     /// `domain-value = <subdomain>` under RFC 6265 § 4.1.1's SHOULD NOT, and a
     /// `From` mailbox's domain is RFC 5322 § 3.4.1's liberal syntax with an
