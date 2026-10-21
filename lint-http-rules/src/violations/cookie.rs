@@ -194,6 +194,12 @@ defects! {
     /// them alike — both take the default-path — but the operator's fix does not,
     /// and neither does the message.
     ///
+    /// `warn`, on the line this subject draws between losing the cookie and
+    /// losing an attribute: § 5.2.4 keeps the cookie and gives it the
+    /// default-path, so what is lost is the scope the server asked for. That
+    /// sentence is the user agent's algorithm and binds no sender, so the entry
+    /// states no strength.
+    ///
     // cite(RFC 6265 § 5.2.4): "If the attribute-value is empty or if the first character of the attribute-value is not %x2F ("/"):"
     COOKIE_PATH_MISSING = {
         id: "cookie_path_missing",
@@ -204,6 +210,12 @@ defects! {
     }
 
     /// `Path=` with nothing after the `=`.
+    ///
+    /// `warn`, on the line this subject draws between losing the cookie and
+    /// losing an attribute: § 5.2.4 keeps the cookie and gives it the
+    /// default-path, so what is lost is the scope the server asked for. That
+    /// sentence is the user agent's algorithm and binds no sender, so the entry
+    /// states no strength.
     ///
     // cite(RFC 6265 § 5.2.4): "If the attribute-value is empty or if the first character of the attribute-value is not %x2F ("/"):"
     COOKIE_PATH_EMPTY = {
@@ -217,6 +229,12 @@ defects! {
     /// A `Path` that does not start with `/`, which the user agent discards in
     /// favour of the default-path — so the scope the server asked for is not the
     /// scope the cookie gets.
+    ///
+    /// `warn`, on the line this subject draws between losing the cookie and
+    /// losing an attribute: § 5.2.4 keeps the cookie and gives it the
+    /// default-path, so what is lost is the scope the server asked for. That
+    /// sentence is the user agent's algorithm and binds no sender, so the entry
+    /// states no strength.
     ///
     // cite(RFC 6265 § 5.2.4): "If the attribute-value is empty or if the first character of the attribute-value is not %x2F ("/"):"
     COOKIE_PATH_LEADING_SLASH_MISSING = {
@@ -316,6 +334,11 @@ defects! {
     /// [`COOKIE_PATH_MISSING`] is separate from its own: this sender never
     /// wrote a value, and `Domain=` wrote its `=` and an empty one.
     ///
+    /// `warn`, on the line this subject draws between losing the cookie and
+    /// losing an attribute: what § 5.2.3 leaves undefined is the processing of
+    /// the attribute, and the cookie-pair before it is read either way. The
+    /// sentence binds no sender, so the entry states no strength.
+    ///
     // cite(RFC 6265 § 5.2.3): "If the attribute-value is empty, the behavior is undefined."
     COOKIE_DOMAIN_MISSING = {
         id: "cookie_domain_missing",
@@ -331,6 +354,11 @@ defects! {
     /// and it came to nothing. The first is the shape `cookie_path_empty` and
     /// `cookie_expires_empty` name for their attributes; the second is reached
     /// through the domain reader, after § 5.2.3 has taken the dot off.
+    ///
+    /// `warn`, on the line this subject draws between losing the cookie and
+    /// losing an attribute: what § 5.2.3 leaves undefined is the processing of
+    /// the attribute, and the cookie-pair before it is read either way. The
+    /// sentence binds no sender, so the entry states no strength.
     ///
     // cite(RFC 6265 § 5.2.3): "If the attribute-value is empty, the behavior is undefined."
     // cite(RFC 6265 § 5.2.3): "Let cookie-domain be the attribute-value without the leading %x2E (".") character."
@@ -449,6 +477,12 @@ defects! {
     /// for a string that is not an address, so nothing but an identical
     /// request host can ever be sent it.
     ///
+    /// `warn`, on the line this subject draws between losing the cookie and
+    /// losing an attribute: the cookie is kept and reaches its own host, and
+    /// what is lost is the wider scope the attribute asked for. § 5.1.3 is the
+    /// user agent's domain-match and binds no sender, so the entry states no
+    /// strength.
+    ///
     // cite(RFC 6265 § 5.1.3): "The string is a host name (i.e., not an IP address)."
     COOKIE_DOMAIN_IPV4_ADDRESS_FORBIDDEN = {
         id: "cookie_domain_ipv4_address_forbidden",
@@ -461,6 +495,12 @@ defects! {
     /// A bracketed IPv6 literal, for the same reason as the IPv4 form — kept
     /// apart from it because the two are written differently and an operator
     /// looking at a report is looking for one of them.
+    ///
+    /// `warn`, on the line this subject draws between losing the cookie and
+    /// losing an attribute: the cookie is kept and reaches its own host, and
+    /// what is lost is the wider scope the attribute asked for. § 5.1.3 is the
+    /// user agent's domain-match and binds no sender, so the entry states no
+    /// strength.
     ///
     // cite(RFC 6265 § 5.1.3): "The string is a host name (i.e., not an IP address)."
     COOKIE_DOMAIN_IPV6_LITERAL_FORBIDDEN = {
@@ -535,6 +575,11 @@ defects! {
     /// and a negative `Max-Age` is how a cookie is deleted — the algorithm is
     /// what a user agent runs, so it is what the entry measures. The sender's
     /// grammar it leaves out is [`COOKIE_MAX_AGE_NUMERAL_MALFORMED`]'s.
+    ///
+    /// `warn`, on the line this subject draws between losing the cookie and
+    /// losing an attribute: the cookie is stored, as a session cookie, and the
+    /// lifetime is what is lost. § 5.2.2 is the user agent's algorithm and binds
+    /// no sender, so the entry states no strength.
     ///
     // cite(RFC 6265 § 5.2.2): "If the remainder of attribute-value contains a non-DIGIT character, ignore the cookie-av."
     COOKIE_MAX_AGE_MALFORMED = {
@@ -1336,6 +1381,18 @@ defects! {
     /// `Secure` cookie sent there over `http` is not this entry: RFC 6265bis
     /// § 5.8.3 names "localhost" as the host most user agents trust.
     ///
+    /// **`Must`, held at `warn`: below the MUST that opens § 5.4, which binds
+    /// the user agent sending this field, and one level above
+    /// [`COOKIE_SCOPE_IGNORED`]'s `info`.** Both read a store the proxy rebuilt
+    /// from the `Set-Cookie` lines it saw, and § 5.3 step 11 lets a later line
+    /// replace a cookie of the same name, domain and path. A replacement
+    /// without `Secure`, on an exchange that did not pass through here, would
+    /// make this request right, and that doubt argues the keyword down for
+    /// both. What separates them is what is lost: here it is the value the
+    /// server marked too sensitive for clear text, already on the wire.
+    ///
+    // cite(RFC 6265 § 5.4): "The user agent MUST use an algorithm equivalent to the following algorithm to compute the "cookie-string" from a cookie store and a request-uri:"
+    // cite(RFC 6265 § 5.3): "If the cookie store contains a cookie with the same name, domain, and path as the newly created cookie:"
     // cite(RFC 6265 § 5.4): "If the cookie's secure-only-flag is true, then the request-uri's scheme must denote a "secure" protocol (as defined by the user agent)."
     COOKIE_SECURE_IGNORED = {
         id: "cookie_secure_ignored",
@@ -1343,6 +1400,13 @@ defects! {
         message: "",
         default_severity: Severity::Warn,
         spec: &[RFC_6265_5_4],
+        strength: Strength::Must,
+        departure: "The MUST is § 5.4's and binds the user agent that sent the field. \
+            The store it is judged against is the proxy's rebuilding of the Set-Cookie \
+            lines it saw, and a replacement without Secure on an exchange that did not \
+            pass through here would make the request right, the doubt that holds \
+            `cookie_scope_ignored` at info. What is lost here is the value itself, in \
+            clear text, so it stops one level above that sibling.",
     }
 
     /// A cookie sent where the store's own rules exclude it: one whose expiry

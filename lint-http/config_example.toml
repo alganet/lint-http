@@ -2073,6 +2073,8 @@ severity = "error"
 
 [violations.cookie_secure_ignored]
 # A Secure cookie is sent over a scheme that is not secure
+# MUST obliges the sender, so this defaults to error.
+# Departs from that: The MUST is § 5.4's and binds the user agent that sent the field. The store it is judged against is the proxy's rebuilding of the Set-Cookie lines it saw, and a replacement without Secure on an exchange that did not pass through here would make the request right, the doubt that holds `cookie_scope_ignored` at info. What is lost here is the value itself, in clear text, so it stops one level above that sibling.
 severity = "warn"
 
 [violations.cookie_secure_missing]
