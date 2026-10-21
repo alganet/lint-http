@@ -118,7 +118,11 @@ impl CookieDomainDefect {
     pub fn message(&self) -> String {
         match self {
             Self::Empty => "empty domain".to_string(),
-            Self::EmptyAfterLeadingDot => "domain empty after removing leading dot".to_string(),
+            Self::EmptyAfterLeadingDot => {
+                // § 5.3 sets the host-only flag for an empty domain-attribute.
+                // cite(RFC 6265 § 5.3): "Set the cookie's host-only-flag to true."
+                "domain empty after removing leading dot, which leaves the cookie host-only, as though Domain were not written".to_string()
+            }
             Self::WhitespaceOrControl => {
                 "domain contains whitespace or control characters".to_string()
             }
