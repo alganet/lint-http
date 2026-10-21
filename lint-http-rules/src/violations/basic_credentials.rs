@@ -49,6 +49,10 @@ defects! {
     /// thing from an absent one, which is why this is not read as "the user-id
     /// is missing".
     ///
+    /// `warn`, and no strength: § 2 describes how the user-pass is built and
+    /// states no keyword. A server that cannot split the user-id from the
+    /// password answers with its challenge, so what is lost is one round trip.
+    ///
     // cite(RFC 7617 § 2): "constructs the user-pass by concatenating the user-id, a single colon (":") character, and the password"
     BASIC_CREDENTIALS_SEPARATOR_MISSING = {
         id: "basic_credentials_separator_missing",

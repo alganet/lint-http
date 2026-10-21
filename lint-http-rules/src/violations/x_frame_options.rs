@@ -86,9 +86,9 @@ defects! {
     /// sender writing it is not guessing — it is reading a document that was
     /// once the definition.
     ///
-    /// **Level with [`X_FRAME_OPTIONS_INVALID`], where `pragma_obsolete` sits
-    /// below its sibling, and the difference is what the retired value leaves
-    /// behind.** A `Pragma` nothing acts on misleads no recipient and leaves
+    /// **`error`, level with [`X_FRAME_OPTIONS_INVALID`], where
+    /// `pragma_obsolete` sits below its sibling, and the difference is what the
+    /// retired value leaves behind.** A `Pragma` nothing acts on misleads no recipient and leaves
     /// the exchange as it was. Nothing honours this one either, and what that
     /// leaves is a resource as embeddable as it would be after a typo: every
     /// browser treats the value as unrecognised.

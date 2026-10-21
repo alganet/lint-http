@@ -125,6 +125,12 @@ defects! {
     /// quote the field that gives the word its meaning, because the field that
     /// forbids it says nothing about it at all.
     ///
+    /// `warn`, with
+    /// [`CONTENT_CODING_WILDCARD_FORBIDDEN`](crate::violations::content_coding::CONTENT_CODING_WILDCARD_FORBIDDEN),
+    /// and no strength, for its reason: the sentence quoted gives the word its
+    /// meaning in another field, and what is lost is the type of a
+    /// representation that is still delivered.
+    ///
     // cite(RFC 9110 § 12.5.1): "The asterisk "*" character is used to group media types into ranges, with "*/*" indicating all media types and "type/*" indicating all subtypes of that type."
     MEDIA_TYPE_WILDCARD_FORBIDDEN = {
         id: "media_type_wildcard_forbidden",

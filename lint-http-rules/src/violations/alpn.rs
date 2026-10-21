@@ -63,6 +63,11 @@ defects! {
     /// subject that holds without configuration: it is arithmetic on the wire
     /// format rather than a question about which names a deployment serves.
     ///
+    /// `warn`, with [`ALPN_PROTOCOL_NAME_UNLISTED`], and no strength: the
+    /// vector's bound is structure rather than a keyword. A name no handshake
+    /// can carry is an alternative no client can use, and the origin that
+    /// advertised it still answers.
+    ///
     // cite(RFC 7301 § 3.1): "opaque ProtocolName<1..2^8-1>;"
     // cite(RFC 7301 § 3.1): ""ProtocolNameList" contains the list of protocols advertised by the client, in descending order of preference."
     ALPN_PROTOCOL_NAME_LENGTH_INVALID = {

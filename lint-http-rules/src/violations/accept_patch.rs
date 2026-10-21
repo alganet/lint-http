@@ -97,6 +97,10 @@ defects! {
     /// advertisement's subject rather than on the method's: the finding needs a
     /// stored `Accept-Patch`, and without one there is nothing to disagree with.
     ///
+    /// `warn`, and no strength: § 3.1 says what the advertisement means and
+    /// states no keyword. The request is answerable, and what the client loses
+    /// is a `415` it could have avoided by reading what it was told.
+    ///
     // cite(RFC 5789 § 3.1): "The presence of a specific patch document format in this header indicates that that specific format is allowed on the resource identified by the Request-URI."
     ACCEPT_PATCH_IGNORED = {
         id: "accept_patch_ignored",

@@ -64,6 +64,10 @@ defects! {
     /// is why the sentence quoted is the one that gives the symbol its only
     /// meaning, in the other field.
     ///
+    /// `warn`, and no strength: the quoted sentence gives `*` its meaning in
+    /// another field and binds no sender of this one. What is lost is the name
+    /// of the transformation a recipient would have to undo.
+    ///
     // cite(RFC 9110 § 12.5.3): "The asterisk "*" symbol in an Accept-Encoding field matches any available content coding not explicitly listed in the field."
     CONTENT_CODING_WILDCARD_FORBIDDEN = {
         id: "content_coding_wildcard_forbidden",

@@ -242,10 +242,10 @@ defects! {
     ///
     /// The embedder policy's twin of
     /// [`cross_origin_opener_policy_report_to_malformed`](CROSS_ORIGIN_OPENER_POLICY_REPORT_TO_MALFORMED),
-    /// with the same reading and the same level: obtaining an embedder policy
-    /// sets each of the two endpoints only from a String, so on the enforcing
-    /// field the reports are lost and on the report-only field the header does
-    /// nothing at all.
+    /// with the same reading and the same level, `warn`: obtaining an embedder
+    /// policy sets each of the two endpoints only from a String, so on the
+    /// enforcing field the reports are lost and on the report-only field the
+    /// header does nothing at all.
     ///
     // cite(HTML § 7.1.4.1): "The token may also have attached parameters; of these, the "report-to" parameter can have a string value that is the name of an appropriate endpoint."
     // cite(HTML § 7.1.4.1): "If parsedItem[1]["report-to"] exists and it is a string, then set policy's reporting endpoint to parsedItem[1]["report-to"]."

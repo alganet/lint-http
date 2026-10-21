@@ -183,6 +183,10 @@ defects! {
     /// mistake, and a sender reading that finding would go looking for a
     /// missing quote instead of a wildcard that this field has no place for.
     ///
+    /// `warn`, and no strength: § 8.8.3 says what an entity tag consists of and
+    /// states no keyword. The response is delivered, and what is lost is a tag
+    /// a client could make a conditional request from.
+    ///
     // cite(RFC 9110 § 8.8.3): "An entity tag consists of an opaque quoted string, possibly prefixed by a weakness indicator."
     ETAG_WILDCARD_FORBIDDEN = {
         id: "etag_wildcard_forbidden",

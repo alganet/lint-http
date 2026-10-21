@@ -107,6 +107,11 @@ defects! {
     /// case-insensitively, and never against the registry — § 7.3 puts
     /// registration behind IETF Review, which no linter stands in for.
     ///
+    /// `warn`, and no strength, though the consequence is framing: the list is
+    /// the operator's and not every recipient's, so the finding is that this
+    /// deployment would not decode the message, which a recipient that knows
+    /// the coding does.
+    ///
     // cite(RFC 9112 § 7, label: transfer-coding names): "All transfer-coding names are case-insensitive and ought to be registered within the HTTP Transfer Coding registry, as defined in Section 7.3."
     TRANSFER_CODING_UNREGISTERED = {
         id: "transfer_coding_unregistered",

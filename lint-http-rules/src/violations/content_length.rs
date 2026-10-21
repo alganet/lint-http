@@ -81,6 +81,11 @@ defects! {
     /// captured length counts octets with the transfer coding resolved and any
     /// `Content-Encoding` left alone, which is what the field counts too.
     ///
+    /// **`error`, and no strength: framing is the argument.** § 6.2 says what
+    /// the field provides and states no keyword, and a recipient framing by a
+    /// length the octets do not match loses the next message on the connection
+    /// or waits for octets that are not coming.
+    ///
     // cite(RFC 9112 § 6.2): "For messages that do include content, the Content-Length field value provides the framing information necessary for determining where the data (and message) ends."
     CONTENT_LENGTH_CONFLICTING = {
         id: "content_length_conflicting",

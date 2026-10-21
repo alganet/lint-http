@@ -64,6 +64,10 @@ defects! {
     /// between them would have to claim that a `Accept: text/*` is as wrong as
     /// a `Content-Type: text/*`, which is exactly backwards.
     ///
+    /// `warn`, and no strength: the sentence gives the asterisk its meaning
+    /// and states no keyword. The request is still answered, and what is lost
+    /// is the one preference the member was written to state.
+    ///
     // cite(RFC 9110 § 12.5.1): "The asterisk "*" character is used to group media types into ranges, with "*/*" indicating all media types and "type/*" indicating all subtypes of that type."
     MEDIA_RANGE_WILDCARD_INVALID = {
         id: "media_range_wildcard_invalid",

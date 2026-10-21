@@ -357,6 +357,10 @@ defects! {
     /// data frame of this direction in it is no evidence, and nothing is
     /// reported; a data frame still in it decides as before.
     ///
+    /// `warn`, and no strength: § 5.4 defines a fragmented message and states no
+    /// keyword about a continuation outside one, and the evidence is a history
+    /// bounded per connection.
+    ///
     // cite(RFC 6455 § 5.4): "A fragmented message consists of a single frame with the FIN bit clear and an opcode other than 0, followed by zero or more frames with the FIN bit clear and the opcode set to 0, and terminated by a single frame with the FIN bit set and an opcode of 0."
     WEBSOCKET_FRAME_CONTINUATION_UNSOLICITED = {
         id: "websocket_frame_continuation_unsolicited",

@@ -406,6 +406,10 @@ defects! {
     /// exists** — so a recipient has nothing to fall back on and the content
     /// cannot be applied at all.
     ///
+    /// `warn`, and no strength: § 2 says no default format exists and states no
+    /// keyword about naming one. A server that cannot apply the content answers
+    /// with an error status, so the request fails where the client can see it.
+    ///
     // cite(RFC 5789 § 2): "Therefore, there is no single default patch document format that implementations are required to support."
     METHOD_PATCH_CONTENT_TYPE_MISSING = {
         id: "method_patch_content_type_missing",

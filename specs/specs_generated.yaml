@@ -756,13 +756,13 @@ sources:
     snippet: Regardless of whether a character encoding declaration is present or not, the actual character encoding used to encode the document must be UTF-8.
     cited_by:
     - file: lint-http-rules/src/violations/charset.rs
-      line: 245
+      line: 249
   - label: charset (2)
     section: § 4.2.5.4
     snippet: Those requirements necessitate that the document's character encoding declaration, if it exists, specifies an encoding label using an ASCII case-insensitive match for "utf-8".
     cited_by:
     - file: lint-http-rules/src/violations/charset.rs
-      line: 244
+      line: 248
   - label: charset_present
     section: § 4.2.5.4
     snippet: If an HTML document does not start with a BOM, and its encoding is not explicitly given by Content-Type metadata, and the document is not an iframe srcdoc document, then the encoding must be specified using a meta element with a charset attribute or a meta element with an http-equiv attribute in the Encoding declaration state.
@@ -946,7 +946,7 @@ sources:
     - file: lint-http-rules/src/rules/charset_present.rs
       line: 316
     - file: lint-http-rules/src/violations/charset.rs
-      line: 275
+      line: 279
   - label: etag_or_last_modified_present
     section: § 9.2.2
     snippet: Set request's cache mode to "no-store".
@@ -962,7 +962,7 @@ sources:
     snippet: The parameter's value must be "utf-8".
     cited_by:
     - file: lint-http-rules/src/violations/charset.rs
-      line: 274
+      line: 278
   - label: charset_present
     section: § 17.7
     snippet: The charset parameter may be provided. The parameter's value must be "utf-8". This parameter serves no purpose; it is only allowed for compatibility with legacy servers.
@@ -992,7 +992,7 @@ sources:
     - file: lint-http-rules/src/registries/encoding_labels.rs
       line: 14
     - file: lint-http-rules/src/violations/charset.rs
-      line: 160
+      line: 164
   - label: lint-http-rules/src/registries/mod.rs
     section: § 4.2
     snippet: If label is an ASCII case-insensitive match for any of the labels listed in the table below, then return the corresponding encoding; otherwise return failure.
@@ -4338,7 +4338,7 @@ sources:
     snippet: The encoding process represents 24-bit groups of input bits as output strings of 4 encoded characters.
     cited_by:
     - file: lint-http-rules/src/violations/base64.rs
-      line: 112
+      line: 116
   - label: base64 rejects non-alphabet
     section: § 3.3
     snippet: Implementations MUST reject the encoded data if it contains characters outside the base alphabet when interpreting base-encoded data, unless the specification referring to this document explicitly states otherwise.
@@ -4364,7 +4364,7 @@ sources:
     - file: lint-http-rules/src/helpers/websocket.rs
       line: 250
     - file: lint-http-rules/src/violations/base64.rs
-      line: 142
+      line: 146
 - label: RFC 4918
   url: https://www.rfc-editor.org/rfc/rfc4918.html
   fragments:
@@ -4942,7 +4942,7 @@ sources:
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 281
     - file: lint-http-rules/src/violations/accept_patch.rs
-      line: 100
+      line: 104
   - label: patch_partial_update
     section: § 2
     snippet: Note that entity-headers contained in the request apply only to the contained patch document and MUST NOT be applied to the resource being modified.
@@ -4968,7 +4968,7 @@ sources:
     - file: lint-http-rules/src/rules/patch_partial_update.rs
       line: 185
     - file: lint-http-rules/src/violations/method.rs
-      line: 409
+      line: 413
 - label: RFC 5952
   url: https://www.rfc-editor.org/rfc/rfc5952.html
   fragments:
@@ -5872,7 +5872,7 @@ sources:
     snippet: It is invalid to specify a value other than "UTF-8" in the "charset" MIME parameter (see Section 10.1).
     cited_by:
     - file: lint-http-rules/src/violations/charset.rs
-      line: 297
+      line: 301
   - label: charset_present
     section: § 3.1
     snippet: The charset (see [RFC3536] for internationalization terminology) for vCard is UTF-8 as defined in [RFC3629]. There is no way to override this.
@@ -6342,7 +6342,7 @@ sources:
     snippet: A fragmented message consists of a single frame with the FIN bit clear and an opcode other than 0, followed by zero or more frames with the FIN bit clear and the opcode set to 0, and terminated by a single frame with the FIN bit set and an opcode of 0.
     cited_by:
     - file: lint-http-rules/src/violations/websocket_frame.rs
-      line: 360
+      line: 364
   - label: websocket_frame (8)
     section: § 5.4
     snippet: Control frames themselves MUST NOT be fragmented.
@@ -6354,7 +6354,7 @@ sources:
     snippet: The fragments of one message MUST NOT be interleaved between the fragments of another message unless an extension has been negotiated that can interpret the interleaving.
     cited_by:
     - file: lint-http-rules/src/violations/websocket_frame.rs
-      line: 378
+      line: 382
   - label: websocket_frame (10)
     section: § 5.5
     snippet: All control frames MUST have a payload length of 125 bytes or less and MUST NOT be fragmented.
@@ -7013,7 +7013,7 @@ sources:
     - file: lint-http-rules/src/rules/content_type_valid.rs
       line: 420
     - file: lint-http-rules/src/violations/media_type.rs
-      line: 263
+      line: 269
   - label: link_header_valid
     section: § 4.2
     snippet: 'Type and subtype names MUST conform to the following ABNF:'
@@ -7031,7 +7031,7 @@ sources:
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
       line: 241
     - file: lint-http-rules/src/violations/media_type.rs
-      line: 206
+      line: 212
   - label: link_header_valid (3)
     section: § 4.2
     snippet: restricted-name-chars = ALPHA / DIGIT / "!" / "#" / "$" / "&" / "-" / "^" / "_"
@@ -7047,7 +7047,7 @@ sources:
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
       line: 235
     - file: lint-http-rules/src/violations/media_type.rs
-      line: 181
+      line: 187
   - label: link_header_valid (5)
     section: § 4.2
     snippet: restricted-name-chars =/ "." ; Characters before first dot always ; specify a facet name
@@ -7065,7 +7065,7 @@ sources:
     snippet: Parameter names are case-insensitive and no meaning is attached to the order in which they appear.
     cited_by:
     - file: lint-http-rules/src/violations/media_type.rs
-      line: 262
+      line: 268
   - label: media_type_suffix_valid
     section: § 4.2.8
     snippet: '"+suffix" constructs for as-yet unregistered structured syntaxes SHOULD NOT be used, given the possibility of conflicts with future suffix definitions.'
@@ -7073,7 +7073,7 @@ sources:
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
       line: 291
     - file: lint-http-rules/src/violations/media_type.rs
-      line: 236
+      line: 242
   - label: media_type_suffix_valid (2)
     section: § 4.2.8
     snippet: By the same token, media types MUST NOT be given names incorporating suffixes for structured syntaxes they do not actually employ.
@@ -7641,13 +7641,13 @@ sources:
     snippet: '"ProtocolNameList" contains the list of protocols advertised by the client, in descending order of preference.'
     cited_by:
     - file: lint-http-rules/src/violations/alpn.rs
-      line: 67
+      line: 72
   - label: alpn (2)
     section: § 3.1
     snippet: opaque ProtocolName<1..2^8-1>;
     cited_by:
     - file: lint-http-rules/src/violations/alpn.rs
-      line: 66
+      line: 71
   - label: alt_svc_protocol_registered
     section: § 3.1
     snippet: Protocols are named by IANA-registered, opaque, non-empty byte strings, as described further in Section 6 ("IANA Considerations") of this document.
@@ -7917,7 +7917,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1474
     - file: lint-http-rules/src/violations/basic_credentials.rs
-      line: 67
+      line: 71
   - label: basic-credentials base64
     section: § 2
     snippet: and obtains the basic-credentials by encoding this octet sequence using Base64
@@ -7931,7 +7931,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1466
     - file: lint-http-rules/src/violations/basic_credentials.rs
-      line: 52
+      line: 56
 - label: RFC 7692
   url: https://www.rfc-editor.org/rfc/rfc7692.html
   fragments:
@@ -8041,7 +8041,7 @@ sources:
     snippet: The ALPN protocol name is used to identify the application protocol or suite of protocols used by the alternative service.
     cited_by:
     - file: lint-http-rules/src/violations/alpn.rs
-      line: 90
+      line: 95
   - label: alt_svc
     section: § 3
     snippet: A field value containing the special value "clear" indicates that the origin requests all alternatives for that origin to be invalidated (including those specified in the same response, in case of an invalid reply containing both "clear" and alternative services).
@@ -8053,19 +8053,19 @@ sources:
     snippet: 'In order to have precisely one way to represent any ALPN protocol name, the following additional constraints apply:'
     cited_by:
     - file: lint-http-rules/src/violations/alt_svc.rs
-      line: 494
+      line: 499
   - label: alt_svc (3)
     section: § 3.1
     snippet: Clients MUST ignore "persist" parameters with values other than "1".
     cited_by:
     - file: lint-http-rules/src/violations/alt_svc.rs
-      line: 526
+      line: 531
   - label: alt_svc (4)
     section: § 3.1
     snippet: This specification only defines a single value for "persist".
     cited_by:
     - file: lint-http-rules/src/violations/alt_svc.rs
-      line: 525
+      line: 530
   - label: alt_svc (5)
     section: § 8
     snippet: An internationalized domain name that appears in either the header field (Section 3) or the HTTP/2 frame (Section 4) MUST be expressed using A-labels ([RFC5890], Section 2.3.2.1).
@@ -8099,7 +8099,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_h3_advertisement_valid.rs
       line: 38
     - file: lint-http-rules/src/violations/alt_svc.rs
-      line: 495
+      line: 500
   - label: alt_svc_h3_advertisement_valid (3)
     section: § 3
     snippet: clear         = %s"clear"; "clear", case-sensitive
@@ -8177,7 +8177,7 @@ sources:
     - file: lint-http-rules/src/violations/alt_svc.rs
       line: 427
     - file: lint-http-rules/src/violations/alt_svc.rs
-      line: 458
+      line: 463
   - label: alt_svc_header_syntax (10)
     section: § 3
     snippet: The field value consists either of a list of values, each of which indicates one alternative service, or the keyword "clear".
@@ -8267,7 +8267,7 @@ sources:
     - file: lint-http-rules/src/violations/alt_svc.rs
       line: 62
     - file: lint-http-rules/src/violations/alt_svc.rs
-      line: 589
+      line: 594
   - label: alt_svc_protocol_registered
     section: § 2
     snippet: An Application Layer Protocol Negotiation (ALPN) protocol name, as per [RFC7301]
@@ -9170,9 +9170,9 @@ sources:
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 308
     - file: lint-http-rules/src/violations/media_range.rs
-      line: 67
+      line: 71
     - file: lint-http-rules/src/violations/media_type.rs
-      line: 128
+      line: 134
   - label: accept_and_content_type_negotiation (11)
     section: § 12.5.1
     snippet: The media-range can include media type parameters that are applicable to that range.
@@ -9344,7 +9344,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_encoding_parameter_valid.rs
       line: 288
     - file: lint-http-rules/src/violations/content_coding.rs
-      line: 67
+      line: 71
   - label: accept_encoding_parameter_valid (6)
     section: § 12.5.3
     snippet: The field value is evaluated the same way as in a request.
@@ -9808,7 +9808,7 @@ sources:
     - file: lint-http-rules/src/rules/authorization_credentials_valid.rs
       line: 311
     - file: lint-http-rules/src/violations/credentials.rs
-      line: 90
+      line: 95
   - label: cache_coherence
     section: § 15.3.1
     snippet: The content sent in a 200 response depends on the request method.
@@ -9910,7 +9910,7 @@ sources:
     snippet: In the fields defined by this document, charset names appear either in parameters (Content-Type), or, for Accept-Encoding, in the form of a plain token.
     cited_by:
     - file: lint-http-rules/src/violations/charset.rs
-      line: 101
+      line: 105
   - label: charset_present
     section: § 8.2
     snippet: In a response to a HEAD request, the representation header fields describe the representation data that would have been enclosed in the content if the same request had been a GET.
@@ -9974,7 +9974,7 @@ sources:
     - file: lint-http-rules/src/rules/compression_and_transfer_encoding_consistent.rs
       line: 280
     - file: lint-http-rules/src/violations/content_coding.rs
-      line: 103
+      line: 107
   - label: compression_and_transfer_encoding_consistent (4)
     section: § 8.4
     snippet: Unlike Transfer-Encoding (Section 6.1 of [HTTP/1.1]), the codings listed in Content-Encoding are a characteristic of the representation; the representation is defined in terms of the coded form, and all other metadata about the representation is about the coded form unless otherwise noted in the metadata definition.
@@ -10662,13 +10662,13 @@ sources:
     snippet: if the origin server sends the same validator for a representation with a gzip content coding applied as it does for a representation with no content coding, then that validator is weak.
     cited_by:
     - file: lint-http-rules/src/violations/etag.rs
-      line: 232
+      line: 236
   - label: etag (2)
     section: § 8.8.3.3
     snippet: Content codings are a property of the representation data, so a strong entity tag for a content-encoded representation has to be distinct from the entity tag of an unencoded representation to prevent potential conflicts during cache updates and range requests.
     cited_by:
     - file: lint-http-rules/src/violations/etag.rs
-      line: 233
+      line: 237
   - label: etag_and_content_encoding_consistent
     section: § 8.8.1
     snippet: A "strong validator" is representation metadata that changes value whenever a change occurs to the representation data that would be observable in the content of a 200 (OK) response to GET.
@@ -10854,11 +10854,11 @@ sources:
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
       line: 185
     - file: lint-http-rules/src/violations/method.rs
-      line: 458
+      line: 462
     - file: lint-http-rules/src/violations/method.rs
-      line: 471
+      line: 475
     - file: lint-http-rules/src/violations/method.rs
-      line: 511
+      line: 515
   - label: head_response_headers_match_get (5)
     section: § 8.8
     snippet: In responses to safe requests, validator fields describe the selected representation chosen by the origin server while handling the response.
@@ -10878,7 +10878,7 @@ sources:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
       line: 169
     - file: lint-http-rules/src/violations/method.rs
-      line: 500
+      line: 504
   - label: head_response_headers_match_get (8)
     section: § 8.8.1
     snippet: or a desire of the resource owner to group representations by some self-determined set of equivalency rather than unique sequences of data.
@@ -10898,7 +10898,7 @@ sources:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
       line: 171
     - file: lint-http-rules/src/violations/method.rs
-      line: 501
+      line: 505
   - label: head_response_headers_match_get (11)
     section: § 9.3.2
     snippet: However, a server MAY omit header fields for which a value is determined only while generating the content.
@@ -10922,7 +10922,7 @@ sources:
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 197
     - file: lint-http-rules/src/violations/method.rs
-      line: 427
+      line: 431
   - label: field-name grammar
     section: § A
     snippet: field-name = token field-value = *field-content
@@ -11528,7 +11528,7 @@ sources:
     - file: lint-http-rules/src/violations/credentials.rs
       line: 68
     - file: lint-http-rules/src/violations/credentials.rs
-      line: 107
+      line: 112
   - label: lint-http-rules/src/helpers/auth.rs (8)
     section: § 11.5
     snippet: For historical reasons, a sender MUST only generate the quoted-string syntax.
@@ -11984,7 +11984,7 @@ sources:
     - file: lint-http-rules/src/helpers/content_coding.rs
       line: 36
     - file: lint-http-rules/src/violations/content_coding.rs
-      line: 81
+      line: 85
   - label: lint-http-rules/src/helpers/content_coding.rs (4)
     section: § 8.4
     snippet: The "Content-Encoding" header field indicates what content codings have been applied to the representation, beyond those inherent in the media type, and thus what decoding mechanisms have to be applied in order to obtain data in the media type referenced by the Content-Type header field.
@@ -12002,7 +12002,7 @@ sources:
     - file: lint-http-rules/src/rules/compression_and_transfer_encoding_consistent.rs
       line: 206
     - file: lint-http-rules/src/violations/content_coding.rs
-      line: 123
+      line: 127
   - label: lint-http-rules/src/helpers/content_coding.rs (6)
     section: § 8.4.1.1
     snippet: A recipient SHOULD consider "x-compress" to be equivalent to "compress".
@@ -12060,9 +12060,9 @@ sources:
     - file: lint-http-rules/src/helpers/content_length.rs
       line: 91
     - file: lint-http-rules/src/violations/content_length.rs
-      line: 129
+      line: 134
     - file: lint-http-rules/src/violations/content_length.rs
-      line: 147
+      line: 152
   - label: lint-http-rules/src/helpers/content_length.rs (4)
     section: § 8.6
     snippet: When transferring a representation as content, Content-Length refers specifically to the amount of data enclosed so that it can be used to delimit framing
@@ -13104,7 +13104,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
       line: 352
     - file: lint-http-rules/src/violations/method.rs
-      line: 585
+      line: 589
   - label: lint-http-rules/src/helpers/response_content.rs (5)
     section: § 9.3.2
     snippet: The HEAD method is identical to GET except that the server MUST NOT send content in the response.
@@ -13120,7 +13120,7 @@ sources:
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
       line: 178
     - file: lint-http-rules/src/violations/method.rs
-      line: 546
+      line: 550
   - label: lint-http-rules/src/helpers/rule_config.rs
     section: § 16.1.1
     snippet: The "Hypertext Transfer Protocol (HTTP) Method Registry", maintained by IANA at <https://www.iana.org/assignments/http-methods>, registers method names.
@@ -13338,7 +13338,7 @@ sources:
     - file: lint-http-rules/src/rules/etag_syntax.rs
       line: 177
     - file: lint-http-rules/src/violations/etag.rs
-      line: 186
+      line: 190
   - label: entity-tag grammar
     section: § 8.8.3
     snippet: entity-tag = [ weak ] opaque-tag weak = %s"W/" opaque-tag = DQUOTE *etagc DQUOTE
@@ -13418,9 +13418,9 @@ sources:
     - file: lint-http-rules/src/rules/media_type_charset_valid.rs
       line: 266
     - file: lint-http-rules/src/violations/charset.rs
-      line: 129
+      line: 133
     - file: lint-http-rules/src/violations/charset.rs
-      line: 159
+      line: 163
   - label: lint-http-rules/src/registries/field_statuses.rs
     section: § 16.3.1
     snippet: 'Status: "permanent", "provisional", "deprecated", or "obsoleted".'
@@ -13446,7 +13446,7 @@ sources:
     - file: lint-http-rules/src/rules/content_type_registered.rs
       line: 154
     - file: lint-http-rules/src/violations/media_type.rs
-      line: 154
+      line: 160
   - label: lint-http-rules/src/registries/mod.rs
     section: § 15.1
     snippet: The reason phrases listed here are only recommendations -- they can be replaced by local equivalents or left out altogether without affecting the protocol.
@@ -13676,7 +13676,7 @@ sources:
     snippet: Previous specifications allowed additional extension parameters to appear after the weight parameter.
     cited_by:
     - file: lint-http-rules/src/violations/media_range.rs
-      line: 102
+      line: 106
   - label: method
     section: § 9.3.3
     snippet: If one or more resources has been created on the origin server as a result of successfully processing a POST request, the origin server SHOULD send a 201 (Created) response containing a Location header field that provides an identifier for the primary resource created
@@ -14342,7 +14342,7 @@ sources:
     - file: lint-http-rules/src/rules/request_method_token_valid.rs
       line: 316
     - file: lint-http-rules/src/violations/method.rs
-      line: 586
+      line: 590
   - label: request_method_token_valid (3)
     section: § 9.1
     snippet: By convention, standardized methods are defined in all-uppercase US-ASCII letters.
@@ -16494,7 +16494,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
       line: 200
     - file: lint-http-rules/src/violations/transfer_coding.rs
-      line: 110
+      line: 115
     - file: lint-http/src/proxy/exchange.rs
       line: 538
   - label: lint-http-rules/src/helpers/content_coding.rs
@@ -16534,7 +16534,7 @@ sources:
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 122
     - file: lint-http-rules/src/violations/content_length.rs
-      line: 177
+      line: 182
   - label: lint-http-rules/src/helpers/request_target.rs
     section: § 3.2
     snippet: A server MUST respond with a 400 (Bad Request) status code to any HTTP/1.1 request message that lacks a Host header field and to any request message that contains more than one Host header field line or a Host header field with an invalid field value.
@@ -16624,7 +16624,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
       line: 346
     - file: lint-http-rules/src/violations/method.rs
-      line: 547
+      line: 551
   - label: lint-http/src/proxy/exchange.rs
     section: § 3.2.2
     snippet: A proxy that forwards such a request MUST generate a new Host field value based on the received request-target rather than forward the received Host field value.
@@ -16712,7 +16712,7 @@ sources:
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 256
     - file: lint-http-rules/src/violations/content_length.rs
-      line: 114
+      line: 119
   - label: request_body_length_accuracy
     section: § 6.2
     snippet: For messages that do include content, the Content-Length field value provides the framing information necessary for determining where the data (and message) ends.
@@ -16722,7 +16722,7 @@ sources:
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 277
     - file: lint-http-rules/src/violations/content_length.rs
-      line: 84
+      line: 89
   - label: request_body_length_accuracy (2)
     section: § 6.2
     snippet: When a message does not have a Transfer-Encoding header field, a Content-Length header field (Section 8.6 of [HTTP]) can provide the anticipated size, as a decimal number of octets, for potential content.
@@ -17322,7 +17322,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_h3_advertisement_valid.rs
       line: 279
     - file: lint-http-rules/src/violations/alpn.rs
-      line: 137
+      line: 142
   - label: authority
     section: § 4.3.1
     snippet: The authority MUST NOT include the deprecated userinfo subcomponent for URIs of scheme "http" or "https".
@@ -17981,7 +17981,7 @@ sources:
     snippet: Source goal sources SHOULD be encoded as UTF-8; other character encoding schemes MAY be supported but are discouraged.
     cited_by:
     - file: lint-http-rules/src/violations/charset.rs
-      line: 218
+      line: 222
   - label: charset_present
     section: § 4
     snippet: In order to ensure interoperability and align with widespread implementation practices, the charset parameter is optional rather than required, despite the recommendation in BCP 13 [RFC6838] for text/* types.
@@ -18009,7 +18009,7 @@ sources:
     - file: lint-http-rules/src/rules/charset_registered.rs
       line: 306
     - file: lint-http-rules/src/violations/charset.rs
-      line: 186
+      line: 190
   - label: lint-http-rules/src/helpers/media_type.rs
     section: § 6.1.1
     snippet: 'Deprecated alias names for this type: application/javascript, application/x-javascript, text/javascript1.0, text/javascript1.1, text/javascript1.2, text/javascript1.3, text/javascript1.4, text/javascript1.5, text/jscript, text/livescript'
