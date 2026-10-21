@@ -324,7 +324,7 @@ impl Rule for NoBodyFor1xx204304 {
                     ctx,
                     &STATUS_TRANSFER_ENCODING_FORBIDDEN,
                     status,
-                    "must not carry a Transfer-Encoding header field",
+                    "must not carry a Transfer-Encoding header field: the response ends at its header section whatever the field says, so no recipient decodes a coding by it; delete the line",
                 ));
             }
 
@@ -412,6 +412,7 @@ mod tests {
     #[case(204, "HTTP/1.1", &[("content-length", "+5")], None, None, Some("Content-Length"))]
     #[case(204, "HTTP/1.1", &[("content-length", "5, 5")], None, None, Some("Content-Length"))]
     #[case(204, "HTTP/1.1", &[("transfer-encoding", "chunked")], None, None, Some("Transfer-Encoding"))]
+    #[case(204, "HTTP/1.1", &[("transfer-encoding", "chunked")], None, None, Some("no recipient decodes a coding by it; delete the line"))]
     #[case(100, "HTTP/1.1", &[("transfer-encoding", "chunked")], None, None, Some("Transfer-Encoding"))]
     // --- the 304, which both prohibitions exempt by name ---
     #[case(304, "HTTP/1.1", &[("content-length", "1024")], None, None, None)]
