@@ -5235,7 +5235,7 @@ sources:
     snippet: Change the status of [RFC2109] to Historic (it has already been obsoleted by [RFC2965]).
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 829
+      line: 830
     - file: lint-http-rules/src/violations/cookie.rs
       line: 434
     - file: lint-http-rules/src/violations/cookie.rs
@@ -5253,7 +5253,7 @@ sources:
     snippet: To avoid compatibility issues, servers SHOULD use the rfc1123-date format, which requires a four-digit year.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 706
+      line: 707
   - label: cookie_attribute_consistent (4)
     section: § 4.1.1
     snippet: To maximize compatibility with user agents, servers SHOULD NOT produce two attributes with the same name in the same set-cookie-string.
@@ -5267,7 +5267,7 @@ sources:
     snippet: expires-av        = "Expires=" sane-cookie-date
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 674
+      line: 675
     - file: lint-http-rules/src/violations/cookie.rs
       line: 1104
     - file: lint-http-rules/src/violations/cookie.rs
@@ -5285,7 +5285,7 @@ sources:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
       line: 531
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 848
+      line: 849
     - file: lint-http-rules/src/violations/cookie.rs
       line: 718
     - file: lint-http-rules/src/violations/cookie.rs
@@ -5301,7 +5301,7 @@ sources:
     snippet: max-age-av        = "Max-Age=" non-zero-digit *DIGIT
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 596
+      line: 597
     - file: lint-http-rules/src/violations/cookie.rs
       line: 553
     - file: lint-http-rules/src/violations/cookie.rs
@@ -5325,19 +5325,19 @@ sources:
     snippet: the second-value is greater than 59.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 685
+      line: 686
   - label: cookie_attribute_consistent (10)
     section: § 5.1.1
     snippet: the year-value is less than 1601,
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 707
+      line: 708
   - label: cookie_attribute_consistent (11)
     section: § 5.2
     snippet: (Notice that attributes with unrecognized attribute-names are ignored.)
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 830
+      line: 831
     - file: lint-http-rules/src/violations/cookie.rs
       line: 435
   - label: cookie_domain_matching
@@ -5415,7 +5415,7 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 188
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 684
+      line: 685
   - label: lint-http-rules/src/helpers/cookie.rs
     section: § 4.1.1
     snippet: 'Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:'
@@ -5423,7 +5423,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 161
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 675
+      line: 676
     - file: lint-http-rules/src/violations/cookie.rs
       line: 251
     - file: lint-http-rules/src/violations/cookie.rs
@@ -5515,7 +5515,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 1473
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 784
+      line: 785
     - file: lint-http-rules/src/violations/cookie.rs
       line: 1284
   - label: lint-http-rules/src/helpers/cookie.rs (6)
@@ -5659,7 +5659,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 820
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 591
+      line: 592
   - label: lint-http-rules/src/helpers/cookie.rs (26)
     section: § 5.2.2
     snippet: If the remainder of attribute-value contains a non-DIGIT character, ignore the cookie-av.

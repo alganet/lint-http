@@ -542,12 +542,13 @@ impl CookieAttributeConsistent {
         // cite(RFC 6265 § 4.1.1): "httponly-av       = "HttpOnly""
         for flag in ["Secure", "HttpOnly"] {
             if attribute.is(flag) {
-                return attribute.has_value().then(|| {
+                // `has_value`'s reading: a bare `Secure=` wrote no value.
+                return attribute.value.filter(|v| !v.is_empty()).map(|value| {
                     ctx.report_with(
                         &COOKIE_FLAG_VALUE_FORBIDDEN,
                         about(&format!(
                             "Set-Cookie writes '{flag}' with a value, '{}', and the attribute is its name alone: a user agent reads it by name, so the cookie is {flag} whatever the value says; write '{flag}' bare",
-                            crate::helpers::shown::shown_in_finding(attribute.value.unwrap_or_default())
+                            crate::helpers::shown::shown_in_finding(value)
                         )),
                     )
                 });
