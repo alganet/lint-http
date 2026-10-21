@@ -252,8 +252,8 @@ impl Rule for StrictTransportSecurityValid {
             };
 
             // A malformed STS header is not a weaker policy — the UA drops it whole and the
-            // host is not treated as Known HSTS, so every syntax check below enforces this MUST.
-            // cite(RFC 6797 § 6.1): "UAs MUST ignore any STS header field containing directives, or other header field value data, that does not conform to the syntax defined in this specification."
+            // host is not treated as Known HSTS, which every syntax finding below says
+            // through `IGNORED_WHOLE`, where the sentence is quoted.
             // Read as the octets the sender wrote. A `directive-name` is a
             // `token`, so an octet no `tchar` admits is the production's defect
             // and reports under the id below; inside a `directive-value`'s
@@ -382,7 +382,7 @@ impl Rule for StrictTransportSecurityValid {
                         out.push(ctx.report_with(
                             &STRICT_TRANSPORT_SECURITY_DIRECTIVE_DUPLICATED,
                             format!(
-                                "Strict-Transport-Security writes the '{name}' directive {times} times, and every directive MUST appear only once"
+                                "Strict-Transport-Security writes the '{name}' directive {times} times, and every directive MUST appear only once: RFC 6797 \u{a7}6.1 obliges a user agent to process the directives of a field only where that holds, so one may ignore this policy whole"
                             ),
                         ));
                     }
@@ -538,6 +538,13 @@ fn policy_on_unsecured_transport(
 /// finding as a `continue` where it used to spell them `return` — the same
 /// reading in a control-flow shape nobody can follow, and past the closure's
 /// complexity ceiling on that alone.
+/// What every reading of a directive's syntax costs the policy, said once:
+/// the walk judges only the first line, which is the policy in force, and
+/// § 6.1 has a user agent ignore a field breaking the syntax whole, so the
+/// finding is not a weaker policy but none noted from this response.
+// cite(RFC 6797 § 6.1): "UAs MUST ignore any STS header field containing directives, or other header field value data, that does not conform to the syntax defined in this specification."
+const IGNORED_WHOLE: &str = "; a user agent ignores a Strict-Transport-Security field that does not conform to RFC 6797 \u{a7}6.1's syntax, so it notes no policy from this one";
+
 fn directive_defect<'a>(
     member: &'a str,
     saw_max_age: &mut bool,
@@ -565,7 +572,7 @@ fn directive_defect<'a>(
         return Some((
             &TOKEN_EMPTY,
             format!(
-                "Empty directive name in Strict-Transport-Security directive '{}'",
+                "Empty directive name in Strict-Transport-Security directive '{}'{IGNORED_WHOLE}",
                 crate::helpers::shown::shown_in_finding(member)
             ),
         ));
@@ -578,7 +585,7 @@ fn directive_defect<'a>(
     // `token = 1*tchar`, the character set RFC 2616's derives too.
     // cite(RFC 6797 § 6.1): "directive-name            = token"
     if let Some(c) = crate::helpers::token::find_invalid_token_char(name) {
-        return Some((token_character(c), format!("Strict-Transport-Security directive '{}' has a name containing an invalid character: {}", crate::helpers::shown::shown_in_finding(member), crate::helpers::shown::describe_char(c))));
+        return Some((token_character(c), format!("Strict-Transport-Security directive '{}' has a name containing an invalid character: {}{IGNORED_WHOLE}", crate::helpers::shown::shown_in_finding(member), crate::helpers::shown::describe_char(c))));
     }
 
     names.push(name);
@@ -592,7 +599,7 @@ fn directive_defect<'a>(
             let Some(vpart) = kv.next() else {
                 return Some((
                     &STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_MISSING,
-                    "Strict-Transport-Security 'max-age' must have a value".into(),
+                    format!("Strict-Transport-Security 'max-age' is written with no '=' and no value, and \u{a7}6.1.1 requires one{IGNORED_WHOLE}"),
                 ));
             };
             let vpart = crate::helpers::headers::trim_ows(vpart);
@@ -615,7 +622,7 @@ fn directive_defect<'a>(
                         unquoted.as_str()
                     }
                     Err(defect) => {
-                        return Some((quoted_string_defect(defect), format!("Invalid quoted-string in Strict-Transport-Security 'max-age' value: {}", defect.message(vpart))));
+                        return Some((quoted_string_defect(defect), format!("Invalid quoted-string in Strict-Transport-Security 'max-age' value: {}{IGNORED_WHOLE}", defect.message(vpart))));
                     }
                 }
             } else {
@@ -628,7 +635,7 @@ fn directive_defect<'a>(
                     return Some((
                         token_character(c),
                         format!(
-                            "Strict-Transport-Security 'max-age' contains invalid character: {}",
+                            "Strict-Transport-Security 'max-age' contains invalid character: {}{IGNORED_WHOLE}",
                             crate::helpers::shown::describe_char(c)
                         ),
                     ));
@@ -638,7 +645,7 @@ fn directive_defect<'a>(
             if digits.is_empty() {
                 return Some((
                     &DELTA_SECONDS_EMPTY,
-                    "Strict-Transport-Security 'max-age' must have a numeric value".into(),
+                    format!("Strict-Transport-Security 'max-age' has an empty value, and max-age is delta-seconds, `1*DIGIT`{IGNORED_WHOLE}"),
                 ));
             }
             // The sign of `-1` and the point of `1.5` are the
@@ -648,7 +655,7 @@ fn directive_defect<'a>(
                 return Some((
                     &DELTA_SECONDS_CHARACTER_FORBIDDEN,
                     format!(
-                        "Strict-Transport-Security max-age '{}' holds {}, and max-age is delta-seconds, `1*DIGIT`",
+                        "Strict-Transport-Security max-age '{}' holds {}, and max-age is delta-seconds, `1*DIGIT`{IGNORED_WHOLE}",
                         crate::helpers::shown::shown_in_finding(digits),
                         crate::helpers::shown::describe_char(ch)
                     ),
@@ -671,8 +678,7 @@ fn directive_defect<'a>(
             if kv.next().is_some() {
                 return Some((
                     &STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_FORBIDDEN,
-                    "Strict-Transport-Security 'includeSubDomains' is a valueless directive written with a value, which no user agent reads: asserting the directive is the whole of what it says"
-                        .into(),
+                    format!("Strict-Transport-Security 'includeSubDomains' is a valueless directive written with a value, which \u{a7}6.1.2's definition does not generate{IGNORED_WHOLE}, its subdomains included: write the name alone"),
                 ));
             }
         }
@@ -695,10 +701,10 @@ fn directive_defect<'a>(
                 let vpart = crate::helpers::headers::trim_ows(vpart);
                 if vpart.starts_with('"') {
                     if let Err(defect) = crate::helpers::quoted_string::check_quoted_string(vpart) {
-                        return Some((quoted_string_defect(defect), format!("Invalid quoted-string in Strict-Transport-Security directive value: {}", defect.message(vpart))));
+                        return Some((quoted_string_defect(defect), format!("Invalid quoted-string in Strict-Transport-Security directive value: {}{IGNORED_WHOLE}", defect.message(vpart))));
                     }
                 } else if let Some(c) = crate::helpers::token::find_invalid_token_char(vpart) {
-                    return Some((token_character(c), format!("Strict-Transport-Security directive '{}' value contains invalid character: {}", name, crate::helpers::shown::describe_char(c))));
+                    return Some((token_character(c), format!("Strict-Transport-Security directive '{}' value contains invalid character: {}{IGNORED_WHOLE}", crate::helpers::shown::shown_in_finding(name), crate::helpers::shown::describe_char(c))));
                 }
             }
         }
@@ -943,12 +949,8 @@ mod tests {
         "max-age '1.5' holds '.'",
         "delta_seconds_character_forbidden"
     )]
-    #[case::max_age_empty("max-age=", "must have a numeric value", "delta_seconds_empty")]
-    #[case::max_age_quoted_empty(
-        "max-age=\"\"",
-        "must have a numeric value",
-        "delta_seconds_empty"
-    )]
+    #[case::max_age_empty("max-age=", "has an empty value", "delta_seconds_empty")]
+    #[case::max_age_quoted_empty("max-age=\"\"", "has an empty value", "delta_seconds_empty")]
     #[case::max_age_quoted_not_a_number(
         "max-age=\"1.5\"",
         "max-age '1.5' holds '.'",
@@ -961,7 +963,7 @@ mod tests {
     )]
     #[case::max_age_valueless(
         "max-age",
-        "must have a value",
+        "no '=' and no value",
         "strict_transport_security_directive_value_missing"
     )]
     #[case::include_subdomains_valued(
@@ -1034,6 +1036,38 @@ mod tests {
             finding.message
         );
         assert_eq!(finding.violation, violation, "for {value:?}");
+    }
+
+    /// A value outside § 6.1's syntax costs the whole policy, since a user
+    /// agent ignores such a field, and the finding says so; `includeSubDomains`
+    /// is defined as a name alone, so a value on it is one of those. A value
+    /// on `preload` is not: § 6.1 defines no such directive and its grammar
+    /// generates `preload=1`, so the field is processed and only the convention
+    /// is broken. A repeated directive breaks a requirement rather than the
+    /// syntax, so its sentence says only what § 6.1 leaves a user agent free to
+    /// do.
+    #[rstest]
+    #[case::valueless_max_age("max-age", true)]
+    #[case::empty_max_age("max-age=", true)]
+    #[case::max_age_not_digits("max-age=1.5", true)]
+    #[case::name_not_a_token("max-age=1; pre@load", true)]
+    #[case::extension_value_not_a_token("max-age=1; foo=b@r", true)]
+    #[case::include_subdomains_valued("max-age=1; includeSubDomains=1", true)]
+    #[case::preload_valued("max-age=1; preload=1", false)]
+    #[case::repeated("max-age=1; max-age=2", false)]
+    fn a_value_outside_the_syntax_says_the_policy_is_ignored_whole(
+        #[case] value: &str,
+        #[case] ignored: bool,
+    ) {
+        let found = all_sts(value);
+        assert_eq!(found.len(), 1, "{value:?}: {found:?}");
+        assert_eq!(
+            found[0].message.ends_with(IGNORED_WHOLE)
+                || found[0].message.contains(&format!("{IGNORED_WHOLE},")),
+            ignored,
+            "{value:?}: {}",
+            found[0].message
+        );
     }
 
     /// Every finding one `Strict-Transport-Security` value draws.
@@ -1509,7 +1543,7 @@ mod tests {
         assert_eq!(v.violation, "token_character_forbidden");
         assert_eq!(
             v.message,
-            "Strict-Transport-Security directive 'inc\u{ff}ude' has a name containing an invalid character: 0xFF"
+            format!("Strict-Transport-Security directive 'inc\u{ff}ude' has a name containing an invalid character: 0xFF{IGNORED_WHOLE}")
         );
 
         // Inside a quoted-string it is `qdtext`, which admits it: the string

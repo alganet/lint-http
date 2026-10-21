@@ -174,18 +174,23 @@ defects! {
 
     /// A valueless directive carrying a value: `includeSubDomains=1`, or a
     /// `preload` with anything after an `=`. Asserting such a directive is the
-    /// whole of its meaning, so a value says nothing a user agent can read and
-    /// suggests the sender expected it to mean something.
+    /// whole of its meaning, so a value suggests the sender expected it to mean
+    /// something it does not.
     ///
-    /// `preload` is not RFC 6797's directive at all — it is the de-facto
-    /// extension § 6.1 anticipates being defined elsewhere — so what governs it
-    /// here is the convention its consumers implement rather than the sentence
-    /// quoted below, which is `includeSubDomains`'.
+    /// **The two halves cost different things.** § 6.1.2 defines
+    /// `includeSubDomains` as a name alone, so a value on it leaves the field
+    /// outside the syntax the document defines, and § 6.1 has a user agent
+    /// ignore such a field whole: the host itself is not noted, not only its
+    /// subdomains. `preload` is not RFC 6797's directive at all — it is the
+    /// de-facto extension § 6.1 anticipates being defined elsewhere — so the
+    /// field's grammar generates `preload=1`, a user agent processes the
+    /// policy, and only the convention its consumers implement is broken.
     ///
-    /// `warn`, and no strength: § 6.1.2 defines the directive as valueless and
-    /// states no keyword about a value written on it, and what a user agent
-    /// makes of one is not written down, so the sender risks the subdomains
-    /// the directive was meant to cover.
+    /// `warn`, and no strength: § 6.1.2 states no keyword binding the sender
+    /// about a value, and the entry holds both halves, so its level is the
+    /// one the lesser of them earns. The `includeSubDomains` half loses the
+    /// policy as [`STRICT_TRANSPORT_SECURITY_MAX_AGE_MISSING`] does, and its
+    /// message says so.
     ///
     // cite(RFC 6797 § 6.1.2): "The OPTIONAL "includeSubDomains" directive is a valueless directive which, if present (i.e., it is "asserted"), signals the UA that the HSTS Policy applies to this HSTS Host as well as any subdomains of the host's domain name."
     STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_FORBIDDEN = {
