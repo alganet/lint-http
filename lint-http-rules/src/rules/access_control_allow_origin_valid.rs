@@ -184,7 +184,30 @@ impl Rule for AccessControlAllowOriginValid {
                 .map(|m| m.to_string())
                 .collect();
             if members.is_empty() {
-                return Some(ctx.report(&ACCESS_CONTROL_ALLOW_ORIGIN_EMPTY));
+                // The repair depends on the credentials field beside it: the
+                // CORS check refuses `*` to a credentialed request, so a
+                // response that turns credentialed sharing on has one value
+                // left that works, and offering `*` there names one that
+                // fails.
+                // cite(Fetch § 4.10): "If request’s credentials mode is not "include" and origin is `*`, then return success."
+                let credentialed = crate::helpers::headers::trim_ows(
+                    &crate::helpers::headers::field_lines_as_written(
+                        headers,
+                        "access-control-allow-credentials",
+                    )
+                    .join(", "),
+                ) == "true";
+                return Some(if credentialed {
+                    ctx.report_with(
+                        &ACCESS_CONTROL_ALLOW_ORIGIN_EMPTY,
+                        "Access-Control-Allow-Origin is written with no value, which matches no origin, so the CORS check shares the response with nobody: write the requesting origin, since Access-Control-Allow-Credentials is 'true' and the check refuses '*' to a request that carries credentials".into(),
+                    )
+                } else {
+                    ctx.report_with(
+                        &ACCESS_CONTROL_ALLOW_ORIGIN_EMPTY,
+                        "Access-Control-Allow-Origin is written with no value, which matches no origin, so the CORS check shares the response with nobody: write the requesting origin, or *".into(),
+                    )
+                });
             }
             if members.len() > 1 {
                 return Some(ctx.report_with(
@@ -483,6 +506,42 @@ mod tests {
         )
         .unwrap_or_else(|| panic!("a finding for {value:?}"));
         assert_eq!(found.violation, id, "{value:?}");
+    }
+
+    /// An empty value's repair is a value the CORS check will accept, and
+    /// which one that is depends on the credentials field beside it: `*` is
+    /// refused to a credentialed request, so it is offered only where
+    /// credentialed sharing is not turned on. Anything but the literal `true`
+    /// turns nothing on.
+    #[rstest]
+    #[case::no_credentials_field(None, true)]
+    #[case::the_literal(Some("true"), false)]
+    #[case::padded(Some(" true "), false)]
+    #[case::upper_case(Some("TRUE"), true)]
+    #[case::false_is_not_a_value_but_turns_nothing_on(Some("false"), true)]
+    fn an_empty_value_offers_the_wildcard_only_without_credentials(
+        #[case] credentials: Option<&str>,
+        #[case] offers_wildcard: bool,
+    ) {
+        let rule = AccessControlAllowOriginValid;
+        let mut headers = vec![("access-control-allow-origin", "")];
+        headers.extend(credentials.map(|c| ("access-control-allow-credentials", c)));
+        let tx = crate::test_helpers::make_test_transaction_with_response(200, &headers);
+        let found = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        )
+        .expect("an empty value is a finding");
+        assert_eq!(found.violation, "access_control_allow_origin_empty");
+        assert_eq!(
+            found.message.ends_with("or *"),
+            offers_wildcard,
+            "{credentials:?}: {}",
+            found.message
+        );
+        assert!(found.message.contains("write the requesting origin"));
     }
 
     /// The id is shared with the bare host above, so the message is what tells

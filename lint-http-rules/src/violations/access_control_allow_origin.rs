@@ -83,7 +83,7 @@ defects! {
     ACCESS_CONTROL_ALLOW_ORIGIN_EMPTY = {
         id: "access_control_allow_origin_empty",
         title: "Access-Control-Allow-Origin is written with no value on it",
-        message: "Access-Control-Allow-Origin is written with no value, which matches no origin, so the CORS check shares the response with nobody: write the requesting origin, or *",
+        message: "",
         default_severity: Severity::Error,
         spec: &[FETCH_3_3_4],
         strength: Strength::Grammar,
@@ -198,12 +198,15 @@ mod tests {
         );
     }
 
-    /// The entry that names a value leaves its message to the site, because the
-    /// operator's next question is which value arrived; the entry for a line
-    /// with nothing on it has nothing to name.
+    /// Both entries leave their message to the site, for different reasons.
+    /// The malformed value's operator next asks which value arrived. The empty
+    /// line has no value to name, but its repair is a value the CORS check
+    /// accepts, and `*` is one only where `Access-Control-Allow-Credentials`
+    /// does not turn credentialed sharing on: a fixed sentence offering `*`
+    /// named a value that fails beside a `true`.
     #[test]
-    fn only_the_entry_naming_a_value_leaves_its_message_to_the_site() {
-        assert!(!ACCESS_CONTROL_ALLOW_ORIGIN_EMPTY.message.is_empty());
+    fn both_entries_leave_their_message_to_the_site() {
+        assert!(ACCESS_CONTROL_ALLOW_ORIGIN_EMPTY.message.is_empty());
         assert!(ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED.message.is_empty());
     }
 }

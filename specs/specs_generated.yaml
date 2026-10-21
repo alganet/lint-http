@@ -173,6 +173,8 @@ sources:
       line: 339
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
       line: 169
+    - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
+      line: 192
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
       line: 296
     - file: lint-http-rules/src/violations/access_control_allow_credentials.rs
