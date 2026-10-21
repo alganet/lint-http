@@ -800,6 +800,29 @@ static REGISTRATION: &dyn crate::rules::Rule = &ViaHeaderSyntax;
 mod tests {
     use super::*;
 
+    /// Two `Via` defects driven through the rule rather than `validate_via`:
+    /// text after a member's received-by, and a second comment.
+    #[rstest::rstest]
+    #[case(b"1.1 exa mple", "via_member_malformed")]
+    #[case(b"1.1 fred (a) (b)", "via_comment_duplicated")]
+    fn each_via_defect_is_reported_by_the_rule(#[case] value: &[u8], #[case] id: &str) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().unwrap().headers =
+            crate::test_helpers::make_headers_from_octet_pairs(&[("via", value)]);
+        let found = crate::test_helpers::run_rule_all(
+            &ViaHeaderSyntax,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["via_header_syntax"]),
+        );
+        let drawn: Vec<&str> = found.iter().map(|v| v.violation.as_ref()).collect();
+        assert!(
+            drawn.contains(&id),
+            "{:?} drew {drawn:?}, not {id}",
+            String::from_utf8_lossy(value)
+        );
+    }
+
     /// The old shape of [`validate_via`], for the cases below that each state
     /// one defect or none. A value with several defective members is not one of
     /// them, and is asserted against the vector by
