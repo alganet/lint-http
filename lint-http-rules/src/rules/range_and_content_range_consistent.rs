@@ -424,7 +424,7 @@ impl Rule for RangeAndContentRangeConsistent {
                                         || U128_PAST_MAX.to_string(),
                                         |n| n.to_string(),
                                     );
-                                    return Some(ctx.report_with(&CONTENT_RANGE_LENGTH_CONFLICTING, format!("Content-Length ({}) does not match Content-Range length ({})", cl_v, expected)));
+                                    return Some(ctx.report_with(&CONTENT_RANGE_LENGTH_CONFLICTING, format!("Content-Length ({}) does not match Content-Range length ({}), so the message frames a different number of octets than the range it says it encloses", cl_v, expected)));
                                 }
                             }
                             Ok(None) => {}
