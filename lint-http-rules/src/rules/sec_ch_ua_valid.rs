@@ -148,10 +148,15 @@ fn unparsed(
     structure: &str,
     defect: crate::helpers::structured_fields::SfDefect,
 ) -> Violation {
+    // What the failure costs is the parse's own: the whole field is gone, so
+    // a server reads the hint as one the user agent did not send.
+    // cite(RFC 9651 § 4.2): "If parsing fails, either the entire field value MUST be ignored (i.e., treated as if the field were not present in the section), or alternatively the complete HTTP message MUST be treated as malformed."
     ctx.report_with(
         structured_field_defect(defect.kind),
         format!(
-            "{name} does not parse as the {structure} the UA Client Hints draft makes it: {}",
+            "{name} does not parse as the {structure} the UA Client Hints draft makes it, so a \
+             server discards the whole field, as if the hint were not sent, or treats the \
+             request as malformed: {}",
             defect.message
         ),
     )
@@ -338,11 +343,14 @@ mod tests {
         #[case] value: &str,
         #[case] id: &str,
     ) {
-        let found: Vec<_> = run(&[(name, value)])
-            .into_iter()
-            .map(|v| v.violation)
-            .collect();
+        let all = run(&[(name, value)]);
+        let found: Vec<_> = all.iter().map(|v| v.violation.as_str()).collect();
         assert_eq!(found, [id], "{name}: {value}");
+        assert!(
+            all[0].message.contains("discards the whole field"),
+            "the finding says what the failure costs: {}",
+            all[0].message
+        );
     }
 
     /// § 3.4's order, case-sensitive: the uppercase letters sort first.
