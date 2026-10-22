@@ -659,13 +659,13 @@ impl Rule for HeadResponseHeadersMatchGet {
                 match (prev_val, head_val) {
                     (Some(_), None) if !presence_difference_is_permitted(name_str) => {
                         out.push(report(format!(
-                            "HEAD response missing header field that GET had: '{}'",
+                            "HEAD response missing header field that GET had: '{}', so a client asking HEAD for the representation's metadata is told less than GET tells it",
                             name_str
                         )));
                     }
                     (None, Some(_)) if !presence_difference_is_permitted(name_str) => {
                         out.push(report(format!(
-                            "HEAD response includes header field not present on GET: '{}'",
+                            "HEAD response includes header field not present on GET: '{}', so a client asking HEAD for the representation's metadata is told something GET does not say",
                             name_str
                         )));
                     }
@@ -1014,7 +1014,7 @@ mod tests {
         assert!(v
             .unwrap()
             .message
-            .contains("includes header field not present"));
+            .contains("includes header field not present on GET: 'x-foo', so a client asking HEAD for the representation's metadata is told something GET does not say"));
     }
 
     /// The counts differ, the two responses share an entity-tag, and § 8.6's

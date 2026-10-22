@@ -235,94 +235,95 @@ impl Rule for CharsetRegistered {
                     )
                 };
 
-            let check_header =
-                |which: &str, val: &str, party: crate::lint::Party| -> Option<Violation> {
-                    // A value that is not a media-type at all has no parameters to read,
-                    // and saying so is `content_type_valid`'s finding, not
-                    // this one's. The `media-type` grammar is the helper's.
-                    let parsed = match parse_media_type(val) {
-                        Ok(p) => p,
-                        Err(_) => return None,
-                    };
+            let check_header = |which: &str,
+                                val: &str,
+                                party: crate::lint::Party|
+             -> Option<Violation> {
+                // A value that is not a media-type at all has no parameters to read,
+                // and saying so is `content_type_valid`'s finding, not
+                // this one's. The `media-type` grammar is the helper's.
+                let parsed = match parse_media_type(val) {
+                    Ok(p) => p,
+                    Err(_) => return None,
+                };
 
-                    // The walk over the parameters is the shared reader's, which
-                    // owns the quote-aware split, the cut at the first `=`, the
-                    // unescaping of a `quoted-string`, and the `token` check that
-                    // passes over a value deriving from neither. A value that is
-                    // no `parameter-value` names no charset, and the defect is
-                    // `content_type_valid`'s, which reads every parameter of the
-                    // same `media-type`.
-                    let javascript = crate::helpers::media_type::is_javascript(&parsed);
-                    for value in parsed
-                        .params
-                        .map(crate::helpers::media_type::charset_names)
-                        .unwrap_or_default()
-                    {
-                        // `charset=""` reaches here and `charset=` does not: the
-                        // value *is* a `parameter-value`, a `quoted-string`
-                        // deriving exactly as it should, and what is empty is the
-                        // charset name inside it. So this is § 8.3.2's defect
-                        // rather than § 5.6.6's, and it waits for a `charset`
-                        // subject — the two look like one finding and are two.
-                        if value.is_empty() {
-                            return Some(ctx.by(party).report_with(
+                // The walk over the parameters is the shared reader's, which
+                // owns the quote-aware split, the cut at the first `=`, the
+                // unescaping of a `quoted-string`, and the `token` check that
+                // passes over a value deriving from neither. A value that is
+                // no `parameter-value` names no charset, and the defect is
+                // `content_type_valid`'s, which reads every parameter of the
+                // same `media-type`.
+                let javascript = crate::helpers::media_type::is_javascript(&parsed);
+                for value in parsed
+                    .params
+                    .map(crate::helpers::media_type::charset_names)
+                    .unwrap_or_default()
+                {
+                    // `charset=""` reaches here and `charset=` does not: the
+                    // value *is* a `parameter-value`, a `quoted-string`
+                    // deriving exactly as it should, and what is empty is the
+                    // charset name inside it. So this is § 8.3.2's defect
+                    // rather than § 5.6.6's, and it waits for a `charset`
+                    // subject — the two look like one finding and are two.
+                    if value.is_empty() {
+                        return Some(ctx.by(party).report_with(
                                 &CHARSET_EMPTY,
                                 format!(
-                                    "Invalid Content-Type in {}: empty 'charset' parameter",
+                                    "Invalid Content-Type in {}: empty 'charset' parameter, which names no charset, so a recipient decodes the content as it would with no charset parameter at all",
                                     which
                                 ),
                             ));
-                        }
-
-                        // The registry, and then what the operator adds to it. The
-                        // "ought to" that motivates the whole rule is quoted on
-                        // `charset_unregistered`, which is what this reports. The
-                        // fold is the matching rule, not a convenience, and that
-                        // sentence stays here because it is what this comparison
-                        // does rather than what the defect is.
-                        // cite(RFC 9110 § 8.3.2): "In both cases, charset names are matched case-insensitively."
-                        if listed(&value) {
-                            continue;
-                        }
-
-                        // A response is decoded by a user agent, which gets the
-                        // encoding from the Encoding Standard's table; a label
-                        // there names one to it, whatever IANA holds. A request is
-                        // read by a server, which the table does not bind, and a
-                        // label getting the replacement encoding has none of its
-                        // content decoded.
-                        // cite(Encoding § 4.2): "If label is an ASCII case-insensitive match for any of the labels listed in the table below, then return the corresponding encoding; otherwise return failure."
-                        let decoded = (party == crate::lint::Party::Server)
-                            .then(|| crate::registries::encoding_for_label(&value))
-                            .flatten()
-                            .filter(|encoding| *encoding != "replacement");
-
-                        // **A JavaScript type's registration binds the name
-                        // harder**, so on those types its entry is the one
-                        // reported, in either direction: where § 8.3.2's name
-                        // *ought to* be registered, RFC 9239's MUST be. What a
-                        // user agent decodes a label as is still said, since it
-                        // is still true.
-                        // cite(RFC 9239 § 4.1): "If present, the value of the charset parameter MUST be a registered charset [CHARSETS] and is considered valid if it matches the mime-charset production defined in Section 2.3 of [RFC2978]."
-                        if javascript {
-                            return Some(ctx.by(party).report_with(
-                                &JAVASCRIPT_CHARSET_UNREGISTERED,
-                                javascript_unregistered(val, &value, which, decoded),
-                            ));
-                        }
-                        return Some(match decoded {
-                            Some(encoding) => ctx.by(party).report_with(
-                                &CHARSET_LABEL_UNREGISTERED,
-                                labelled(&value, encoding),
-                            ),
-                            None => ctx.by(party).report_with(
-                                &CHARSET_UNREGISTERED,
-                                unregistered(&value, &format!("the {which} Content-Type")),
-                            ),
-                        });
                     }
-                    None
-                };
+
+                    // The registry, and then what the operator adds to it. The
+                    // "ought to" that motivates the whole rule is quoted on
+                    // `charset_unregistered`, which is what this reports. The
+                    // fold is the matching rule, not a convenience, and that
+                    // sentence stays here because it is what this comparison
+                    // does rather than what the defect is.
+                    // cite(RFC 9110 § 8.3.2): "In both cases, charset names are matched case-insensitively."
+                    if listed(&value) {
+                        continue;
+                    }
+
+                    // A response is decoded by a user agent, which gets the
+                    // encoding from the Encoding Standard's table; a label
+                    // there names one to it, whatever IANA holds. A request is
+                    // read by a server, which the table does not bind, and a
+                    // label getting the replacement encoding has none of its
+                    // content decoded.
+                    // cite(Encoding § 4.2): "If label is an ASCII case-insensitive match for any of the labels listed in the table below, then return the corresponding encoding; otherwise return failure."
+                    let decoded = (party == crate::lint::Party::Server)
+                        .then(|| crate::registries::encoding_for_label(&value))
+                        .flatten()
+                        .filter(|encoding| *encoding != "replacement");
+
+                    // **A JavaScript type's registration binds the name
+                    // harder**, so on those types its entry is the one
+                    // reported, in either direction: where § 8.3.2's name
+                    // *ought to* be registered, RFC 9239's MUST be. What a
+                    // user agent decodes a label as is still said, since it
+                    // is still true.
+                    // cite(RFC 9239 § 4.1): "If present, the value of the charset parameter MUST be a registered charset [CHARSETS] and is considered valid if it matches the mime-charset production defined in Section 2.3 of [RFC2978]."
+                    if javascript {
+                        return Some(ctx.by(party).report_with(
+                            &JAVASCRIPT_CHARSET_UNREGISTERED,
+                            javascript_unregistered(val, &value, which, decoded),
+                        ));
+                    }
+                    return Some(match decoded {
+                        Some(encoding) => ctx
+                            .by(party)
+                            .report_with(&CHARSET_LABEL_UNREGISTERED, labelled(&value, encoding)),
+                        None => ctx.by(party).report_with(
+                            &CHARSET_UNREGISTERED,
+                            unregistered(&value, &format!("the {which} Content-Type")),
+                        ),
+                    });
+                }
+                None
+            };
 
             // Every Content-Type field line, not just the first. `get_header_str`
             // returns one value, and §8.3 is explicit that implementations differ
@@ -694,6 +695,13 @@ mod tests {
         .expect("a finding");
         assert_eq!(found.violation, "charset_empty");
         assert_ne!(found.violation, "parameter_value_empty");
+        assert!(
+            found.message.ends_with(
+                "a recipient decodes the content as it would with no charset parameter at all"
+            ),
+            "{}",
+            found.message
+        );
     }
 
     #[rstest]
