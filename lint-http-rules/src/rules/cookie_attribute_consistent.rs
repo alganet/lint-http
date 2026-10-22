@@ -484,7 +484,7 @@ impl CookieAttributeConsistent {
         if name.is_empty() {
             return Some(ctx.report_with(
                 &COOKIE_NAME_EMPTY,
-                about("Set-Cookie cookie-name is empty, and a user agent ignores the whole line"),
+                about(&format!("Set-Cookie pair '{pair}' has an empty cookie-name, and a user agent ignores the whole line")),
             ));
         }
         if let Some(c) = crate::helpers::token::find_invalid_token_char(name) {

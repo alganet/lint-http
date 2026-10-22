@@ -623,11 +623,23 @@ fn status_defects(
     // -- and a `Range` this rule could not split into a specifier leaves
     // `requested` empty, which reports nothing.
     // cite(RFC 9110 § 5.6.1.2): "Empty elements do not contribute to the count of elements present."
-    if resp.status == 206
-        && response_is_multipart_byteranges(&resp.headers)
-        && requested.map(|(_, set)| crate::helpers::list::list_members(set).count()) == Some(1)
-    {
-        out.push(ctx.report(&STATUS_206_MULTIPART_FORBIDDEN));
+    if let Some((unit, set)) = requested.filter(|(_, set)| {
+        resp.status == 206
+            && response_is_multipart_byteranges(&resp.headers)
+            && crate::helpers::list::list_members(set).count() == 1
+    }) {
+        // The section's own reason is the cost: the client asked for one part,
+        // and may not read the multipart form at all.
+        out.push(ctx.report_with(
+            &STATUS_206_MULTIPART_FORBIDDEN,
+            format!(
+                "206 Partial Content answers 'Range: {}={}', a request for a single range, with \
+                 multipart/byteranges, which a client that asked for one part might not support: \
+                 send the part alone, with its Content-Range",
+                crate::helpers::shown::shown_in_finding(unit),
+                crate::helpers::shown::shown_in_finding(crate::helpers::headers::trim_ows(set))
+            ),
+        ));
     }
 
     // The status names the request field it is about, the same way 206's
