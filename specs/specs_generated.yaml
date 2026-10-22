@@ -8892,7 +8892,7 @@ sources:
     snippet: An intermediary MUST NOT remove this header field if it is present in a request.
     cited_by:
     - file: lint-http-rules/src/rules/early_data_header_safe_method.rs
-      line: 357
+      line: 368
   - label: early_data_header_safe_method (4)
     section: § 5.1
     snippet: An intermediary that forwards a request prior to the completion of the TLS handshake with its client MUST send it with the Early-Data header field set to "1" (i.e., it adds it if not present in the request).
@@ -8906,7 +8906,7 @@ sources:
     snippet: Early-Data MUST NOT appear in a Connection header field.
     cited_by:
     - file: lint-http-rules/src/rules/early_data_header_safe_method.rs
-      line: 358
+      line: 369
     - file: lint-http-rules/src/violations/early_data.rs
       line: 74
   - label: early_data_header_safe_method (6)
@@ -8944,7 +8944,7 @@ sources:
     - file: lint-http-rules/src/rules/early_data_header_safe_method.rs
       line: 216
     - file: lint-http-rules/src/rules/early_data_header_safe_method.rs
-      line: 376
+      line: 387
     - file: lint-http-rules/src/violations/early_data.rs
       line: 75
 - label: RFC 8594
@@ -12685,6 +12685,8 @@ sources:
       line: 81
     - file: lint-http-rules/src/rules/connection_header_tokens_valid.rs
       line: 78
+    - file: lint-http-rules/src/rules/early_data_header_safe_method.rs
+      line: 341
     - file: lint-http-rules/src/rules/from_header_email_syntax.rs
       line: 291
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs

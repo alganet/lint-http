@@ -335,8 +335,19 @@ impl Rule for EarlyDataHeaderSafeMethod {
                 // values is equality of two octet strings, which no decode is needed to
                 // answer.
                 // cite(RFC 8470 § 5.1): "It has just one valid value: "1"."
+                //
+                // The whitespace around a line is not part of the value: `Early-Data:  1 `
+                // is the valid value, written with OWS a parser excludes before reading.
+                // cite(RFC 9110 § 5.5): "A field value does not include leading or trailing whitespace.  When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value."
                 for hv in tx.request.headers.get_all(FIELD) {
-                    let written = hv.as_bytes();
+                    let octets = hv.as_bytes();
+                    let ows = |c: &u8| matches!(c, b' ' | b'\t');
+                    let start = octets.iter().position(|c| !ows(c)).unwrap_or(octets.len());
+                    let end = octets
+                        .iter()
+                        .rposition(|c| !ows(c))
+                        .map_or(start, |at| at + 1);
+                    let written = &octets[start..end];
                     if written != b"1" {
                         found.push(ctx.by_client().report_with(&EARLY_DATA_INVALID,
                             format!(
@@ -405,10 +416,11 @@ fn describe_value(written: &[u8]) -> String {
     if written.is_empty() {
         return "no value".to_string();
     }
-    match std::str::from_utf8(written) {
-        Ok(s) if s.chars().all(|c| c.is_ascii_graphic() || c == ' ') => format!("'{s}'"),
-        _ => format!("{} octets, not all of them visible US-ASCII", written.len()),
-    }
+    // One `char` per octet, the convention every as-written reader shares, so
+    // the renderer names an octet outside visible US-ASCII rather than the
+    // finding saying only that there was one.
+    let as_written: String = written.iter().map(|&octet| char::from(octet)).collect();
+    format!("'{}'", crate::helpers::shown::shown_in_finding(&as_written))
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -576,6 +588,29 @@ mod tests {
         assert!(v.message.contains("conveyed in TLS early data"));
     }
 
+    /// The whitespace around a line is no part of its value (RFC 9110 § 5.5), so
+    /// `1` padded with OWS is the valid value; whitespace inside it is not.
+    #[rstest]
+    #[case(" 1 ", false)]
+    #[case("1\t", false)]
+    #[case("\t1", false)]
+    #[case("1 1", true)]
+    fn whitespace_around_the_value_is_not_part_of_it(#[case] value: &str, #[case] reported: bool) {
+        assert_eq!(
+            check(&make_tx("GET", &[("early-data", value)])).is_some(),
+            reported,
+            "{value:?}"
+        );
+    }
+
+    /// An octet outside visible US-ASCII is named, not counted.
+    #[test]
+    fn a_value_with_an_obs_text_octet_is_named() {
+        let v = check(&make_tx("GET", &[("early-data", "1\u{e9}")])).expect("reported");
+        assert!(!v.message.contains("octets, not all"), "{}", v.message);
+        assert!(v.message.contains("'1"), "{}", v.message);
+    }
+
     /// And on a safe method the same value is reported for what it is.
     #[rstest]
     #[case("0", "'0'")]
@@ -607,9 +642,13 @@ mod tests {
         hm.append("early-data", HeaderValue::from_bytes(&[0xff]).unwrap());
         tx.request.headers = hm;
         let v = check(&tx).expect("reported");
+        // Named through the catalogue's one renderer, as every as-written value
+        // is, rather than counted.
         assert!(
-            v.message
-                .contains("1 octets, not all of them visible US-ASCII"),
+            v.message.contains(&format!(
+                "'{}'",
+                crate::helpers::shown::shown_in_finding("\u{ff}")
+            )),
             "{v:?}"
         );
     }
