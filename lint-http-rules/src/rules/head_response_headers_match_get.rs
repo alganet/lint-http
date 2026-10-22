@@ -208,6 +208,47 @@ fn representation_tie(prev: &hyper::HeaderMap, cur: &hyper::HeaderMap) -> Repres
     }
 }
 
+/// The `Content-Length` finding over every observed GET that counts.
+///
+/// `Content-Length` is answered whole by § 8.6 and not by the presence
+/// comparison: its absence from either response is permitted, and its *value*
+/// is governed whenever the HEAD carries one — including when the GET declared
+/// none at all. It is reported under its own entries, because § 8.6 states it
+/// as a MUST NOT. Sharing `METHOD_HEAD_CONFLICTING` handed this finding
+/// § 9.3.2's SHOULD, so a broken requirement arrived as declined advice — a
+/// `warn` an operator filtering for `error` never saw, citing a sentence that
+/// does not state it.
+///
+/// **GETs that disagree still settle a zero.** Two lengths that differ say the
+/// resource is not holding still, so no one of them is a number the HEAD can
+/// be held to — but a zero stands against every one of them alike when each
+/// delivered content, which is the one difference
+/// [`content_length_finding`] reads without a stable representation. A server
+/// answering `HEAD` with `Content-Length: 0` for a page its two `GET`s
+/// delivered 72638 and 72630 octets of drew nothing while the GETs had to agree.
+fn length_finding(
+    gets: &[&crate::http_transaction::HttpTransaction],
+    resp: &crate::http_transaction::ResponseInfo,
+) -> Option<(&'static ViolationDef, String)> {
+    if let Some(prev_resp) = unanimous(gets, "content-length") {
+        return content_length_finding(prev_resp, resp);
+    }
+    if crate::helpers::content_length::declared_content_length(&resp.headers)? != 0 {
+        return None;
+    }
+    let answering: Vec<(&crate::http_transaction::ResponseInfo, u128)> = gets
+        .iter()
+        .filter_map(|t| t.response.as_ref())
+        .filter_map(|r| content_length_evidence(r).map(|e| (r, e.octets())))
+        .collect();
+    let (newest, _) = *answering.first()?;
+    answering
+        .iter()
+        .all(|(_, octets)| *octets > 0)
+        .then(|| content_length_finding(newest, resp))
+        .flatten()
+}
+
 /// The entry the evidence supports, and the sentence to report it with: the
 /// `Content-Length` half, which is the one requirement here that is not
 /// § 9.3.2's SHOULD.
@@ -392,7 +433,7 @@ headers = ["etag", "content-type", "content-length"]
     }
 
     fn description(&self) -> &'static str {
-        "Ensure responses to `HEAD` carry the header fields the server would have sent for a `GET` on the same resource. RFC 9110 §9.3.2 asks this with a SHOULD, and the configured `headers` array names the fields to compare; `Content-Length` is the exception, governed by §8.6's MUST NOT unless its value equals the octet count a `GET` would have delivered.\n\n**The comparison is evidence, not the sentence.** §9.3.2 is about the response the server *would have sent* for a `GET` at that moment, and what this rule has is the `GET`s it observed earlier. It reads all of them, and a `GET` counts only where it describes the same thing the `HEAD` does — the same status code, no `ETag` or `Last-Modified` that moved, and a request that selects the same representation under the response's `Vary` (RFC 9111 §4.1) — and then, field by field, only where every `GET` that counts gives the same answer. Two `GET`s that already disagree about a length are a resource that is not holding still, and a `HEAD` matching either of them or neither shows nothing about the server, so that field is not reported. What the rule cannot see is a representation that changed with no validator to show it and no second `GET` to disagree. For the fields §9.3.2 governs, that assumption stands behind every finding. For `Content-Length` it is not assumed but reported, because §8.6 counts octets and only a strong validator says the octets held still: where no strong `ETag` is on both responses, a misstated length and a resource that changed are the same observation, and the difference is named as undetermined rather than as §8.6's MUST NOT. A `Last-Modified` or a weak tag agreeing is not enough (RFC 9110 §8.8.1, §8.8.2.2): a page rendered on every request keeps one while its length moves. The one difference that needs no stable representation is a `HEAD` declaring zero octets for a resource a `GET` was seen to deliver content for, which stays §8.6's whatever the resource became. Where the `GET`'s own reading did not reach the end of its body, the octets it was counted for measure the reading and not the representation, and the `Content-Length` comparison declines rather than convict the later `HEAD` of an earlier client's disconnect.\n\n**The exceptions are an open class.** §9.3.2 permits a server to omit any header field whose value is determined only while generating the content, and no field announces its membership — so the rule can only excuse the ones a specification names: `Content-Length` (§8.6), `Vary` (§9.3.2's own example), `ETag` (§8.8.1 names a hash of the representation data as a tag a server has only once the data is available, and a HEAD generates none; a tag present on both and different still says the representation changed) and `Transfer-Encoding` (RFC 9112 §6.1, which also makes its value incomparable). A field outside that set which the server legitimately omitted is still reported; configure `headers` accordingly."
+        "Ensure responses to `HEAD` carry the header fields the server would have sent for a `GET` on the same resource. RFC 9110 §9.3.2 asks this with a SHOULD, and the configured `headers` array names the fields to compare; `Content-Length` is the exception, governed by §8.6's MUST NOT unless its value equals the octet count a `GET` would have delivered.\n\n**The comparison is evidence, not the sentence.** §9.3.2 is about the response the server *would have sent* for a `GET` at that moment, and what this rule has is the `GET`s it observed earlier. It reads all of them, and a `GET` counts only where it describes the same thing the `HEAD` does — the same status code, no `ETag` or `Last-Modified` that moved, and a request that selects the same representation under the response's `Vary` (RFC 9111 §4.1) — and then, field by field, only where every `GET` that counts gives the same answer. Two `GET`s that already disagree about a length are a resource that is not holding still, and a `HEAD` matching either of them or neither shows nothing about the server, so that field is not reported — save a `HEAD` declaring zero octets where each of them delivered content, the case below. What the rule cannot see is a representation that changed with no validator to show it and no second `GET` to disagree. For the fields §9.3.2 governs, that assumption stands behind every finding. For `Content-Length` it is not assumed but reported, because §8.6 counts octets and only a strong validator says the octets held still: where no strong `ETag` is on both responses, a misstated length and a resource that changed are the same observation, and the difference is named as undetermined rather than as §8.6's MUST NOT. A `Last-Modified` or a weak tag agreeing is not enough (RFC 9110 §8.8.1, §8.8.2.2): a page rendered on every request keeps one while its length moves. The one difference that needs no stable representation is a `HEAD` declaring zero octets for a resource a `GET` was seen to deliver content for, which stays §8.6's whatever the resource became. Where the `GET`'s own reading did not reach the end of its body, the octets it was counted for measure the reading and not the representation, and the `Content-Length` comparison declines rather than convict the later `HEAD` of an earlier client's disconnect.\n\n**The exceptions are an open class.** §9.3.2 permits a server to omit any header field whose value is determined only while generating the content, and no field announces its membership — so the rule can only excuse the ones a specification names: `Content-Length` (§8.6), `Vary` (§9.3.2's own example), `ETag` (§8.8.1 names a hash of the representation data as a tag a server has only once the data is available, and a HEAD generates none; a tag present on both and different still says the representation changed) and `Transfer-Encoding` (RFC 9112 §6.1, which also makes its value incomparable). A field outside that set which the server legitimately omitted is still reported; configure `headers` accordingly."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -619,27 +660,20 @@ impl Rule for HeadResponseHeadersMatchGet {
                     continue;
                 }
 
+                // `Content-Length` first, because its zero case needs no GETs
+                // that agree; see `length_finding`.
+                if name_str == "content-length" {
+                    if let Some((def, m)) = length_finding(&gets, resp) {
+                        out.push(ctx.report_with(def, m));
+                    }
+                    continue;
+                }
+
                 // The GET this field is measured against, where the observed
                 // GETs agree on one.
                 let Some(prev_resp) = unanimous(&gets, name_str) else {
                     continue;
                 };
-
-                // `Content-Length` is answered whole by § 8.6 and not by the
-                // presence comparison below: its absence from either response is
-                // permitted, and its *value* is governed whenever the HEAD carries
-                // one — including when the GET declared none at all.
-                // ...and reported as its own entry, because § 8.6 states it as a
-                // MUST NOT. Sharing `METHOD_HEAD_CONFLICTING` handed this
-                // finding § 9.3.2's SHOULD, so a broken requirement arrived as
-                // declined advice — a `warn` an operator filtering for `error`
-                // never saw, citing a sentence that does not state it.
-                if name_str == "content-length" {
-                    if let Some((def, m)) = content_length_finding(prev_resp, resp) {
-                        out.push(ctx.report_with(def, m));
-                    }
-                    continue;
-                }
 
                 // Both values as their sender wrote them: every field line of the
                 // section, joined, as octets. Reading one line would measure a field
@@ -1117,6 +1151,49 @@ mod tests {
         let found = v.expect("a finding");
         assert_eq!(found.violation, "method_head_content_length_conflicting");
         assert_eq!(found.severity, crate::lint::Severity::Error);
+    }
+
+    /// Two GETs that disagree about a length still settle a zero, which
+    /// stands against both alike; a non-zero HEAD between or beside them is
+    /// held to neither, and a GET that delivered nothing leaves a zero
+    /// unsettled. Observed on a server answering `Content-Length: 0` to a
+    /// `HEAD` for a page its `GET`s delivered 72638 and 72630 octets of.
+    #[rstest]
+    #[case::zero_against_both(
+        "72638",
+        "72630",
+        "0",
+        Some("method_head_content_length_conflicting")
+    )]
+    #[case::non_zero_beside_both("72638", "72630", "72000", None)]
+    #[case::zero_against_an_empty_get("72638", "0", "0", None)]
+    fn disagreeing_gets_still_settle_a_zero(
+        #[case] older: &str,
+        #[case] newer: &str,
+        #[case] head_length: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let rule = HeadResponseHeadersMatchGet;
+        let base = chrono::Utc::now();
+        let mut first = make_prev_with_headers(&[("content-length", older)]);
+        first.timestamp = base - chrono::Duration::seconds(2);
+        let mut second = make_prev_with_headers(&[("content-length", newer)]);
+        second.request.uri = first.request.uri.clone();
+        second.timestamp = base - chrono::Duration::seconds(1);
+        let mut head = make_head_with_headers(&[("content-length", head_length)]);
+        head.request.uri = first.request.uri.clone();
+        head.timestamp = base;
+
+        let v = crate::test_helpers::run_rule(
+            &rule,
+            &head,
+            &crate::transaction_history::TransactionHistory::from_transactions(vec![second, first]),
+            &make_cfg_with_headers(vec!["content-length"]),
+        );
+        assert_eq!(v.as_ref().map(|f| f.violation.as_str()), expected, "{v:?}");
+        if let Some(f) = v {
+            assert!(f.message.contains(&format!("({newer})")), "{}", f.message);
+        }
     }
 
     #[test]
