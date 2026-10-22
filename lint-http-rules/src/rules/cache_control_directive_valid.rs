@@ -510,11 +510,23 @@ fn delta_seconds_defect(name: &str, argument: &str, digits: &str, side: &str) ->
     let quoted = argument.starts_with('"');
     // cite(RFC 9111 § 1.2.2, label: delta-seconds): "delta-seconds  = 1*DIGIT"
     if let Some(c) = digits.chars().find(|ch| !ch.is_ascii_digit()) {
+        // What a cache does with it, where a document says: a response's own
+        // lifetime that does not read is invalid freshness information. A
+        // request's directives, and RFC 5861's two, have no such sentence.
+        // cite(RFC 9111 § 4.2.1): "Caches are encouraged to consider responses that have invalid freshness information (e.g., a max-age directive with non-integer content) to be stale."
+        let lifetime = side == "response"
+            && matches!(name.to_ascii_lowercase().as_str(), "max-age" | "s-maxage");
+        let cost = if lifetime {
+            ", and RFC 9111 \u{a7} 4.2.1 encourages a cache to consider a response whose \
+             freshness information does not read to be stale"
+        } else {
+            ""
+        };
         return Some(Defect::named(
             &DELTA_SECONDS_CHARACTER_FORBIDDEN,
             format!(
-                "{} must be a non-negative integer: {} is no `DIGIT`",
-                name,
+                "{name}={} is no `delta-seconds`: {} is no `DIGIT`{cost}",
+                crate::helpers::shown::shown_in_finding(argument),
                 crate::helpers::shown::describe_char(c),
             ),
         ));
@@ -685,6 +697,42 @@ mod tests {
 
     fn make_resp(val: &str) -> crate::http_transaction::HttpTransaction {
         crate::test_helpers::make_test_transaction_with_response(200, &[("cache-control", val)])
+    }
+
+    /// A response's own lifetime that does not read names its value and what
+    /// § 4.2.1 has a cache do with it; a request's directive, and RFC 5861's,
+    /// name the value and no cost.
+    #[rstest]
+    #[case::response_max_age(true, "max-age=-3600", true)]
+    #[case::response_s_maxage(true, "s-maxage=1.5", true)]
+    #[case::response_stale_if_error(true, "stale-if-error=soon", false)]
+    #[case::request_max_age(false, "max-age=-1", false)]
+    #[case::request_max_stale(false, "max-stale=abc", false)]
+    fn an_unreadable_lifetime_says_a_cache_may_call_it_stale(
+        #[case] response: bool,
+        #[case] value: &str,
+        #[case] stale: bool,
+    ) {
+        let rule = CacheControlDirectiveValid;
+        let tx = if response {
+            make_resp(value)
+        } else {
+            make_req(value)
+        };
+        let v = one_finding(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        )
+        .unwrap_or_else(|| panic!("{value}: a finding"));
+        assert!(v.message.contains(value), "{value}: {}", v.message);
+        assert_eq!(
+            v.message.contains("\u{a7} 4.2.1"),
+            stale,
+            "{value}: {}",
+            v.message
+        );
     }
 
     #[rstest]
