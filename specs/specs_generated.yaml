@@ -55,6 +55,16 @@ sources:
       line: 157
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
       line: 248
+  - label: access_control_allow_origin_valid (2)
+    section: § 4.10
+    snippet: If the result of byte-serializing a request origin with request is not origin, then return failure.
+    cited_by:
+    - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
+      line: 285
+    - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
+      line: 348
+    - file: lint-http-rules/src/violations/access_control_allow_origin.rs
+      line: 175
   - label: access_control_wildcard
     section: § 3.3.4
     snippet: For `Access-Control-Expose-Headers`, `Access-Control-Allow-Methods`, and `Access-Control-Allow-Headers` response headers, the value `*` counts as a wildcard for requests without credentials.
@@ -280,14 +290,6 @@ sources:
       line: 82
     - file: lint-http-rules/src/violations/access_control_allow_origin.rs
       line: 107
-  - label: origin_matching_for_cors (3)
-    section: § 4.10
-    snippet: If the result of byte-serializing a request origin with request is not origin, then return failure.
-    cited_by:
-    - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
-      line: 348
-    - file: lint-http-rules/src/violations/access_control_allow_origin.rs
-      line: 175
   - label: request_origin_header_present_for_cors
     section: § 3.2
     snippet: It is used for all HTTP fetches whose request’s response tainting is "cors", as well as those where request’s method is neither `GET` nor `HEAD`.
@@ -10864,9 +10866,9 @@ sources:
     - file: lint-http-rules/src/rules/extension_headers_registered.rs
       line: 67
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 309
+      line: 319
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 415
+      line: 425
     - file: lint-http-rules/src/violations/field.rs
       line: 214
   - label: extension_headers_registered (5)
@@ -10886,19 +10888,19 @@ sources:
     snippet: A Vary field value is either the wildcard member "*" or a list of request field names, known as the selecting header fields, that might have had a role in selecting the representation for this response.
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 308
+      line: 318
   - label: head_response_headers_match_get (2)
     section: § 12.5.5
     snippet: To inform cache recipients that they MUST NOT use this response to satisfy a later request unless the later request has the same values for the listed header fields as the original request
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 314
+      line: 324
   - label: head_response_headers_match_get (3)
     section: § 15
     snippet: The status code of a response is a three-digit integer code that describes the result of the request and the semantics of the response, including whether the request was successful and what content is enclosed (if any).
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 610
+      line: 620
     - file: lint-http-rules/src/rules/status_code_valid_range.rs
       line: 121
   - label: head_response_headers_match_get (4)
@@ -10976,7 +10978,7 @@ sources:
     snippet: The server SHOULD send the same header fields in response to a HEAD request as it would have sent if the request method had been GET.
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 558
+      line: 568
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 197
     - file: lint-http-rules/src/violations/method.rs
@@ -13124,7 +13126,7 @@ sources:
     - file: lint-http-rules/src/rules/early_data_header_safe_method.rs
       line: 300
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 564
+      line: 574
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 318
     - file: lint-http-rules/src/rules/http2_pseudo_headers_valid.rs
@@ -13178,7 +13180,7 @@ sources:
     - file: lint-http-rules/src/rules/cached_validators_reused.rs
       line: 119
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 563
+      line: 573
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 138
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
@@ -16418,13 +16420,13 @@ sources:
     snippet: This indication is not required, however, because any recipient on the response chain (including the origin server) can remove transfer codings when they are not needed.
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 658
+      line: 668
   - label: head_response_headers_match_get (2)
     section: § 6.1
     snippet: Transfer-Encoding MAY be sent in a response to a HEAD request or in a 304 (Not Modified) response (Section 15.4.5 of [HTTP]) to a GET request, neither of which includes a message body, to indicate that the origin server would have applied a transfer coding to the message body if the request had been an unconditional GET.
     cited_by:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 657
+      line: 667
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 299
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
