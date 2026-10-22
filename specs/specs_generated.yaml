@@ -88,27 +88,45 @@ sources:
     snippet: To normalize a method, if it is a byte-case-insensitive match for `DELETE`, `GET`, `HEAD`, `OPTIONS`, `POST`, or `PUT`, byte-uppercase it.
     cited_by:
     - file: lint-http-rules/src/rules/cors_response_header_syntax.rs
-      line: 280
+      line: 317
   - label: cors_response_header_syntax (2)
+    section: § 2.2.2
+    snippet: If parsing header’s value, per the ABNF for header’s name, fails, then return failure.
+    cited_by:
+    - file: lint-http-rules/src/rules/cors_response_header_syntax.rs
+      line: 280
+  - label: cors_response_header_syntax (3)
     section: § 2.2.2
     snippet: If the ABNF for name allows a single header and list contains more than one, then return failure.
     cited_by:
     - file: lint-http-rules/src/rules/cors_response_header_syntax.rs
-      line: 390
-  - label: cors_response_header_syntax (3)
+      line: 427
+  - label: cors_response_header_syntax (4)
+    section: § 3.3.2
+    snippet: 'It uses `OPTIONS` as method and includes the following header:'
+    cited_by:
+    - file: lint-http-rules/src/rules/cors_response_header_syntax.rs
+      line: 211
+  - label: cors_response_header_syntax (5)
+    section: § 4.8
+    snippet: If either methods or headerNames is failure, return a network error.
+    cited_by:
+    - file: lint-http-rules/src/rules/cors_response_header_syntax.rs
+      line: 281
+  - label: cors_response_header_syntax (6)
     section: § 4.8
     snippet: If max-age is failure or null, then set max-age to 5.
     cited_by:
     - file: lint-http-rules/src/rules/cors_response_header_syntax.rs
-      line: 366
+      line: 403
     - file: lint-http-rules/src/rules/cors_response_header_syntax.rs
-      line: 391
+      line: 428
   - label: methods
     section: § 4.8
     snippet: If request’s method is not in methods, request’s method is not a CORS-safelisted method, and request’s credentials mode is "include" or methods does not contain `*`, then return a network error.
     cited_by:
     - file: lint-http-rules/src/rules/cors_response_header_syntax.rs
-      line: 334
+      line: 371
     - file: lint-http-rules/src/violations/access_control_wildcard.rs
       line: 71
   - label: cross_origin_resource_policy_valid
@@ -13146,7 +13164,7 @@ sources:
     - file: lint-http-rules/src/rules/cors_request_header_syntax.rs
       line: 276
     - file: lint-http-rules/src/rules/cors_response_header_syntax.rs
-      line: 341
+      line: 378
     - file: lint-http-rules/src/rules/early_data_header_safe_method.rs
       line: 92
     - file: lint-http-rules/src/rules/early_data_header_safe_method.rs
