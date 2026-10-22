@@ -190,10 +190,24 @@ impl Rule for ContentTypeRegistered {
                     }
                 }
 
+                // A JavaScript alias is the one unregistered name a
+                // registration does speak for: RFC 9239 lists the aliases in
+                // `text/javascript`'s template, so the cost below would be false
+                // of it, and the repair is the type the aliases stand for.
+                // cite(RFC 9239 § 2): "The most widely supported media type in use is text/javascript; all others are considered historical and obsolete aliases of text/javascript."
+                let cost = if crate::helpers::media_type::is_javascript(&parsed) {
+                    "RFC 9239 counts it among the historical and obsolete aliases of \
+                     text/javascript, whose registration says what the content is: write \
+                     text/javascript"
+                } else {
+                    "a recipient that does not already know the type has no registration telling \
+                     it what the content is, so it breaks nothing only between parties that agree \
+                     on it"
+                };
                 Some(ctx.by(party).report_with(
                     &MEDIA_TYPE_UNREGISTERED,
                     format!(
-                        "Media type '{}' in {} header is not in the IANA Media Types registry, and this rule's `allowed` list does not name it; a recipient that does not already know the type has no registration telling it what the content is, so it breaks nothing only between parties that agree on it",
+                        "Media type '{}' in {} header is not in the IANA Media Types registry, and this rule's `allowed` list does not name it; {cost}",
                         full, hdr_name
                     ),
                 ))
@@ -284,6 +298,36 @@ mod tests {
         let cite = found.cite.expect("the entry's citation");
         assert_eq!(cite.spec, "RFC 9110");
         assert_eq!(cite.section.as_deref(), Some("8.3.1"));
+    }
+
+    /// A JavaScript alias RFC 9239 lists is told the type it stands for, and not
+    /// that no registration speaks for it; a name RFC 9239 does not list is
+    /// told the generic cost.
+    #[rstest]
+    #[case("application/x-javascript", true)]
+    #[case("text/jscript", true)]
+    #[case("text/x-javascript", false)]
+    fn a_javascript_alias_is_told_to_write_text_javascript(
+        #[case] media_type: &str,
+        #[case] alias: bool,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().expect("a response").headers =
+            crate::test_helpers::make_headers_from_pairs(&[("content-type", media_type)]);
+        let found = crate::test_helpers::run_rule(
+            &ContentTypeRegistered,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        )
+        .expect("a finding");
+        assert_eq!(found.violation, "media_type_unregistered");
+        assert_eq!(
+            found.message.ends_with("write text/javascript"),
+            alias,
+            "{}",
+            found.message
+        );
     }
 
     /// The sentence says what an unregistered type costs, on either side.
