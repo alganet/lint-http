@@ -343,8 +343,10 @@ impl Rule for LocationHeaderUriValid {
                 return Some(ctx.report_with(
                     &URI_CHARACTER_FORBIDDEN,
                     format!(
-                    "Location value carries the octet {}, which no URI-reference admits; a URI is written from `unreserved`, `gen-delims` and `sub-delims` characters and `pct-encoded` triplets, and every other octet must be percent-encoded before the URI is formed (RFC 3986 §2.1)",
-                    describe_octet(ch as u8)
+                    "Location '{}' carries the octet {}, which no URI-reference admits; a URI is written from `unreserved`, `gen-delims` and `sub-delims` characters and `pct-encoded` triplets, and RFC 3986 \u{a7}2.1 has every other octet percent-encoded before the URI is formed: write it as %{:02X}",
+                    crate::helpers::shown::shown_in_finding(value),
+                    describe_octet(ch as u8),
+                    ch as u32 as u8
                     ),
                 ));
             }
@@ -516,6 +518,28 @@ mod tests {
             trailers: None,
         });
         tx
+    }
+
+    /// The value is named, and the octet's percent-encoding is the repair: an
+    /// unexpanded `${UID}` template in a redirect is a long value to search.
+    #[test]
+    fn a_character_no_uri_admits_names_the_value_and_its_encoding() {
+        let tx = make_tx_with_locs(&[b"https://a.example/p?u=${UID}"]);
+        let found = crate::test_helpers::run_rule_all(
+            &LocationHeaderUriValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "location_header_uri_valid",
+            ]),
+        );
+        let m = &found
+            .iter()
+            .find(|v| v.violation == "uri_character_forbidden")
+            .expect("the octet")
+            .message;
+        assert!(m.contains("'https://a.example/p?u=${UID}'"), "{m}");
+        assert!(m.ends_with("write it as %7B"), "{m}");
     }
 
     /// A redirect to a scheme with no host after it. The generic syntax
