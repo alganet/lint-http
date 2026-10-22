@@ -354,7 +354,11 @@ fn syntax_findings(
             // cite(RFC 9110 § 5.5): "Field values are usually constrained to the range of US-ASCII characters [USASCII]."
             // cite(RFC 9110 § 5.5): "A recipient SHOULD treat other allowed octets in field content (i.e., obs-text) as opaque data."
             let value = crate::helpers::headers::field_line_as_written(hv);
-            let s = value.as_str();
+            // The whitespace around the line is no part of the value: ` /a ` is
+            // the reference `/a`, and read as stored its SP was named as a
+            // character no URI holds.
+            // cite(RFC 9110 § 5.5): "A field value does not include leading or trailing whitespace.  When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value."
+            let s = crate::helpers::headers::trim_ows(&value);
 
             // No honest quote for this one, and it is worth saying so. An empty
             // value is a *legal* `partial-URI` — `relative-part` admits
@@ -392,7 +396,8 @@ fn syntax_findings(
             // cite(RFC 3986 § 2): "A URI is composed from a limited set of characters consisting of digits, letters, and a few graphic symbols."
             if let Some(c) = crate::helpers::uri::find_non_uri_char(s) {
                 return Some(ctx.by(party).report_with(&URI_CHARACTER_FORBIDDEN, format!(
-                            "Content-Location value holds {}, which no part of a URI is composed from: an octet outside that set is percent-encoded before the reference is formed, or the value is not a URI reference at all",
+                            "Content-Location value '{}' holds {}, which no part of a URI is composed from: an octet outside that set is percent-encoded before the reference is formed, or the value is not a URI reference at all",
+                            crate::helpers::shown::shown_in_finding(s),
                             crate::helpers::shown::describe_char(c)
                         )));
             }
@@ -1376,6 +1381,9 @@ mod tests {
     /// response's.
     #[rstest]
     #[case::space(&["/a b"], Some("uri_character_forbidden"))]
+    // The whitespace around a line is no part of the value (RFC 9110 § 5.5).
+    #[case::padded(&[" https://elsewhere.example/a "], None)]
+    #[case::tab_first(&["\thttps://elsewhere.example/a"], None)]
     #[case::fragment(&["/a#frag"], Some("content_location_fragment_forbidden"))]
     #[case::two_lines(&["/a", "/b"], Some("field_line_duplicated"))]
     #[case::elsewhere(&["https://elsewhere.example/a"], None)]
