@@ -495,8 +495,10 @@ impl Rule for ContentSecurityPolicyAndFrameOptionsConsistent {
                         format!(
                             "X-Frame-Options '{}' is a list a browser reads as refusing every \
                                  frame, as DENY does, and forbids the same-origin framing \
-                                 Content-Security-Policy frame-ancestors 'self' permits; \
-                                 SAMEORIGIN, written once, states the same policy as 'self'",
+                                 Content-Security-Policy frame-ancestors 'self' permits, so a \
+                                 browser that implements frame-ancestors frames the page in its \
+                                 own origin and one predating it frames it nowhere; SAMEORIGIN, \
+                                 written once, states the same policy as 'self'",
                             crate::helpers::headers::joined_field_lines_shown(
                                 &resp.headers,
                                 "x-frame-options",
@@ -519,13 +521,13 @@ impl Rule for ContentSecurityPolicyAndFrameOptionsConsistent {
                 // cite(CSP3 § 6.4.2.2): "In order to allow backwards-compatible deployment, the frame-ancestors directive overrides the ``X-Frame-Options`` header."
                 FrameOptions::Deny => {
                     Self::refusal_contradicts(&csp).then(|| {
-                        ctx.report_with(&CONTENT_SECURITY_POLICY_FRAME_ANCESTORS_CONFLICTING, "X-Frame-Options: DENY forbids the same-origin framing Content-Security-Policy frame-ancestors 'self' permits; SAMEORIGIN states the same policy as 'self'".into())
+                        ctx.report_with(&CONTENT_SECURITY_POLICY_FRAME_ANCESTORS_CONFLICTING, "X-Frame-Options: DENY forbids the same-origin framing Content-Security-Policy frame-ancestors 'self' permits, so a browser that implements frame-ancestors, which overrides X-Frame-Options (CSP3 \u{a7} 6.4.2.2), frames the page in its own origin and one predating it frames it nowhere: SAMEORIGIN states the same policy as 'self'".into())
                     })
                 }
                 // SAMEORIGIN permits same-origin framing, so only an outright
                 // 'none' contradicts it.
                 FrameOptions::SameOrigin => csp.none.then(|| {
-                    ctx.report_with(&CONTENT_SECURITY_POLICY_FRAME_ANCESTORS_CONFLICTING, "Content-Security-Policy frame-ancestors: 'none' forbids framing while X-Frame-Options: SAMEORIGIN permits same-origin frames".into())
+                    ctx.report_with(&CONTENT_SECURITY_POLICY_FRAME_ANCESTORS_CONFLICTING, "Content-Security-Policy frame-ancestors 'none' refuses every frame, and a browser that implements it ignores X-Frame-Options (CSP3 \u{a7} 6.4.2.2), so the SAMEORIGIN beside it permits same-origin frames only to a user agent predating frame-ancestors: DENY states the policy 'none' does".into())
                 }),
                 FrameOptions::AllowFrom(as_written) => {
                     self.allow_from_defect(&csp, as_written, tx, ctx)
@@ -922,6 +924,35 @@ mod tests {
             &cfg,
         );
         assert!(v.is_none());
+    }
+
+    /// What each browser does with the pair, and the value that says it once:
+    /// `frame-ancestors` overrides `X-Frame-Options` where it is implemented.
+    #[rstest]
+    #[case(
+        "frame-ancestors 'none'",
+        "SAMEORIGIN",
+        "only to a user agent predating frame-ancestors"
+    )]
+    #[case("frame-ancestors 'self'", "DENY", "one predating it frames it nowhere")]
+    fn the_disagreement_says_what_each_browser_frames(
+        #[case] csp: &str,
+        #[case] xfo: &str,
+        #[case] said: &str,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().unwrap().headers = crate::test_helpers::make_headers_from_pairs(&[
+            ("content-security-policy", csp),
+            ("x-frame-options", xfo),
+        ]);
+        let v = crate::test_helpers::run_rule(
+            &ContentSecurityPolicyAndFrameOptionsConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        )
+        .expect("a finding");
+        assert!(v.message.contains(said), "{csp} / {xfo}: {}", v.message);
     }
 
     #[test]

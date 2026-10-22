@@ -650,7 +650,7 @@ sources:
     snippet: X-Frame-Options = "DENY" / "SAMEORIGIN"
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 518
+      line: 520
     - file: lint-http-rules/src/violations/x_frame_options.rs
       line: 68
   - label: lint-http-rules/src/helpers/framing.rs
@@ -1252,7 +1252,7 @@ sources:
     snippet: In order to allow backwards-compatible deployment, the frame-ancestors directive overrides the ``X-Frame-Options`` header.
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 519
+      line: 521
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
       line: 257
     - file: lint-http-rules/src/violations/x_frame_options.rs
