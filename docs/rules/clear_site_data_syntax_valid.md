@@ -17,12 +17,14 @@ Reads each member of a `Clear-Site-Data` response header against the grammar Cle
 - [clear_site_data_member_malformed](../violations/clear_site_data_member_malformed.md) — A Clear-Site-Data member is no quoted-string
 - [clear_site_data_type_case_invalid](../violations/clear_site_data_type_case_invalid.md) — A Clear-Site-Data type is written in another case than the one a user agent matches
 - [list_member_empty](../violations/list_member_empty.md) — List holds an empty element
+- [list_member_missing](../violations/list_member_missing.md) — List with a one-element floor holds no element
 
 ## Specifications
 
 - [Clear-Site-Data §3.1](https://www.w3.org/TR/clear-site-data/#header): The `Clear-Site-Data` HTTP response header field (its purpose; §1.1.1 is the sign-out example this finding encodes)
 - [Clear-Site-Data §4.1](https://www.w3.org/TR/clear-site-data/#parsing): Parsing — each member switched on as written, quotes and all: "cache", "cookies", "storage", "executionContexts" and "*"
 - [RFC 9110 §5.6.1.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.1.1): The list construct — `1#element => element *( OWS "," OWS element )`, and the sender's MUST NOT against an empty element
+- [RFC 9110 §5.6.1.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.1.2): The values a `1#element` production does not generate — the empty value among them — beside the recipient's instruction to ignore empty elements
 
 ## Configuration
 
