@@ -18142,7 +18142,7 @@ sources:
     snippet: Within a single list of covered components, each component identifier MUST occur only once.
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 299
+      line: 301
     - file: lint-http-rules/src/violations/message_signature.rs
       line: 171
   - label: message_signature_fields_valid (2)
@@ -18150,7 +18150,7 @@ sources:
     snippet: While HTTP field names are case insensitive, implementations MUST use lowercased field names (e.g., content-type, date, etag) when using them as component names.
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 323
+      line: 325
     - file: lint-http-rules/src/violations/message_signature.rs
       line: 211
   - label: message_signature_fields_valid (3)
@@ -18158,7 +18158,7 @@ sources:
     snippet: Specifically, the signature parameters message component is REQUIRED as the last line of the signature base (Section 2.5), and the component identifier MUST NOT be enumerated within the set of covered components for any signature, including itself.
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 313
+      line: 315
     - file: lint-http-rules/src/violations/message_signature.rs
       line: 191
   - label: message_signature_fields_valid (4)
@@ -18190,7 +18190,7 @@ sources:
     snippet: The signer MAY include the Signature-Input field as a trailer to facilitate signing a message after its content has been processed by the signer.
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 374
+      line: 376
   - label: message_signature_fields_valid (9)
     section: § 4.2
     snippet: 'The member''s value is a Byte Sequence containing the signature value for the message signature identified by the label:'
@@ -18204,7 +18204,7 @@ sources:
     snippet: 'created: The signer is requested to generate and include a creation time. This parameter has no associated value when sent as a signature request.'
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 342
+      line: 344
     - file: lint-http-rules/src/violations/message_signature.rs
       line: 152
   - label: structured_headers_valid
@@ -18492,7 +18492,7 @@ sources:
     - file: lint-http-rules/src/rules/link_template_valid.rs
       line: 138
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 390
+      line: 392
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 179
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
