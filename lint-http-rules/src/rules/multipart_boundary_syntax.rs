@@ -369,8 +369,9 @@ fn check_multipart_boundary(
                         return Some(ctx.by(party).report_with(
                             &BOUNDARY_LENGTH_INVALID,
                             format!(
-                                "Invalid multipart Content-Type in {}: 'boundary' must be between 1 and 70 characters",
-                                which
+                                "Invalid multipart Content-Type in {}: 'boundary' is {len} characters ('{}'), where RFC 2046 \u{a7}5.1.1's grammar writes one of 1 to 70",
+                                which,
+                                crate::helpers::shown::shown_in_finding(&boundary_unquoted)
                             ),
                         ));
                     }
@@ -388,8 +389,9 @@ fn check_multipart_boundary(
                         return Some(ctx.by(party).report_with(
                             &BOUNDARY_TRAILING_SPACE_FORBIDDEN,
                             format!(
-                                "Invalid multipart Content-Type in {}: 'boundary' must not end with whitespace",
-                                which
+                                "Invalid multipart Content-Type in {}: 'boundary' '{}' ends with a space, which RFC 2046 \u{a7}5.1.1's grammar refuses because a gateway may have added it, so a recipient cannot tell it from the delimiter's own",
+                                which,
+                                crate::helpers::shown::shown_in_finding(&boundary_unquoted)
                             ),
                         ));
                     }
@@ -486,11 +488,11 @@ mod tests {
             ),
             (
                 "Content-Type: multipart/mixed; boundary=\"\"",
-                "must be between 1 and 70 characters",
+                "is 0 characters (''), where RFC 2046",
             ),
             (
                 "Content-Type: multipart/mixed; boundary=\"abc \"",
-                "must not end with whitespace",
+                "ends with a space",
             ),
             (
                 "Content-Type: multipart/mixed; boundary=gc0pJq0M:08jU534c0p",

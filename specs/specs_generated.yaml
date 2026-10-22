@@ -3317,7 +3317,7 @@ sources:
     snippet: The boundary delimiter line is then defined as a line consisting entirely of two hyphen characters ("-", decimal value 45) followed by the boundary parameter value from the Content-Type header field, optional linear whitespace, and a terminating CRLF.
     cited_by:
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
-      line: 404
+      line: 406
     - file: lint-http-rules/src/rules/multipart_content_type_and_body_consistent.rs
       line: 291
   - label: multipart_boundary_syntax (3)
@@ -3333,7 +3333,7 @@ sources:
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
       line: 366
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
-      line: 386
+      line: 387
     - file: lint-http-rules/src/violations/boundary.rs
       line: 97
     - file: lint-http-rules/src/violations/boundary.rs
@@ -3824,7 +3824,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1765
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 372
+      line: 374
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
       line: 396
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
@@ -4232,7 +4232,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 980
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 386
+      line: 388
   - label: location_header_uri_valid
     section: § 4.1
     snippet: URI-reference = URI / relative-ref
@@ -11908,7 +11908,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1051
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 473
+      line: 475
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 452
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
