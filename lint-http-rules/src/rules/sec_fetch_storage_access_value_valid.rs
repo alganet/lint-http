@@ -192,6 +192,7 @@ impl Rule for SecFetchStorageAccessValueValid {
             // order § 4.2.3 parses them. A value that opens on its `;` has no
             // token for them to follow, and the character check names that `;`.
             // cite(RFC 9651 § 2.3): "Fields that erroneously defined as another type (e.g., Integer) are assumed to be Items (i.e., they allow Parameters)."
+            let written = val;
             let (val, parameters) = match crate::helpers::structured_fields::split_item(val) {
                 ("", _) => (val, None),
                 item => item,
@@ -206,7 +207,9 @@ impl Rule for SecFetchStorageAccessValueValid {
                 return Some(ctx.report_with(
                     &SEC_FETCH_VALUE_MALFORMED,
                     format!(
-                        "Sec-Fetch-Storage-Access value is no Structured Field token: {reason}{}",
+                        "Sec-Fetch-Storage-Access value '{}' is no Structured Field token: {reason}{}{}",
+                        crate::helpers::shown::shown_in_finding(written),
+                        crate::violations::sec_fetch::written_otherwise(written, VALUES),
                         crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING
                     ),
                 ));
@@ -225,12 +228,13 @@ impl Rule for SecFetchStorageAccessValueValid {
             // cite(Storage Access Headers § 4.1): "In order to support forward-compatibility with as-yet-unknown semantics, servers SHOULD ignore this header if it contains an invalid value."
             // cite(Storage Access Headers § 4.1): "Valid Sec-Fetch-Storage-Access values include "none", "inactive", and "active"."
             match val {
-                "none" | "inactive" | "active" => None,
+                v if VALUES.contains(&v) => None,
                 _ => Some(ctx.report_with(
                     &SEC_FETCH_STORAGE_ACCESS_VALUE_INVALID,
                     format!(
-                        "Unrecognized Sec-Fetch-Storage-Access value: '{}'{}",
+                        "Unrecognized Sec-Fetch-Storage-Access value: '{}'{}{}",
                         crate::helpers::shown::shown_in_finding(val),
+                        crate::violations::sec_fetch::written_otherwise(val, VALUES),
                         crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING
                     ),
                 )),
@@ -262,6 +266,10 @@ impl Rule for SecFetchStorageAccessValueValid {
         out
     }
 }
+
+/// The values the match below admits, kept as a list so a value spelling one
+/// of them otherwise can be told which.
+const VALUES: &[&str] = &["none", "inactive", "active"];
 
 /// Registers this rule into the engine's auto-collected catalogue.
 #[linkme::distributed_slice(crate::rules::REGISTERED_RULES)]
@@ -317,6 +325,21 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &cfg(),
         )
+    }
+
+    /// Each sentence names the value as written, and the status a user agent
+    /// writes where the value spells one otherwise.
+    #[rstest]
+    #[case("Active", "value: 'Active', which a user agent writes as 'active',")]
+    #[case("\"active\"", "value '\"active\"' is no Structured Field token:")]
+    #[case("\"active\"", ", which a user agent writes as 'active',")]
+    #[case("active, none", "value 'active, none' is no Structured Field token:")]
+    fn the_sentence_names_the_value_and_the_status_it_spells(
+        #[case] header: &str,
+        #[case] said: &str,
+    ) {
+        let found = run(Some(header)).expect("a finding");
+        assert!(found.message.contains(said), "{}", found.message);
     }
 
     #[rstest]
@@ -411,7 +434,7 @@ mod tests {
         assert_eq!(
             v.message,
             format!(
-                "Sec-Fetch-Storage-Access value is no Structured Field token: an sf-token begins with a letter or '*', and this one begins with 0xFF{}",
+                "Sec-Fetch-Storage-Access value 'ÿ' is no Structured Field token: an sf-token begins with a letter or '*', and this one begins with 0xFF{}",
                 crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING
             )
         );

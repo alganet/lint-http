@@ -94,6 +94,24 @@ pub const STORAGE_ACCESS_HEADERS_4_1: SpecRef = SpecRef {
     note: "Storage Access Headers (Privacy CG) — `Sec-Fetch-Storage-Access`: an sf-token whose valid values are the three storage access statuses",
 };
 
+/// What a `Sec-Fetch-*` value spelling one of the field's values otherwise is
+/// told: the value a user agent writes. These values are computed by the user
+/// agent, never chosen by a page, so a String or other capitals around one of
+/// them is a sender that meant that one, and the clause names it. Empty for a
+/// value that spells none of them.
+pub fn written_otherwise(written: &str, values: &[&str]) -> String {
+    let bare = written
+        .strip_prefix('"')
+        .and_then(|inner| inner.strip_suffix('"'))
+        .unwrap_or(written);
+    values
+        .iter()
+        .find(|value| value.eq_ignore_ascii_case(bare) && **value != written)
+        .map_or_else(String::new, |value| {
+            format!(", which a user agent writes as '{value}'")
+        })
+}
+
 /// What a value a server cannot read costs, said by every site that reports
 /// one for a token-valued `Sec-Fetch-*` field: both documents ask a server to
 /// ignore an invalid value, so the request reaches it carrying none of what
@@ -308,5 +326,23 @@ mod tests {
                 found.message
             );
         }
+    }
+
+    /// A value spelling one of the field's values otherwise, as a String or in
+    /// other capitals, is told which; any other value is told nothing.
+    #[rstest::rstest]
+    #[case("Active", ", which a user agent writes as 'active'")]
+    #[case("\"active\"", ", which a user agent writes as 'active'")]
+    #[case("\"ACTIVE\"", ", which a user agent writes as 'active'")]
+    #[case("granted", "")]
+    #[case("\"a b\"", "")]
+    fn a_value_spelled_otherwise_is_told_the_one_it_spells(
+        #[case] written: &str,
+        #[case] said: &str,
+    ) {
+        assert_eq!(
+            written_otherwise(written, &["none", "inactive", "active"]),
+            said
+        );
     }
 }
