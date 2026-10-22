@@ -235,8 +235,9 @@ impl MessageSignatureFieldsValid {
                     out.push(ctx.by(party).report_with(
                         &SIGNATURE_MEMBER_INVALID,
                         format!(
-                            "Signature member '{label}' is {}, where RFC 9421 \u{a7}4.2 has the signature be a Byte Sequence, written between colons: {label}=:...:",
-                            shown(written)
+                            "Signature member '{label}' is {}, where RFC 9421 \u{a7}4.2 has the signature be a Byte Sequence, written between colons: {}",
+                            shown(written),
+                            signature_repair(label, written)
                         ),
                     ));
                 }
@@ -259,9 +260,10 @@ impl MessageSignatureFieldsValid {
                     out.push(ctx.by(party).report_with(
                         entry,
                         format!(
-                            "{} member '{label}' is {}, where RFC 9421 \u{a7}{section} has the covered components be an Inner List of Strings: {label}=(\"@method\" \"@authority\")",
+                            "{} member '{label}' is {}, where RFC 9421 \u{a7}{section} has the covered components be an Inner List of Strings: {}",
                             field.shown(),
-                            shown(written)
+                            shown(written),
+                            components_repair(label, written)
                         ),
                     ));
                 }
@@ -399,6 +401,55 @@ impl Rule for MessageSignatureFieldsValid {
     }
 }
 
+/// The member to write in place of a covered-component list of the wrong
+/// type, made from what was written where it can be.
+///
+/// A String of identifiers separated by spaces is the list written as one
+/// String, and its words are the Strings the Inner List holds; a Token is one
+/// identifier written unquoted. Anything else says nothing about which
+/// components were meant, so the repair is an example.
+fn components_repair(label: &str, written: Option<&str>) -> String {
+    let words: Option<Vec<&str>> = match written {
+        Some(v) if is_quoted_string(v) && !v.contains('\\') => Some(
+            split_spaces_outside_quotes(&v[1..v.len() - 1])
+                .into_iter()
+                .filter(|w| !w.is_empty())
+                .collect(),
+        ),
+        Some(v) if crate::helpers::structured_fields::is_valid_token_like(v) => Some(vec![v]),
+        _ => None,
+    };
+    match words.filter(|w| !w.is_empty()) {
+        Some(words) => {
+            let items: Vec<String> = words
+                .iter()
+                .map(|w| format!("\"{}\"", shown_in_finding(w)))
+                .collect();
+            format!("{label}=({})", items.join(" "))
+        }
+        None => format!("for example {label}=(\"@method\" \"@authority\")"),
+    }
+}
+
+/// The member to write in place of a signature of the wrong type: the base64
+/// written as a String or a Token, between colons, and otherwise the form.
+fn signature_repair(label: &str, written: Option<&str>) -> String {
+    let base64 = |v: &str| {
+        !v.is_empty()
+            && v.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='))
+    };
+    let inner = match written {
+        Some(v) if is_quoted_string(v) => Some(&v[1..v.len() - 1]),
+        Some(v) => Some(v),
+        None => None,
+    };
+    match inner.filter(|v| base64(v)) {
+        Some(v) if is_byte_sequence(&format!(":{v}:")) => format!("{label}=:{v}:"),
+        _ => format!("{label}=:...:"),
+    }
+}
+
 /// Registers this rule into the engine's auto-collected catalogue.
 #[linkme::distributed_slice(crate::rules::REGISTERED_RULES)]
 static REGISTRATION: &dyn crate::rules::Rule = &MessageSignatureFieldsValid;
@@ -422,6 +473,35 @@ mod tests {
     const SI: &str = "signature-input";
     const SIG: &str = "signature";
     const AS: &str = "accept-signature";
+
+    /// The repair is made from the value where the value says what was meant:
+    /// a String of identifiers is the list, a Token is one identifier, base64
+    /// in a String or a Token is the signature. Otherwise it is an example.
+    #[rstest]
+    #[case::list_as_one_string(
+        SI,
+        r#"sig1="@method @authority""#,
+        r#"sig1=("@method" "@authority")"#
+    )]
+    #[case::one_string(AS, r#"sig1="@method""#, r#"sig1=("@method")"#)]
+    #[case::token(SI, "sig1=content-type", r#"sig1=("content-type")"#)]
+    #[case::integer(SI, "sig1=5", r#"for example sig1=("@method" "@authority")"#)]
+    #[case::signature_string(SIG, r#"sig1="YWJj""#, "sig1=:YWJj:")]
+    #[case::signature_token(SIG, "sig1=YWJj", "sig1=:YWJj:")]
+    #[case::signature_bare(SIG, "sig1", "sig1=:...:")]
+    fn the_repair_is_made_from_the_value(
+        #[case] field: &str,
+        #[case] value: &str,
+        #[case] repair: &str,
+    ) {
+        let found = run(field, value);
+        assert_eq!(found.len(), 1, "{value}: {found:?}");
+        assert!(
+            found[0].message.ends_with(repair),
+            "{value}: {}",
+            found[0].message
+        );
+    }
 
     /// Each member, parameter and component against what RFC 9421 gives it.
     #[rstest]
