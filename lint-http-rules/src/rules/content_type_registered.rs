@@ -193,7 +193,7 @@ impl Rule for ContentTypeRegistered {
                 Some(ctx.by(party).report_with(
                     &MEDIA_TYPE_UNREGISTERED,
                     format!(
-                        "Media type '{}' in {} header is not in the IANA Media Types registry, and this rule's `allowed` list does not name it",
+                        "Media type '{}' in {} header is not in the IANA Media Types registry, and this rule's `allowed` list does not name it; a recipient that does not already know the type has no registration telling it what the content is, so it breaks nothing only between parties that agree on it",
                         full, hdr_name
                     ),
                 ))
@@ -284,6 +284,38 @@ mod tests {
         let cite = found.cite.expect("the entry's citation");
         assert_eq!(cite.spec, "RFC 9110");
         assert_eq!(cite.section.as_deref(), Some("8.3.1"));
+    }
+
+    /// The sentence says what an unregistered type costs, on either side.
+    #[rstest]
+    #[case::response(false)]
+    #[case::request(true)]
+    fn an_unlisted_type_says_who_can_read_it(#[case] request: bool) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        let headers = crate::test_helpers::make_headers_from_pairs(&[(
+            "content-type",
+            "application/x-protobuf",
+        )]);
+        match request {
+            true => tx.request.headers = headers,
+            false => tx.response.as_mut().expect("a response").headers = headers,
+        }
+        let found = crate::test_helpers::run_rule(
+            &ContentTypeRegistered,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        )
+        .expect("a finding");
+        assert!(
+            found.message.ends_with(
+                "a recipient that does not already know the type has no registration telling \
+                 it what the content is, so it breaks nothing only between parties that agree \
+                 on it"
+            ),
+            "{}",
+            found.message
+        );
     }
 
     #[rstest]
