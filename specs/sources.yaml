@@ -64,6 +64,13 @@ sources:
     # § 7.8 defines the `Refresh` header by reference only — it says the value is
     # the `meta` pragma's and hands the processing model to the two pages below.
 
+  - label: HTML Scripting
+    url: https://html.spec.whatwg.org/multipage/scripting.html
+    type: text/html
+    # § 4.12.1.2 asks servers to label JavaScript `text/javascript` and no other
+    # JavaScript MIME type, the one sentence in HTML addressed to the server
+    # about a script's Content-Type.
+
   - label: HTML Semantics
     url: https://html.spec.whatwg.org/multipage/semantics.html
     type: text/html

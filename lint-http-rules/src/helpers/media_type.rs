@@ -482,6 +482,39 @@ const JAVASCRIPT_ESSENCES: &[&str] = &[
     "text/x-ecmascript",
 ];
 
+/// The essences MIME Sniffing calls a *JavaScript MIME type*: RFC 9239's
+/// names and `text/x-javascript`, which browsers run and nothing registers.
+/// Wider than RFC 9239's list by that one name, and the set HTML means
+/// when it asks a server to use no JavaScript MIME type but one.
+// cite(MIME Sniffing § 4.6): "A JavaScript MIME type is any MIME type whose essence is one of the following:"
+pub const JAVASCRIPT_MIME_TYPE_ESSENCES: &[&str] = &[
+    "application/ecmascript",
+    "application/javascript",
+    "application/x-ecmascript",
+    "application/x-javascript",
+    "text/ecmascript",
+    "text/javascript",
+    "text/javascript1.0",
+    "text/javascript1.1",
+    "text/javascript1.2",
+    "text/javascript1.3",
+    "text/javascript1.4",
+    "text/javascript1.5",
+    "text/jscript",
+    "text/livescript",
+    "text/x-ecmascript",
+    "text/x-javascript",
+];
+
+/// Whether `essence` is a JavaScript MIME type, compared without regard to
+/// case, which is how its two tokens compare.
+// cite(RFC 9110 § 8.3.1): "The type and subtype tokens are case-insensitive."
+pub fn is_javascript_mime_type(essence: &str) -> bool {
+    JAVASCRIPT_MIME_TYPE_ESSENCES
+        .iter()
+        .any(|known| known.eq_ignore_ascii_case(essence))
+}
+
 /// Whether `type_/subtype` is one of the names RFC 9239 registers for
 /// JavaScript. Compared without regard to case, which is how the two tokens
 /// compare.
