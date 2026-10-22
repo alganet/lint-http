@@ -2187,25 +2187,25 @@ sources:
     snippet: policy for the origin. The user agent MUST process the first valid
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 279
+      line: 280
   - label: nel_policy_valid (2)
     section: § 4.1.1
     snippet: and OPTIONAL if the intent is to remove a previous registration – see
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 410
+      line: 411
   - label: nel_policy_valid (3)
     section: § 4.1.3
     snippet: include_subdomains is present in the object, or its value
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 486
+      line: 487
   - label: nel_policy_valid (4)
     section: § 4.1.4
     snippet: its value MUST be a number between 0.0 and
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 442
+      line: 443
     - file: lint-http-rules/src/violations/nel.rs
       line: 226
   - label: nel_policy_valid (5)
@@ -2213,25 +2213,25 @@ sources:
     snippet: value MUST be a number between 0.0 and 1.0,
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 443
+      line: 444
   - label: nel_policy_valid (6)
     section: § 4.1.7
     snippet: about this origin. If present, its value MUST be a list of
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 464
+      line: 465
   - label: nel_policy_valid (7)
     section: § 4.2
     snippet: If item has a member named request_headers, whose value is not a list, or if any element of that list is not a string, abort these steps.
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 463
+      line: 464
   - label: nel_policy_valid (8)
     section: § 4.2
     snippet: If item has no member named max_age, or that member's value is not a number, abort these steps.
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 365
+      line: 366
     - file: lint-http-rules/src/violations/nel.rs
       line: 156
   - label: nel_policy_valid (9)
@@ -2239,19 +2239,19 @@ sources:
     snippet: If the value of item's max_age member is 0, then remove any NEL policy from the policy cache whose origin is
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 409
+      line: 410
   - label: nel_policy_valid (10)
     section: § 4.2
     snippet: Let item be the first element of list.
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 278
+      line: 279
   - label: nel_policy_valid (11)
     section: § 4.2
     snippet: Let list be the result of executing the algorithm defined in Section 4 of [HTTP-JFV] on header. If that algorithm results in an error, or if list is empty, abort these steps.
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 259
+      line: 260
     - file: lint-http-rules/src/violations/nel.rs
       line: 135
   - label: NEL sends its reports to an endpoint group
@@ -10376,7 +10376,7 @@ sources:
     - file: lint-http-rules/src/rules/content_length_valid.rs
       line: 119
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 783
+      line: 784
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 196
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
@@ -11806,7 +11806,7 @@ sources:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 453
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 275
+      line: 276
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
       line: 160
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
@@ -11842,7 +11842,7 @@ sources:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 454
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 276
+      line: 277
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
       line: 161
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
@@ -11904,7 +11904,7 @@ sources:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 452
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 274
+      line: 275
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
       line: 159
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
@@ -13798,7 +13798,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 195
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 758
+      line: 759
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
       line: 234
   - label: no_body_for_1xx_204_304 (5)
@@ -16364,7 +16364,7 @@ sources:
     - file: lint-http-rules/src/rules/content_length_vs_transfer_encoding.rs
       line: 133
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 781
+      line: 782
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 140
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
@@ -16734,7 +16734,7 @@ sources:
     snippet: If a valid Content-Length header field is present without Transfer-Encoding, its decimal value defines the expected message body length in octets.
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 782
+      line: 783
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 135
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs

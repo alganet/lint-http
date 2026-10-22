@@ -737,8 +737,9 @@ impl Rule for ProblemDetailsStructureValid {
                                     "Response declares 'application/problem+json' and its content \
                                      is JSON, but its number '{number}' is past a double's range: a \
                                      parser may refuse the document, and a browser's reads the \
-                                     number as Infinity, so the problem it describes depends on \
-                                     who parses it"
+                                     number as {}, so the problem it describes depends on \
+                                     who parses it",
+                                    crate::helpers::json::browser_reading(number)
                                 ),
                             ),
                             None => Self::report(
