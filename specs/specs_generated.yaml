@@ -327,13 +327,13 @@ sources:
     snippet: 'A destination type is one of: the empty string, "audio", "audioworklet", "document", "embed", "font", "frame", "iframe", "image", "json", "manifest", "object", "paintworklet", "report", "script", "serviceworker", "sharedworker", "style", "text", "track", "video", "webidentity", "worker", or "xslt".'
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 238
+      line: 241
   - label: sec_fetch_mode_value_valid
     section: § 2.2.5
     snippet: A request has an associated mode, which is "same-origin", "cors", "no-cors", "navigate", "websocket", or "webtransport".
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
-      line: 225
+      line: 228
   - label: sec_purpose_valid
     section: § 3.8
     snippet: The `Sec-Purpose` header field is a structured header whose value must be a token.
@@ -754,7 +754,7 @@ sources:
     snippet: Let request be a new request whose URL is url, destination is "speculationrules", and mode is "cors".
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 249
+      line: 252
   - label: x_frame_options
     section: § 7.7
     snippet: In particular, HTTP Header Field X-Frame-Options specified an `ALLOW-FROM` variant of the header, but that is not to be implemented.
@@ -1674,9 +1674,9 @@ sources:
     - file: lint-http-rules/src/helpers/response_tainting.rs
       line: 51
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
-      line: 219
+      line: 222
     - file: lint-http-rules/src/violations/sec_fetch.rs
-      line: 187
+      line: 205
   - label: mod
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
@@ -1687,19 +1687,19 @@ sources:
     snippet: If r’s destination is the empty string, set header’s value to the string "empty"
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 241
+      line: 244
   - label: sec_fetch_dest_value_valid (2)
     section: § 2.1
     snippet: In order to support forward-compatibility with as-yet-unknown request types, servers SHOULD ignore this header if it contains an invalid value.
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 236
+      line: 239
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
-      line: 218
+      line: 221
     - file: lint-http-rules/src/rules/sec_fetch_site_value_valid.rs
-      line: 219
+      line: 222
     - file: lint-http-rules/src/violations/sec_fetch.rs
-      line: 102
+      line: 120
   - label: sec_fetch_dest_value_valid (3)
     section: § 2.1
     snippet: It is a Structured Field whose value MUST be a token.
@@ -1707,31 +1707,31 @@ sources:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
       line: 181
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 208
+      line: 209
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
       line: 166
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
-      line: 193
+      line: 194
   - label: sec_fetch_dest_value_valid (4)
     section: § 2.1
     snippet: Otherwise, set header’s value to r’s destination.
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 248
+      line: 251
   - label: sec_fetch_dest_value_valid (5)
     section: § 2.1
     snippet: Valid Sec-Fetch-Dest values include the set of valid request destinations defined by [Fetch].
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 237
+      line: 240
     - file: lint-http-rules/src/violations/sec_fetch.rs
-      line: 209
+      line: 227
   - label: sec_fetch_mode_value_valid
     section: § 2.2
     snippet: Set header’s value to r’s mode.
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
-      line: 224
+      line: 227
   - label: sec_fetch_site_value_valid
     section: § 2.3
     snippet: HTTP request header exposes the relationship between a request initiator’s origin and its target’s origin
@@ -1745,15 +1745,15 @@ sources:
     - file: lint-http-rules/src/rules/sec_fetch_site_value_valid.rs
       line: 167
     - file: lint-http-rules/src/rules/sec_fetch_site_value_valid.rs
-      line: 194
+      line: 195
   - label: sec_fetch_site_value_valid (3)
     section: § 2.3
     snippet: Valid Sec-Fetch-Site values include "cross-site", "same-origin", "same-site", and "none".
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_site_value_valid.rs
-      line: 220
+      line: 223
     - file: lint-http-rules/src/violations/sec_fetch.rs
-      line: 168
+      line: 186
   - label: sec_fetch_user_value_valid
     snippet: 'Sec-Fetch-User = sf-boolean Note: The header is delivered only for navigation requests, and only when its value is true.'
     cited_by:
@@ -1766,7 +1766,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_fetch_user_value_valid.rs
       line: 134
     - file: lint-http-rules/src/violations/sec_fetch.rs
-      line: 234
+      line: 252
   - label: sec_fetch_user_value_valid (3)
     section: § 2.4
     snippet: It is a Structured Field whose value is a boolean.
@@ -2475,7 +2475,7 @@ sources:
     snippet: In order to support forward-compatibility with as-yet-unknown semantics, servers SHOULD ignore this header if it contains an invalid value.
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_storage_access_value_valid.rs
-      line: 225
+      line: 228
   - label: sec_fetch_storage_access_value_valid (2)
     section: § 4.1
     snippet: It is a Structured Field item which is a token.
@@ -2483,7 +2483,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_fetch_storage_access_value_valid.rs
       line: 177
     - file: lint-http-rules/src/rules/sec_fetch_storage_access_value_valid.rs
-      line: 204
+      line: 205
   - label: sec_fetch_storage_access_value_valid (3)
     section: § 4.1
     snippet: The Sec-Fetch-Storage-Access HTTP request header exposes a request’s ability or inability to access cookies to a server.
@@ -2495,9 +2495,9 @@ sources:
     snippet: Valid Sec-Fetch-Storage-Access values include "none", "inactive", and "active".
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_storage_access_value_valid.rs
-      line: 226
+      line: 229
     - file: lint-http-rules/src/violations/sec_fetch.rs
-      line: 262
+      line: 280
 - label: draft-ietf-httpbis-rfc6265bis
   url: https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-rfc6265bis
   type: text/html
@@ -18966,9 +18966,9 @@ sources:
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
       line: 396
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 270
+      line: 269
     - file: lint-http-rules/src/rules/sec_fetch_storage_access_value_valid.rs
-      line: 242
+      line: 246
     - file: lint-http-rules/src/violations/structured_fields.rs
       line: 206
   - label: lint-http-rules/src/helpers/structured_fields.rs (42)

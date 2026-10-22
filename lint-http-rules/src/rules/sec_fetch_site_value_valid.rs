@@ -182,6 +182,7 @@ impl Rule for SecFetchSiteValueValid {
             // order § 4.2.3 parses them. A value that opens on its `;` has no
             // token for them to follow, and the character check names that `;`.
             // cite(RFC 9651 § 2.3): "Fields that erroneously defined as another type (e.g., Integer) are assumed to be Items (i.e., they allow Parameters)."
+            let written = val;
             let (val, parameters) = match crate::helpers::structured_fields::split_item(val) {
                 ("", _) => (val, None),
                 item => item,
@@ -196,7 +197,9 @@ impl Rule for SecFetchSiteValueValid {
                 return Some(ctx.report_with(
                     &SEC_FETCH_VALUE_MALFORMED,
                     format!(
-                        "Sec-Fetch-Site value is no Structured Field token: {reason}{}",
+                        "Sec-Fetch-Site value '{}' is no Structured Field token: {reason}{}{}",
+                        crate::helpers::shown::shown_in_finding(written),
+                        crate::violations::sec_fetch::written_otherwise(written, VALUES),
                         crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING
                     ),
                 ));
@@ -219,12 +222,13 @@ impl Rule for SecFetchSiteValueValid {
             // cite(Fetch Metadata § 2.1): "In order to support forward-compatibility with as-yet-unknown request types, servers SHOULD ignore this header if it contains an invalid value."
             // cite(Fetch Metadata § 2.3): "Valid Sec-Fetch-Site values include "cross-site", "same-origin", "same-site", and "none"."
             match val {
-                "cross-site" | "same-origin" | "same-site" | "none" => None,
+                v if VALUES.contains(&v) => None,
                 _ => Some(ctx.report_with(
                     &SEC_FETCH_SITE_VALUE_INVALID,
                     format!(
-                        "Unrecognized Sec-Fetch-Site value: '{}'{}",
+                        "Unrecognized Sec-Fetch-Site value: '{}'{}{}",
                         crate::helpers::shown::shown_in_finding(val),
+                        crate::violations::sec_fetch::written_otherwise(val, VALUES),
                         crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING
                     ),
                 )),
@@ -233,6 +237,10 @@ impl Rule for SecFetchSiteValueValid {
         Vec::from_iter(finding())
     }
 }
+
+/// The values the match below admits, kept as a list so a value spelling one
+/// of them otherwise can be told which.
+const VALUES: &[&str] = &["cross-site", "same-origin", "same-site", "none"];
 
 /// Registers this rule into the engine's auto-collected catalogue.
 #[linkme::distributed_slice(crate::rules::REGISTERED_RULES)]
@@ -314,7 +322,7 @@ mod tests {
         assert_eq!(
             v.expect("a finding").message,
             format!(
-                "Sec-Fetch-Site value is no Structured Field token: an sf-token begins with a letter or '*', and this one begins with 0xFF{}",
+                "Sec-Fetch-Site value 'ÿ' is no Structured Field token: an sf-token begins with a letter or '*', and this one begins with 0xFF{}",
                 crate::violations::sec_fetch::SEC_FETCH_VALUE_IGNORED_WORDING
             )
         );
