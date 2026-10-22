@@ -149,7 +149,7 @@ impl Rule for AcceptChValid {
             out.push(ctx.report_with(
                 &ACCEPT_CH_MEMBER_INVALID,
                 format!(
-                    "Accept-CH writes the {} {shown} as a member, where RFC 8942 \u{a7}3.1 has every member be a Token naming a hint{repair}",
+                    "Accept-CH writes the {} {shown} as a member, where RFC 8942 \u{a7}3.1 has every member be a Token naming a hint, so a user agent matching the members against the hints it knows opts in to nothing for this one{repair}",
                     kind.unwrap_or("item"),
                 ),
             ));
@@ -196,6 +196,13 @@ mod tests {
         assert!(found
             .iter()
             .all(|v| v.violation == "accept_ch_member_invalid"));
+        // Each says what the member costs, before any repair it offers.
+        assert!(
+            found
+                .iter()
+                .all(|v| v.message.contains("opts in to nothing for this one")),
+            "{found:?}"
+        );
     }
 
     /// Over a plain `http` target the opt-in is ignored; over `https`, to the
