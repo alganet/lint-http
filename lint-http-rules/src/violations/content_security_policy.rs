@@ -277,8 +277,9 @@ defects! {
         strength: Strength::Grammar,
     }
 
-    /// A `host-source` spelled like a nonce or hash source with its single
-    /// quotes left off: `nonce-abc123`, `sha256-abc`, `nonce-`.
+    /// A `host-source` spelled like a nonce, hash or keyword source with its
+    /// single quotes left off: `nonce-abc123`, `sha256-abc`, `nonce-`, `self`,
+    /// `unsafe-inline`, `none`.
     ///
     /// **The value derives, from the alternative its sender probably did not
     /// mean.** `host-char` is `ALPHA / DIGIT / "-"`, so `nonce-abc123` is a
@@ -289,8 +290,13 @@ defects! {
     /// [`CONTENT_SECURITY_POLICY_SOURCE_DELIMITER_MISSING`]: that one keeps the
     /// unquoted nonce or hash no source expression derives.
     ///
+    /// **A keyword is the same reading.** `self` and `unsafe-inline` are
+    /// `host-part`s too, so `script-src self` names a host called `self` and
+    /// allows nothing from the page's own origin, which is what `'self'` was
+    /// written for.
+    ///
     /// `warn`, and no keyword: nothing obliges a host not to be called
-    /// `nonce-…` or `sha256-…`, and the finding is a reading of what the sender
+    /// `nonce-…`, `sha256-…` or `self`, and the finding is a reading of what the sender
     /// meant. A single-label host so named is improbable where a nonce is
     /// common, and if the reading is right the policy blocks what it was
     /// written to allow.
@@ -299,7 +305,7 @@ defects! {
     // cite(CSP3 § 2.3.1): "host-char   = ALPHA / DIGIT / "-""
     CONTENT_SECURITY_POLICY_HOST_SOURCE_AMBIGUOUS = {
         id: "content_security_policy_host_source_ambiguous",
-        title: "A host-source is spelled like a nonce or hash source missing its quotes",
+        title: "A host-source is spelled like a nonce, hash or keyword source missing its quotes",
         message: "",
         default_severity: Severity::Warn,
         spec: &[CSP3_2_3_1],

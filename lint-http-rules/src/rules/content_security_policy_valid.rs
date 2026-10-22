@@ -464,7 +464,31 @@ impl ContentSecurityPolicyValid {
         else {
             // Any other unquoted source is a host-source or a scheme-source,
             // or nothing a user agent can match.
-            if !takes_source_list(directive) || is_host_or_scheme_source(source) {
+            if !takes_source_list(directive) {
+                return None;
+            }
+            // A keyword with its quotes left off is the nonce's reading: `self`
+            // is a `host-part`, so the source names a host called `self`, and
+            // what the keyword was written to allow is blocked.
+            // cite(CSP3 § 2.3.1): "host-char   = ALPHA / DIGIT / "-""
+            let quoted = format!("'{source}'");
+            if let Some(keyword) = KEYWORD_SOURCES
+                .iter()
+                .find(|keyword| keyword.eq_ignore_ascii_case(&quoted))
+                .filter(|_| is_host_or_scheme_source(source))
+            {
+                let shown_source = crate::helpers::shown::shown_in_finding(source);
+                return Some(ctx.report_with(
+                    &CONTENT_SECURITY_POLICY_HOST_SOURCE_AMBIGUOUS,
+                    format!(
+                        "'{shown_source}' in {shown} directive '{directive}' is a host-source, so a \
+                         user agent reads it as a host of that name and matches nothing the \
+                         keyword would; spelled like the keyword {keyword}, it is missing the \
+                         single quotes a keyword source is written with: write {keyword}"
+                    ),
+                ));
+            }
+            if is_host_or_scheme_source(source) {
                 return None;
             }
             return Some(ctx.report_with(
@@ -1438,6 +1462,36 @@ mod tests {
         );
     }
 
+    /// An unquoted keyword is told the keyword it spells and to quote it; a
+    /// host that merely contains a keyword's letters is a host.
+    #[rstest]
+    #[case("script-src self", Some("spelled like the keyword 'self', it is missing the single quotes a keyword source is written with: write 'self'"))]
+    #[case("script-src UNSAFE-INLINE", Some("write 'unsafe-inline'"))]
+    #[case("img-src self.example.com", None)]
+    #[case("img-src https://self", None)]
+    fn an_unquoted_keyword_is_told_to_quote_it(#[case] policy: &str, #[case] said: Option<&str>) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("content-security-policy", policy)],
+        );
+        tx.request.uri = "https://example.com/".into();
+        let found = crate::test_helpers::run_rule_all(
+            &ContentSecurityPolicyValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "content_security_policy_valid",
+            ]),
+        );
+        match said {
+            Some(said) => {
+                assert_eq!(found.len(), 1, "{policy}: {found:?}");
+                assert!(found[0].message.ends_with(said), "{}", found[0].message);
+            }
+            None => assert!(found.is_empty(), "{policy}: {found:?}"),
+        }
+    }
+
     /// The source-expression half, each shape pinned to the entry it draws. The
     /// quoted nonce and hash rows are the point: one `base64-value` production
     /// is carried by both, so a nonce with no nonce in it and a `sha384-` with
@@ -1482,6 +1536,18 @@ mod tests {
     #[case("script-src 'sha384-'", "content_security_policy_base64_value_empty")]
     #[case("script-src nonce-", "content_security_policy_host_source_ambiguous")]
     #[case("script-src sha512-", "content_security_policy_host_source_ambiguous")]
+    // A keyword with its quotes left off is the same reading: a host-source
+    // naming a host called `self`, whatever the case it is written in.
+    #[case("script-src self", "content_security_policy_host_source_ambiguous")]
+    #[case(
+        "script-src 'self' unsafe-inline",
+        "content_security_policy_host_source_ambiguous"
+    )]
+    #[case("object-src none", "content_security_policy_host_source_ambiguous")]
+    #[case(
+        "frame-ancestors Self",
+        "content_security_policy_host_source_ambiguous"
+    )]
     #[case(
         "script-src 'nonce-a\u{a0}b'",
         "content_security_policy_base64_value_malformed"
