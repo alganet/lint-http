@@ -280,8 +280,13 @@ impl Rule for AccessControlAllowOriginValid {
                                 .to_string(),
                         }
                     };
+                    // What it costs is the check's own comparison: a value
+                    // that is no origin equals no request's serialized one.
+                    // cite(Fetch § 4.10): "If the result of byte-serializing a request origin with request is not origin, then return failure."
                     format!(
-                        "Access-Control-Allow-Origin contains invalid origin: '{shown}': {reason}"
+                        "Access-Control-Allow-Origin contains invalid origin: '{shown}': {reason}, so \
+                         it equals no requesting origin and the CORS check shares the response with \
+                         none"
                     )
                 };
                 return Some(ctx.report_with(&ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED, message));
@@ -639,6 +644,11 @@ mod tests {
         )
         .expect("a finding");
         assert!(v.message.contains(reason), "{}", v.message);
+        assert!(
+            v.message.ends_with("shares the response with none"),
+            "the finding says what the CORS check does with it: {}",
+            v.message
+        );
     }
 
     /// The octet is a value deriving from none of the three alternatives, and

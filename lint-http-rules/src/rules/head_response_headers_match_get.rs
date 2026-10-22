@@ -284,7 +284,17 @@ fn content_length_finding(
     let content_was_there = cur_len == 0 && evidence.octets() > 0;
     let tie = representation_tie(&prev_resp.headers, &resp.headers);
     if content_was_there || matches!(tie, RepresentationTie::Strong) {
-        return Some((&METHOD_HEAD_CONTENT_LENGTH_CONFLICTING, message));
+        // The entry's own reason for its level is the cost: the length is the
+        // answer a HEAD is asked for, and a client sizes or skips the fetch by it.
+        let cost = if content_was_there {
+            ", so a client asking HEAD what a GET would return is told there is nothing to fetch"
+        } else {
+            ", so a client sizing the transfer by HEAD is told a length the GET does not deliver"
+        };
+        return Some((
+            &METHOD_HEAD_CONTENT_LENGTH_CONFLICTING,
+            format!("{message}{cost}"),
+        ));
     }
 
     let why = match tie {
@@ -1151,6 +1161,11 @@ mod tests {
         let found = v.expect("a finding");
         assert_eq!(found.violation, "method_head_content_length_conflicting");
         assert_eq!(found.severity, crate::lint::Severity::Error);
+        assert!(
+            found.message.ends_with("is told there is nothing to fetch"),
+            "{}",
+            found.message
+        );
     }
 
     /// Two GETs that disagree about a length still settle a zero, which
