@@ -330,7 +330,7 @@ impl Rule for OptionsMethodCapabilities {
         {
             let named: Vec<&str> = ADVERTISED_CAPABILITIES.iter().map(|(_, n, _)| *n).collect();
             out.push(ctx.by_server().report_with(&METHOD_OPTIONS_CAPABILITIES_MISSING, format!(
-                        "Successful OPTIONS response ({}) carries none of {}; RFC 9110 § 9.3.7 says a server generating a successful response to OPTIONS SHOULD send any header that might indicate optional features implemented by the server and applicable to the target resource",
+                        "Successful OPTIONS response ({}) carries none of {}, so it answers a request for the target resource's communication options without naming one: RFC 9110 \u{a7} 9.3.7 has a server send any field that indicates an optional feature it implements for the resource, Allow among them",
                         resp.status,
                         named.join(", ")
                     )));
@@ -456,7 +456,8 @@ mod tests {
             all[0].message
         );
         assert!(
-            all[1].message.contains("carries none of"),
+            all[1].message.contains("carries none of")
+                && all[1].message.contains("without naming one"),
             "{}",
             all[1].message
         );
