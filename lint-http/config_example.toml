@@ -2547,6 +2547,11 @@ severity = "warn"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.javascript_media_type_obsolete]
+# A response labels JavaScript with a type other than text/javascript
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
+
 [violations.json_number_invalid]
 # A JSON number is past a double's range
 severity = "warn"

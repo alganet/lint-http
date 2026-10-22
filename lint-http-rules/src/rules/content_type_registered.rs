@@ -4,14 +4,21 @@
 
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
-use crate::violations::media_type::{MEDIA_TYPE_UNREGISTERED, RFC_9110_8_3_1};
+use crate::violations::media_type::{
+    HTML_SCRIPTING_4_12_1_2, JAVASCRIPT_MEDIA_TYPE_OBSOLETE, MEDIA_TYPE_UNREGISTERED,
+    RFC_9110_8_3_1,
+};
 use crate::violations::ViolationDef;
 
 /// One entry, and it is the pair's own: everything this rule reports is a
 /// well-formed `media-type` that neither the registry nor the operator's list
 /// holds. A value that does not parse is declined here and is the syntax
 /// rules' finding.
-static DECLARED: &[&ViolationDef] = &[&MEDIA_TYPE_UNREGISTERED];
+///
+/// The second is the name a response's JavaScript goes by, which is the same
+/// question asked of one family of names: HTML has a server use
+/// `text/javascript` and no other JavaScript MIME type, registered or not.
+static DECLARED: &[&ViolationDef] = &[&MEDIA_TYPE_UNREGISTERED, &JAVASCRIPT_MEDIA_TYPE_OBSOLETE];
 
 pub struct ContentTypeRegistered;
 
@@ -69,11 +76,16 @@ allowed = []
     }
 
     fn description(&self) -> &'static str {
-        "Reports a `Content-Type` naming a media type that the IANA Media Types registry does not hold, in a request or in a response.\n\n**The registry is the check.** RFC 9110 §8.3.1 says media types *ought to* be registered, and this crate carries a snapshot of the registry to ask. It used to ask a short list in its configuration instead, which reported every registered type the list left out — `application/pdf`, `text/markdown`, `multipart/mixed` — as unregistered.\n\n**`allowed` adds to the registry.** A deployment that knowingly uses a type nobody registered, such as `application/x-protobuf`, names it there, and the rule stops reporting it. It never narrows: a registered type the deployment does not serve is not what this entry is about. Entries may be exact (`text/plain`), a type wildcard (`image/*`), `*/*`, or a structured syntax suffix (`+json`, matching `application/vnd.example+json` but not `application/json` or `text/notjson`). The wildcard and suffix forms are conveniences of this configuration, not media-type syntax. Comparisons are case-insensitive.\n\n**The finding is a `warn`, and why it is not more.** Registration is asked of whoever defines a type, and two parties that agree on an unregistered one exchange it without harm. What the registry buys is that a third party can learn what the bytes are."
+        "Reports a `Content-Type` naming a media type that the IANA Media Types registry does not hold, in a request or in a response.\n\n**A response's JavaScript is asked its name first.** HTML §4.12.1.2 has a server label a JavaScript resource `text/javascript` and with no other JavaScript MIME type, so a response labelled `application/javascript`, `application/x-javascript` or any other name MIME Sniffing counts as JavaScript is `javascript_media_type_obsolete`, registered or not, and is not asked of the registry. Every browser runs such a response as a script all the same, and the finding says so. A request's type is not asked this, since the sentence is addressed to servers.\n\n**The registry is the check.** RFC 9110 §8.3.1 says media types *ought to* be registered, and this crate carries a snapshot of the registry to ask. It used to ask a short list in its configuration instead, which reported every registered type the list left out — `application/pdf`, `text/markdown`, `multipart/mixed` — as unregistered.\n\n**`allowed` adds to the registry.** A deployment that knowingly uses a type nobody registered, such as `application/x-protobuf`, names it there, and the rule stops reporting it. It never narrows: a registered type the deployment does not serve is not what this entry is about. Entries may be exact (`text/plain`), a type wildcard (`image/*`), `*/*`, or a structured syntax suffix (`+json`, matching `application/vnd.example+json` but not `application/json` or `text/notjson`). The wildcard and suffix forms are conveniences of this configuration, not media-type syntax. Comparisons are case-insensitive.\n\n**The finding is a `warn`, and why it is not more.** Registration is asked of whoever defines a type, and two parties that agree on an unregistered one exchange it without harm. What the registry buys is that a third party can learn what the bytes are."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[RFC_9110_8_3_1, RFC_6838_4_2_8, IANA_MEDIA_TYPES]
+        &[
+            RFC_9110_8_3_1,
+            RFC_6838_4_2_8,
+            IANA_MEDIA_TYPES,
+            HTML_SCRIPTING_4_12_1_2,
+        ]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -105,6 +117,16 @@ allowed = []
                 compliance: Compliance::NonCompliant,
                 label: None,
                 snippet: "Content-Type: application/vnd.unknown\nContent-Type: text/x-custom",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— a script labelled with a JavaScript type other than text/javascript"),
+                snippet: "HTTP/1.1 200 OK\nContent-Type: application/javascript",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("(the one name HTML asks for)"),
+                snippet: "HTTP/1.1 200 OK\nContent-Type: text/javascript; charset=utf-8",
             },
         ]
     }
@@ -146,6 +168,31 @@ impl Rule for ContentTypeRegistered {
                 let t = parsed.type_.to_ascii_lowercase();
                 let s = parsed.subtype.to_ascii_lowercase();
                 let full = format!("{}/{}", t, s);
+
+                // A response's JavaScript is asked its name before the registry
+                // is asked anything: HTML has a server use `text/javascript` and
+                // no other JavaScript MIME type, whether or not the registry
+                // holds the one it used, and every browser knows all of them.
+                // The sentence is addressed to servers, so a request's type is
+                // left to the registry below.
+                // cite(HTML Scripting § 4.12.1.2): "Servers should not use other JavaScript MIME types for JavaScript resources, and must not use non-JavaScript MIME types."
+                if party == crate::lint::Party::Server
+                    && crate::helpers::media_type::is_javascript_mime_type(&full)
+                {
+                    if full == "text/javascript" {
+                        return None;
+                    }
+                    return Some(ctx.by(party).report_with(
+                        &JAVASCRIPT_MEDIA_TYPE_OBSOLETE,
+                        format!(
+                            "Content-Type '{full}' labels JavaScript with a type other than \
+                             text/javascript, which HTML asks a server not to use for a \
+                             JavaScript resource; a browser runs it as a script all the same, \
+                             since it is a JavaScript MIME type, so nothing a browser does \
+                             changes: write text/javascript"
+                        ),
+                    ));
+                }
 
                 // The registry first, since it is what the finding names. The
                 // sentence below is why the rule exists; it is an "ought to"
@@ -300,9 +347,9 @@ mod tests {
         assert_eq!(cite.section.as_deref(), Some("8.3.1"));
     }
 
-    /// A JavaScript alias RFC 9239 lists is told the type it stands for, and not
-    /// that no registration speaks for it; a name RFC 9239 does not list is
-    /// told the generic cost.
+    /// In a request, a JavaScript alias RFC 9239 lists is told the type it
+    /// stands for, and not that no registration speaks for it; a name RFC 9239
+    /// does not list is told the generic cost. (A response's is the next test's.)
     #[rstest]
     #[case("application/x-javascript", true)]
     #[case("text/jscript", true)]
@@ -312,7 +359,7 @@ mod tests {
         #[case] alias: bool,
     ) {
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
-        tx.response.as_mut().expect("a response").headers =
+        tx.request.headers =
             crate::test_helpers::make_headers_from_pairs(&[("content-type", media_type)]);
         let found = crate::test_helpers::run_rule(
             &ContentTypeRegistered,
@@ -327,6 +374,44 @@ mod tests {
             alias,
             "{}",
             found.message
+        );
+    }
+
+    /// A response labelling JavaScript with any JavaScript MIME type but
+    /// `text/javascript` is told to write that one, registered or not, and
+    /// told that a browser runs it all the same; `text/javascript` is not.
+    #[rstest]
+    #[case("application/javascript", true)]
+    #[case("application/x-javascript", true)]
+    #[case("text/x-javascript", true)]
+    #[case("APPLICATION/JAVASCRIPT; charset=utf-8", true)]
+    #[case("text/javascript", false)]
+    #[case("Text/JavaScript", false)]
+    fn a_response_s_javascript_goes_by_text_javascript(
+        #[case] media_type: &str,
+        #[case] reported: bool,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().expect("a response").headers =
+            crate::test_helpers::make_headers_from_pairs(&[("content-type", media_type)]);
+        let found = crate::test_helpers::run_rule_all(
+            &ContentTypeRegistered,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        );
+        if !reported {
+            assert!(found.is_empty(), "{media_type}: {found:?}");
+            return;
+        }
+        assert_eq!(found.len(), 1, "{media_type}: {found:?}");
+        assert_eq!(found[0].violation, "javascript_media_type_obsolete");
+        assert!(
+            found[0]
+                .message
+                .ends_with("so nothing a browser does changes: write text/javascript"),
+            "{}",
+            found[0].message
         );
     }
 

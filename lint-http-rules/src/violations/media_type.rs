@@ -76,6 +76,15 @@ pub const RFC_6838_4_3: SpecRef = SpecRef {
     note: "Parameter Requirements: parameter names are case-insensitive, their order carries no meaning, and it is an error for a specific parameter to be specified more than once",
 };
 
+/// Scripting languages: the one sentence in HTML that tells a server which
+/// media type a JavaScript resource goes by.
+pub const HTML_SCRIPTING_4_12_1_2: SpecRef = SpecRef {
+    spec: "HTML Scripting",
+    section: Some("4.12.1.2"),
+    url: "https://html.spec.whatwg.org/multipage/scripting.html#scriptingLanguages",
+    note: "Scripting languages: servers should use text/javascript for JavaScript resources, should not use other JavaScript MIME types, and must not use non-JavaScript MIME types",
+};
+
 defects! {
     /// A field written with no media type on it at all, once the `OWS` its own
     /// production prints comes off. The field states the media type of the
@@ -164,6 +173,38 @@ defects! {
         message: "",
         default_severity: Severity::Warn,
         spec: &[RFC_9110_8_3_1],
+    }
+
+    /// A response labelling JavaScript with a JavaScript MIME type other than
+    /// `text/javascript`: `application/javascript`, `application/x-javascript`,
+    /// `text/x-javascript`.
+    ///
+    /// **Registered or not, the name is the finding.** `application/javascript`
+    /// is in the IANA registry, marked obsoleted in favour of `text/javascript`
+    /// since RFC 9239, and `application/x-javascript` is in it under no name of
+    /// its own; HTML asks the server for the one and against every other, so
+    /// both are this entry and neither is
+    /// [`MEDIA_TYPE_UNREGISTERED`]'s, whose sentence about a recipient with no
+    /// registration to look the name up in is false of a type every browser
+    /// knows.
+    ///
+    /// **Nothing a browser does changes**, and the sentence says so: each of
+    /// these is a JavaScript MIME type to MIME Sniffing, so a script load runs
+    /// the response and `nosniff` lets it through. What the finding buys is
+    /// the name HTML and RFC 9239 have every other one stand for.
+    ///
+    /// `warn`: HTML's lowercase "should not" is a requirement keyword (Infra
+    /// § 2), and it binds the server that wrote the label. Read on responses
+    /// only, since the sentence is addressed to servers.
+    ///
+    // cite(HTML Scripting § 4.12.1.2): "Servers should use text/javascript for JavaScript resources, in accordance with Updates to ECMAScript Media Types. Servers should not use other JavaScript MIME types for JavaScript resources, and must not use non-JavaScript MIME types."
+    JAVASCRIPT_MEDIA_TYPE_OBSOLETE = {
+        id: "javascript_media_type_obsolete",
+        title: "A response labels JavaScript with a type other than text/javascript",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[HTML_SCRIPTING_4_12_1_2],
+        strength: Strength::Should,
     }
 
     /// A subtype ending in a bare `+`: `application/vnd.example+`.

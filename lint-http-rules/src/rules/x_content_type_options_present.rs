@@ -342,32 +342,6 @@ impl Rule for XContentTypeOptionsPresent {
     }
 }
 
-/// The essences MIME Sniffing calls a *JavaScript MIME type*, which is the set
-/// § 3.6.1's script-like half compares against.
-///
-/// Written out because the finding's sentence depends on it: the field never
-/// refuses a script one of these, so for such a response the stylesheet load
-/// is the whole of what it guards.
-// cite(MIME Sniffing § 4.6): "A JavaScript MIME type is any MIME type whose essence is one of the following:"
-const JAVASCRIPT_MIME_TYPE_ESSENCES: &[&str] = &[
-    "application/ecmascript",
-    "application/javascript",
-    "application/x-ecmascript",
-    "application/x-javascript",
-    "text/ecmascript",
-    "text/javascript",
-    "text/javascript1.0",
-    "text/javascript1.1",
-    "text/javascript1.2",
-    "text/javascript1.3",
-    "text/javascript1.4",
-    "text/javascript1.5",
-    "text/jscript",
-    "text/livescript",
-    "text/x-ecmascript",
-    "text/x-javascript",
-];
-
 /// What the field would have refused this response to, named for its type.
 ///
 /// **The destination a response is guarded against is the one whose type it is
@@ -380,7 +354,11 @@ const JAVASCRIPT_MIME_TYPE_ESSENCES: &[&str] = &[
 // cite(Fetch § 3.6.1): "If destination is script-like and mimeType is failure or is not a JavaScript MIME type, then return blocked."
 // cite(Fetch § 3.6.1): "If destination is "style" and mimeType is failure or its essence is not "text/css", then return blocked."
 fn missing_sentence(essence: &str) -> String {
-    let guarded = if JAVASCRIPT_MIME_TYPE_ESSENCES.contains(&essence) {
+    // The set § 3.6.1's script-like half compares against, written out once
+    // beside the media-type reader: the field never refuses a script one of
+    // these, so for such a response the stylesheet load is the whole of what
+    // it guards.
+    let guarded = if crate::helpers::media_type::JAVASCRIPT_MIME_TYPE_ESSENCES.contains(&essence) {
         "to a stylesheet load, whose destination accepts only `text/css`; a script load \
          accepts it either way, since it is a JavaScript MIME type"
     } else if essence == "text/css" {
