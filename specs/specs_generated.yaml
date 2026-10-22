@@ -3687,15 +3687,15 @@ sources:
     snippet: All digest-algorithm values are case-insensitive.
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 770
+      line: 776
   - label: digest_header_syntax (2)
     section: § 4.1.1
     snippet: digest-algorithm = token
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 623
+      line: 629
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 769
+      line: 775
   - label: digest_header_syntax (3)
     section: § 4.3.1
     snippet: The Want-Digest message header field indicates the sender's desire to receive an instance digest
@@ -12980,7 +12980,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_language_weight_valid.rs
       line: 290
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 703
+      line: 709
     - file: lint-http-rules/src/violations/qvalue.rs
       line: 97
   - label: lint-http-rules/src/helpers/reference.rs
@@ -18142,7 +18142,7 @@ sources:
     snippet: Within a single list of covered components, each component identifier MUST occur only once.
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 301
+      line: 308
     - file: lint-http-rules/src/violations/message_signature.rs
       line: 171
   - label: message_signature_fields_valid (2)
@@ -18150,7 +18150,7 @@ sources:
     snippet: While HTTP field names are case insensitive, implementations MUST use lowercased field names (e.g., content-type, date, etag) when using them as component names.
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 325
+      line: 332
     - file: lint-http-rules/src/violations/message_signature.rs
       line: 211
   - label: message_signature_fields_valid (3)
@@ -18158,7 +18158,7 @@ sources:
     snippet: Specifically, the signature parameters message component is REQUIRED as the last line of the signature base (Section 2.5), and the component identifier MUST NOT be enumerated within the set of covered components for any signature, including itself.
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 315
+      line: 322
     - file: lint-http-rules/src/violations/message_signature.rs
       line: 191
   - label: message_signature_fields_valid (4)
@@ -18190,13 +18190,13 @@ sources:
     snippet: The signer MAY include the Signature-Input field as a trailer to facilitate signing a message after its content has been processed by the signer.
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 376
+      line: 383
   - label: message_signature_fields_valid (9)
     section: § 4.2
     snippet: 'The member''s value is a Byte Sequence containing the signature value for the message signature identified by the label:'
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 233
+      line: 240
     - file: lint-http-rules/src/violations/message_signature.rs
       line: 128
   - label: message_signature_fields_valid (10)
@@ -18204,7 +18204,7 @@ sources:
     snippet: 'created: The signer is requested to generate and include a creation time. This parameter has no associated value when sent as a signature request.'
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 344
+      line: 351
     - file: lint-http-rules/src/violations/message_signature.rs
       line: 152
   - label: structured_headers_valid
@@ -18427,13 +18427,13 @@ sources:
     snippet: key conveys the hashing algorithm (see Section 5) used to compute the digest;
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 898
+      line: 904
   - label: digest_header_syntax (2)
     section: § 2
     snippet: value is a Byte Sequence (Section 3.3.5 of [STRUCTURED-FIELDS]) that conveys an encoded version of the byte output produced by the digest calculation.
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 913
+      line: 919
     - file: lint-http-rules/src/violations/digest.rs
       line: 245
   - label: digest_header_syntax (3)
@@ -18453,7 +18453,7 @@ sources:
     snippet: value is an Integer (Section 3.3.1 of [STRUCTURED-FIELDS]) that conveys an ascending, relative, weighted preference. It must be in the range 0 to 10 inclusive.
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 1000
+      line: 1006
     - file: lint-http-rules/src/violations/digest.rs
       line: 290
     - file: lint-http-rules/src/violations/digest.rs
@@ -18467,7 +18467,7 @@ sources:
     - file: lint-http-rules/src/rules/content_md5_vs_digest_preference.rs
       line: 111
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 1149
+      line: 1155
   - label: lint-http-rules/src/helpers/field_placement.rs (2)
     section: § 3
     snippet: Repr-Digest can be sent in a trailer section.
@@ -18475,7 +18475,7 @@ sources:
     - file: lint-http-rules/src/helpers/field_placement.rs
       line: 225
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 1150
+      line: 1156
 - label: RFC 9651
   url: https://www.rfc-editor.org/rfc/rfc9651.html
   fragments:
@@ -18492,7 +18492,7 @@ sources:
     - file: lint-http-rules/src/rules/link_template_valid.rs
       line: 138
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 392
+      line: 399
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 179
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
@@ -18534,7 +18534,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 667
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 814
+      line: 820
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 419
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
@@ -18831,6 +18831,10 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 649
+    - file: lint-http-rules/src/rules/digest_header_syntax.rs
+      line: 572
+    - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
+      line: 218
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 213
     - file: lint-http-rules/src/rules/structured_headers_valid.rs

@@ -567,6 +567,12 @@ fn dictionary_members<'a>(value: &'a str, out: &mut Vec<Defect>) -> Vec<(&'a str
     use crate::helpers::structured_fields::{
         parse_parameters, split_commas_outside_quotes, split_semicolons_outside_quotes,
     };
+    // An empty value is an empty Dictionary, not one empty member: the split
+    // below would hand it over as a member of no text, which the walk reports.
+    // cite(RFC 9651 § 4.2.2): "No structured data has been found; return dictionary (which is empty)."
+    if trim_ows(value).is_empty() {
+        return Vec::new();
+    }
     split_commas_outside_quotes(value)
         .into_iter()
         .map(|member| {
@@ -3105,6 +3111,17 @@ mod tests {
             "{}",
             empty.message
         );
+    }
+
+    /// An empty value is an empty Dictionary: no member, so no empty one.
+    #[rstest]
+    #[case("content-digest")]
+    #[case("repr-digest")]
+    #[case("want-content-digest")]
+    #[case("want-repr-digest")]
+    fn an_empty_dictionary_has_no_member_to_report(#[case] field: &str) {
+        assert!(all_findings(field, "").is_empty(), "{field}");
+        assert!(all_findings(field, "  ").is_empty(), "{field}");
     }
 
     /// Eleven fields are eleven independent things a sender wrote. The loop
