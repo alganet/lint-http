@@ -474,6 +474,12 @@ struct MemberDefect {
     message: &'static str,
 }
 
+/// A field value as a finding shows it: trimmed of the OWS around it, and
+/// through the catalogue's renderer.
+fn shown_value(value: &str) -> String {
+    crate::helpers::shown::shown_in_finding(trim_ows(value))
+}
+
 /// Split a list of `key=value` members, each handed over as written and as the
 /// part of it that holds the key and the value.
 ///
@@ -483,6 +489,7 @@ struct MemberDefect {
 /// same for RFC 9530's Dictionaries, whose members carry parameters
 /// ([`dictionary_members`]), and the wording names what the sender wrote.
 fn key_value_members(
+    value: &str,
     members: Vec<(&str, &str)>,
     empty_member: MemberDefect,
     missing_eq: MemberDefect,
@@ -492,7 +499,8 @@ fn key_value_members(
     let mut read = Vec::new();
     // The empty member belongs to the field: `a=1,,,b=2` is one hole the
     // sender left however many commas it ran together, and the sentence names
-    // no member because there is no member to name.
+    // no member because there is no member to name. It names the field value
+    // instead, which is where the commas are.
     let mut saw_an_empty_member = false;
     for (member, head) in members {
         let (member, head) = (trim_ows(member), trim_ows(head));
@@ -524,7 +532,7 @@ fn key_value_members(
     if saw_an_empty_member {
         out.push(Defect::named(
             empty_member.def,
-            empty_member.message.to_string(),
+            format!("{}: '{}'", empty_member.message, shown_value(value)),
         ));
     }
     (read, out)
@@ -709,7 +717,10 @@ fn legacy_want_digest_defect(value: &str) -> Vec<Defect> {
     if saw_an_empty_member {
         out.push(Defect::named(
             &DIGEST_MEMBER_EMPTY,
-            "Want-Digest header contains empty member".to_string(),
+            format!(
+                "Want-Digest header contains empty member: '{}'",
+                shown_value(value)
+            ),
         ));
     }
     out
@@ -719,6 +730,7 @@ fn legacy_want_digest_defect(value: &str) -> Vec<Defect> {
 /// delimiters and no structured field anywhere in it.
 fn legacy_digest_defect(value: &str) -> Vec<Defect> {
     let (members, mut out) = key_value_members(
+        value,
         legacy_members(value),
         MemberDefect {
             def: &DIGEST_MEMBER_EMPTY,
@@ -846,6 +858,7 @@ fn superseded(
 fn structured_digest_defect(value: &str) -> Vec<Defect> {
     let mut out = Vec::new();
     let (members, member_defects) = key_value_members(
+        value,
         dictionary_members(value, &mut out),
         MemberDefect {
             def: &STRUCTURED_FIELD_MEMBER_EMPTY,
@@ -902,7 +915,7 @@ fn structured_digest_defect(value: &str) -> Vec<Defect> {
             out.push(Defect::named(
                 &DIGEST_VALUE_MALFORMED,
                 format!(
-                    "Digest member '{}={}' value must be a byte sequence like ':b64:'",
+                    "Digest member '{}={}' writes its value as no byte sequence, the ':'-delimited base64 a digest's value is",
                     crate::helpers::shown::shown_in_finding(&algorithm),
                     crate::helpers::shown::shown_in_finding(&encoded)
                 ),
@@ -945,6 +958,7 @@ fn structured_digest_defect(value: &str) -> Vec<Defect> {
 fn want_preference_defect(value: &str) -> Vec<Defect> {
     let mut out = Vec::new();
     let (members, member_defects) = key_value_members(
+        value,
         dictionary_members(value, &mut out),
         MemberDefect {
             def: &STRUCTURED_FIELD_MEMBER_EMPTY,
@@ -3080,6 +3094,16 @@ mod tests {
         assert!(
             ids.iter().filter(|id| **id == expected).count() == 1,
             "{ids:?}"
+        );
+        // No member to name, so the field value is named, where the commas are.
+        let empty = found
+            .iter()
+            .find(|v| v.violation == expected)
+            .expect("found");
+        assert!(
+            empty.message.contains(&format!("'{value}'")),
+            "{}",
+            empty.message
         );
     }
 
