@@ -10,7 +10,7 @@ A multipart 206 answers a request that asked for a single range
 
 ## Message
 
-multipart/byteranges 206 response sent to a request for a single range
+_Written where it is reported: this defect's message names the value that caused it, so it is not fixed text._
 
 ## Obligation
 

@@ -452,7 +452,7 @@ defects! {
     STATUS_206_MULTIPART_FORBIDDEN = {
         id: "status_206_multipart_forbidden",
         title: "A multipart 206 answers a request that asked for a single range",
-        message: "multipart/byteranges 206 response sent to a request for a single range",
+        message: "",
         default_severity: Severity::Error,
         spec: &[RFC_9110_15_3_7_2],
         strength: Strength::Must,
@@ -1590,8 +1590,11 @@ mod tests {
     fn only_the_entry_with_several_sentences_leaves_its_message_to_the_site() {
         for def in [&STATUS_206_MULTIPART_FORBIDDEN, &STATUS_101_IGNORED] {
             assert_eq!(def.spec.len(), 1, "{}", def.id);
-            assert!(!def.message.is_empty(), "{} holds no message", def.id);
         }
+        assert!(!STATUS_101_IGNORED.message.is_empty());
+        // One sentence, written at the site, because it names the `Range` the
+        // multipart answered: a fixed message said the same for every request.
+        assert!(STATUS_206_MULTIPART_FORBIDDEN.message.is_empty());
         for def in [
             &STATUS_101_UNSOLICITED,
             &STATUS_206_UNSOLICITED,

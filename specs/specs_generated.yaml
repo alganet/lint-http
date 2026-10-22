@@ -4358,7 +4358,7 @@ sources:
     snippet: Implementations MUST reject the encoded data if it contains characters outside the base alphabet when interpreting base-encoded data, unless the specification referring to this document explicitly states otherwise.
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1454
+      line: 1457
     - file: lint-http-rules/src/helpers/websocket.rs
       line: 249
     - file: lint-http-rules/src/violations/base64.rs
@@ -6917,7 +6917,7 @@ sources:
     snippet: b64token    = 1*( ALPHA / DIGIT / "-" / "." / "_" / "~" / "+" / "/" ) *"="
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1556
+      line: 1559
   - label: lint-http-rules/src/helpers/auth.rs
     section: § 2.1
     snippet: credentials = "Bearer" 1*SP b64token
@@ -7928,7 +7928,7 @@ sources:
     snippet: For historical reasons, the nc value MUST be exactly 8 hexadecimal digits.
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1714
+      line: 1717
     - file: lint-http-rules/src/violations/digest_credentials.rs
       line: 277
 - label: RFC 7617
@@ -7951,7 +7951,7 @@ sources:
     snippet: The user-id and password MUST NOT contain any control characters
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1474
+      line: 1477
     - file: lint-http-rules/src/violations/basic_credentials.rs
       line: 71
   - label: basic-credentials base64
@@ -7959,13 +7959,13 @@ sources:
     snippet: and obtains the basic-credentials by encoding this octet sequence using Base64
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1451
+      line: 1454
   - label: lint-http-rules/src/helpers/auth.rs (3)
     section: § 2
     snippet: constructs the user-pass by concatenating the user-id, a single colon (":") character, and the password
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1466
+      line: 1469
     - file: lint-http-rules/src/violations/basic_credentials.rs
       line: 56
 - label: RFC 7692
@@ -10110,7 +10110,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
       line: 302
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 685
+      line: 697
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
       line: 322
   - label: If-Range grammar
@@ -11086,7 +11086,7 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 452
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1322
+      line: 1325
     - file: lint-http-rules/src/helpers/headers.rs
       line: 394
     - file: lint-http-rules/src/helpers/headers.rs
@@ -11456,7 +11456,7 @@ sources:
     snippet: It uses a case-insensitive token to identify the authentication scheme
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1280
+      line: 1283
     - file: lint-http-rules/src/registries/mod.rs
       line: 54
     - file: lint-http-rules/src/rules/auth_scheme_registered.rs
@@ -11486,7 +11486,7 @@ sources:
     snippet: Parameter values can be expressed either as "token" or as "quoted-string" (Section 5.6).
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1703
+      line: 1706
     - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
       line: 84
   - label: auth-param grammar
@@ -11502,7 +11502,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 985
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1640
+      line: 1643
     - file: lint-http-rules/src/violations/auth_param.rs
       line: 87
     - file: lint-http-rules/src/violations/auth_param.rs
@@ -11570,7 +11570,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 765
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1301
+      line: 1304
     - file: lint-http-rules/src/rules/auth_scheme_registered.rs
       line: 275
     - file: lint-http-rules/src/violations/credentials.rs
@@ -11634,7 +11634,7 @@ sources:
     snippet: Proxy-Authorization = credentials
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1225
+      line: 1226
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 64
   - label: lint-http-rules/src/helpers/auth.rs (14)
@@ -11642,7 +11642,7 @@ sources:
     snippet: syntactical constraints ought to be defined on the field value after parsing (i.e., quoted-string processing)
     cited_by:
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1704
+      line: 1707
   - label: lint-http-rules/src/helpers/auth.rs (15)
     section: § 5.6.1.1
     snippet: '#element => [ 1#element ]'
@@ -11700,7 +11700,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1056
     - file: lint-http-rules/src/helpers/auth.rs
-      line: 1641
+      line: 1644
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 168
     - file: lint-http-rules/src/helpers/cache_control.rs
@@ -12390,7 +12390,7 @@ sources:
     - file: lint-http-rules/src/rules/etag_syntax.rs
       line: 139
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 689
+      line: 701
     - file: lint-http-rules/src/rules/trailer_fields_valid.rs
       line: 800
   - label: lint-http-rules/src/helpers/headers.rs
@@ -13416,7 +13416,7 @@ sources:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
       line: 172
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 687
+      line: 699
   - label: lint-http-rules/src/helpers/validator.rs (4)
     section: § 8.8.3.2
     snippet: two entity tags are equivalent if their opaque-tags match character-by-character, regardless of either or both being tagged as "weak".
@@ -13988,13 +13988,13 @@ sources:
     snippet: If the HTTP-date validator provided exactly matches the Last-Modified field value for the selected representation, the condition is true.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 688
+      line: 700
   - label: range_and_content_range_consistent (2)
     section: § 13.1.5
     snippet: If the entity-tag validator provided exactly matches the ETag field value for the selected representation using the strong comparison function (Section 8.8.3.2), the condition is true.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 686
+      line: 698
   - label: range_and_content_range_consistent (3)
     section: § 14.1.2
     snippet: If the representation data has a content coding applied, each byte range is calculated with respect to the encoded sequence of bytes, not the sequence of underlying bytes that would be obtained after decoding.
@@ -14042,7 +14042,7 @@ sources:
     snippet: Some origin servers support PUT of a partial representation when the user agent sends a Content-Range header field (Section 14.4) in the request, though such support is inconsistent and depends on private agreements with user agents.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 646
+      line: 658
   - label: range_and_content_range_consistent (11)
     section: § 15.3.7.2
     snippet: Within the header area of each body part in the multipart content, the server MUST generate a Content-Range header field corresponding to the range being enclosed in that body part.

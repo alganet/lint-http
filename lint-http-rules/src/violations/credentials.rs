@@ -140,7 +140,7 @@ pub fn credentials_defect(defect: AuthorizationDefect<'_>) -> &'static Violation
     match defect {
         AuthorizationDefect::Empty => &CREDENTIALS_EMPTY,
         AuthorizationDefect::SchemeCharacter(_) => &AUTH_SCHEME_CHARACTER_FORBIDDEN,
-        AuthorizationDefect::MissingCredentials => &CREDENTIALS_MISSING,
+        AuthorizationDefect::MissingCredentials(_) => &CREDENTIALS_MISSING,
         AuthorizationDefect::CredentialsControlCharacter => {
             &CREDENTIALS_CONTROL_CHARACTER_FORBIDDEN
         }
@@ -165,7 +165,7 @@ mod tests {
                 "auth_scheme_character_forbidden",
             ),
             (
-                AuthorizationDefect::MissingCredentials,
+                AuthorizationDefect::MissingCredentials("Basic"),
                 "credentials_missing",
             ),
             (

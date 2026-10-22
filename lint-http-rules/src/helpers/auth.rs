@@ -1193,8 +1193,9 @@ pub enum AuthorizationDefect<'a> {
     Empty,
     /// A non-`token` octet in the `auth-scheme`, carrying the character.
     SchemeCharacter(char),
-    /// A scheme with nothing after it, or nothing but whitespace.
-    MissingCredentials,
+    /// A scheme with nothing after it, or nothing but whitespace, carrying the
+    /// scheme it names.
+    MissingCredentials(&'a str),
     /// A control octet other than HTAB in the credentials, read before the
     /// alternative is chosen. Both alternatives refuse it — `token68`'s
     /// alphabet holds no control octet and neither does a `token` or the
@@ -1230,9 +1231,11 @@ impl<'a> AuthorizationDefect<'a> {
                 "Invalid character {} in {field} auth-scheme",
                 crate::helpers::shown::describe_char(c)
             ),
-            Self::MissingCredentials => {
-                format!("{field} header missing credentials after auth-scheme")
-            }
+            Self::MissingCredentials(scheme) => format!(
+                "{field} names the scheme '{}' and no credentials after it, so the request carries \
+                 nothing the scheme authenticates it by",
+                crate::helpers::shown::shown_in_finding(scheme)
+            ),
             Self::CredentialsControlCharacter => {
                 format!("{field} credentials contain control characters")
             }
@@ -1303,7 +1306,7 @@ pub fn validate_authorization_syntax(value: &str) -> Vec<AuthorizationDefect<'_>
         let rest = trim_ows(rest);
         if rest.is_empty() {
             if scheme_is_a_token {
-                out.push(AuthorizationDefect::MissingCredentials);
+                out.push(AuthorizationDefect::MissingCredentials(scheme));
             }
             return out;
         }
@@ -1350,7 +1353,7 @@ pub fn validate_authorization_syntax(value: &str) -> Vec<AuthorizationDefect<'_>
                 .map(AuthorizationDefect::Credentials),
         );
     } else if scheme_is_a_token {
-        out.push(AuthorizationDefect::MissingCredentials);
+        out.push(AuthorizationDefect::MissingCredentials(scheme));
     }
     out
 }
@@ -1944,12 +1947,15 @@ mod tests {
     fn validate_authorization_missing_credentials() {
         assert_eq!(
             one(validate_authorization_syntax("Basic")),
-            Err(AuthorizationDefect::MissingCredentials)
+            Err(AuthorizationDefect::MissingCredentials("Basic"))
         );
         assert_eq!(
             one(validate_authorization_syntax("Basic ")),
-            Err(AuthorizationDefect::MissingCredentials)
+            Err(AuthorizationDefect::MissingCredentials("Basic"))
         );
+        assert!(AuthorizationDefect::MissingCredentials("Basic")
+            .message("Authorization")
+            .contains("names the scheme 'Basic'"));
     }
 
     #[test]

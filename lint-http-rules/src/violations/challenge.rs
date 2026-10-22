@@ -242,9 +242,21 @@ pub fn challenge_defect(defect: AuthDefect<'_>) -> &'static ViolationDef {
 // cite(RFC 9110 § 11.7.1): "Proxy-Authenticate = #challenge"
 pub fn challenge_list_defects(field: &str, value: &str) -> Vec<(&'static ViolationDef, String)> {
     let (challenges, list_defects) = crate::helpers::auth::split_and_group_challenges(value);
+    // Two defects of the list name nothing of their own -- an empty member has
+    // no text, and a parameter before any scheme is named by position -- so
+    // their sentences name the value they were found in.
+    let shown = crate::helpers::shown::shown_in_finding(crate::helpers::headers::trim_ows(value));
     let mut out: Vec<(&'static ViolationDef, String)> = list_defects
         .into_iter()
-        .map(|defect| (challenge_defect(defect), defect.message(field)))
+        .map(|defect| {
+            let message = defect.message(field);
+            let message = if matches!(defect, AuthDefect::EmptyMember | AuthDefect::SchemeMissing) {
+                format!("{message}; the field reads '{shown}'")
+            } else {
+                message
+            };
+            (challenge_defect(defect), message)
+        })
         .collect();
     for challenge in &challenges {
         out.extend(
@@ -259,6 +271,26 @@ pub fn challenge_list_defects(field: &str, value: &str) -> Vec<(&'static Violati
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A list defect with nothing of its own to name names the value; one
+    /// that already names its members is left as it is.
+    #[test]
+    fn a_list_defect_naming_nothing_names_the_value() {
+        let found = challenge_list_defects("WWW-Authenticate", r#"Basic realm="x",, Bearer"#);
+        let empty = found
+            .iter()
+            .find(|(def, _)| def.id == "challenge_member_empty")
+            .expect("the empty member");
+        assert!(
+            empty
+                .1
+                .ends_with(r#"the field reads 'Basic realm="x",, Bearer'"#),
+            "{}",
+            empty.1
+        );
+        let alone = challenge_list_defects("WWW-Authenticate", r#"Basic, realm="x""#);
+        assert!(!alone[0].1.contains("the field reads"), "{}", alone[0].1);
+    }
 
     /// Every variant and its id, spelled out — the ones belonging to other
     /// subjects are the mappings most worth pinning: the scheme is § 11.2's
