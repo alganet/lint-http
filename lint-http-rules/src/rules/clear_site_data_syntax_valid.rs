@@ -5,13 +5,16 @@
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::clear_site_data::{CLEAR_SITE_DATA_3_1, CLEAR_SITE_DATA_MEMBER_MALFORMED};
-use crate::violations::list::{LIST_MEMBER_EMPTY, RFC_9110_5_6_1_1};
+use crate::violations::list::{
+    LIST_MEMBER_EMPTY, LIST_MEMBER_MISSING, RFC_9110_5_6_1_1, RFC_9110_5_6_1_2,
+};
 use crate::violations::ViolationDef;
 
 static DECLARED: &[&ViolationDef] = &[
     &CLEAR_SITE_DATA_MEMBER_MALFORMED,
     &crate::violations::clear_site_data::CLEAR_SITE_DATA_TYPE_CASE_INVALID,
     &LIST_MEMBER_EMPTY,
+    &LIST_MEMBER_MISSING,
 ];
 
 /// The types § 4.1 switches on, as written.
@@ -49,6 +52,7 @@ impl RuleMeta for ClearSiteDataSyntaxValid {
             CLEAR_SITE_DATA_3_1,
             crate::violations::clear_site_data::CLEAR_SITE_DATA_4_1,
             RFC_9110_5_6_1_1,
+            RFC_9110_5_6_1_2,
         ]
     }
 
@@ -100,6 +104,24 @@ impl Rule for ClearSiteDataSyntaxValid {
             return Vec::new();
         };
         let members = crate::helpers::list::split_commas_respecting_quotes(&value);
+        // A value naming no type at all -- empty, or commas alone -- is the
+        // list's floor and not a gap in it: there is no comma beside a member
+        // to blame, and what an operator repairs is the type that is missing.
+        // § 4.1 walks the types the field names, so a user agent clears nothing.
+        // cite(RFC 9110 § 5.6.1.2): "Empty elements do not contribute to the count of elements present."
+        if members
+            .iter()
+            .all(|m| crate::helpers::headers::trim_ows(m).is_empty())
+        {
+            return vec![ctx.report_with(
+                &LIST_MEMBER_MISSING,
+                format!(
+                    "Clear-Site-Data is `1#( quoted-string )` and names no type, so a user agent \
+                     clears nothing for it; the response's field lines combine to '{}'",
+                    crate::helpers::shown::shown_in_finding(&value)
+                ),
+            )];
+        }
         // A comma with nothing beside it, once for the field however many gaps
         // it holds: the list is `1#`, and § 5.6.1.1's MUST NOT is the shared
         // entry's sentence.
@@ -218,6 +240,22 @@ mod tests {
             .iter()
             .all(|v| v.violation == "clear_site_data_member_malformed"
                 || v.violation == "list_member_empty"));
+    }
+
+    /// A value naming no type is the list's floor, not a comma beside a member:
+    /// one `list_member_missing`, and no `list_member_empty` beside it.
+    #[rstest]
+    #[case::empty("")]
+    #[case::commas(" , ,")]
+    fn a_value_naming_no_type_is_a_missing_member(#[case] value: &str) {
+        let found = run(value);
+        let ids: Vec<&str> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, ["list_member_missing"], "{value:?}");
+        assert!(
+            found[0].message.contains("clears nothing"),
+            "{}",
+            found[0].message
+        );
     }
 
     #[test]

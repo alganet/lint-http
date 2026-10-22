@@ -1581,7 +1581,7 @@ sources:
     snippet: Clear-Site-Data = 1#( quoted-string )
     cited_by:
     - file: lint-http-rules/src/rules/clear_site_data_syntax_valid.rs
-      line: 120
+      line: 142
     - file: lint-http-rules/src/violations/clear_site_data.rs
       line: 69
   - label: clear_site_data_syntax_valid (2)
@@ -1589,9 +1589,9 @@ sources:
     snippet: 'For each type in header, execute the first matching statement, if any, switching on type:'
     cited_by:
     - file: lint-http-rules/src/rules/clear_site_data_syntax_valid.rs
-      line: 18
+      line: 21
     - file: lint-http-rules/src/rules/clear_site_data_syntax_valid.rs
-      line: 121
+      line: 143
     - file: lint-http-rules/src/violations/clear_site_data.rs
       line: 91
   - label: mod
@@ -11417,6 +11417,8 @@ sources:
       line: 646
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 347
+    - file: lint-http-rules/src/rules/clear_site_data_syntax_valid.rs
+      line: 111
     - file: lint-http-rules/src/rules/content_transfer_encoding_valid.rs
       line: 144
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
