@@ -1010,7 +1010,7 @@ sources:
     - file: lint-http-rules/src/registries/mod.rs
       line: 88
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 294
+      line: 296
     - file: lint-http-rules/src/rules/media_type_charset_valid.rs
       line: 189
   - label: lint-http-rules/src/registries/mod.rs (2)
@@ -9318,7 +9318,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 188
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 373
+      line: 374
   - label: accept_charset_valid (4)
     section: § 12.5.2
     snippet: Charset names are defined in Section 8.3.2.
@@ -9326,7 +9326,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 262
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 374
+      line: 375
   - label: accept_charset_valid (5)
     section: § 12.5.2
     snippet: The "Accept-Charset" header field can be sent by a user agent to indicate its preferences for charsets in textual response content.
@@ -9342,7 +9342,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 242
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 394
+      line: 395
   - label: accept_encoding_parameter_valid
     section: § 12.5.3
     snippet: 'Accept-Encoding  = #( codings [ weight ] ) codings          = content-coding / "identity" / "*"'
@@ -12484,7 +12484,7 @@ sources:
     - file: lint-http-rules/src/helpers/shown.rs
       line: 43
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 350
+      line: 351
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 355
     - file: lint-http-rules/src/rules/content_type_valid.rs
@@ -13520,9 +13520,9 @@ sources:
     - file: lint-http-rules/src/rules/charset_registered.rs
       line: 80
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 283
+      line: 285
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 403
+      line: 404
     - file: lint-http-rules/src/rules/media_type_charset_valid.rs
       line: 213
   - label: lint-http-rules/src/registries/status_phrases.rs
@@ -18077,7 +18077,7 @@ sources:
     snippet: If present, the value of the charset parameter MUST be a registered charset [CHARSETS] and is considered valid if it matches the mime-charset production defined in Section 2.3 of [RFC2978].
     cited_by:
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 306
+      line: 308
     - file: lint-http-rules/src/violations/charset.rs
       line: 190
   - label: lint-http-rules/src/helpers/media_type.rs
