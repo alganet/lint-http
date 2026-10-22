@@ -248,9 +248,13 @@ impl Field {
         }
 
         if count > 1 {
+            // The sentence every Item-valued field gives two lines: what they
+            // join to, and that the join fails as an Item.
             return Some(ctx.report_with(
                 &FIELD_LINE_DUPLICATED,
-                format!("Multiple {shown} header fields present"),
+                crate::helpers::structured_fields::repeated_item_field_sentence(
+                    headers, shown, count,
+                ),
             ));
         }
 
@@ -266,6 +270,15 @@ impl Field {
         let line = crate::helpers::headers::field_line_as_written(hv);
         let val = crate::helpers::headers::trim_ows(&line);
 
+        let consequence = |otherwise: &str| {
+            match subresource {
+            Some(dest) => format!(
+                "; it answers a subresource request (Sec-Fetch-Dest: {dest}), which becomes no Document, so no browser reads the header here"
+            ),
+            None => otherwise.to_string(),
+        }
+        };
+
         // Must not be a comma-separated list. The split respects quotes
         // because a parameter's String may hold a comma: `report-to="a,b"`
         // is one Item.
@@ -275,18 +288,14 @@ impl Field {
             // same place a typo leaves the browsing context group.
             return Some(ctx.report_with(
                 &CROSS_ORIGIN_OPENER_POLICY_INVALID,
-                format!("{shown} must be a single value"),
+                format!(
+                    "{shown} '{}' is a comma-separated list, where the field is one structured-field \
+                     item, so it does not parse as one{}",
+                    crate::helpers::shown::shown_in_finding(val),
+                    consequence(&format!(", and a browser ignores it and {}", self.ignored))
+                ),
             ));
         }
-
-        let consequence = |otherwise: &str| {
-            match subresource {
-            Some(dest) => format!(
-                "; it answers a subresource request (Sec-Fetch-Dest: {dest}), which becomes no Document, so no browser reads the header here"
-            ),
-            None => otherwise.to_string(),
-        }
-        };
 
         // The value is an Item: a token, and parameters after it. HTML
         // names one of them — `report-to`, the endpoint violations are sent
@@ -606,11 +615,15 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
-        assert!(v.is_some());
-        assert!(v
-            .unwrap()
-            .message
-            .contains("Multiple Cross-Origin-Opener-Policy"));
+        let message = v.expect("a finding").message;
+        assert!(
+            message.contains("Cross-Origin-Opener-Policy is written on 2 header lines"),
+            "{message}"
+        );
+        assert!(
+            message.contains("a recipient discards the whole field: write the one line"),
+            "{message}"
+        );
     }
 
     #[test]
@@ -716,7 +729,19 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         )
         .unwrap();
-        assert!(v.message.contains("single value"));
+        // The value, why it is not one, and what a browser does with it.
+        assert!(
+            v.message
+                .contains("'same-origin, unsafe-none' is a comma-separated list"),
+            "{}",
+            v.message
+        );
+        assert!(
+            v.message
+                .ends_with("a browser ignores it and the document gets 'unsafe-none'"),
+            "{}",
+            v.message
+        );
     }
 
     #[test]
@@ -792,10 +817,15 @@ mod tests {
         &[("cross-origin-opener-policy", "Same-Origin"), ("cross-origin-opener-policy-report-only", "same-origin; report-to=coop")],
         &[("cross_origin_opener_policy_invalid", "Cross-Origin-Opener-Policy token 'Same-Origin'"), ("cross_origin_opener_policy_report_to_malformed", "Cross-Origin-Opener-Policy-Report-Only's report-to")]
     )]
+    #[case::report_only_list(
+        "https://example.com/",
+        &[("cross-origin-opener-policy-report-only", "same-origin, unsafe-none")],
+        &[("cross_origin_opener_policy_invalid", "Cross-Origin-Opener-Policy-Report-Only 'same-origin, unsafe-none' is a comma-separated list, where the field is one structured-field item, so it does not parse as one, and a browser ignores it and the document's report-only policy stays 'unsafe-none', which watches for nothing")]
+    )]
     #[case::report_only_twice(
         "https://example.com/",
         &[("cross-origin-opener-policy-report-only", "same-origin"), ("cross-origin-opener-policy-report-only", "unsafe-none")],
-        &[("field_line_duplicated", "Multiple Cross-Origin-Opener-Policy-Report-Only header fields present")]
+        &[("field_line_duplicated", "Cross-Origin-Opener-Policy-Report-Only is written on 2 header lines, which recombine into the one value 'same-origin, unsafe-none'")]
     )]
     fn both_fields_are_read_and_name_themselves(
         #[case] uri: &str,
