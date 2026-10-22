@@ -354,7 +354,8 @@ impl Rule for ResponseBodyLengthAccuracy {
                         } else {
                             format!(
                                 "Response Content-Length ({declared}) does not match captured \
-                                 body bytes ({counted})"
+                                 body bytes ({counted}){}",
+                                crate::helpers::content_length::mismatch_cost(declared, counted)
                             )
                         },
                     ));
