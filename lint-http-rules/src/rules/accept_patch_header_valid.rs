@@ -222,7 +222,7 @@ impl AcceptPatchHeaderValid {
         // cite(RFC 9110 § 5.6.1.2): "In contrast, the following values would be invalid, since at least one non-empty element is required by the example-list production:"
         if members_present == 0 {
             out.push(ctx.report_with(&LIST_MEMBER_MISSING, format!(
-                "Accept-Patch is `1#media-type` and names no patch document format; the response's field lines combine to '{}'",
+                "Accept-Patch is `1#media-type` and names no patch document format, so a client is told of no format a PATCH to this resource may use; the response's field lines combine to '{}'",
                 shown_in_finding(value)
             )));
         }

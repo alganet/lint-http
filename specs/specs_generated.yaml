@@ -2103,7 +2103,7 @@ sources:
     snippet: As described in §8.1 Parse a referrer policy from a Referrer-Policy header and in the meta referrer algorithm, unknown
     cited_by:
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
-      line: 306
+      line: 308
   - label: policy-token grammar
     section: § 4.1
     snippet: policy-token = "no-referrer" / "no-referrer-when-downgrade" / "strict-origin" / "strict-origin-when-cross-origin" / "same-origin" / "origin" / "origin-when-cross-origin" / "unsafe-url"
@@ -2131,7 +2131,7 @@ sources:
     snippet: If policy is not the empty string, then set request’s
     cited_by:
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
-      line: 307
+      line: 309
 - label: Network Error Logging
   url: https://www.w3.org/TR/network-error-logging/
   type: text/html

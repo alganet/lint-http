@@ -278,8 +278,10 @@ impl Rule for ReferrerPolicyValid {
             return vec![ctx.report_with(
                 &LIST_MEMBER_MISSING,
                 format!(
-                    "Referrer-Policy is `1#policy-token` and names no policy; the response's \
-                     field lines combine to '{}'",
+                    "Referrer-Policy is `1#policy-token` and names no policy, so a user agent \
+                     sets no policy from this response and every request it makes carries whatever \
+                     referrer it would have carried with no header at all; the response's field \
+                     lines combine to '{}'",
                     crate::helpers::shown::shown_in_finding(&value)
                 ),
             )];
