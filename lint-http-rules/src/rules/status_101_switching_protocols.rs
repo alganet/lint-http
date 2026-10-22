@@ -335,7 +335,7 @@ impl Rule for Status101SwitchingProtocols {
             if resp_upgrade_combined.is_none() {
                 out.push(ctx.report_with(
                     &UPGRADE_101_MISSING,
-                    "101 Switching Protocols response missing required Upgrade header".into(),
+                    "101 Switching Protocols response missing required Upgrade header, so it says nothing about which protocol the connection speaks after the empty line".into(),
                 ));
             } else if chosen.is_empty() {
                 out.push(ctx.report_with(
@@ -738,7 +738,9 @@ mod tests {
             ]),
         )
         .unwrap();
-        assert!(v.message.contains("missing required Upgrade header"));
+        assert!(v
+            .message
+            .contains("missing required Upgrade header, so it says nothing about which protocol"));
     }
 
     // ── Violation: protocol mismatch ──
