@@ -84,13 +84,15 @@ sources:
     snippet: If the ABNF for name allows a single header and list contains more than one, then return failure.
     cited_by:
     - file: lint-http-rules/src/rules/cors_response_header_syntax.rs
-      line: 384
+      line: 390
   - label: cors_response_header_syntax (3)
     section: § 4.8
     snippet: If max-age is failure or null, then set max-age to 5.
     cited_by:
     - file: lint-http-rules/src/rules/cors_response_header_syntax.rs
-      line: 385
+      line: 366
+    - file: lint-http-rules/src/rules/cors_response_header_syntax.rs
+      line: 391
   - label: methods
     section: § 4.8
     snippet: If request’s method is not in methods, request’s method is not a CORS-safelisted method, and request’s credentials mode is "include" or methods does not contain `*`, then return a network error.
@@ -11960,7 +11962,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 169
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 562
+      line: 574
   - label: lint-http-rules/src/helpers/cache_control.rs (3)
     section: § 7.6.3
     snippet: A proxy MUST send an appropriate Via header field, as described below, in each message that it forwards.
@@ -15471,7 +15473,7 @@ sources:
     snippet: This directive uses the quoted-string form of the argument syntax. A sender SHOULD NOT generate the token form (even if quoting appears not to be needed for single-entry lists).
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 619
+      line: 631
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 448
   - label: private argument syntax
@@ -15485,7 +15487,7 @@ sources:
     snippet: This directive uses the quoted-string form of the argument syntax. A sender SHOULD NOT generate the token form (even if quoting appears not to be needed for single-entry lists).
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
-      line: 620
+      line: 632
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 449
   - label: cache_control_directive_valid (5)
@@ -16078,6 +16080,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 234
+    - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
+      line: 516
   - label: lint-http-rules/src/helpers/stored_response.rs (17)
     section: § 4.3.4
     snippet: When a cache receives a 304 (Not Modified) response, it needs to identify stored responses that are suitable for updating with the new information provided, and then do so.

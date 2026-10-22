@@ -361,6 +361,12 @@ fn method_case_findings(
     out
 }
 
+/// What a preflight does with an `Access-Control-Max-Age` it cannot read: the
+/// value extracts as failure, and failure is five seconds.
+// cite(Fetch § 4.8): "If max-age is failure or null, then set max-age to 5."
+const PREFLIGHT_DEFAULT: &str =
+    "; a preflight that cannot read it caches its answer for the 5-second default";
+
 /// `Access-Control-Max-Age = delta-seconds`, and nothing else.
 ///
 /// § 3.3.4 names the production and adds no punctuation, so both findings are
@@ -404,14 +410,13 @@ fn max_age_findings(
     for line in lines {
         let s = crate::helpers::headers::trim_ows(&line);
         if s.is_empty() {
-            out.push(
-                ctx.report_with(
-                    &DELTA_SECONDS_EMPTY,
-                    "Access-Control-Max-Age states no time: `delta-seconds` is `1*DIGIT` and this \
-                 value has no digits"
-                        .into(),
+            out.push(ctx.report_with(
+                &DELTA_SECONDS_EMPTY,
+                format!(
+                    "Access-Control-Max-Age states no time: `delta-seconds` is `1*DIGIT` and \
+                         this value has no digits{PREFLIGHT_DEFAULT}"
                 ),
-            );
+            ));
             continue;
         }
         if let Some(c) = s.chars().find(|c| !c.is_ascii_digit()) {
@@ -419,7 +424,7 @@ fn max_age_findings(
                 &DELTA_SECONDS_CHARACTER_FORBIDDEN,
                 format!(
                     "Access-Control-Max-Age value '{}' is invalid: {} is no `DIGIT`, so the \
-                     value is not the `delta-seconds` the field is",
+                     value is not the `delta-seconds` the field is{PREFLIGHT_DEFAULT}",
                     crate::helpers::shown::shown_in_finding(s),
                     crate::helpers::shown::describe_char(c),
                 ),
@@ -530,6 +535,21 @@ mod tests {
     #[case::max_age_empty(&[("access-control-max-age", "")], "delta_seconds_empty")]
     fn each_defect_names_its_production(#[case] headers: &[(&str, &str)], #[case] expected: &str) {
         assert_eq!(ids(headers), vec![expected.to_string()], "for {headers:?}");
+    }
+
+    /// A max-age a preflight cannot read is five seconds, and each sentence
+    /// says so.
+    #[rstest]
+    #[case::sign("-1")]
+    #[case::empty("")]
+    fn an_unreadable_max_age_says_it_is_the_five_second_default(#[case] value: &str) {
+        let found = run(&[("access-control-max-age", value)]);
+        assert_eq!(found.len(), 1, "{value:?}: {found:?}");
+        assert!(
+            found[0].message.contains("5-second default"),
+            "{}",
+            found[0].message
+        );
     }
 
     /// **One `delta-seconds`, and a preflight that finds two caches for five
