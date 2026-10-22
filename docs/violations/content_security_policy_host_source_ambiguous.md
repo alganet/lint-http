@@ -6,7 +6,7 @@ SPDX-License-Identifier: ISC
 
 # content_security_policy_host_source_ambiguous
 
-A host-source is spelled like a nonce or hash source missing its quotes
+A host-source is spelled like a nonce, hash or keyword source missing its quotes
 
 ## Message
 
@@ -24,7 +24,7 @@ _Written where it is reported: this defect's message names the value that caused
 
 ```toml
 [violations.content_security_policy_host_source_ambiguous]
-# A host-source is spelled like a nonce or hash source missing its quotes
+# A host-source is spelled like a nonce, hash or keyword source missing its quotes
 severity = "warn"
 ```
 

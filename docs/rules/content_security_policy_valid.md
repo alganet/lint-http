@@ -22,7 +22,7 @@ The value grammars of the directives that take no source list (`sandbox`, `trust
 - [content_security_policy_directive_empty](../violations/content_security_policy_directive_empty.md) — A policy opens with a semicolon and names no first directive
 - [content_security_policy_directive_name_character_forbidden](../violations/content_security_policy_directive_name_character_forbidden.md) — A CSP directive name holds a character the production does not admit
 - [content_security_policy_empty](../violations/content_security_policy_empty.md) — Content-Security-Policy is written with no policy in it
-- [content_security_policy_host_source_ambiguous](../violations/content_security_policy_host_source_ambiguous.md) — A host-source is spelled like a nonce or hash source missing its quotes
+- [content_security_policy_host_source_ambiguous](../violations/content_security_policy_host_source_ambiguous.md) — A host-source is spelled like a nonce, hash or keyword source missing its quotes
 - [content_security_policy_source_delimiter_missing](../violations/content_security_policy_source_delimiter_missing.md) — A nonce or hash source is written without its single quotes
 - [content_security_policy_source_empty](../violations/content_security_policy_source_empty.md) — A quoted source expression is written with nothing in it
 - [content_security_policy_source_malformed](../violations/content_security_policy_source_malformed.md) — A source expression derives from no alternative of source-expression
