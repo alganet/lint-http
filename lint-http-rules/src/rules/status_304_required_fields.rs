@@ -96,7 +96,7 @@ impl RuleMeta for Status304RequiredFields {
     }
 
     fn description(&self) -> &'static str {
-        "RFC 9110 §15.4.5 says two things about a `304 (Not Modified)`, and they pull in opposite directions. A sender **SHOULD NOT** generate representation metadata beyond a listed set — that is `status_304_representation_metadata`'s sentence — and, two paragraphs earlier, a server generating a 304 **MUST** generate any of `Content-Location`, `Date`, `ETag`, `Vary`, `Cache-Control` and `Expires` *\"that would have been sent in a 200 (OK) response to the same request\"*. This rule reads the MUST.\n\n**The requirement is conditional, and the condition is not in the 304.** A response that omits `Vary` violates nothing unless the `200` it stands in for would have carried one, and no single message says what that hypothetical `200` holds. So this rule answers it with an observation instead: an earlier `200`, from the same client, for the same resource, answering **the same request** — same method, same target URI, and the same header fields but for the precondition that made this one conditional. Where no such exchange was seen, nothing is reported; a proxy that joins a conversation after the representation was stored has no antecedent to read and says so by staying quiet.\n\n**\"The same request\" is read strictly.** Every request header field but the five §13.1 preconditions has to match, octet for octet. The fields at issue are the ones content negotiation moves — `Vary` is a statement about which request fields select the representation — so a looser comparison would be reasoning about a `200` the server never had occasion to send. What that costs is silence wherever a client changed anything else between the two requests, and silence is the right direction to be wrong in for a finding that ships at `error`.\n\n**One finding per field**, each naming the field and the value the `200` sent, so an operator has the line to put back rather than a list to check.\n\n**What the omission costs.** RFC 9111 §4.3.4 has a cache identify which stored responses a 304 freshens by the validators the 304 carries; where the new response carries none and the stored one has one, no stored response is identified for update at all — so a 304 that drops the `ETag` spends the round trip and freshens nothing. For the other five the loss is §15.4.5's own first paragraph: the recipient is being redirected to use its stored representation *\"as if it were the content of a 200 (OK) response\"*, and a field that response would have carried is one it does not get.\n\n**Not folded into `status_304_representation_metadata`.** That rule is decided by the status code and the fields beside it, in one message, and says so three times over; this one cannot be answered without a second exchange. Same section, same status code, opposite direction, and different evidence."
+        "RFC 9110 §15.4.5 says two things about a `304 (Not Modified)`, and they pull in opposite directions. A sender **SHOULD NOT** generate representation metadata beyond a listed set — that is `status_304_representation_metadata`'s sentence — and, two paragraphs earlier, a server generating a 304 **MUST** generate any of `Content-Location`, `Date`, `ETag`, `Vary`, `Cache-Control` and `Expires` *\"that would have been sent in a 200 (OK) response to the same request\"*. This rule reads the MUST.\n\n**The requirement is conditional, and the condition is not in the 304.** A response that omits `Vary` violates nothing unless the `200` it stands in for would have carried one, and no single message says what that hypothetical `200` holds. So this rule answers it with an observation instead: an earlier `200`, from the same client, for the same resource, answering **the same request** — same method, same target URI, and the same header fields but for the precondition that made this one conditional. Where no such exchange was seen, nothing is reported; a proxy that joins a conversation after the representation was stored has no antecedent to read and says so by staying quiet.\n\n**\"The same request\" is read strictly.** Every request header field but the five §13.1 preconditions has to match, octet for octet. The fields at issue are the ones content negotiation moves — `Vary` is a statement about which request fields select the representation — so a looser comparison would be reasoning about a `200` the server never had occasion to send. What that costs is silence wherever a client changed anything else between the two requests, and silence is the right direction to be wrong in for a finding that ships at `error`.\n\n**`ETag` has a second route, because there the `304` is its own evidence.** A `304` answering `If-None-Match` says the selected representation's current tag matches a tag the field names; where one it names is the `ETag` this client's `200` for the resource sent, the representation has that tag, and a `200` to this request would have carried one whatever else changed between the two requests — a `Cookie`, a `Referer`. So a `304` with no `ETag` is reported against that `200` too. The other five fields have nothing in the `304` to stand on, and keep the strict comparison.\n\n**One finding per field**, each naming the field and the value the `200` sent, so an operator has the line to put back rather than a list to check.\n\n**What the omission costs.** RFC 9111 §4.3.4 has a cache identify which stored responses a 304 freshens by the validators the 304 carries; where the new response carries none and the stored one has one, no stored response is identified for update at all — so a 304 that drops the `ETag` spends the round trip and freshens nothing. For the other five the loss is §15.4.5's own first paragraph: the recipient is being redirected to use its stored representation *\"as if it were the content of a 200 (OK) response\"*, and a field that response would have carried is one it does not get.\n\n**Not folded into `status_304_representation_metadata`.** That rule is decided by the status code and the fields beside it, in one message, and says so three times over; this one cannot be answered without a second exchange. Same section, same status code, opposite direction, and different evidence."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -170,15 +170,35 @@ impl Rule for Status304RequiredFields {
         // `200` before it is not the one this response would have been, and
         // nothing seen since says what that is. The `200` itself is this
         // client's, since another client's may have answered other fields.
-        let Some((_, answered)) =
+        let answered =
             crate::helpers::stored_response::own_responses_since_replacement(history, &tx.client)
                 .find(|(earlier, earlier_resp)| {
                     earlier_resp.status == 200 && asks_the_same(earlier, tx)
                 })
-        else {
-            return Vec::new();
-        };
+                .map(|(_, answered)| answered);
 
+        let mut found: Vec<Violation> = answered
+            .map(|answered| self.fields_the_200_sent(answered, resp, ctx))
+            .unwrap_or_default();
+        // A `200` to the same request that sent an `ETag` has already answered
+        // for that field, whichever way.
+        if answered.is_some_and(|a| a.headers.contains_key("etag")) {
+            return found;
+        }
+        found.extend(tag_the_304_answered(tx, history, resp, ctx));
+        found
+    }
+}
+
+impl Status304RequiredFields {
+    /// One finding for each of the six fields `answered`, the `200` to the same
+    /// request, carried and the `304` does not.
+    fn fields_the_200_sent(
+        &self,
+        answered: &crate::http_transaction::ResponseInfo,
+        resp: &crate::http_transaction::ResponseInfo,
+        ctx: &crate::rules::RuleContext<'_>,
+    ) -> Vec<Violation> {
         REQUIRED_FIELDS
             .iter()
             .filter_map(|(key, name)| {
@@ -210,6 +230,66 @@ impl Rule for Status304RequiredFields {
             })
             .collect()
     }
+}
+
+/// An `ETag` the `304` leaves out though the `If-None-Match` it answers names
+/// the tag this client's `200` for the resource sent.
+///
+/// **Here the `304` is its own evidence, so the request need not be the same
+/// one.** A `304` to `If-None-Match` says the selected representation's
+/// current entity tag matches a tag the field names; where one it names is the
+/// tag a `200` for this resource sent, the representation has that tag, and a
+/// `200` to this request would have carried an `ETag` whatever else the
+/// client changed between the two — a `Cookie`, a `Referer`. The other five
+/// fields have no such evidence in the `304`, and stay with the strict
+/// comparison.
+fn tag_the_304_answered(
+    tx: &crate::http_transaction::HttpTransaction,
+    history: &crate::transaction_history::TransactionHistory,
+    resp: &crate::http_transaction::ResponseInfo,
+    ctx: &crate::rules::RuleContext<'_>,
+) -> Option<Violation> {
+    if resp.headers.contains_key("etag") {
+        return None;
+    }
+    let asked =
+        crate::helpers::headers::field_lines_as_written(&tx.request.headers, "if-none-match");
+    let sent =
+        crate::helpers::stored_response::own_responses_since_replacement(history, &tx.client)
+            .filter(|(earlier, earlier_resp)| {
+                earlier_resp.status == 200
+                    && earlier.request.method == tx.request.method
+                    && earlier.request.uri == tx.request.uri
+            })
+            .find_map(|(_, earlier_resp)| {
+                let tag =
+                    crate::helpers::headers::field_lines_as_written(&earlier_resp.headers, "etag")
+                        .into_iter()
+                        .next()?;
+                let tag = crate::helpers::headers::trim_ows(&tag).to_string();
+                asked
+                    .iter()
+                    .any(|line| crate::helpers::validator::inm_matches_known(line, &tag))
+                    .then_some(tag)
+            })?;
+    let shown = crate::helpers::shown::shown_in_finding(&sent);
+    // A `Last-Modified` on the `304` is a weak validator § 4.3.4 can still
+    // match a stored response by, so the cost is stated only without one.
+    let cost = if resp.headers.contains_key("last-modified") {
+        ""
+    } else {
+        "; with no validator on it, RFC 9111 \u{a7} 4.3.4 identifies no stored response it \
+         freshens"
+    };
+    Some(ctx.report_with(
+        &STATUS_304_FIELD_MISSING,
+        format!(
+            "304 Not Modified sends no ETag, though the If-None-Match it answers names {shown}, \
+             the ETag this client's 200 for the resource sent: a 304 says the selected \
+             representation's tag matches one the field names, so a 200 to this request would \
+             have carried an ETag, and RFC 9110 \u{a7} 15.4.5 has the 304 generate it{cost}"
+        ),
+    ))
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -430,6 +510,81 @@ mod tests {
             &[],
         );
         assert!(judge(&tx, &history).is_empty());
+    }
+
+    /// A `304` with no `ETag`, answering an `If-None-Match` that names the tag
+    /// the `200` sent, is reported whatever else the request changed: the `304`
+    /// says that tag is the representation's. A tag the field does not name,
+    /// and a bare `*`, are no such evidence, and an `ETag` on the `304` is the
+    /// field it owed.
+    #[rstest]
+    #[case::cookie_changed(&[("accept", "*/*"), ("cookie", "s=2"), ("if-none-match", "\"abc\"")][..], &[][..], 1)]
+    #[case::referer_added(&[("accept", "*/*"), ("referer", "/x"), ("if-none-match", "\"abc\"")][..], &[][..], 1)]
+    #[case::weak_against_strong(&[("cookie", "s=2"), ("if-none-match", "W/\"abc\"")][..], &[][..], 1)]
+    #[case::among_others(&[("cookie", "s=2"), ("if-none-match", "\"zzz\", \"abc\"")][..], &[][..], 1)]
+    #[case::another_tag(&[("cookie", "s=2"), ("if-none-match", "\"zzz\"")][..], &[][..], 0)]
+    #[case::star(&[("cookie", "s=2"), ("if-none-match", "*")][..], &[][..], 0)]
+    #[case::by_date_only(&[("cookie", "s=2"), ("if-modified-since", "Mon, 01 Jan 2024 00:00:00 GMT")][..], &[][..], 0)]
+    #[case::the_304_sent_it(&[("cookie", "s=2"), ("if-none-match", "\"abc\"")][..], &[("etag", "\"abc\"")][..], 0)]
+    fn a_304_answering_the_200s_tag_owes_its_etag(
+        #[case] conditional_request: &[(&str, &str)],
+        #[case] second: &[(&str, &str)],
+        #[case] findings: usize,
+    ) {
+        let (tx, history) = revalidation(
+            &[("accept", "*/*"), ("cookie", "s=1")],
+            &[("etag", "\"abc\""), ("vary", "Accept-Encoding")],
+            conditional_request,
+            second,
+        );
+        let found = judge(&tx, &history);
+        assert_eq!(found.len(), findings, "{conditional_request:?}");
+        if let Some(f) = found.first() {
+            assert!(f.message.contains("sends no ETag"), "{}", f.message);
+            assert!(
+                f.message
+                    .contains(&crate::helpers::shown::shown_in_finding("\"abc\"")),
+                "the finding names the tag the 200 sent: {}",
+                f.message
+            );
+        }
+    }
+
+    /// The same request with the `ETag` dropped is one finding, not one from
+    /// each route; and the tag route reads the `200` for this method only.
+    #[test]
+    fn the_tag_route_adds_nothing_the_strict_one_found() {
+        let (tx, history) = revalidation(ASKED, &[("etag", "\"abc\"")], ASKED_AGAIN, &[]);
+        assert_eq!(judge(&tx, &history).len(), 1);
+
+        let (mut tx, history) = revalidation(ASKED, &[("etag", "\"abc\"")], ASKED_AGAIN, &[]);
+        tx.request.method = "HEAD".to_string();
+        assert!(judge(&tx, &history).is_empty());
+    }
+
+    /// The cost § 4.3.4 states holds only for a `304` with no validator at all:
+    /// a `Last-Modified` is one a cache can still match the stored response by.
+    #[rstest]
+    #[case::no_validator(&[][..], true)]
+    #[case::last_modified(&[("last-modified", "Mon, 01 Jan 2024 00:00:00 GMT")][..], false)]
+    fn the_freshening_cost_needs_a_304_with_no_validator(
+        #[case] second: &[(&str, &str)],
+        #[case] stated: bool,
+    ) {
+        let (tx, history) = revalidation(
+            ASKED,
+            &[("etag", "\"abc\"")],
+            &[("cookie", "s=2"), ("if-none-match", "\"abc\"")],
+            second,
+        );
+        let found = judge(&tx, &history);
+        assert_eq!(found.len(), 1);
+        assert_eq!(
+            found[0].message.contains("4.3.4"),
+            stated,
+            "{}",
+            found[0].message
+        );
     }
 
     /// The five preconditions are the difference the comparison is written to
