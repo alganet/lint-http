@@ -285,7 +285,7 @@ const OBSOLETE_WANT_DIGEST: MemberDefect = MemberDefect {
 /// is named only as what to use instead.
 const OBSOLETE_CONTENT_MD5: MemberDefect = MemberDefect {
     def: &CONTENT_MD5_OBSOLETE,
-    message: "Content-MD5 was removed from HTTP by RFC 7231; use Content-Digest (RFC 9530) instead",
+    message: "Content-MD5 was removed from HTTP by RFC 7231, so a recipient implementing RFC 9530 alone makes no integrity check from it; use Content-Digest (RFC 9530) instead",
 };
 
 /// The same retirement, on a response whose content is not the selected
@@ -1365,6 +1365,35 @@ mod tests {
         )
         .unwrap_or_else(|| panic!("expected a finding for {field}: {value}"));
         assert_eq!(finding.violation, violation, "{field}: {value}");
+    }
+
+    /// The plain Content-MD5 sentence says what the field buys a recipient
+    /// that implements the documents in force: nothing.
+    #[rstest]
+    #[case::request(true)]
+    #[case::response(false)]
+    fn content_md5_says_no_rfc_9530_recipient_checks_it(#[case] request: bool) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        let headers = crate::test_helpers::make_headers_from_pairs(&[("content-md5", "YWJj")]);
+        match request {
+            true => tx.request.headers = headers,
+            false => tx.response.as_mut().expect("a response").headers = headers,
+        }
+        let found = crate::test_helpers::run_rule(
+            &DigestHeaderSyntax,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["digest_header_syntax"]),
+        )
+        .expect("a finding");
+        assert_eq!(found.violation, "content_md5_obsolete");
+        assert!(
+            found.message.contains(
+                "a recipient implementing RFC 9530 alone makes no integrity check from it"
+            ),
+            "{}",
+            found.message
+        );
     }
 
     /// %xA0 and %x85 at a member's edge are octets the sender wrote, refused

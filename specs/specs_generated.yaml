@@ -2749,19 +2749,19 @@ sources:
     snippet: keep-alive-extension = token [ "=" ( token / quoted-string ) ]
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 610
+      line: 624
   - label: keep_alive_header_valid (2)
     section: § 2
     snippet: keep-alive-info      =   "timeout" "=" delta-seconds
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 664
+      line: 678
   - label: keep_alive_header_valid (3)
     section: § 2.1
     snippet: The value of the "timeout" parameter is a single integer in seconds.
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 749
+      line: 763
 - label: draft-reschke-http-jfv-07
   url: https://datatracker.ietf.org/doc/html/draft-reschke-http-jfv-07
   fragments:
@@ -3394,19 +3394,19 @@ sources:
     snippet: HTTP/1.1 does not define any parameters.
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 665
+      line: 679
   - label: keep_alive_header_valid (2)
     section: § 19.7.1.1
     snippet: Keep-Alive-header = "Keep-Alive" ":" 0# keepalive-param
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 554
+      line: 568
   - label: keep_alive_header_valid (3)
     section: § 19.7.1.1
     snippet: The Keep-Alive header itself is optional, and is used only if a parameter is being sent.
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 573
+      line: 587
   - label: keep_alive_header_valid (4)
     section: § 19.7.1.1
     snippet: When the Keep-Alive connection-token has been transmitted with a request or a response, a Keep-Alive header field MAY also be included.
@@ -3418,7 +3418,7 @@ sources:
     snippet: keepalive-param = param-name "=" value
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 609
+      line: 623
     - file: lint-http-rules/src/violations/keep_alive.rs
       line: 116
     - file: lint-http-rules/src/violations/keep_alive.rs
@@ -3428,43 +3428,43 @@ sources:
     snippet: At least one delimiter (tspecials) must exist between any two tokens, since they would otherwise be interpreted as a single token.
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 619
+      line: 633
   - label: keep_alive_header_valid (6)
     section: § 2.1
     snippet: Wherever this construct is used, null elements are allowed, but do not contribute
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 572
+      line: 586
   - label: keep_alive_header_valid (7)
     section: § 2.1
     snippet: linear whitespace (LWS) can be included between any two adjacent words (token or quoted-string), and between adjacent tokens and delimiters (tspecials), without changing the interpretation of a field.
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 636
+      line: 650
   - label: LWS grammar
     section: § 2.2
     snippet: LWS            = [CRLF] 1*( SP | HT )
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 637
+      line: 651
   - label: keep_alive_header_valid (8)
     section: § 2.2
     snippet: The backslash character ("\") may be used as a single-character quoting mechanism only within quoted-string and comment constructs.
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 707
+      line: 721
   - label: keep_alive_header_valid (9)
     section: § 2.2
     snippet: token          = 1*<any CHAR except CTLs or tspecials>
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 705
+      line: 719
   - label: keepalive value
     section: § 3.7
     snippet: value          = token | quoted-string
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 704
+      line: 718
     - file: lint-http-rules/src/violations/keep_alive.rs
       line: 159
   - label: lint-http-rules/src/helpers/quoted_string.rs
@@ -3474,7 +3474,7 @@ sources:
     - file: lint-http-rules/src/helpers/quoted_string.rs
       line: 437
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 706
+      line: 720
   - label: problem_details_structure_valid
     section: § 6.1.1
     snippet: '| "302" ; Moved Temporarily'
@@ -11057,6 +11057,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
       line: 531
+  - label: keep_alive_header_valid (2)
+    section: § 7.6.1
+    snippet: allowing future connection-specific extensions to be deployed without fear that they will be blindly forwarded by older intermediaries
+    cited_by:
+    - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
+      line: 542
   - label: language_tag_syntax
     section: § 8.5
     snippet: 'Content-Language = #language-tag'
@@ -11314,7 +11320,7 @@ sources:
     - file: lint-http-rules/src/rules/http_version_syntax.rs
       line: 182
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 553
+      line: 567
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 732
     - file: lint-http-rules/src/rules/link_header_valid.rs
@@ -12292,7 +12298,7 @@ sources:
     - file: lint-http-rules/src/rules/http3_pseudo_headers_valid.rs
       line: 506
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 556
+      line: 570
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 735
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
@@ -15757,7 +15763,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_directive_valid.rs
       line: 511
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
-      line: 750
+      line: 764
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
       line: 108
     - file: lint-http-rules/src/violations/delta_seconds.rs

@@ -537,11 +537,25 @@ fn missing_connection_option(headers: &hyper::HeaderMap, version: &str) -> Optio
     if is_nominated_by_connection("keep-alive", connection.as_deref()) {
         return None;
     }
+    // The cost is the one § 7.6.1 gives `Connection` for existing: a field it
+    // does not name may be forwarded by an intermediary that does not know it.
+    // cite(RFC 9110 § 7.6.1): "allowing future connection-specific extensions to be deployed without fear that they will be blindly forwarded by older intermediaries"
+    let written = match connection.as_deref() {
+        Some(value) => format!(
+            "`Connection` reads '{}'",
+            crate::helpers::shown::shown_in_finding(value)
+        ),
+        None => "no `Connection` was sent".to_string(),
+    };
     Some(Defect::named(
         &KEEP_ALIVE_CONNECTION_OPTION_MISSING,
-        "the field was sent with no `keep-alive` connection option in `Connection`, and the \
-         corresponding connection token must be transmitted with it"
-            .into(),
+        format!(
+            "the field was sent with no `keep-alive` connection option in `Connection` \
+             ({written}), and the corresponding connection token must be transmitted with it: \
+             an intermediary removes the fields `Connection` names, so one that does not know \
+             Keep-Alive may forward it, and the next hop reads parameters about a connection it \
+             is not on"
+        ),
     ))
 }
 
@@ -1058,6 +1072,31 @@ mod tests {
         // sentence behind this one is the field's own, and it is RFC 2068's.
         assert_eq!(found.violation, "keep_alive_connection_option_missing");
         assert_eq!(found.severity, crate::lint::Severity::Error);
+    }
+
+    /// The sentence names what `Connection` held instead, and what an
+    /// intermediary that does not know the field does with it.
+    #[rstest]
+    #[case::absent(&[("keep-alive", "timeout=30")], "(no `Connection` was sent)")]
+    #[case::other_option(
+        &[("keep-alive", "timeout=30"), ("connection", "close")],
+        "(`Connection` reads 'close')"
+    )]
+    fn the_missing_option_says_what_was_sent_and_what_it_costs(
+        #[case] headers: &[(&str, &str)],
+        #[case] said: &str,
+    ) {
+        let tx = crate::test_helpers::make_test_transaction_with_response(200, headers);
+        let found = check(&tx, 3600).expect("a finding");
+        assert_eq!(found.violation, "keep_alive_connection_option_missing");
+        assert!(found.message.contains(said), "{}", found.message);
+        assert!(
+            found
+                .message
+                .ends_with("the next hop reads parameters about a connection it is not on"),
+            "{}",
+            found.message
+        );
     }
 
     /// The option is a field name, so the comparison folds case, and it is one
