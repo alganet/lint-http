@@ -202,7 +202,7 @@ impl Rule for AuthSchemeRegistered {
                 Some(ctx.by(party).report_with(
                         &AUTH_SCHEME_UNREGISTERED,
                         format!(
-                            "Auth-scheme '{}' in {} is not in the IANA HTTP Authentication Scheme registry, and this rule's `allowed` list does not name it",
+                            "Auth-scheme '{}' in {} is not in the IANA HTTP Authentication Scheme registry, and this rule's `allowed` list does not name it; a recipient that does not already know the scheme has no registration telling it how to answer or read it, so it breaks nothing only between parties that agree on it",
                             scheme, hdr_name
                         ),
                     ))
@@ -324,6 +324,37 @@ mod tests {
             }),
         );
         cfg
+    }
+
+    /// The sentence says what an unregistered scheme costs, in credentials and
+    /// in a challenge alike.
+    #[rstest]
+    #[case::credentials("authorization", 200)]
+    #[case::challenge("www-authenticate", 401)]
+    fn an_unlisted_scheme_says_who_can_answer_it(#[case] field: &str, #[case] status: u16) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(status, &[]);
+        let headers = crate::test_helpers::make_headers_from_pairs(&[(field, "AidLogin abc")]);
+        match field {
+            "authorization" => tx.request.headers = headers,
+            _ => tx.response.as_mut().expect("a response").headers = headers,
+        }
+        let found = crate::test_helpers::run_rule(
+            &AuthSchemeRegistered,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        )
+        .expect("a finding");
+        assert!(found.message.contains("'AidLogin'"), "{}", found.message);
+        assert!(
+            found.message.ends_with(
+                "a recipient that does not already know the scheme has no registration telling \
+                 it how to answer or read it, so it breaks nothing only between parties that \
+                 agree on it"
+            ),
+            "{}",
+            found.message
+        );
     }
 
     /// The scheme the registry is asked about is the one the sender wrote.
