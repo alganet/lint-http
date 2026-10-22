@@ -205,6 +205,15 @@ impl Rule for CorsResponseHeaderSyntax {
         };
         let config: &crate::helpers::rule_config::RegisteredMethods = ctx.state();
         let requested = requested_method(&tx.request.headers);
+        // Which response Fetch reads each field from: the allow lists from a
+        // preflight's, the exposure list from the response to the request
+        // itself. A defect costs something only in the one it is read from.
+        // cite(Fetch § 3.3.2): "It uses `OPTIONS` as method and includes the following header:"
+        let preflight = tx.request.method == "OPTIONS"
+            && tx
+                .request
+                .headers
+                .contains_key("access-control-request-method");
 
         let mut out = Vec::new();
 
@@ -215,7 +224,7 @@ impl Rule for CorsResponseHeaderSyntax {
             // then read the value across it.
             for line in crate::helpers::headers::field_lines_as_written(&resp.headers, field) {
                 for defect in token_list_defects(&line) {
-                    out.push(report(ctx, field, noun, &line, defect));
+                    out.push(report(ctx, field, noun, &line, defect, preflight));
                 }
 
                 // The case reading is `#method`'s alone: a `field-name` is
@@ -243,6 +252,7 @@ fn report(
     noun: &str,
     line: &str,
     defect: TokenListDefect<'_>,
+    preflight: bool,
 ) -> Violation {
     match defect {
         // What § 5.6.1.1 forbids generating is an empty element, and the
@@ -262,14 +272,41 @@ fn report(
         // The member is named because the octet does not identify it: a value
         // offending in two members would otherwise say one sentence twice and
         // an operator could not tell which half to fix.
+        //
+        // What it costs is Fetch's: a value that fails the field's ABNF fails
+        // the extraction whole, so one bad member takes the rest with it. A
+        // preflight whose extraction fails is a network error; an exposure list
+        // that fails exposes nothing.
+        // cite(Fetch § 2.2.2): "If parsing header’s value, per the ABNF for header’s name, fails, then return failure."
+        // cite(Fetch § 4.8): "If either methods or headerNames is failure, return a network error."
         TokenListDefect::Character { member, offending } => ctx.report_with(
             token_character(offending),
             format!(
                 "{} member '{}' contains {}, which is not a `tchar`, so it derives from no \
-                 `token` and therefore from no `{noun}`",
+                 `token` and therefore from no `{noun}`; {}",
                 header_name(field),
                 crate::helpers::shown::shown_in_finding(member),
-                crate::helpers::shown::describe_char(offending)
+                crate::helpers::shown::describe_char(offending),
+                match (field, preflight) {
+                    ("access-control-expose-headers", false) => {
+                        "Fetch's extraction of the field fails whole, so it exposes none of the \
+                         headers it names to script"
+                    }
+                    ("access-control-expose-headers", true) => {
+                        "Fetch reads no exposure list from a preflight's response, so here it \
+                         costs nothing, and on the response to the request itself it would \
+                         expose none of the headers it names"
+                    }
+                    (_, true) => {
+                        "Fetch's extraction of the field fails whole, so the preflight ends in a \
+                         network error and the request it answers is never sent"
+                    }
+                    (_, false) => {
+                        "Fetch reads this field only from a preflight's response, so here it \
+                         costs nothing, and on a preflight's it would end the preflight in a \
+                         network error"
+                    }
+                }
             ),
         ),
     }
@@ -535,6 +572,62 @@ mod tests {
     #[case::max_age_empty(&[("access-control-max-age", "")], "delta_seconds_empty")]
     fn each_defect_names_its_production(#[case] headers: &[(&str, &str)], #[case] expected: &str) {
         assert_eq!(ids(headers), vec![expected.to_string()], "for {headers:?}");
+    }
+
+    /// A member that is no token fails Fetch's extraction of its field whole,
+    /// and the sentence says what that costs in each field.
+    #[rstest]
+    #[case::expose(
+        "access-control-expose-headers",
+        "Content-Length Content-Range",
+        "exposes none of the headers it names to script"
+    )]
+    #[case::allow_headers(
+        "access-control-allow-headers",
+        "Content-Type:",
+        "the preflight ends in a network error and the request it answers is never sent"
+    )]
+    #[case::allow_methods(
+        "access-control-allow-methods",
+        "GET, PO@T",
+        "the preflight ends in a network error and the request it answers is never sent"
+    )]
+    fn a_member_that_is_no_token_says_what_fetch_does(
+        #[case] field: &str,
+        #[case] value: &str,
+        #[case] said: &str,
+        #[values(false, true)] preflight: bool,
+    ) {
+        let mut tx =
+            crate::test_helpers::make_test_transaction_with_response(204, &[(field, value)]);
+        if preflight {
+            tx.request.method = "OPTIONS".into();
+            tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[
+                ("origin", "https://a.example"),
+                ("access-control-request-method", "PUT"),
+            ]);
+        }
+        let found = crate::test_helpers::run_rule_all(
+            &CorsResponseHeaderSyntax,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg(),
+        );
+        assert_eq!(found.len(), 1, "{found:?}");
+        // The cost is stated only in the response the field is read from.
+        let read_here = (field == "access-control-expose-headers") != preflight;
+        assert_eq!(
+            found[0].message.ends_with(said),
+            read_here,
+            "{}",
+            found[0].message
+        );
+        assert_eq!(
+            found[0].message.contains("here it costs nothing"),
+            !read_here,
+            "{}",
+            found[0].message
+        );
     }
 
     /// A max-age a preflight cannot read is five seconds, and each sentence
