@@ -142,7 +142,11 @@ impl Rule for LinkTemplateValid {
         ) else {
             return Vec::new();
         };
-        if crate::helpers::structured_fields::parse_list(&value).is_some() {
+        // An empty value parses, as a List with no member to read.
+        // cite(RFC 9651 § 4.2.1): "No structured data has been found; return members (which is empty)."
+        if crate::helpers::structured_fields::parse_list(&value).is_some()
+            || crate::helpers::headers::trim_ows(&value).is_empty()
+        {
             return Vec::new();
         }
         let mut out = Vec::new();
@@ -273,7 +277,8 @@ mod tests {
         assert_eq!(found, ids, "{value}");
     }
 
-    /// A field that does not parse as a List is `structured_headers_valid`'s.
+    /// A field that does not parse as a List is `structured_headers_valid`'s,
+    /// and an empty one is a List with no member to read.
     #[rstest]
     #[case(r#""/{x}"; rel="unterminated"#)]
     #[case(r#""/{x}";"#)]
