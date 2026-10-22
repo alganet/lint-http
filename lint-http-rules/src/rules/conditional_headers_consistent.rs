@@ -251,7 +251,25 @@ fn if_modified_since_fate(
     // is to be ignored on it exactly as on a POST.
     // cite(RFC 9110 § 9.1): "The method token is case-sensitive because it might be used as a gateway to object-based systems with case-sensitive method names."
     if !matches!(req.method.as_str(), "GET" | "HEAD") {
-        return Some(ctx.report_with(&CONDITIONAL_DATE_IGNORED, "If-Modified-Since is only defined for GET/HEAD and MUST be ignored for other methods".into()));
+        // The repair is the date condition defined for the request: a server
+        // evaluates If-Unmodified-Since on any method (§ 13.1.4).
+        // cite(RFC 9110 § 13.1.4): "If-Unmodified-Since is most often used with state-changing methods (e.g., POST, PUT, DELETE) to prevent accidental overwrites when multiple user agents might be acting in parallel on a resource that does not supply entity tags with its representations (i.e., to prevent the "lost update" problem)."
+        let date = req
+            .headers
+            .get("if-modified-since")
+            .map(crate::helpers::headers::field_line_as_written)
+            .unwrap_or_default();
+        return Some(ctx.report_with(
+            &CONDITIONAL_DATE_IGNORED,
+            format!(
+                "{} carries If-Modified-Since: {}, and RFC 9110 \u{a7} 13.1.3 has a recipient \
+                 ignore the field on any method but GET and HEAD, so the request is evaluated as \
+                 if it set no date condition; If-Unmodified-Since is the one a state-changing \
+                 request is conditioned on",
+                crate::helpers::shown::shown_in_finding(&req.method),
+                crate::helpers::shown::shown_in_finding(crate::helpers::headers::trim_ows(&date))
+            ),
+        ));
     }
     None
 }
@@ -950,7 +968,10 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
         assert!(v.is_some());
-        assert!(v.unwrap().message.contains("only defined for GET/HEAD"));
+        assert!(v
+            .unwrap()
+            .message
+            .contains("ignore the field on any method but GET and HEAD"));
     }
 
     #[rstest]

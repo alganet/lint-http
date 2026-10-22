@@ -241,9 +241,41 @@ pub fn declared_content_length(headers: &HeaderMap) -> Option<u128> {
     validate_content_length(headers).ok().flatten()
 }
 
+/// What a `Content-Length` that disagrees with the octets a message carried
+/// costs, by which way it disagrees: the clause a finding appends.
+///
+/// Fewer octets than declared leave a recipient waiting for the rest, and an
+/// HTTP/1.1 one considers the message incomplete. More than declared are
+/// octets a recipient framing by the field reads past the message's end, which
+/// is how a disagreement becomes another message downstream.
+// cite(RFC 9112 § 6.3): "If the sender closes the connection or the recipient times out before the indicated number of octets are received, the recipient MUST consider the message to be incomplete and close the connection."
+// cite(RFC 9110 § 8.6): "If the message is forwarded by a downstream intermediary, a Content-Length field value that is inconsistent with the received message framing might cause a security failure due to request smuggling or response splitting."
+pub fn mismatch_cost(declared: u128, counted: u128) -> String {
+    if counted < declared {
+        format!(
+            ": a recipient framing by the field waits for {} octets that never come, and \
+             considers the message incomplete",
+            declared - counted
+        )
+    } else {
+        format!(
+            ": a recipient framing by the field reads the last {} octets past the message's \
+             end, which downstream can be request smuggling or response splitting",
+            counted - declared
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Each direction names its own cost and its own count.
+    #[test]
+    fn a_mismatch_says_which_way_it_costs() {
+        assert!(mismatch_cost(10, 4).contains("waits for 6 octets"));
+        assert!(mismatch_cost(4, 10).contains("reads the last 6 octets past the message's end"));
+    }
 
     /// A count that stopped early is a lower bound: above zero it still proves
     /// content existed, and at zero it proves nothing, so the sender's own

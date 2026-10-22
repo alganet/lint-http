@@ -253,7 +253,8 @@ impl Rule for RequestBodyLengthAccuracy {
                         } else {
                             format!(
                                 "Request Content-Length ({declared}) does not match captured \
-                                 body bytes ({counted})"
+                                 body bytes ({counted}){}",
+                                crate::helpers::content_length::mismatch_cost(declared, counted)
                             )
                         },
                     ));

@@ -10073,42 +10073,48 @@ sources:
       line: 204
   - label: conditional_headers_consistent (4)
     section: § 13.1.4
+    snippet: If-Unmodified-Since is most often used with state-changing methods (e.g., POST, PUT, DELETE) to prevent accidental overwrites when multiple user agents might be acting in parallel on a resource that does not supply entity tags with its representations (i.e., to prevent the "lost update" problem).
+    cited_by:
+    - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
+      line: 256
+  - label: conditional_headers_consistent (5)
+    section: § 13.1.4
     snippet: the condition in If-Match is considered to be a more accurate replacement for the condition in If-Unmodified-Since, and the two are only combined for the sake of interoperating with older intermediaries that might not implement If-Match.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 413
-  - label: conditional_headers_consistent (5)
+      line: 431
+  - label: conditional_headers_consistent (6)
     section: § 13.1.5
     snippet: A client MUST NOT generate an If-Range header field containing an entity tag that is marked as weak.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 279
+      line: 297
     - file: lint-http-rules/src/violations/if_range.rs
       line: 89
-  - label: conditional_headers_consistent (6)
+  - label: conditional_headers_consistent (7)
     section: § 13.1.5
     snippet: A client MUST NOT generate an If-Range header field in a request that does not contain a Range header field.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 421
+      line: 439
     - file: lint-http-rules/src/rules/status_206_required_fields.rs
       line: 65
     - file: lint-http-rules/src/violations/if_range.rs
       line: 61
-  - label: conditional_headers_consistent (7)
+  - label: conditional_headers_consistent (8)
     section: § 13.1.5
     snippet: A recipient of an If-Range header field MUST ignore the Range header field if the If-Range condition evaluates to false.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 284
+      line: 302
     - file: lint-http-rules/src/violations/if_range.rs
       line: 201
-  - label: conditional_headers_consistent (8)
+  - label: conditional_headers_consistent (9)
     section: § 13.1.5
     snippet: A valid entity-tag can be distinguished from a valid HTTP-date by examining the first three characters for a DQUOTE.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 302
+      line: 320
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 697
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
@@ -10118,7 +10124,7 @@ sources:
     snippet: If-Range = entity-tag / HTTP-date
     cited_by:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 301
+      line: 319
     - file: lint-http-rules/src/rules/no_store_enforced.rs
       line: 295
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
@@ -12113,6 +12119,12 @@ sources:
       line: 152
   - label: lint-http-rules/src/helpers/content_length.rs (4)
     section: § 8.6
+    snippet: If the message is forwarded by a downstream intermediary, a Content-Length field value that is inconsistent with the received message framing might cause a security failure due to request smuggling or response splitting.
+    cited_by:
+    - file: lint-http-rules/src/helpers/content_length.rs
+      line: 252
+  - label: lint-http-rules/src/helpers/content_length.rs (5)
+    section: § 8.6
     snippet: When transferring a representation as content, Content-Length refers specifically to the amount of data enclosed so that it can be used to delimit framing
     cited_by:
     - file: lint-http-rules/src/helpers/content_length.rs
@@ -13408,7 +13420,7 @@ sources:
     - file: lint-http-rules/src/helpers/validator.rs
       line: 148
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
-      line: 318
+      line: 336
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 361
     - file: lint-http-rules/src/rules/etag_and_content_encoding_consistent.rs
@@ -16591,6 +16603,14 @@ sources:
       line: 122
     - file: lint-http-rules/src/violations/content_length.rs
       line: 182
+  - label: lint-http-rules/src/helpers/content_length.rs (3)
+    section: § 6.3
+    snippet: If the sender closes the connection or the recipient times out before the indicated number of octets are received, the recipient MUST consider the message to be incomplete and close the connection.
+    cited_by:
+    - file: lint-http-rules/src/helpers/content_length.rs
+      line: 251
+    - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
+      line: 180
   - label: lint-http-rules/src/helpers/request_target.rs
     section: § 3.2
     snippet: A server MUST respond with a 400 (Bad Request) status code to any HTTP/1.1 request message that lacks a Host header field and to any request message that contains more than one Host header field line or a Host header field with an invalid field value.
@@ -16794,12 +16814,6 @@ sources:
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 141
   - label: request_body_length_accuracy (4)
-    section: § 6.3
-    snippet: If the sender closes the connection or the recipient times out before the indicated number of octets are received, the recipient MUST consider the message to be incomplete and close the connection.
-    cited_by:
-    - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
-      line: 180
-  - label: request_body_length_accuracy (5)
     section: § 6.3
     snippet: The length of a message body is determined by one of the following (in order of precedence)
     cited_by:
