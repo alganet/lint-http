@@ -651,14 +651,12 @@ pub(crate) fn parse_dictionary(s: &str) -> Result<Vec<DictMember<'_>>, SfDefect>
         return Ok(Vec::new());
     }
     let mut members = Vec::new();
-    for m in split_commas_outside_quotes(s) {
+    let split = split_commas_outside_quotes(s);
+    for (at, m) in split.iter().enumerate() {
         let m = trim_ows(m);
         // cite(RFC 9651 § 4.2.2): "If input_string is empty, there is a trailing comma; fail parsing."
         if m.is_empty() {
-            return Err(SfDefect::at(
-                SfDefectKind::MemberEmpty,
-                "empty dictionary member",
-            ));
+            return Err(empty_member("dictionary", s, at, split.len()));
         }
         // The key is read first and the "=" has to be the character right after
         // it, which is why the head is isolated before looking for one. Reading
@@ -704,6 +702,30 @@ pub(crate) fn parse_dictionary(s: &str) -> Result<Vec<DictMember<'_>>, SfDefect>
     Ok(members)
 }
 
+/// An empty member of a List or Dictionary, named with the value it is in and
+/// the comma that made it.
+///
+/// The member is empty, so it has nothing of its own to show, and the sentence
+/// was the same for every field value that drew it; the value and which comma
+/// it is -- the first, the last, or one beside another -- are where the line
+/// is and what to delete.
+fn empty_member(structure: &str, value: &str, at: usize, of: usize) -> SfDefect {
+    let comma = if at == 0 {
+        "a leading comma"
+    } else if at + 1 == of {
+        "a trailing comma"
+    } else {
+        "two commas with nothing between them"
+    };
+    SfDefect::at(
+        SfDefectKind::MemberEmpty,
+        format!(
+            "empty {structure} member in '{}', from {comma}",
+            crate::helpers::shown::shown_in_finding(trim_ows(value))
+        ),
+    )
+}
+
 /// § 4.2.1 -- a comma-separated sequence of Items or Inner Lists.
 pub(crate) fn parse_list(s: &str) -> Option<SfDefect> {
     let s = trim_ows(s);
@@ -714,14 +736,15 @@ pub(crate) fn parse_list(s: &str) -> Option<SfDefect> {
     if s.is_empty() {
         return None;
     }
-    for m in split_commas_outside_quotes(s) {
+    let split = split_commas_outside_quotes(s);
+    for (at, m) in split.iter().enumerate() {
         let m = trim_ows(m);
         // Step 2.6 names the common way to reach this: a trailing comma leaves
         // an empty string where a member was expected. A doubled comma is the
         // same shape one step earlier.
         // cite(RFC 9651 § 4.2.1): "If input_string is empty, there is a trailing comma; fail parsing."
         if m.is_empty() {
-            return Some(SfDefect::at(SfDefectKind::MemberEmpty, "empty list member"));
+            return Some(empty_member("list", s, at, split.len()));
         }
         // cite(RFC 9651 § 4.2.1): "Append the result of running Parsing an Item or Inner List (Section 4.2.1.1) with input_string to members."
         if let Some(defect) = parse_item_or_inner_list(m) {
@@ -1161,6 +1184,38 @@ pub(crate) fn parse_parameters(parts: &[&str]) -> Option<SfDefect> {
 mod tests {
     use super::*;
     use rstest::rstest;
+
+    /// An empty member names the value it is in and which comma made it, in a
+    /// List and in a Dictionary alike: "empty list member" was the sentence
+    /// for every value that drew it.
+    #[rstest]
+    #[case::list_trailing(true, "a, b,", "in 'a, b,', from a trailing comma")]
+    #[case::list_leading(true, ",a", "in ',a', from a leading comma")]
+    #[case::list_doubled(true, "a,,b", "in 'a,,b', from two commas with nothing between them")]
+    #[case::dict_trailing(false, "u=1,", "in 'u=1,', from a trailing comma")]
+    #[case::dict_doubled(
+        false,
+        "u=1, ,i",
+        "in 'u=1, ,i', from two commas with nothing between them"
+    )]
+    fn an_empty_member_names_its_value_and_its_comma(
+        #[case] list: bool,
+        #[case] value: &str,
+        #[case] said: &str,
+    ) {
+        let defect = if list {
+            parse_list(value)
+        } else {
+            parse_dictionary(value).err()
+        }
+        .unwrap_or_else(|| panic!("{value:?} parsed"));
+        assert_eq!(defect.kind, SfDefectKind::MemberEmpty, "{value:?}");
+        assert!(
+            defect.message.contains(said),
+            "{value:?}: {}",
+            defect.message
+        );
+    }
 
     /// An empty value is an empty List, not a List with an empty member.
     #[rstest]
