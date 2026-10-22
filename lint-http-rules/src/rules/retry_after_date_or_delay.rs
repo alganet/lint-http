@@ -9,7 +9,9 @@ use crate::violations::http_date::{
     http_date_defect, HTTP_DATE_DAY_NAME_CONFLICTING, HTTP_DATE_OBSOLETE, RFC_5322_3_3,
     RFC_9110_5_6_7,
 };
-use crate::violations::http_date::{outside_the_calendar, HTTP_DATE_CALENDAR_INVALID};
+use crate::violations::http_date::{
+    outside_the_calendar, the_day_it_falls_on, DAY_NAME_READ_TWO_WAYS, HTTP_DATE_CALENDAR_INVALID,
+};
 use crate::violations::http_date::{
     HTTP_DATE_EMPTY, HTTP_DATE_MALFORMED, HTTP_DATE_WHITESPACE_FORBIDDEN,
 };
@@ -231,7 +233,7 @@ impl Rule for RetryAfterDateOrDelay {
                         out.push(ctx.report_with(
                             http_date_defect(defect),
                             format!(
-                                "Retry-After carries a timestamp {}: '{}'",
+                                "Retry-After carries a timestamp {}: '{}'{}",
                                 match defect {
                                     crate::http_date::HttpDateDefect::ObsoleteFormat =>
                                         "in one of the two obsolete formats, where a sender must \
@@ -241,7 +243,14 @@ impl Rule for RetryAfterDateOrDelay {
                                         format!("that {}", outside_the_calendar(s)),
                                     _ => "naming a weekday its own date does not fall on".to_string(),
                                 },
-                                crate::helpers::shown::shown_in_finding(s)
+                                crate::helpers::shown::shown_in_finding(s),
+                                match defect {
+                                    crate::http_date::HttpDateDefect::DayNameConflicting => format!(
+                                        "; {}; {DAY_NAME_READ_TWO_WAYS}",
+                                        the_day_it_falls_on(s)
+                                    ),
+                                    _ => String::new(),
+                                }
                             ),
                         ));
                     }

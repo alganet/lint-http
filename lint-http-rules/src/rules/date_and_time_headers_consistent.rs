@@ -12,7 +12,9 @@ use crate::violations::http_date::{
     http_date_defect, HTTP_DATE_DAY_NAME_CONFLICTING, HTTP_DATE_EMPTY, HTTP_DATE_MALFORMED,
     HTTP_DATE_OBSOLETE, RFC_5322_3_3, RFC_9110_5_6_7,
 };
-use crate::violations::http_date::{outside_the_calendar, HTTP_DATE_CALENDAR_INVALID};
+use crate::violations::http_date::{
+    outside_the_calendar, the_day_it_falls_on, DAY_NAME_READ_TWO_WAYS, HTTP_DATE_CALENDAR_INVALID,
+};
 use crate::violations::last_modified::{LAST_MODIFIED_CONFLICTING, RFC_9110_8_8_2_1};
 use crate::violations::ViolationDef;
 
@@ -219,7 +221,17 @@ impl DateAndTimeHeadersConsistent {
                     http_date_defect(defect),
                     match defect {
                         crate::http_date::HttpDateDefect::DayNameConflicting => {
-                            "Date header names a weekday its own date does not fall on".to_string()
+                            let lines =
+                                crate::helpers::headers::field_lines_as_written(headers, "date");
+                            let written = crate::helpers::headers::trim_ows(
+                                lines.first().map_or("", |l| l.as_str()),
+                            );
+                            format!(
+                                "Date '{}' names a weekday its own date does not fall on: {}; \
+                                 {DAY_NAME_READ_TWO_WAYS}",
+                                crate::helpers::shown::shown_in_finding(written),
+                                the_day_it_falls_on(written)
+                            )
                         }
                         crate::http_date::HttpDateDefect::Empty => {
                             "Date header is empty or contains only whitespace, so the field names no instant".to_string()
@@ -369,7 +381,10 @@ impl DateAndTimeHeadersConsistent {
                         match defect {
                             crate::http_date::HttpDateDefect::DayNameConflicting => format!(
                                 "Sunset header '{shown}' names a weekday its own date does not \
-                                 fall on (RFC 8594 §3)"
+                                 fall on: {}; {DAY_NAME_READ_TWO_WAYS} (RFC 8594 §3)",
+                                the_day_it_falls_on(
+                                    &crate::helpers::headers::field_line_as_written(line)
+                                )
                             ),
                             crate::http_date::HttpDateDefect::Empty => format!(
                                 "Sunset header '{shown}' is empty or contains only whitespace \

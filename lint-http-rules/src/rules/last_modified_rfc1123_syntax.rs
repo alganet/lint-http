@@ -9,7 +9,9 @@ use crate::violations::http_date::{
     http_date_defect, HTTP_DATE_DAY_NAME_CONFLICTING, HTTP_DATE_EMPTY, HTTP_DATE_MALFORMED,
     HTTP_DATE_OBSOLETE, RFC_5322_3_3, RFC_9110_5_6_7,
 };
-use crate::violations::http_date::{outside_the_calendar, HTTP_DATE_CALENDAR_INVALID};
+use crate::violations::http_date::{
+    outside_the_calendar, the_day_it_falls_on, DAY_NAME_READ_TWO_WAYS, HTTP_DATE_CALENDAR_INVALID,
+};
 use crate::violations::ViolationDef;
 
 pub struct LastModifiedRfc1123Syntax;
@@ -152,7 +154,8 @@ impl Rule for LastModifiedRfc1123Syntax {
                         match defect {
                             crate::http_date::HttpDateDefect::DayNameConflicting => format!(
                                 "Last-Modified '{shown}' names a weekday its own date does not \
-                                 fall on (RFC 9110 §5.6.7, RFC 5322 §3.3)"
+                                 fall on: {}; {DAY_NAME_READ_TWO_WAYS} (RFC 9110 §5.6.7, RFC 5322 §3.3)",
+                                the_day_it_falls_on(value)
                             ),
                             crate::http_date::HttpDateDefect::Empty => {
                                 "Last-Modified header is empty or contains only whitespace, so the field names no instant".into()

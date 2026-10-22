@@ -12,7 +12,9 @@ use crate::helpers::shown::{describe_char, shown_in_finding};
 use crate::helpers::token::find_invalid_token_char;
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
-use crate::violations::http_date::{outside_the_calendar, HTTP_DATE_CALENDAR_INVALID};
+use crate::violations::http_date::{
+    outside_the_calendar, the_day_it_falls_on, HTTP_DATE_CALENDAR_INVALID,
+};
 use crate::violations::http_date::{
     HTTP_DATE_DAY_NAME_CONFLICTING, HTTP_DATE_EMPTY, HTTP_DATE_MALFORMED, HTTP_DATE_OBSOLETE,
     HTTP_DATE_WHITESPACE_FORBIDDEN, RFC_5322_3_3, RFC_9110_5_6_7,
@@ -890,8 +892,9 @@ fn validate_warn_date(quoted: &str) -> Result<(), Defect> {
         return Err(Defect::named(
             &HTTP_DATE_DAY_NAME_CONFLICTING,
             format!(
-                "has a warn-date naming a weekday its own date does not fall on: '{}'",
-                shown_in_finding(&inner)
+                "has a warn-date naming a weekday its own date does not fall on: '{}'; {}",
+                shown_in_finding(&inner),
+                the_day_it_falls_on(&inner)
             ),
         ));
     }

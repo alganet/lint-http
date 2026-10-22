@@ -20,7 +20,9 @@ use crate::violations::cookie::{
 use crate::violations::cookie::{
     DRAFT_CUTLER_HTTPBIS_PARTITIONED_COOKIES_01, DRAFT_IETF_HTTPBIS_RFC6265BIS,
 };
-use crate::violations::http_date::{HTTP_DATE_DAY_NAME_CONFLICTING, RFC_5322_3_3, RFC_9110_5_6_7};
+use crate::violations::http_date::{
+    the_day_it_falls_on, HTTP_DATE_DAY_NAME_CONFLICTING, RFC_5322_3_3, RFC_9110_5_6_7,
+};
 use crate::violations::token::RFC_9110_5_6_2;
 use crate::violations::ViolationDef;
 
@@ -763,11 +765,21 @@ impl CookieAttributeConsistent {
                 // `cookie_expires_malformed` would be false of it: what § 4.1.1
                 // gets is the form it asked for, and what RFC 5322 § 3.3 refuses
                 // is the weekday it names.
+                //
+                // What it costs a user agent is nothing: § 5.1.1 reads the
+                // time, the day of the month, the month and the year from the
+                // date-tokens, and a weekday matches none of the four, so the
+                // name changes nothing about when the cookie expires. The
+                // sentence says so, since that is the reading a server operator
+                // acts on.
+                // cite(RFC 6265 § 5.1.1): "Process each date-token sequentially in the order the date-tokens appear in the cookie-date"
                 crate::http_date::HttpDateDefect::DayNameConflicting => ctx.report_with(
                     &HTTP_DATE_DAY_NAME_CONFLICTING,
                     about(&format!(
                         "Set-Cookie attribute 'Expires' names a weekday its own date does not \
-                         fall on: '{value}'"
+                         fall on: '{value}'; {}; a user agent's § 5.1.1 reader takes no weekday \
+                         from it, so the name changes nothing about when the cookie expires",
+                        the_day_it_falls_on(value)
                     )),
                 ),
                 // Padding cannot arrive: `split_set_cookie` trims the attribute
@@ -2126,6 +2138,29 @@ mod tests {
                 assert_eq!(found.violation, id, "wrong id for '{value}'");
             }
         }
+    }
+
+    /// A wrong weekday costs a user agent nothing, and the finding says so
+    /// beside the repair.
+    #[test]
+    fn a_wrong_weekday_says_the_cookie_expires_as_written() {
+        let found =
+            check_set_cookie("SID=1; Expires=Sun, 01 Jan 2027 00:00:00 GMT").expect("a finding");
+        assert_eq!(found.violation, "http_date_day_name_conflicting");
+        assert!(
+            found
+                .message
+                .contains("so write 'Fri, 01 Jan 2027 00:00:00 GMT'"),
+            "{}",
+            found.message
+        );
+        assert!(
+            found
+                .message
+                .contains("changes nothing about when the cookie expires"),
+            "{}",
+            found.message
+        );
     }
 
     /// A year § 5.1.1 refuses, in the form § 4.1.1 asked for: the finding says
