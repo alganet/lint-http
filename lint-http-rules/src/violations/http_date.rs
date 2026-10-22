@@ -278,6 +278,39 @@ pub fn outside_the_calendar(value: &str) -> String {
     }
 }
 
+/// What a [`HttpDateDefect::DayNameConflicting`] value is told after its field
+/// and the value: the weekday its date falls on, and the value written with
+/// it, which is the repair. `value` is the string the verdict was asked of.
+/// A value with this verdict always names its instant, so the fallback, which
+/// says the repair without the numbers, is for a caller that asked otherwise.
+///
+/// The value is written back as an IMF-fixdate whatever spelling it arrived
+/// in, since that is the one format a sender may generate.
+///
+/// cite(RFC 9110 § 5.6.7): "When a sender generates a field that contains one or more timestamps defined as HTTP-date, the sender MUST generate those timestamps in the IMF-fixdate format."
+pub fn the_day_it_falls_on(value: &str) -> String {
+    crate::http_date::intended_timestamp(value).map_or_else(
+        || "write the weekday its date falls on".to_string(),
+        |at| {
+            format!(
+                "{} falls on a {}, so write '{}'",
+                at.format("%d %b %Y"),
+                at.format("%A"),
+                at.format("%a, %d %b %Y %H:%M:%S GMT")
+            )
+        },
+    )
+}
+
+/// What a wrong weekday costs in a field HTTP reads, the entry's own cost
+/// said at the report site: the two populations § 5.6.7 leaves room for read
+/// one value two ways.
+///
+/// cite(RFC 9110 § 5.6.7): "Recipients of timestamp values are encouraged to be robust in parsing timestamps unless otherwise restricted by the field definition."
+pub const DAY_NAME_READ_TWO_WAYS: &str =
+    "most recipients read the date and drop the name, and one \
+     that holds the value to RFC 5322 § 3.3 reads no instant from it";
+
 /// The defect a [`HttpDateDefect`] reports as.
 pub fn http_date_defect(defect: HttpDateDefect) -> &'static ViolationDef {
     match defect {
@@ -380,5 +413,30 @@ mod tests {
         ] {
             assert_eq!(def.default_severity, Severity::Error, "{}", def.id);
         }
+    }
+
+    /// The repair names the weekday the date falls on and writes the value
+    /// back as an IMF-fixdate, whichever of the three spellings it came in.
+    #[rstest::rstest]
+    #[case(
+        "Fri, 01 Jan 1980 00:00:00 GMT",
+        "01 Jan 1980 falls on a Tuesday, so write 'Tue, 01 Jan 1980 00:00:00 GMT'"
+    )]
+    #[case(
+        "Friday, 01-Jan-80 00:00:00 GMT",
+        "01 Jan 1980 falls on a Tuesday, so write 'Tue, 01 Jan 1980 00:00:00 GMT'"
+    )]
+    #[case(
+        "Fri Jan  1 00:00:00 1980",
+        "01 Jan 1980 falls on a Tuesday, so write 'Tue, 01 Jan 1980 00:00:00 GMT'"
+    )]
+    #[case(
+        "Fri, 01 Jan 1990 00:00:00 GMT",
+        "01 Jan 1990 falls on a Monday, so write 'Mon, 01 Jan 1990 00:00:00 GMT'"
+    )]
+    // Asked of a value naming no instant, the repair is said without numbers.
+    #[case("not-a-date", "write the weekday its date falls on")]
+    fn the_repair_is_the_value_with_its_dates_weekday(#[case] value: &str, #[case] said: &str) {
+        assert_eq!(the_day_it_falls_on(value), said);
     }
 }

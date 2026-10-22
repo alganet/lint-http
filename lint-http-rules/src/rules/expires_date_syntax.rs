@@ -6,7 +6,9 @@ use crate::http_date::HttpDateDefect;
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::expires::{EXPIRES_MALFORMED, RFC_9111_5_3};
-use crate::violations::http_date::{outside_the_calendar, HTTP_DATE_CALENDAR_INVALID};
+use crate::violations::http_date::{
+    outside_the_calendar, the_day_it_falls_on, HTTP_DATE_CALENDAR_INVALID,
+};
 use crate::violations::http_date::{
     HTTP_DATE_DAY_NAME_CONFLICTING, HTTP_DATE_OBSOLETE, RFC_5322_3_3, RFC_9110_5_6_7,
 };
@@ -162,8 +164,10 @@ impl Rule for ExpiresDateSyntax {
                 HttpDateDefect::DayNameConflicting => (
                     &HTTP_DATE_DAY_NAME_CONFLICTING,
                     format!(
-                        "Expires '{value}' names a weekday its own date does not fall on \
-                         (RFC 9110 §5.6.7, RFC 5322 §3.3)"
+                        "Expires '{value}' names a weekday its own date does not fall on: {}; \
+                         {} (RFC 9110 §5.6.7, RFC 5322 §3.3, RFC 9111 §5.3)",
+                        the_day_it_falls_on(value),
+                        what_a_wrong_weekday_costs(value, resp, tx.timestamp)
                     ),
                 ),
                 HttpDateDefect::CalendarInvalid => (
@@ -287,6 +291,36 @@ impl Rule for ExpiresDateSyntax {
             Some(ctx.report_with(def, message))
         };
         Vec::from_iter(finding())
+    }
+}
+
+/// What a cache does with an `Expires` whose weekday is wrong, the cost § 5.3
+/// states for one that refuses the value rather than the generic one, since a
+/// cache is who reads the field.
+///
+/// **A date already past is the case where it costs nothing**, and the one the
+/// wire sends most: `Fri, 01 Jan 1990` is the anti-caching idiom with the
+/// weekday wrong, and a cache that refuses it reads "already expired", which is
+/// what the date says too. Past is measured against the response's `Date`, or
+/// the time it was received when it has none, as a cache's own clock would.
+///
+/// cite(RFC 9111 § 5.3): "A cache recipient MUST interpret invalid date formats, especially the value "0", as representing a time in the past (i.e., "already expired")."
+fn what_a_wrong_weekday_costs(
+    value: &str,
+    resp: &crate::http_transaction::ResponseInfo,
+    received: chrono::DateTime<chrono::Utc>,
+) -> &'static str {
+    let now = crate::http_date::header_timestamp(&resp.headers, "date").unwrap_or(received);
+    match crate::http_date::intended_timestamp(value) {
+        Some(at) if at <= now => {
+            "the date is already past, so a cache that drops the name and one that holds the \
+             value to RFC 5322 § 3.3 and refuses it both read the response as already expired, \
+             and the weekday changes nothing a cache does"
+        }
+        _ => {
+            "most caches read the date and drop the name, and one that holds the value to \
+             RFC 5322 § 3.3 reads the response as already expired"
+        }
     }
 }
 
@@ -507,5 +541,50 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&["expires_date_syntax"]),
         )
         .is_none());
+    }
+
+    /// A wrong weekday says what a cache that refuses it does with the
+    /// response, and what to write instead.
+    #[test]
+    fn a_wrong_weekday_says_the_repair_and_what_a_strict_cache_reads() {
+        let found = expires("Mon, 01 Jan 2099 00:00:00 GMT").expect("a finding");
+        assert_eq!(found.violation, "http_date_day_name_conflicting");
+        assert!(
+            found.message.contains(
+                "01 Jan 2099 falls on a Thursday, so write 'Thu, 01 Jan 2099 00:00:00 GMT'"
+            ),
+            "{}",
+            found.message
+        );
+        assert!(
+            found
+                .message
+                .contains("most caches read the date and drop the name"),
+            "{}",
+            found.message
+        );
+    }
+
+    /// The anti-caching idiom with the weekday wrong: refused or read, the
+    /// response is already expired, and the sentence says the name costs
+    /// nothing rather than a cost no cache pays.
+    #[test]
+    fn a_wrong_weekday_on_a_past_date_says_it_changes_nothing() {
+        let found = expires("Fri, 01 Jan 1990 00:00:00 GMT").expect("a finding");
+        assert_eq!(found.violation, "http_date_day_name_conflicting");
+        assert!(
+            found
+                .message
+                .contains("so write 'Mon, 01 Jan 1990 00:00:00 GMT'"),
+            "{}",
+            found.message
+        );
+        assert!(
+            found
+                .message
+                .contains("the weekday changes nothing a cache does"),
+            "{}",
+            found.message
+        );
     }
 }
