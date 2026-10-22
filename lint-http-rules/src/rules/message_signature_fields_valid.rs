@@ -211,7 +211,14 @@ impl MessageSignatureFieldsValid {
         party: crate::lint::Party,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
-        if crate::helpers::structured_fields::parse_dictionary(value).is_err() {
+        // A field that does not parse is `structured_headers_valid`'s, and one
+        // that parses to no member -- an empty value is an empty Dictionary --
+        // has no member to read: the walk below splits the text, and would read
+        // the empty value as one member labelled ''.
+        // cite(RFC 9651 § 4.2.2): "No structured data has been found; return dictionary (which is empty)."
+        if crate::helpers::structured_fields::parse_dictionary(value)
+            .map_or(true, |members| members.is_empty())
+        {
             return Vec::new();
         }
         let mut out = Vec::new();
@@ -501,6 +508,15 @@ mod tests {
             "{value}: {}",
             found[0].message
         );
+    }
+
+    /// An empty value is an empty Dictionary, with no member labelled ''.
+    #[rstest]
+    #[case(SI)]
+    #[case(SIG)]
+    #[case(AS)]
+    fn an_empty_dictionary_has_no_member_to_read(#[case] field: &str) {
+        assert!(run(field, "").is_empty(), "{field}");
     }
 
     /// Each member, parameter and component against what RFC 9421 gives it.
