@@ -247,6 +247,12 @@ impl Rule for SecChUaValid {
                 out.push(unparsed(ctx, name, "List", defect));
                 continue;
             }
+            // An empty value parses, as a List with no member to read: no
+            // brand is a value of the wrong type.
+            // cite(RFC 9651 § 4.2.1): "No structured data has been found; return members (which is empty)."
+            if crate::helpers::headers::trim_ows(&value).is_empty() {
+                continue;
+            }
             if let Some(wanted) = wanted {
                 out.extend(list_members_of_another_type(ctx, name, &value, wanted));
             }
@@ -304,6 +310,7 @@ mod tests {
     #[case::two_tokens("sec-ch-ua", "Chromium, Chrome", 2)]
     #[case::inner_list("sec-ch-ua", r#"("Chromium")"#, 1)]
     #[case::untyped_list("sec-ch-ua-full-version-list", "Chromium;v=1", 0)]
+    #[case::empty_list("sec-ch-ua", "", 0)]
     fn a_value_of_another_type_is_reported(
         #[case] name: &str,
         #[case] value: &str,

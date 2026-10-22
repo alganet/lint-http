@@ -706,6 +706,14 @@ pub(crate) fn parse_dictionary(s: &str) -> Result<Vec<DictMember<'_>>, SfDefect>
 
 /// § 4.2.1 -- a comma-separated sequence of Items or Inner Lists.
 pub(crate) fn parse_list(s: &str) -> Option<SfDefect> {
+    let s = trim_ows(s);
+    // An empty field value is an empty List, as it is an empty Dictionary
+    // below. Every caller but one guarded it before asking, and the one that
+    // did not reported `Sec-CH-UA:` as a list with an empty member.
+    // cite(RFC 9651 § 4.2.1): "No structured data has been found; return members (which is empty)."
+    if s.is_empty() {
+        return None;
+    }
     for m in split_commas_outside_quotes(s) {
         let m = trim_ows(m);
         // Step 2.6 names the common way to reach this: a trailing comma leaves
@@ -1153,6 +1161,18 @@ pub(crate) fn parse_parameters(parts: &[&str]) -> Option<SfDefect> {
 mod tests {
     use super::*;
     use rstest::rstest;
+
+    /// An empty value is an empty List, not a List with an empty member.
+    #[rstest]
+    #[case::empty("")]
+    #[case::whitespace("  ")]
+    fn an_empty_value_is_an_empty_list(#[case] value: &str) {
+        assert!(parse_list(value).is_none(), "{value:?}");
+        assert!(
+            matches!(parse_dictionary(value), Ok(m) if m.is_empty()),
+            "{value:?}"
+        );
+    }
 
     /// Lowercasing is offered exactly where it makes a key, and a key it
     /// cannot repair is told which character stops it: `\u{a0}sha-256` was

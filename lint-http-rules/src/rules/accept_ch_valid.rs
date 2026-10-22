@@ -96,7 +96,12 @@ impl Rule for AcceptChValid {
         else {
             return Vec::new();
         };
-        if crate::helpers::structured_fields::parse_list(&value).is_some() {
+        // An empty value parses, as a List naming no hint: there is no opt-in
+        // for a user agent to ignore, over any transport.
+        // cite(RFC 9651 § 4.2.1): "No structured data has been found; return members (which is empty)."
+        if crate::helpers::structured_fields::parse_list(&value).is_some()
+            || crate::helpers::headers::trim_ows(&value).is_empty()
+        {
             return Vec::new();
         }
         let mut out = Vec::new();
@@ -196,17 +201,21 @@ mod tests {
     /// Over a plain `http` target the opt-in is ignored; over `https`, to the
     /// user agent's own machine, or on a target stating no scheme, it is not
     /// this entry.
+    /// An empty `Accept-CH` names no hint, so there is no opt-in to ignore.
     #[rstest]
-    #[case("http://example.com/", true)]
-    #[case("https://example.com/", false)]
-    #[case("http://localhost:3000/", false)]
-    #[case("http://127.0.0.1/", false)]
-    #[case("/", false)]
-    fn an_opt_in_over_http_is_ignored(#[case] target: &str, #[case] reported: bool) {
-        let mut tx = crate::test_helpers::make_test_transaction_with_response(
-            200,
-            &[("accept-ch", "Sec-CH-UA-Model")],
-        );
+    #[case("http://example.com/", "Sec-CH-UA-Model", true)]
+    #[case("https://example.com/", "Sec-CH-UA-Model", false)]
+    #[case("http://localhost:3000/", "Sec-CH-UA-Model", false)]
+    #[case("http://127.0.0.1/", "Sec-CH-UA-Model", false)]
+    #[case("/", "Sec-CH-UA-Model", false)]
+    #[case("http://example.com/", "", false)]
+    fn an_opt_in_over_http_is_ignored(
+        #[case] target: &str,
+        #[case] value: &str,
+        #[case] reported: bool,
+    ) {
+        let mut tx =
+            crate::test_helpers::make_test_transaction_with_response(200, &[("accept-ch", value)]);
         tx.request.uri = target.into();
         let found = crate::test_helpers::run_rule_all(
             &AcceptChValid,
