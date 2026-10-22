@@ -359,7 +359,7 @@ impl Rule for RangeAndContentRangeConsistent {
                     None => {
                         return Some(ctx.report_with(
                             &CONTENT_RANGE_MISSING,
-                            "206 Partial Content response missing Content-Range header".into(),
+                            "206 Partial Content response missing Content-Range header, so a recipient holding its content has nothing saying which range of the representation it is, nor how long the whole is".into(),
                         ))
                     }
                 };
@@ -917,7 +917,10 @@ mod tests {
             &cfg_with_units(&["bytes"]),
         );
         assert!(v.is_some());
-        assert!(v.unwrap().message.contains("missing Content-Range"));
+        assert!(v
+            .unwrap()
+            .message
+            .contains("missing Content-Range header, so a recipient holding its content has nothing saying which range"));
     }
 
     #[rstest]
