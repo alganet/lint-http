@@ -18134,6 +18134,12 @@ sources:
       line: 308
     - file: lint-http-rules/src/violations/charset.rs
       line: 190
+  - label: content_type_registered
+    section: § 2
+    snippet: The most widely supported media type in use is text/javascript; all others are considered historical and obsolete aliases of text/javascript.
+    cited_by:
+    - file: lint-http-rules/src/rules/content_type_registered.rs
+      line: 197
   - label: lint-http-rules/src/helpers/media_type.rs
     section: § 6.1.1
     snippet: 'Deprecated alias names for this type: application/javascript, application/x-javascript, text/javascript1.0, text/javascript1.1, text/javascript1.2, text/javascript1.3, text/javascript1.4, text/javascript1.5, text/jscript, text/livescript'
