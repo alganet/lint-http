@@ -138,8 +138,21 @@ impl ProductDefect {
     /// operator to work out where it goes. The repair is the value with one SP
     /// put wherever a comment opens or closes against something at comment
     /// depth zero, offered only when the product reader accepts it.
+    ///
+    /// Two verdicts also say what they cost, which the entries' prose states
+    /// and no sentence did: a list that opens with no product leaves the place
+    /// a recipient looks for the software's name empty, and a missing separator
+    /// is read by a recipient splitting on whitespace as one word.
+    ///
+    // cite(RFC 9110 § 10.2.4): "By convention, the product identifiers are listed in decreasing order of their significance for identifying the origin server software."
     pub fn sentence(self, value: &[u8]) -> String {
         let message = self.message();
+        if self == Self::DoesNotOpenWithProduct {
+            return format!(
+                "{message}, so the first element, where by convention the most significant \
+                 product goes, names none"
+            );
+        }
         if !matches!(
             self,
             Self::SeparatorMissingBeforeComment(_) | Self::SeparatorMissingBeforeProduct(_)
@@ -154,9 +167,43 @@ impl ProductDefect {
             return message;
         }
         format!(
-            "{message}: write '{}'",
-            crate::helpers::shown::shown_in_finding(&spaced)
+            "{message}: write '{}'{}",
+            crate::helpers::shown::shown_in_finding(&spaced),
+            self.read_as_one_word(text, &spaced)
         )
+    }
+
+    /// What a recipient splitting the value on whitespace makes of the first
+    /// word the repair splits, or nothing when no word differs. A comment
+    /// holding a space is split by that recipient too, so the word is the one
+    /// it reads, not the element the sender meant.
+    fn read_as_one_word(self, text: &str, spaced: &str) -> String {
+        let words: Vec<&str> = spaced.split([' ', '\t']).collect();
+        let Some(word) = text
+            .split([' ', '\t'])
+            .find(|w| !w.is_empty() && !words.contains(w))
+        else {
+            return String::new();
+        };
+        let shown = crate::helpers::shown::shown_in_finding(word);
+        match self {
+            Self::SeparatorMissingBeforeComment(Part::Version) => {
+                let version = word.split_once('/').map_or(word, |(_, v)| v);
+                format!(
+                    "; a recipient splitting the value on whitespace reads '{shown}' as one \
+                     product, whose version is '{}'",
+                    crate::helpers::shown::shown_in_finding(version)
+                )
+            }
+            Self::SeparatorMissingBeforeComment(Part::Name) => format!(
+                "; a recipient splitting the value on whitespace reads '{shown}' as one \
+                 product name, with no version and no comment"
+            ),
+            _ => format!(
+                "; a recipient splitting the value on whitespace reads '{shown}' as one word, \
+                 and finds no product in it"
+            ),
+        }
     }
 }
 
@@ -350,7 +397,7 @@ mod tests {
         let defect = check_product_list(value.as_bytes()).expect_err(value);
         let sentence = defect.sentence(value.as_bytes());
         match said {
-            Some(said) => assert!(sentence.ends_with(said), "{value}: {sentence}"),
+            Some(said) => assert!(sentence.contains(said), "{value}: {sentence}"),
             None => assert!(!sentence.contains("write"), "{value}: {sentence}"),
         }
     }
@@ -412,6 +459,40 @@ mod tests {
     fn rejects_non_conforming_values(#[case] v: &str, #[case] expected: &str) {
         let err = check_product_list(v.as_bytes()).expect_err(v).message();
         assert!(err.contains(expected), "{v}: got {err}");
+    }
+
+    /// The sentence says what the defect costs a recipient, in the value's own
+    /// words: the one word a whitespace splitter reads, or the empty place the
+    /// most significant product goes.
+    #[rstest]
+    #[case(
+        "nginx/1.0(Ubuntu)",
+        "reads 'nginx/1.0(Ubuntu)' as one product, whose version is '1.0(Ubuntu)'"
+    )]
+    #[case(
+        "Jetty(9.4.28.v20200408)",
+        "reads 'Jetty(9.4.28.v20200408)' as one product name, with no version and no comment"
+    )]
+    // A comment holding a space is split too: the word is the one read.
+    #[case(
+        "nginx/1.0(Ubuntu Linux)",
+        "reads 'nginx/1.0(Ubuntu' as one product, whose version is '1.0(Ubuntu'"
+    )]
+    #[case(
+        "nginx/1.0 (Ubuntu)mod_x/2",
+        "reads '(Ubuntu)mod_x/2' as one word, and finds no product in it"
+    )]
+    #[case(
+        "(null)",
+        "so the first element, where by convention the most significant product goes, names none"
+    )]
+    // A verdict with no cost to state keeps its sentence as it was.
+    #[case("Srv/1@0", "product version contains invalid character: '@'")]
+    fn the_sentence_says_what_a_recipient_reads(#[case] v: &str, #[case] said: &str) {
+        let sentence = check_product_list(v.as_bytes())
+            .expect_err(v)
+            .sentence(v.as_bytes());
+        assert!(sentence.ends_with(said), "{v}: got {sentence}");
     }
 
     /// `ctext` admits `obs-text`, so a comment may legally hold octets that are

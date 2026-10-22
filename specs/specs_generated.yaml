@@ -12278,7 +12278,7 @@ sources:
     - file: lint-http-rules/src/helpers/content_range.rs
       line: 365
     - file: lint-http-rules/src/helpers/product.rs
-      line: 257
+      line: 304
     - file: lint-http-rules/src/rules/alt_used_valid.rs
       line: 174
     - file: lint-http-rules/src/rules/cookie_path_valid.rs
@@ -12918,44 +12918,50 @@ sources:
     snippet: The User-Agent field value consists of one or more product identifiers, each followed by zero or more comments (Section 5.6.5), which together identify the user agent software and its significant subproducts.
     cited_by:
     - file: lint-http-rules/src/helpers/product.rs
-      line: 277
+      line: 324
     - file: lint-http-rules/src/rules/user_agent_present.rs
       line: 120
     - file: lint-http-rules/src/rules/user_agent_token_valid.rs
       line: 161
   - label: lint-http-rules/src/helpers/product.rs (2)
     section: § 10.2.4
+    snippet: By convention, the product identifiers are listed in decreasing order of their significance for identifying the origin server software.
+    cited_by:
+    - file: lint-http-rules/src/helpers/product.rs
+      line: 147
+  - label: lint-http-rules/src/helpers/product.rs (3)
+    section: § 10.2.4
     snippet: Each product identifier consists of a name and optional version, as defined in Section 10.1.5.
     cited_by:
     - file: lint-http-rules/src/helpers/product.rs
       line: 16
-  - label: lint-http-rules/src/helpers/product.rs (3)
+  - label: lint-http-rules/src/helpers/product.rs (4)
     section: § 10.2.4
     snippet: The Server header field value consists of one or more product identifiers, each followed by zero or more comments (Section 5.6.5), which together identify the origin server software and its significant subproducts.
     cited_by:
     - file: lint-http-rules/src/helpers/product.rs
-      line: 276
-  - label: lint-http-rules/src/helpers/product.rs (4)
+      line: 323
+  - label: lint-http-rules/src/helpers/product.rs (5)
     section: § 5.6.3
     snippet: RWS = 1*( SP / HTAB )
     cited_by:
     - file: lint-http-rules/src/helpers/product.rs
-      line: 293
+      line: 340
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 635
     - file: lint-http-rules/src/violations/product.rs
       line: 105
-  - label: lint-http-rules/src/helpers/product.rs (5)
+  - label: lint-http-rules/src/helpers/product.rs (6)
     section: § 5.6.3
     snippet: The RWS rule is used when at least one linear whitespace octet is required to separate field tokens.
     cited_by:
     - file: lint-http-rules/src/helpers/product.rs
-      line: 292
+      line: 339
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 634
     - file: lint-http-rules/src/violations/product.rs
       line: 104
-  - label: lint-http-rules/src/helpers/product.rs (6)
+  - label: lint-http-rules/src/helpers/product.rs (7)
     section: § A
     snippet: Server = product *( RWS ( product / comment ) )
     cited_by:
@@ -12963,7 +12969,7 @@ sources:
       line: 14
     - file: lint-http-rules/src/violations/product.rs
       line: 72
-  - label: lint-http-rules/src/helpers/product.rs (7)
+  - label: lint-http-rules/src/helpers/product.rs (8)
     section: § A
     snippet: User-Agent = product *( RWS ( product / comment ) )
     cited_by:
@@ -12971,12 +12977,12 @@ sources:
       line: 15
     - file: lint-http-rules/src/violations/product.rs
       line: 73
-  - label: lint-http-rules/src/helpers/product.rs (8)
+  - label: lint-http-rules/src/helpers/product.rs (9)
     section: § A
     snippet: product = token [ "/" product-version ] product-version = token
     cited_by:
     - file: lint-http-rules/src/helpers/product.rs
-      line: 199
+      line: 246
   - label: lint-http-rules/src/helpers/quoted_string.rs
     section: § 5.6.4
     snippet: Recipients that process the value of a quoted-string MUST handle a quoted-pair as if it were replaced by the octet following the backslash.
