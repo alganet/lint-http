@@ -231,17 +231,18 @@ impl Rule for NelPolicyValid {
         let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&bracketed) else {
             // A refusal is not always a syntax error: a number past a double's
             // range is JSON this parser will not hold, and a browser's parser
-            // reads it as Infinity and registers the policy.
+            // reads it as an infinity and registers the policy.
             if let Some(number) = crate::helpers::json::out_of_range_number(&bracketed) {
                 return vec![ctx.report_with(
                     &crate::violations::json::JSON_NUMBER_INVALID,
                     format!(
                         "NEL '{}' is JSON, but its number '{}' is past a double's range: a \
-                         parser may refuse it, and a browser's reads it as Infinity and \
+                         parser may refuse it, and a browser's reads it as {} and \
                          registers the policy with that value, so what this origin asked \
                          for depends on who parses it",
                         crate::helpers::shown::shown_in_finding(&value),
-                        number
+                        number,
+                        crate::helpers::json::browser_reading(number)
                     ),
                 )];
             }

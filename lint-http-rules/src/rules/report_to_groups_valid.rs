@@ -218,16 +218,17 @@ impl Rule for ReportToGroupsValid {
         let bracketed = format!("[{}]", value);
         let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&bracketed) else {
             // A number past a double's range is JSON this parser will not
-            // hold, not a syntax error; a browser's parser reads it as Infinity.
+            // hold, not a syntax error; a browser's parser reads it as an infinity.
             if let Some(number) = crate::helpers::json::out_of_range_number(&bracketed) {
                 out.push(ctx.report_with(
                     &crate::violations::json::JSON_NUMBER_INVALID,
                     format!(
                         "Report-To '{}' is JSON, but its number '{}' is past a double's range: a \
-                         parser may refuse it, and a browser's reads it as Infinity, so whether \
+                         parser may refuse it, and a browser's reads it as {}, so whether \
                          this origin's endpoint groups are declared depends on who parses it",
                         crate::helpers::shown::shown_in_finding(&value),
-                        number
+                        number,
+                        crate::helpers::json::browser_reading(number)
                     ),
                 ));
                 return out;

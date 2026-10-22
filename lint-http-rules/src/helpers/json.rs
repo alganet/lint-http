@@ -57,6 +57,18 @@ pub fn out_of_range_number(text: &str) -> Option<&str> {
     None
 }
 
+/// What a browser's parser makes of a number [`out_of_range_number`] found:
+/// the infinity of its sign. `JSON.parse` rounds a magnitude past the largest
+/// double to an infinity rather than refusing it, and `-1e400` is the negative
+/// one; calling it `Infinity` named a value the browser does not read.
+pub fn browser_reading(number: &str) -> &'static str {
+    if number.starts_with('-') {
+        "-Infinity"
+    } else {
+        "Infinity"
+    }
+}
+
 /// Each member of a JSON object's text, with its value as the sender wrote it:
 /// the octets the parser read, not the value serialized again.
 ///
@@ -89,6 +101,14 @@ pub fn array_elements_as_written(text: &str) -> Option<Vec<String>> {
 mod tests {
     use super::*;
     use rstest::rstest;
+
+    /// A browser reads the infinity of the number's sign.
+    #[rstest]
+    #[case("1e400", "Infinity")]
+    #[case("-2E+309", "-Infinity")]
+    fn a_browser_reads_the_infinity_of_the_sign(#[case] number: &str, #[case] read: &str) {
+        assert_eq!(browser_reading(number), read);
+    }
 
     #[rstest]
     #[case(r#"[{"max_age":1e400}]"#, Some("1e400"))]
