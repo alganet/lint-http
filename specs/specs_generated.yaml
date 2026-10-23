@@ -2442,7 +2442,7 @@ sources:
     snippet: If allowedOrigin is a token whose value is "*", return success.
     cited_by:
     - file: lint-http-rules/src/rules/activate_storage_access_valid.rs
-      line: 191
+      line: 197
     - file: lint-http-rules/src/violations/activate_storage_access.rs
       line: 105
   - label: activate_storage_access_valid (2)
@@ -2450,7 +2450,7 @@ sources:
     snippet: If allowedOrigin is not a string, return failure.
     cited_by:
     - file: lint-http-rules/src/rules/activate_storage_access_valid.rs
-      line: 195
+      line: 201
     - file: lint-http-rules/src/violations/activate_storage_access.rs
       line: 106
   - label: activate_storage_access_valid (3)
@@ -2458,7 +2458,7 @@ sources:
     snippet: If params["allowed-origin"] does not exist, return failure.
     cited_by:
     - file: lint-http-rules/src/rules/activate_storage_access_valid.rs
-      line: 181
+      line: 187
     - file: lint-http-rules/src/violations/activate_storage_access.rs
       line: 84
   - label: activate_storage_access_valid (4)
@@ -2466,7 +2466,7 @@ sources:
     snippet: If the result of byte-serializing a request origin with request is not allowedOrigin’s value, then return failure.
     cited_by:
     - file: lint-http-rules/src/rules/activate_storage_access_valid.rs
-      line: 212
+      line: 218
     - file: lint-http-rules/src/violations/activate_storage_access.rs
       line: 126
   - label: activate_storage_access_valid (5)

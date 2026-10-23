@@ -169,10 +169,16 @@ impl Rule for ActivateStorageAccessValid {
                     return Some(ctx.report_with(
                         &ACTIVATE_STORAGE_ACCESS_VALUE_INVALID,
                         format!(
-                            "Activate-Storage-Access is '{}', and the checks act only on `load` and `retry`, compared as written: the header activates nothing",
-                            crate::helpers::shown::shown_in_finding(bare)
+                            "Activate-Storage-Access is '{}', and the checks act only on `load` and `retry`, compared as written: the header activates nothing{}",
+                            crate::helpers::shown::shown_in_finding(bare),
+                            // A Token keeps its case, so a recased keyword is
+                            // the one its sender meant, and is told it.
+                            ["load", "retry"]
+                                .iter()
+                                .find(|keyword| keyword.eq_ignore_ascii_case(bare))
+                                .map_or_else(String::new, |keyword| format!("; write {keyword}"))
                         ),
-                    ))
+                    ));
                 }
             }
 
@@ -239,6 +245,36 @@ static REGISTRATION: &dyn crate::rules::Rule = &ActivateStorageAccessValid;
 mod tests {
     use super::*;
     use rstest::rstest;
+
+    /// A recased keyword is told the keyword; another token is told nothing
+    /// to write, since no keyword is the one it meant.
+    #[rstest]
+    #[case("Load", Some("; write load"))]
+    #[case("RETRY", Some("; write retry"))]
+    #[case("granted", None)]
+    fn a_recased_keyword_is_told_the_keyword(#[case] value: &str, #[case] said: Option<&str>) {
+        let tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("activate-storage-access", value)],
+        );
+        let found = crate::test_helpers::run_rule_all(
+            &ActivateStorageAccessValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "activate_storage_access_valid",
+            ]),
+        );
+        assert_eq!(found.len(), 1, "{found:?}");
+        match said {
+            Some(said) => assert!(found[0].message.ends_with(said), "{}", found[0].message),
+            None => assert!(
+                found[0].message.ends_with("the header activates nothing"),
+                "{}",
+                found[0].message
+            ),
+        }
+    }
 
     #[rstest]
     #[case::load("load", None, None)]
