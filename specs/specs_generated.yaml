@@ -17893,7 +17893,7 @@ sources:
     snippet: Each List member identifies the cache that inserted it, and this identifier MUST be a String or Token.
     cited_by:
     - file: lint-http-rules/src/rules/cache_status_valid.rs
-      line: 227
+      line: 237
     - file: lint-http-rules/src/violations/cache_status.rs
       line: 51
   - label: cache_status_valid (2)
@@ -17901,7 +17901,7 @@ sources:
     snippet: Its value is a List.
     cited_by:
     - file: lint-http-rules/src/rules/cache_status_valid.rs
-      line: 204
+      line: 214
   - label: cache_status_valid (3)
     section: § 2.1
     snippet: The value of "hit" is a Boolean that, when true, indicates that the request was satisfied by the cache; that is, it was not forwarded, and the response was obtained from the cache.
@@ -17920,6 +17920,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/cache_status_valid.rs
       line: 44
+    - file: lint-http-rules/src/rules/cache_status_valid.rs
+      line: 97
   - label: cache_status_valid (6)
     section: § 2.4
     snippet: The value of "ttl" is an Integer that indicates the response's remaining freshness lifetime (see [HTTP-CACHING], Section 4.2.1) as calculated by the cache, as an integer number of seconds, measured as closely as possible to when the response header section is sent by the cache.
@@ -18578,7 +18580,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
       line: 93
     - file: lint-http-rules/src/rules/cache_status_valid.rs
-      line: 198
+      line: 208
     - file: lint-http-rules/src/rules/cdn_cache_control_valid.rs
       line: 185
     - file: lint-http-rules/src/rules/link_template_valid.rs
@@ -18794,7 +18796,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
       line: 101
     - file: lint-http-rules/src/rules/cache_status_valid.rs
-      line: 206
+      line: 216
     - file: lint-http-rules/src/rules/link_template_valid.rs
       line: 146
     - file: lint-http-rules/src/rules/sec_ch_ua_valid.rs

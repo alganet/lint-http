@@ -92,7 +92,17 @@ fn wording(key: &str, typed: Typed, bare: bool, value: &str) -> (String, String)
         },
         Typed::Integer => match inner.filter(|v| is_integer(v)) {
             Some(v) => format!("an Integer: write {key}={}", shown_in_finding(v)),
-            None => format!("an Integer, a number of seconds or a status code: {key}=60"),
+            // The example is the parameter's own: one repair for both read a
+            // status code as `fwd-status=60`.
+            // cite(RFC 9211 § 2.3): "The value of "fwd-status" is an Integer that indicates which status code (see [HTTP], Section 15) the next-hop server returned in response to the forwarded request."
+            None => match key {
+                "fwd-status" => {
+                    "an Integer, the status code the next hop answered with: fwd-status=200"
+                        .to_string()
+                }
+                "ttl" => "an Integer, a number of seconds: ttl=60".to_string(),
+                _ => format!("an Integer: {key}=1"),
+            },
         },
         Typed::String => {
             if !bare && is_valid_token_like(value) && !value.starts_with('?') {
@@ -283,6 +293,23 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_shipped_config(&CacheStatusValid),
         )
+    }
+
+    /// An Integer parameter written as something else is told an example in
+    /// its own terms: a status code for `fwd-status`, seconds for `ttl`.
+    #[rstest]
+    #[case("ExampleCache; fwd=miss; fwd-status=ok", "fwd-status=200")]
+    #[case("ExampleCache; hit; ttl=1.5", "a number of seconds: ttl=60")]
+    #[case("ExampleCache; hit; ttl=\"10\"", "write ttl=10")]
+    fn an_integer_parameter_is_told_its_own_example(#[case] value: &str, #[case] said: &str) {
+        let found = run(value);
+        assert_eq!(found.len(), 1, "{value}: {found:?}");
+        assert!(found[0].message.contains(said), "{}", found[0].message);
+        assert!(
+            !found[0].message.contains("fwd-status=60"),
+            "{}",
+            found[0].message
+        );
     }
 
     /// Each member and each defined parameter against its type, both ways.
