@@ -9974,7 +9974,7 @@ sources:
     - file: lint-http-rules/src/rules/cached_validators_reused.rs
       line: 141
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 1057
+      line: 1066
     - file: lint-http-rules/src/rules/status_304_required_fields.rs
       line: 160
     - file: lint-http-rules/src/violations/status.rs
@@ -10088,7 +10088,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
       line: 206
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 730
+      line: 733
   - label: conditional_date_syntax (4)
     section: § 13.1.4
     snippet: If-Unmodified-Since = HTTP-date
@@ -10200,7 +10200,7 @@ sources:
     snippet: An origin server that evaluates an If-None-Match condition MUST NOT perform the requested method if the condition evaluates to false; instead, the origin server MUST respond with either a) the 304 (Not Modified) status code if the request method is GET or HEAD or b) the 412 (Precondition Failed) status code for all other request methods.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 879
+      line: 888
     - file: lint-http-rules/src/violations/status.rs
       line: 913
     - file: lint-http-rules/src/violations/status.rs
@@ -10214,7 +10214,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 424
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 880
+      line: 889
     - file: lint-http-rules/src/violations/status.rs
       line: 954
   - label: conditional_request_handling (5)
@@ -10232,13 +10232,13 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 106
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 999
+      line: 1008
   - label: conditional_request_handling (7)
     section: § 13.1.3
     snippet: An origin server that evaluates an If-Modified-Since condition SHOULD NOT perform the requested method if the condition evaluates to false; instead, the origin server SHOULD generate a 304 (Not Modified) response
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 937
+      line: 946
   - label: conditional_request_handling (8)
     section: § 13.1.3
     snippet: If the selected representation's last modification date is earlier or equal to the date provided in the field value, the condition is false.
@@ -10250,7 +10250,7 @@ sources:
     snippet: recipient MUST ignore the If-Modified-Since header field if the received field value is not a valid HTTP-date, the field value has more than one member, or if the request method is neither GET nor HEAD.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 1058
+      line: 1067
   - label: conditional_request_handling (10)
     section: § 13.1.4
     snippet: A recipient MUST ignore If-Unmodified-Since if the request contains an If-Match header field
@@ -10286,7 +10286,7 @@ sources:
     snippet: Any extension to HTTP that defines additional conditional request header fields ought to define the order for evaluating such fields in relation to those defined in this document and other conditionals that might be found in practice.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 998
+      line: 1007
   - label: conditional_request_handling (16)
     section: § 13.2.2
     snippet: When the method is GET or HEAD, If-None-Match is not present, and If-Modified-Since is present, evaluate the If-Modified-Since precondition
@@ -10294,7 +10294,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 467
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 938
+      line: 947
   - label: conditional_request_handling (17)
     section: § 13.2.2
     snippet: if false for GET/HEAD, respond 304 (Not Modified)
@@ -10320,7 +10320,7 @@ sources:
     snippet: The 412 (Precondition Failed) status code indicates that one or more conditions given in the request header fields evaluated to false when tested on the server
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 997
+      line: 1006
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
       line: 234
   - label: conditional_request_handling (20)
@@ -10348,7 +10348,7 @@ sources:
     snippet: If the target resource does have a current representation and that representation is successfully modified in accordance with the state of the enclosed representation, then the origin server MUST send either a 200 (OK) or a 204 (No Content) response to indicate successful completion of the request.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 1196
+      line: 1205
   - label: connect_response_framing_valid
     section: § 5.3
     snippet: A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma
@@ -13184,7 +13184,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 111
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 1090
+      line: 1099
     - file: lint-http-rules/src/rules/connect_response_framing_valid.rs
       line: 122
     - file: lint-http-rules/src/rules/cors_request_header_syntax.rs
@@ -13448,7 +13448,7 @@ sources:
     - file: lint-http-rules/src/helpers/validator.rs
       line: 40
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 881
+      line: 890
   - label: lint-http-rules/src/helpers/validator.rs
     section: § 13.1.2
     snippet: 'If-None-Match = "*" / #entity-tag'
