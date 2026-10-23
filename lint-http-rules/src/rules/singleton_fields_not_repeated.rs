@@ -98,7 +98,17 @@ pub struct SingletonFieldsNotRepeated;
 // `Upgrade-Insecure-Requests` is one `1`, with no list in its grammar, so two
 // lines join to `1, 1`, a value the production does not derive.
 // cite(Upgrade Insecure Requests § 3.2.1): ""Upgrade-Insecure-Requests:" *WSP "1" *WSP"
+//
+// `Content-Transfer-Encoding` names one mechanism, MIME's, and no list of
+// them, so two lines join to `binary, 8bit`, which no mechanism derives; its
+// own reader took the first line and judged that alone.
+// cite(RFC 2045 § 6.1, label: Content-Transfer-Encoding grammar): "encoding := "Content-Transfer-Encoding" ":" mechanism"
 const SINGLETON_FIELDS: &[(&str, &str, Split)] = &[
+    (
+        "content-transfer-encoding",
+        "`encoding := \"Content-Transfer-Encoding\" \":\" mechanism` (RFC 2045 §6.1)",
+        Split::Forbidden,
+    ),
     (
         "server",
         "`Server = product *( RWS ( product / comment ) )` (RFC 9110 §10.2.4)",
@@ -912,6 +922,7 @@ mod tests {
     #[case("origin", "https://a.example")]
     #[case("sunset", "Sat, 31 Dec 2050 23:59:59 GMT")]
     #[case("upgrade-insecure-requests", "1")]
+    #[case("content-transfer-encoding", "binary")]
     fn every_table_row_fires_on_its_second_line(#[case] name: &str, #[case] value: &str) {
         let tx = response_with_lines(&[(name, value), (name, value)]);
         let msg = run(&tx).unwrap_or_else(|| panic!("{name} not reported in response"));
