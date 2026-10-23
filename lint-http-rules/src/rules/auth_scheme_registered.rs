@@ -273,9 +273,14 @@ impl Rule for AuthSchemeRegistered {
                     // so a scheme ending in one was looked up in the registry
                     // with the offending octet already removed, and found.
                     // cite(RFC 9110 § 11.4): "credentials = auth-scheme [ 1*SP ( token68 / #auth-param ) ]"
-                    let scheme = crate::helpers::headers::trim_ows(
-                        v.split([' ', '\t']).next().unwrap_or(""),
-                    );
+                    // Split the field value, which is the line without its
+                    // `OWS`: a line opening with a space has its scheme after
+                    // it, not an empty one before it.
+                    // cite(RFC 9110 § 5.5): "A field value does not include leading or trailing whitespace"
+                    let scheme = crate::helpers::headers::trim_ows(v.as_str())
+                        .split([' ', '\t'])
+                        .next()
+                        .unwrap_or("");
                     if scheme.is_empty() {
                         continue;
                     }
@@ -355,6 +360,26 @@ mod tests {
             "{}",
             found.message
         );
+    }
+
+    /// Credentials opening with `OWS` name the scheme after it, which the
+    /// registry is asked about as it is without the padding.
+    #[rstest]
+    #[case("X-MyAuth abc")]
+    #[case(" X-MyAuth abc")]
+    #[case("\tX-MyAuth abc ")]
+    fn padded_credentials_are_asked_about_their_scheme(#[case] value: &str) {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.headers =
+            crate::test_helpers::make_headers_from_pairs(&[("authorization", value)]);
+        let found = crate::test_helpers::run_rule(
+            &AuthSchemeRegistered,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        )
+        .expect("a finding");
+        assert!(found.message.contains("'X-MyAuth'"), "{}", found.message);
     }
 
     /// The scheme the registry is asked about is the one the sender wrote.

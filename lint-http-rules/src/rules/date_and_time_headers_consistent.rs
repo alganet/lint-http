@@ -188,7 +188,14 @@ impl Timestamp {
     /// Read one field line, as octets. Never [`Timestamp::Absent`] — the line
     /// exists.
     fn of(value: &hyper::header::HeaderValue) -> Self {
-        let text = crate::helpers::headers::field_line_as_written(value);
+        // The field value, without the `OWS` around it, which is no part of
+        // the date: the weekday check reads the layout exactly, so padding
+        // left on sent a wrong weekday to "no format parses it".
+        // cite(RFC 9110 § 5.5): "A field value does not include leading or trailing whitespace"
+        let text = crate::helpers::headers::trim_ows(
+            &crate::helpers::headers::field_line_as_written(value),
+        )
+        .to_string();
         match crate::http_date::parse_http_date_to_datetime(&text) {
             Ok(at) => Timestamp::At(at, text),
             // The recipient's reader says only that it could not read the
@@ -717,6 +724,34 @@ mod tests {
     /// the recipient's parser let the second spelling report nothing but its
     /// own malformity, and the malformity is the lesser of the two things wrong
     /// with it.
+    /// The `OWS` around a `Date` is no part of the value, so a padded date is
+    /// read as the date it pads: a wrong weekday stays a wrong weekday.
+    #[rstest]
+    #[case(" Fri, 01 Jan 1980 00:00:00 GMT ")]
+    #[case("\tFri, 01 Jan 1980 00:00:00 GMT")]
+    #[case("Fri, 01 Jan 1980 00:00:00 GMT")]
+    fn a_padded_date_is_the_date_it_pads(#[case] date: &str) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().expect("a response").headers =
+            crate::test_helpers::make_headers_from_pairs(&[("date", date)]);
+        let found = crate::test_helpers::run_rule_all(
+            &DateAndTimeHeadersConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "date_and_time_headers_consistent",
+            ]),
+        );
+        assert_eq!(
+            found
+                .iter()
+                .map(|v| v.violation.as_str())
+                .collect::<Vec<_>>(),
+            ["http_date_day_name_conflicting"],
+            "{date:?}"
+        );
+    }
+
     #[test]
     fn a_spelling_no_recipient_reads_does_not_excuse_the_time_it_names() {
         let response = |pairs: &[(&str, &str)]| {
