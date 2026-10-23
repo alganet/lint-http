@@ -288,7 +288,12 @@ impl CookieAttributeConsistent {
     /// it, so `a=b;;` is one following `a=b` and one at the end of the line.
     // cite(RFC 6265 § 4.1.1): "set-cookie-string = cookie-pair *( ";" SP cookie-av )"
     fn empty_attributes(line: &str) -> Option<String> {
-        let parts: Vec<&str> = crate::helpers::cookie::set_cookie_parts_as_written(line).collect();
+        // The parts of the field value, which is the line without the `OWS`
+        // around it: a `;` that ends the value ends it whatever padding the
+        // line carries after it.
+        // cite(RFC 9110 § 5.5): "A field value does not include leading or trailing whitespace"
+        let value = crate::helpers::headers::trim_ows(line);
+        let parts: Vec<&str> = crate::helpers::cookie::set_cookie_parts_as_written(value).collect();
         let last = parts.len() - 1;
         let places: Vec<String> = (1..parts.len())
             .filter(|&i| parts[i].is_empty())
@@ -1436,6 +1441,21 @@ mod tests {
                 .message
                 .contains(&format!("'{}'", domain.to_ascii_lowercase())));
         }
+    }
+
+    /// A `;` that ends the field value ends it whatever `OWS` the line
+    /// carries after it, so the empty attribute is reported either way.
+    #[rstest]
+    #[case("a=b; Path=/;")]
+    #[case("a=b; Path=/; ")]
+    #[case("a=b; Path=/;\t")]
+    fn a_trailing_semicolon_is_empty_whatever_follows_the_value(#[case] line: &str) {
+        assert!(
+            all_set_cookie(line)
+                .iter()
+                .any(|v| v.violation == "cookie_attribute_empty"),
+            "{line:?}"
+        );
     }
 
     fn check_set_cookie(value: &str) -> Option<Violation> {

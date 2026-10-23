@@ -5275,7 +5275,7 @@ sources:
     snippet: Change the status of [RFC2109] to Historic (it has already been obsoleted by [RFC2965]).
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 844
+      line: 849
     - file: lint-http-rules/src/violations/cookie.rs
       line: 435
     - file: lint-http-rules/src/violations/cookie.rs
@@ -5285,7 +5285,7 @@ sources:
     snippet: Servers SHOULD NOT include more than one Set-Cookie header field in the same response with the same cookie-name.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 406
+      line: 411
     - file: lint-http-rules/src/violations/cookie.rs
       line: 922
   - label: cookie_attribute_consistent (3)
@@ -5293,7 +5293,7 @@ sources:
     snippet: To avoid compatibility issues, servers SHOULD use the rfc1123-date format, which requires a four-digit year.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 711
+      line: 716
   - label: cookie_attribute_consistent (4)
     section: § 4.1.1
     snippet: To maximize compatibility with user agents, servers SHOULD NOT produce two attributes with the same name in the same set-cookie-string.
@@ -5307,7 +5307,7 @@ sources:
     snippet: To maximize compatibility with user agents, servers that wish to store arbitrary data in a cookie-value SHOULD encode that data, for example, using Base64 [RFC4648].
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 516
+      line: 521
     - file: lint-http-rules/src/rules/cookie_pair_valid.rs
       line: 254
   - label: expires-av
@@ -5315,7 +5315,7 @@ sources:
     snippet: expires-av        = "Expires=" sane-cookie-date
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 679
+      line: 684
     - file: lint-http-rules/src/violations/cookie.rs
       line: 1105
     - file: lint-http-rules/src/violations/cookie.rs
@@ -5329,11 +5329,11 @@ sources:
     snippet: extension-av      = <any CHAR except CTLs or ";">
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 334
+      line: 339
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 535
+      line: 540
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 863
+      line: 868
     - file: lint-http-rules/src/violations/cookie.rs
       line: 719
     - file: lint-http-rules/src/violations/cookie.rs
@@ -5343,13 +5343,13 @@ sources:
     snippet: httponly-av       = "HttpOnly"
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 546
+      line: 551
   - label: cookie-av alternatives
     section: § 4.1.1
     snippet: max-age-av        = "Max-Age=" non-zero-digit *DIGIT
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 601
+      line: 606
     - file: lint-http-rules/src/violations/cookie.rs
       line: 554
     - file: lint-http-rules/src/violations/cookie.rs
@@ -5359,7 +5359,7 @@ sources:
     snippet: path-value        = <any CHAR except CTLs or ";">
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 333
+      line: 338
     - file: lint-http-rules/src/violations/cookie.rs
       line: 318
   - label: cookie_attribute_consistent (9)
@@ -5367,31 +5367,31 @@ sources:
     snippet: secure-av         = "Secure"
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 545
+      line: 550
   - label: cookie_attribute_consistent (10)
     section: § 5.1.1
     snippet: Process each date-token sequentially in the order the date-tokens appear in the cookie-date
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 775
+      line: 780
   - label: cookie_attribute_consistent (11)
     section: § 5.1.1
     snippet: the second-value is greater than 59.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 690
+      line: 695
   - label: cookie_attribute_consistent (12)
     section: § 5.1.1
     snippet: the year-value is less than 1601,
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 712
+      line: 717
   - label: cookie_attribute_consistent (13)
     section: § 5.2
     snippet: (Notice that attributes with unrecognized attribute-names are ignored.)
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 845
+      line: 850
     - file: lint-http-rules/src/violations/cookie.rs
       line: 436
   - label: cookie_attribute_consistent (14)
@@ -5475,7 +5475,7 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 188
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 689
+      line: 694
   - label: lint-http-rules/src/helpers/cookie.rs
     section: § 4.1.1
     snippet: 'Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:'
@@ -5483,7 +5483,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 163
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 680
+      line: 685
     - file: lint-http-rules/src/violations/cookie.rs
       line: 252
     - file: lint-http-rules/src/violations/cookie.rs
@@ -5541,7 +5541,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 367
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 473
+      line: 478
     - file: lint-http-rules/src/rules/cookie_pair_valid.rs
       line: 207
     - file: lint-http-rules/src/violations/cookie.rs
@@ -5575,7 +5575,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 1475
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 799
+      line: 804
     - file: lint-http-rules/src/violations/cookie.rs
       line: 1285
   - label: lint-http-rules/src/helpers/cookie.rs (6)
@@ -5705,7 +5705,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 417
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 514
+      line: 519
   - label: lint-http-rules/src/helpers/cookie.rs (24)
     section: § 5.2.1
     snippet: If the attribute-name case-insensitively matches the string "Expires", the user agent MUST process the cookie-av as follows.
@@ -5719,7 +5719,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 822
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 596
+      line: 601
   - label: lint-http-rules/src/helpers/cookie.rs (26)
     section: § 5.2.2
     snippet: If the remainder of attribute-value contains a non-DIGIT character, ignore the cookie-av.
@@ -8999,9 +8999,9 @@ sources:
     snippet: The Sunset value is an HTTP-date timestamp, as defined in Section 7.1.1.1 of [RFC7231], and SHOULD be a timestamp in the future.
     cited_by:
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 366
+      line: 373
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 416
+      line: 423
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 96
     - file: lint-http-rules/src/rules/sunset_and_deprecation_consistent.rs
@@ -9855,6 +9855,22 @@ sources:
     cited_by:
     - file: lint-http-rules/src/violations/auth_scheme.rs
       line: 107
+  - label: auth_scheme_registered
+    section: § 5.5
+    snippet: A field value does not include leading or trailing whitespace
+    cited_by:
+    - file: lint-http-rules/src/rules/auth_scheme_registered.rs
+      line: 279
+    - file: lint-http-rules/src/rules/conditional_date_syntax.rs
+      line: 206
+    - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
+      line: 294
+    - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
+      line: 194
+    - file: lint-http-rules/src/rules/expires_date_syntax.rs
+      line: 154
+    - file: lint-http-rules/src/rules/last_modified_rfc1123_syntax.rs
+      line: 138
   - label: authentication_failure_loop
     section: § 11.6.2
     snippet: The "Authorization" header field allows a user agent to authenticate itself with an origin server -- usually, but not necessarily, after receiving a 401 (Unauthorized) response.
@@ -9912,7 +9928,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_coherence.rs
       line: 289
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 210
+      line: 217
   - label: cache_coherence (4)
     section: § 8.8.2
     snippet: The "Last-Modified" header field in a response provides a timestamp indicating the date and time at which the origin server believes the selected representation was last modified
@@ -10095,16 +10111,6 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/conditional_date_syntax.rs
       line: 205
-  - label: conditional_date_syntax (5)
-    section: § 5.5
-    snippet: A field value does not include leading or trailing whitespace
-    cited_by:
-    - file: lint-http-rules/src/rules/conditional_date_syntax.rs
-      line: 206
-    - file: lint-http-rules/src/rules/expires_date_syntax.rs
-      line: 154
-    - file: lint-http-rules/src/rules/last_modified_rfc1123_syntax.rs
-      line: 138
   - label: conditional_etag_syntax
     section: § 13.1.1
     snippet: 'If-Match = "*" / #entity-tag'
@@ -10730,7 +10736,7 @@ sources:
     snippet: An origin server with a clock (as defined in Section 5.6.7) MUST generate a Date header field in all 2xx (Successful), 3xx (Redirection), and 4xx (Client Error) responses, and MAY generate a Date header field in 1xx (Informational) and 5xx (Server Error) responses.
     cited_by:
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 443
+      line: 450
     - file: lint-http-rules/src/violations/date.rs
       line: 55
   - label: date_and_time_headers_consistent (2)
@@ -10738,7 +10744,7 @@ sources:
     snippet: An origin server with a clock (as defined in Section 5.6.7) MUST NOT generate a Last-Modified date that is later than the server's time of message origination (Date, Section 6.6.1).
     cited_by:
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 331
+      line: 338
     - file: lint-http-rules/src/violations/last_modified.rs
       line: 51
   - label: the repair the finding names
@@ -10746,7 +10752,7 @@ sources:
     snippet: If the last modification time is derived from implementation-specific metadata that evaluates to some time in the future, according to the origin server's clock, then the origin server MUST replace that value with the message origination date.
     cited_by:
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 332
+      line: 339
   - label: early_data_header_safe_method
     section: § 16.1.1
     snippet: 'HTTP method registrations MUST include the following fields:'
@@ -11244,7 +11250,7 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 29
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 292
+      line: 299
     - file: lint-http-rules/src/violations/http_date.rs
       line: 77
     - file: lint-http-rules/src/violations/http_date.rs
@@ -11282,7 +11288,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_date_syntax.rs
       line: 208
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
-      line: 293
+      line: 300
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
       line: 155
     - file: lint-http-rules/src/rules/last_modified_rfc1123_syntax.rs
