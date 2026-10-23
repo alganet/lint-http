@@ -193,9 +193,10 @@ impl Rule for AltUsedValid {
                 return vec![ctx.by(party).report_with(
                     host_and_port(defect),
                     format!(
-                        "Alt-Used field value '{}' is not a host and port: {}",
+                        "Alt-Used field value '{}' is not a host and port: {}{}",
                         crate::helpers::shown::shown_in_finding(s),
-                        defect.message()
+                        defect.message(),
+                        authority_written_inside(s)
                     ),
                 )];
             }
@@ -215,6 +216,35 @@ impl Rule for AltUsedValid {
 
         out
     }
+}
+
+/// The repair for a value holding more than the authority: a URI with its
+/// scheme (`https://alt.example.net`), or a host with a path after it. The
+/// parse reads `https` as the host and `//alt.example.net` as the port, which
+/// is true of the octets and not what the sender wrote, so where what follows
+/// the scheme, up to the path, is itself a host and port, the sentence names
+/// it, as the `uri-host [ ":" port ]` § 5 has the field be. Empty otherwise.
+fn authority_written_inside(value: &str) -> String {
+    // The authority component RFC 3986 § 3.2 delimits, where the value
+    // writes one; otherwise the host before a path, which ends where § 3.2
+    // ends an authority.
+    let (authority, kind) = match crate::helpers::authority::authority_component(value) {
+        Some(authority) => (authority, "a URI"),
+        None => (
+            &value[..value.find(['/', '?', '#']).unwrap_or(value.len())],
+            "a host with a path",
+        ),
+    };
+    if authority.is_empty()
+        || authority == value
+        || crate::helpers::authority::validate_host_and_optional_port(authority).is_err()
+    {
+        return String::new();
+    }
+    format!(
+        "; the value is {kind}, and the field is the host and port alone: write '{}'",
+        crate::helpers::shown::shown_in_finding(authority)
+    )
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -279,6 +309,15 @@ mod tests {
     #[case(
         "alternate example.net",
         "Alt-Used field value 'alternate example.net' is not a host and port: invalid character ' ' in host 'alternate example.net'"
+    )]
+    // A URI, or a host with a path: the octets' reading, then what to write.
+    #[case(
+        "https://alternate.example.net",
+        "Alt-Used field value 'https://alternate.example.net' is not a host and port: invalid character '/' in port '//alternate.example.net'; the value is a URI, and the field is the host and port alone: write 'alternate.example.net'"
+    )]
+    #[case(
+        "alternate.example.net:443/x",
+        "Alt-Used field value 'alternate.example.net:443/x' is not a host and port: invalid character '/' in port '443/x'; the value is a host with a path, and the field is the host and port alone: write 'alternate.example.net:443'"
     )]
     #[case(
         "alt<ernate>.example.net",
