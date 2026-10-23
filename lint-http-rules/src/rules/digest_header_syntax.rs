@@ -1160,19 +1160,44 @@ impl Rule for DigestHeaderSyntax {
                         .map(|trailers| ("trailer field", trailers)),
                 );
 
-                for (kind, line) in sections.flat_map(|(kind, section)| {
-                    section
-                        .get_all(field.name)
-                        .iter()
-                        .map(move |line| (kind, line))
-                }) {
+                // A Structured Field is one value over every line of its name in
+                // a section, joined before it is parsed, so a Dictionary key
+                // written once on each of two lines is a key written twice. The
+                // legacy fields are lists read member by member, and the
+                // retired ones are read for their presence, so each of their
+                // lines is its own value.
+                // cite(RFC 9651 § 4.2): "When generating input_bytes, parsers MUST combine all field lines in the same section (header or trailer) that case-insensitively match the field name into one comma-separated field-value, as per Section 5.2 of [HTTP]; this assures that the entire field value is processed correctly."
+                let structured = matches!(
+                    field.syntax,
+                    Syntax::StructuredDigest | Syntax::WantPreference
+                );
+                let values: Vec<(&str, String)> = sections
+                    .flat_map(|(kind, section)| -> Vec<(&str, String)> {
+                        if structured {
+                            crate::helpers::headers::combined_field_value_as_written(
+                                section, field.name,
+                            )
+                            .map(|value| (kind, value))
+                            .into_iter()
+                            .collect()
+                        } else {
+                            section
+                                .get_all(field.name)
+                                .iter()
+                                .map(|line| {
+                                    (kind, crate::helpers::headers::field_line_as_written(line))
+                                })
+                                .collect()
+                        }
+                    })
+                    .collect();
+                for (kind, value) in &values {
                     // Read as octets. Two of these four fields are lists of
                     // `token`s and two are Structured Fields; every one of the
                     // productions stops inside visible US-ASCII, so an octet
                     // outside it belongs to whichever of them was being read --
                     // not to a verdict about the field's encoding, which is
                     // what refusing the value outright reported.
-                    let value = crate::helpers::headers::field_line_as_written(line);
                     let value = value.as_str();
 
                     let defects = field.syntax.defects(value);
@@ -3299,5 +3324,44 @@ mod tests {
         .map(|v| v.violation)
         .collect();
         assert_eq!(found, expected, "{value}");
+    }
+
+    /// The same Dictionaries written across two field lines read as one value,
+    /// as RFC 9651 § 4.2 has a parser join them: a key on each line is a key
+    /// written twice, and a member a later line supersedes is not judged.
+    #[rstest]
+    #[case::a_dead_weight("want-content-digest", "sha-256=11", "sha-256=5", &["structured_field_key_duplicated"])]
+    #[case::a_live_weight(
+        "want-content-digest",
+        "sha-256=5",
+        "sha-256=11",
+        &["structured_field_key_duplicated", "digest_preference_invalid"]
+    )]
+    #[case::one_key_a_line("content-digest", "sha-256=:YWJj:", "sha-256=:YWJj:", &["structured_field_key_duplicated"])]
+    #[case::two_keys("content-digest", "sha-256=:YWJj:", "sha-512=:YWJj:", &[])]
+    fn a_dictionary_on_two_lines_is_one_dictionary(
+        #[case] field: &str,
+        #[case] first: &str,
+        #[case] second: &str,
+        #[case] expected: &[&str],
+    ) {
+        let headers =
+            crate::test_helpers::make_headers_from_pairs(&[(field, first), (field, second)]);
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        if field.starts_with("want-") {
+            tx.request.headers = headers;
+        } else {
+            tx.response.as_mut().expect("a response").headers = headers;
+        }
+        let found: Vec<String> = crate::test_helpers::run_rule_all(
+            &DigestHeaderSyntax,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["digest_header_syntax"]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(found, expected, "{first} / {second}");
     }
 }

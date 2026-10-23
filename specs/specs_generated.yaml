@@ -18589,6 +18589,8 @@ sources:
       line: 208
     - file: lint-http-rules/src/rules/cdn_cache_control_valid.rs
       line: 185
+    - file: lint-http-rules/src/rules/digest_header_syntax.rs
+      line: 1169
     - file: lint-http-rules/src/rules/link_template_valid.rs
       line: 138
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
