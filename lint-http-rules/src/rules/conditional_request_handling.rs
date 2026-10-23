@@ -724,9 +724,12 @@ impl ConditionalRequestHandling {
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Option<Violation> {
         let names_tag = sent.entity_tag() && Self::names_an_entity_tag(&tx.request.headers);
-        // A date field names a validator only where its value is a date: one
-        // no date derives from is ignored by its recipient (§ 13.1.3,
+        // A date field names a validator only where its recipient reads a date
+        // from it: one that is no valid HTTP-date is ignored (§ 13.1.3,
         // § 13.1.4), conditions on nothing, and is the syntax rule's finding.
+        // A recipient reads all three formats, and most drop a wrong weekday;
+        // a `UTC` zone or a thirty-first of September it reads as nothing,
+        // whatever instant the sender meant.
         // cite(RFC 9110 § 13.1.4): "A recipient MUST ignore the If-Unmodified-Since header field if the received field value is not a valid HTTP-date (including when the field value appears to be a list of dates)."
         let dated: Vec<(&str, &str)> = [
             ("If-Modified-Since", "if-modified-since"),
@@ -736,10 +739,16 @@ impl ConditionalRequestHandling {
         .filter(|(_, name)| {
             crate::helpers::headers::field_lines_as_written(&tx.request.headers, name)
                 .first()
-                .and_then(|line| {
-                    crate::http_date::intended_timestamp(crate::helpers::headers::trim_ows(line))
+                .is_some_and(|line| {
+                    matches!(
+                        crate::http_date::check_imf_fixdate(crate::helpers::headers::trim_ows(
+                            line
+                        )),
+                        Ok(())
+                            | Err(crate::http_date::HttpDateDefect::ObsoleteFormat
+                                | crate::http_date::HttpDateDefect::DayNameConflicting)
+                    )
                 })
-                .is_some()
         })
         .collect();
         let names_date = sent.date() && !dated.is_empty();
@@ -1892,6 +1901,8 @@ mod tests {
     #[rstest::rstest]
     #[case("if-unmodified-since", "yesterday", false)]
     #[case("if-modified-since", "", false)]
+    #[case("if-unmodified-since", "Sat, 26 Sep 2026 09:00:00 UTC", false)]
+    #[case("if-unmodified-since", "Fri, 26 Sep 2026 09:00:00 GMT", true)]
     #[case("if-unmodified-since", "Sat, 26 Sep 2026 09:00:00 GMT", true)]
     #[case("if-modified-since", "Saturday, 26-Sep-26 09:00:00 GMT", true)]
     fn an_unreadable_date_names_no_validator(
