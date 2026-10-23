@@ -3281,6 +3281,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/token.rs
       line: 83
+  - label: Content-Transfer-Encoding grammar
+    section: § 6.1
+    snippet: encoding := "Content-Transfer-Encoding" ":" mechanism
+    cited_by:
+    - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
+      line: 105
 - label: RFC 2046
   url: https://www.rfc-editor.org/rfc/rfc2046.html
   fragments:
@@ -5827,7 +5833,7 @@ sources:
     snippet: When the user agent generates an HTTP request, the user agent MUST NOT attach more than one Cookie header field.
     cited_by:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 271
+      line: 281
   - label: trace_method_echo
     section: § 4.2.1
     snippet: The user agent sends stored cookies to the origin server in the Cookie header.
@@ -11342,7 +11348,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_no_fragment.rs
       line: 199
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 250
+      line: 260
   - label: lint-http-core/src/http_version.rs (3)
     section: § 2.5
     snippet: The first digit (major version) indicates the messaging syntax, whereas the second digit (minor version) indicates the highest minor version within that major version to which the sender is conformant (able to understand for future communication).
@@ -12548,7 +12554,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_fetch_user_value_valid.rs
       line: 143
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 552
+      line: 562
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
       line: 282
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
@@ -12598,7 +12604,7 @@ sources:
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
       line: 287
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 554
+      line: 564
   - label: lint-http-rules/src/helpers/headers.rs (7)
     section: § 5.5
     snippet: This is true for both list-based and singleton fields, since a singleton field might be erroneously sent with multiple members and detecting such errors improves interoperability.
@@ -12606,7 +12612,7 @@ sources:
     - file: lint-http-rules/src/helpers/headers.rs
       line: 488
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 555
+      line: 565
   - label: lint-http-rules/src/helpers/headers.rs (8)
     section: § 5.5
     snippet: field-content  = field-vchar [ 1*( SP / HTAB / field-vchar ) field-vchar ]
@@ -14716,7 +14722,7 @@ sources:
     snippet: 'such as an ABNF rule of #(values) defined in Section 5.6.1'
     cited_by:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 553
+      line: 563
   - label: singleton_fields_not_repeated (4)
     section: § 6.6.1
     snippet: The "Date" header field represents the date and time at which the message was originated, having the same semantics as the Origination Date Field (orig-date) defined in Section 3.6.1 of [RFC5322].
@@ -17427,13 +17433,13 @@ sources:
     snippet: This header field contains multiple values, but does not use a COMMA (",") as a separator, thereby preventing cookie-pairs from being sent on multiple field lines (see Section 5.2 of [HTTP]).
     cited_by:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 220
+      line: 230
   - label: singleton_fields_not_repeated (2)
     section: § 8.2.3
     snippet: To allow for better compression efficiency, the Cookie header field MAY be split into separate header fields, each with one or more cookie-pairs.
     cited_by:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 221
+      line: 231
   - label: status
     section: § 8.6
     snippet: HTTP/2 does not support the 101 (Switching Protocols) informational status code (Section 15.2.2 of [HTTP]).
@@ -17852,7 +17858,7 @@ sources:
     snippet: To allow for better compression efficiency, the Cookie header field ([COOKIES]) MAY be split into separate field lines, each with one or more cookie-pairs, before compression.
     cited_by:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
-      line: 222
+      line: 232
   - label: status_426_upgrade_valid
     section: § 4.5
     snippet: HTTP/3 does not support the HTTP Upgrade mechanism (Section 7.8 of [HTTP]) or the 101 (Switching Protocols) informational status code (Section 15.2.2 of [HTTP]).
