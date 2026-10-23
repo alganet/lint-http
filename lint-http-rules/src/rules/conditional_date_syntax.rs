@@ -228,7 +228,10 @@ impl ConditionalDateSyntax {
                         // three lines above the reader that now makes it for
                         // every dated field at once.
                         crate::http_date::HttpDateDefect::Empty => {
-                            format!("{shown} header is empty or contains only whitespace, so the field names no instant")
+                            format!(
+                                "{shown} header is empty or contains only whitespace, so the field names no instant{}",
+                                ignored_cost(lowercase, &tx.request.method)
+                            )
                         }
                         crate::http_date::HttpDateDefect::CalendarInvalid => {
                             format!("{shown} '{written}' {}", outside_the_calendar(value))
@@ -244,7 +247,8 @@ impl ConditionalDateSyntax {
                         crate::http_date::HttpDateDefect::Unparsable
                         | crate::http_date::HttpDateDefect::SurroundingWhitespace => format!(
                             "{shown} '{written}' derives from no HTTP-date, so the field names no \
-                             instant (RFC 9110 §5.6.7)"
+                             instant (RFC 9110 §5.6.7){}",
+                            ignored_cost(lowercase, &tx.request.method)
                         ),
                     },
                 ));
@@ -252,6 +256,29 @@ impl ConditionalDateSyntax {
         }
 
         None
+    }
+}
+
+/// What a recipient does with a value that is no valid HTTP-date, said in the
+/// field's own terms: it ignores the field, so the precondition the sender
+/// wrote is not evaluated at all.
+// cite(RFC 9110 § 13.1.4): "A recipient MUST ignore the If-Unmodified-Since header field if the received field value is not a valid HTTP-date (including when the field value appears to be a list of dates)."
+// cite(RFC 9110 § 13.1.3): "A recipient MUST ignore the If-Modified-Since header field if the received field value is not a valid HTTP-date, the field value has more than one member, or if the request method is neither GET nor HEAD."
+fn ignored_cost(lowercase: &str, method: &str) -> String {
+    match lowercase {
+        "if-unmodified-since" => format!(
+            "; a recipient ignores the field (RFC 9110 §13.1.4), so the {} is carried out \
+             unconditionally, whatever happened to the resource since",
+            crate::helpers::shown::shown_in_finding(method)
+        ),
+        // On any other method § 13.1.3 has it ignored whatever its value, so
+        // a value no date derives costs that request nothing more.
+        _ if method == "GET" || method == "HEAD" => {
+            "; a recipient ignores the field (RFC 9110 §13.1.3), so it answers with the full \
+             representation where a 304 could have been sent"
+                .to_string()
+        }
+        _ => String::new(),
     }
 }
 
@@ -405,10 +432,49 @@ mod tests {
             .unwrap_or_else(|| panic!("expected a violation for an empty {shown}"));
             assert_eq!(v.violation, "http_date_empty");
             assert!(
-                v.message == format!("{shown} header is empty or contains only whitespace, so the field names no instant"),
+                v.message.starts_with(&format!("{shown} header is empty or contains only whitespace, so the field names no instant; a recipient ignores the field")),
                 "{}",
                 v.message,
             );
+        }
+    }
+
+    /// A value no date derives says what its recipient does instead: an
+    /// If-Unmodified-Since's method runs unconditionally, an If-Modified-Since
+    /// on a GET is answered in full, and one on any other method, which § 13.1.3
+    /// has ignored whatever its value, is told nothing more.
+    #[rstest]
+    #[case(
+        "if-unmodified-since",
+        "PUT",
+        Some("so the PUT is carried out unconditionally")
+    )]
+    #[case(
+        "if-unmodified-since",
+        "DELETE",
+        Some("so the DELETE is carried out unconditionally")
+    )]
+    #[case("if-modified-since", "GET", Some("where a 304 could have been sent"))]
+    #[case("if-modified-since", "POST", None)]
+    fn an_unreadable_date_says_what_the_recipient_does(
+        #[case] field: &str,
+        #[case] method: &str,
+        #[case] said: Option<&str>,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.method = method.into();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[(field, "yesterday")]);
+        let v = crate::test_helpers::run_rule(
+            &ConditionalDateSyntax,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["conditional_date_syntax"]),
+        )
+        .expect("a finding");
+        assert_eq!(v.violation, "http_date_malformed");
+        match said {
+            Some(said) => assert!(v.message.contains(said), "{}", v.message),
+            None => assert!(v.message.ends_with("(RFC 9110 §5.6.7)"), "{}", v.message),
         }
     }
 

@@ -724,11 +724,30 @@ impl ConditionalRequestHandling {
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Option<Violation> {
         let names_tag = sent.entity_tag() && Self::names_an_entity_tag(&tx.request.headers);
+        // A date field names a validator only where its value is a date: one
+        // no date derives from is ignored by its recipient (§ 13.1.3,
+        // § 13.1.4), conditions on nothing, and is the syntax rule's finding.
+        // cite(RFC 9110 § 13.1.4): "A recipient MUST ignore the If-Unmodified-Since header field if the received field value is not a valid HTTP-date (including when the field value appears to be a list of dates)."
+        let dated: Vec<(&str, &str)> = [
+            ("If-Modified-Since", "if-modified-since"),
+            ("If-Unmodified-Since", "if-unmodified-since"),
+        ]
+        .into_iter()
+        .filter(|(_, name)| {
+            crate::helpers::headers::field_lines_as_written(&tx.request.headers, name)
+                .first()
+                .and_then(|line| {
+                    crate::http_date::intended_timestamp(crate::helpers::headers::trim_ows(line))
+                })
+                .is_some()
+        })
+        .collect();
+        let names_date = sent.date() && !dated.is_empty();
 
         // A validator this exchange did provide is not one it never provided,
         // whatever the most recent response happens to carry.
         if (names_tag && Self::entity_tag_was_provided(&tx.request.headers, history, &tx.client))
-            || (sent.date()
+            || (names_date
                 && Self::last_modified_was_provided(&tx.request.headers, history, &tx.client))
         {
             return None;
@@ -736,7 +755,7 @@ impl ConditionalRequestHandling {
 
         // Nothing but an existence condition was written, so no validator was
         // named and none can be unaccounted for.
-        if !names_tag && !sent.date() {
+        if !names_tag && !names_date {
             return None;
         }
 
@@ -746,16 +765,12 @@ impl ConditionalRequestHandling {
         // and one sentence for every value that triggers it answered neither.
         const TAGS: &[(&str, &str)] =
             &[("If-None-Match", "if-none-match"), ("If-Match", "if-match")];
-        const DATES: &[(&str, &str)] = &[
-            ("If-Modified-Since", "if-modified-since"),
-            ("If-Unmodified-Since", "if-unmodified-since"),
-        ];
 
         // The one statement here about the observer rather than the sender:
         // nothing was recorded for this resource, so there was nothing for a
         // validator to have come from.
         if !history.responses().any(|(t, _)| t.client == tx.client) {
-            let fields: Vec<(&str, &str)> = [(names_tag, TAGS), (sent.date(), DATES)]
+            let fields: Vec<(&str, &str)> = [(names_tag, TAGS), (names_date, dated.as_slice())]
                 .into_iter()
                 .filter(|(asked, _)| *asked)
                 .flat_map(|(_, fields)| fields.iter().copied())
@@ -812,7 +827,7 @@ impl ConditionalRequestHandling {
             &CONDITIONAL_VALIDATOR_MISSING,
             format!(
                 "{} names a modification date that no response for this resource carried; {seen}",
-                Self::written(&tx.request.headers, DATES)
+                Self::written(&tx.request.headers, &dated)
             ),
         ))
     }
@@ -1869,6 +1884,38 @@ mod tests {
                 "`*` is an existence condition and names no validator"
             );
         }
+    }
+
+    /// A date field whose value is no date conditions on nothing, so it names
+    /// no validator to be missing; one that is a date still does, in either
+    /// field.
+    #[rstest::rstest]
+    #[case("if-unmodified-since", "yesterday", false)]
+    #[case("if-modified-since", "", false)]
+    #[case("if-unmodified-since", "Sat, 26 Sep 2026 09:00:00 GMT", true)]
+    #[case("if-modified-since", "Saturday, 26-Sep-26 09:00:00 GMT", true)]
+    fn an_unreadable_date_names_no_validator(
+        #[case] field: &str,
+        #[case] value: &str,
+        #[case] reported: bool,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[(field, value)]);
+        let found = crate::test_helpers::run_rule_all(
+            &ConditionalRequestHandling,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "conditional_request_handling",
+            ]),
+        );
+        assert_eq!(
+            found
+                .iter()
+                .any(|v| v.violation == "conditional_validator_missing"),
+            reported,
+            "{field}: {value:?}: {found:?}"
+        );
     }
 
     #[test]
