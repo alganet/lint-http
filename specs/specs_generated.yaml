@@ -15732,6 +15732,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/cached_validators_reused.rs
       line: 180
+    - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
+      line: 166
     - file: lint-http-rules/src/rules/immutable_cache_never_stale.rs
       line: 151
     - file: lint-http-rules/src/rules/max_age_directive_valid.rs
