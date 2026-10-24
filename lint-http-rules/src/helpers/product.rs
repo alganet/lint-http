@@ -153,6 +153,27 @@ impl ProductDefect {
                  product goes, names none"
             );
         }
+        // A character no `tchar` admits in a product's name or version: the
+        // word holding it derives from no `product`, so a reader of the field's
+        // products finds none there. The word is named because the value often
+        // holds several, and the character alone does not say which to fix.
+        // cite(RFC 9110 § A): "product = token [ "/" product-version ] product-version = token"
+        if let Self::Character {
+            part: Part::Name | Part::Version,
+            byte,
+        } = self
+        {
+            let word = value
+                .split(|b| *b == b' ' || *b == b'\t')
+                .find(|w| w.contains(&byte))
+                .map(|w| w.iter().copied().map(char::from).collect::<String>());
+            if let Some(word) = word {
+                return format!(
+                    "{message}, so '{}' is no product",
+                    crate::helpers::shown::shown_in_finding(&word)
+                );
+            }
+        }
         if !matches!(
             self,
             Self::SeparatorMissingBeforeComment(_) | Self::SeparatorMissingBeforeProduct(_)
@@ -486,8 +507,16 @@ mod tests {
         "(null)",
         "so the first element, where by convention the most significant product goes, names none"
     )]
-    // A verdict with no cost to state keeps its sentence as it was.
-    #[case("Srv/1@0", "product version contains invalid character: '@'")]
+    // A character a token does not admit names the word that is therefore no
+    // product, which a value of several words otherwise leaves to be found.
+    #[case(
+        "Srv/1@0",
+        "product version contains invalid character: '@', so 'Srv/1@0' is no product"
+    )]
+    #[case(
+        "MT3 2559 config_version:\"3573\"",
+        "product token contains invalid character: ':', so 'config_version:\"3573\"' is no product"
+    )]
     fn the_sentence_says_what_a_recipient_reads(#[case] v: &str, #[case] said: &str) {
         let sentence = check_product_list(v.as_bytes())
             .expect_err(v)
