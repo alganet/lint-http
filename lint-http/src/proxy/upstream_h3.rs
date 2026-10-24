@@ -475,46 +475,23 @@ impl H3UpstreamClient {
         let resp_head = match tokio::time::timeout_at(head_deadline, next_final_head).await {
             Ok(Ok(r)) => r,
             Ok(Err(e)) => {
-                // No response head; the stream/connection failed. Abort the
-                // pump so it drops the request body and fires `body_done`
-                // (a pump parked on flow control would otherwise never run its
-                // `Drop`), then surface the error. The body is (partly) in
-                // flight, so this is not replayable.
-                pump.abort();
-                return Err(H3Failure::Consumed {
-                    error: anyhow::anyhow!("h3 upstream recv_response: {e}"),
+                // No response head; the stream/connection failed. A bodyless
+                // idempotent request is replayed on H1/H2 exactly as after a
+                // timeout below; anything else is (partly) in flight and is
+                // surfaced.
+                let error = anyhow::anyhow!("h3 upstream recv_response: {e}");
+                return Err(match bodyless_replay(idempotent, pump, parts).await {
+                    Some(replay) => H3Failure::StreamFailed { error, replay },
+                    None => H3Failure::Consumed { error },
                 });
             }
             Err(_) => {
                 // Response-head timeout. This is not proof the origin didn't
                 // process the request, so retry on H1/H2 only when the request
-                // was genuinely bodyless: the pump finished having produced no
-                // data frames *and no send error* (`(0, None)`) — the one case
-                // the body can be replayed as `Empty` and re-execution is
-                // harmless for an idempotent method (RFC 9110 §9.2.2). A send
-                // error also leaves `sent == 0`, so it must be excluded or a
-                // body-bearing request would be replayed empty (dropping its
-                // payload while keeping its Content-Length).
-                let replay = if idempotent && pump.is_finished() {
-                    match pump.await {
-                        Ok(Ok((0, None))) => Some(Box::new(Request::from_parts(
-                            parts,
-                            http_body_util::Empty::<Bytes>::new()
-                                .map_err(|e| -> BoxError { match e {} })
-                                .boxed_unsync(),
-                        ))),
-                        _ => None,
-                    }
-                } else {
-                    // Not replayable: cancel the pump so a body still in flight
-                    // is dropped and `body_done` fires (else the 502 path would
-                    // block awaiting a capture that never completes).
-                    pump.abort();
-                    None
-                };
+                // was genuinely bodyless.
                 return Err(H3Failure::ResponseTimeout {
                     error: anyhow::anyhow!("h3 upstream response timed out"),
-                    replay,
+                    replay: bodyless_replay(idempotent, pump, parts).await,
                 });
             }
         };
@@ -549,6 +526,45 @@ impl H3UpstreamClient {
         builder
             .body(resp_body)
             .map_err(|e| H3Failure::Consumed { error: e.into() })
+    }
+}
+
+/// How long a failed request's body pump may take to finish before the request
+/// is judged unreplayable; see [`bodyless_replay`].
+const PUMP_SETTLE: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// The request rebuilt with an empty body, when re-sending it is harmless: an
+/// idempotent method (RFC 9110 §9.2.2) whose body pump finished having
+/// produced no data frames *and no send error* (`(0, None)`), the one case the
+/// body can be replayed as `Empty`. A send error also leaves `sent == 0`, so it
+/// must be excluded or a body-bearing request would be replayed empty (dropping
+/// its payload while keeping its Content-Length). An empty body's pump has only
+/// the stream's end left to send, so it is given [`PUMP_SETTLE`] to finish: an
+/// origin that resets the stream at once can fail it before the pump has run.
+/// A pump still running after that is cancelled, so a body still in flight is
+/// dropped and `body_done` fires (else the 502 path would block awaiting a
+/// capture that never completes).
+async fn bodyless_replay(
+    idempotent: bool,
+    mut pump: tokio::task::JoinHandle<anyhow::Result<(u64, Option<anyhow::Error>)>>,
+    parts: hyper::http::request::Parts,
+) -> Option<Box<Request<ClientBody>>> {
+    if !idempotent {
+        pump.abort();
+        return None;
+    }
+    let Ok(pumped) = tokio::time::timeout(PUMP_SETTLE, &mut pump).await else {
+        pump.abort();
+        return None;
+    };
+    match pumped {
+        Ok(Ok((0, None))) => Some(Box::new(Request::from_parts(
+            parts,
+            http_body_util::Empty::<Bytes>::new()
+                .map_err(|e| -> BoxError { match e {} })
+                .boxed_unsync(),
+        ))),
+        _ => None,
     }
 }
 
@@ -943,6 +959,112 @@ mod tests {
         addr
     }
 
+    /// An origin that accepts every request stream and resets it with
+    /// `H3_INTERNAL_ERROR` before any response head, as one CDN edge did to
+    /// every request after the first.
+    fn spawn_h3_origin_resetting(
+        leaf: rustls::pki_types::CertificateDer<'static>,
+        key: rustls::pki_types::PrivateKeyDer<'static>,
+    ) -> SocketAddr {
+        let mut tls = rustls::ServerConfig::builder()
+            .with_no_client_auth()
+            .with_single_cert(vec![leaf], key)
+            .unwrap();
+        tls.alpn_protocols = vec![b"h3".to_vec()];
+        let quic =
+            quinn::crypto::rustls::QuicServerConfig::try_from(tls).expect("quic server config");
+        let endpoint = quinn::Endpoint::server(
+            quinn::ServerConfig::with_crypto(Arc::new(quic)),
+            "127.0.0.1:0".parse().unwrap(),
+        )
+        .unwrap();
+        let addr = endpoint.local_addr().unwrap();
+        tokio::spawn(async move {
+            while let Some(incoming) = endpoint.accept().await {
+                tokio::spawn(async move {
+                    let Ok(conn) = incoming.await else { return };
+                    let Ok(mut h3) =
+                        h3::server::Connection::<_, Bytes>::new(h3_quinn::Connection::new(conn))
+                            .await
+                    else {
+                        return;
+                    };
+                    while let Ok(Some(resolver)) = h3.accept().await {
+                        tokio::spawn(async move {
+                            if let Ok((_req, mut stream)) = resolver.resolve_request().await {
+                                stream.stop_stream(h3::error::Code::H3_INTERNAL_ERROR);
+                                // Held open so the reset, not a dropped stream,
+                                // is what reaches the client.
+                                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                            }
+                        });
+                    }
+                });
+            }
+        });
+        addr
+    }
+
+    /// A stream reset before any response head leaves a bodyless idempotent
+    /// request intact, so it comes back for replay over H1/H2; a request whose
+    /// body went out does not. Every such request used to come back
+    /// unreplayable, and the proxy answered a GET with a 502 the origin would
+    /// have answered over HTTP/2.
+    #[rstest::rstest]
+    #[case::bodyless_get("GET", b"".as_slice(), true)]
+    #[case::post_with_a_body("POST", b"x".as_slice(), false)]
+    #[tokio::test]
+    async fn a_stream_reset_before_the_head_replays_only_a_bodyless_idempotent_request(
+        #[case] method: &str,
+        #[case] content: &'static [u8],
+        #[case] replayable: bool,
+    ) {
+        let (ca_pem, leaf, key) = test_certs();
+        let mut temp = crate::temp_files::TempFiles::new();
+        let ca_path = temp.path("lint_h3_reset_ca", "pem");
+        tokio::fs::write(&ca_path, ca_pem.as_bytes()).await.unwrap();
+
+        let origin = spawn_h3_origin_resetting(leaf, key);
+        let authority = origin.to_string();
+
+        let mut cfg = Config::default();
+        cfg.general.h3_upstream_enabled = true;
+        cfg.general.h3_upstream_authorities = vec![authority.clone()];
+        cfg.general.h3_upstream_extra_ca_certs = vec![ca_path.to_string_lossy().to_string()];
+        let (shared, _tmp, _cw) =
+            crate::proxy::test_support::make_shared_with_cfg(Arc::new(cfg), None, &mut temp)
+                .await
+                .unwrap();
+
+        let h3 = shared.upstream.h3.as_ref().expect("h3 client");
+        let route = h3
+            .policy()
+            .route_for(&authority)
+            .expect("allowlisted route");
+        let body = http_body_util::Full::new(Bytes::from_static(content))
+            .map_err(|e| -> BoxError { match e {} })
+            .boxed_unsync();
+        let req = Request::builder()
+            .method(method)
+            .uri(format!("http://{authority}/x"))
+            .body(body)
+            .unwrap();
+
+        match h3.forward(req, &route, &shared).await {
+            Err(H3Failure::StreamFailed { replay, .. }) => {
+                assert!(replayable, "{method} with {content:?} must not be replayed");
+                assert_eq!(replay.method().as_str(), method);
+            }
+            Err(H3Failure::Consumed { error }) => {
+                assert!(!replayable, "{method} was not replayed: {error}");
+            }
+            Ok(resp) => panic!("a reset stream answered {}", resp.status()),
+            Err(H3Failure::Retryable { error, .. } | H3Failure::ResponseTimeout { error, .. }) => {
+                panic!("not the reset: {error}")
+            }
+        }
+    }
+
     /// An interim response is not the response. hyper's HTTP/1.x client and
     /// `h2`'s client both step over `100` and `102..=199` and hand back the
     /// final response; `h3`'s `recv_response` returns the first HEADERS frame
@@ -995,6 +1117,7 @@ mod tests {
             Err(
                 H3Failure::Retryable { error, .. }
                 | H3Failure::Consumed { error }
+                | H3Failure::StreamFailed { error, .. }
                 | H3Failure::ResponseTimeout { error, .. },
             ) => {
                 panic!("forward failed: {error}")
@@ -1051,6 +1174,7 @@ mod tests {
             Err(
                 H3Failure::Retryable { error, .. }
                 | H3Failure::Consumed { error }
+                | H3Failure::StreamFailed { error, .. }
                 | H3Failure::ResponseTimeout { error, .. },
             ) => {
                 panic!("forward failed: {error}")
