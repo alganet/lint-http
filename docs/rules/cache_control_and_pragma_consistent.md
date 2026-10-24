@@ -29,7 +29,7 @@ What a `Pragma` value may contain is `pragma_token_valid`'s question, not this r
 
 - [RFC 9111 §5.4](https://www.rfc-editor.org/rfc/rfc9111.html#section-5.4): Pragma — defined for HTTP/1.0 caches so a client could ask for `no-cache`, superseded by `Cache-Control`, deprecated by this specification, and never given a meaning in a response at all
 - [RFC 6749 §5.1](https://www.rfc-editor.org/rfc/rfc6749.html#section-5.1): Successful Response — the token parameters at the top level of a JSON object, and the authorization server's MUST to write `Cache-Control: no-store` and `Pragma: no-cache` on any response containing tokens
-- [Fetch §4.6](https://fetch.spec.whatwg.org/#http-network-or-cache-fetch): HTTP-network-or-cache fetch — for the "no-store" and "reload" cache modes a user agent appends `Pragma: no-cache` and, where the request has none, `Cache-Control: no-cache`
+- [Fetch §4.6](https://fetch.spec.whatwg.org/#http-network-or-cache-fetch): HTTP-network-or-cache fetch — for the "no-store" and "reload" cache modes a user agent appends `Pragma: no-cache` and, where the request has none, `Cache-Control: no-cache`, and selects no stored response
 
 ## Configuration
 

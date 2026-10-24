@@ -16,6 +16,8 @@ If a server provides validators (like `ETag` or `Last-Modified`) in a response, 
 
 **Only an answer a `304` could have replaced is reported.** A `304` stands in for a `200` to a `GET` (RFC 9110 §15.4.5) and for nothing else. A `HEAD` answer carries no content to spare, and §4.3.5 of RFC 9111 describes an unconditional `HEAD` as a way to freshen a stored response. A range answered `206` or `416` carries its validator in `If-Range`, which yields the range or the whole representation and never a `304`. A request the origin refused is answered with every precondition ignored (§13.2.1). None of those round trips could have been shortened, so the rule stays silent on them.
 
+**Nor a reload sent past the cache on purpose.** A browser's cache-bypassing reload is Fetch's "reload" mode, which writes `Pragma: no-cache` beside `Cache-Control: no-cache` and selects no stored response, so it holds no validator to send; RFC 9110 §13.1.2's SHOULD is addressed to a client that desires to update a stored response. A request carrying that pair is not reported. `Cache-Control: no-cache` alone asks for validation, which a validator would give, and is reported as before.
+
 **An offer no cache was allowed to accept is not one that was declined.** RFC 9111 §3 decides whether the earlier exchange left a stored response at all, and a `no-store` on either of its two messages — the response's (§5.2.2.5) or the request's (§5.2.1.5) — answers no. The `ETag` beside such a directive reached no store, so the round trip this rule calls avoidable could not have been a `304`, and the rule stays silent.
 
 **An entry stored for one variant is not one a request for another declined.** §4's last condition on the pairing is §4.1's: the request now presented must match the stored request in every field the response's `Vary` nominates. A response served under `Vary: Accept-Encoding` to a request that asked for nothing is stored for the identity variant, and its validator could not have turned a request for gzip into a `304`, so the search reads past it. A response no cache was allowed to keep at all is no entry either, whatever validator or directive it carries: §3 also asks that the status be final and that the response advertise a freshness lifetime, or be `public` or `private`, or have a status defined as heuristically cacheable — a `412` with an `ETag` satisfies none of those, and the search reads past it.
@@ -30,6 +32,7 @@ If a server provides validators (like `ETag` or `Last-Modified`) in a response, 
 
 - [RFC 9110 §13.1.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.2): If-None-Match — a client SHOULD send it for stored responses that have entity tags when making a GET request
 - [RFC 9110 §13.1.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.3): If-Modified-Since — typically used for efficient cache updates (no client obligation to send; the Last-Modified path here is a heuristic)
+- [Fetch §4.6](https://fetch.spec.whatwg.org/#http-network-or-cache-fetch): HTTP-network-or-cache fetch — for the "no-store" and "reload" cache modes a user agent appends `Pragma: no-cache` and, where the request has none, `Cache-Control: no-cache`, and selects no stored response
 
 ## Configuration
 

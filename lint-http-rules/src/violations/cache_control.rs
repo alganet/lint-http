@@ -49,6 +49,15 @@ use crate::lint::Strength;
 use crate::rules::SpecRef;
 use crate::violations::defects;
 
+/// The step of Fetch that writes a request's `Pragma` and `Cache-Control` for
+/// a cache-bypassing reload, and selects no stored response for it.
+pub const FETCH_4_6: SpecRef = SpecRef {
+    spec: "Fetch",
+    section: Some("4.6"),
+    url: "https://fetch.spec.whatwg.org/#http-network-or-cache-fetch",
+    note: "HTTP-network-or-cache fetch — for the \"no-store\" and \"reload\" cache modes a user agent appends `Pragma: no-cache` and, where the request has none, `Cache-Control: no-cache`, and selects no stored response",
+};
+
 /// Freshness and age calculations, and the sentence about a directive given
 /// more than one value.
 pub const RFC_9111_4_2_1: SpecRef = SpecRef {

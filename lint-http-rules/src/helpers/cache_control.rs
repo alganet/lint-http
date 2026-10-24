@@ -287,6 +287,29 @@ pub fn has_unqualified(headers: &HeaderMap, name: &str) -> bool {
     directives_in(&field_lines(headers)).any(|d| d.is_unqualified(name))
 }
 
+/// Whether a request carries the pair Fetch writes when it bypasses the HTTP
+/// cache: a `Pragma` saying `no-cache` and nothing else, beside an unqualified
+/// `no-cache` in `Cache-Control`.
+///
+/// Fetch appends both for the "no-store" and "reload" cache modes, which a
+/// browser's cache-bypassing reload is, and in those modes it selects no
+/// stored response, so the request is a normal one by design. A `Pragma`
+/// beside any other `Cache-Control`, or holding another directive, is not
+/// that pair.
+// cite(Fetch § 4.6): "If httpRequest’s cache mode is "no-store" or "reload", then:"
+// cite(Fetch § 4.6): "If httpRequest’s header list does not contain `Pragma`, then append (`Pragma`, `no-cache`) to httpRequest’s header list."
+// cite(Fetch § 4.6): "If httpRequest’s header list does not contain `Cache-Control`, then append (`Cache-Control`, `no-cache`) to httpRequest’s header list."
+pub fn bypassed_by_fetch(headers: &HeaderMap) -> bool {
+    let pragma = crate::helpers::headers::field_lines_as_written(headers, "pragma");
+    !pragma.is_empty()
+        && pragma.iter().all(|line| {
+            crate::helpers::list::list_members_as_written(line)
+                .iter()
+                .all(|m| m.eq_ignore_ascii_case("no-cache"))
+        })
+        && has_unqualified(headers, "no-cache")
+}
+
 /// The first non-negative `delta-seconds` given for the named directive.
 ///
 /// A malformed or negative argument does not end the search: the sentence
