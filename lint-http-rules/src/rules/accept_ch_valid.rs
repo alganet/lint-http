@@ -92,7 +92,7 @@ impl Rule for AcceptChValid {
         // before it is parsed, as RFC 9651 § 4.2 has a parser do.
         // cite(RFC 9651 § 4.2): "When generating input_bytes, parsers MUST combine all field lines in the same section (header or trailer) that case-insensitively match the field name into one comma-separated field-value, as per Section 5.2 of [HTTP]; this assures that the entire field value is processed correctly."
         let Some(value) =
-            crate::helpers::headers::combined_field_value_as_written(&resp.headers, "accept-ch")
+            crate::helpers::structured_fields::joined_input_string(&resp.headers, "accept-ch")
         else {
             return Vec::new();
         };
@@ -178,6 +178,23 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_shipped_config(&AcceptChValid),
         )
+    }
+
+    /// An empty line joins like any other (RFC 9651 § 4.2), so a defective
+    /// member beside one is in a field that fails parsing and is not read.
+    #[rstest]
+    #[case(&["Sec-CH-UA-Platform, \"Sec-CH-UA-Model\"", ""])]
+    fn an_empty_line_fails_the_field(#[case] lines: &[&str]) {
+        let pairs: Vec<(&str, &str)> = lines.iter().map(|l| ("accept-ch", *l)).collect();
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &pairs);
+        tx.request.uri = "https://example.com/".into();
+        let found = crate::test_helpers::run_rule_all(
+            &AcceptChValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_shipped_config(&AcceptChValid),
+        );
+        assert!(found.is_empty(), "{lines:?}: {found:?}");
     }
 
     #[rstest]

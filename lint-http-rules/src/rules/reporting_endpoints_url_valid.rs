@@ -143,7 +143,7 @@ impl Rule for ReportingEndpointsUrlValid {
         // A Dictionary is a structure over the whole field, so the lines are
         // joined before it is parsed, as RFC 9651 § 4.2 has a parser do.
         // cite(RFC 9651 § 4.2): "When generating input_bytes, parsers MUST combine all field lines in the same section (header or trailer) that case-insensitively match the field name into one comma-separated field-value, as per Section 5.2 of [HTTP]; this assures that the entire field value is processed correctly."
-        let Some(value) = crate::helpers::headers::combined_field_value_as_written(
+        let Some(value) = crate::helpers::structured_fields::joined_input_string(
             &resp.headers,
             "reporting-endpoints",
         ) else {
@@ -276,6 +276,7 @@ mod tests {
     #[case::http_localhost(&[r#"default="http://localhost:8080/r""#], &[])]
     #[case::https(&[r#"default="https://r.example/r""#], &[])]
     #[case::relative(&[r#"default="/r""#], &[])]
+    #[case::beside_an_empty_line(&[r#"default="http://r.example/r""#, ""], &[])]
     fn each_endpoint_is_a_trustworthy_string(#[case] lines: &[&str], #[case] ids: &[&str]) {
         let found: Vec<_> = run(lines).into_iter().map(|v| v.violation).collect();
         assert_eq!(found, ids, "{lines:?}");

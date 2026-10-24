@@ -207,7 +207,7 @@ impl Rule for CacheStatusValid {
         // before it is parsed, as RFC 9651 § 4.2 has a parser do.
         // cite(RFC 9651 § 4.2): "When generating input_bytes, parsers MUST combine all field lines in the same section (header or trailer) that case-insensitively match the field name into one comma-separated field-value, as per Section 5.2 of [HTTP]; this assures that the entire field value is processed correctly."
         let Some(value) =
-            crate::helpers::headers::combined_field_value_as_written(&resp.headers, "cache-status")
+            crate::helpers::structured_fields::joined_input_string(&resp.headers, "cache-status")
         else {
             return Vec::new();
         };
@@ -353,6 +353,23 @@ mod tests {
     #[case("")]
     fn a_field_that_does_not_parse_is_not_read(#[case] value: &str) {
         assert!(run(value).is_empty(), "{value}");
+    }
+
+    /// An empty line joins like any other (RFC 9651 § 4.2), so a defective
+    /// member beside one is in a field that fails parsing and is not read.
+    #[rstest]
+    #[case(&["ExampleCache; hit; ttl=abc", ""])]
+    #[case(&["", "ExampleCache; hit=1"])]
+    fn an_empty_line_fails_the_field(#[case] lines: &[&str]) {
+        let pairs: Vec<(&str, &str)> = lines.iter().map(|l| ("cache-status", *l)).collect();
+        let tx = crate::test_helpers::make_test_transaction_with_response(200, &pairs);
+        let found = crate::test_helpers::run_rule_all(
+            &CacheStatusValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_shipped_config(&CacheStatusValid),
+        );
+        assert!(found.is_empty(), "{lines:?}: {found:?}");
     }
 
     /// The finding names the member, the parameter, what was written and

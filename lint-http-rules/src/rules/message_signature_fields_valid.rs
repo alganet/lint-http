@@ -398,7 +398,7 @@ impl Rule for MessageSignatureFieldsValid {
                 // are joined before it is parsed, as RFC 9651 § 4.2 has a parser do.
                 // cite(RFC 9651 § 4.2): "When generating input_bytes, parsers MUST combine all field lines in the same section (header or trailer) that case-insensitively match the field name into one comma-separated field-value, as per Section 5.2 of [HTTP]; this assures that the entire field value is processed correctly."
                 if let Some(value) =
-                    crate::helpers::headers::combined_field_value_as_written(headers, field.key())
+                    crate::helpers::structured_fields::joined_input_string(headers, field.key())
                 {
                     out.extend(Self::read(field, &value, party, ctx));
                 }
@@ -475,6 +475,23 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_shipped_config(&MessageSignatureFieldsValid),
         )
+    }
+
+    /// An empty line joins like any other (RFC 9651 § 4.2), so a defective
+    /// member beside one is in a field that fails parsing and is not read.
+    #[rstest]
+    #[case(&[r#"a=("@method");created=abc"#, ""])]
+    fn an_empty_line_fails_the_field(#[case] lines: &[&str]) {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        let pairs: Vec<(&str, &str)> = lines.iter().map(|l| ("signature-input", *l)).collect();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&pairs);
+        let found = crate::test_helpers::run_rule_all(
+            &MessageSignatureFieldsValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_shipped_config(&MessageSignatureFieldsValid),
+        );
+        assert!(found.is_empty(), "{lines:?}: {found:?}");
     }
 
     const SI: &str = "signature-input";
