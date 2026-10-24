@@ -47,6 +47,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
       line: 310
+    - file: lint-http-rules/src/rules/json_content_valid.rs
+      line: 50
   - label: access_control_allow_origin_valid
     section: § 3.3.3
     snippet: Indicates whether the response can be shared, via returning the literal value of the `Origin` request header (which can be `null`) or `*` in a response.
@@ -191,6 +193,8 @@ sources:
       line: 1249
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
       line: 311
+    - file: lint-http-rules/src/rules/json_content_valid.rs
+      line: 49
   - label: lint-http-rules/src/helpers/cookie.rs (2)
     section: § 3.3.5
     snippet: Note that even so, a CORS-preflight request never includes credentials.
@@ -8630,7 +8634,7 @@ sources:
     snippet: JSON text exchanged between systems that are not part of a closed ecosystem MUST be encoded using UTF-8
     cited_by:
     - file: lint-http-rules/src/rules/json_content_valid.rs
-      line: 170
+      line: 184
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
       line: 727
   - label: lint-http-rules/src/helpers/json.rs
@@ -11177,7 +11181,7 @@ sources:
     snippet: This abstract definition of content reflects the data after it has been extracted from the message framing.
     cited_by:
     - file: lint-http-rules/src/rules/json_content_valid.rs
-      line: 199
+      line: 213
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 195
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
@@ -12975,7 +12979,7 @@ sources:
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
       line: 125
     - file: lint-http-rules/src/rules/json_content_valid.rs
-      line: 53
+      line: 67
     - file: lint-http-rules/src/rules/media_type_charset_valid.rs
       line: 49
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
@@ -16545,7 +16549,7 @@ sources:
     - file: lint-http-rules/src/rules/content_length_vs_transfer_encoding.rs
       line: 133
     - file: lint-http-rules/src/rules/json_content_valid.rs
-      line: 213
+      line: 227
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
       line: 782
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs

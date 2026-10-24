@@ -42,6 +42,20 @@ fn labelled_json(tx: &crate::http_transaction::HttpTransaction) -> Option<String
     {
         return None;
     }
+    // An answer to a CORS-preflight request is read for its status and its
+    // CORS headers, and no step of the fetch that sent it reads its content,
+    // so no recipient parses it whatever it is labelled. The preflight is the
+    // `OPTIONS` request carrying the header § 3.3.2 names.
+    // cite(Fetch § 3.3.2): "A CORS-preflight request is a CORS request that checks to see if the CORS protocol is understood. It uses `OPTIONS` as method and includes the following header:"
+    // cite(Fetch § 4.8): "If a CORS check for request and response returns success and response’s status is an ok status, then:"
+    if tx.request.method == "OPTIONS"
+        && tx
+            .request
+            .headers
+            .contains_key("access-control-request-method")
+    {
+        return None;
+    }
     // Two field lines name no one format the content could contradict, and
     // `content_type_valid` reports the repetition.
     if resp.headers.get_all("content-type").iter().count() > 1 {
@@ -89,7 +103,7 @@ impl RuleMeta for JsonContentValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a response whose `Content-Type` is `application/json`, or a media type carrying the `+json` suffix, but whose content is not a JSON text: content that is empty, or that does not parse as JSON. RFC 8259 §11 names `application/json` the media type for JSON text, and RFC 6839 §3.1 has a `+json` type's representation follow it; §2 defines a JSON text as a serialized value, which zero octets and a sentence of prose are not.\n\n**`application/problem+json` is not read here.** `problem_details_structure_valid` asks it the same two questions and reads the object's members besides.\n\n**What the finding rests on** is the footing that rule states: no RFC puts a keyword on content matching its `Content-Type`, and RFC 9110 §8.1 and §8.3 make the media type the format the content is in and the one a recipient processes it as. So the finding is a contradiction between two things the message states.\n\n**Only where there is a document to read.** A response to `HEAD`, a `1xx`, `204`, `205` or `304`, a `2xx` to `CONNECT`, and a single-part `206` are not read. Neither is content a `Content-Encoding`, or a `Transfer-Encoding` other than `chunked`, leaves coded in the capture, nor a body captured as a truncated prefix or whose reading stopped early; where no bytes were captured, emptiness is still answered from the counted octets or from a `Content-Length` of zero with nothing overriding it. Two `Content-Type` lines are declined, as `content_type_valid`'s.\n\n**A number past a double's range is JSON**, which `serde_json` refuses: such a text is reported as `json_number_invalid`, not as content that is not JSON."
+        "Reports a response whose `Content-Type` is `application/json`, or a media type carrying the `+json` suffix, but whose content is not a JSON text: content that is empty, or that does not parse as JSON. RFC 8259 §11 names `application/json` the media type for JSON text, and RFC 6839 §3.1 has a `+json` type's representation follow it; §2 defines a JSON text as a serialized value, which zero octets and a sentence of prose are not.\n\n**`application/problem+json` is not read here.** `problem_details_structure_valid` asks it the same two questions and reads the object's members besides.\n\n**What the finding rests on** is the footing that rule states: no RFC puts a keyword on content matching its `Content-Type`, and RFC 9110 §8.1 and §8.3 make the media type the format the content is in and the one a recipient processes it as. So the finding is a contradiction between two things the message states.\n\n**Only where there is a document to read.** A response to `HEAD`, a `1xx`, `204`, `205` or `304`, a `2xx` to `CONNECT`, and a single-part `206` are not read, nor the answer to a CORS-preflight request, which Fetch reads for its status and CORS headers and whose content nothing parses. Neither is content a `Content-Encoding`, or a `Transfer-Encoding` other than `chunked`, leaves coded in the capture, nor a body captured as a truncated prefix or whose reading stopped early; where no bytes were captured, emptiness is still answered from the counted octets or from a `Content-Length` of zero with nothing overriding it. Two `Content-Type` lines are declined, as `content_type_valid`'s.\n\n**A number past a double's range is JSON**, which `serde_json` refuses: such a text is reported as `json_number_invalid`, not as content that is not JSON."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -311,6 +325,35 @@ mod tests {
         #[case] extra: &[(&str, &str)],
     ) {
         assert!(run(method, status, "application/json", Some(b"oops"), extra).is_empty());
+    }
+
+    /// The answer to a CORS preflight is read for its status and headers, so
+    /// its empty JSON-labelled content is nobody's to parse; the same empty
+    /// answer to an `OPTIONS` that is no preflight is.
+    #[rstest]
+    #[case(&[("origin", "https://a.example"), ("access-control-request-method", "POST")], &[])]
+    #[case(&[("origin", "https://a.example")], &["json_content_empty"])]
+    fn a_preflight_answer_is_not_read(#[case] request: &[(&str, &str)], #[case] ids: &[&str]) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[
+                ("content-type", "application/json"),
+                ("content-length", "0"),
+            ],
+        );
+        tx.request.method = "OPTIONS".into();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(request);
+        tx.response_body = Some(bytes::Bytes::new());
+        let found: Vec<String> = crate::test_helpers::run_rule_all(
+            &JsonContentValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["json_content_valid"]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(found, ids);
     }
 
     /// With no captured bytes, a declared zero is the evidence, and a declared
