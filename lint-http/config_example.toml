@@ -524,6 +524,9 @@ enabled = true
 enabled = true
 headers = ["etag", "content-type", "content-length"]
 
+[rules.head_status_matches_get]
+enabled = true
+
 [rules.header_field_names_token_valid]
 enabled = true
 
@@ -2909,6 +2912,10 @@ severity = "warn"
 # A HEAD response states a length the GET would not have sent
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
+
+[violations.method_head_status_conflicting]
+# A HEAD is refused for a resource that answers GET
+severity = "warn"
 
 [violations.method_options_allow_conflicting]
 # A successful OPTIONS advertises methods and leaves out the one it answered

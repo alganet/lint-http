@@ -2287,6 +2287,7 @@ mod tests {
         "location_redirect_redundant",
         "method_case_invalid",
         "method_head_content_length_ambiguous",
+        "method_head_status_conflicting",
         "oauth2_state_conflicting",
         "permessage_deflate_parameter_duplicated",
         "permessage_deflate_parameter_invalid",

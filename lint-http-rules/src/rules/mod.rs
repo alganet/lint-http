@@ -1242,7 +1242,7 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
         &private_cache_visibility::PrivateCacheVisibility,
         QueryType::ByResourceAll,
     ),
-    // These five report the server for an earlier response and a later one
+    // These six report the server for an earlier response and a later one
     // that disagree, as two descriptions of one representation. A write from
     // any client replaces it, so the walk must see every client's writes; the
     // responses compared are still this client's own
@@ -1250,6 +1250,10 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
     (&cache_coherence::CacheCoherence, QueryType::ByResourceAll),
     (
         &head_response_headers_match_get::HeadResponseHeadersMatchGet,
+        QueryType::ByResourceAll,
+    ),
+    (
+        &head_status_matches_get::HeadStatusMatchesGet,
         QueryType::ByResourceAll,
     ),
     (

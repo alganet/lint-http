@@ -34,7 +34,7 @@ pub const RFC_9110_9_1: SpecRef = SpecRef {
     spec: "RFC 9110",
     section: Some("9.1"),
     url: "https://www.rfc-editor.org/rfc/rfc9110.html#section-9.1",
-    note: "`method = token`, the token's case-sensitivity, the convention that standardized methods are defined in all-uppercase US-ASCII letters, and the 501 an origin server gives an unrecognized method",
+    note: "`method = token`, the token's case-sensitivity, the convention that standardized methods are defined in all-uppercase US-ASCII letters, the 501 an origin server gives an unrecognized method, and the MUST that every general-purpose server support GET and HEAD",
 };
 
 /// TRACE: the two client MUST NOTs, and the example naming credentials and
@@ -436,6 +436,38 @@ defects! {
         default_severity: Severity::Warn,
         spec: &[RFC_9110_9_3_2],
         strength: Strength::Should,
+    }
+
+    /// A `405` or `501` answering `HEAD` for a target resource the server
+    /// shows it serves `GET` for: the refusal's own `Allow` names `GET`, or
+    /// this client's `GET` for the same target was answered with a `2xx` or a
+    /// `3xx`.
+    ///
+    /// `_conflicting`, because two answers about one resource disagree. § 9.3.2
+    /// defines `HEAD` as `GET` without the content, and a `405` says the method
+    /// is "not supported by the target resource" (§ 15.5.6), so a `405` to
+    /// `HEAD` beside a served `GET` says the resource supports one method and
+    /// not its content-free twin. Not [`METHOD_HEAD_CONFLICTING`], which
+    /// compares the header fields of two answers that report the same result.
+    ///
+    /// **`Unstated`, and `warn`.** § 9.1's `MUST` names whom it binds,
+    /// "general-purpose servers", and no message says a server is one: an object
+    /// store's or an API's front end may answer only the methods its application
+    /// defines, so the evidence does not establish that this sender is the
+    /// obliged party. The level is argued from what the refusal costs. A client
+    /// that asks `HEAD` about a resource before fetching it, for its type, its
+    /// length or whether it is there at all, as link checkers and `curl -I` do,
+    /// is told the resource does not support the request, about a resource a
+    /// `GET` is answered for.
+    ///
+    // cite(RFC 9110 § 9.1): "All general-purpose servers MUST support the methods GET and HEAD."
+    // cite(RFC 9110 § 9.3.2): "The HEAD method is identical to GET except that the server MUST NOT send content in the response."
+    METHOD_HEAD_STATUS_CONFLICTING = {
+        id: "method_head_status_conflicting",
+        title: "A HEAD is refused for a resource that answers GET",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_9110_9_1],
     }
 
     /// A `HEAD` response whose `Content-Length` is not the number of octets a
