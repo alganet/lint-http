@@ -717,7 +717,7 @@ impl Rule for HeadResponseHeadersMatchGet {
                         if name_str == "vary" {
                             if vary_members(&av) != vary_members(&bv) {
                                 out.push(report(format!(
-                                    "Vary header in HEAD differs from GET: '{}' vs '{}'",
+                                    "Vary header in HEAD differs from GET: '{}' vs '{}', so a client asking HEAD for the representation's metadata is told something GET contradicts",
                                     crate::helpers::shown::shown_in_finding(&bv),
                                     crate::helpers::shown::shown_in_finding(&av)
                                 )));
@@ -733,7 +733,7 @@ impl Rule for HeadResponseHeadersMatchGet {
                         // line usually carries the second.
                         if av != bv {
                             out.push(report(format!(
-                                "Header '{}' value differs between HEAD and GET ('{}' vs '{}')",
+                                "Header '{}' value differs between HEAD and GET ('{}' vs '{}'), so a client asking HEAD for the representation's metadata is told something GET contradicts",
                                 name_str, bv, av
                             )));
                         }
@@ -1059,6 +1059,34 @@ mod tests {
             .unwrap()
             .message
             .contains("includes header field not present on GET: 'x-foo', so a client asking HEAD for the representation's metadata is told something GET does not say"));
+    }
+
+    /// A value the HEAD writes differently states what it costs, as the two
+    /// presence differences do: baidu's HEAD carried `text/html` where its GET
+    /// carried `text/html; charset=utf-8`.
+    #[rstest]
+    #[case::a_value("content-type", "text/html; charset=utf-8", "text/html", "Header 'content-type' value differs between HEAD and GET ('text/html' vs 'text/html; charset=utf-8'), so a client asking HEAD for the representation's metadata is told something GET contradicts")]
+    #[case::vary("vary", "accept-encoding", "accept-language", "Vary header in HEAD differs from GET: 'accept-language' vs 'accept-encoding', so a client asking HEAD for the representation's metadata is told something GET contradicts")]
+    fn a_differing_value_states_its_cost(
+        #[case] name: &str,
+        #[case] on_get: &str,
+        #[case] on_head: &str,
+        #[case] expected: &str,
+    ) {
+        let rule = HeadResponseHeadersMatchGet;
+        let prev = make_prev_with_headers(&[(name, on_get)]);
+        let mut head = make_head_with_headers(&[(name, on_head)]);
+        head.request.uri = prev.request.uri.clone();
+
+        let found = crate::test_helpers::run_rule(
+            &rule,
+            &head,
+            &crate::transaction_history::TransactionHistory::from_transactions(vec![prev]),
+            &make_cfg_with_headers(vec![name]),
+        )
+        .expect("a finding");
+        assert_eq!(found.violation, "method_head_conflicting");
+        assert_eq!(found.message, expected);
     }
 
     /// The counts differ, the two responses share an entity-tag, and § 8.6's
