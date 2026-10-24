@@ -76,7 +76,7 @@ allowed = []
     }
 
     fn description(&self) -> &'static str {
-        "Reports a `Content-Type` naming a media type that the IANA Media Types registry does not hold, in a request or in a response.\n\n**A response's JavaScript is asked its name first.** HTML §4.12.1.2 has a server label a JavaScript resource `text/javascript` and with no other JavaScript MIME type, so a response labelled `application/javascript`, `application/x-javascript` or any other name MIME Sniffing counts as JavaScript is `javascript_media_type_obsolete`, registered or not, and is not asked of the registry. Every browser runs such a response as a script all the same, and the finding says so. A request's type is not asked this, since the sentence is addressed to servers.\n\n**The registry is the check.** RFC 9110 §8.3.1 says media types *ought to* be registered, and this crate carries a snapshot of the registry to ask. It used to ask a short list in its configuration instead, which reported every registered type the list left out — `application/pdf`, `text/markdown`, `multipart/mixed` — as unregistered.\n\n**`allowed` adds to the registry.** A deployment that knowingly uses a type nobody registered, such as `application/x-protobuf`, names it there, and the rule stops reporting it. It never narrows: a registered type the deployment does not serve is not what this entry is about. Entries may be exact (`text/plain`), a type wildcard (`image/*`), `*/*`, or a structured syntax suffix (`+json`, matching `application/vnd.example+json` but not `application/json` or `text/notjson`). The wildcard and suffix forms are conveniences of this configuration, not media-type syntax. Comparisons are case-insensitive.\n\n**The finding is a `warn`, and why it is not more.** Registration is asked of whoever defines a type, and two parties that agree on an unregistered one exchange it without harm. What the registry buys is that a third party can learn what the bytes are."
+        "Reports a `Content-Type` naming a media type that the IANA Media Types registry does not hold, in a request or in a response.\n\n**A response's JavaScript is asked its name first.** HTML §4.12.1.2 has a server label a JavaScript resource `text/javascript` and with no other JavaScript MIME type, so a response labelled `application/javascript`, `application/x-javascript` or any other name MIME Sniffing counts as JavaScript is `javascript_media_type_obsolete`, registered or not, and is not asked of the registry. Every browser runs such a response as a script all the same, and the finding says so. A request's type is not asked this, since the sentence is addressed to servers.\n\n**A media range is not asked.** A wildcard such as `*/*` names a set of media types, not one the registry could hold, and that the label is a range is `content_type_valid`'s `media_type_wildcard_forbidden`.\n\n**The registry is the check.** RFC 9110 §8.3.1 says media types *ought to* be registered, and this crate carries a snapshot of the registry to ask. It used to ask a short list in its configuration instead, which reported every registered type the list left out — `application/pdf`, `text/markdown`, `multipart/mixed` — as unregistered.\n\n**`allowed` adds to the registry.** A deployment that knowingly uses a type nobody registered, such as `application/x-protobuf`, names it there, and the rule stops reporting it. It never narrows: a registered type the deployment does not serve is not what this entry is about. Entries may be exact (`text/plain`), a type wildcard (`image/*`), `*/*`, or a structured syntax suffix (`+json`, matching `application/vnd.example+json` but not `application/json` or `text/notjson`). The wildcard and suffix forms are conveniences of this configuration, not media-type syntax. Comparisons are case-insensitive.\n\n**The finding is a `warn`, and why it is not more.** Registration is asked of whoever defines a type, and two parties that agree on an unregistered one exchange it without harm. What the registry buys is that a third party can learn what the bytes are."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -168,6 +168,16 @@ impl Rule for ContentTypeRegistered {
                 let t = parsed.type_.to_ascii_lowercase();
                 let s = parsed.subtype.to_ascii_lowercase();
                 let full = format!("{}/{}", t, s);
+
+                // A wildcard names a set of media types, a `media-range`, and
+                // the registry holds media types: `*/*` is absent from it the
+                // way every range is. That the value is a range is the defect,
+                // and it is `content_type_valid`'s `media_type_wildcard_forbidden`,
+                // reported off the same predicate; asking the registry about it
+                // reported the one value twice.
+                if crate::helpers::media_type::names_a_range(&parsed) {
+                    return None;
+                }
 
                 // A response's JavaScript is asked its name before the registry
                 // is asked anything: HTML has a server use `text/javascript` and
@@ -345,6 +355,26 @@ mod tests {
         let cite = found.cite.expect("the entry's citation");
         assert_eq!(cite.spec, "RFC 9110");
         assert_eq!(cite.section.as_deref(), Some("8.3.1"));
+    }
+
+    /// A range is not asked of the registry: that the value is one is
+    /// `content_type_valid`'s finding. A Rails 404 labelled
+    /// `*/*; charset=utf-8` drew both.
+    #[rstest]
+    #[case("*/*; charset=utf-8")]
+    #[case("text/*")]
+    #[case("*/plain")]
+    fn a_wildcard_is_not_asked_of_the_registry(#[case] media_type: &str) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(404, &[]);
+        tx.response.as_mut().expect("a response").headers =
+            crate::test_helpers::make_headers_from_pairs(&[("content-type", media_type)]);
+        let found = crate::test_helpers::run_rule(
+            &ContentTypeRegistered,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        );
+        assert!(found.is_none(), "{found:?}");
     }
 
     /// In a request, a JavaScript alias RFC 9239 lists is told the type it
