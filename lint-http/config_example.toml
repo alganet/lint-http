@@ -548,6 +548,9 @@ enabled = true
 [rules.immutable_requires_freshness]
 enabled = true
 
+[rules.json_content_valid]
+enabled = true
+
 [rules.keep_alive_header_valid]
 enabled = true
 # No document states a maximum for the `timeout` parameter, so this bound is
@@ -2550,6 +2553,14 @@ severity = "error"
 [violations.javascript_media_type_obsolete]
 # A response labels JavaScript with a type other than text/javascript
 # SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
+
+[violations.json_content_empty]
+# A response labelled as JSON carries no content
+severity = "warn"
+
+[violations.json_content_malformed]
+# Content labelled as JSON is not a JSON document
 severity = "warn"
 
 [violations.json_number_invalid]

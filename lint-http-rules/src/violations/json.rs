@@ -4,7 +4,7 @@
 
 //! JSON defects shared by every field and body read as JSON.
 //!
-//! **One entry so far, and it exists because the three JSON readers called it
+//! **The first entry exists because the three JSON readers called it
 //! something it is not.** A NEL policy, a Report-To group list and a problem
 //! details object are each read with `serde_json`, which refuses a number past
 //! a double's range. All three reported such a text as "not JSON", under their
@@ -17,6 +17,27 @@
 use crate::lint::Severity;
 use crate::rules::SpecRef;
 use crate::violations::defects;
+
+/// RFC 8259 § 2: what a JSON text is, the sentence an empty or unparseable
+/// content labelled as JSON fails.
+pub use crate::violations::problem_details::RFC_8259_2;
+
+/// RFC 8259 § 11: the media type a JSON text is labelled with.
+pub const RFC_8259_11: SpecRef = SpecRef {
+    spec: "RFC 8259",
+    section: Some("11"),
+    url: "https://www.rfc-editor.org/rfc/rfc8259.html#section-11",
+    note: "IANA Considerations — application/json is the media type for JSON text",
+};
+
+/// RFC 6839 § 3.1: the `+json` structured syntax suffix, which names JSON as
+/// the representation of any media type carrying it.
+pub const RFC_6839_3_1: SpecRef = SpecRef {
+    spec: "RFC 6839",
+    section: Some("3.1"),
+    url: "https://www.rfc-editor.org/rfc/rfc6839.html#section-3.1",
+    note: "The +json structured syntax suffix — a media type carrying it has a representation that follows application/json's",
+};
 
 /// RFC 8259 § 6: numbers, and the range a parser is let to limit.
 pub const RFC_8259_6: SpecRef = SpecRef {
@@ -52,5 +73,45 @@ defects! {
         message: "",
         default_severity: Severity::Warn,
         spec: &[RFC_8259_6],
+    }
+
+    /// A response labelled with a JSON media type (`application/json`, or one
+    /// carrying the `+json` suffix) whose content is empty.
+    ///
+    /// **One entry, three pieces of evidence**, as `problem_details_empty`
+    /// has: captured bytes of length zero, a capture that counted zero
+    /// content octets, and a declared `Content-Length: 0` with nothing
+    /// overriding it. Which answered is a fact about the record, so the
+    /// message names it.
+    ///
+    /// `warn`, and no strength, on `problem_details_empty`'s line: the message
+    /// names a format its content is not, a contradiction between two things
+    /// it states. `application/problem+json` is that entry's, not this.
+    ///
+    // cite(RFC 8259 § 2): "A JSON text is a serialized value."
+    JSON_CONTENT_EMPTY = {
+        id: "json_content_empty",
+        title: "A response labelled as JSON carries no content",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_8259_2],
+    }
+
+    /// Content labelled with a JSON media type that does not parse as JSON,
+    /// including octets that are not UTF-8, which RFC 8259 requires of any
+    /// JSON text exchanged outside a closed ecosystem.
+    ///
+    /// A text whose only fault is a number past a double's range is JSON, and
+    /// is [`JSON_NUMBER_INVALID`]'s.
+    ///
+    /// `warn`, and no strength, on `problem_details_malformed`'s line.
+    ///
+    // cite(RFC 8259 § 2): "A JSON text is a serialized value."
+    JSON_CONTENT_MALFORMED = {
+        id: "json_content_malformed",
+        title: "Content labelled as JSON is not a JSON document",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_8259_2],
     }
 }
