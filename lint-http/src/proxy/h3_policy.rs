@@ -98,6 +98,15 @@ pub(super) enum H3Failure {
     /// The request body was already in flight; the streaming body cannot be
     /// replayed, so the caller must not retry (whatever the method).
     Consumed { error: anyhow::Error },
+    /// The origin reset the stream, or the connection failed, before any
+    /// response head, and the request was idempotent and bodyless, so
+    /// `replay` is a rebuilt bodyless request and re-execution is harmless
+    /// (RFC 9110 §9.2.2). A body-bearing or non-idempotent request in the
+    /// same failure is `Consumed`.
+    StreamFailed {
+        error: anyhow::Error,
+        replay: Box<Request<ClientBody>>,
+    },
     /// The request was fully sent but the origin did not produce a response head
     /// within the response timeout. A timeout is not proof the origin didn't
     /// process the request, so a fall-back is only safe when the request was
@@ -234,6 +243,18 @@ pub(super) fn recover(method: &Method, failure: H3Failure) -> H3Recovery {
                 },
             }
         }
+        // The origin took the stream and gave no response, so the request
+        // retries over H1/H2, and H3 is suppressed: an origin that resets every
+        // request stream would otherwise be sent each request twice, once to be
+        // reset and once to be answered.
+        H3Failure::StreamFailed { error, replay } => H3Recovery {
+            mark_unreachable: true,
+            action: H3Action::FallBack {
+                request: replay,
+                error,
+                note: "h3 upstream stream failed before a response head; retrying idempotent request via H1/H2",
+            },
+        },
         // Request bytes were in flight with no response; the streaming body
         // cannot be replayed, so surface the failure as-is.
         H3Failure::Consumed { error } => H3Recovery {
@@ -1065,6 +1086,22 @@ mod tests {
         );
         assert!(!recovery.mark_unreachable);
         assert!(matches!(recovery.action, H3Action::Fail(_)));
+    }
+
+    /// A stream the origin reset before any response head retries a bodyless
+    /// idempotent request over H1/H2, and suppresses H3 for the origin so the
+    /// next request is not reset too.
+    #[test]
+    fn a_stream_failed_before_the_head_falls_back_and_suppresses_the_origin() {
+        let recovery = recover(
+            &Method::GET,
+            H3Failure::StreamFailed {
+                error: anyhow::anyhow!("Remote reset: H3_INTERNAL_ERROR"),
+                replay: request(Method::GET),
+            },
+        );
+        assert!(recovery.mark_unreachable);
+        assert!(matches!(recovery.action, H3Action::FallBack { .. }));
     }
 
     /// A slow origin is a healthy origin: the request retries over H1/H2 when it
