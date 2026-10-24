@@ -30,6 +30,7 @@ severity = "warn"
 
 ## Reported By
 
+- [json_content_valid](../rules/json_content_valid.md)
 - [nel_policy_valid](../rules/nel_policy_valid.md)
 - [problem_details_structure_valid](../rules/problem_details_structure_valid.md)
 - [report_to_groups_valid](../rules/report_to_groups_valid.md)

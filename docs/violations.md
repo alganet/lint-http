@@ -335,6 +335,8 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [javascript_charset_forbidden](violations/javascript_charset_forbidden.md) — A JavaScript type is labelled with an encoding other than UTF-8
 - [javascript_charset_unregistered](violations/javascript_charset_unregistered.md) — A JavaScript type's charset is not a registered charset
 - [javascript_media_type_obsolete](violations/javascript_media_type_obsolete.md) — A response labels JavaScript with a type other than text/javascript
+- [json_content_empty](violations/json_content_empty.md) — A response labelled as JSON carries no content
+- [json_content_malformed](violations/json_content_malformed.md) — Content labelled as JSON is not a JSON document
 - [json_number_invalid](violations/json_number_invalid.md) — A JSON number is past a double's range
 - [keep_alive_connection_option_missing](violations/keep_alive_connection_option_missing.md) — Keep-Alive is sent with no keep-alive connection-option in Connection
 - [keep_alive_parameter_equals_missing](violations/keep_alive_parameter_equals_missing.md) — Keep-Alive writes a parameter with no '=' and no value
