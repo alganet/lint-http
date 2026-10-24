@@ -18,26 +18,59 @@ impl Status200Vs204BodyConsistent {
     /// the message and differ only in what showed the content to be empty, so
     /// `evidence` is the clause that distinguishes them and the clause a test keys
     /// on.
-    fn report(ctx: &crate::rules::RuleContext<'_>, evidence: &str) -> Violation {
+    fn report(
+        ctx: &crate::rules::RuleContext<'_>,
+        tx: &crate::http_transaction::HttpTransaction,
+        evidence: &str,
+    ) -> Violation {
         // This is the sentence the whole rule rests on, and it is worth reading
-        // twice. Its modal is "ought to", weaker than a SHOULD; its condition is
-        // about the *request*, and no field on the wire records whether a client
-        // preferred an empty success. So the finding is advice with an unobservable
-        // premise, which is what the message says and what `description()` opens
-        // with.
+        // twice. Its modal is "ought to", weaker than a SHOULD, and its condition
+        // is about the *request*. One field on the wire states it: a `Prefer`
+        // asking `return=minimal` is a client preferring a minimal response,
+        // which RFC 7240 says is typically a 204. Without one the condition is
+        // one nothing records, and the finding is advice with an unobserved
+        // premise, which is what the message says and what `description()`
+        // opens with.
         // cite(RFC 9110 § 15.3.1): "If some aspect of the request indicates a preference for no content upon success, the origin server ought to send a 204 (No Content) response instead."
+        // cite(RFC 7240 § 4.2): "The "return=minimal" preference, on the other hand, indicates that the client wishes the server to return only a minimal response to a successful request."
         //
         // The alternative the advice names, and why it is one: a 204 says the same
         // "succeeded" as a 200 and says the emptiness on purpose.
         // cite(RFC 9110 § 15.3.5): "The 204 (No Content) status code indicates that the server has successfully fulfilled the request and that there is no additional content to send in the response content."
         // cite(RFC 9110 § 15.3.5): "A 204 response is terminated by the end of the header section; it cannot contain content or trailers."
+        let premise = if asks_for_minimal(&tx.request.headers) {
+            "The request's 'Prefer: return=minimal' is that preference (RFC 7240 §4.2), so a 204 is the answer the sentence describes"
+        } else {
+            "That condition is about the request, and this one states no such preference (no 'Prefer: return=minimal'), so this is advice: a 200 whose framing says the content is empty violates nothing"
+        };
         ctx.report_with(
             &STATUS_200_AMBIGUOUS,
             format!(
-                "200 (OK) response carries no content ({evidence}); RFC 9110 §15.3.1 says an origin server ought to send 204 (No Content) instead if some aspect of the request indicates a preference for no content upon success. That condition is about the request and is not observable here, so this is advice: a 200 whose framing says the content is empty violates nothing"
+                "200 (OK) response carries no content ({evidence}); RFC 9110 §15.3.1 says an origin server ought to send 204 (No Content) instead if some aspect of the request indicates a preference for no content upon success. {premise}"
             ),
         )
     }
+}
+
+/// Whether the request's `Prefer` asks `return=minimal`. The preference name is
+/// compared case-insensitively and its value as written, token or
+/// quoted-string, as RFC 7240 § 2 compares them.
+// cite(RFC 7240 § 2): "For both preference token names and parameter names, comparison is case insensitive while values are case sensitive regardless of whether token or quoted-string values are used."
+fn asks_for_minimal(headers: &hyper::HeaderMap) -> bool {
+    crate::helpers::headers::combined_field_value_as_written(headers, "prefer").is_some_and(
+        |value| {
+            crate::helpers::list::list_members_as_written(&value)
+                .iter()
+                .any(|member| {
+                    let segments = crate::helpers::list::split_semicolons_respecting_quotes(member);
+                    let preference = segments.first().copied().unwrap_or("");
+                    let (name, word) = preference.split_once('=').unwrap_or((preference, ""));
+                    let word = crate::helpers::headers::trim_ows(word);
+                    crate::helpers::headers::trim_ows(name).eq_ignore_ascii_case("return")
+                        && (word == "minimal" || word == "\"minimal\"")
+                })
+        },
+    )
 }
 
 /// The specification references this rule declares, each named so a finding
@@ -91,7 +124,7 @@ impl RuleMeta for Status200Vs204BodyConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a `200 (OK)` response that carries no content, so an operator can check whether `204 (No Content)` was meant instead. **Nothing is being violated.** RFC 9110 §15.3.1 says an origin server *\"ought to\"* send a 204 *\"if some aspect of the request indicates a preference for no content upon success\"* — a modal weaker than SHOULD, and a condition about the *request* that no field on the wire records, so this rule cannot tell the case the sentence is about from the case it is not. It reports both. The same section's preceding sentence expects a 200 to contain content *\"unless the message framing explicitly indicates that the content has zero length\"*, which is the very state reported here, and §6.4.1 says of every response that is not a HEAD response, a CONNECT tunnel, a 1xx, a 204 or a 304: *\"All other responses do include content, although that content might be of zero length.\"* A 200 returning an empty representation — an empty file, an empty collection — is therefore conforming, and reads as a finding only because the alternative status code is often the better answer. `OPTIONS` is the case an operator will meet most often: §9.3.7 says of a successful OPTIONS that *\"the response content, if any\"* describes the communication options, so having none is anticipated by the method's own definition, and it is still reported here. Two responses are exempt because they cannot carry content at all: responses to `HEAD` (§9.3.2) and 2xx responses to `CONNECT`, where the tunnel begins where the content would be and a 204 would not open it. Method tokens are compared case-sensitively (§9.1). Emptiness is read from the declared `Content-Length` when the response has no `Transfer-Encoding`, and otherwise from the captured content length; when neither is available the response is not reported, and an invalid `Content-Length` is left to `content_length_valid`. The captured count answers only where the counting reached the body's end: a chunked response whose client hung up before the first chunk counts zero as well, and advising a 204 there would describe the reading rather than the message."
+        "Reports a `200 (OK)` response that carries no content, so an operator can check whether `204 (No Content)` was meant instead. **Nothing is being violated.** RFC 9110 §15.3.1 says an origin server *\"ought to\"* send a 204 *\"if some aspect of the request indicates a preference for no content upon success\"* — a modal weaker than SHOULD, and a condition about the *request*. One field states it: a `Prefer` asking `return=minimal` is a client wishing for a minimal response (RFC 7240 §4.2), and the finding says so when the request carries one. Otherwise the request does not state the condition, so this rule cannot tell the case the sentence is about from the case it is not, and reports both. The same section's preceding sentence expects a 200 to contain content *\"unless the message framing explicitly indicates that the content has zero length\"*, which is the very state reported here, and §6.4.1 says of every response that is not a HEAD response, a CONNECT tunnel, a 1xx, a 204 or a 304: *\"All other responses do include content, although that content might be of zero length.\"* A 200 returning an empty representation — an empty file, an empty collection — is therefore conforming, and reads as a finding only because the alternative status code is often the better answer. `OPTIONS` is the case an operator will meet most often: §9.3.7 says of a successful OPTIONS that *\"the response content, if any\"* describes the communication options, so having none is anticipated by the method's own definition, and it is still reported here. Two responses are exempt because they cannot carry content at all: responses to `HEAD` (§9.3.2) and 2xx responses to `CONNECT`, where the tunnel begins where the content would be and a 204 would not open it. Method tokens are compared case-sensitively (§9.1). Emptiness is read from the declared `Content-Length` when the response has no `Transfer-Encoding`, and otherwise from the captured content length; when neither is available the response is not reported, and an invalid `Content-Length` is left to `content_length_valid`. The captured count answers only where the counting reached the body's end: a chunked response whose client hung up before the first chunk counts zero as well, and advising a 204 there would describe the reading rather than the message."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -213,7 +246,7 @@ impl Rule for Status200Vs204BodyConsistent {
                 // cite(RFC 9110 § 8.6): "The "Content-Length" header field indicates the associated representation's data length as a decimal non-negative integer number of octets."
                 match crate::helpers::content_length::validate_content_length(&resp.headers) {
                     // Zero octets, said by the sender rather than counted by the capture.
-                    Ok(Some(0)) => return Some(Self::report(ctx, "Content-Length: 0")),
+                    Ok(Some(0)) => return Some(Self::report(ctx, tx, "Content-Length: 0")),
                     // A declared length above zero is content, and the expectation quoted
                     // at the status gate is met.
                     Ok(Some(_)) => return None,
@@ -241,7 +274,7 @@ impl Rule for Status200Vs204BodyConsistent {
                 // one place the emptiness comes from the capture rather than the
                 // sender, so it is the only one that has to ask.
                 Some(0) if resp.body_interrupted => None,
-                Some(0) => Some(Self::report(ctx, "captured length 0")),
+                Some(0) => Some(Self::report(ctx, tx, "captured length 0")),
                 // Content was counted.
                 Some(_) => None,
                 // Neither the sender nor the capture says how long the content is (a
@@ -290,6 +323,42 @@ mod tests {
         .expect("a finding");
         assert_eq!(found.violation, "status_200_ambiguous");
         assert_eq!(found.severity, crate::lint::Severity::Info);
+    }
+
+    /// The request's `Prefer` is the one place the sentence's condition is on
+    /// the wire: `return=minimal` states it, in any case for the name and as a
+    /// token or a quoted-string, and anything else leaves it unstated.
+    #[rstest]
+    #[case(Some("return=minimal"), true)]
+    #[case(Some("RETURN = \"minimal\""), true)]
+    #[case(Some("respond-async, return=minimal; x=1"), true)]
+    #[case(Some("return=Minimal"), false)]
+    #[case(Some("return=representation"), false)]
+    #[case(None, false)]
+    fn a_stated_preference_is_named(#[case] prefer: Option<&str>, #[case] stated: bool) {
+        let mut tx = make_tx_with_response(200, "POST", &[("content-length", "0")]);
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(
+            &prefer
+                .map(|p| ("prefer", p))
+                .into_iter()
+                .collect::<Vec<_>>(),
+        );
+        let message = crate::test_helpers::run_rule(
+            &Status200Vs204BodyConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "status_200_vs_204_body_consistent",
+            ]),
+        )
+        .expect("a finding")
+        .message;
+        assert_eq!(message.contains("is that preference"), stated, "{message}");
+        assert_eq!(
+            message.contains("states no such preference"),
+            !stated,
+            "{message}"
+        );
     }
 
     /// The capture's own zero, and the only branch that reads one. A chunked 200

@@ -7541,6 +7541,8 @@ sources:
       line: 434
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
       line: 394
+    - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
+      line: 58
     - file: lint-http-rules/src/violations/prefer.rs
       line: 225
   - label: prefer_header_and_preference_applied (3)
@@ -7593,6 +7595,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/prefer_header_and_preference_applied.rs
       line: 46
+    - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
+      line: 35
   - label: prefer_header_and_preference_applied (8)
     section: § 4.2
     snippet: The "return=representation" preference indicates that the client prefers that the server include an entity representing the current state of the resource in the response to a successful request.
@@ -10496,7 +10500,7 @@ sources:
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 287
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
-      line: 213
+      line: 246
   - label: content_location_and_uri_consistent
     section: § 4.1
     snippet: A "partial-URI" rule is defined for protocol elements that can contain a relative URI but not a fragment component.
@@ -11018,7 +11022,7 @@ sources:
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 185
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
-      line: 185
+      line: 218
     - file: lint-http-rules/src/violations/method.rs
       line: 462
     - file: lint-http-rules/src/violations/method.rs
@@ -13288,7 +13292,7 @@ sources:
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 241
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
-      line: 174
+      line: 207
     - file: lint-http-rules/src/rules/status_3xx_vs_request_method.rs
       line: 211
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
@@ -13312,7 +13316,7 @@ sources:
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 138
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
-      line: 178
+      line: 211
     - file: lint-http-rules/src/violations/method.rs
       line: 550
   - label: lint-http-rules/src/helpers/rule_config.rs
@@ -13932,7 +13936,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 171
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
-      line: 33
+      line: 40
   - label: no_body_for_1xx_204_304 (3)
     section: § 15.4.5
     snippet: A 304 response is terminated by the end of the header section; it cannot contain content or trailers.
@@ -13948,7 +13952,7 @@ sources:
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
       line: 759
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
-      line: 234
+      line: 267
   - label: no_body_for_1xx_204_304 (5)
     section: § 6.4.1
     snippet: All 1xx (Informational), 204 (No Content), and 304 (Not Modified) responses do not include content.
@@ -14890,19 +14894,19 @@ sources:
     snippet: Aside from responses to CONNECT, a 200 response is expected to contain message content unless the message framing explicitly indicates that the content has zero length.
     cited_by:
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
-      line: 166
+      line: 199
   - label: status_200_vs_204_body_consistent (2)
     section: § 15.3.1
     snippet: For CONNECT, there is no content because the successful result is a tunnel, which begins immediately after the 200 response header section.
     cited_by:
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
-      line: 194
+      line: 227
   - label: status_200_vs_204_body_consistent (3)
     section: § 15.3.1
     snippet: If some aspect of the request indicates a preference for no content upon success, the origin server ought to send a 204 (No Content) response instead.
     cited_by:
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
-      line: 28
+      line: 34
     - file: lint-http-rules/src/violations/status.rs
       line: 1301
   - label: status_200_vs_204_body_consistent (4)
@@ -14910,25 +14914,25 @@ sources:
     snippet: The 200 (OK) status code indicates that the request has succeeded.
     cited_by:
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
-      line: 165
+      line: 198
   - label: status_200_vs_204_body_consistent (5)
     section: § 15.3.5
     snippet: The 204 (No Content) status code indicates that the server has successfully fulfilled the request and that there is no additional content to send in the response content.
     cited_by:
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
-      line: 32
+      line: 39
   - label: status_200_vs_204_body_consistent (6)
     section: § 6.4.1
     snippet: 2xx (Successful) responses to a CONNECT request method (Section 9.3.6) switch the connection to tunnel mode instead of having content.
     cited_by:
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
-      line: 195
+      line: 228
   - label: status_200_vs_204_body_consistent (7)
     section: § 6.4.1
     snippet: Responses to the HEAD request method (Section 9.3.2) never include content; the associated response header fields indicate only what their values would have been if the request method had been GET (Section 9.3.1).
     cited_by:
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
-      line: 179
+      line: 212
   - label: status_206_required_fields
     section: § 14.2
     snippet: The Range header field is evaluated after evaluating the precondition header fields defined in Section 13.1, and only if the result in absence of the Range header field would be a 200 (OK) response.
@@ -16522,7 +16526,7 @@ sources:
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 251
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
-      line: 210
+      line: 243
   - label: content_transfer_encoding_valid
     section: § B.5
     snippet: HTTP does not use the Content-Transfer-Encoding field of MIME.
@@ -16900,7 +16904,7 @@ sources:
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 252
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
-      line: 212
+      line: 245
   - label: proxy_connection_discouraged
     section: § C.2.2
     snippet: As a result, clients are encouraged not to send the Proxy-Connection header field in any requests.
