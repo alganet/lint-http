@@ -155,8 +155,29 @@ impl Rule for AccessControlAllowOriginValid {
             // Multiple header fields are not allowed for Access-Control-Allow-Origin: the
             // header carries one value — an echoed origin, `null`, or `*` — not a list.
             // cite(Fetch § 3.3.3): "Indicates whether the response can be shared, via returning the literal value of the `Origin` request header (which can be `null`) or `*` in a response."
+            //
+            // What the lines cost is the CORS check's: it gets the field, which
+            // joins the lines, and the join is neither `*` nor any origin.
+            // cite(Fetch § 4.10, label: the CORS check gets the field): "Let origin be the result of getting `Access-Control-Allow-Origin` from response’s header list."
+            // cite(Fetch § 4.10): "If the result of byte-serializing a request origin with request is not origin, then return failure."
             if acao_count > 1 {
-                return Some(ctx.report_with(&FIELD_LINE_DUPLICATED, "Multiple Access-Control-Allow-Origin header fields present; only a single value ('*' or a single origin) is allowed".into()));
+                return Some(ctx.report_with(
+                    &FIELD_LINE_DUPLICATED,
+                    format!(
+                        "{}. The CORS check gets the lines joined, a value that is neither '*' nor \
+                         any origin, so it fails and no cross-origin request may read the response: \
+                         write the one line",
+                        crate::helpers::headers::singleton_field_preamble(
+                            "Access-Control-Allow-Origin",
+                            acao_count,
+                            &crate::helpers::headers::joined_field_lines_shown(
+                                headers,
+                                "access-control-allow-origin",
+                            ),
+                            "the value is '*', 'null' or one origin, not a list",
+                        )
+                    ),
+                ));
             }
 
             // There is a single header field; validate its single value semantics and origin syntax.
@@ -602,7 +623,12 @@ mod tests {
         );
         let v = v.expect("a finding");
         assert_eq!(v.violation, "field_line_duplicated");
-        assert!(v.message.contains("Multiple"));
+        assert!(
+            v.message.contains("written on 2 header lines")
+                && v.message.contains("neither '*' nor any origin"),
+            "{}",
+            v.message
+        );
     }
 
     #[test]

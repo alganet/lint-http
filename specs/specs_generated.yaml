@@ -60,11 +60,19 @@ sources:
     snippet: If the result of byte-serializing a request origin with request is not origin, then return failure.
     cited_by:
     - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
-      line: 285
+      line: 162
+    - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
+      line: 306
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
       line: 348
     - file: lint-http-rules/src/violations/access_control_allow_origin.rs
       line: 175
+  - label: the CORS check gets the field
+    section: § 4.10
+    snippet: Let origin be the result of getting `Access-Control-Allow-Origin` from response’s header list.
+    cited_by:
+    - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
+      line: 161
   - label: access_control_wildcard
     section: § 3.3.4
     snippet: For `Access-Control-Expose-Headers`, `Access-Control-Allow-Methods`, and `Access-Control-Allow-Headers` response headers, the value `*` counts as a wildcard for requests without credentials.
@@ -204,7 +212,7 @@ sources:
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
       line: 169
     - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
-      line: 192
+      line: 213
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
       line: 296
     - file: lint-http-rules/src/violations/access_control_allow_credentials.rs
@@ -470,7 +478,7 @@ sources:
     snippet: An embedder policy value is one of three strings that controls the fetching of cross-origin resources without explicit permission from resource owners.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 322
+      line: 326
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 148
   - label: cross_origin_embedder_policy_valid (2)
@@ -486,7 +494,7 @@ sources:
     snippet: If parsedItem[1]["report-to"] exists and it is a string, then set policy's report-only reporting endpoint to parsedItem[1]["report-to"].
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 331
+      line: 335
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 252
   - label: cross_origin_embedder_policy_valid (4)
@@ -494,7 +502,7 @@ sources:
     snippet: If parsedItem[1]["report-to"] exists and it is a string, then set policy's reporting endpoint to parsedItem[1]["report-to"].
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 330
+      line: 334
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 251
   - label: cross_origin_embedder_policy_valid (5)
@@ -520,7 +528,7 @@ sources:
     snippet: The processing model fails open (by defaulting to "unsafe-none") in the presence of a header that cannot be parsed as a token.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 294
+      line: 298
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 147
   - label: cross_origin_embedder_policy_valid (9)
@@ -528,7 +536,7 @@ sources:
     snippet: The token may also have attached parameters; of these, the "report-to" parameter can have a string value that is the name of an appropriate endpoint.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 293
+      line: 297
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 250
   - label: cross_origin_opener_policy_valid
@@ -2898,19 +2906,19 @@ sources:
     snippet: Disables XSS filtering.
     cited_by:
     - file: lint-http-rules/src/rules/x_xss_protection_value_valid.rs
-      line: 163
+      line: 171
     - file: lint-http-rules/src/violations/x_xss_protection.rs
       line: 79
   - label: x_xss_protection_value_valid (2)
     snippet: Enables XSS filtering. Rather than sanitizing the page, the browser will prevent rendering of the page if an attack is detected.
     cited_by:
     - file: lint-http-rules/src/rules/x_xss_protection_value_valid.rs
-      line: 164
+      line: 172
   - label: x_xss_protection_value_valid (3)
     snippet: Even though this feature can protect users of older web browsers that don't support CSP, in some cases, X-XSS-Protection can create XSS vulnerabilities in otherwise safe websites.
     cited_by:
     - file: lint-http-rules/src/rules/x_xss_protection_value_valid.rs
-      line: 162
+      line: 170
     - file: lint-http-rules/src/violations/x_xss_protection.rs
       line: 78
   - label: x_xss_protection_value_valid (4)
@@ -18602,7 +18610,7 @@ sources:
     snippet: their serialization in textual HTTP fields is similar to that of Integers, distinguished from them with a leading "@".
     cited_by:
     - file: lint-http-rules/src/rules/deprecation_header_syntax.rs
-      line: 173
+      line: 180
   - label: digest_header_syntax
     section: § 2.3
     snippet: To preserve forward compatibility, field specifications are discouraged from defining the presence of an unrecognized parameter as an error condition.
@@ -18640,7 +18648,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 932
     - file: lint-http-rules/src/rules/deprecation_header_syntax.rs
-      line: 161
+      line: 168
     - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
       line: 213
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
@@ -18694,7 +18702,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 433
     - file: lint-http-rules/src/rules/deprecation_header_syntax.rs
-      line: 174
+      line: 181
     - file: lint-http-rules/src/rules/sunset_and_deprecation_consistent.rs
       line: 198
   - label: lint-http-rules/src/helpers/structured_fields.rs (8)
@@ -19360,7 +19368,7 @@ sources:
     - file: lint-http-rules/src/rules/deprecation_header_syntax.rs
       line: 135
     - file: lint-http-rules/src/rules/deprecation_header_syntax.rs
-      line: 172
+      line: 179
     - file: lint-http-rules/src/rules/sunset_and_deprecation_consistent.rs
       line: 197
     - file: lint-http-rules/src/violations/deprecation.rs
