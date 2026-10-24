@@ -265,10 +265,15 @@ impl MemberDefect<'_> {
             // to treat as opaque -- `0xE9` is what it is, `é` a reading of it.
             // Every octet the old string reader could deliver renders exactly
             // as it did, because the quotes are the helper's.
+            // What the member costs: it names no directive, and a cache
+            // ignores one it does not recognize, so whatever the sender meant
+            // by it is not in force.
+            // cite(RFC 9111 § 5.2.3): "A cache MUST ignore unrecognized cache directives."
             Self::NameCharacter(member, c) => {
                 format!(
                     "Cache-Control member '{}' has a directive name containing an invalid \
-                     character: {}",
+                     character: {}, so it names no directive, and a cache ignores a directive \
+                     it does not recognize (RFC 9111 §5.2.3)",
                     crate::helpers::shown::shown_in_finding(member),
                     crate::helpers::shown::describe_char(c)
                 )
@@ -935,7 +940,8 @@ mod tests {
         assert_eq!(
             read_member("no cache").unwrap_err().message(),
             "Cache-Control member 'no cache' has a directive name containing an invalid \
-             character: ' '"
+             character: ' ', so it names no directive, and a cache ignores a directive it does \
+             not recognize (RFC 9111 §5.2.3)"
         );
         let directive = read_member("max-age=60").unwrap();
         assert_eq!(directive.name, "max-age");

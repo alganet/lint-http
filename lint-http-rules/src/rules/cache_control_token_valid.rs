@@ -395,7 +395,8 @@ mod tests {
         assert_eq!(
             v.message,
             "Invalid Cache-Control header in request: Cache-Control member '\u{ff}' has a \
-             directive name containing an invalid character: 0xFF"
+             directive name containing an invalid character: 0xFF, so it names no directive, and \
+             a cache ignores a directive it does not recognize (RFC 9111 §5.2.3)"
         );
         Ok(())
     }
@@ -561,7 +562,8 @@ mod tests {
         assert_eq!(
             v.message,
             "Invalid Cache-Control header in response: Cache-Control member '\u{ff}' has a \
-             directive name containing an invalid character: 0xFF"
+             directive name containing an invalid character: 0xFF, so it names no directive, and \
+             a cache ignores a directive it does not recognize (RFC 9111 §5.2.3)"
         );
         Ok(())
     }
