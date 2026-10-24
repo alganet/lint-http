@@ -527,6 +527,14 @@ pub fn is_javascript(parsed: &ParsedMediaType<'_>) -> bool {
     })
 }
 
+/// Whether the type or the subtype is the asterisk, which in a `media-range`
+/// names every type or every subtype: a set of media types, where a
+/// `media-type` names one. `*` is a `tchar`, so `*/plain` still parses here.
+// cite(RFC 9110 § 12.5.1): "The asterisk "*" character is used to group media types into ranges, with "*/*" indicating all media types and "type/*" indicating all subtypes of that type."
+pub fn names_a_range(parsed: &ParsedMediaType<'_>) -> bool {
+    parsed.type_ == "*" || parsed.subtype == "*"
+}
+
 /// Every `charset` parameter a `media-type`'s parameters carry, as the name it
 /// holds: a `quoted-string` unescaped, a `token` as written.
 ///

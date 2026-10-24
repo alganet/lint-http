@@ -379,7 +379,7 @@ fn check_content_type(
     // representation, while the asterisk exists to name a *range* of them, and
     // ranges belong to the `media-range` production Accept uses. A wildcard
     // here identifies nothing, so the field says nothing.
-    if parsed.type_ == "*" || parsed.subtype == "*" {
+    if crate::helpers::media_type::names_a_range(&parsed) {
         return vec![ctx.by(party).report_with(
             &MEDIA_TYPE_WILDCARD_FORBIDDEN,
             format!(

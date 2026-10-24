@@ -826,7 +826,7 @@ sources:
     snippet: Servers should not use other JavaScript MIME types for JavaScript resources, and must not use non-JavaScript MIME types.
     cited_by:
     - file: lint-http-rules/src/rules/content_type_registered.rs
-      line: 178
+      line: 188
   - label: media_type
     section: § 4.12.1.2
     snippet: Servers should use text/javascript for JavaScript resources, in accordance with Updates to ECMAScript Media Types. Servers should not use other JavaScript MIME types for JavaScript resources, and must not use non-JavaScript MIME types.
@@ -7141,7 +7141,7 @@ sources:
     snippet: it specified a suffix (in that case, "+xml") to be appended to the base subtype name.
     cited_by:
     - file: lint-http-rules/src/rules/content_type_registered.rs
-      line: 233
+      line: 243
   - label: content_type_valid
     section: § 4.3
     snippet: It is an error for a specific parameter to be specified more than once.
@@ -9320,23 +9320,11 @@ sources:
       line: 136
   - label: accept_and_content_type_negotiation (10)
     section: § 12.5.1
-    snippet: The asterisk "*" character is used to group media types into ranges, with "*/*" indicating all media types and "type/*" indicating all subtypes of that type.
-    cited_by:
-    - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
-      line: 313
-    - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
-      line: 308
-    - file: lint-http-rules/src/violations/media_range.rs
-      line: 71
-    - file: lint-http-rules/src/violations/media_type.rs
-      line: 143
-  - label: accept_and_content_type_negotiation (11)
-    section: § 12.5.1
     snippet: The media-range can include media type parameters that are applicable to that range.
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 372
-  - label: accept_and_content_type_negotiation (12)
+  - label: accept_and_content_type_negotiation (11)
     section: § 12.5.1
     snippet: media-range    = ( "*/*" / ( type "/" "*" ) / ( type "/" subtype ) ) parameters
     cited_by:
@@ -9344,13 +9332,13 @@ sources:
       line: 312
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 257
-  - label: accept_and_content_type_negotiation (13)
+  - label: accept_and_content_type_negotiation (12)
     section: § 15.4
     snippet: Redirection to a previously stored result, as in the 304 (Not Modified) status code.
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 230
-  - label: accept_and_content_type_negotiation (14)
+  - label: accept_and_content_type_negotiation (13)
     section: § 15.5
     snippet: Except when responding to a HEAD request, the server SHOULD send a representation containing an explanation of the error situation, and whether it is a temporary or permanent condition.
     cited_by:
@@ -9358,19 +9346,19 @@ sources:
       line: 231
     - file: lint-http-rules/src/rules/cache_coherence.rs
       line: 71
-  - label: accept_and_content_type_negotiation (15)
+  - label: accept_and_content_type_negotiation (14)
     section: § 15.5.7
     snippet: The 406 (Not Acceptable) status code indicates that the target resource does not have a current representation that would be acceptable to the user agent
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 228
-  - label: accept_and_content_type_negotiation (16)
+  - label: accept_and_content_type_negotiation (15)
     section: § 15.6
     snippet: Except when responding to a HEAD request, the server SHOULD send a representation containing an explanation of the error situation, and whether it is a temporary or permanent condition.
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 232
-  - label: accept_and_content_type_negotiation (17)
+  - label: accept_and_content_type_negotiation (16)
     section: § 8.3
     snippet: Recipients often attempt to handle this error by using the last syntactically valid member of the list, leading to potential interoperability and security issues if different implementations have different error handling behaviors.
     cited_by:
@@ -12873,6 +12861,20 @@ sources:
     - file: lint-http-rules/src/rules/from_header_email_syntax.rs
       line: 249
   - label: lint-http-rules/src/helpers/media_type.rs
+    section: § 12.5.1
+    snippet: The asterisk "*" character is used to group media types into ranges, with "*/*" indicating all media types and "type/*" indicating all subtypes of that type.
+    cited_by:
+    - file: lint-http-rules/src/helpers/media_type.rs
+      line: 533
+    - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
+      line: 313
+    - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
+      line: 308
+    - file: lint-http-rules/src/violations/media_range.rs
+      line: 71
+    - file: lint-http-rules/src/violations/media_type.rs
+      line: 143
+  - label: lint-http-rules/src/helpers/media_type.rs (2)
     section: § 5.5
     snippet: A field value does not include leading or trailing whitespace.  When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value.
     cited_by:
@@ -12908,7 +12910,7 @@ sources:
       line: 129
     - file: lint-http-rules/src/rules/upgrade_header_syntax.rs
       line: 220
-  - label: lint-http-rules/src/helpers/media_type.rs (2)
+  - label: lint-http-rules/src/helpers/media_type.rs (3)
     section: § 5.6.6
     snippet: 'Note: Parameters do not allow whitespace (not even "bad" whitespace) around the "=" character.'
     cited_by:
@@ -12920,27 +12922,27 @@ sources:
       line: 689
     - file: lint-http-rules/src/violations/parameter.rs
       line: 156
-  - label: lint-http-rules/src/helpers/media_type.rs (3)
+  - label: lint-http-rules/src/helpers/media_type.rs (4)
     section: § 5.6.6
     snippet: Parameter names are case-insensitive.
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
       line: 430
     - file: lint-http-rules/src/helpers/media_type.rs
-      line: 547
+      line: 555
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 325
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
       line: 266
-  - label: lint-http-rules/src/helpers/media_type.rs (4)
+  - label: lint-http-rules/src/helpers/media_type.rs (5)
     section: § 5.6.6
     snippet: The quoted and unquoted values are equivalent.
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
-      line: 548
+      line: 556
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
       line: 290
-  - label: lint-http-rules/src/helpers/media_type.rs (5)
+  - label: lint-http-rules/src/helpers/media_type.rs (6)
     section: § 5.6.6
     snippet: parameter-name  = token
     cited_by:
@@ -12968,7 +12970,7 @@ sources:
       line: 101
     - file: lint-http-rules/src/violations/parameter.rs
       line: 100
-  - label: lint-http-rules/src/helpers/media_type.rs (6)
+  - label: lint-http-rules/src/helpers/media_type.rs (7)
     section: § 5.6.6
     snippet: parameters      = *( OWS ";" OWS [ parameter ] )
     cited_by:
@@ -12984,7 +12986,7 @@ sources:
       line: 609
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
       line: 256
-  - label: lint-http-rules/src/helpers/media_type.rs (7)
+  - label: lint-http-rules/src/helpers/media_type.rs (8)
     section: § 8.3.1
     snippet: The type and subtype tokens are case-insensitive.
     cited_by:
@@ -13024,7 +13026,7 @@ sources:
       line: 163
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 150
-  - label: lint-http-rules/src/helpers/media_type.rs (8)
+  - label: lint-http-rules/src/helpers/media_type.rs (9)
     section: § 8.3.1
     snippet: The type/subtype MAY be followed by semicolon-delimited parameters (Section 5.6.6) in the form of name/value pairs.
     cited_by:
@@ -13046,7 +13048,7 @@ sources:
       line: 94
     - file: lint-http-rules/src/violations/media_type.rs
       line: 115
-  - label: lint-http-rules/src/helpers/media_type.rs (9)
+  - label: lint-http-rules/src/helpers/media_type.rs (10)
     section: § 8.3.1
     snippet: type       = token subtype    = token
     cited_by:
@@ -13709,7 +13711,7 @@ sources:
     - file: lint-http-rules/src/registries/media_types.rs
       line: 23
     - file: lint-http-rules/src/rules/content_type_registered.rs
-      line: 201
+      line: 211
     - file: lint-http-rules/src/violations/media_type.rs
       line: 169
   - label: lint-http-rules/src/registries/mod.rs
@@ -18298,7 +18300,7 @@ sources:
     snippet: The most widely supported media type in use is text/javascript; all others are considered historical and obsolete aliases of text/javascript.
     cited_by:
     - file: lint-http-rules/src/rules/content_type_registered.rs
-      line: 244
+      line: 254
   - label: lint-http-rules/src/helpers/media_type.rs
     section: § 6.1.1
     snippet: 'Deprecated alias names for this type: application/javascript, application/x-javascript, text/javascript1.0, text/javascript1.1, text/javascript1.2, text/javascript1.3, text/javascript1.4, text/javascript1.5, text/jscript, text/livescript'
