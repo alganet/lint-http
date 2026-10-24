@@ -159,6 +159,7 @@ pub(super) async fn exchange(
     let resp = match resp {
         Ok(r) => r,
         Err(e) => {
+            error!("upstream error for {}: {}", uri, e);
             let duration = started.elapsed().as_millis() as u64;
             record_exchange_error(shared, &facts, 502, duration, body_done.await.ok()).await;
             return error_response(502, format!("upstream error: {}", e));
@@ -384,7 +385,27 @@ async fn forward_via_hyper(
         .request(req)
         .await
         .map(|r| r.map(|b| b.map_err(|e| -> BoxError { e.into() }).boxed_unsync()))
-        .map_err(|e| e.to_string())
+        .map_err(|e| with_causes(&e))
+}
+
+/// An error's message followed by every cause beneath it. The hyper client's
+/// own message names only the stage that failed (`client error (Connect)`),
+/// so a refused TLS handshake or an unresolved host is known only from its
+/// causes, and a 502 printing the top line alone says nothing about which.
+fn with_causes(error: &(dyn std::error::Error + 'static)) -> String {
+    let mut message = error.to_string();
+    let mut cause = error.source();
+    while let Some(c) = cause {
+        let text = c.to_string();
+        // An I/O error wrapping another prints the inner one's message as its
+        // own, so the same words would otherwise appear twice in a row.
+        if !message.ends_with(&text) {
+            message.push_str(": ");
+            message.push_str(&text);
+        }
+        cause = c.source();
+    }
+    message
 }
 
 /// Build the upstream request line + headers (method, URI, client headers minus
@@ -853,6 +874,46 @@ mod tests {
         assert!(!tx.was_upgraded);
         assert_eq!(tx.upgrade_protocol, None);
         assert_eq!(tx.response.expect("assembled response").body_length, None);
+    }
+
+    #[derive(Debug)]
+    struct Layer(&'static str, Option<Box<Layer>>);
+
+    impl std::fmt::Display for Layer {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str(self.0)
+        }
+    }
+
+    impl std::error::Error for Layer {
+        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+            self.1.as_deref().map(|l| l as _)
+        }
+    }
+
+    fn chain(messages: &[&'static str]) -> Layer {
+        messages
+            .iter()
+            .rev()
+            .fold(None, |below, m| Some(Layer(m, below.map(Box::new))))
+            .expect("at least one message")
+    }
+
+    #[rstest::rstest]
+    #[case::no_cause(&["client error (Connect)"], "client error (Connect)")]
+    #[case::handshake_refused(
+        &["client error (Connect)", "peer is incompatible: no shared cipher suite"],
+        "client error (Connect): peer is incompatible: no shared cipher suite"
+    )]
+    #[case::wrapper_repeats_its_cause(
+        &["client error (Connect)", "dns error: no such host", "no such host", "no such host"],
+        "client error (Connect): dns error: no such host"
+    )]
+    fn with_causes_names_every_cause_once(
+        #[case] messages: &[&'static str],
+        #[case] expected: &str,
+    ) {
+        assert_eq!(with_causes(&chain(messages)), expected);
     }
 
     /// The shared error reply names its media type; see the builder's doc for
