@@ -136,6 +136,29 @@ fn split_top_level(s: &str, delimiter: u8) -> Vec<&str> {
     parts
 }
 
+/// The value § 4.2 parses for a field in one section: every line of its name,
+/// an empty one included, joined with ", ", one `char` per octet. `None` where
+/// the section has no line of it.
+///
+/// Not [`combined_field_value_as_written`], which leaves an empty line out
+/// because a `#rule` list's empty line is that list with no element (RFC 9110
+/// § 5.6.1.1). A Structured Field has no `#rule`: § 4.2 parses the join, and an
+/// empty line between two others joins to two commas with nothing between them,
+/// which fails parsing. `Sec-CH-UA` written as `"A";v="1"`, an empty line and
+/// `"B";v="2"` passed that way while `Priority` written the same way was
+/// reported.
+///
+/// [`combined_field_value_as_written`]: crate::helpers::headers::combined_field_value_as_written
+// cite(RFC 9651 § 4.2): "When generating input_bytes, parsers MUST combine all field lines in the same section (header or trailer) that case-insensitively match the field name into one comma-separated field-value, as per Section 5.2 of [HTTP]; this assures that the entire field value is processed correctly."
+pub(crate) fn joined_input_string(headers: &hyper::HeaderMap, name: &str) -> Option<String> {
+    let lines: Vec<String> = headers
+        .get_all(name)
+        .iter()
+        .map(crate::helpers::headers::field_line_as_written)
+        .collect();
+    (!lines.is_empty()).then(|| lines.join(", "))
+}
+
 /// The members of a Structured Fields List or Dictionary.
 // cite(RFC 9651 § 4.2.1): "Given an ASCII string as input_string, return an array of (item_or_inner_list, parameters) tuples."
 pub(crate) fn split_commas_outside_quotes(s: &str) -> Vec<&str> {

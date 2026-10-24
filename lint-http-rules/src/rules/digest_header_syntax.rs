@@ -1174,7 +1174,7 @@ impl Rule for DigestHeaderSyntax {
                 let values: Vec<(&str, String)> = sections
                     .flat_map(|(kind, section)| -> Vec<(&str, String)> {
                         if structured {
-                            crate::helpers::headers::combined_field_value_as_written(
+                            crate::helpers::structured_fields::joined_input_string(
                                 section, field.name,
                             )
                             .map(|value| (kind, value))
@@ -3328,7 +3328,9 @@ mod tests {
 
     /// The same Dictionaries written across two field lines read as one value,
     /// as RFC 9651 § 4.2 has a parser join them: a key on each line is a key
-    /// written twice, and a member a later line supersedes is not judged.
+    /// written twice, and a member a later line supersedes is not judged. An
+    /// empty line joins like any other, so beside a Dictionary it is a trailing
+    /// comma.
     #[rstest]
     #[case::a_dead_weight("want-content-digest", "sha-256=11", "sha-256=5", &["structured_field_key_duplicated"])]
     #[case::a_live_weight(
@@ -3339,6 +3341,8 @@ mod tests {
     )]
     #[case::one_key_a_line("content-digest", "sha-256=:YWJj:", "sha-256=:YWJj:", &["structured_field_key_duplicated"])]
     #[case::two_keys("content-digest", "sha-256=:YWJj:", "sha-512=:YWJj:", &[])]
+    #[case::an_empty_line("content-digest", "sha-256=:YWJj:", "", &["structured_field_member_empty"])]
+    #[case::an_empty_want_line("want-repr-digest", "", "sha-256=5", &["structured_field_member_empty"])]
     fn a_dictionary_on_two_lines_is_one_dictionary(
         #[case] field: &str,
         #[case] first: &str,

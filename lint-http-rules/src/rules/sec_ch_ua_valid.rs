@@ -2,10 +2,11 @@
 //
 // SPDX-License-Identifier: ISC
 
-use crate::helpers::headers::{combined_field_value_as_written, trim_ows};
+use crate::helpers::headers::trim_ows;
 use crate::helpers::shown::shown_in_finding;
 use crate::helpers::structured_fields::{
-    bare_item_type, item_bare, parse_item, parse_list, split_commas_outside_quotes, split_item,
+    bare_item_type, item_bare, joined_input_string, parse_item, parse_list,
+    split_commas_outside_quotes, split_item,
 };
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
@@ -233,7 +234,7 @@ impl Rule for SecChUaValid {
         let headers = &tx.request.headers;
         let mut out = Vec::new();
         for &(name, wanted) in ITEM_FIELDS {
-            let Some(value) = combined_field_value_as_written(headers, name) else {
+            let Some(value) = joined_input_string(headers, name) else {
                 continue;
             };
             if let Some(defect) = parse_item(trim_ows(&value)) {
@@ -245,7 +246,7 @@ impl Rule for SecChUaValid {
             }
         }
         for &(name, wanted) in LIST_FIELDS {
-            let Some(value) = combined_field_value_as_written(headers, name) else {
+            let Some(value) = joined_input_string(headers, name) else {
                 continue;
             };
             if let Some(defect) = parse_list(&value) {
@@ -351,6 +352,33 @@ mod tests {
             "the finding says what the failure costs: {}",
             all[0].message
         );
+    }
+
+    /// The field is the value § 4.2 parses, every line joined, so an empty line
+    /// between two brands is two commas with nothing between them, and an empty
+    /// line beside the one Item is a trailing comma. A lone empty line is the
+    /// List with no member.
+    #[rstest]
+    #[case::between_brands(
+        &[("sec-ch-ua", r#""A";v="1""#), ("sec-ch-ua", ""), ("sec-ch-ua", r#""B";v="2""#)],
+        &["structured_field_member_empty"]
+    )]
+    #[case::beside_an_item(
+        &[("sec-ch-ua-mobile", "?0"), ("sec-ch-ua-mobile", "")],
+        &["structured_field_value_malformed"]
+    )]
+    #[case::two_brand_lines(
+        &[("sec-ch-ua", r#""A";v="1""#), ("sec-ch-ua", r#""B";v="2""#)],
+        &[]
+    )]
+    #[case::alone(&[("sec-ch-ua", "")], &[])]
+    fn an_empty_line_is_joined_like_any_other(
+        #[case] pairs: &[(&str, &str)],
+        #[case] ids: &[&str],
+    ) {
+        let all = run(pairs);
+        let found: Vec<_> = all.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(found, ids, "{pairs:?}: {all:?}");
     }
 
     /// § 3.4's order, case-sensitive: the uppercase letters sort first.
