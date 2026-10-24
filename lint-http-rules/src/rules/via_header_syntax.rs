@@ -555,6 +555,9 @@ fn token_and_comment_member(
 /// follows the member, which is why it is told whether a comment was taken.
 // cite(RFC 9110 § 7.6.3): "Via = #( received-protocol RWS received-by [ RWS comment ] )"
 fn validate_member(v: &[u8], start: usize, n: usize) -> Result<(usize, bool), Defect> {
+    // Quoted in every sentence about the member's own parts, so a finding
+    // names the value it is about and not only a position and an octet.
+    let member = member_as_written(v, start);
     // A `received-protocol` is a `protocol-version` that a `protocol-name` and a
     // slash may precede, so the first token is the version until a slash proves
     // it was the name. Both halves are tokens; §7.8 is where the field's own
@@ -578,7 +581,7 @@ fn validate_member(v: &[u8], start: usize, n: usize) -> Result<(usize, bool), De
             return Err(Defect::named(
                 token_character(b as char),
                 format!(
-                    "member {n} has a received-protocol containing {}",
+                    "member {n} '{member}' has a received-protocol containing {}",
                     describe_octet(b)
                 ),
             ));
@@ -586,7 +589,7 @@ fn validate_member(v: &[u8], start: usize, n: usize) -> Result<(usize, bool), De
         return Err(Defect::named(
             &TOKEN_EMPTY,
             format!(
-                "member {n} does not begin with a received-protocol, but with {}",
+                "member {n} '{member}' does not begin with a received-protocol, but with {}",
                 describe_octet(b)
             ),
         ));
@@ -606,18 +609,18 @@ fn validate_member(v: &[u8], start: usize, n: usize) -> Result<(usize, bool), De
                 Some(&b) if !matches!(b, b' ' | b'\t' | b',' | b'(') => Defect::named(
                     token_character(b as char),
                     format!(
-                        "member {n} has a protocol version containing {}",
+                        "member {n} '{member}' has a protocol version containing {}",
                         describe_octet(b)
                     ),
                 ),
                 None => Defect::named(
                     &TOKEN_EMPTY,
-                    format!("member {n} ends with the slash of its received-protocol"),
+                    format!("member {n} '{member}' ends with the slash of its received-protocol"),
                 ),
                 Some(&b) => Defect::named(
                     &TOKEN_EMPTY,
                     format!(
-                        "member {n} has an empty protocol version, with {} after the slash",
+                        "member {n} '{member}' has an empty protocol version, with {} after the slash",
                         describe_octet(b)
                     ),
                 ),
@@ -643,7 +646,10 @@ fn validate_member(v: &[u8], start: usize, n: usize) -> Result<(usize, bool), De
         Some(&b) if b != b' ' && b != b'\t' => {
             return Err(Defect::named(
                 token_character(b as char),
-                format!("member {n} has a {half} containing {}", describe_octet(b)),
+                format!(
+                    "member {n} '{member}' has a {half} containing {}",
+                    describe_octet(b)
+                ),
             ))
         }
         _ => {}
@@ -684,7 +690,7 @@ fn validate_member(v: &[u8], start: usize, n: usize) -> Result<(usize, bool), De
         return Err(Defect::named(
             &TOKEN_CHARACTER_FORBIDDEN,
             format!(
-                "member {n} has a received-by '{}' written as an IPv6 address; a pseudonym is a \
+                "member {n} '{member}' has a received-by '{}' written as an IPv6 address; a pseudonym is a \
                  token and ':' is in no token, and the bracketed form is the uri-host RFC 9110 \
                  removed from this production, so the address is written here as a name",
                 crate::helpers::shown::shown_in_finding(&run)
@@ -719,7 +725,7 @@ fn validate_member(v: &[u8], start: usize, n: usize) -> Result<(usize, bool), De
             Some(&b'[') => Defect::named(
                 &VIA_RECEIVED_BY_OBSOLETE,
                 format!(
-                    "member {n} spells its received-by as a bracketed IPv6 literal, which is not \
+                    "member {n} '{member}' spells its received-by as a bracketed IPv6 literal, which is not \
                      a pseudonym; RFC 9110 removed uri-host from this production, so \"[\" cannot \
                      appear in a received-by"
                 ),
@@ -728,14 +734,14 @@ fn validate_member(v: &[u8], start: usize, n: usize) -> Result<(usize, bool), De
             // never written.
             Some(&b':') => Defect::named(
                 &TOKEN_EMPTY,
-                format!("member {n} has a received-by beginning with ':'"),
+                format!("member {n} '{member}' has a received-by beginning with ':'"),
             ),
             // Any other octet is the pseudonym's first, as it would be its
             // second.
             Some(&b) => Defect::named(
                 token_character(b as char),
                 format!(
-                    "member {n} has a received-by containing {}",
+                    "member {n} '{member}' has a received-by containing {}",
                     describe_octet(b)
                 ),
             ),
@@ -757,7 +763,10 @@ fn validate_member(v: &[u8], start: usize, n: usize) -> Result<(usize, bool), De
             if !ends_a_member(b) {
                 return Err(Defect::named(
                     &URI_PORT_CHARACTER_FORBIDDEN,
-                    format!("member {n} has a port containing {}", describe_octet(b)),
+                    format!(
+                        "member {n} '{member}' has a port containing {}",
+                        describe_octet(b)
+                    ),
                 ));
             }
         }
@@ -766,7 +775,7 @@ fn validate_member(v: &[u8], start: usize, n: usize) -> Result<(usize, bool), De
             return Err(Defect::named(
                 token_character(b as char),
                 format!(
-                    "member {n} has a received-by containing {}",
+                    "member {n} '{member}' has a received-by containing {}",
                     describe_octet(b)
                 ),
             ));
@@ -951,33 +960,45 @@ mod tests {
     #[case(", 1.1 a", "member 1 is empty")]
     #[case(
         "HT@P/1.1 example.com",
-        "member 1 has a received-protocol containing '@'"
+        "member 1 'HT@P/1.1 example.com' has a received-protocol containing '@'"
     )]
     #[case(
         "HTTP/1@1 example.com",
-        "member 1 has a protocol version containing '@'"
+        "member 1 'HTTP/1@1 example.com' has a protocol version containing '@'"
     )]
     #[case(
         "HTTP/ example.com",
-        "member 1 has an empty protocol version, with ' ' after the slash"
+        "member 1 'HTTP/ example.com' has an empty protocol version, with ' ' after the slash"
     )]
-    #[case("HTTP/", "member 1 ends with the slash of its received-protocol")]
-    #[case("1.1 example.com:port", "member 1 has a port containing 'p'")]
-    #[case("1.1 example.com:80:90", "member 1 has a port containing ':'")]
-    #[case("1.1 ex@mple", "member 1 has a received-by containing '@'")]
+    #[case(
+        "HTTP/",
+        "member 1 'HTTP/' ends with the slash of its received-protocol"
+    )]
+    #[case(
+        "1.1 example.com:port",
+        "member 1 '1.1 example.com:port' has a port containing 'p'"
+    )]
+    #[case(
+        "1.1 example.com:80:90",
+        "member 1 '1.1 example.com:80:90' has a port containing ':'"
+    )]
+    #[case(
+        "1.1 ex@mple",
+        "member 1 '1.1 ex@mple' has a received-by containing '@'"
+    )]
     #[case(
         "1.1 2001:db8::1",
-        "member 1 has a received-by '2001:db8::1' written as an IPv6 address"
+        "member 1 '1.1 2001:db8::1' has a received-by '2001:db8::1' written as an IPv6 address"
     )]
     #[case(
         "1.1 2001:db8::1:8080 (squid)",
-        "member 1 has a received-by '2001:db8::1:8080' written as an IPv6 address"
+        "member 1 '1.1 2001:db8::1:8080 (squid)' has a received-by '2001:db8::1:8080' written as an IPv6 address"
     )]
     // Written as an address and not one: it was a pseudonym `2001` with a
     // port holding a 'd'.
     #[case(
         "1.1 2001:db8::zz:80",
-        "member 1 has a received-by '2001:db8::zz:80' written as an IPv6 address"
+        "member 1 '1.1 2001:db8::zz:80' has a received-by '2001:db8::zz:80' written as an IPv6 address"
     )]
     #[case(
         "1.1 exa mple",
@@ -997,7 +1018,7 @@ mod tests {
     )]
     #[case(
         "(cached) 1.1 fred",
-        "member 1 does not begin with a received-protocol, but with '('"
+        "member 1 '(cached) 1.1 fred' does not begin with a received-protocol, but with '('"
     )]
     fn reports_non_conforming_values(#[case] v: &str, #[case] expected: &str) {
         let err = one_defect(v.as_bytes()).expect_err(v).message;
@@ -1018,7 +1039,7 @@ mod tests {
     #[case(
         "1.1 a, @1.0 b",
         "token_character_forbidden",
-        "member 2 has a received-protocol containing '@'"
+        "member 2 '@1.0 b' has a received-protocol containing '@'"
     )]
     #[case(
         "HTTP/{1.1 proxy",
