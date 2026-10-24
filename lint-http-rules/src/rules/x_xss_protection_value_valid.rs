@@ -132,7 +132,15 @@ impl Rule for XXssProtectionValueValid {
             if count > 1 {
                 return Some(ctx.report_with(
                     &FIELD_LINE_DUPLICATED,
-                    "Multiple X-XSS-Protection header fields present".into(),
+                    crate::helpers::headers::singleton_field_preamble(
+                        "X-XSS-Protection",
+                        count,
+                        &crate::helpers::headers::joined_field_lines_shown(
+                            headers,
+                            "x-xss-protection",
+                        ),
+                        "the value is one setting, not a comma-separated list",
+                    ),
                 ));
             }
 
@@ -408,7 +416,8 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
         assert!(v.is_some());
-        assert!(v.unwrap().message.contains("Multiple X-XSS-Protection"));
+        let message = v.unwrap().message;
+        assert!(message.contains("written on 2 header lines"), "{message}");
     }
 
     #[test]

@@ -245,9 +245,13 @@ impl Field {
         }
 
         if count > 1 {
+            // The sentence every Item-valued field gives two lines: what they
+            // join to, and that the join fails as an Item.
             return Some(ctx.report_with(
                 &FIELD_LINE_DUPLICATED,
-                format!("Multiple {shown} header fields present"),
+                crate::helpers::structured_fields::repeated_item_field_sentence(
+                    headers, shown, count,
+                ),
             ));
         }
 
@@ -683,10 +687,11 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
         assert!(v.is_some());
-        assert!(v
-            .unwrap()
-            .message
-            .contains("Multiple Cross-Origin-Embedder-Policy"));
+        let message = v.unwrap().message;
+        assert!(
+            message.contains("written on 2 header lines") && message.contains("fails at its comma"),
+            "{message}"
+        );
     }
 
     #[test]

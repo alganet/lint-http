@@ -135,7 +135,14 @@ impl Rule for DeprecationHeaderSyntax {
             // cite(RFC 9745 § 2.1): "Deprecation is an Item Structured Header Field; its value MUST be a Date as per Section 3.3.7 of [RFC9651]."
             // cite(RFC 9110 § 5.3): "a sender MUST NOT generate multiple field lines with the same name in a message (whether in the headers or trailers) or append a field line when a field line of the same name already exists in the message, unless that field's definition allows multiple field line values to be recombined as a comma-separated list"
             if vals.len() > 1 {
-                return Some(ctx.report_with(&FIELD_LINE_DUPLICATED, "Multiple Deprecation header fields present; Deprecation is a single Structured Field Item (RFC 9745 §2.1), so a response carries at most one Deprecation field line (RFC 9110 §5.3)".into()));
+                return Some(ctx.report_with(
+                    &FIELD_LINE_DUPLICATED,
+                    crate::helpers::structured_fields::repeated_item_field_sentence(
+                        &resp.headers,
+                        "Deprecation",
+                        vals.len(),
+                    ),
+                ));
             }
 
             let hv = vals.into_iter().next()?;
@@ -316,7 +323,12 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
-        assert!(v.is_some());
+        let message = v.expect("a finding").message;
+        assert!(
+            message.contains("'@1688169599, @1688169598'")
+                && message.contains("fails at its comma"),
+            "the finding says what the lines join to and what the join costs: {message}"
+        );
         Ok(())
     }
 
