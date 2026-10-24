@@ -253,6 +253,7 @@ impl Rule for RequestUriPercentEncodingValid {
             if let Some(ch) = crate::helpers::uri::find_non_uri_char(target) {
                 let shown = crate::helpers::shown::shown_in_finding(target);
                 let shown_char = crate::helpers::shown::shown_in_finding(&ch.to_string());
+                let written = crate::helpers::uri::where_a_browser_left_it(target, ch);
 
                 return Some(ctx.report_with(
                     &URI_CHARACTER_FORBIDDEN,
@@ -261,7 +262,7 @@ impl Rule for RequestUriPercentEncodingValid {
                          of the characters a URI is composed from -- digits, letters and a few graphic \
                          symbols, the notation's terminals being US-ASCII codepoints. An octet whose \
                          character is outside that set is carried by percent-encoding it, and this one \
-                         was written raw, so no component's production derives this target",
+                         was written raw, so no component's production derives this target{written}",
                         ch as u32
                     ),
                 ));
@@ -281,6 +282,7 @@ impl Rule for RequestUriPercentEncodingValid {
                     .and_then(crate::helpers::uri::find_bracket)
             {
                 let shown = crate::helpers::shown::shown_in_finding(target);
+                let written = crate::helpers::uri::where_a_browser_left_it(target, ch);
 
                 return Some(ctx.report_with(
                     &URI_BRACKET_FORBIDDEN,
@@ -289,7 +291,7 @@ impl Rule for RequestUriPercentEncodingValid {
                          bracket is a URI character only around an IP-literal host, which is the \
                          one place the URI syntax allows it; written anywhere after the authority \
                          it is data, and data a component does not list is percent-encoded, as \
-                         '%{:02X}'",
+                         '%{:02X}'{written}",
                         crate::helpers::shown::describe_char(ch),
                         ch as u32
                     ),
@@ -329,6 +331,22 @@ mod tests {
             assert_eq!(v.rule, "request_uri_percent_encoding_valid");
             v.message
         })
+    }
+
+    /// The finding says where the repair is made when a browser would have sent
+    /// the character as written: the URL Standard's parser leaves brackets raw
+    /// in a path or a query, and `{` raw in a query only.
+    #[rstest]
+    #[case("/x?gpp=[GPP]", Some("leaves it raw in a query"))]
+    #[case("/a[b]c", Some("leaves it raw in a path"))]
+    #[case("/x?u=${US_PRIVACY}", Some("leaves it raw in a query"))]
+    #[case("/a/{x}", None)]
+    fn the_finding_names_where_a_browser_left_it(#[case] uri: &str, #[case] said: Option<&str>) {
+        let message = judge(uri, "HTTP/1.1").expect("a finding");
+        match said {
+            Some(said) => assert!(message.contains(said), "{message}"),
+            None => assert!(!message.contains("A browser's URL parser"), "{message}"),
+        }
     }
 
     /// One production, four fields, two ids. The request target, a `Referer`,

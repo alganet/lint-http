@@ -367,9 +367,10 @@ impl Rule for RefererUriValid {
                 return Some(ctx.report_with(
                     &URI_CHARACTER_FORBIDDEN,
                     format!(
-                    "Referer value '{}' holds {}, which no part of a URI is composed from: an octet outside that set is percent-encoded before the reference is formed, or the value is not a URI reference at all",
+                    "Referer value '{}' holds {}, which no part of a URI is composed from: an octet outside that set is percent-encoded before the reference is formed, or the value is not a URI reference at all{}",
                     shown_referer(value),
-                    describe_char(c)
+                    describe_char(c),
+                    crate::helpers::uri::where_a_browser_left_it(value, c)
                     ),
                 ));
             }
@@ -400,10 +401,11 @@ impl Rule for RefererUriValid {
                 return Some(ctx.report_with(
                     &URI_BRACKET_FORBIDDEN,
                     format!(
-                    "Referer value '{}' holds {} in its path or query, where a square bracket is data: the URI syntax allows one only around an IP-literal host, so anywhere else it is percent-encoded, as '%{:02X}'",
+                    "Referer value '{}' holds {} in its path or query, where a square bracket is data: the URI syntax allows one only around an IP-literal host, so anywhere else it is percent-encoded, as '%{:02X}'{}",
                     shown_referer(value),
                     describe_char(c),
-                    c as u32
+                    c as u32,
+                    crate::helpers::uri::where_a_browser_left_it(value, c)
                     ),
                 ));
             }

@@ -185,6 +185,49 @@ pub fn find_bracket(s: &str) -> Option<char> {
     s.chars().find(|c| matches!(c, '[' | ']'))
 }
 
+/// The component, `"path"` or `"query"`, in which a browser's URL parser
+/// leaves `c` as the page wrote it, where `c`'s first appearance in
+/// `path_and_query` sits in one; `None` where the parser percent-encodes it
+/// there.
+///
+/// A request a browser sends carries the URL its page or script wrote, run
+/// through the URL Standard's parser, and the parser percent-encodes only the
+/// code points its component's set holds. Neither set holds `[`, `]` or `|`,
+/// and the query's leaves `^`, `` ` ``, `{`, `}` and `\` too (a `\` in a
+/// special URL's path is read as `/`). So a finding about one of those in a
+/// browser's request is about the URL as it was written, and its repair is
+/// made there.
+// cite(URL § 1.3): "The query percent-encode set is a percent-encode set consisting of the C0 control percent-encode set and U+0020 SPACE"
+// cite(URL § 1.3): "The path percent-encode set is a percent-encode set consisting of the query percent-encode set and U+003F (?), U+005E (^), U+0060 (`), U+007B ({), and U+007D (})."
+pub fn left_raw_by_a_browser(path_and_query: &str, c: char) -> Option<&'static str> {
+    let at = path_and_query.find(c)?;
+    let in_query = path_and_query.find('?').is_some_and(|q| q < at);
+    match (in_query, c) {
+        (_, '[' | ']' | '|') => Some(if in_query { "query" } else { "path" }),
+        (true, '^' | '`' | '{' | '}' | '\\') => Some("query"),
+        _ => None,
+    }
+}
+
+/// The sentence a finding about `c` in `uri` closes with where a browser sends
+/// `c` as its page wrote it: the parser leaves it raw in that component, so a
+/// browser's request carries it however the browser behaves, and the encoding
+/// belongs to whoever wrote the URL. Empty for a character the parser
+/// encodes, or for a URI with no path or query.
+pub fn where_a_browser_left_it(uri: &str, c: char) -> String {
+    crate::helpers::request_target::extract_path_and_query_from_request_target(uri)
+        .as_deref()
+        .and_then(|pq| left_raw_by_a_browser(pq, c))
+        .map(|component| {
+            format!(
+                ". A browser's URL parser leaves it raw in a {component}, the URL Standard's \
+                 {component} percent-encode set not holding it, so it is encoded where the URL \
+                 is written"
+            )
+        })
+        .unwrap_or_default()
+}
+
 /// Whether `c` is in RFC 3986's `unreserved` set.
 ///
 /// One of the two character sets RFC 3986 builds its general component
@@ -321,6 +364,29 @@ mod tests {
     }
 
     use super::*;
+
+    /// What a browser's URL parser leaves raw, by component: brackets and `|`
+    /// in both, the five the path set adds only in a query, and nothing the
+    /// query set holds.
+    #[rstest::rstest]
+    #[case("/a/[x]", '[', Some("path"))]
+    #[case("/a?ord=[t]", '[', Some("query"))]
+    #[case("/a?v=${X}", '{', Some("query"))]
+    #[case("/a/{x}", '{', None)]
+    #[case("/a/x|y", '|', Some("path"))]
+    #[case("/a?x=\"y\"", '"', None)]
+    #[case("/a", '[', None)]
+    fn what_a_browser_leaves_raw(
+        #[case] path_and_query: &str,
+        #[case] c: char,
+        #[case] want: Option<&str>,
+    ) {
+        assert_eq!(
+            left_raw_by_a_browser(path_and_query, c),
+            want,
+            "{path_and_query}"
+        );
+    }
 
     /// What `contains_whitespace` used to assert, asked of the function that
     /// replaced it — and the five characters beside the space, which that
