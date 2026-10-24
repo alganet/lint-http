@@ -265,11 +265,15 @@ defects! {
     /// delimiter, so a sender that wrote one knew a parameter was due and wrote
     /// none of it.
     ///
-    /// `error`, level with the rest of the field's grammar, which is where this
-    /// subject puts it: `alt-value` writes a `parameter` after every `;` it
-    /// prints, and the alternative carrying the empty one is what a recipient
-    /// drops. The entry beside it reports the same loss from the other side of
-    /// the `=`.
+    /// `error`, level with the rest of the field's grammar, because `alt-value`
+    /// writes a `parameter` after every `;` it prints. The level does not rest
+    /// on what a recipient loses, and the two forms lose different things.
+    /// Chrome's parser (quiche's `SpdyAltSvcWireFormat`) and curl's both stop
+    /// at a final semicolon and keep the alternative with every parameter
+    /// before it, so `h3=":443";ma=2592000;` is read as advertised. Chrome
+    /// reads a second semicolon as the first character of a parameter name,
+    /// and refuses the whole field when that name reaches the end with no
+    /// `=`: after `h2=":443"; ;` no alternative in the field is used.
     ///
     // cite(RFC 7838 § 3): "Each "alt-value" is followed by an OPTIONAL semicolon-separated list of additional parameters, each such "parameter" comprising a name and a value."
     // cite(RFC 7838 § 3): "alt-value     = alternative *( OWS ";" OWS parameter )"

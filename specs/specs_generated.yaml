@@ -8202,25 +8202,25 @@ sources:
     snippet: 'In order to have precisely one way to represent any ALPN protocol name, the following additional constraints apply:'
     cited_by:
     - file: lint-http-rules/src/violations/alt_svc.rs
-      line: 499
+      line: 503
   - label: alt_svc (3)
     section: § 3.1
     snippet: Clients MUST ignore "persist" parameters with values other than "1".
     cited_by:
     - file: lint-http-rules/src/violations/alt_svc.rs
-      line: 531
+      line: 535
   - label: alt_svc (4)
     section: § 3.1
     snippet: This specification only defines a single value for "persist".
     cited_by:
     - file: lint-http-rules/src/violations/alt_svc.rs
-      line: 530
+      line: 534
   - label: alt_svc (5)
     section: § 8
     snippet: An internationalized domain name that appears in either the header field (Section 3) or the HTTP/2 frame (Section 4) MUST be expressed using A-labels ([RFC5890], Section 2.3.2.1).
     cited_by:
     - file: lint-http-rules/src/violations/alt_svc.rs
-      line: 378
+      line: 382
   - label: Alt-Svc grammar
     section: § 3
     snippet: Alt-Svc       = clear / 1#alt-value
@@ -8248,7 +8248,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_h3_advertisement_valid.rs
       line: 38
     - file: lint-http-rules/src/violations/alt_svc.rs
-      line: 500
+      line: 504
   - label: alt_svc_h3_advertisement_valid (3)
     section: § 3
     snippet: clear         = %s"clear"; "clear", case-sensitive
@@ -8294,7 +8294,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 511
     - file: lint-http-rules/src/violations/alt_svc.rs
-      line: 274
+      line: 278
   - label: alt_svc_header_syntax (6)
     section: § 3
     snippet: Note that the "quoted-string" syntax needs to be used because ":" is not an allowed character in "token".
@@ -8322,11 +8322,11 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 296
     - file: lint-http-rules/src/violations/alt_svc.rs
-      line: 406
+      line: 410
     - file: lint-http-rules/src/violations/alt_svc.rs
-      line: 427
+      line: 431
     - file: lint-http-rules/src/violations/alt_svc.rs
-      line: 463
+      line: 467
   - label: alt_svc_header_syntax (10)
     section: § 3
     snippet: The field value consists either of a list of values, each of which indicates one alternative service, or the keyword "clear".
@@ -8366,9 +8366,9 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_protocol_registered.rs
       line: 404
     - file: lint-http-rules/src/violations/alt_svc.rs
-      line: 275
+      line: 279
     - file: lint-http-rules/src/violations/alt_svc.rs
-      line: 344
+      line: 348
   - label: alt_svc_header_syntax (15)
     section: § 3
     snippet: alternative   = protocol-id "=" alt-authority
@@ -8392,7 +8392,7 @@ sources:
     - file: lint-http-rules/src/violations/alt_svc.rs
       line: 240
     - file: lint-http-rules/src/violations/alt_svc.rs
-      line: 305
+      line: 309
   - label: alt_svc_header_syntax (17)
     section: § 3
     snippet: protocol-id   = token ; percent-encoded ALPN protocol name
@@ -8416,7 +8416,7 @@ sources:
     - file: lint-http-rules/src/violations/alt_svc.rs
       line: 62
     - file: lint-http-rules/src/violations/alt_svc.rs
-      line: 594
+      line: 598
   - label: alt_svc_protocol_registered
     section: § 2
     snippet: An Application Layer Protocol Negotiation (ALPN) protocol name, as per [RFC7301]
