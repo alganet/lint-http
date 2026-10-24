@@ -199,7 +199,7 @@ impl Rule for XXssProtectionValueValid {
                 return Some(ctx.report_with(
                     &X_XSS_PROTECTION_INVALID,
                     format!(
-                        "X-XSS-Protection is set to '{}', which spells '{setting}' and then a further setting that no reference here defines beside it, so which behaviour a browser applies is unstated: '0' turns the filter off, and '1; mode=block' on its own has the page blocked instead of sanitized",
+                        "X-XSS-Protection is set to '{}', which spells '{setting}' and then a further setting that no reference here defines beside it, so which behaviour a browser applies is unstated: '0' turns the filter off, and '1; mode=block' on its own has the page blocked instead of sanitized; no current browser reads the field at all",
                         crate::helpers::shown::shown_in_finding(val)
                     ),
                 ));
@@ -213,7 +213,7 @@ impl Rule for XXssProtectionValueValid {
             Some(ctx.report_with(
                 &X_XSS_PROTECTION_INVALID,
                 format!(
-                    "X-XSS-Protection is set to '{}', which is neither of the two settings that keep the browser from rewriting the page: '0' turns the filter off, and '1; mode=block' has the page blocked instead of sanitized",
+                    "X-XSS-Protection is set to '{}', which is neither of the two settings that keep a browser's XSS filter from rewriting the page: '0' turns the filter off, and '1; mode=block' has the page blocked instead of sanitized. No current browser has the filter, so the rewrite is one only a browser old enough to read the field makes",
                     crate::helpers::shown::shown_in_finding(val)
                 ),
             ))
@@ -340,6 +340,11 @@ mod tests {
             found.message
         );
         assert!(found.message.contains("unstated"), "{}", found.message);
+        assert!(
+            found.message.contains("no current browser reads the field"),
+            "{}",
+            found.message
+        );
 
         // `0` beside a further setting is the same shape: the setting is
         // written, and only the combination is unaccounted for. A repeated
@@ -383,7 +388,8 @@ mod tests {
             )
             .expect("a finding");
             assert!(
-                found.message.contains("neither of the two settings"),
+                found.message.contains("neither of the two settings")
+                    && found.message.contains("No current browser has the filter"),
                 "{bare}: {}",
                 found.message
             );
