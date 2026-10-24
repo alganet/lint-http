@@ -152,10 +152,41 @@ impl Rule for EtagOrLastModifiedPresent {
             // cite(RFC 9110 § 8.8.3): "A sender MAY send the ETag field in a trailer section"
             let sent_etag = crate::helpers::headers::response_field_sections(resp)
                 .any(|(_section, fields)| fields.contains_key("etag"));
-            if status == 200 && !sent_etag && !resp.headers.contains_key("last-modified") {
-                Some(ctx.report(&VALIDATOR_MISSING))
+            if status != 200 || sent_etag || resp.headers.contains_key("last-modified") {
+                return None;
+            }
+            // What the missing validator costs depends on whether a cache may
+            // keep the response. Where `no-store` on either message forbids
+            // every cache to, no cache holds one to revalidate, and the cost
+            // left is the lost update; the entry's sentence names a cache that
+            // is not there. "Every cache" is the claim the sentence makes, so a
+            // response `no-store` beside `must-understand`, which a cache
+            // understanding the status code may ignore, keeps the first
+            // sentence.
+            // cite(RFC 9111 § 3): "A cache MUST NOT store a response to a request unless:"
+            if !crate::helpers::stored_response::no_store_forbids_every_cache(
+                &tx.request.headers,
+                &resp.headers,
+            ) {
+                Some(ctx.report_with(
+                    &VALIDATOR_MISSING,
+                    "Response 200 carries neither ETag nor Last-Modified, so no later request can \
+                     be conditional on it: a cache holding it fetches it in full again once it is \
+                     stale, and a client changing the resource cannot ask the server to refuse if \
+                     someone else changed it first; send either validator wherever its value can \
+                     be determined"
+                        .into(),
+                ))
             } else {
-                None
+                Some(ctx.report_with(
+                    &VALIDATOR_MISSING,
+                    "Response 200 carries neither ETag nor Last-Modified, so no later request can \
+                     be conditional on it. No cache may store it, since no-store forbids that, so \
+                     nothing revalidates it; what is lost is that a client changing the resource \
+                     cannot ask the server to refuse if someone else changed it first. Send either \
+                     validator wherever its value can be determined"
+                        .into(),
+                ))
             }
         };
         Vec::from_iter(finding())
@@ -240,6 +271,43 @@ mod tests {
             assert!(violation.is_none());
         }
         Ok(())
+    }
+
+    /// The cost the finding names is the one the response can have: a stored
+    /// response is revalidated in full once stale, and one `no-store` on
+    /// either message keeps from every cache costs only the lost update.
+    #[rstest]
+    #[case(&[], &[], true)]
+    #[case(&[("cache-control", "private, max-age=0")], &[], true)]
+    #[case(&[("cache-control", "no-store")], &[], false)]
+    #[case(&[], &[("cache-control", "no-store")], false)]
+    #[case(&[("cache-control", "no-store, must-understand")], &[], true)]
+    fn the_cost_named_is_the_one_the_response_has(
+        #[case] response: &[(&str, &str)],
+        #[case] request: &[(&str, &str)],
+        #[case] names_a_cache: bool,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, response);
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(request);
+        let message = crate::test_helpers::run_rule(
+            &EtagOrLastModifiedPresent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "etag_or_last_modified_present",
+            ]),
+        )
+        .expect("a finding")
+        .message;
+        assert_eq!(
+            message.contains("a cache holding it"),
+            names_a_cache,
+            "{message}"
+        );
+        assert!(
+            message.contains("cannot ask the server to refuse"),
+            "{message}"
+        );
     }
 
     /// § 8.8.3 grants `ETag` the trailer section, so a response whose tag
