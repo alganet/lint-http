@@ -2505,7 +2505,7 @@ enabled = "true"
         // this document's names for them. What it exports besides those
         // splitters is a predicate, a lookup, a sentence, or one whole cookie
         // assembled out of a walk that has already happened.
-        const NOT_A_MEMBER_WALK: [&str; 40] = [
+        const NOT_A_MEMBER_WALK: [&str; 41] = [
             "quoting_is_balanced",
             "channel_allows",
             // Which channel a request travelled, asked of its target and host.
@@ -2544,6 +2544,9 @@ enabled = "true"
             "field_lines",
             "has",
             "has_unqualified",
+            // Whether a request is the reload pair Fetch writes: a question
+            // about two whole fields, asked through `has_unqualified`.
+            "bypassed_by_fetch",
             "is",
             "is_unqualified",
             "message",

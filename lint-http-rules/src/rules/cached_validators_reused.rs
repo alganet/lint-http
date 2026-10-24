@@ -39,11 +39,15 @@ impl RuleMeta for CachedValidatorsReused {
     }
 
     fn description(&self) -> &'static str {
-        "This rule checks if the client correctly uses conditional headers (`If-None-Match`, `If-Modified-Since`, or `If-Range`) when re-requesting a resource it has previously fetched.\n\n**A request carrying any precondition is not one sent with none.** `If-Match` and `If-Unmodified-Since` ask for a `412` rather than a `304`, and a client that wrote either conditioned on the validator it was given, so the rule stays silent on them too; the entry it reports is the request that reused nothing.\n\nIf a server provides validators (like `ETag` or `Last-Modified`) in a response, a well-behaved client should use them in subsequent requests for the same resource to allow the server to return a `304 Not Modified` response, saving bandwidth and processing time.\n\n**Only an answer a `304` could have replaced is reported.** A `304` stands in for a `200` to a `GET` (RFC 9110 §15.4.5) and for nothing else. A `HEAD` answer carries no content to spare, and §4.3.5 of RFC 9111 describes an unconditional `HEAD` as a way to freshen a stored response. A range answered `206` or `416` carries its validator in `If-Range`, which yields the range or the whole representation and never a `304`. A request the origin refused is answered with every precondition ignored (§13.2.1). None of those round trips could have been shortened, so the rule stays silent on them.\n\n**An offer no cache was allowed to accept is not one that was declined.** RFC 9111 §3 decides whether the earlier exchange left a stored response at all, and a `no-store` on either of its two messages — the response's (§5.2.2.5) or the request's (§5.2.1.5) — answers no. The `ETag` beside such a directive reached no store, so the round trip this rule calls avoidable could not have been a `304`, and the rule stays silent.\n\n**An entry stored for one variant is not one a request for another declined.** §4's last condition on the pairing is §4.1's: the request now presented must match the stored request in every field the response's `Vary` nominates. A response served under `Vary: Accept-Encoding` to a request that asked for nothing is stored for the identity variant, and its validator could not have turned a request for gzip into a `304`, so the search reads past it. A response no cache was allowed to keep at all is no entry either, whatever validator or directive it carries: §3 also asks that the status be final and that the response advertise a freshness lifetime, or be `public` or `private`, or have a status defined as heuristically cacheable — a `412` with an `ETag` satisfies none of those, and the search reads past it.\n\n**The entry is the newest response a cache could have kept, not simply the last one.** An exchange that left nothing stored does not replace the entry before it, and there are two ways to leave nothing: a `no-store` response was never stored, and only GET, HEAD and POST leave a stored response behind at all (RFC 9111 §4) — a stored `GET` answers a `HEAD` and nothing else. So an `OPTIONS` or a `TRACE` between the response that handed over the validator and the request that declines it is not the entry, and reading it as one reported that no validator had been offered when one had. An ordinary `200` carrying no validator is a different matter: it *was* storable, so it replaced the entry, and after it there is nothing left to condition on."
+        "This rule checks if the client correctly uses conditional headers (`If-None-Match`, `If-Modified-Since`, or `If-Range`) when re-requesting a resource it has previously fetched.\n\n**A request carrying any precondition is not one sent with none.** `If-Match` and `If-Unmodified-Since` ask for a `412` rather than a `304`, and a client that wrote either conditioned on the validator it was given, so the rule stays silent on them too; the entry it reports is the request that reused nothing.\n\nIf a server provides validators (like `ETag` or `Last-Modified`) in a response, a well-behaved client should use them in subsequent requests for the same resource to allow the server to return a `304 Not Modified` response, saving bandwidth and processing time.\n\n**Only an answer a `304` could have replaced is reported.** A `304` stands in for a `200` to a `GET` (RFC 9110 §15.4.5) and for nothing else. A `HEAD` answer carries no content to spare, and §4.3.5 of RFC 9111 describes an unconditional `HEAD` as a way to freshen a stored response. A range answered `206` or `416` carries its validator in `If-Range`, which yields the range or the whole representation and never a `304`. A request the origin refused is answered with every precondition ignored (§13.2.1). None of those round trips could have been shortened, so the rule stays silent on them.\n\n**Nor a reload sent past the cache on purpose.** A browser's cache-bypassing reload is Fetch's \"reload\" mode, which writes `Pragma: no-cache` beside `Cache-Control: no-cache` and selects no stored response, so it holds no validator to send; RFC 9110 §13.1.2's SHOULD is addressed to a client that desires to update a stored response. A request carrying that pair is not reported. `Cache-Control: no-cache` alone asks for validation, which a validator would give, and is reported as before.\n\n**An offer no cache was allowed to accept is not one that was declined.** RFC 9111 §3 decides whether the earlier exchange left a stored response at all, and a `no-store` on either of its two messages — the response's (§5.2.2.5) or the request's (§5.2.1.5) — answers no. The `ETag` beside such a directive reached no store, so the round trip this rule calls avoidable could not have been a `304`, and the rule stays silent.\n\n**An entry stored for one variant is not one a request for another declined.** §4's last condition on the pairing is §4.1's: the request now presented must match the stored request in every field the response's `Vary` nominates. A response served under `Vary: Accept-Encoding` to a request that asked for nothing is stored for the identity variant, and its validator could not have turned a request for gzip into a `304`, so the search reads past it. A response no cache was allowed to keep at all is no entry either, whatever validator or directive it carries: §3 also asks that the status be final and that the response advertise a freshness lifetime, or be `public` or `private`, or have a status defined as heuristically cacheable — a `412` with an `ETag` satisfies none of those, and the search reads past it.\n\n**The entry is the newest response a cache could have kept, not simply the last one.** An exchange that left nothing stored does not replace the entry before it, and there are two ways to leave nothing: a `no-store` response was never stored, and only GET, HEAD and POST leave a stored response behind at all (RFC 9111 §4) — a stored `GET` answers a `HEAD` and nothing else. So an `OPTIONS` or a `TRACE` between the response that handed over the validator and the request that declines it is not the entry, and reading it as one reported that no validator had been offered when one had. An ordinary `200` carrying no validator is a different matter: it *was* storable, so it replaced the entry, and after it there is nothing left to condition on."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[RFC_9110_13_1_2, RFC_9110_13_1_3]
+        &[
+            RFC_9110_13_1_2,
+            RFC_9110_13_1_3,
+            crate::violations::cache_control::FETCH_4_6,
+        ]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -125,6 +129,18 @@ impl Rule for CachedValidatorsReused {
             // addressed to whoever sent it.
             // cite(RFC 9110 § 9.1): "The method token is case-sensitive because it might be used as a gateway to object-based systems with case-sensitive method names."
             if tx.request.method != "GET" {
+                return None;
+            }
+
+            // Nor a request sent past the cache on purpose. A browser's
+            // cache-bypassing reload is Fetch's "reload" mode, which writes
+            // `Pragma: no-cache` beside `Cache-Control: no-cache` and selects
+            // no stored response, so there was no stored response to update
+            // and no validator to send: § 13.1.2's SHOULD is written for a
+            // client that "desires to update" one. The full answer is what the
+            // reload asked for.
+            // cite(Fetch § 4.6): "If httpRequest’s cache mode is neither "no-store" nor "reload", then:"
+            if crate::helpers::cache_control::bypassed_by_fetch(&tx.request.headers) {
                 return None;
             }
 
@@ -404,6 +420,20 @@ mod tests {
         Some(vec![("etag", "\"abc123\""), ("cache-control", "max-age=0, must-revalidate")]),
         vec![("if-match", "\"abc123\"")],
         false
+    )]
+    // A cache-bypassing reload, Fetch's "reload" mode: it selects no stored
+    // response, so it has no validator to send. A `Cache-Control: no-cache`
+    // alone, or the `Pragma` beside `max-age=0`, is not that reload.
+    #[case(
+        Some(vec![("etag", "\"abc123\"")]),
+        vec![("pragma", "no-cache"), ("cache-control", "no-cache")],
+        false
+    )]
+    #[case(Some(vec![("etag", "\"abc123\"")]), vec![("cache-control", "no-cache")], true)]
+    #[case(
+        Some(vec![("etag", "\"abc123\"")]),
+        vec![("pragma", "no-cache"), ("cache-control", "max-age=0")],
+        true
     )]
     fn check_request_cases(
         #[case] prev_resp_headers: Option<Vec<(&str, &str)>>,

@@ -33,7 +33,11 @@ impl RuleMeta for CacheControlAndPragmaConsistent {
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[RFC_9111_5_4, RFC_6749_5_1, FETCH_4_6]
+        &[
+            RFC_9111_5_4,
+            RFC_6749_5_1,
+            crate::violations::cache_control::FETCH_4_6,
+        ]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -153,8 +157,6 @@ impl Rule for CacheControlAndPragmaConsistent {
         // does and to stop doing what its own algorithm requires; nearly every
         // request carrying the field on the counted web is that reload.
         // cite(Fetch § 4.6): "If httpRequest’s cache mode is "no-store" or "reload", then:"
-        // cite(Fetch § 4.6): "If httpRequest’s header list does not contain `Pragma`, then append (`Pragma`, `no-cache`) to httpRequest’s header list."
-        // cite(Fetch § 4.6): "If httpRequest’s header list does not contain `Cache-Control`, then append (`Cache-Control`, `no-cache`) to httpRequest’s header list."
         //
         // `pragma_token_valid` reads the value on both sides and defers the
         // question of whether the field belongs at all to this rule, so a
@@ -163,7 +165,7 @@ impl Rule for CacheControlAndPragmaConsistent {
         // cite(RFC 9111 § 5.4): "The "Pragma" request header field was defined for HTTP/1.0 caches, so that clients could specify a "no-cache" request"
         // cite(RFC 9111 § 5.4): "However, support for Cache-Control is now widespread.  As a result, this specification deprecates Pragma."
         if tx.request.headers.contains_key("pragma")
-            && !pragma_appended_by_fetch(&tx.request.headers)
+            && !crate::helpers::cache_control::bypassed_by_fetch(&tx.request.headers)
         {
             out.push(ctx.by_client().report_with(
                 &PRAGMA_OBSOLETE,
@@ -225,29 +227,6 @@ impl Rule for CacheControlAndPragmaConsistent {
 
         out
     }
-}
-
-/// The step of Fetch that writes the request's `Pragma` for a reload, which
-/// is why a browser's reload carries one.
-const FETCH_4_6: crate::rules::SpecRef = crate::rules::SpecRef {
-    spec: "Fetch",
-    section: Some("4.6"),
-    url: "https://fetch.spec.whatwg.org/#http-network-or-cache-fetch",
-    note: "HTTP-network-or-cache fetch — for the \"no-store\" and \"reload\" cache modes a user agent appends `Pragma: no-cache` and, where the request has none, `Cache-Control: no-cache`",
-};
-
-/// Whether a request's `Pragma` is the one Fetch appends for a reload: the
-/// field says `no-cache` and nothing else, beside a `Cache-Control` asking
-/// for `no-cache` too, which is the pair the step writes. A `Pragma` beside
-/// any other `Cache-Control`, or saying anything else, is not that pair.
-fn pragma_appended_by_fetch(headers: &hyper::HeaderMap) -> bool {
-    let lines = crate::helpers::headers::field_lines_as_written(headers, "pragma");
-    let only_no_cache = lines.iter().all(|line| {
-        crate::helpers::list::list_members_as_written(line)
-            .iter()
-            .all(|m| m.eq_ignore_ascii_case("no-cache"))
-    });
-    only_no_cache && crate::helpers::cache_control::has_unqualified(headers, "no-cache")
 }
 
 /// Whether a response's `Pragma` is the one RFC 6749 § 5.1 obliges an
