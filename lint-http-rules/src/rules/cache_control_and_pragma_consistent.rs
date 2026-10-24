@@ -29,11 +29,11 @@ impl RuleMeta for CacheControlAndPragmaConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Reports the deprecated `Pragma` field wherever it appears, and one contradiction it takes part in.\n\n**The deprecation is not direction-specific.** RFC 9111 § 5.4 opens by naming the `Pragma` *request* header field and closes with \"this specification deprecates Pragma\"; the field registry in § 11 records its status as `deprecated` with no direction attached. So a request carrying one is reported, which is the deprecated thing being done, and a response carrying one is reported too — there the field was never given a meaning at all, which § 5.4's Note states when it says `Pragma: no-cache` cannot stand in for `Cache-Control: no-cache` in a response. One entry, one retired field, and the message names which side wrote it.\n\n**Except where a later specification requires it.** RFC 6749 § 5.1 obliges an OAuth 2.0 authorization server to write `Pragma: no-cache` beside `Cache-Control: no-store` on any response containing tokens, and RFC 9111 deprecates the field without updating that sentence. So a response whose content is a token response, a JSON object carrying the `access_token` and `token_type` members § 5.1 makes required, each a non-empty string, is not reported for a `Pragma` of `no-cache`. A token response whose `Pragma` says something else is still reported, and so is one the capture cannot read as that object.\n\n**The contradiction is a heuristic and says so.** `Pragma: no-cache` asks a cache to validate with the origin and `Cache-Control: only-if-cached` asks it to answer from what it holds or fail, so a request carrying both asks for opposite things. No sentence forbids the combination.\n\nWhat a `Pragma` value may contain is `pragma_token_valid`'s question, not this rule's."
+        "Reports the deprecated `Pragma` field wherever it appears, and one contradiction it takes part in.\n\n**The deprecation is not direction-specific.** RFC 9111 § 5.4 opens by naming the `Pragma` *request* header field and closes with \"this specification deprecates Pragma\"; the field registry in § 11 records its status as `deprecated` with no direction attached. So a request carrying one is reported, which is the deprecated thing being done, and a response carrying one is reported too — there the field was never given a meaning at all, which § 5.4's Note states when it says `Pragma: no-cache` cannot stand in for `Cache-Control: no-cache` in a response. One entry, one retired field, and the message names which side wrote it.\n\n**Except where a later specification requires it.** RFC 6749 § 5.1 obliges an OAuth 2.0 authorization server to write `Pragma: no-cache` beside `Cache-Control: no-store` on any response containing tokens, and RFC 9111 deprecates the field without updating that sentence. So a response whose content is a token response, a JSON object carrying the `access_token` and `token_type` members § 5.1 makes required, each a non-empty string, is not reported for a `Pragma` of `no-cache`. A token response whose `Pragma` says something else is still reported, and so is one the capture cannot read as that object.\n\n**Nor where Fetch writes it.** Fetch's HTTP-network-or-cache fetch appends `Pragma: no-cache` to a request sent for a reload, and `Cache-Control: no-cache` beside it when the request has none, so a browser's reload carries both. A request whose `Pragma` says `no-cache` and nothing else, beside a `Cache-Control` holding `no-cache`, is that pair and is not reported; a `Pragma` beside any other `Cache-Control`, or alone, still is.\n\n**The contradiction is a heuristic and says so.** `Pragma: no-cache` asks a cache to validate with the origin and `Cache-Control: only-if-cached` asks it to answer from what it holds or fail, so a request carrying both asks for opposite things. No sentence forbids the combination.\n\nWhat a `Pragma` value may contain is `pragma_token_valid`'s question, not this rule's."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[RFC_9111_5_4, RFC_6749_5_1]
+        &[RFC_9111_5_4, RFC_6749_5_1, FETCH_4_6]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -61,6 +61,11 @@ impl RuleMeta for CacheControlAndPragmaConsistent {
                 compliance: Compliance::Compliant,
                 label: Some("(an OAuth 2.0 token response, which RFC 6749 § 5.1 requires to carry the field)"),
                 snippet: "HTTP/1.1 200 OK\nContent-Type: application/json;charset=UTF-8\nCache-Control: no-store\nPragma: no-cache\n\n{\"access_token\":\"2YotnFZFEjr1zCsicMWpAA\",\"token_type\":\"example\",\"expires_in\":3600}",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("(a browser's reload, which Fetch writes with both fields)"),
+                snippet: "GET /resource HTTP/1.1\nHost: example.com\nPragma: no-cache\nCache-Control: no-cache",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -138,8 +143,18 @@ impl Rule for CacheControlAndPragmaConsistent {
         // header field — that is the sentence quoted here — and closes by
         // deprecating it; the registry table in § 11 records the field's status
         // as `deprecated` with no direction attached. A request carrying a
-        // `Pragma` is the deprecated thing being done, and three on the counted
-        // web do it (two browser reloads and a `git` fetch) with nothing said.
+        // `Pragma` is the deprecated thing being done.
+        //
+        // Except the one a user agent is told to write. Fetch appends
+        // `Pragma: no-cache` to every request it sends for a reload, beside a
+        // `Cache-Control: no-cache` it appends too, and RFC 9111 deprecates the
+        // field without that step changing. Telling a browser to "send the
+        // directive in `Cache-Control` instead" asked it to do what it already
+        // does and to stop doing what its own algorithm requires; nearly every
+        // request carrying the field on the counted web is that reload.
+        // cite(Fetch § 4.6): "If httpRequest’s cache mode is "no-store" or "reload", then:"
+        // cite(Fetch § 4.6): "If httpRequest’s header list does not contain `Pragma`, then append (`Pragma`, `no-cache`) to httpRequest’s header list."
+        // cite(Fetch § 4.6): "If httpRequest’s header list does not contain `Cache-Control`, then append (`Cache-Control`, `no-cache`) to httpRequest’s header list."
         //
         // `pragma_token_valid` reads the value on both sides and defers the
         // question of whether the field belongs at all to this rule, so a
@@ -147,7 +162,9 @@ impl Rule for CacheControlAndPragmaConsistent {
         //
         // cite(RFC 9111 § 5.4): "The "Pragma" request header field was defined for HTTP/1.0 caches, so that clients could specify a "no-cache" request"
         // cite(RFC 9111 § 5.4): "However, support for Cache-Control is now widespread.  As a result, this specification deprecates Pragma."
-        if tx.request.headers.contains_key("pragma") {
+        if tx.request.headers.contains_key("pragma")
+            && !pragma_appended_by_fetch(&tx.request.headers)
+        {
             out.push(ctx.by_client().report_with(
                 &PRAGMA_OBSOLETE,
                 "Request contains a 'Pragma' header field; the field was defined so an HTTP/1.0 \
@@ -210,6 +227,29 @@ impl Rule for CacheControlAndPragmaConsistent {
     }
 }
 
+/// The step of Fetch that writes the request's `Pragma` for a reload, which
+/// is why a browser's reload carries one.
+const FETCH_4_6: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "Fetch",
+    section: Some("4.6"),
+    url: "https://fetch.spec.whatwg.org/#http-network-or-cache-fetch",
+    note: "HTTP-network-or-cache fetch — for the \"no-store\" and \"reload\" cache modes a user agent appends `Pragma: no-cache` and, where the request has none, `Cache-Control: no-cache`",
+};
+
+/// Whether a request's `Pragma` is the one Fetch appends for a reload: the
+/// field says `no-cache` and nothing else, beside a `Cache-Control` asking
+/// for `no-cache` too, which is the pair the step writes. A `Pragma` beside
+/// any other `Cache-Control`, or saying anything else, is not that pair.
+fn pragma_appended_by_fetch(headers: &hyper::HeaderMap) -> bool {
+    let lines = crate::helpers::headers::field_lines_as_written(headers, "pragma");
+    let only_no_cache = lines.iter().all(|line| {
+        crate::helpers::list::list_members_as_written(line)
+            .iter()
+            .all(|m| m.eq_ignore_ascii_case("no-cache"))
+    });
+    only_no_cache && crate::helpers::cache_control::has_unqualified(headers, "no-cache")
+}
+
 /// Whether a response's `Pragma` is the one RFC 6749 § 5.1 obliges an
 /// authorization server to write: the field says `no-cache` and nothing else,
 /// and the content is a token response.
@@ -255,7 +295,9 @@ mod tests {
     /// apart.
     #[rstest]
     #[case(Some("no-cache"), Some("only-if-cached"), &["pragma_obsolete", "pragma_conflicting"][..])]
-    #[case(Some("no-cache"), Some("no-cache"), &["pragma_obsolete"][..])]
+    #[case::fetchs_reload(Some("no-cache"), Some("no-cache"), &[][..])]
+    #[case::beside_max_age(Some("no-cache"), Some("max-age=0"), &["pragma_obsolete"][..])]
+    #[case::another_directive(Some("no-cache, x"), Some("no-cache"), &["pragma_obsolete"][..])]
     #[case(Some("no-cache"), None, &["pragma_obsolete"][..])]
     #[case(Some("private"), None, &["pragma_obsolete"][..])]
     #[case(None, Some("only-if-cached"), &[][..])]

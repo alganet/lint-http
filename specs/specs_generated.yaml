@@ -91,6 +91,24 @@ sources:
     cited_by:
     - file: lint-http-rules/src/violations/access_control_wildcard.rs
       line: 72
+  - label: cache_control_and_pragma_consistent
+    section: § 4.6
+    snippet: 'If httpRequest’s cache mode is "no-store" or "reload", then:'
+    cited_by:
+    - file: lint-http-rules/src/rules/cache_control_and_pragma_consistent.rs
+      line: 155
+  - label: cache_control_and_pragma_consistent (2)
+    section: § 4.6
+    snippet: If httpRequest’s header list does not contain `Cache-Control`, then append (`Cache-Control`, `no-cache`) to httpRequest’s header list.
+    cited_by:
+    - file: lint-http-rules/src/rules/cache_control_and_pragma_consistent.rs
+      line: 157
+  - label: cache_control_and_pragma_consistent (3)
+    section: § 4.6
+    snippet: If httpRequest’s header list does not contain `Pragma`, then append (`Pragma`, `no-cache`) to httpRequest’s header list.
+    cited_by:
+    - file: lint-http-rules/src/rules/cache_control_and_pragma_consistent.rs
+      line: 156
   - label: cors_response_header_syntax
     section: § 2.2.1
     snippet: To normalize a method, if it is a byte-case-insensitive match for `DELETE`, `GET`, `HEAD`, `OPTIONS`, `POST`, or `PUT`, byte-uppercase it.
@@ -6756,7 +6774,7 @@ sources:
     snippet: The authorization server MUST include the HTTP "Cache-Control" response header field [RFC2616] with a value of "no-store" in any response containing tokens, credentials, or other sensitive information, as well as the "Pragma" response header field [RFC2616] with a value of "no-cache".
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_and_pragma_consistent.rs
-      line: 173
+      line: 190
     - file: lint-http-rules/src/rules/oauth2_token_no_store.rs
       line: 101
     - file: lint-http-rules/src/violations/oauth2.rs
@@ -15535,7 +15553,7 @@ sources:
     snippet: However, support for Cache-Control is now widespread.  As a result, this specification deprecates Pragma.
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_and_pragma_consistent.rs
-      line: 149
+      line: 164
     - file: lint-http-rules/src/violations/pragma.rs
       line: 53
   - label: cache_control_directive_registered
@@ -16273,9 +16291,9 @@ sources:
     - file: lint-http-rules/src/helpers/stored_response.rs
       line: 445
     - file: lint-http-rules/src/rules/cache_control_and_pragma_consistent.rs
-      line: 106
+      line: 111
     - file: lint-http-rules/src/rules/cache_control_and_pragma_consistent.rs
-      line: 148
+      line: 163
     - file: lint-http-rules/src/rules/pragma_token_valid.rs
       line: 136
     - file: lint-http-rules/src/violations/pragma.rs
