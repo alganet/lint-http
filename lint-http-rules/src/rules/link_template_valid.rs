@@ -136,10 +136,9 @@ impl Rule for LinkTemplateValid {
         // A List is a structure over the whole field, so the lines are joined
         // before it is parsed, as RFC 9651 § 4.2 has a parser do.
         // cite(RFC 9651 § 4.2): "When generating input_bytes, parsers MUST combine all field lines in the same section (header or trailer) that case-insensitively match the field name into one comma-separated field-value, as per Section 5.2 of [HTTP]; this assures that the entire field value is processed correctly."
-        let Some(value) = crate::helpers::headers::combined_field_value_as_written(
-            &resp.headers,
-            "link-template",
-        ) else {
+        let Some(value) =
+            crate::helpers::structured_fields::joined_input_string(&resp.headers, "link-template")
+        else {
             return Vec::new();
         };
         // An empty value parses, as a List with no member to read.
@@ -250,6 +249,22 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_shipped_config(&LinkTemplateValid),
         )
+    }
+
+    /// An empty line joins like any other (RFC 9651 § 4.2), so a defective
+    /// member beside one is in a field that fails parsing and is not read.
+    #[rstest]
+    #[case(&[r#""/{x}"; rel=item"#, ""])]
+    fn an_empty_line_fails_the_field(#[case] lines: &[&str]) {
+        let pairs: Vec<(&str, &str)> = lines.iter().map(|l| ("link-template", *l)).collect();
+        let tx = crate::test_helpers::make_test_transaction_with_response(200, &pairs);
+        let found = crate::test_helpers::run_rule_all(
+            &LinkTemplateValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_shipped_config(&LinkTemplateValid),
+        );
+        assert!(found.is_empty(), "{lines:?}: {found:?}");
     }
 
     const M: &str = "link_template_member_invalid";

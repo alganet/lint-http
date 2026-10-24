@@ -183,7 +183,7 @@ impl Rule for CdnCacheControlValid {
         // A Dictionary is a structure over the whole field, so the lines are
         // joined before it is parsed, as RFC 9651 § 4.2 has a parser do.
         // cite(RFC 9651 § 4.2): "When generating input_bytes, parsers MUST combine all field lines in the same section (header or trailer) that case-insensitively match the field name into one comma-separated field-value, as per Section 5.2 of [HTTP]; this assures that the entire field value is processed correctly."
-        let Some(value) = crate::helpers::headers::combined_field_value_as_written(
+        let Some(value) = crate::helpers::structured_fields::joined_input_string(
             &resp.headers,
             "cdn-cache-control",
         ) else {
@@ -245,6 +245,22 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_shipped_config(&CdnCacheControlValid),
         )
+    }
+
+    /// An empty line joins like any other (RFC 9651 § 4.2), so a defective
+    /// member beside one is in a field that fails parsing and is not read.
+    #[rstest]
+    #[case(&["max-age=abc", ""])]
+    fn an_empty_line_fails_the_field(#[case] lines: &[&str]) {
+        let pairs: Vec<(&str, &str)> = lines.iter().map(|l| ("cdn-cache-control", *l)).collect();
+        let tx = crate::test_helpers::make_test_transaction_with_response(200, &pairs);
+        let found = crate::test_helpers::run_rule_all(
+            &CdnCacheControlValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_shipped_config(&CdnCacheControlValid),
+        );
+        assert!(found.is_empty(), "{lines:?}: {found:?}");
     }
 
     /// Each directive against the type it infers, both directions.

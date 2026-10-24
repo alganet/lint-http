@@ -18820,7 +18820,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_status_valid.rs
       line: 216
     - file: lint-http-rules/src/rules/link_template_valid.rs
-      line: 146
+      line: 145
     - file: lint-http-rules/src/rules/sec_ch_ua_valid.rs
       line: 258
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
@@ -19282,7 +19282,7 @@ sources:
     snippet: The Link-template header field's value is a List of Strings (see [STRUCTURED-FIELDS]).
     cited_by:
     - file: lint-http-rules/src/rules/link_template_valid.rs
-      line: 165
+      line: 164
     - file: lint-http-rules/src/violations/link_template.rs
       line: 46
   - label: link_template_valid (2)
@@ -19290,7 +19290,7 @@ sources:
     snippet: The link context and link relation type for the link (as defined in Section 2 of [WEB-LINKING]) are conveyed using the 'anchor' and 'rel' Parameters, as they are for the Link header field in Section 3 of [WEB-LINKING]. Their values MUST be Strings.
     cited_by:
     - file: lint-http-rules/src/rules/link_template_valid.rs
-      line: 187
+      line: 186
     - file: lint-http-rules/src/violations/link_template.rs
       line: 68
   - label: link_template_valid (3)
@@ -19298,7 +19298,7 @@ sources:
     snippet: These Parameter values MUST be Strings, unless they contain non-ASCII characters, in which case they MUST be Display Strings.
     cited_by:
     - file: lint-http-rules/src/rules/link_template_valid.rs
-      line: 197
+      line: 196
     - file: lint-http-rules/src/violations/link_template.rs
       line: 69
   - label: structured_headers_valid
