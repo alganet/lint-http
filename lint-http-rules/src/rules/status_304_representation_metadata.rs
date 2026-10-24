@@ -168,7 +168,7 @@ impl Rule for Status304RepresentationMetadata {
                 Some(ctx.report_with(
                     &STATUS_304_METADATA_FORBIDDEN,
                     format!(
-                        "A 304 Not Modified sends {field}: \"{shown}\", which is representation \
+                        "A 304 Not Modified sends {field}: '{shown}', which is representation \
                          metadata and not one of the fields the status code is required to carry: \
                          the response exists to transfer as little as possible when the recipient \
                          already holds the representation"
@@ -210,6 +210,15 @@ mod tests {
     #[case("content-type", "text/html", "Content-Type", "text/html")]
     #[case("content-encoding", "gzip", "Content-Encoding", "gzip")]
     #[case("content-language", "en", "Content-Language", "en")]
+    // A value carrying quotes of its own stays inside the sentence's: the
+    // sentence used to delimit it with double quotes, and a profile parameter
+    // read as two quoted strings ending in `""`.
+    #[case(
+        "content-type",
+        "application/json; profile=\"https://example.com/p\"",
+        "Content-Type",
+        "application/json; profile=\"https://example.com/p\""
+    )]
     fn a_member_of_the_class_is_reported_and_names_itself(
         #[case] field: &str,
         #[case] value: &str,
@@ -223,7 +232,7 @@ mod tests {
         assert!(
             found[0]
                 .message
-                .contains(&format!("{shown_field}: \"{shown_value}\"")),
+                .contains(&format!("{shown_field}: '{shown_value}',")),
             "{field}: {}",
             found[0].message
         );
