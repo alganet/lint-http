@@ -53,6 +53,15 @@ pub const RFC_9530_4: SpecRef = SpecRef {
     note: "`Want-Content-Digest` / `Want-Repr-Digest`: a Dictionary whose values are Integers in the range 0 to 10 inclusive",
 };
 
+/// The registry an RFC 9530 field's keys are asked of, and the status each
+/// algorithm in it carries.
+pub const RFC_9530_5: SpecRef = SpecRef {
+    spec: "RFC 9530",
+    section: Some("5"),
+    url: "https://www.rfc-editor.org/rfc/rfc9530.html#section-5",
+    note: "Hash Algorithm Considerations and Registration: the \"Hash Algorithms for HTTP Digest Fields\" registry, keyed by the Dictionary key the four fields write, and the recommendation to use its `Active` algorithms",
+};
+
 /// The legacy `instance-digest`: an algorithm, an `=`, and the encoded output
 /// of the digest.
 pub const RFC_3230_4_2: SpecRef = SpecRef {
@@ -278,6 +287,37 @@ defects! {
 
     /// A `Want-*` weight that is not an Integer: `sha-256=1.5`, `sha-256=high`.
     ///
+    /// An RFC 9530 field keyed by an algorithm the IANA registry does not hold:
+    /// `Content-Digest: sha256=:…:`, where SHA-256's key is `sha-256`.
+    ///
+    /// **The key is the algorithm**, and nothing else in the member says which
+    /// one computed the digest. § 5 keys each registered algorithm by the
+    /// Dictionary key the four fields write, so a recipient checks a digest by
+    /// looking its key up, and a key the registry does not hold is a digest it
+    /// has no algorithm for. It may ignore any digest anyway (§ 2); this is
+    /// one it can do nothing else with.
+    ///
+    /// The registry's `Deprecated` keys (`md5`, `sha`, the checksums) are
+    /// registered and are not this entry: § 5 lets them preserve integrity
+    /// against corruption and refuses them where the digest is signed for
+    /// authenticity, which a message signature covering the field would
+    /// show, and no entry reads that pairing yet.
+    ///
+    /// `warn`, with [`DIGEST_VALUE_MALFORMED`] and for its reason: what is
+    /// lost is the integrity check the sender meant to provide, and the
+    /// exchange is otherwise untouched. The cited sentence recommends the
+    /// `Active` algorithms, and an unregistered key is none of them.
+    ///
+    // cite(RFC 9530 § 5): "Algorithms with a status value of "Active" are suitable for many purposes and it is RECOMMENDED that applications use these algorithms."
+    DIGEST_ALGORITHM_UNREGISTERED = {
+        id: "digest_algorithm_unregistered",
+        title: "Digest field names an algorithm the IANA registry does not hold",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_9530_5],
+        strength: Strength::Should,
+    }
+
     /// § 4 gives the value a type, and a Dictionary value that is not of the
     /// type the field defines is a member a recipient cannot read. **Separate
     /// from [`DIGEST_PREFERENCE_INVALID`] because the two fail at different

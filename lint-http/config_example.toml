@@ -2160,6 +2160,11 @@ severity = "error"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.digest_algorithm_unregistered]
+# Digest field names an algorithm the IANA registry does not hold
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
+
 [violations.digest_challenge_algorithm_duplicated]
 # Two Digest challenges for one realm offer the same algorithm
 # MUST obliges the sender, so this defaults to error.

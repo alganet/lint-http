@@ -1084,7 +1084,7 @@ sources:
     snippet: If label is an ASCII case-insensitive match for any of the labels listed in the table below, then return the corresponding encoding; otherwise return failure.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 88
+      line: 93
     - file: lint-http-rules/src/rules/charset_registered.rs
       line: 296
     - file: lint-http-rules/src/rules/media_type_charset_valid.rs
@@ -1094,7 +1094,7 @@ sources:
     snippet: Remove any leading and trailing ASCII whitespace from label.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 89
+      line: 94
   - label: mod
     section: § 3
     snippet: This specification depends on the Infra Standard.
@@ -3775,33 +3775,33 @@ sources:
     snippet: instance-digest = digest-algorithm "=" <encoded digest output>
     cited_by:
     - file: lint-http-rules/src/violations/digest.rs
-      line: 217
+      line: 226
   - label: digest_header_syntax
     section: § 4.1.1
     snippet: All digest-algorithm values are case-insensitive.
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 776
+      line: 778
   - label: digest_header_syntax (2)
     section: § 4.1.1
     snippet: digest-algorithm = token
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 629
+      line: 631
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 775
+      line: 777
   - label: digest_header_syntax (3)
     section: § 4.3.1
     snippet: The Want-Digest message header field indicates the sender's desire to receive an instance digest
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 356
+      line: 358
   - label: digest_header_syntax (4)
     section: § 4.3.1
     snippet: 'Want-Digest = "Want-Digest" ":" #(digest-algorithm [ ";" "q" "=" qvalue])'
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 220
+      line: 222
 - label: RFC 3986
   url: https://www.rfc-editor.org/rfc/rfc3986.html
   fragments:
@@ -7234,9 +7234,9 @@ sources:
     - file: lint-http-rules/src/rules/content_md5_vs_digest_preference.rs
       line: 137
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 301
+      line: 303
     - file: lint-http-rules/src/violations/digest.rs
-      line: 121
+      line: 130
   - label: problem_details_structure_valid
     section: § 6.5.11
     snippet: The 413 (Payload Too Large) status code indicates that the server is refusing to process a request because the request payload is larger than the server is willing or able to process.
@@ -11645,7 +11645,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1295
     - file: lint-http-rules/src/registries/mod.rs
-      line: 54
+      line: 59
     - file: lint-http-rules/src/rules/auth_scheme_registered.rs
       line: 190
     - file: lint-http-rules/src/rules/basic_auth_base64_valid.rs
@@ -13007,7 +13007,7 @@ sources:
     - file: lint-http-rules/src/helpers/response_content.rs
       line: 91
     - file: lint-http-rules/src/registries/mod.rs
-      line: 52
+      line: 57
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 374
     - file: lint-http-rules/src/rules/charset_present.rs
@@ -13205,7 +13205,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_language_weight_valid.rs
       line: 290
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 709
+      line: 711
     - file: lint-http-rules/src/violations/qvalue.rs
       line: 97
   - label: lint-http-rules/src/helpers/reference.rs
@@ -13703,7 +13703,7 @@ sources:
     - file: lint-http-rules/src/registries/field_statuses.rs
       line: 14
     - file: lint-http-rules/src/registries/mod.rs
-      line: 141
+      line: 163
     - file: lint-http-rules/src/rules/retired_field_names.rs
       line: 144
     - file: lint-http-rules/src/rules/vary_header_valid.rs
@@ -13727,13 +13727,13 @@ sources:
     snippet: The reason phrases listed here are only recommendations -- they can be replaced by local equivalents or left out altogether without affecting the protocol.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 190
+      line: 212
   - label: lint-http-rules/src/registries/mod.rs (2)
     section: § 5.1
     snippet: Field names are case-insensitive and ought to be registered within the "Hypertext Transfer Protocol (HTTP) Field Name Registry"; see Section 16.3.1.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 120
+      line: 142
     - file: lint-http-rules/src/rules/post_creates_resource.rs
       line: 143
     - file: lint-http-rules/src/rules/trailer_fields_valid.rs
@@ -13747,7 +13747,7 @@ sources:
     snippet: In both cases, charset names are matched case-insensitively.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 53
+      line: 58
     - file: lint-http-rules/src/rules/charset_registered.rs
       line: 80
     - file: lint-http-rules/src/rules/charset_registered.rs
@@ -18660,13 +18660,13 @@ sources:
     snippet: This document obsoletes RFC 3230 and the Digest and Want-Digest HTTP fields.
     cited_by:
     - file: lint-http-rules/src/violations/digest.rs
-      line: 101
+      line: 110
   - label: content-digest dictionary
     section: § 2
     snippet: 'It is a Dictionary (see Section 3.2 of [STRUCTURED-FIELDS]), where each:'
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 226
+      line: 228
     - file: lint-http-rules/src/violations/digest.rs
       line: 29
   - label: digest_header_syntax
@@ -18674,37 +18674,45 @@ sources:
     snippet: key conveys the hashing algorithm (see Section 5) used to compute the digest;
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 904
+      line: 906
   - label: digest_header_syntax (2)
     section: § 2
     snippet: value is a Byte Sequence (Section 3.3.5 of [STRUCTURED-FIELDS]) that conveys an encoded version of the byte output produced by the digest calculation.
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 919
+      line: 927
     - file: lint-http-rules/src/violations/digest.rs
-      line: 245
+      line: 254
   - label: digest_header_syntax (3)
     section: § 4
     snippet: If Want-Content-Digest or Want-Repr-Digest are used in a response, it indicates that the server would like the client to provide the respective Integrity field on future requests.
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 357
+      line: 359
   - label: digest_header_syntax (4)
     section: § 4
     snippet: 'Want-Content-Digest and Want-Repr-Digest are of type Dictionary where each:'
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 230
+      line: 232
   - label: want-digest preference type
     section: § 4
     snippet: value is an Integer (Section 3.3.1 of [STRUCTURED-FIELDS]) that conveys an ascending, relative, weighted preference. It must be in the range 0 to 10 inclusive.
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 1006
+      line: 1043
     - file: lint-http-rules/src/violations/digest.rs
-      line: 290
+      line: 330
     - file: lint-http-rules/src/violations/digest.rs
-      line: 312
+      line: 352
+  - label: digest_header_syntax (5)
+    section: § 5
+    snippet: Algorithms with a status value of "Active" are suitable for many purposes and it is RECOMMENDED that applications use these algorithms.
+    cited_by:
+    - file: lint-http-rules/src/rules/digest_header_syntax.rs
+      line: 986
+    - file: lint-http-rules/src/violations/digest.rs
+      line: 311
   - label: lint-http-rules/src/helpers/field_placement.rs
     section: § 2
     snippet: Content-Digest can be sent in a trailer section.
@@ -18714,7 +18722,7 @@ sources:
     - file: lint-http-rules/src/rules/content_md5_vs_digest_preference.rs
       line: 111
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 1155
+      line: 1198
   - label: lint-http-rules/src/helpers/field_placement.rs (2)
     section: § 3
     snippet: Repr-Digest can be sent in a trailer section.
@@ -18722,7 +18730,13 @@ sources:
     - file: lint-http-rules/src/helpers/field_placement.rs
       line: 225
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 1156
+      line: 1199
+  - label: lint-http-rules/src/registries/digest_algorithms.rs
+    section: § 5
+    snippet: An initial set of algorithms will be registered with IANA in the "Hash Algorithms for HTTP Digest Fields" registry; see Section 7.2.
+    cited_by:
+    - file: lint-http-rules/src/registries/digest_algorithms.rs
+      line: 14
 - label: RFC 9651
   url: https://www.rfc-editor.org/rfc/rfc9651.html
   fragments:
@@ -18743,13 +18757,13 @@ sources:
     snippet: To preserve forward compatibility, field specifications are discouraged from defining the presence of an unrecognized parameter as an error condition.
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 565
+      line: 567
   - label: digest_header_syntax (2)
     section: § 3.2
     snippet: the values are Items (Section 3.3) or arrays of Items, both of which can be Parameterized (Section 3.1.2).
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 564
+      line: 566
   - label: lint-http-rules/src/helpers/cache_control.rs
     section: § 4.2.2
     snippet: Note that when duplicate Dictionary keys are encountered, all but the last instance are ignored.
@@ -18757,7 +18771,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 695
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 820
+      line: 822
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 419
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
@@ -18905,7 +18919,7 @@ sources:
     - file: lint-http-rules/src/rules/cdn_cache_control_valid.rs
       line: 185
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 1169
+      line: 1212
     - file: lint-http-rules/src/rules/link_template_valid.rs
       line: 138
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
@@ -19083,7 +19097,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 672
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 572
+      line: 574
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
       line: 218
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
@@ -19190,6 +19204,8 @@ sources:
       line: 280
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 308
+    - file: lint-http-rules/src/registries/mod.rs
+      line: 116
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 642
   - label: lint-http-rules/src/helpers/structured_fields.rs (49)
@@ -19341,7 +19357,7 @@ sources:
     snippet: Given an array of bytes as input_bytes that represent the chosen field's field-value (which is empty if that field is not present) and field_type (one of "dictionary", "list", or "item"), return the parsed field value.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 106
+      line: 128
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
       line: 524
   - label: lint-http-rules/src/registries/structured_types.rs

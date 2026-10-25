@@ -15,7 +15,7 @@ RFC 9530 obsoletes RFC 3230 and defines modern Integrity fields: `Content-Digest
 - **Integrity preference** fields (`Want-Content-Digest`, `Want-Repr-Digest`) use algorithm=weight pairs where weight is an integer in 0..=10.
 - **Obsolete field**: presence of `Content-MD5` is flagged. It was removed from HTTP by RFC 7231 (not by RFC 9530, which does not mention it); prefer `Content-Digest`. On a response whose content is not the representation — a `206`, or one with no content such as the answer to `HEAD` — the two RFC 9530 fields digest different octets, and the finding names `Repr-Digest` for a value over the whole representation.
 
-Algorithm names in the RFC 9530 fields are structured-field Dictionary keys and so must be lowercase (`sha-256`, not the `SHA-256` spelling used by the obsolete `Digest` field, whose algorithm token is case-insensitive).
+Algorithm names in the RFC 9530 fields are structured-field Dictionary keys and so must be lowercase (`sha-256`, not the `SHA-256` spelling used by the obsolete `Digest` field, whose algorithm token is case-insensitive). A key must also be one the IANA "Hash Algorithms for HTTP Digest Fields" registry holds (RFC 9530 §5): `sha256` is no algorithm a recipient looks up, where SHA-256's key is `sha-256`.
 
 **A key written twice is the finding, not the member it replaced.** RFC 9651 §4.2.2 keeps the last member of a repeated key, so in `Want-Content-Digest: sha-256=11, sha-256=5` the `11` is text no recipient reads: the repetition is reported, once per key, and only the member kept is judged. A Dictionary that fails to parse is discarded whole, and there every member is judged as written.
 
@@ -25,6 +25,7 @@ Algorithm names in the RFC 9530 fields are structured-field Dictionary keys and 
 
 - [base64_malformed](../violations/base64_malformed.md) — Value is not a base64 encoding
 - [content_md5_obsolete](../violations/content_md5_obsolete.md) — Content-MD5 is a field HTTP removed
+- [digest_algorithm_unregistered](../violations/digest_algorithm_unregistered.md) — Digest field names an algorithm the IANA registry does not hold
 - [digest_equals_missing](../violations/digest_equals_missing.md) — Digest member is written without its '='
 - [digest_field_obsolete](../violations/digest_field_obsolete.md) — Digest or Want-Digest is a field RFC 9530 retired
 - [digest_member_empty](../violations/digest_member_empty.md) — Digest field writes a comma with no member beside it
@@ -51,6 +52,7 @@ Algorithm names in the RFC 9530 fields are structured-field Dictionary keys and 
 - [RFC 9530 §2](https://www.rfc-editor.org/rfc/rfc9530.html#section-2): `Content-Digest`: a Dictionary keyed by hashing algorithm whose values are Byte Sequences
 - [RFC 9530 §3](https://www.rfc-editor.org/rfc/rfc9530.html#section-3): `Repr-Digest`: the same syntax over representation data rather than message content
 - [RFC 9530 §4](https://www.rfc-editor.org/rfc/rfc9530.html#section-4): `Want-Content-Digest` / `Want-Repr-Digest`: a Dictionary whose values are Integers in the range 0 to 10 inclusive
+- [RFC 9530 §5](https://www.rfc-editor.org/rfc/rfc9530.html#section-5): Hash Algorithm Considerations and Registration: the "Hash Algorithms for HTTP Digest Fields" registry, keyed by the Dictionary key the four fields write, and the recommendation to use its `Active` algorithms
 - [RFC 3230 §4.1.1](https://www.rfc-editor.org/rfc/rfc3230.html#section-4.1.1): Historical `Digest` / `Want-Digest`, obsoleted by RFC 9530: `digest-algorithm = token`, case-insensitive — which is why uppercase is valid there and not in the structured fields
 - [RFC 3230 §4.3.1](https://www.rfc-editor.org/rfc/rfc3230.html#section-4.3.1): Historical `Want-Digest`, obsoleted by RFC 9530: `#(digest-algorithm [ ";" "q" "=" qvalue])` — each algorithm may carry a weight, in RFC 2616's notation, which lets whitespace stand around the `;` and the `=`
 - [RFC 7231 §Appendix B](https://www.rfc-editor.org/rfc/rfc7231.html#appendix-B): Where `Content-MD5` was removed from HTTP — RFC 9530 does not mention the field at all
@@ -92,6 +94,14 @@ Content-Digest: sha-256=:YWJj:;note="a, b"
 ```http
 Content-Digest: sha-256=dGVzdA==   # missing the required ':' byte sequence delimiters
 ```
+
+### ❌ Bad — the registry keys SHA-256 as `sha-256`, so `sha256` names no algorithm a recipient knows
+
+```http
+Content-Digest: sha256=:YWJj:
+```
+
+### ❌ Bad
 
 ```http
 Digest: SHA-256=not-base64!  # legacy Digest is obsoleted by RFC 9530 and will be reported
