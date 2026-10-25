@@ -980,6 +980,23 @@ const RENAMED_VIOLATIONS: &[(&str, &str)] = &[
     ("field_name_unregistered", "field_name_unlisted"),
 ];
 
+/// Ids the catalogue split, each with the ids that report what it did. A
+/// `[violations.<old>]` table fails validation naming them, since no one of
+/// them is the old id's whole meaning and the operator decides which to set.
+///
+/// `base64_malformed` was the digest fields' answer for any value that did not
+/// decode, under a sentence about characters outside the alphabet; those
+/// fields now say which of RFC 4648's three checks failed, as every other
+/// reader of the encoding does.
+const SPLIT_VIOLATIONS: &[(&str, &[&str])] = &[(
+    "base64_malformed",
+    &[
+        "base64_character_forbidden",
+        "base64_quantum_malformed",
+        "base64_pad_bits_invalid",
+    ],
+)];
+
 /// Check every `[violations.<id>]` table: it sets a severity, or switches the
 /// defect off, or both; it sets nothing else; and it names a defect in the
 /// catalogue.
@@ -1002,6 +1019,12 @@ fn validate_violation_overrides(config: &crate::config::Config) -> anyhow::Resul
         if let Some((_, now)) = RENAMED_VIOLATIONS.iter().find(|(was, _)| was == id) {
             return Err(anyhow::anyhow!(
                 "Violation '{id}' was renamed to '{now}': rename the [violations.{id}] table to [violations.{now}]"
+            ));
+        }
+        if let Some((_, now)) = SPLIT_VIOLATIONS.iter().find(|(was, _)| was == id) {
+            return Err(anyhow::anyhow!(
+                "Violation '{id}' was split into {}: replace the [violations.{id}] table with one for each that it should still configure",
+                now.iter().map(|n| format!("'{n}'")).collect::<Vec<_>>().join(", ")
             ));
         }
         let Some(table) = value.as_table() else {
@@ -3128,6 +3151,32 @@ enabled = "true"
                 .expect_err("a renamed id must fail")
                 .to_string();
             assert!(msg.contains(&format!("renamed to '{now}'")), "{msg}");
+        }
+    }
+
+    /// A table naming a split id names every id it became.
+    #[test]
+    fn a_split_violation_id_names_the_ids_it_became() {
+        for (was, now) in SPLIT_VIOLATIONS {
+            assert!(
+                crate::violations::by_id(was).is_none(),
+                "{was} is still in the catalogue"
+            );
+            let mut cfg = crate::config::Config::default();
+            cfg.violations.insert(
+                (*was).to_string(),
+                toml::Value::Table(toml::toml! { severity = "info" }),
+            );
+            let msg = validate_rules(&cfg)
+                .expect_err("a split id must fail")
+                .to_string();
+            for id in *now {
+                assert!(
+                    crate::violations::by_id(id).is_some(),
+                    "{id} is not in the catalogue"
+                );
+                assert!(msg.contains(&format!("'{id}'")), "{msg}");
+            }
         }
     }
 

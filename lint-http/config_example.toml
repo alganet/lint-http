@@ -1373,11 +1373,6 @@ severity = "warn"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
-[violations.base64_malformed]
-# Value is not a base64 encoding
-# MUST obliges the sender, so this defaults to error.
-severity = "error"
-
 [violations.base64_pad_bits_invalid]
 # Final base64 symbol carries bits a conforming encoder zeroes
 # MUST obliges the sender, so this defaults to error.

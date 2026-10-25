@@ -76,7 +76,6 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [authority_userinfo_forbidden](violations/authority_userinfo_forbidden.md) — An :authority carries the deprecated userinfo subcomponent
 - [authority_value_conflicting](violations/authority_value_conflicting.md) — An :authority and Host are one authority in two spellings
 - [base64_character_forbidden](violations/base64_character_forbidden.md) — Value holds an octet outside the base64 alphabet
-- [base64_malformed](violations/base64_malformed.md) — Value is not a base64 encoding
 - [base64_pad_bits_invalid](violations/base64_pad_bits_invalid.md) — Final base64 symbol carries bits a conforming encoder zeroes
 - [base64_quantum_malformed](violations/base64_quantum_malformed.md) — Value is not a whole number of base64 groups
 - [basic_credentials_control_character_forbidden](violations/basic_credentials_control_character_forbidden.md) — Basic credentials hold a control character
