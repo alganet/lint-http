@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-//! The IANA "Media Types" registry, as last updated on 2026-10-09.
+//! The IANA "Media Types" registry, as last updated on 2026-10-22.
 //!
 //! Every `type/subtype` its top-level tables list, folded to lowercase and sorted.
 //!
@@ -1032,6 +1032,7 @@ pub(super) const NAMES: &[&str] = &[
     "application/vnd.geonext",
     "application/vnd.geoplan",
     "application/vnd.geospace",
+    "application/vnd.geovirtuallis.geov+zip",
     "application/vnd.gerber",
     "application/vnd.globalplatform.card-content-mgt",
     "application/vnd.globalplatform.card-content-mgt-response",
@@ -1197,6 +1198,7 @@ pub(super) const NAMES: &[&str] = &[
     "application/vnd.mason+json",
     "application/vnd.maxar.archive.3tz+zip",
     "application/vnd.maxmind.maxmind-db",
+    "application/vnd.mcap",
     "application/vnd.mcd",
     "application/vnd.mdl",
     "application/vnd.mdl-mbsdf",
@@ -1521,6 +1523,7 @@ pub(super) const NAMES: &[&str] = &[
     "application/vnd.patientecommsdoc",
     "application/vnd.pawaafile",
     "application/vnd.pcos",
+    "application/vnd.penguin-pn.theuip",
     "application/vnd.pg.format",
     "application/vnd.pg.osasli",
     "application/vnd.phbk+xml",
@@ -1927,6 +1930,7 @@ pub(super) const NAMES: &[&str] = &[
     "audio/pcmu",
     "audio/pcmu-wb",
     "audio/prs.aaud",
+    "audio/prs.elupon-eua",
     "audio/prs.sid",
     "audio/qcelp",
     "audio/raptorfec",
@@ -2218,6 +2222,7 @@ pub(super) const NAMES: &[&str] = &[
     "text/provenance-notation",
     "text/prs.fallenstein.rst",
     "text/prs.lines.tag",
+    "text/prs.mtsv",
     "text/prs.prop.logic",
     "text/prs.texi",
     "text/qml",
