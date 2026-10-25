@@ -283,7 +283,7 @@ impl Rule for PriorityHeaderSyntax {
 /// The finding when the whole field is gone, framed as what that costs.
 fn whole_field(section: Section, msg: &str) -> String {
     format!(
-        "the {} Priority field fails Structured Fields parsing, so a recipient discards every \
+        "The {} Priority field fails Structured Fields parsing, so a recipient discards every \
          priority parameter in it and prioritizes as if the field were absent: {}",
         section.name(),
         msg
@@ -293,7 +293,7 @@ fn whole_field(section: Section, msg: &str) -> String {
 /// The finding when the field parsed and one parameter of it will be dropped.
 fn ignored(section: Section, key: &str, name: &str, reason: &str, default: &str) -> String {
     format!(
-        "the {} Priority field's {} ({}) {}, so a recipient MUST ignore it {}",
+        "The {} Priority field's {} ({}) {}, so a recipient MUST ignore it {}",
         section.name(),
         name,
         key,
@@ -378,7 +378,7 @@ fn validate_priority(
                 out.push((
                     &STRUCTURED_FIELD_KEY_DUPLICATED,
                     format!(
-                        "the {} Priority field gives '{}' more than once; all but the last are \
+                        "The {} Priority field gives '{}' more than once; all but the last are \
                          ignored, so the earlier one has no effect",
                         section.name(),
                         m.key
@@ -399,7 +399,7 @@ fn validate_priority(
             out.push((
                 &crate::violations::structured_fields::STRUCTURED_FIELD_PARAMETER_DUPLICATED,
                 format!(
-                    "the {} Priority field gives the parameter '{}' more than once on the member \
+                    "The {} Priority field gives the parameter '{}' more than once on the member \
                      '{}'; all but the last are ignored, so the earlier ones have no effect",
                     section.name(),
                     crate::helpers::shown::shown_in_finding(key),
