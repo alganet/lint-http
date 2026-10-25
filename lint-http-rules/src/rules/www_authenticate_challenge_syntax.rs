@@ -1285,8 +1285,8 @@ mod tests {
         assert_eq!(
             messages,
             [
-                "Invalid character ' ' in WWW-Authenticate auth-param value for 'realm'",
-                "Invalid character ' ' in WWW-Authenticate auth-param value for 'charset'",
+                "Invalid character ' ' in WWW-Authenticate auth-param value 'a b' for 'realm'",
+                "Invalid character ' ' in WWW-Authenticate auth-param value 'u tf' for 'charset'",
             ]
         );
     }

@@ -616,7 +616,7 @@ mod tests {
     )]
     #[case(
         b"Custom a=b\xa0c",
-        "Invalid character 0xA0 in Authorization auth-param value for 'a'"
+        "Invalid character 0xA0 in Authorization auth-param value 'b\\u{a0}c' for 'a'"
     )]
     #[case(
         b"Custom r\xa0alm=b",
@@ -772,14 +772,14 @@ mod tests {
         &[("authorization", "Custom a=, b=c d")],
         &[
             "Authorization auth-param 'a' has nothing after its '='",
-            "Invalid character ' ' in Authorization auth-param value for 'b'",
+            "Invalid character ' ' in Authorization auth-param value 'c d' for 'b'",
         ]
     )]
     #[case(
         &[("authorization", "B@d x"), ("proxy-authorization", "Custom b=c d")],
         &[
             "Invalid character '@' in Authorization auth-scheme",
-            "Invalid character ' ' in Proxy-Authorization auth-param value for 'b'",
+            "Invalid character ' ' in Proxy-Authorization auth-param value 'c d' for 'b'",
         ]
     )]
     #[case(
