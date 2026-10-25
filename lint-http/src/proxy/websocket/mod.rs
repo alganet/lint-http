@@ -52,7 +52,7 @@ pub(super) fn is_websocket_upgrade<B>(req: &Request<B>) -> bool {
     if req.version() == hyper::Version::HTTP_10 {
         return false;
     }
-    let connection_tokens = parse_connection_tokens(req.headers().get(hyper::header::CONNECTION));
+    let connection_tokens = parse_connection_tokens(req.headers());
     let has_upgrade = connection_tokens.contains("upgrade");
     let is_websocket =
         crate::helpers::headers::combined_field_value_as_written(req.headers(), "upgrade")

@@ -1119,15 +1119,15 @@ mod tests {
 
         // Also verify that parse_connection_tokens handles various token formats
         use hyper::header::HeaderValue;
-        let parsed = crate::proxy::hop_by_hop::parse_connection_tokens(Some(
-            &HeaderValue::from_static("keep-alive, Foo ,"),
-        ));
+        let one = |line: &'static str| {
+            let mut headers = hyper::HeaderMap::new();
+            headers.insert(hyper::header::CONNECTION, HeaderValue::from_static(line));
+            crate::proxy::hop_by_hop::parse_connection_tokens(&headers)
+        };
+        let parsed = one("keep-alive, Foo ,");
         assert_eq!(parsed.len(), 2);
         assert!(parsed.contains("foo"));
-        assert!(crate::proxy::hop_by_hop::parse_connection_tokens(Some(
-            &HeaderValue::from_static(" , ,a,b")
-        ))
-        .contains("a"));
+        assert!(one(" , ,a,b").contains("a"));
 
         // Now ensure a static hop-by-hop header like 'transfer-encoding' is removed
         Mock::given(wiremock::matchers::method("GET"))

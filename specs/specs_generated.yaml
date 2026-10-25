@@ -10461,7 +10461,7 @@ sources:
     - file: lint-http-rules/src/rules/connection_header_tokens_valid.rs
       line: 130
     - file: lint-http/src/proxy/hop_by_hop.rs
-      line: 108
+      line: 112
   - label: connection_header_tokens_valid (4)
     section: § 7.6.1
     snippet: The "Connection" header field allows the sender to list desired control options for the current connection.
@@ -12565,7 +12565,9 @@ sources:
     - file: lint-http/src/proxy/exchange.rs
       line: 588
     - file: lint-http/src/proxy/hop_by_hop.rs
-      line: 125
+      line: 102
+    - file: lint-http/src/proxy/hop_by_hop.rs
+      line: 129
   - label: lint-http-rules/src/helpers/field_placement.rs (10)
     section: § 8.8.3
     snippet: A sender MAY send the ETag field in a trailer section
@@ -13783,7 +13785,7 @@ sources:
     snippet: 'Connection = #connection-option connection-option = token'
     cited_by:
     - file: lint-http/src/proxy/hop_by_hop.rs
-      line: 105
+      line: 109
   - label: location
     section: § 15.4
     snippet: A client SHOULD detect and intervene in cyclical redirections (i.e., "infinite" redirection loops).

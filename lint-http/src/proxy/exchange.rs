@@ -427,7 +427,7 @@ pub(super) fn upstream_request_builder(
     let mut builder = Request::builder().method(method).uri(uri);
     let generated_host = forwarded_host(uri);
     let mut host_written = false;
-    let connection_hop_headers = parse_connection_tokens(headers.get(hyper::header::CONNECTION));
+    let connection_hop_headers = parse_connection_tokens(headers);
     for (name, value) in headers.iter() {
         // `HeaderName::as_str()` is already lowercase, so it can be matched
         // against the (lowercase) hop-by-hop set directly without normalizing.
@@ -496,7 +496,7 @@ pub(super) fn build_upstream_request(
 /// [`upgrade_fields`]; it used to be exempt whole, which relayed every other
 /// field the origin meant for this hop alone.
 pub(super) fn filter_response_headers(headers: &HeaderMap, status: u16) -> HeaderMap {
-    let connection_hop_headers = parse_connection_tokens(headers.get(hyper::header::CONNECTION));
+    let connection_hop_headers = parse_connection_tokens(headers);
     let mut out = HeaderMap::new();
     for (name, value) in headers.iter() {
         // `HeaderName::as_str()` is already lowercase (no normalization needed).
@@ -914,6 +914,21 @@ mod tests {
         #[case] expected: &str,
     ) {
         assert_eq!(with_causes(&chain(messages)), expected);
+    }
+
+    /// A field the origin names on its second `Connection` line is this hop's
+    /// as much as one named on the first, and is not relayed.
+    #[test]
+    fn a_field_named_on_a_second_connection_line_is_not_relayed() {
+        let mut headers = HeaderMap::new();
+        headers.append(hyper::header::CONNECTION, "close".parse().unwrap());
+        headers.append(hyper::header::CONNECTION, "X-Internal".parse().unwrap());
+        headers.insert("x-internal", "secret".parse().unwrap());
+        headers.insert("x-public", "kept".parse().unwrap());
+        let out = filter_response_headers(&headers, 200);
+        assert!(out.get("x-internal").is_none(), "{out:?}");
+        assert!(out.get("connection").is_none(), "{out:?}");
+        assert_eq!(out.get("x-public").unwrap(), "kept");
     }
 
     /// The shared error reply names its media type; see the builder's doc for
