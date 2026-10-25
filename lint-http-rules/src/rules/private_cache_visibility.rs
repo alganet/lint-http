@@ -178,6 +178,17 @@ impl Rule for PrivateCacheVisibility {
                     crate::http_date::header_timestamp(&resp.headers, "last-modified")
                 })
                 .collect();
+            // The sentence each branch writes: which request field carries the
+            // validator, and the inference with its own limit stated.
+            let leaked = |field: &str, value: &str| {
+                format!(
+                    "{field} '{}' carries a validator from a private response that only another \
+                     client was sent, which suggests a shared cache stored a response meant for \
+                     one user and served it to this one; two clients that each fetched the same \
+                     private representation from the origin would show the same",
+                    crate::helpers::shown::shown_in_finding(value)
+                )
+            };
             let leaked_etag = |member: &str| {
                 let tag = crate::helpers::validator::normalize_etag(member);
                 private_etags.contains(&tag) && !own_etags.contains(&tag)
@@ -207,10 +218,7 @@ impl Rule for PrivateCacheVisibility {
                 if leaked_etag(member) {
                     out.push(ctx.report_with(
                         &CACHE_CONTROL_PRIVATE_IGNORED,
-                        format!(
-                            "Validator '{}' from a private response seen by a different client",
-                            member
-                        ),
+                        leaked("If-None-Match", member),
                     ));
                 }
             }
@@ -233,10 +241,7 @@ impl Rule for PrivateCacheVisibility {
                 if leaked_date(&candidate_dt) {
                     out.push(ctx.report_with(
                         &CACHE_CONTROL_PRIVATE_IGNORED,
-                        format!(
-                            "Validator '{}' from a private response seen by a different client",
-                            candidate
-                        ),
+                        leaked("If-Modified-Since", candidate),
                     ));
                 }
             }
@@ -265,10 +270,7 @@ impl Rule for PrivateCacheVisibility {
                 if tag || date {
                     out.push(ctx.report_with(
                         &CACHE_CONTROL_PRIVATE_IGNORED,
-                        format!(
-                            "Validator '{}' from a private response seen by a different client",
-                            candidate
-                        ),
+                        leaked("If-Range", candidate),
                     ));
                 }
             }
@@ -449,7 +451,13 @@ mod tests {
         let v = v.expect("a finding");
         assert_eq!(v.violation, "cache_control_private_ignored");
         assert_eq!(v.severity, crate::lint::Severity::Warn);
-        assert!(v.message.contains("Validator '"));
+        assert_eq!(
+            v.message,
+            "If-None-Match '\"a\"' carries a validator from a private response that only another \
+             client was sent, which suggests a shared cache stored a response meant for one user \
+             and served it to this one; two clients that each fetched the same private \
+             representation from the origin would show the same"
+        );
     }
 
     /// A validator this client was handed too is its own, whoever else holds

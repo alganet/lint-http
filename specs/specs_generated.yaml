@@ -12841,7 +12841,7 @@ sources:
     - file: lint-http-rules/src/rules/no_store_enforced.rs
       line: 199
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
-      line: 198
+      line: 209
     - file: lint-http-rules/src/violations/etag.rs
       line: 110
   - label: opaque-tag
@@ -15800,11 +15800,11 @@ sources:
     - file: lint-http-rules/src/rules/caching_directive_interaction.rs
       line: 177
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
-      line: 195
+      line: 206
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
-      line: 220
+      line: 228
     - file: lint-http-rules/src/rules/private_cache_visibility.rs
-      line: 252
+      line: 257
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
       line: 89
     - file: lint-http-rules/src/violations/cache_control.rs
