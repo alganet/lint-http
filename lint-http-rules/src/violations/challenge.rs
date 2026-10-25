@@ -371,6 +371,7 @@ mod tests {
             (
                 AuthDefect::ParameterValueCharacter {
                     name: "realm",
+                    value: "x@y",
                     character: '@',
                 },
                 "auth_param_value_character_forbidden",

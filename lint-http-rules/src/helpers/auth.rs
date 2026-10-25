@@ -478,11 +478,14 @@ pub enum AuthDefect<'a> {
         character: char,
     },
     /// A non-`token` octet in an unquoted `auth-param` value, carrying the
-    /// parameter it belonged to and the character. The name is what tells two
-    /// of these apart in one challenge.
+    /// parameter it belonged to, the value as written and the character. The
+    /// name is what tells two of these apart in one challenge, and the value
+    /// is what the operator has to find.
     ParameterValueCharacter {
         /// The `auth-param` name the bad value belonged to.
         name: &'a str,
+        /// The unquoted value, as written.
+        value: &'a str,
         /// The first octet `token` does not admit.
         character: char,
     },
@@ -606,9 +609,14 @@ impl AuthDefect<'_> {
                 crate::helpers::shown::describe_char(character),
                 crate::helpers::shown::shown_in_finding(name)
             ),
-            Self::ParameterValueCharacter { name, character } => format!(
-                "Invalid character {} in {field} auth-param value for '{}'",
+            Self::ParameterValueCharacter {
+                name,
+                value,
+                character,
+            } => format!(
+                "Invalid character {} in {field} auth-param value '{}' for '{}'",
                 crate::helpers::shown::describe_char(character),
+                crate::helpers::shown::shown_in_finding(value),
                 crate::helpers::shown::shown_in_finding(name)
             ),
             Self::ParameterQuotedValue {
@@ -1015,7 +1023,11 @@ fn auth_param_member(param: &str) -> Result<AuthParamMember<'_>, AuthDefect<'_>>
             });
         }
     } else if let Some(character) = crate::helpers::token::find_invalid_token_char(value) {
-        return Err(AuthDefect::ParameterValueCharacter { name, character });
+        return Err(AuthDefect::ParameterValueCharacter {
+            name,
+            value,
+            character,
+        });
     }
     Ok(AuthParamMember {
         name_written,
@@ -2680,6 +2692,7 @@ mod tests {
             one(validate_challenge_syntax("Basic realm=x@y")),
             Err(AuthDefect::ParameterValueCharacter {
                 name: "realm",
+                value: "x@y",
                 character: '@'
             })
         );
