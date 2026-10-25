@@ -20,6 +20,14 @@ use crate::violations::ViolationDef;
 /// same five. What stays this rule's own is what an `ETag` *field* may be: a
 /// `*` is not a tag but is the shape a server copies from the conditional
 /// fields, and more than one field line is a statement about the message.
+/// What a malformed tag costs, stated as far as it is true. A cache or an
+/// intermediary comparing validators does so between entity-tags, and finds
+/// none here; a browser sends the value back as written, and in the browser
+/// legs the origins that wrote one answered that revalidation `304` each time
+/// (five of five), so the loss is the comparison, not every revalidation.
+// cite(RFC 9110 § 8.8.3.2): "There are two entity tag comparison functions, depending on whether or not the comparison context allows the use of weak validators:"
+const UNCOMPARABLE: &str = "a cache comparing entity-tags as RFC 9110 § 8.8.3.2 defines them finds none to compare, though a browser sends the value back as written and the origin that wrote it may still match it";
+
 static DECLARED: &[&ViolationDef] = &[
     &FIELD_LINE_DUPLICATED,
     &ETAG_WEAK_INDICATOR_INVALID,
@@ -196,12 +204,12 @@ impl Rule for EtagSyntax {
                         // origin had sent.
                         match section {
                             "trailer section" => format!(
-                                "ETag value '{}' in the trailer section is invalid: {}",
+                                "ETag value '{}' in the trailer section is invalid: {}; {UNCOMPARABLE}",
                                 crate::helpers::shown::shown_in_finding(t),
                                 defect.message(t)
                             ),
                             _ => format!(
-                                "ETag header value '{}' is invalid: {}",
+                                "ETag header value '{}' is invalid: {}; {UNCOMPARABLE}",
                                 crate::helpers::shown::shown_in_finding(t),
                                 defect.message(t)
                             ),
