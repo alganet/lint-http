@@ -10889,7 +10889,13 @@ sources:
     snippet: The "ETag" field in a response provides the current entity tag for the selected representation, as determined at the conclusion of handling the request.
     cited_by:
     - file: lint-http-rules/src/rules/etag_syntax.rs
-      line: 131
+      line: 139
+  - label: etag_syntax (2)
+    section: § 8.8.3.2
+    snippet: 'There are two entity tag comparison functions, depending on whether or not the comparison context allows the use of weak validators:'
+    cited_by:
+    - file: lint-http-rules/src/rules/etag_syntax.rs
+      line: 28
   - label: expect_header_valid
     section: § 10.1.1
     snippet: A "100-continue" expectation informs recipients that the client is about to send (presumably large) content in this request
@@ -12577,7 +12583,7 @@ sources:
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
       line: 152
     - file: lint-http-rules/src/rules/etag_syntax.rs
-      line: 139
+      line: 147
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 701
     - file: lint-http-rules/src/rules/trailer_fields_valid.rs
@@ -12635,7 +12641,7 @@ sources:
     - file: lint-http-rules/src/rules/deprecation_header_syntax.rs
       line: 136
     - file: lint-http-rules/src/rules/etag_syntax.rs
-      line: 216
+      line: 224
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 332
     - file: lint-http-rules/src/rules/host_header.rs
@@ -13605,7 +13611,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
       line: 211
     - file: lint-http-rules/src/rules/etag_syntax.rs
-      line: 177
+      line: 185
     - file: lint-http-rules/src/violations/etag.rs
       line: 190
   - label: entity-tag grammar
