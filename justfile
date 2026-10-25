@@ -373,7 +373,7 @@ genregistries:
     (OUT / "encoding_labels.rs").write_text("\n".join(lines + [""]))
     print(f"encoding_labels.rs: {len(labels)} LABELS")
 
-    subprocess.run(["rustfmt", "--edition", "2021"] + [str(OUT / f"{s}.rs") for s in ("media_types", "charsets", "auth_schemes", "structured_types", "field_statuses", "status_phrases", "encoding_labels")], check=True)
+    subprocess.run(["rustfmt", "--edition", "2021"] + [str(OUT / f"{s}.rs") for s in ("media_types", "charsets", "auth_schemes", "structured_types", "field_statuses", "status_phrases", "encoding_labels", "digest_algorithms")], check=True)
 
 # The workspace still builds on the oldest Rust it claims to support.
 #

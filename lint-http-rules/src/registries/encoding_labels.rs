@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-//! The Encoding Standard's table of encodings and labels, as last updated on 21 May 2026.
+//! The Encoding Standard's table of encodings and labels, as last updated on 19 October 2026.
 //!
 //! Every label, folded to lowercase and sorted, beside the name of the encoding it gets.
 //!
