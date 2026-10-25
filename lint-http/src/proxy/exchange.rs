@@ -379,13 +379,82 @@ async fn forward_via_hyper(
         req.headers_mut()
             .insert(hyper::header::TRANSFER_ENCODING, codings);
     }
-    shared
-        .upstream
-        .client
-        .request(req)
-        .await
+    // A connection the origin closed or reset after the request went out, and
+    // before any response: the keep-alive race, where a pooled connection is
+    // reused just as the origin closes it, which hyper retries only when the
+    // request was never written. A client talking to the origin directly sends
+    // the request again on a fresh connection, so the proxy does too, once, for
+    // a request that can be replayed whole: an idempotent method whose body has
+    // already ended, rebuilt here before hyper consumes it.
+    // cite(RFC 9110 § 9.2.2): "Idempotent methods are distinguished because the request can be repeated automatically if a communication failure occurs before the client is able to read the server's response."
+    // Never a non-idempotent one, whatever the failure, and never a second time:
+    // the copy is sent once and its failure is the answer.
+    // cite(RFC 9110 § 9.2.2): "A proxy MUST NOT automatically retry non-idempotent requests."
+    // The proxy is the client on the upstream leg, and has no means to know a
+    // non-idempotent request was never applied.
+    // cite(RFC 9110 § 9.2.2): "A client SHOULD NOT automatically retry a request with a non-idempotent method unless it has some means to know that the request semantics are actually idempotent, regardless of the method, or some means to detect that the original request was never applied."
+    // cite(RFC 9110 § 9.2.2): "A client SHOULD NOT automatically retry a failed automatic retry."
+    let replay = (req.method().is_idempotent() && hyper::body::Body::is_end_stream(req.body()))
+        .then(|| {
+            let mut copy = Request::new(boxed_empty());
+            *copy.method_mut() = req.method().clone();
+            *copy.uri_mut() = req.uri().clone();
+            *copy.version_mut() = req.version();
+            *copy.headers_mut() = req.headers().clone();
+            copy
+        });
+    let client = &shared.upstream.client;
+    let response = match (client.request(req).await, replay) {
+        (Err(error), Some(replay)) if closed_before_the_response(&error) => {
+            warn!(
+                uri = %replay.uri(),
+                error = %with_causes(&error),
+                "upstream connection closed before a response; retrying the idempotent request once"
+            );
+            client.request(replay).await
+        }
+        (result, _) => result,
+    };
+    response
         .map(|r| r.map(|b| b.map_err(|e| -> BoxError { e.into() }).boxed_unsync()))
         .map_err(|e| with_causes(&e))
+}
+
+/// An empty request body in the client's body type.
+fn boxed_empty() -> ClientBody {
+    http_body_util::Empty::<Bytes>::new()
+        .map_err(|e| -> BoxError { match e {} })
+        .boxed_unsync()
+}
+
+/// Whether the request reached a connection that then closed or reset with
+/// no response: a hyper message left incomplete, or an I/O reset, abort or
+/// broken pipe among the causes. A failure to connect is not one: no request
+/// was sent, nothing was lost to a race, and a refused handshake refuses again.
+fn closed_before_the_response(error: &hyper_util::client::legacy::Error) -> bool {
+    if error.is_connect() {
+        return false;
+    }
+    let mut cause: Option<&(dyn std::error::Error + 'static)> = std::error::Error::source(error);
+    while let Some(c) = cause {
+        if c.downcast_ref::<hyper::Error>()
+            .is_some_and(hyper::Error::is_incomplete_message)
+        {
+            return true;
+        }
+        if c.downcast_ref::<std::io::Error>().is_some_and(|io| {
+            matches!(
+                io.kind(),
+                std::io::ErrorKind::ConnectionReset
+                    | std::io::ErrorKind::ConnectionAborted
+                    | std::io::ErrorKind::BrokenPipe
+            )
+        }) {
+            return true;
+        }
+        cause = c.source();
+    }
+    false
 }
 
 /// An error's message followed by every cause beneath it. The hyper client's
@@ -914,6 +983,63 @@ mod tests {
         #[case] expected: &str,
     ) {
         assert_eq!(with_causes(&chain(messages)), expected);
+    }
+
+    /// An origin that closes the first connection after reading the request,
+    /// and answers on the next, is answered for a bodyless GET: the proxy
+    /// sends it again once. A POST is not sent twice.
+    #[rstest::rstest]
+    #[case::get_is_retried("GET", true)]
+    #[case::post_is_not("POST", false)]
+    #[tokio::test]
+    async fn a_connection_closed_before_the_response_retries_an_idempotent_request(
+        #[case] method: &str,
+        #[case] answered: bool,
+    ) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let accepted = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let seen = accepted.clone();
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else {
+                    return;
+                };
+                let n = seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let mut buf = [0u8; 4096];
+                let _ = sock.read(&mut buf).await;
+                if n == 0 {
+                    // Read the request, answer nothing, close.
+                    drop(sock);
+                    continue;
+                }
+                let _ = sock
+                    .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nok")
+                    .await;
+            }
+        });
+
+        let mut temp = crate::temp_files::TempFiles::new();
+        let (shared, _tmp, _cw) = crate::proxy::test_support::make_shared_with_cfg(
+            Arc::new(crate::config::Config::default()),
+            None,
+            &mut temp,
+        )
+        .await
+        .unwrap();
+        let req = Request::builder()
+            .method(method)
+            .uri(format!("http://{addr}/"))
+            .body(boxed_empty())
+            .unwrap();
+        let result = forward_via_hyper(&shared, req, &HeaderMap::new()).await;
+        assert_eq!(result.is_ok(), answered, "{:?}", result.as_ref().err());
+        let expected_connections = if answered { 2 } else { 1 };
+        assert_eq!(
+            accepted.load(std::sync::atomic::Ordering::SeqCst),
+            expected_connections
+        );
     }
 
     /// A field the origin names on its second `Connection` line is this hop's
