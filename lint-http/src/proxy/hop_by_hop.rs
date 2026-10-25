@@ -95,12 +95,16 @@ pub(super) fn format_http_version(v: hyper::Version) -> String {
     version.to_string()
 }
 
-/// Parse a Connection header value into a lowercased set of tokens.
+/// Every connection option a message's `Connection` field lines name, as a
+/// lowercased set. Every line, and not the first: the field is a list, so
+/// `Connection: close` and `Connection: X-Internal` on two lines are one
+/// field naming both, and reading the first alone forwarded `X-Internal`.
+// cite(RFC 9110 § 7.6.1): "Intermediaries MUST parse a received Connection header field before a message is forwarded and, for each connection-option in this field, remove any header or trailer field(s) from the message with the same name as the connection-option, and then remove the Connection header field itself (or replace it with the intermediary's own control options for the forwarded message)."
 pub(super) fn parse_connection_tokens(
-    val: Option<&hyper::header::HeaderValue>,
+    headers: &hyper::HeaderMap,
 ) -> std::collections::HashSet<String> {
     let mut set = std::collections::HashSet::new();
-    if let Some(conn_val) = val {
+    for conn_val in headers.get_all(hyper::header::CONNECTION) {
         if let Ok(conn_str) = conn_val.to_str() {
             // cite(RFC 9110 § 7.6.1): "Connection = #connection-option connection-option = token"
             for token in conn_str.split(',') {
@@ -172,8 +176,30 @@ mod tests {
         use hyper::header::HeaderValue;
         // Construct a header value that is not valid UTF-8
         let hv = HeaderValue::from_bytes(&[0xffu8]).expect("create header val");
-        let parsed = parse_connection_tokens(Some(&hv));
+        let mut headers = hyper::HeaderMap::new();
+        headers.insert(hyper::header::CONNECTION, hv);
+        let parsed = parse_connection_tokens(&headers);
         // to_str() will fail and we should just return empty set
         assert!(parsed.is_empty());
+    }
+
+    /// A government portal wrote `Connection: keep-alive` and then
+    /// `Connection: Transfer-Encoding`; the options of every line are read.
+    #[rstest::rstest]
+    #[case::one_line(&["close, X-Internal"][..], &["close", "x-internal"][..])]
+    #[case::two_lines(&["close", "X-Internal"][..], &["close", "x-internal"][..])]
+    #[case::one_option(&["keep-alive"][..], &["keep-alive"][..])]
+    fn every_connection_line_names_options(#[case] lines: &[&str], #[case] options: &[&str]) {
+        let mut headers = hyper::HeaderMap::new();
+        for line in lines {
+            headers.append(
+                hyper::header::CONNECTION,
+                hyper::header::HeaderValue::from_str(line).unwrap(),
+            );
+        }
+        let parsed = parse_connection_tokens(&headers);
+        let mut got: Vec<&str> = parsed.iter().map(String::as_str).collect();
+        got.sort_unstable();
+        assert_eq!(got, options);
     }
 }
