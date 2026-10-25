@@ -90,7 +90,7 @@ defects! {
     PRAGMA_CONFLICTING = {
         id: "pragma_conflicting",
         title: "A request asks for no-cache and only-if-cached at once",
-        message: "Request contains 'Pragma: no-cache' and 'Cache-Control: only-if-cached' which are contradictory",
+        message: "Request contains 'Pragma: no-cache', which asks a cache to validate with the origin, and 'Cache-Control: only-if-cached', which asks it to answer only from what it holds or with a 504, so the request asks for opposite things and no cache can do both",
         default_severity: Severity::Warn,
         spec: &[RFC_9111_5_4],
     }
