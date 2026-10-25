@@ -12563,7 +12563,7 @@ sources:
     - file: lint-http-rules/src/rules/trailer_header_valid.rs
       line: 144
     - file: lint-http/src/proxy/exchange.rs
-      line: 588
+      line: 657
     - file: lint-http/src/proxy/hop_by_hop.rs
       line: 102
     - file: lint-http/src/proxy/hop_by_hop.rs
@@ -13761,7 +13761,31 @@ sources:
     snippet: The 101 (Switching Protocols) status code indicates that the server understands and is willing to comply with the client's request, via the Upgrade header field
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 511
+      line: 580
+  - label: lint-http/src/proxy/exchange.rs (2)
+    section: § 9.2.2
+    snippet: A client SHOULD NOT automatically retry a failed automatic retry.
+    cited_by:
+    - file: lint-http/src/proxy/exchange.rs
+      line: 396
+  - label: lint-http/src/proxy/exchange.rs (3)
+    section: § 9.2.2
+    snippet: A client SHOULD NOT automatically retry a request with a non-idempotent method unless it has some means to know that the request semantics are actually idempotent, regardless of the method, or some means to detect that the original request was never applied.
+    cited_by:
+    - file: lint-http/src/proxy/exchange.rs
+      line: 395
+  - label: lint-http/src/proxy/exchange.rs (4)
+    section: § 9.2.2
+    snippet: A proxy MUST NOT automatically retry non-idempotent requests.
+    cited_by:
+    - file: lint-http/src/proxy/exchange.rs
+      line: 392
+  - label: lint-http/src/proxy/exchange.rs (5)
+    section: § 9.2.2
+    snippet: Idempotent methods are distinguished because the request can be repeated automatically if a communication failure occurs before the client is able to read the server's response.
+    cited_by:
+    - file: lint-http/src/proxy/exchange.rs
+      line: 389
   - label: lint-http/src/proxy/hop_by_hop.rs
     section: § 11.7.2
     snippet: Unlike Authorization, the Proxy-Authorization header field applies only to the next inbound proxy that demanded authentication using the Proxy-Authenticate header field.
@@ -15299,7 +15323,7 @@ sources:
     - file: lint-http-rules/src/violations/upgrade.rs
       line: 139
     - file: lint-http/src/proxy/exchange.rs
-      line: 589
+      line: 658
   - label: upgrade_and_connection_consistent
     section: § 7.6.1
     snippet: In contrast, a connection-specific field received without a corresponding connection option usually indicates that the field has been improperly forwarded by an intermediary and ought to be ignored by the recipient.
@@ -16637,7 +16661,7 @@ sources:
     - file: lint-http-rules/src/violations/host.rs
       line: 191
     - file: lint-http/src/proxy/exchange.rs
-      line: 473
+      line: 542
   - label: host_and_authority_consistent (2)
     section: § 3.2.2
     snippet: When an origin server receives a request with an absolute-form of request-target, the origin server MUST ignore the received Host header field (if any) and instead use the host information of the request-target.
@@ -16753,7 +16777,7 @@ sources:
     - file: lint-http-rules/src/violations/transfer_coding.rs
       line: 115
     - file: lint-http/src/proxy/exchange.rs
-      line: 559
+      line: 628
   - label: lint-http-rules/src/helpers/content_coding.rs
     section: § 7
     snippet: This differs from a content coding in that the transfer coding is a property of the message rather than a property of the representation that is being transferred.
@@ -16899,13 +16923,13 @@ sources:
     snippet: A proxy that forwards such a request MUST generate a new Host field value based on the received request-target rather than forward the received Host field value.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 472
+      line: 541
   - label: lint-http/src/proxy/exchange.rs (2)
     section: § 3.2.2
     snippet: When a proxy receives a request with an absolute-form of request-target, the proxy MUST ignore the received Host header field (if any) and instead replace it with the host information of the request-target.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 471
+      line: 540
   - label: lint-http/src/proxy/exchange.rs (3)
     section: § 6.1
     snippet: Any recipient along the request/response chain MAY decode the received transfer coding(s) or apply additional transfer coding(s) to the message body, assuming that corresponding changes are made to the Transfer-Encoding field value.
@@ -16913,13 +16937,13 @@ sources:
     - file: lint-http/src/proxy/exchange.rs
       line: 372
     - file: lint-http/src/proxy/exchange.rs
-      line: 535
+      line: 604
   - label: lint-http/src/proxy/exchange.rs (4)
     section: § 6.3
     snippet: An intermediary that chooses to forward the message MUST first remove the received Content-Length field and process the Transfer-Encoding (as described below) prior to forwarding the message downstream.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 536
+      line: 605
   - label: lint-http/src/proxy/http.rs
     section: § 3.2.4
     snippet: When a client wishes to request OPTIONS for the server as a whole
@@ -17217,7 +17241,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 619
     - file: lint-http/src/proxy/exchange.rs
-      line: 558
+      line: 627
   - label: transfer_coding_registered (3)
     section: § 7.1
     snippet: The chunked coding does not define any parameters.
