@@ -422,7 +422,7 @@ sources:
     snippet: consider what happens if `Vary` is not used and a server is configured to send `Access-Control-Allow-Origin` for a certain resource only in response to a CORS request.
     cited_by:
     - file: lint-http-rules/src/rules/vary_and_cors_consistent.rs
-      line: 138
+      line: 139
   - label: x_content_type_options_present
     section: § 2.2.2
     snippet: Let input be the result of isomorphic decoding value.
@@ -16254,7 +16254,7 @@ sources:
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
       line: 146
     - file: lint-http-rules/src/rules/vary_and_cors_consistent.rs
-      line: 129
+      line: 130
     - file: lint-http-rules/src/rules/vary_consistent.rs
       line: 76
     - file: lint-http-rules/src/violations/cache_control.rs

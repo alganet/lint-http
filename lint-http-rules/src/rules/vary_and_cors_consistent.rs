@@ -101,11 +101,12 @@ fn grant(
     ))
 }
 
-/// How a finding names a value that may be absent.
-fn shown(value: Option<&str>) -> String {
+/// How a finding names a field that may be absent: `Origin 'x'` or
+/// `no Origin`. A bare "none" in the field's place read as its value.
+fn named(field: &str, value: Option<&str>) -> String {
     value.map_or_else(
-        || "none".to_string(),
-        |v| format!("'{}'", crate::helpers::shown::shown_in_finding(v)),
+        || format!("no {field}"),
+        |v| format!("{field} '{}'", crate::helpers::shown::shown_in_finding(v)),
     )
 }
 
@@ -148,16 +149,17 @@ impl Rule for VaryAndCorsConsistent {
         vec![ctx.report_with(
             &VARY_ORIGIN_MISSING,
             format!(
-                "Access-Control-Allow-Origin {} answers Origin {} here, and an earlier {} for \
-                 the same URI answered Origin {} with {} \u{2014} the grant follows the \
+                "This {} answers a request carrying {} with {}, and an earlier {} for the \
+                 same URI answered one carrying {} with {} \u{2014} the grant follows the \
                  request's Origin, so a cache without Origin in Vary hands one origin's answer \
                  to another; add Origin to this response's Vary (Fetch, CORS protocol and \
                  HTTP caches)",
-                shown(allowed.as_deref()),
-                shown(origin.as_deref()),
                 resp.status,
-                shown(their_origin.as_deref()),
-                shown(their_allowed.as_deref()),
+                named("Origin", origin.as_deref()),
+                named("Access-Control-Allow-Origin", allowed.as_deref()),
+                resp.status,
+                named("Origin", their_origin.as_deref()),
+                named("Access-Control-Allow-Origin", their_allowed.as_deref()),
             ),
         )]
     }
@@ -256,10 +258,13 @@ mod tests {
         let found = judge(&[(NO_ORIGIN, 200, NO_GRANT), (APP, 200, APP_GRANT)]);
         let msg = &found[0].message;
         assert!(
-            msg.contains("Access-Control-Allow-Origin 'https://app.example' answers Origin 'https://app.example'"),
+            msg.contains("answers a request carrying Origin 'https://app.example' with Access-Control-Allow-Origin 'https://app.example'"),
             "{msg}"
         );
-        assert!(msg.contains("answered Origin none with none"), "{msg}");
+        assert!(
+            msg.contains("answered one carrying no Origin with no Access-Control-Allow-Origin"),
+            "{msg}"
+        );
     }
 
     /// Silence where the grant did not move, did not move with the `Origin`, or
