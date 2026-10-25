@@ -119,9 +119,15 @@ impl Rule for ContentSecurityPolicyReportToNamed {
         // of a policy rather than of the field that delivered one. The
         // report-only field is the one it costs most: a policy delivered to be
         // watched, whose reports go nowhere, is a header with no effect at all.
-        for field in [
-            "content-security-policy",
-            "content-security-policy-report-only",
+        // Each with the spelling the finding opens on: the name is looked up
+        // folded, and a sentence starting `content-security-policy's` read as
+        // a fragment.
+        for (field, named) in [
+            ("content-security-policy", "Content-Security-Policy"),
+            (
+                "content-security-policy-report-only",
+                "Content-Security-Policy-Report-Only",
+            ),
         ] {
             // Read as written rather than through a UTF-8 decode: an octet no
             // `token` admits is exactly what this rule is looking for, and a
@@ -135,7 +141,7 @@ impl Rule for ContentSecurityPolicyReportToNamed {
                 //
                 // cite(CSP3 § 2.2): "a comma-delimited series of serialized CSPs"
                 for policy in crate::helpers::list::list_members(&line) {
-                    if let Some(v) = self.report_to_finding(policy, field, ctx) {
+                    if let Some(v) = self.report_to_finding(policy, named, ctx) {
                         out.push(v);
                     }
                 }
@@ -305,7 +311,7 @@ mod tests {
         )]);
         assert_eq!(m.len(), 1, "{:?}", m);
         assert!(
-            m[0].starts_with("content-security-policy-report-only"),
+            m[0].starts_with("Content-Security-Policy-Report-Only's report-to"),
             "{}",
             m[0]
         );

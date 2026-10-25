@@ -377,12 +377,12 @@ impl Rule for CacheCoherence {
                     let uri = &tx.request.uri;
                     let message = match served_from_storage {
                         Some(age) => format!(
-                            "response for '{uri}' carries Last-Modified '{curr_value}', older \
+                            "A response for '{uri}' carries Last-Modified '{curr_value}', older \
                              than the '{prev_value}' an earlier response for it carried, and \
                              was served from storage (Age: {age})"
                         ),
                         None => format!(
-                            "response for '{uri}' carries Last-Modified '{curr_value}', older \
+                            "A response for '{uri}' carries Last-Modified '{curr_value}', older \
                              than the '{prev_value}' an earlier response for it carried, and \
                              no Age: no cache on the path says it served a stored copy"
                         ),
@@ -537,7 +537,7 @@ mod tests {
         assert_eq!(v.violation, "cache_response_conflicting");
         assert_eq!(
             v.message,
-            "response for 'https://example.com/foo' carries Last-Modified 'Wed, 21 Oct 2015 \
+            "A response for 'https://example.com/foo' carries Last-Modified 'Wed, 21 Oct 2015 \
              07:28:00 GMT', older than the 'Wed, 21 Oct 2015 08:28:00 GMT' an earlier response \
              for it carried, and no Age: no cache on the path says it served a stored copy"
         );
