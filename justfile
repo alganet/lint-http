@@ -287,6 +287,21 @@ genregistries:
           ("RFC 9110 § 16.3.1", "Status: \"permanent\", \"provisional\", \"deprecated\", or \"obsoleted\"."),
           [("DEPRECATED", retired["deprecated"], 5), ("OBSOLETED", retired["obsoleted"], 30)])
 
+    # The digest fields' algorithm keys, one list per Status. A key is a
+    # Dictionary key and so already lowercase; a status RFC 9530 § 5's
+    # template does not offer is refused rather than read as any of the three.
+    algorithms = {"active": [], "provisional": [], "deprecated": []}
+    for r in rows("http-digest-hash-alg/digest-fields.csv", "Algorithm Key,Status,Description"):
+        s = r["Status"].strip().lower()
+        if s not in algorithms:
+            raise SystemExit(f"digest_algorithms.rs: {r['Algorithm Key']} has status {r['Status']!r}, which RFC 9530 § 5 does not offer")
+        algorithms[s].append(r["Algorithm Key"].strip())
+    write("digest_algorithms", "Hash Algorithms for HTTP Digest Fields", "http-digest-hash-alg/http-digest-hash-alg.xhtml",
+          ["http-digest-hash-alg/digest-fields.csv"],
+          "Every algorithm key, one list per status",
+          ("RFC 9530 § 5", "An initial set of algorithms will be registered with IANA in the \"Hash Algorithms for HTTP Digest Fields\" registry; see Section 7.2."),
+          [("ACTIVE", algorithms["active"], 2), ("PROVISIONAL", algorithms["provisional"], 0), ("DEPRECATED", algorithms["deprecated"], 6)])
+
     # The status code registry's Description column, which is the phrase it
     # recommends for each code: kept as written, since a phrase is compared as
     # a whole and not as a name. A range is unassigned, "(Unused)" recommends

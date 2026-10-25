@@ -33,12 +33,17 @@
 //! RFC 9457 § 4.2.1 asks a problem with no type of its own to carry that
 //! phrase as its title.
 //!
+//! **And the hash algorithms the digest fields name.** RFC 9530 § 5 keys each
+//! algorithm by the Dictionary key the four fields write it with, so a key the
+//! registry does not hold names no algorithm a recipient knows.
+//!
 //! **One table here is not IANA's.** The Encoding Standard's table of labels
 //! is what a user agent decodes by, so a charset name the registry does not
 //! hold may still name an encoding to every browser: `utf8` gets UTF-8.
 
 mod auth_schemes;
 mod charsets;
+mod digest_algorithms;
 mod encoding_labels;
 mod field_statuses;
 mod media_types;
@@ -100,6 +105,23 @@ pub fn encoding_for_label(label: &str) -> Option<&'static str> {
 /// Whether the HTTP Authentication Scheme registry lists `name`.
 pub fn auth_scheme_registered(name: &str) -> bool {
     holds(auth_schemes::NAMES, name)
+}
+
+/// Whether the Hash Algorithms for HTTP Digest Fields registry lists `key`,
+/// under any of the statuses RFC 9530 § 5 gives an algorithm.
+///
+/// Matched as written and not folded: the key is a Structured Field
+/// Dictionary key, which a parser refuses to open on an uppercase letter, so
+/// `SHA-256` is no spelling of `sha-256` but a key that does not parse.
+// cite(RFC 9651 § 4.2.3.3): "If the first character of input_string is not lcalpha or "*", fail parsing."
+pub fn digest_algorithm_registered(key: &str) -> bool {
+    [
+        digest_algorithms::ACTIVE,
+        digest_algorithms::PROVISIONAL,
+        digest_algorithms::DEPRECATED,
+    ]
+    .iter()
+    .any(|names| names.binary_search(&key).is_ok())
 }
 
 /// The three `field_type`s RFC 9651 § 4.2 parses a field value as.
@@ -212,6 +234,9 @@ mod tests {
     #[case::structured_dictionaries(structured_types::DICTIONARIES)]
     #[case::fields_deprecated(field_statuses::DEPRECATED)]
     #[case::fields_obsoleted(field_statuses::OBSOLETED)]
+    #[case::digest_active(digest_algorithms::ACTIVE)]
+    #[case::digest_provisional(digest_algorithms::PROVISIONAL)]
+    #[case::digest_deprecated(digest_algorithms::DEPRECATED)]
     fn a_snapshot_is_folded_sorted_and_unique(#[case] names: &[&str]) {
         for pair in names.windows(2) {
             assert!(
@@ -298,6 +323,20 @@ mod tests {
     #[case("AidLogin", false)]
     fn auth_schemes_are_the_registrys(#[case] name: &str, #[case] expected: bool) {
         assert_eq!(auth_scheme_registered(name), expected);
+    }
+
+    /// Every status counts as registered, and a key is matched as written:
+    /// `sha256` is what unpkg sends for SHA-256, whose key has the hyphen.
+    #[rstest]
+    #[case("sha-256", true)]
+    #[case("sha-512", true)]
+    #[case("md5", true)]
+    #[case("crc32c", true)]
+    #[case("sha256", false)]
+    #[case("sha-1", false)]
+    #[case("SHA-256", false)]
+    fn digest_algorithms_are_the_registrys(#[case] key: &str, #[case] expected: bool) {
+        assert_eq!(digest_algorithm_registered(key), expected);
     }
 
     /// A field is registered with one type, so the three lists are disjoint;

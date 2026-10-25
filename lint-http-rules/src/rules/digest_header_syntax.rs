@@ -8,9 +8,10 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::base64::{BASE64_MALFORMED, RFC_4648_3_3};
 use crate::violations::digest::{
-    CONTENT_MD5_OBSOLETE, DIGEST_EQUALS_MISSING, DIGEST_FIELD_OBSOLETE, DIGEST_MEMBER_EMPTY,
-    DIGEST_PREFERENCE_INVALID, DIGEST_PREFERENCE_MALFORMED, DIGEST_VALUE_EMPTY,
-    DIGEST_VALUE_MALFORMED, RFC_3230_4_2, RFC_7231_APPENDIX_B, RFC_9530, RFC_9530_2, RFC_9530_4,
+    CONTENT_MD5_OBSOLETE, DIGEST_ALGORITHM_UNREGISTERED, DIGEST_EQUALS_MISSING,
+    DIGEST_FIELD_OBSOLETE, DIGEST_MEMBER_EMPTY, DIGEST_PREFERENCE_INVALID,
+    DIGEST_PREFERENCE_MALFORMED, DIGEST_VALUE_EMPTY, DIGEST_VALUE_MALFORMED, RFC_3230_4_2,
+    RFC_7231_APPENDIX_B, RFC_9530, RFC_9530_2, RFC_9530_4, RFC_9530_5,
 };
 use crate::violations::qvalue::{
     QVALUE_MALFORMED, RFC_9110_12_4_2, WEIGHT_DUPLICATED, WEIGHT_MALFORMED, WEIGHT_MISSING,
@@ -33,8 +34,8 @@ use base64::Engine;
 
 pub struct DigestHeaderSyntax;
 
-/// Twenty-two defects, fourteen of them productions this rule borrows and
-/// eight statements the digest documents make — about their own members, and
+/// Twenty-three defects, fourteen of them productions this rule borrows and
+/// nine statements the digest documents make — about their own members, and
 /// about the two fields that no longer exist. Two of the fourteen are closure
 /// rather than reach, and the list below says which.
 /// `the_census_above_is_the_declared_list` holds the two numbers.
@@ -96,6 +97,7 @@ static DECLARED: &[&ViolationDef] = &[
     &DIGEST_VALUE_EMPTY,
     &DIGEST_PREFERENCE_MALFORMED,
     &DIGEST_PREFERENCE_INVALID,
+    &DIGEST_ALGORITHM_UNREGISTERED,
     &BASE64_MALFORMED,
     &STRUCTURED_FIELD_KEY_MALFORMED,
     &STRUCTURED_FIELD_MEMBER_EMPTY,
@@ -912,6 +914,12 @@ fn structured_digest_defect(value: &str) -> Vec<Defect> {
             ));
             continue;
         }
+        // Not a `continue`: the key names no algorithm, and the value is still
+        // a value, judged below whatever it digests.
+        out.extend(unregistered_algorithm(
+            &algorithm,
+            "has nothing to check this digest with",
+        ));
 
         // The `:`-delimited base64 form, whose grammar the structured-fields
         // helper owns (hand-rolling it here was a second transcription of the
@@ -960,6 +968,31 @@ fn structured_digest_defect(value: &str) -> Vec<Defect> {
     out
 }
 
+/// A key the hash algorithm registry does not hold, in any RFC 9530 field.
+///
+/// `consequence` is what a recipient looking the key up is left with, which
+/// differs between a digest and a preference. A registered key that differs
+/// from this one only in its hyphens is named: `sha256` reads one way.
+fn unregistered_algorithm(algorithm: &str, consequence: &str) -> Option<Defect> {
+    if crate::registries::digest_algorithm_registered(algorithm) {
+        return None;
+    }
+    let bare = |k: &str| k.replace('-', "");
+    let near = ["sha-256", "sha-512"]
+        .into_iter()
+        .find(|k| bare(k) == bare(algorithm))
+        .map(|k| format!("; the registered key '{k}' differs from it only in its hyphens"))
+        .unwrap_or_default();
+    // cite(RFC 9530 § 5): "Algorithms with a status value of "Active" are suitable for many purposes and it is RECOMMENDED that applications use these algorithms."
+    Some(Defect::named(
+        &DIGEST_ALGORITHM_UNREGISTERED,
+        format!(
+            "Algorithm key '{}' is not in the IANA \"Hash Algorithms for HTTP Digest Fields\" registry, so a recipient looking the key up {consequence}{near}",
+            shown_in_finding(algorithm),
+        ),
+    ))
+}
+
 /// The RFC 9530 preference shape: a Dictionary key and a weight.
 fn want_preference_defect(value: &str) -> Vec<Defect> {
     let mut out = Vec::new();
@@ -1000,6 +1033,10 @@ fn want_preference_defect(value: &str) -> Vec<Defect> {
             ));
             continue;
         }
+        out.extend(unregistered_algorithm(
+            &algorithm,
+            "has no algorithm to answer the preference with",
+        ));
 
         // The bound is the spec's own, not a chosen tolerance, and the type is
         // Integer, so no decimal point.
@@ -1046,7 +1083,7 @@ impl RuleMeta for DigestHeaderSyntax {
     }
 
     fn description(&self) -> &'static str {
-        "RFC 9530 obsoletes RFC 3230 and defines modern Integrity fields: `Content-Digest` (for message content), `Repr-Digest` (for representation data) and their preference counterparts `Want-Content-Digest` / `Want-Repr-Digest`. This rule validates:\n\n- **Legacy** `Digest` (`alg=base64`) and `Want-Digest` (algorithms, each with an optional `;q=` weight) header syntax, and flags their use as obsoleted by RFC 9530.\n- **New** RFC 9530 Integrity fields (`Content-Digest`, `Repr-Digest`) must follow the structured dictionary syntax (e.g., `sha-256=:BASE64:`) with byte sequences that decode as valid Base64. A member's parameters are not part of its value: RFC 9530 defines none and RFC 9651 gives every member room for them, so `sha-256=:BASE64:;x=1` is read as the digest it carries, and only a parameter that is not one is reported.\n- **Integrity preference** fields (`Want-Content-Digest`, `Want-Repr-Digest`) use algorithm=weight pairs where weight is an integer in 0..=10.\n- **Obsolete field**: presence of `Content-MD5` is flagged. It was removed from HTTP by RFC 7231 (not by RFC 9530, which does not mention it); prefer `Content-Digest`. On a response whose content is not the representation — a `206`, or one with no content such as the answer to `HEAD` — the two RFC 9530 fields digest different octets, and the finding names `Repr-Digest` for a value over the whole representation.\n\nAlgorithm names in the RFC 9530 fields are structured-field Dictionary keys and so must be lowercase (`sha-256`, not the `SHA-256` spelling used by the obsolete `Digest` field, whose algorithm token is case-insensitive).\n\n**A key written twice is the finding, not the member it replaced.** RFC 9651 §4.2.2 keeps the last member of a repeated key, so in `Want-Content-Digest: sha-256=11, sha-256=5` the `11` is text no recipient reads: the repetition is reported, once per key, and only the member kept is judged. A Dictionary that fails to parse is discarded whole, and there every member is judged as written.\n\n`Content-Digest` and `Repr-Digest` are read in the **trailer section** as well as the header section, in either direction: RFC 9530 §2 and §3 each say the field \"can be sent in a trailer section\", which is where a digest computed while the content streams arrives. No other field here is granted the section, and one written there is `trailer_fields_valid`'s finding."
+        "RFC 9530 obsoletes RFC 3230 and defines modern Integrity fields: `Content-Digest` (for message content), `Repr-Digest` (for representation data) and their preference counterparts `Want-Content-Digest` / `Want-Repr-Digest`. This rule validates:\n\n- **Legacy** `Digest` (`alg=base64`) and `Want-Digest` (algorithms, each with an optional `;q=` weight) header syntax, and flags their use as obsoleted by RFC 9530.\n- **New** RFC 9530 Integrity fields (`Content-Digest`, `Repr-Digest`) must follow the structured dictionary syntax (e.g., `sha-256=:BASE64:`) with byte sequences that decode as valid Base64. A member's parameters are not part of its value: RFC 9530 defines none and RFC 9651 gives every member room for them, so `sha-256=:BASE64:;x=1` is read as the digest it carries, and only a parameter that is not one is reported.\n- **Integrity preference** fields (`Want-Content-Digest`, `Want-Repr-Digest`) use algorithm=weight pairs where weight is an integer in 0..=10.\n- **Obsolete field**: presence of `Content-MD5` is flagged. It was removed from HTTP by RFC 7231 (not by RFC 9530, which does not mention it); prefer `Content-Digest`. On a response whose content is not the representation — a `206`, or one with no content such as the answer to `HEAD` — the two RFC 9530 fields digest different octets, and the finding names `Repr-Digest` for a value over the whole representation.\n\nAlgorithm names in the RFC 9530 fields are structured-field Dictionary keys and so must be lowercase (`sha-256`, not the `SHA-256` spelling used by the obsolete `Digest` field, whose algorithm token is case-insensitive). A key must also be one the IANA \"Hash Algorithms for HTTP Digest Fields\" registry holds (RFC 9530 §5): `sha256` is no algorithm a recipient looks up, where SHA-256's key is `sha-256`.\n\n**A key written twice is the finding, not the member it replaced.** RFC 9651 §4.2.2 keeps the last member of a repeated key, so in `Want-Content-Digest: sha-256=11, sha-256=5` the `11` is text no recipient reads: the repetition is reported, once per key, and only the member kept is judged. A Dictionary that fails to parse is discarded whole, and there every member is judged as written.\n\n`Content-Digest` and `Repr-Digest` are read in the **trailer section** as well as the header section, in either direction: RFC 9530 §2 and §3 each say the field \"can be sent in a trailer section\", which is where a digest computed while the content streams arrives. No other field here is granted the section, and one written there is `trailer_fields_valid`'s finding."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -1054,6 +1091,7 @@ impl RuleMeta for DigestHeaderSyntax {
             RFC_9530_2,
             RFC_9530_3,
             RFC_9530_4,
+            RFC_9530_5,
             RFC_3230_4_1_1,
             RFC_3230_4_3_1,
             RFC_7231_APPENDIX_B,
@@ -1100,6 +1138,11 @@ impl RuleMeta for DigestHeaderSyntax {
                 compliance: Compliance::NonCompliant,
                 label: None,
                 snippet: "Content-Digest: sha-256=dGVzdA==   # missing the required ':' byte sequence delimiters",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— the registry keys SHA-256 as `sha-256`, so `sha256` names no algorithm a recipient knows"),
+                snippet: "Content-Digest: sha256=:YWJj:",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -1487,7 +1530,7 @@ mod tests {
             .iter()
             .filter(|d| d.id.starts_with("digest_") || d.id.starts_with("content_md5_"))
             .count();
-        assert_eq!((DECLARED.len() - own, own), (14, 8));
+        assert_eq!((DECLARED.len() - own, own), (14, 9));
     }
 
     /// An algorithm refused for a character is named with the character
@@ -1550,6 +1593,70 @@ mod tests {
         .map(|v| v.violation)
         .collect();
         assert_eq!(found, expected, "{field}: {value}");
+    }
+
+    /// A key the hash algorithm registry does not hold is reported in every
+    /// RFC 9530 field and beside whatever the value draws, and a `Deprecated`
+    /// key is registered. The legacy fields keep RFC 3230's own registry,
+    /// which this one is not.
+    #[rstest]
+    #[case::unpkgs_spelling("content-digest", "sha256=:YWJj:", &["digest_algorithm_unregistered"])]
+    #[case::representation("repr-digest", "sha-1=:YWJj:", &["digest_algorithm_unregistered"])]
+    #[case::preference("want-content-digest", "sha256=5", &["digest_algorithm_unregistered"])]
+    #[case::and_its_value(
+        "content-digest",
+        "sha256=:YWJ:",
+        &["digest_algorithm_unregistered", "base64_malformed"]
+    )]
+    #[case::deprecated_is_registered("content-digest", "md5=:YWJj:", &[])]
+    #[case::active("content-digest", "sha-512=:YWJj:", &[])]
+    #[case::legacy_field("digest", "sha256=YWJj", &["digest_field_obsolete"])]
+    fn an_algorithm_key_is_the_registrys(
+        #[case] field: &str,
+        #[case] value: &str,
+        #[case] expected: &[&str],
+    ) {
+        let found: Vec<String> = crate::test_helpers::run_rule_all(
+            &DigestHeaderSyntax,
+            &crate::test_helpers::make_test_transaction_with_response(200, &[(field, value)]),
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["digest_header_syntax"]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(found, expected, "{field}: {value}");
+    }
+
+    /// The sentence names the registered key when the two differ only in
+    /// hyphens, and says nothing of one when no key is that near.
+    #[rstest]
+    #[case("sha256", Some("'sha-256'"))]
+    #[case("sha512", Some("'sha-512'"))]
+    #[case("blake3", None)]
+    fn an_unregistered_key_names_its_near_spelling(#[case] key: &str, #[case] near: Option<&str>) {
+        let found = crate::test_helpers::run_rule_all(
+            &DigestHeaderSyntax,
+            &crate::test_helpers::make_test_transaction_with_response(
+                200,
+                &[("content-digest", &format!("{key}=:YWJj:"))],
+            ),
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["digest_header_syntax"]),
+        );
+        let [finding] = found.as_slice() else {
+            panic!("expected one finding, got {found:?}");
+        };
+        assert!(finding
+            .message
+            .contains(&format!("'{key}' is not in the IANA")));
+        assert!(finding
+            .message
+            .contains("has nothing to check this digest with"));
+        match near {
+            Some(k) => assert!(finding.message.contains(&format!("the registered key {k}"))),
+            None => assert!(!finding.message.contains("registered key '")),
+        }
     }
 
     #[rstest]
