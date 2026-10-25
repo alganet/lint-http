@@ -3781,27 +3781,27 @@ sources:
     snippet: All digest-algorithm values are case-insensitive.
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 778
+      line: 783
   - label: digest_header_syntax (2)
     section: § 4.1.1
     snippet: digest-algorithm = token
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 631
+      line: 636
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 777
+      line: 782
   - label: digest_header_syntax (3)
     section: § 4.3.1
     snippet: The Want-Digest message header field indicates the sender's desire to receive an instance digest
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 358
+      line: 363
   - label: digest_header_syntax (4)
     section: § 4.3.1
     snippet: 'Want-Digest = "Want-Digest" ":" #(digest-algorithm [ ";" "q" "=" qvalue])'
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 222
+      line: 227
 - label: RFC 3986
   url: https://www.rfc-editor.org/rfc/rfc3986.html
   fragments:
@@ -4446,7 +4446,7 @@ sources:
     snippet: The encoding process represents 24-bit groups of input bits as output strings of 4 encoded characters.
     cited_by:
     - file: lint-http-rules/src/violations/base64.rs
-      line: 116
+      line: 102
   - label: base64 rejects non-alphabet
     section: § 3.3
     snippet: Implementations MUST reject the encoded data if it contains characters outside the base alphabet when interpreting base-encoded data, unless the specification referring to this document explicitly states otherwise.
@@ -4456,9 +4456,7 @@ sources:
     - file: lint-http-rules/src/helpers/websocket.rs
       line: 249
     - file: lint-http-rules/src/violations/base64.rs
-      line: 78
-    - file: lint-http-rules/src/violations/base64.rs
-      line: 94
+      line: 80
   - label: lint-http-rules/src/helpers/websocket.rs
     section: § 3.5
     snippet: MAY chose to reject an encoding if the pad bits have not been set to zero.
@@ -4472,7 +4470,7 @@ sources:
     - file: lint-http-rules/src/helpers/websocket.rs
       line: 250
     - file: lint-http-rules/src/violations/base64.rs
-      line: 146
+      line: 132
 - label: RFC 4918
   url: https://www.rfc-editor.org/rfc/rfc4918.html
   fragments:
@@ -7234,7 +7232,7 @@ sources:
     - file: lint-http-rules/src/rules/content_md5_vs_digest_preference.rs
       line: 137
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 303
+      line: 308
     - file: lint-http-rules/src/violations/digest.rs
       line: 130
   - label: problem_details_structure_valid
@@ -8052,7 +8050,7 @@ sources:
     snippet: The value is computed based on user-id and password as defined below.
     cited_by:
     - file: lint-http-rules/src/rules/basic_auth_base64_valid.rs
-      line: 148
+      line: 149
   - label: lint-http-rules/src/helpers/auth.rs
     section: § 2
     snippet: For credentials, the "token68" syntax defined in Section 2.1 of [RFC7235] is used.
@@ -8066,7 +8064,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1489
     - file: lint-http-rules/src/violations/basic_credentials.rs
-      line: 71
+      line: 69
   - label: basic-credentials base64
     section: § 2
     snippet: and obtains the basic-credentials by encoding this octet sequence using Base64
@@ -8080,7 +8078,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1481
     - file: lint-http-rules/src/violations/basic_credentials.rs
-      line: 56
+      line: 54
 - label: RFC 7692
   url: https://www.rfc-editor.org/rfc/rfc7692.html
   fragments:
@@ -11649,7 +11647,7 @@ sources:
     - file: lint-http-rules/src/rules/auth_scheme_registered.rs
       line: 190
     - file: lint-http-rules/src/rules/basic_auth_base64_valid.rs
-      line: 131
+      line: 132
     - file: lint-http-rules/src/rules/bearer_challenge_valid.rs
       line: 257
     - file: lint-http-rules/src/rules/bearer_token_syntax.rs
@@ -13205,7 +13203,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_language_weight_valid.rs
       line: 290
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 711
+      line: 716
     - file: lint-http-rules/src/violations/qvalue.rs
       line: 97
   - label: lint-http-rules/src/helpers/reference.rs
@@ -18666,7 +18664,7 @@ sources:
     snippet: 'It is a Dictionary (see Section 3.2 of [STRUCTURED-FIELDS]), where each:'
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 228
+      line: 233
     - file: lint-http-rules/src/violations/digest.rs
       line: 29
   - label: digest_header_syntax
@@ -18674,13 +18672,13 @@ sources:
     snippet: key conveys the hashing algorithm (see Section 5) used to compute the digest;
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 906
+      line: 936
   - label: digest_header_syntax (2)
     section: § 2
     snippet: value is a Byte Sequence (Section 3.3.5 of [STRUCTURED-FIELDS]) that conveys an encoded version of the byte output produced by the digest calculation.
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 927
+      line: 957
     - file: lint-http-rules/src/violations/digest.rs
       line: 254
   - label: digest_header_syntax (3)
@@ -18688,19 +18686,19 @@ sources:
     snippet: If Want-Content-Digest or Want-Repr-Digest are used in a response, it indicates that the server would like the client to provide the respective Integrity field on future requests.
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 359
+      line: 364
   - label: digest_header_syntax (4)
     section: § 4
     snippet: 'Want-Content-Digest and Want-Repr-Digest are of type Dictionary where each:'
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 232
+      line: 237
   - label: want-digest preference type
     section: § 4
     snippet: value is an Integer (Section 3.3.1 of [STRUCTURED-FIELDS]) that conveys an ascending, relative, weighted preference. It must be in the range 0 to 10 inclusive.
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 1043
+      line: 1064
     - file: lint-http-rules/src/violations/digest.rs
       line: 330
     - file: lint-http-rules/src/violations/digest.rs
@@ -18710,7 +18708,7 @@ sources:
     snippet: Algorithms with a status value of "Active" are suitable for many purposes and it is RECOMMENDED that applications use these algorithms.
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 986
+      line: 1007
     - file: lint-http-rules/src/violations/digest.rs
       line: 311
   - label: lint-http-rules/src/helpers/field_placement.rs
@@ -18722,7 +18720,7 @@ sources:
     - file: lint-http-rules/src/rules/content_md5_vs_digest_preference.rs
       line: 111
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 1198
+      line: 1221
   - label: lint-http-rules/src/helpers/field_placement.rs (2)
     section: § 3
     snippet: Repr-Digest can be sent in a trailer section.
@@ -18730,7 +18728,7 @@ sources:
     - file: lint-http-rules/src/helpers/field_placement.rs
       line: 225
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 1199
+      line: 1222
   - label: lint-http-rules/src/registries/digest_algorithms.rs
     section: § 5
     snippet: An initial set of algorithms will be registered with IANA in the "Hash Algorithms for HTTP Digest Fields" registry; see Section 7.2.
@@ -18757,13 +18755,13 @@ sources:
     snippet: To preserve forward compatibility, field specifications are discouraged from defining the presence of an unrecognized parameter as an error condition.
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 567
+      line: 572
   - label: digest_header_syntax (2)
     section: § 3.2
     snippet: the values are Items (Section 3.3) or arrays of Items, both of which can be Parameterized (Section 3.1.2).
     cited_by:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 566
+      line: 571
   - label: lint-http-rules/src/helpers/cache_control.rs
     section: § 4.2.2
     snippet: Note that when duplicate Dictionary keys are encountered, all but the last instance are ignored.
@@ -18771,7 +18769,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 695
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 822
+      line: 852
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 419
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
@@ -18919,7 +18917,7 @@ sources:
     - file: lint-http-rules/src/rules/cdn_cache_control_valid.rs
       line: 185
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 1212
+      line: 1235
     - file: lint-http-rules/src/rules/link_template_valid.rs
       line: 138
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
@@ -19097,7 +19095,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 672
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
-      line: 574
+      line: 579
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
       line: 218
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs

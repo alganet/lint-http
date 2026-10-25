@@ -11,13 +11,14 @@
 //! fact about credentials or about WebSockets, and an operator who does not
 //! care about a mangled encoding says so in one place for all of them.
 //!
-//! **Four entries, and one of them is coarse.** The `Basic` and WebSocket
-//! readers each say which of RFC 4648's checks a value fails — the alphabet,
-//! the quantum, or pad bits a conforming encoder zeroes — and `base64_malformed`
-//! answers for a reader that asks only whether the value decoded at all, which
-//! is the `Digest` header's. **A coarse def and a fine one in the same subject
-//! are two readers, not two vocabularies**, and an operator who wants the whole
-//! encoding quiet raises four entries rather than one.
+//! **Three entries, and every reader says which of RFC 4648's checks a value
+//! fails** — the alphabet, the quantum, or pad bits a conforming encoder
+//! zeroes — through [`decode_error_defect`]. There was a fourth,
+//! `base64_malformed`, which answered for a reader that asked only whether
+//! the value decoded at all: the digest fields'. Its sentence was § 3.3's
+//! about characters outside the alphabet, and an unpadded digest, a `=` in
+//! the middle of one and one with its spare bits set drew it, none of which
+//! holds such a character. It was split into the three it stood for.
 //!
 //! **This said the `Basic` reader could name nothing finer**, on the ground
 //! that `base64::DecodeError` distinguishes nothing this catalogue could name.
@@ -71,22 +72,7 @@ pub const RFC_4648_3_5: SpecRef = SpecRef {
 };
 
 defects! {
-    /// A value that is not an encoding the alphabet and the quantum produce: an
-    /// octet outside the sixty-four characters, a length no group of symbols
-    /// accounts for, or padding somewhere other than the end.
-    ///
-    // cite(RFC 4648 § 3.3): "Implementations MUST reject the encoded data if it contains characters outside the base alphabet when interpreting base-encoded data, unless the specification referring to this document explicitly states otherwise."
-    BASE64_MALFORMED = {
-        id: "base64_malformed",
-        title: "Value is not a base64 encoding",
-        message: "",
-        default_severity: Severity::Error,
-        spec: &[RFC_4648_3_3],
-        strength: Strength::Must,
-    }
-
-    /// An octet the sixty-four characters do not hold. The finer half of
-    /// [`BASE64_MALFORMED`], reported where the reader knows *which* octet —
+    /// An octet the sixty-four characters do not hold, named by the reader —
     /// and § 3.3's MUST is the whole of what makes it a finding rather than a
     /// curiosity, since the encoding itself has no opinion about what a decoder
     /// does with a stray byte.
@@ -154,6 +140,24 @@ defects! {
     }
 }
 
+/// The defect a decoder's refusal reports as, for every reader of the
+/// standard alphabet.
+///
+/// `base64::DecodeError` distinguishes exactly the three checks: a byte
+/// outside the alphabet, a count or a padding no group of symbols makes, and
+/// a last symbol whose spare bits are set. A `=` out of place is the
+/// arithmetic's, not the alphabet's: it is one of the sixty-five characters.
+pub fn decode_error_defect(error: &base64::DecodeError) -> &'static ViolationDef {
+    match error {
+        base64::DecodeError::InvalidByte(_, b'=') => &BASE64_QUANTUM_MALFORMED,
+        base64::DecodeError::InvalidByte(..) => &BASE64_CHARACTER_FORBIDDEN,
+        base64::DecodeError::InvalidLength(_) | base64::DecodeError::InvalidPadding => {
+            &BASE64_QUANTUM_MALFORMED
+        }
+        base64::DecodeError::InvalidLastSymbol { .. } => &BASE64_PAD_BITS_INVALID,
+    }
+}
+
 /// The defect a [`SecWebSocketKeyDefect`] reports as.
 ///
 /// Three of the four verdicts are this subject's and the fourth is not an
@@ -209,40 +213,54 @@ mod tests {
         assert!(read_key("dGhlIHNhbXBsZSBub25jZQ==").is_none());
     }
 
-    /// The coarse entry and the fine ones are one subject read by readers that
-    /// know different amounts, and each rule declares what its reader answers:
-    /// the `Basic` and WebSocket readers the three fine ids, `Digest`'s the
-    /// coarse one. The `Basic` rule declared the coarse one until it was read
-    /// that its decoder's error already says which check failed.
+    /// Every reader of the encoding declares the three ids its decoder's
+    /// refusal sorts into, and none the coarse one that used to stand for all
+    /// three. The `Basic` reader was the first to be read this way, and the
+    /// digest fields' the last.
     #[test]
-    fn the_coarse_reader_and_the_fine_one_declare_different_halves() {
-        let declared = |id: &str| {
-            crate::rules::all_rules()
-                .find(|rule| rule.id() == id)
+    fn every_reader_declares_the_three_checks() {
+        for rule_id in [
+            "basic_auth_base64_valid",
+            "digest_header_syntax",
+            "sec_websocket_headers_consistent",
+        ] {
+            let declared: Vec<&str> = crate::rules::all_rules()
+                .find(|rule| rule.id() == rule_id)
                 .expect("a registered rule")
                 .violations()
                 .iter()
                 .map(|def| def.id)
-                .collect::<Vec<_>>()
-        };
-
-        let basic = declared("basic_auth_base64_valid");
-        assert!(!basic.contains(&"base64_malformed"), "{basic:?}");
-        assert!(basic.contains(&"base64_character_forbidden"), "{basic:?}");
-        assert!(basic.contains(&"base64_pad_bits_invalid"), "{basic:?}");
-
-        let digest = declared("digest_header_syntax");
-        assert!(digest.contains(&"base64_malformed"), "{digest:?}");
-
-        let websocket = declared("sec_websocket_headers_consistent");
-        assert!(
-            websocket.contains(&"base64_character_forbidden"),
-            "{websocket:?}"
-        );
-        assert!(!websocket.contains(&"base64_malformed"), "{websocket:?}");
+                .collect();
+            for id in [
+                "base64_character_forbidden",
+                "base64_quantum_malformed",
+                "base64_pad_bits_invalid",
+            ] {
+                assert!(declared.contains(&id), "{rule_id}: {declared:?}");
+            }
+            assert!(crate::violations::by_id("base64_malformed").is_none());
+        }
     }
 
-    /// The four entries sit at one level, and the one that moved is the
+    /// The three refusals, one id each, and a `=` out of place is the
+    /// quantum's.
+    #[test]
+    fn a_decoders_refusal_says_which_check_failed() {
+        use base64::Engine;
+        let id = |value: &str| {
+            let error = base64::engine::general_purpose::STANDARD
+                .decode(value)
+                .expect_err("a refusal");
+            decode_error_defect(&error).id
+        };
+        assert_eq!(id("YWJj*/8="), "base64_character_forbidden");
+        assert_eq!(id("YW=Jj+/8"), "base64_quantum_malformed");
+        assert_eq!(id("YWJj+/8"), "base64_quantum_malformed");
+        assert_eq!(id("YWJjZ"), "base64_quantum_malformed");
+        assert_eq!(id("YWJj+/9="), "base64_pad_bits_invalid");
+    }
+
+    /// The three entries sit at one level, and the one that moved is the
     /// argument for the whole subject.
     ///
     /// `base64_pad_bits_invalid` used to sit below the rest because the value
@@ -261,12 +279,6 @@ mod tests {
         );
         assert_eq!(
             BASE64_QUANTUM_MALFORMED.default_severity,
-            BASE64_CHARACTER_FORBIDDEN.default_severity,
-        );
-        // The coarse entry cannot rank against the fine ones — it is what a
-        // reader that distinguishes none of this reports.
-        assert_eq!(
-            BASE64_MALFORMED.default_severity,
             BASE64_CHARACTER_FORBIDDEN.default_severity,
         );
     }

@@ -28,9 +28,7 @@ use crate::helpers::auth::BasicCredentialsDefect;
 use crate::lint::Severity;
 use crate::lint::Strength;
 use crate::rules::SpecRef;
-use crate::violations::base64::{
-    BASE64_CHARACTER_FORBIDDEN, BASE64_PAD_BITS_INVALID, BASE64_QUANTUM_MALFORMED,
-};
+use crate::violations::base64::decode_error_defect;
 use crate::violations::credentials::CREDENTIALS_MISSING;
 use crate::violations::{defects, ViolationDef};
 
@@ -93,22 +91,9 @@ pub fn basic_credentials_defect(defect: &BasicCredentialsDefect) -> &'static Vio
     match defect {
         BasicCredentialsDefect::Empty => &CREDENTIALS_MISSING,
         // The finer three of the encoding's entries, each where the decoder
-        // says which check failed: a byte outside the alphabet, a count or a
-        // padding no group of symbols makes, and a last symbol whose spare
-        // bits are set. A `=` out of place is the arithmetic's, not the
-        // alphabet's: it is one of the sixty-five characters.
-        BasicCredentialsDefect::Base64(base64::DecodeError::InvalidByte(_, b'=')) => {
-            &BASE64_QUANTUM_MALFORMED
-        }
-        BasicCredentialsDefect::Base64(base64::DecodeError::InvalidByte(..)) => {
-            &BASE64_CHARACTER_FORBIDDEN
-        }
-        BasicCredentialsDefect::Base64(
-            base64::DecodeError::InvalidLength(_) | base64::DecodeError::InvalidPadding,
-        ) => &BASE64_QUANTUM_MALFORMED,
-        BasicCredentialsDefect::Base64(base64::DecodeError::InvalidLastSymbol { .. }) => {
-            &BASE64_PAD_BITS_INVALID
-        }
+        // says which check failed; the sort is the subject's, shared with the
+        // digest fields.
+        BasicCredentialsDefect::Base64(error) => decode_error_defect(error),
         BasicCredentialsDefect::MissingColon => &BASIC_CREDENTIALS_SEPARATOR_MISSING,
         BasicCredentialsDefect::UserIdControlCharacter(_)
         | BasicCredentialsDefect::PasswordControlCharacter(_) => {

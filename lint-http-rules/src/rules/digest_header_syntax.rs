@@ -6,7 +6,10 @@ use crate::helpers::headers::trim_ows;
 use crate::helpers::shown::{describe_char, shown_in_finding};
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
-use crate::violations::base64::{BASE64_MALFORMED, RFC_4648_3_3};
+use crate::violations::base64::{
+    decode_error_defect, BASE64_CHARACTER_FORBIDDEN, BASE64_PAD_BITS_INVALID,
+    BASE64_QUANTUM_MALFORMED, RFC_4648_3_3, RFC_4648_3_5, RFC_4648_4,
+};
 use crate::violations::digest::{
     CONTENT_MD5_OBSOLETE, DIGEST_ALGORITHM_UNREGISTERED, DIGEST_EQUALS_MISSING,
     DIGEST_FIELD_OBSOLETE, DIGEST_MEMBER_EMPTY, DIGEST_PREFERENCE_INVALID,
@@ -34,7 +37,7 @@ use base64::Engine;
 
 pub struct DigestHeaderSyntax;
 
-/// Twenty-three defects, fourteen of them productions this rule borrows and
+/// Twenty-five defects, sixteen of them productions this rule borrows and
 /// nine statements the digest documents make — about their own members, and
 /// about the two fields that no longer exist. Two of the fourteen are closure
 /// rather than reach, and the list below says which.
@@ -98,7 +101,9 @@ static DECLARED: &[&ViolationDef] = &[
     &DIGEST_PREFERENCE_MALFORMED,
     &DIGEST_PREFERENCE_INVALID,
     &DIGEST_ALGORITHM_UNREGISTERED,
-    &BASE64_MALFORMED,
+    &BASE64_CHARACTER_FORBIDDEN,
+    &BASE64_QUANTUM_MALFORMED,
+    &BASE64_PAD_BITS_INVALID,
     &STRUCTURED_FIELD_KEY_MALFORMED,
     &STRUCTURED_FIELD_MEMBER_EMPTY,
     &STRUCTURED_FIELD_VALUE_MALFORMED,
@@ -789,21 +794,46 @@ fn legacy_digest_defect(value: &str) -> Vec<Defect> {
         }
 
         // Neither document restates a character of the encoding, so a value
-        // that does not decode is the same defect wherever it was carried.
-        if base64::engine::general_purpose::STANDARD
-            .decode(&encoded)
-            .is_err()
-        {
-            out.push(Defect::named(
-                &BASE64_MALFORMED,
-                format!(
-                    "Digest value for algorithm '{}' is not valid base64",
-                    algorithm
-                ),
-            ));
+        // that does not decode is the same defect wherever it was carried,
+        // and the decoder says which of the encoding's checks it failed. It
+        // is handed the octets the sender wrote: `as_bytes` on a value held one
+        // `char` per octet re-encodes %x85 as %xC2 %x85, and names the %xC2.
+        let octets = crate::helpers::headers::as_written_octets(&encoded)
+            .unwrap_or_else(|| encoded.as_bytes().to_vec());
+        if let Err(error) = base64::engine::general_purpose::STANDARD.decode(octets) {
+            out.push(undecodable(&algorithm, &error));
         }
     }
     out
+}
+
+/// A digest value the standard alphabet's decoder refuses, named by the check
+/// it failed, in both generations: neither restates the encoding.
+///
+/// Each says what is wrong with the encoding rather than quoting the
+/// decoder's error, as the `Basic` reader's sentences do.
+fn undecodable(algorithm: &str, error: &base64::DecodeError) -> Defect {
+    let algorithm = shown_in_finding(algorithm);
+    let message = match *error {
+        base64::DecodeError::InvalidByte(at, b'=') => format!(
+            "Digest value for algorithm '{algorithm}' is not base64: a '=' at offset {at}, where only the end of the encoding is padded"
+        ),
+        base64::DecodeError::InvalidByte(at, b) => format!(
+            "Digest value for algorithm '{algorithm}' is not base64: {} at offset {at} is no character of the base64 alphabet",
+            crate::helpers::shown::describe_octet(b)
+        ),
+        base64::DecodeError::InvalidLength(n) => format!(
+            "Digest value for algorithm '{algorithm}' is not base64: {n} symbols, a count no group of 24 bits encodes to"
+        ),
+        base64::DecodeError::InvalidPadding => format!(
+            "Digest value for algorithm '{algorithm}' is not base64: the encoding is not padded out to a multiple of four characters with '='"
+        ),
+        base64::DecodeError::InvalidLastSymbol { offset, symbol, .. } => format!(
+            "Digest value for algorithm '{algorithm}' ends in {} at offset {offset}, which carries bits a conforming encoder sets to zero",
+            crate::helpers::shown::describe_octet(symbol)
+        ),
+    };
+    Defect::named(decode_error_defect(error), message)
 }
 
 /// Which of a digest Dictionary's `key=value` members no recipient reads, in
@@ -952,17 +982,8 @@ fn structured_digest_defect(value: &str) -> Vec<Defect> {
             ));
             continue;
         }
-        if base64::engine::general_purpose::STANDARD
-            .decode(inner)
-            .is_err()
-        {
-            out.push(Defect::named(
-                &BASE64_MALFORMED,
-                format!(
-                    "Digest value for algorithm '{}' is not valid base64",
-                    algorithm
-                ),
-            ));
+        if let Err(error) = base64::engine::general_purpose::STANDARD.decode(inner) {
+            out.push(undecodable(&algorithm, &error));
         }
     }
     out
@@ -1102,6 +1123,8 @@ impl RuleMeta for DigestHeaderSyntax {
             RFC_9651_4_2_3_1,
             RFC_9651_2_3,
             RFC_4648_3_3,
+            RFC_4648_4,
+            RFC_4648_3_5,
             RFC_3230_4_2,
             RFC_9530,
             RFC_9110_12_4_2,
@@ -1387,8 +1410,9 @@ mod tests {
     )]
     #[case::structured_empty_byte_sequence("content-digest", "sha-256=::", "digest_value_empty")]
     #[case::legacy_empty_value("digest", "sha-256=", "digest_value_empty")]
-    #[case::legacy_bad_base64("digest", "sha-256=!!!", "base64_malformed")]
-    #[case::structured_bad_base64("content-digest", "sha-256=:YWJ:", "base64_malformed")]
+    #[case::legacy_bad_base64("digest", "sha-256=!!!", "base64_character_forbidden")]
+    #[case::structured_bad_base64("content-digest", "sha-256=:YWJ:", "base64_quantum_malformed")]
+    #[case::structured_pad_bits("content-digest", "sha-256=:YWJ=:", "base64_pad_bits_invalid")]
     #[case::want_weight_not_an_integer(
         "want-content-digest",
         "sha-256=1.5",
@@ -1469,7 +1493,7 @@ mod tests {
     /// `str::trim` took as whitespace, and the member left behind conformed.
     #[rstest]
     #[case::legacy_algorithm("digest", b"\xa0sha-256=YWJj", "token_character_forbidden")]
-    #[case::legacy_value("digest", b"sha-256=\x85YWJj", "base64_malformed")]
+    #[case::legacy_value("digest", b"sha-256=\x85YWJj", "base64_character_forbidden")]
     #[case::legacy_want("want-digest", b"\xa0sha-256", "token_character_forbidden")]
     #[case::legacy_want_weight("want-digest", b"sha-256;q=1\x85", "qvalue_malformed")]
     #[case::structured_key("repr-digest", b"\xa0sha-256=:YWJj:", "structured_field_key_malformed")]
@@ -1530,7 +1554,7 @@ mod tests {
             .iter()
             .filter(|d| d.id.starts_with("digest_") || d.id.starts_with("content_md5_"))
             .count();
-        assert_eq!((DECLARED.len() - own, own), (14, 9));
+        assert_eq!((DECLARED.len() - own, own), (16, 9));
     }
 
     /// An algorithm refused for a character is named with the character
@@ -1576,7 +1600,7 @@ mod tests {
     #[case::the_legacy_field_has_no_parameters(
         "digest",
         "sha-256=YWJj;x=1",
-        &["base64_malformed"]
+        &["base64_character_forbidden"]
     )]
     fn a_dictionary_members_parameters_are_not_its_value(
         #[case] field: &str,
@@ -1606,7 +1630,7 @@ mod tests {
     #[case::and_its_value(
         "content-digest",
         "sha256=:YWJ:",
-        &["digest_algorithm_unregistered", "base64_malformed"]
+        &["digest_algorithm_unregistered", "base64_quantum_malformed"]
     )]
     #[case::deprecated_is_registered("content-digest", "md5=:YWJj:", &[])]
     #[case::active("content-digest", "sha-512=:YWJj:", &[])]
@@ -3194,7 +3218,7 @@ mod tests {
     #[case::legacy_two_values(
         "digest",
         "sha-256=,md5=***",
-        &["digest_value_empty", "base64_malformed"]
+        &["digest_value_empty", "base64_character_forbidden"]
     )]
     #[case::structured_key_and_value(
         "content-digest",

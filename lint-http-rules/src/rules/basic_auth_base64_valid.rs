@@ -19,10 +19,11 @@ use crate::violations::ViolationDef;
 pub struct BasicAuthBase64Valid;
 
 /// The defects this rule reports. Two are RFC 7617's own — the separator and
-/// the control characters it forbids — and one is not this scheme's at all: a
-/// value that does not decode is `base64_malformed`, which the WebSocket
-/// handshake's key reports under the same name. Naming it after this scheme
-/// would give an operator one id per field for one mistake. A `Basic` with
+/// the control characters it forbids — and three are not this scheme's at all:
+/// a value that does not decode is one of the encoding's three, which the
+/// WebSocket handshake's key and the digest fields report under the same
+/// names. Naming them after this scheme would give an operator one id per
+/// field for one mistake. A `Basic` with
 /// nothing after it is the framework's `credentials_missing`, which
 /// `authorization_credentials_valid` reports, and not this rule's.
 static DECLARED: &[&ViolationDef] = &[
