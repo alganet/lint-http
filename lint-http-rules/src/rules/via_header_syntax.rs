@@ -280,9 +280,37 @@ fn judge(headers: &hyper::HeaderMap, side: &str) -> Vec<Defect> {
     let Some(value) = combined_field_value_octets(headers, "via") else {
         return Vec::new();
     };
-    validate_via(&value)
+    once_per_entry(validate_via(&value))
         .into_iter()
         .map(|defect| defect.in_context(|message| format!("{side} Via header: {message}")))
+        .collect()
+}
+
+/// Each entry once per section: its first member's finding, saying how many
+/// later members draw it too. A hop that writes commas inside its own
+/// brackets, `cdn5[0,200-0,M]`, splits one entry into a dozen members, and a
+/// finding per fragment ('0]', 'M]', '200-0') was fifteen lines about one
+/// value, none of them naming the value the fragments came from. The members
+/// are still all read; what the section reports is one sentence per defect.
+fn once_per_entry(defects: Vec<Defect>) -> Vec<Defect> {
+    let mut out: Vec<(Defect, usize)> = Vec::new();
+    for defect in defects {
+        match out
+            .iter_mut()
+            .find(|(first, _)| first.def.id == defect.def.id)
+        {
+            Some((_, later)) => *later += 1,
+            None => out.push((defect, 0)),
+        }
+    }
+    out.into_iter()
+        .map(|(first, later)| match later {
+            0 => first,
+            1 => first
+                .in_context(|m| format!("{m}, and 1 later member of this field draws the same")),
+            n => first
+                .in_context(|m| format!("{m}, and {n} later members of this field draw the same")),
+        })
         .collect()
 }
 
@@ -1080,6 +1108,37 @@ mod tests {
         let err = one_defect(v.as_bytes()).expect_err(v);
         assert_eq!(err.def.id, id, "{v}: {}", err.message);
         assert!(err.message.contains(expected), "{v}: got {}", err.message);
+    }
+
+    /// A hop writing commas inside its brackets splits one entry into many
+    /// members, and the section reports each defect once, counting the rest.
+    #[test]
+    fn a_defect_drawn_by_many_members_is_reported_once_with_the_count() {
+        let mut headers = hyper::HeaderMap::new();
+        headers.insert(
+            "via",
+            hyper::header::HeaderValue::from_static(
+                "ens-cache5.br9[0,200-0,M], ens-cache9.br9[1,200-0,H]",
+            ),
+        );
+        let found = judge(&headers, "Response");
+        let ids: Vec<&str> = found.iter().map(|d| d.def.id).collect();
+        let mut unique = ids.clone();
+        unique.dedup();
+        assert_eq!(
+            ids,
+            unique,
+            "{:?}",
+            found.iter().map(|d| &d.message).collect::<Vec<_>>()
+        );
+        let token = found
+            .iter()
+            .find(|d| d.def.id == "token_character_forbidden")
+            .expect("the bracket");
+        assert_eq!(
+            token.message,
+            "Response Via header: member 1 'ens-cache5.br9[0' has a received-protocol containing '[', and 3 later members of this field draw the same"
+        );
     }
 
     /// RFC 9110 took `uri-host` out of `received-by`, so the one host spelling a
