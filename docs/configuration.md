@@ -203,7 +203,8 @@ paths = ["/logout", "/signout", "/auth/logout", "/api/v1/logout"]
 
 Two things are refused at startup rather than ignored. A table naming a rule id
 that does not exist is an error: ids are never aliased, and the message points
-at the rule index. A `severity` key in a rule table is an error too, with a
+at the rule index, and offers the id one or two edits away when there is
+exactly one. A `severity` key in a rule table is an error too, with a
 message naming the section below: severity belongs to the defect a rule reports,
 not to the rule, because a rule that checks four things would otherwise say one
 thing about all four.
@@ -236,8 +237,9 @@ enabled = false
 
 `severity` and `enabled` are the only keys, and a table that is written must set
 at least one of them. A table naming an id that does not exist is refused, the
-same way an unknown rule id is. Every id and its default is listed in
-`config_example.toml` and indexed in [`violations.md`](violations.md), where each
+same way an unknown rule id is, with the same offer. Every id and its default
+is listed by `lint-http config export` and in `config_example.toml`, and
+indexed in [`violations.md`](violations.md), where each
 page names the sentences the defect enforces and the rules that report it.
 
 **The default severity is derived, not chosen.** A defect states what the

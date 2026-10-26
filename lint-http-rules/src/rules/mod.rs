@@ -966,12 +966,18 @@ pub fn validate_rules(config: &crate::config::Config) -> anyhow::Result<()> {
     // shape that only survives while renames arrive one at a time; every id in
     // the catalogue was rewritten at once, and a hint listing 193 pairs is a
     // document, not an error message.
+    //
+    // A name one or two edits from a real id is far likelier a typo than a
+    // stale id, and the message offers that id. It is never applied: a guess
+    // that configures the wrong rule silently is the failure this check exists
+    // to prevent.
     for rule_name in config.rules.keys() {
         if !all_rules().any(|r| r.id() == rule_name) {
             return Err(anyhow::anyhow!(
-                "Configuration names a rule '{}' that does not exist. Every rule id is listed \
+                "Configuration names a rule '{}' that does not exist.{} Every rule id is listed \
                  in {}/blob/main/docs/rules.md",
                 rule_name,
+                did_you_mean(rule_name, all_rules().map(|r| r.id())),
                 env!("CARGO_PKG_REPOSITORY")
             ));
         }
@@ -990,6 +996,45 @@ pub fn validate_rules(config: &crate::config::Config) -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+/// " Did you mean 'x'?" for the one id within two edits of `name`, and
+/// nothing when none is, or when two are equally near: a suggestion that could
+/// be either is a coin the operator did not ask to have tossed.
+fn did_you_mean<'a>(name: &str, ids: impl Iterator<Item = &'a str>) -> String {
+    let mut best: Option<(usize, &str)> = None;
+    let mut tied = false;
+    for id in ids {
+        let d = edit_distance(name, id);
+        match best {
+            Some((b, _)) if d > b => {}
+            Some((b, _)) if d == b => tied = true,
+            _ => {
+                best = Some((d, id));
+                tied = false;
+            }
+        }
+    }
+    match best {
+        Some((d, id)) if d <= 2 && !tied => format!(" Did you mean '{id}'?"),
+        _ => String::new(),
+    }
+}
+
+/// Levenshtein distance over characters: insertions, deletions and
+/// substitutions, each costing one.
+fn edit_distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut row = vec![i + 1];
+        for (j, cb) in b.iter().enumerate() {
+            let cost = usize::from(ca != *cb);
+            row.push((prev[j] + cost).min(prev[j + 1] + 1).min(row[j] + 1));
+        }
+        prev = row;
+    }
+    prev[b.len()]
 }
 
 /// Ids the catalogue renamed, each with the id it carries now. A
@@ -1114,11 +1159,15 @@ fn validate_violation_overrides(config: &crate::config::Config) -> anyhow::Resul
         // shape whichever name it carries. Same order the rule tables are
         // checked in, for the same reason.
         if !crate::violations::VIOLATIONS.iter().any(|def| def.id == id) {
+            // `lint-http config export` and not the repository's example
+            // file: the export is the catalogue this binary ships, on every
+            // machine the binary is, and it prints every id as a table.
             return Err(anyhow::anyhow!(
-                "Configuration names a violation '{}' that does not exist. A violation is one \
-                 defect a rule reports, not the rule itself; every violation id is listed in \
-                 config_example.toml",
-                id
+                "Configuration names a violation '{}' that does not exist.{} A violation is one \
+                 defect a rule reports, not the rule itself; `lint-http config export` lists \
+                 every violation id",
+                id,
+                did_you_mean(id, crate::violations::VIOLATIONS.iter().map(|def| def.id))
             ));
         }
     }
@@ -3149,7 +3198,51 @@ enabled = "true"
         // A typo in a real id is the same failure.
         let mut cfg = crate::config::Config::default();
         enable_rule(&mut cfg, "cache_control_presnet");
-        assert!(validate_rules(&cfg).is_err());
+        let msg = validate_rules(&cfg).expect_err("a typo fails").to_string();
+        assert!(
+            msg.contains("Did you mean 'cache_control_present'?"),
+            "{msg}"
+        );
+        // And an invented name is offered nothing.
+        assert!(!validate_rules(&{
+            let mut cfg = crate::config::Config::default();
+            enable_rule(&mut cfg, "no_such_rule_was_ever_registered");
+            cfg
+        })
+        .expect_err("fails")
+        .to_string()
+        .contains("Did you mean"));
+    }
+
+    /// A violation id one edit from a real one is offered that id, and the
+    /// message says where every id is listed on the operator's own machine.
+    #[test]
+    fn a_mistyped_violation_id_is_offered_the_real_one() {
+        let mut cfg = crate::config::Config::default();
+        cfg.violations.insert(
+            "cache_control_mising".to_string(),
+            toml::Value::Table(toml::toml! { severity = "warn" }),
+        );
+        let msg = validate_rules(&cfg).expect_err("a typo fails").to_string();
+        assert!(
+            msg.contains("Did you mean 'cache_control_missing'?"),
+            "{msg}"
+        );
+        assert!(msg.contains("lint-http config export"), "{msg}");
+    }
+
+    /// The distance, and the two refusals: nothing within two edits, and two
+    /// ids equally near.
+    #[test]
+    fn did_you_mean_offers_one_near_id_or_none() {
+        assert_eq!(edit_distance("kitten", "sitting"), 3);
+        assert_eq!(edit_distance("", "ab"), 2);
+        assert_eq!(
+            did_you_mean("abd", ["abc", "xyz"].into_iter()),
+            " Did you mean 'abc'?"
+        );
+        assert_eq!(did_you_mean("abd", ["abc", "abe"].into_iter()), "");
+        assert_eq!(did_you_mean("zzzz", ["abc"].into_iter()), "");
     }
 
     /// Every way a `[violations.<id>]` section can be wrong, in the order they
