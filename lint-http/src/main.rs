@@ -2109,6 +2109,9 @@ fn group_findings(findings: &[FindingsBlock], opts: RenderOpts) -> Vec<Group<'_>
             .cmp(&a.severity)
             .then(total(b).cmp(&total(a)))
             .then_with(|| violation_name(a.violation).cmp(violation_name(b.violation)))
+            // Only `-v` keeps two rules' findings of one entry apart, and there
+            // each rule's groups sit together too.
+            .then_with(|| a.violation.rule.cmp(&b.violation.rule))
             .then(b.count.cmp(&a.count))
     });
     order
@@ -2176,7 +2179,13 @@ fn render_groups(groups: &[Group<'_>], opts: RenderOpts) -> String {
                 opts.styles.paint(opts.styles.dim(), &format!("and {more}"))
             ));
         }
-        if opts.detail == Detail::Full {
+        // Once per entry and rule, under the last of its groups: the groups of
+        // one entry sit together, and the rule, references, docs and hush say
+        // the same thing under each.
+        let next_is_same = groups.get(i + 1).is_some_and(|next| {
+            violation_name(next.violation) == violation_name(v) && next.violation.rule == v.rule
+        });
+        if opts.detail == Detail::Full && !next_is_same {
             render_violation_detail(v, 6, opts, &mut out);
         }
     }
@@ -4784,6 +4793,37 @@ enabled = false
         })];
         let groups = group_findings(&findings, RenderOpts::plain());
         assert_eq!(groups[0].severity, lint::Severity::Error);
+    }
+
+    /// Under `-v` an entry's details are printed once, under the last of its
+    /// groups, and a second rule drawing the entry gets its own.
+    #[test]
+    fn the_full_tier_details_an_entry_once() -> anyhow::Result<()> {
+        let id = "cache_control_missing";
+        let mut findings = one_entry_on(id, &["one", "one", "two"]);
+        let full = RenderOpts {
+            group: Grouping::Always,
+            detail: Detail::Full,
+            ..RenderOpts::plain()
+        };
+        let out = render_findings(&findings, full)?;
+        assert_eq!(
+            out.matches(&format!("[violations.{id}]")).count(),
+            1,
+            "{out}"
+        );
+
+        let FindingsBlock::HttpTransaction(block) = &mut findings[0] else {
+            panic!("a transaction block")
+        };
+        block.violations[2].rule = "another_rule".to_string();
+        let out = render_findings(&findings, full)?;
+        assert_eq!(
+            out.matches(&format!("[violations.{id}]")).count(),
+            2,
+            "{out}"
+        );
+        Ok(())
     }
 
     /// A finding whose defect names several sentences carries no citation,
