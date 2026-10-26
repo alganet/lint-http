@@ -7,12 +7,13 @@ use crate::rules::{Rule, RuleMeta};
 use crate::violations::content_security_policy::{
     CONTENT_SECURITY_POLICY_BASE64_VALUE_EMPTY, CONTENT_SECURITY_POLICY_BASE64_VALUE_MALFORMED,
     CONTENT_SECURITY_POLICY_DIRECTIVE_DUPLICATED, CONTENT_SECURITY_POLICY_DIRECTIVE_EMPTY,
-    CONTENT_SECURITY_POLICY_DIRECTIVE_NAME_CHARACTER_FORBIDDEN, CONTENT_SECURITY_POLICY_EMPTY,
+    CONTENT_SECURITY_POLICY_DIRECTIVE_NAME_CHARACTER_FORBIDDEN,
+    CONTENT_SECURITY_POLICY_DIRECTIVE_OBSOLETE, CONTENT_SECURITY_POLICY_EMPTY,
     CONTENT_SECURITY_POLICY_HOST_SOURCE_AMBIGUOUS,
     CONTENT_SECURITY_POLICY_SOURCE_DELIMITER_MISSING, CONTENT_SECURITY_POLICY_SOURCE_EMPTY,
     CONTENT_SECURITY_POLICY_SOURCE_MALFORMED,
     CONTENT_SECURITY_POLICY_SOURCE_TRAILING_CHARACTER_FORBIDDEN, CSP3_2_2, CSP3_2_2_1, CSP3_2_3,
-    CSP3_2_3_1, CSP3_3_2,
+    CSP3_2_3_1, CSP3_3_2, MIXED_CONTENT_6_1,
 };
 use crate::violations::list::{LIST_MEMBER_EMPTY, RFC_9110_5_6_1_1};
 use crate::violations::uri::{
@@ -45,6 +46,7 @@ static DECLARED: &[&ViolationDef] = &[
     &LIST_MEMBER_EMPTY,
     &CONTENT_SECURITY_POLICY_DIRECTIVE_EMPTY,
     &CONTENT_SECURITY_POLICY_DIRECTIVE_DUPLICATED,
+    &CONTENT_SECURITY_POLICY_DIRECTIVE_OBSOLETE,
     &CONTENT_SECURITY_POLICY_DIRECTIVE_NAME_CHARACTER_FORBIDDEN,
     &CONTENT_SECURITY_POLICY_SOURCE_DELIMITER_MISSING,
     &CONTENT_SECURITY_POLICY_SOURCE_TRAILING_CHARACTER_FORBIDDEN,
@@ -624,7 +626,7 @@ impl RuleMeta for ContentSecurityPolicyValid {
     }
 
     fn description(&self) -> &'static str {
-        "Validate basic policy syntax in responses, in both fields § 3 delivers a policy in — `Content-Security-Policy` and `Content-Security-Policy-Report-Only`, whose § 3.1 and § 3.2 write the identical `1#serialized-policy`. The report-only field is the one it matters most to read: § 3.2 exists so a developer can watch a policy while *monitoring (but not enforcing)* its effects, so a directive the user agent cannot parse breaks nothing and is never noticed. Each finding names the field it read. This rule checks that the header value is UTF-8, not empty, directives are present and well-formed (directive names follow CSP's `directive-name = 1*( ALPHA / DIGIT / \"-\" )` grammar — narrower than the HTTP `token`), and common structural issues are flagged (unterminated single-quoted keywords, empty directives due to trailing semicolons, empty nonces/hashes). A nonce or hash written without its single quotes is read for what it is: `nonce-abc123` and `sha256-abc` are a `host-source` (CSP3 § 2.3.1's `host-char` is `ALPHA / DIGIT / \"-\"`) that a user agent matches against hosts, reported at `warn` as a source spelled like a nonce or hash, since no grammar is broken; one no source expression derives, such as `sha256-abc+def=`, is the grammar's finding. In a directive whose value is a source list, every source is read against CSP3's `source-expression`: a quoted word that is no keyword, nonce or hash (`'wasm-eval'` is the name a violation report gives, not a keyword) and an unquoted one that is no host-source or scheme-source (`exa'mple.com`) match nothing in a user agent, and are reported at `warn`, since `keyword-source` is a list other documents extend. A hash's digest is read against `base64-value`, as a nonce's is.\n\nA `report-uri` value is a URI reference rather than a source expression, and it is where a violation report is sent, so an `http` or `https` one carrying a userinfo is reported: RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in such a reference sent as a field value. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). One naming no host — `https:///csp` — is reported too, since RFC 9110 §4.2.1 and §4.2.2 forbid a sender to generate an `http` or `https` URI with an empty host identifier, and one naming no authority at all (`https:/csp`) fails the two schemes' own grammars. Each value is also read in the URI alphabet, as every other reference field's is: a character RFC 3986 §2 gives no place (`{`, `|`), a `%` not followed by two hex digits (§2.1), a square bracket anywhere but around an IP-literal host (§3.2.2), and a second `#` inside the fragment (§3.5).\n\nThe value grammars of the directives that take no source list (`sandbox`, `trusted-types`, `require-trusted-types-for`, `webrtc`) are not read."
+        "Validate basic policy syntax in responses, in both fields § 3 delivers a policy in — `Content-Security-Policy` and `Content-Security-Policy-Report-Only`, whose § 3.1 and § 3.2 write the identical `1#serialized-policy`. The report-only field is the one it matters most to read: § 3.2 exists so a developer can watch a policy while *monitoring (but not enforcing)* its effects, so a directive the user agent cannot parse breaks nothing and is never noticed. Each finding names the field it read. This rule checks that the header value is UTF-8, not empty, directives are present and well-formed (directive names follow CSP's `directive-name = 1*( ALPHA / DIGIT / \"-\" )` grammar — narrower than the HTTP `token`), and common structural issues are flagged (unterminated single-quoted keywords, empty directives due to trailing semicolons, empty nonces/hashes). A nonce or hash written without its single quotes is read for what it is: `nonce-abc123` and `sha256-abc` are a `host-source` (CSP3 § 2.3.1's `host-char` is `ALPHA / DIGIT / \"-\"`) that a user agent matches against hosts, reported at `warn` as a source spelled like a nonce or hash, since no grammar is broken; one no source expression derives, such as `sha256-abc+def=`, is the grammar's finding. In a directive whose value is a source list, every source is read against CSP3's `source-expression`: a quoted word that is no keyword, nonce or hash (`'wasm-eval'` is the name a violation report gives, not a keyword) and an unquoted one that is no host-source or scheme-source (`exa'mple.com`) match nothing in a user agent, and are reported at `warn`, since `keyword-source` is a list other documents extend. A hash's digest is read against `base64-value`, as a nonce's is.\n\nA `report-uri` value is a URI reference rather than a source expression, and it is where a violation report is sent, so an `http` or `https` one carrying a userinfo is reported: RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in such a reference sent as a field value. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). One naming no host — `https:///csp` — is reported too, since RFC 9110 §4.2.1 and §4.2.2 forbid a sender to generate an `http` or `https` URI with an empty host identifier, and one naming no authority at all (`https:/csp`) fails the two schemes' own grammars. Each value is also read in the URI alphabet, as every other reference field's is: a character RFC 3986 §2 gives no place (`{`, `|`), a `%` not followed by two hex digits (§2.1), a square bracket anywhere but around an IP-literal host (§3.2.2), and a second `#` inside the fragment (§3.5).\n\nA `block-all-mixed-content` directive is reported at `info`: Mixed Content §6.1 retires it, since a user agent now blocks all mixed content it cannot upgrade, so the line changes nothing. `upgrade-insecure-requests`, which the same section keeps, is not.\n\nThe value grammars of the directives that take no source list (`sandbox`, `trusted-types`, `require-trusted-types-for`, `webrtc`) are not read."
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -643,6 +645,7 @@ impl RuleMeta for ContentSecurityPolicyValid {
             CSP3_2_3,
             CSP3_2_3_1,
             CSP3_3_2,
+            MIXED_CONTENT_6_1,
             RFC_9110_5_6_1_1,
             RFC_9110_4_2_1,
             RFC_9110_4_2_2,
@@ -667,6 +670,11 @@ impl RuleMeta for ContentSecurityPolicyValid {
                 compliance: Compliance::NonCompliant,
                 label: None,
                 snippet: "HTTP/1.1 200 OK\nContent-Security-Policy:",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— a directive Mixed Content retired: all mixed content is now blocked unless it can be upgraded"),
+                snippet: "HTTP/1.1 200 OK\nContent-Security-Policy: default-src 'self'; block-all-mixed-content",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -852,7 +860,25 @@ impl Rule for ContentSecurityPolicyValid {
                                         position + 1
                                     ),
                                 )),
-                                None => first_at.push((name, position)),
+                                None => {
+                                    // A repeat is `_duplicated`'s, and ignored; the
+                                    // first is the one a user agent would read.
+                                    // cite(Mixed Content § 6.1): "It is now obsolete, because all mixed content is now blocked if it can’t be autoupgraded."
+                                    if name == "block-all-mixed-content" {
+                                        out.push(ctx.report_with(
+                                            &CONTENT_SECURITY_POLICY_DIRECTIVE_OBSOLETE,
+                                            format!(
+                                                "{shown} carries block-all-mixed-content in \
+                                                 directive {}, which Mixed Content retired: a \
+                                                 user agent now blocks all mixed content it \
+                                                 cannot upgrade, so the directive changes \
+                                                 nothing and the line can be deleted",
+                                                position + 1
+                                            ),
+                                        ));
+                                    }
+                                    first_at.push((name, position));
+                                }
                             }
                         }
                     }
@@ -877,6 +903,52 @@ mod tests {
 
     fn make_cfg() -> crate::config::Config {
         crate::test_helpers::make_test_config_with_enabled_rules(&["content_security_policy_valid"])
+    }
+
+    /// `block-all-mixed-content` is reported once per policy, in either field
+    /// and in any case, and `upgrade-insecure-requests` beside it is not.
+    #[rstest]
+    #[case::alone(
+        "content-security-policy",
+        "default-src 'self'; block-all-mixed-content",
+        1
+    )]
+    #[case::report_only("content-security-policy-report-only", "Block-All-Mixed-Content", 1)]
+    #[case::repeated(
+        "content-security-policy",
+        "block-all-mixed-content; block-all-mixed-content",
+        1
+    )]
+    #[case::two_policies(
+        "content-security-policy",
+        "block-all-mixed-content, block-all-mixed-content",
+        2
+    )]
+    #[case::kept("content-security-policy", "upgrade-insecure-requests", 0)]
+    fn a_retired_directive_is_reported_once_per_policy(
+        #[case] key: &str,
+        #[case] policy: &str,
+        #[case] expected: usize,
+    ) {
+        let tx = crate::test_helpers::make_test_transaction_with_response(200, &[(key, policy)]);
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &ContentSecurityPolicyValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        )
+        .into_iter()
+        .filter(|v| v.violation == "content_security_policy_directive_obsolete")
+        .collect();
+        assert_eq!(found.len(), expected, "{policy}: {found:?}");
+        if let Some(v) = found.first() {
+            assert!(
+                v.message.contains("directive 1") || v.message.contains("directive 2"),
+                "{}",
+                v.message
+            );
+            assert!(v.message.contains("Mixed Content retired"), "{}", v.message);
+        }
     }
 
     /// § 4.2.4 on each `report-uri` value, in both fields, and on no other

@@ -1820,6 +1820,10 @@ severity = "error"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.content_security_policy_directive_obsolete]
+# A CSP policy carries a directive its specification retired
+severity = "info"
+
 [violations.content_security_policy_empty]
 # Content-Security-Policy is written with no policy in it
 # GRAMMAR obliges the sender, so this defaults to error.

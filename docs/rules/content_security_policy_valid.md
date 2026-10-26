@@ -12,6 +12,8 @@ Validate basic policy syntax in responses, in both fields § 3 delivers a policy
 
 A `report-uri` value is a URI reference rather than a source expression, and it is where a violation report is sent, so an `http` or `https` one carrying a userinfo is reported: RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in such a reference sent as a field value. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). One naming no host — `https:///csp` — is reported too, since RFC 9110 §4.2.1 and §4.2.2 forbid a sender to generate an `http` or `https` URI with an empty host identifier, and one naming no authority at all (`https:/csp`) fails the two schemes' own grammars. Each value is also read in the URI alphabet, as every other reference field's is: a character RFC 3986 §2 gives no place (`{`, `|`), a `%` not followed by two hex digits (§2.1), a square bracket anywhere but around an IP-literal host (§3.2.2), and a second `#` inside the fragment (§3.5).
 
+A `block-all-mixed-content` directive is reported at `info`: Mixed Content §6.1 retires it, since a user agent now blocks all mixed content it cannot upgrade, so the line changes nothing. `upgrade-insecure-requests`, which the same section keeps, is not.
+
 The value grammars of the directives that take no source list (`sandbox`, `trusted-types`, `require-trusted-types-for`, `webrtc`) are not read.
 
 ## Violations
@@ -21,6 +23,7 @@ The value grammars of the directives that take no source list (`sandbox`, `trust
 - [content_security_policy_directive_duplicated](../violations/content_security_policy_directive_duplicated.md) — A CSP policy names one directive twice, and the second is ignored
 - [content_security_policy_directive_empty](../violations/content_security_policy_directive_empty.md) — A policy opens with a semicolon and names no first directive
 - [content_security_policy_directive_name_character_forbidden](../violations/content_security_policy_directive_name_character_forbidden.md) — A CSP directive name holds a character the production does not admit
+- [content_security_policy_directive_obsolete](../violations/content_security_policy_directive_obsolete.md) — A CSP policy carries a directive its specification retired
 - [content_security_policy_empty](../violations/content_security_policy_empty.md) — Content-Security-Policy is written with no policy in it
 - [content_security_policy_host_source_ambiguous](../violations/content_security_policy_host_source_ambiguous.md) — A host-source is spelled like a nonce, hash or keyword source missing its quotes
 - [content_security_policy_source_delimiter_missing](../violations/content_security_policy_source_delimiter_missing.md) — A nonce or hash source is written without its single quotes
@@ -45,6 +48,7 @@ The value grammars of the directives that take no source list (`sandbox`, `trust
 - [CSP3 §2.3](https://www.w3.org/TR/CSP3/#framework-directives): Directives: `directive-name = 1*( ALPHA / DIGIT / "-" )`, letters, digits and a hyphen and nothing else — where an HTTP `token` also admits `_`, `.` and a dozen other marks
 - [CSP3 §2.3.1](https://www.w3.org/TR/CSP3/#framework-directive-source-list): Source Lists: `source-expression`, the `nonce-source` and `hash-source` productions whose single quotes are written *inside* them, and the `base64-value` both of them carry
 - [CSP3 §3.2](https://www.w3.org/TR/CSP3/#cspro-header): The `Content-Security-Policy-Report-Only` field — `1#serialized-policy`, the same production § 3.1 gives the enforced field, delivered for monitoring rather than enforcement
+- [Mixed Content §6.1](https://www.w3.org/TR/mixed-content/#strict-checking): Strict Mixed Content Checking, under Obsolescences: the `block-all-mixed-content` directive an earlier version defined, obsolete because a user agent now blocks all mixed content it cannot upgrade
 - [RFC 9110 §5.6.1.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.1.1): The list construct — `1#element => element *( OWS "," OWS element )`, and the sender's MUST NOT against an empty element
 - [RFC 9110 §4.2.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.1): http URI Scheme — a TCP connection and no more, `http-URI = "http" "://" authority path-abempty [ "?" query ]`, the default port, and the MUST NOT against an empty host identifier with the recipient's MUST to reject one
 - [RFC 9110 §4.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.2.2): https URI Scheme — what "secured" means for a resource named by one and the client's MUST to secure its requests for it, the same shape as the http scheme with TLS and port 443, and the MUST NOT against an empty host identifier
@@ -77,6 +81,15 @@ Content-Security-Policy: default-src 'self'; script-src 'nonce-abc123' https://e
 HTTP/1.1 200 OK
 Content-Security-Policy:
 ```
+
+### ❌ Bad — a directive Mixed Content retired: all mixed content is now blocked unless it can be upgraded
+
+```http
+HTTP/1.1 200 OK
+Content-Security-Policy: default-src 'self'; block-all-mixed-content
+```
+
+### ❌ Bad
 
 ```http
 HTTP/1.1 200 OK
