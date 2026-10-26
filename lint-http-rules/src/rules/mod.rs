@@ -597,6 +597,23 @@ pub struct Example {
     pub snippet: &'static str,
 }
 
+/// Derive a human-readable title from a snake_case rule id, e.g.
+/// `user_agent_present` → `"User Agent Present"`. A deterministic
+/// approximation: it does not reproduce hand-written hyphenation/acronyms
+/// (`User-Agent`), which is what a rule's own [`RuleMeta::title`] is for.
+pub fn title_from_id(id: &str) -> String {
+    id.split('_')
+        .map(|word| {
+            let mut chars = word.chars();
+            match chars.next() {
+                Some(first) => first.to_uppercase().chain(chars).collect::<String>(),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// A reference to the specification text a rule enforces.
 ///
 /// This used to be a free-form markdown bullet — a display string, not data —
@@ -781,6 +798,16 @@ pub trait RuleMeta: Send + Sync {
     /// the derived form (e.g. to preserve header casing like `Accept-Encoding`).
     fn title(&self) -> Option<&'static str> {
         None
+    }
+
+    /// The title a reader is shown: [`title`](Self::title) when the rule sets
+    /// one, and otherwise the one derived from its id, which is what the
+    /// generated doc heads the page with. One answer for every place that
+    /// prints a rule's title, so `rules list` cannot print nothing where the
+    /// docs print a heading.
+    fn display_title(&self) -> String {
+        self.title()
+            .map_or_else(|| title_from_id(self.id()), str::to_string)
     }
 
     /// Human-readable summary of what this rule checks and why it matters.

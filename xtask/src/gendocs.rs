@@ -88,22 +88,9 @@ fn section_title(party: RuleParty) -> &'static str {
     }
 }
 
-/// Derive a human-readable title from a snake_case rule id, e.g.
-/// `user_agent_present` → `"User Agent Present"`. A deterministic
-/// approximation: it does not reproduce hand-written hyphenation/acronyms
-/// (`User-Agent`), which is acceptable for generated scaffolding.
-pub fn title_from_id(id: &str) -> String {
-    id.split('_')
-        .map(|word| {
-            let mut chars = word.chars();
-            match chars.next() {
-                Some(first) => first.to_uppercase().chain(chars).collect::<String>(),
-                None => String::new(),
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
-}
+/// The derivation the catalogue owns, re-exported so this generator and
+/// `rules list` cannot derive two different titles for one rule.
+pub use lint_http_rules::rules::title_from_id;
 
 /// Render a single per-rule markdown document from its metadata. Sections that
 /// have no content (Violations when `violations` is empty, Specifications when

@@ -637,7 +637,7 @@ struct RuleInfo {
     id: &'static str,
     kind: &'static str,
     party: &'static str,
-    title: Option<&'static str>,
+    title: String,
     description: &'static str,
     specifications: &'static [rules::SpecRef],
     examples: &'static [rules::Example],
@@ -666,7 +666,7 @@ fn collect_rule_info(cfg: Option<&config::Config>) -> Vec<RuleInfo> {
             id: rule.id(),
             kind,
             party: party_label(rule.party()),
-            title: rule.title(),
+            title: rule.display_title(),
             description: rule.description(),
             specifications: rule.specifications(),
             examples: rule.examples(),
@@ -710,13 +710,11 @@ fn rules_list(
                     };
                     write!(out, " {state}")?;
                 }
-                // Most rules have no title override; omit the field entirely so
-                // those lines don't carry a trailing space.
+                // Every rule has a title, its own or the one derived from its
+                // id that its generated page is headed with. This used to print
+                // none for the 105 rules that set no override.
                 let party = styles.paint(styles.dim(), &format!("[{}]", info.party));
-                match info.title {
-                    Some(title) => writeln!(out, " {party} {title}")?,
-                    None => writeln!(out, " {party}")?,
-                }
+                writeln!(out, " {party} {}", info.title)?;
             }
             Ok(out)
         }
@@ -6584,6 +6582,28 @@ enabled = false
         assert!(out.contains("[per-finding]"));
         // Without a config there is no enabled/disabled column.
         assert!(!out.contains("enabled"));
+        Ok(())
+    }
+
+    /// Every rule is listed with a title, its own or the one its generated
+    /// page is headed with, in both formats.
+    #[test]
+    fn rules_list_titles_every_rule() -> anyhow::Result<()> {
+        let out = rules_list(OutputFormat::Text, None, style::Styles::default())?;
+        for line in out.lines() {
+            let after_party = line.split_once("] ").map(|(_, t)| t.trim());
+            assert!(
+                after_party.is_some_and(|t| !t.is_empty()),
+                "untitled: {line}"
+            );
+        }
+        assert!(out.contains("Accept Ranges And 206 Consistent"), "{out}");
+
+        let json = rules_list(OutputFormat::Json, None, style::Styles::default())?;
+        let parsed: Vec<serde_json::Value> = serde_json::from_str(&json)?;
+        assert!(parsed
+            .iter()
+            .all(|r| r["title"].as_str().is_some_and(|t| !t.is_empty())));
         Ok(())
     }
 
