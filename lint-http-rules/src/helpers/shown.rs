@@ -159,6 +159,44 @@ pub fn shown_in_finding(s: &str) -> String {
     out
 }
 
+/// A long value cut down to the stretch around one position, for a finding
+/// about the character there.
+///
+/// A request target is printed whole in the report's heading for its record,
+/// and a sentence quoting it again before naming one character ran to 3,582
+/// characters on an ad server's URL. So a value longer than [`EXCERPT_OVER`]
+/// is shown as the [`EXCERPT_RADIUS`] characters either side of `at`, with an
+/// ellipsis where it was cut, and a shorter one is shown whole. `at` is a byte
+/// offset of a character boundary in `s`; the result is
+/// [`shown_in_finding`]'s, so it may be quoted as it stands.
+pub fn shown_around(s: &str, at: usize) -> String {
+    if s.chars().count() <= EXCERPT_OVER || !s.is_char_boundary(at) {
+        return shown_in_finding(s);
+    }
+    let before: Vec<(usize, char)> = s[..at].char_indices().collect();
+    let start = before
+        .len()
+        .checked_sub(EXCERPT_RADIUS)
+        .map_or(0, |i| before[i].0);
+    let end = s[at..]
+        .char_indices()
+        .nth(EXCERPT_RADIUS + 1)
+        .map_or(s.len(), |(i, _)| at + i);
+    format!(
+        "{}{}{}",
+        if start > 0 { "…" } else { "" },
+        shown_in_finding(&s[start..end]),
+        if end < s.len() { "…" } else { "" },
+    )
+}
+
+/// The length past which [`shown_around`] cuts a value, in characters.
+pub const EXCERPT_OVER: usize = 100;
+
+/// How many characters [`shown_around`] keeps either side of the one it is
+/// about.
+pub const EXCERPT_RADIUS: usize = 40;
+
 /// [`describe_octet`] for a `char` that came from an octet.
 ///
 /// Every input to [`parse_token_bws_word`](crate::helpers::word::parse_token_bws_word)
@@ -211,6 +249,27 @@ pub fn first_octet_outside_ascii(line: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// A short value is shown whole; a long one is cut to the stretch around
+    /// the character, marked where it was cut, and keeps that character.
+    #[test]
+    fn a_long_value_is_shown_around_its_character() {
+        assert_eq!(super::shown_around("/a{b", 2), "/a{b");
+        let long = format!("/{}{{{}", "a".repeat(200), "b".repeat(200));
+        let at = long.find('{').expect("a brace");
+        let shown = super::shown_around(&long, at);
+        assert_eq!(shown, format!("…{}{{{}…", "a".repeat(40), "b".repeat(40)));
+        // At the very start nothing is cut before it.
+        let head = format!("{{{}", "b".repeat(200));
+        assert!(super::shown_around(&head, 0).starts_with('{'));
+        // Multi-byte characters are counted as characters, not octets.
+        let wide = format!("{}é{}", "ü".repeat(120), "ö".repeat(120));
+        let at = wide.find('é').expect("an e");
+        assert_eq!(
+            super::shown_around(&wide, at),
+            format!("…{}é{}…", "ü".repeat(40), "ö".repeat(40))
+        );
+    }
+
     use super::*;
     use rstest::rstest;
 
