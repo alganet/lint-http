@@ -190,6 +190,24 @@ pub fn shown_around(s: &str, at: usize) -> String {
     )
 }
 
+/// A long value the report prints elsewhere, shown by its two ends.
+///
+/// For a sentence that mentions a value about which it says nothing finer
+/// than what it is: a request target, which the report already prints whole
+/// in the heading for its record. A value longer than [`EXCERPT_OVER`] keeps
+/// [`EXCERPT_RADIUS`] characters at each end around an ellipsis. Never for
+/// values a sentence compares with each other: two that differ only in the
+/// middle would read as one.
+pub fn shown_elided(s: &str) -> String {
+    let n = s.chars().count();
+    if n <= EXCERPT_OVER {
+        return shown_in_finding(s);
+    }
+    let head: String = s.chars().take(EXCERPT_RADIUS).collect();
+    let tail: String = s.chars().skip(n - EXCERPT_RADIUS).collect();
+    format!("{}…{}", shown_in_finding(&head), shown_in_finding(&tail))
+}
+
 /// The length past which [`shown_around`] cuts a value, in characters.
 pub const EXCERPT_OVER: usize = 100;
 
@@ -249,6 +267,17 @@ pub fn first_octet_outside_ascii(line: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// A short value is shown whole, and a long one by its two ends.
+    #[test]
+    fn a_long_value_is_shown_by_its_ends() {
+        assert_eq!(super::shown_elided("/a?b"), "/a?b");
+        let long = format!("{}{}{}", "a".repeat(60), "m".repeat(60), "z".repeat(60));
+        assert_eq!(
+            super::shown_elided(&long),
+            format!("{}…{}", "a".repeat(40), "z".repeat(40))
+        );
+    }
+
     /// A short value is shown whole; a long one is cut to the stretch around
     /// the character, marked where it was cut, and keeps that character.
     #[test]
