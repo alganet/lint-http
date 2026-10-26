@@ -128,9 +128,10 @@ impl Rule for CriticalChValid {
                 &CRITICAL_CH_ACCEPT_CH_MISSING,
                 format!(
                     "Critical-CH names {} and the response's Accept-CH does not, so a user agent \
-                     sends no such hint and never retries the request for it: add each to \
+                     sends no such hint and never retries the request for it: add {} to \
                      Accept-CH",
-                    listed(&not_opted)
+                    listed(&not_opted),
+                    if not_opted.len() == 1 { "it" } else { "each" },
                 ),
             ));
         }
