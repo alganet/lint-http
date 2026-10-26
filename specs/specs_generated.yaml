@@ -2872,7 +2872,7 @@ sources:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
       line: 217
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 204
+      line: 214
   - label: Report-To grammar
     section: § 2
     snippet: 'json-field-value = #json-field-item'
@@ -2921,7 +2921,9 @@ sources:
     snippet: One or more endpoint-group definitions, defined as a JSON array that omits the surrounding
     cited_by:
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 203
+      line: 213
+    - file: lint-http-rules/src/rules/report_to_groups_valid.rs
+      line: 322
     - file: lint-http-rules/src/violations/report_to.rs
       line: 145
   - label: report_to_groups_valid (3)
@@ -11993,7 +11995,7 @@ sources:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 453
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 276
+      line: 286
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
       line: 160
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
@@ -12029,7 +12031,7 @@ sources:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 454
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 277
+      line: 287
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
       line: 161
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
@@ -12091,7 +12093,7 @@ sources:
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 452
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
-      line: 275
+      line: 285
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
       line: 159
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
