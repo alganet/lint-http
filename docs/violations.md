@@ -295,6 +295,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [ext_value_charset_forbidden](violations/ext_value_charset_forbidden.md) — An extended parameter value names a character encoding reserved for future use
 - [ext_value_malformed](violations/ext_value_malformed.md) — An extended parameter value is no ext-value
 - [ext_value_utf8_invalid](violations/ext_value_utf8_invalid.md) — An extended parameter value's percent-escapes decode to no UTF-8
+- [feature_policy_obsolete](violations/feature_policy_obsolete.md) — A response writes its policy in Feature-Policy, a field its specification renamed
 - [field_connection_specific_forbidden](violations/field_connection_specific_forbidden.md) — A connection-specific field is written on a version that has none
 - [field_line_duplicated](violations/field_line_duplicated.md) — A field is written on more lines than its definition allows
 - [field_name_unlisted](violations/field_name_unlisted.md) — Field name is not one the deployment expects
