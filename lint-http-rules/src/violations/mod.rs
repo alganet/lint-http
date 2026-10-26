@@ -86,6 +86,7 @@ pub mod expect;
 pub mod expect_ct;
 pub mod expires;
 pub mod ext_value;
+pub mod feature_policy;
 pub mod field;
 pub mod forwarded;
 pub mod host;
@@ -2282,6 +2283,7 @@ mod tests {
         "domain_name_whitespace_or_control_forbidden",
         "early_data_duplicated",
         "expires_conflicting",
+        "feature_policy_obsolete",
         "field_obsolete",
         "host_value_conflicting",
         "location_redirect_redundant",

@@ -511,6 +511,11 @@ enabled = true
 enabled = false
 allowed = ["host", "user-agent", "accept", "content-type", "acme-request-id"]
 
+[rules.feature_policy_field_obsolete]
+enabled = true
+# The evidence is a renamed specification rather than a keyword addressed to a
+# sender, so the finding is advice and the severity says so.
+
 [rules.form_data_content_disposition_valid]
 enabled = true
 
@@ -2364,6 +2369,10 @@ severity = "error"
 # An extended parameter value's percent-escapes decode to no UTF-8
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
+
+[violations.feature_policy_obsolete]
+# A response writes its policy in Feature-Policy, a field its specification renamed
+severity = "info"
 
 [violations.field_connection_specific_forbidden]
 # A connection-specific field is written on a version that has none
