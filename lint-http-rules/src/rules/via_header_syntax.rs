@@ -820,7 +820,10 @@ fn validate_member(v: &[u8], start: usize, n: usize) -> Result<(usize, bool), De
     if after_ws > i && v.get(after_ws) == Some(&b'(') {
         return Ok((
             scan_comment(v, after_ws).map_err(|e| {
-                Defect::named(comment_defect(e), format!("member {n}: {}", e.message()))
+                Defect::named(
+                    comment_defect(e),
+                    format!("member {n} '{member}': {}", e.message()),
+                )
             })?,
             true,
         ));
@@ -1042,7 +1045,7 @@ mod tests {
     )]
     #[case(
         "1.1 fred (unterminated",
-        "member 1: unterminated parenthesized comment"
+        "member 1 '1.1 fred (unterminated': unterminated parenthesized comment"
     )]
     #[case(
         "(cached) 1.1 fred",
