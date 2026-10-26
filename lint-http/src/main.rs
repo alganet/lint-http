@@ -403,6 +403,11 @@ struct LintArgs {
     /// JSONL capture file to lint. May also be given as `--captures`.
     #[arg(value_name = "CAPTURES")]
     capture_file: Option<String>,
+    /// Exit non-zero only when a finding *in the report* reaches this
+    /// severity — findings `--min-severity` filtered out cannot trip it.
+    /// Without this, any finding in the report does.
+    #[arg(long, value_enum, value_name = "SEVERITY")]
+    fail_on: Option<SeverityArg>,
 }
 
 impl LintArgs {
@@ -730,10 +735,17 @@ fn rules_list(
 /// re-lints from the message metadata under the *current* config. The stores'
 /// TTLs never evict here (the read paths apply no age filter and cleanup is
 /// never called), so the whole file is visible regardless of record age.
+///
+/// Answers how many findings in the report fail the run: every one of them,
+/// or those at `fail_on` and above when a gate was asked for. Without the
+/// gate, an `info` finding this proxy induced in the client, a
+/// `Proxy-Connection` every proxied curl sends, failed a run that asked for
+/// it to be shown.
 async fn lint_app(
     config_path: Option<&str>,
     captures_path: &str,
     global: &GlobalArgs,
+    fail_on: Option<lint::Severity>,
 ) -> anyhow::Result<usize> {
     let format = global.format();
     let min_severity = global.min_severity();
@@ -773,12 +785,17 @@ async fn lint_app(
         unattributed: report.unattributed,
         records_read,
         records_unread: load.unread,
+        fail_on,
         ..Summary::counted(
             &report.findings,
             report.transaction_count,
             report.websocket_count,
             report.protocol_count,
         )
+    };
+    let failing = match fail_on {
+        Some(_) => summary.failing(),
+        None => total,
     };
     write_stdout(&render_lint_report(
         &report.findings,
@@ -802,7 +819,7 @@ async fn lint_app(
             plural(report.rule_panics.len(), "rule evaluation")
         );
     }
-    Ok(total)
+    Ok(failing)
 }
 
 /// The findings of one replay, with the counts the summary line needs.
@@ -3271,11 +3288,18 @@ async fn dispatch(cli: Cli) -> anyhow::Result<u8> {
             run_app(global.config.as_deref(), global.captures.as_deref()).await?;
             Ok(0)
         }
-        // Non-zero exit when findings exist, so CI fails on a dirty capture;
-        // real errors (bad config / missing file) still bubble up as `Err`.
+        // Non-zero exit when findings exist, so CI fails on a dirty capture,
+        // or only those at `--fail-on` and above when it is given; real
+        // errors (bad config / missing file) still bubble up as `Err`.
         Some(Command::LintCaptures(args)) => {
-            let found = lint_app(global.config.as_deref(), &args.path(&global)?, &global).await?;
-            Ok(if found > 0 { 1 } else { 0 })
+            let failing = lint_app(
+                global.config.as_deref(),
+                &args.path(&global)?,
+                &global,
+                args.fail_on.map(Into::into),
+            )
+            .await?;
+            Ok(if failing > 0 { 1 } else { 0 })
         }
         Some(Command::Rules(args)) => match args.command {
             RulesCommand::List => {
@@ -3665,13 +3689,44 @@ enabled = false
             Some(cfg.to_str().unwrap()),
             caps.to_str().unwrap(),
             &plain_global(),
+            None,
         )
         .await?;
         assert_eq!(found, 1);
 
+        // `--fail-on` gates the exit without hiding anything: the info
+        // finding is still reported, and fails the run only at an info gate.
+        for (gate, failing) in [(lint::Severity::Warn, 0), (lint::Severity::Info, 1)] {
+            let found = lint_app(
+                Some(cfg.to_str().unwrap()),
+                caps.to_str().unwrap(),
+                &plain_global(),
+                Some(gate),
+            )
+            .await?;
+            assert_eq!(found, failing, "--fail-on {}", gate.name());
+        }
+
         fs::remove_file(&cfg).await?;
         fs::remove_file(&caps).await?;
         Ok(())
+    }
+
+    #[test]
+    fn lint_captures_takes_a_fail_on_gate() {
+        let cli = Cli::parse_from([
+            "lint-http",
+            "lint-captures",
+            "c.jsonl",
+            "--fail-on",
+            "error",
+        ]);
+        match cli.command {
+            Some(Command::LintCaptures(args)) => {
+                assert!(matches!(args.fail_on, Some(SeverityArg::Error)));
+            }
+            other => panic!("expected LintCaptures, got {other:?}"),
+        }
     }
 
     #[tokio::test]
@@ -3693,6 +3748,7 @@ enabled = false
             Some(cfg.to_str().unwrap()),
             caps.to_str().unwrap(),
             &plain_global(),
+            None,
         )
         .await?;
         assert_eq!(found, 0);
@@ -3713,6 +3769,7 @@ enabled = false
             Some(cfg.to_str().unwrap()),
             caps.to_str().unwrap(),
             &plain_global(),
+            None,
         )
         .await?;
         assert_eq!(found, 0);
@@ -3738,6 +3795,7 @@ enabled = false
             Some(cfg.to_str().unwrap()),
             caps.to_str().unwrap(),
             &plain_global(),
+            None,
         )
         .await;
         let message = result
@@ -3757,7 +3815,8 @@ enabled = false
             lint_app(
                 Some(cfg.to_str().unwrap()),
                 none.to_str().unwrap(),
-                &plain_global()
+                &plain_global(),
+                None
             )
             .await?,
             0
@@ -3777,6 +3836,7 @@ enabled = false
             Some(cfg.to_str().unwrap()),
             "/nonexistent/does-not-exist.jsonl",
             &plain_global(),
+            None,
         )
         .await;
         assert!(result.is_err());
@@ -3838,6 +3898,7 @@ enabled = false
             Some(cfg.to_str().unwrap()),
             caps.to_str().unwrap(),
             &plain_global(),
+            None,
         )
         .await?;
         assert_eq!(found, 1);
@@ -3868,6 +3929,7 @@ enabled = false
             Some(cfg.to_str().unwrap()),
             caps.to_str().unwrap(),
             &plain_global(),
+            None,
         )
         .await?;
         assert_eq!(found, 1);
@@ -3899,6 +3961,7 @@ enabled = false
             Some(cfg.to_str().unwrap()),
             caps.to_str().unwrap(),
             &plain_global(),
+            None,
         )
         .await?;
         assert_eq!(found, 0);
@@ -3937,6 +4000,7 @@ enabled = false
             Some(cfg.to_str().unwrap()),
             tmp.to_str().unwrap(),
             &plain_global(),
+            None,
         )
         .await?;
         assert_eq!(found, 0);
@@ -3966,6 +4030,7 @@ enabled = false
                 min_severity: Some(SeverityArg::Warn),
                 ..plain_global()
             },
+            None,
         )
         .await?;
         assert_eq!(found, 0, "info finding must not survive a warn gate");
@@ -3975,6 +4040,7 @@ enabled = false
             Some(cfg.to_str().unwrap()),
             caps.to_str().unwrap(),
             &plain_global(),
+            None,
         )
         .await?;
         assert_eq!(found, 1);

@@ -14,7 +14,7 @@ the proxy or replay traffic that already did; two inspect the tool itself.
 | `run [OPTIONS] -- <COMMAND>...` | Runs a command with its HTTP traffic proxied and linted. The most common entry point; nothing needs configuring. |
 | `use [OPTIONS] <TOOL> [ARGS]...` | Drives a tool lint-http knows how to configure (`curl`, or a Chromium-family browser), reading its own arguments and configuring it the way that tool documents. |
 | `proxy-start` | Starts the intercepting proxy and leaves it listening. |
-| `lint-captures [CAPTURES]` | Lints a recorded capture file offline and exits non-zero on findings. |
+| `lint-captures [CAPTURES]` | Lints a recorded capture file offline and exits non-zero on findings, or on those at `--fail-on` and above. |
 | `rules list` | Lists every rule and its metadata. No config or proxy needed. |
 | `config export` | Prints the built-in configuration, ready to edit and pass back with `--config`. |
 
@@ -307,8 +307,8 @@ rules that read one cannot fire here; where the two disagree, the live pass
 
 The exit code is the signal for CI:
 
-- **0**: no findings.
-- **1**: findings, or an error (a missing file, a file no record could be read
+- **0**: no findings, or none at or above `--fail-on` when it is given.
+- **1**: findings (with `--fail-on`, one at or above it), or an error (a missing file, a file no record could be read
   from, a malformed config), or a rule that panicked. A panicking rule costs
   only its own findings on that record: the other rules' findings are kept and
   the report is written, then each panicked rule is named with its record and
