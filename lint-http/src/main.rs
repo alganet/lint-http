@@ -1814,6 +1814,29 @@ fn render_cite(cite: &lint::SpecCitation, opts: RenderOpts) -> String {
     }
 }
 
+/// Every citation the report prints under a finding.
+///
+/// A finding carries one when its defect names exactly one sentence. A defect
+/// naming several names them because no one of them governs alone, and the
+/// finding carries none; the catalogue still holds the list, and a report
+/// printing nothing there left an operator with no source for findings as
+/// common as `validator_missing`'s. So the list is printed whole, in the
+/// catalogue's order, which picks no one of them.
+fn rendered_cites(v: &lint::Violation, opts: RenderOpts) -> Vec<String> {
+    if let Some(cite) = &v.cite {
+        return vec![render_cite(cite, opts)];
+    }
+    violations::by_id(&v.violation)
+        .filter(|def| def.spec.len() > 1)
+        .map(|def| {
+            def.spec
+                .iter()
+                .map(|spec| render_cite(&spec.citation(), opts))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// The severity column: five characters wide, so the names line up under each
 /// other whatever mix a report holds.
 fn render_severity(severity: lint::Severity, opts: RenderOpts) -> String {
@@ -1895,7 +1918,7 @@ fn render_violation_detail(v: &lint::Violation, indent: usize, opts: RenderOpts,
 fn render_violation(v: &lint::Violation, opts: RenderOpts, out: &mut String) {
     let name = opts.styles.paint(opts.styles.name(), violation_name(v));
     let severity = render_severity(v.severity, opts);
-    let cite = v.cite.as_ref().map(|c| render_cite(c, opts));
+    let cites = rendered_cites(v, opts);
     // Beside the name, because it qualifies *which finding this is* rather than
     // what it says: the message is about a header the client wrote, and it is
     // true, and it would not be on the wire if this proxy were not. A reader
@@ -1913,7 +1936,7 @@ fn render_violation(v: &lint::Violation, opts: RenderOpts, out: &mut String) {
 
     if opts.wrap.is_none() && opts.detail != Detail::Full {
         out.push_str(&format!("  {severity} {name}{induced}  {}", v.message));
-        if let Some(cite) = &cite {
+        for cite in &cites {
             out.push_str("  ");
             out.push_str(cite);
         }
@@ -1928,12 +1951,14 @@ fn render_violation(v: &lint::Violation, opts: RenderOpts, out: &mut String) {
         // and more, and printing both would put the URL on screen twice under
         // the one tier that was asked for detail rather than for brevity.
         render_violation_detail(v, 8, opts, out);
-    } else if let Some(cite) = &cite {
+    } else {
         // Its own line rather than the tail of the last one: the label is
         // styled and hyperlinked, so appending it would mean measuring a run
         // of text whose escapes take no columns, and getting that wrong shows
         // up as a line that wraps one word early on every cited finding.
-        out.push_str(&format!("        {cite}\n"));
+        for cite in &cites {
+            out.push_str(&format!("        {cite}\n"));
+        }
     }
 }
 
@@ -2127,8 +2152,8 @@ fn render_groups(groups: &[Group<'_>], opts: RenderOpts) -> String {
         out.push_str(&format!("{severity} {name}  {count}\n"));
         push_wrapped(&mut out, &v.message, 6, opts);
         if opts.detail != Detail::Full {
-            if let Some(cite) = &v.cite {
-                out.push_str(&format!("      {}\n", render_cite(cite, opts)));
+            for cite in rendered_cites(v, opts) {
+                out.push_str(&format!("      {cite}\n"));
             }
         }
         for (target, n) in group.targets.iter().take(TARGETS_SHOWN) {
@@ -4759,6 +4784,47 @@ enabled = false
         })];
         let groups = group_findings(&findings, RenderOpts::plain());
         assert_eq!(groups[0].severity, lint::Severity::Error);
+    }
+
+    /// A finding whose defect names several sentences carries no citation,
+    /// and the report prints each of the catalogue's, in its order; one whose
+    /// defect names a single sentence prints that one alone. Both tiers that
+    /// print a citation line are asked: the plain line and the grouped report.
+    #[test]
+    fn a_finding_citing_several_sentences_prints_each() -> anyhow::Result<()> {
+        for (id, many) in [
+            ("validator_missing", true),
+            ("cache_control_missing", false),
+        ] {
+            let def = violations::by_id(id).expect("a catalogue entry");
+            assert_eq!(def.spec.len() > 1, many, "{id}");
+            let mut findings = one_entry_on(id, &["a finding"]);
+            let FindingsBlock::HttpTransaction(block) = &mut findings[0] else {
+                panic!("a transaction block")
+            };
+            block.violations[0].cite = match def.spec {
+                [only] => Some(only.citation()),
+                _ => None,
+            };
+            for opts in [
+                RenderOpts::plain(),
+                RenderOpts {
+                    group: Grouping::Always,
+                    ..RenderOpts::plain()
+                },
+            ] {
+                let out = render_findings(&findings, opts)?;
+                for spec in def.spec {
+                    assert!(out.contains(spec.url), "{id}: {out}");
+                }
+                assert_eq!(
+                    out.matches("https://").count(),
+                    def.spec.len(),
+                    "{id}: {out}"
+                );
+            }
+        }
+        Ok(())
     }
 
     /// An entry's groups sit together, ranked by the entry's total: `a` drawn
