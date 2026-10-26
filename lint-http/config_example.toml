@@ -1088,6 +1088,10 @@ enabled = true
 # Accept-CH is sent on a response a user agent ignores it on
 severity = "warn"
 
+[violations.accept_ch_member_ignored]
+# An Accept-CH member names no client hint, and a user agent drops it
+severity = "warn"
+
 [violations.accept_ch_member_invalid]
 # An Accept-CH member is not a Token
 # MUST obliges the sender, so this defaults to error.

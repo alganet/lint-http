@@ -6,12 +6,19 @@ use crate::helpers::shown::shown_in_finding;
 use crate::helpers::structured_fields::{bare_item_type, split_commas_outside_quotes, split_item};
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
-use crate::violations::accept_ch::{ACCEPT_CH_CONFLICTING, ACCEPT_CH_MEMBER_INVALID, RFC_8942_3_1};
+use crate::violations::accept_ch::{
+    ACCEPT_CH_CONFLICTING, ACCEPT_CH_MEMBER_IGNORED, ACCEPT_CH_MEMBER_INVALID, CLIENT_HINTS_3_2,
+    CLIENT_HINTS_7_1, RFC_8942_3_1,
+};
 use crate::violations::ViolationDef;
 
 /// The type of a member, and the transport the response answered. Whether the
 /// field parses as a List is `structured_headers_valid`'s.
-static DECLARED: &[&ViolationDef] = &[&ACCEPT_CH_MEMBER_INVALID, &ACCEPT_CH_CONFLICTING];
+static DECLARED: &[&ViolationDef] = &[
+    &ACCEPT_CH_MEMBER_INVALID,
+    &ACCEPT_CH_CONFLICTING,
+    &ACCEPT_CH_MEMBER_IGNORED,
+];
 
 /// An `Accept-CH` response header read for the members RFC 8942 § 3.1 gives
 /// it.
@@ -31,11 +38,11 @@ impl RuleMeta for AcceptChValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads each member of an `Accept-CH` response header for the type RFC 8942 §3.1 gives it: \"Its value MUST be an sf-list (Section 3.1 of [RFC8941]) whose members are Tokens\". A member of another type — a hint written as a String, an Inner List of hints, a number — is reported, with the Token to write, since a user agent matching the members against the hints it knows finds none there.\n\n**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. Whether a Token names a hint any document defines is not read.\n\n**The transport.** §3.1: \"The opt-in MUST be ignored if delivered over non-secure transport\". An `Accept-CH` answering a request whose target is a plain `http` URL to a host other than the user agent's own machine is reported, since no hint it names will be sent; an origin-form target states no scheme and is not read for this, and `http://localhost` is a secure context browsers act on the field in."
+        "Reads each member of an `Accept-CH` response header for the type RFC 8942 §3.1 gives it: \"Its value MUST be an sf-list (Section 3.1 of [RFC8941]) whose members are Tokens\". A member of another type — a hint written as a String, an Inner List of hints, a number — is reported, with the Token to write, since a user agent matching the members against the hints it knows finds none there.\n\n**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. Whether a Token names a hint is read by its shape alone: Client Hints Infrastructure §3.2 keeps a member only if it is a client hints token, and every one of those is `save-data` or a `sec-ch-` name (§7.1, and the documents that add hints add prefixed ones), so a Token of neither shape — `dpr`, `ua-platform`, `platform` — is dropped whatever list a user agent holds, and is reported at `warn` with the prefixed name where the member reads as one. A prefixed name no document defines is not read: that is a question about a list that grows.\n\n**The transport.** §3.1: \"The opt-in MUST be ignored if delivered over non-secure transport\". An `Accept-CH` answering a request whose target is a plain `http` URL to a host other than the user agent's own machine is reported, since no hint it names will be sent; an origin-form target states no scheme and is not read for this, and `http://localhost` is a secure context browsers act on the field in."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[RFC_8942_3_1]
+        &[RFC_8942_3_1, CLIENT_HINTS_3_2, CLIENT_HINTS_7_1]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -59,6 +66,11 @@ impl RuleMeta for AcceptChValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("a hint written as a String"),
                 snippet: "HTTP/1.1 200 OK\nAccept-CH: Sec-CH-UA-Platform, \"Sec-CH-UA-Model\"",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("a legacy hint name, which is no client hints token"),
+                snippet: "HTTP/1.1 200 OK\nAccept-CH: Sec-CH-UA-Platform, DPR",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -134,6 +146,28 @@ impl Rule for AcceptChValid {
                 (bare, bare_item_type(bare))
             };
             if kind == Some("Token") {
+                // Every client hints token is `save-data` or a `sec-ch-` name,
+                // in § 7.1's list and in the documents that add to it, so a
+                // Token of neither shape is one a user agent drops whatever
+                // list it holds. A prefixed name no document defines is left
+                // alone: that is a question about a list that grows.
+                // cite(Client Hints Infrastructure § 3.2): "If hint is a client hints token add it to hintSet"
+                // cite(Client Hints Infrastructure § 7.1): "A client hints token is a byte-lowercase representation of one of Save-Data"
+                let name = bare.to_ascii_lowercase();
+                if name != "save-data" && !name.starts_with("sec-ch-") {
+                    out.push(ctx.report_with(
+                        &ACCEPT_CH_MEMBER_IGNORED,
+                        format!(
+                            "Accept-CH names '{}', which is no client hints token: every one is \
+                             Save-Data or a Sec-CH- name, so a user agent adds this member to no \
+                             hint set and sends nothing for it{}",
+                            shown_in_finding(bare),
+                            prefixed_hint(&name)
+                                .map(|h| format!("; the hint is named '{h}'"))
+                                .unwrap_or_default()
+                        ),
+                    ));
+                }
                 continue;
             }
             let shown = shown_in_finding(bare);
@@ -158,6 +192,37 @@ impl Rule for AcceptChValid {
     }
 }
 
+/// The `Sec-CH-` name an unprefixed member reads as, when it reads as one:
+/// `dpr` is `sec-ch-dpr` and `ua-platform` is `sec-ch-ua-platform`. A bare
+/// `platform` could be `sec-ch-ua-platform` or a hint meant by another name,
+/// and is offered nothing.
+fn prefixed_hint(name: &str) -> Option<String> {
+    const SUFFIXES: &[&str] = &[
+        "dpr",
+        "width",
+        "viewport-width",
+        "viewport-height",
+        "device-memory",
+        "rtt",
+        "downlink",
+        "ect",
+        "prefers-color-scheme",
+        "prefers-reduced-motion",
+        "ua",
+        "ua-arch",
+        "ua-bitness",
+        "ua-form-factors",
+        "ua-full-version",
+        "ua-full-version-list",
+        "ua-mobile",
+        "ua-model",
+        "ua-platform",
+        "ua-platform-version",
+        "ua-wow64",
+    ];
+    SUFFIXES.contains(&name).then(|| format!("sec-ch-{name}"))
+}
+
 /// Registers this rule into the engine's auto-collected catalogue.
 #[linkme::distributed_slice(crate::rules::REGISTERED_RULES)]
 static REGISTRATION: &dyn crate::rules::Rule = &AcceptChValid;
@@ -178,6 +243,35 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_shipped_config(&AcceptChValid),
         )
+    }
+
+    /// A Token of neither client-hints-token shape is reported, with the
+    /// prefixed name where the member reads as one; `save-data` and every
+    /// `sec-ch-` name are not, a name no document defines included.
+    #[rstest]
+    #[case("DPR", Some("'sec-ch-dpr'"))]
+    #[case("ua-platform", Some("'sec-ch-ua-platform'"))]
+    #[case("platform", None)]
+    fn an_unprefixed_member_is_dropped(#[case] member: &str, #[case] hint: Option<&str>) {
+        let found = run(&format!("Sec-CH-UA, {member}"));
+        let ids: Vec<&str> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, ["accept_ch_member_ignored"], "{found:?}");
+        match hint {
+            Some(h) => assert!(found[0].message.contains(h), "{}", found[0].message),
+            None => assert!(
+                !found[0].message.contains("the hint is named"),
+                "{}",
+                found[0].message
+            ),
+        }
+    }
+
+    #[rstest]
+    #[case("Save-Data")]
+    #[case("Sec-CH-UA-Form-Factors")]
+    #[case("sec-ch-no-document-defines-this")]
+    fn a_token_of_either_shape_is_not_read(#[case] member: &str) {
+        assert!(run(member).is_empty(), "{member}");
     }
 
     /// An empty line joins like any other (RFC 9651 § 4.2), so a defective

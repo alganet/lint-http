@@ -23,6 +23,23 @@ pub const RFC_8942_3_1: SpecRef = SpecRef {
     note: "The Accept-CH Response Header Field — its value MUST be an sf-list whose members are Tokens, each a hint the server opts in to receive",
 };
 
+/// Where a user agent reads `Accept-CH`: a member that is no client hints
+/// token is added to no hint set.
+pub const CLIENT_HINTS_3_2: SpecRef = SpecRef {
+    spec: "Client Hints Infrastructure",
+    section: Some("3.2"),
+    url: "https://wicg.github.io/client-hints-infrastructure/#accept-ch-cache-definition",
+    note: "Integration with HTML: the steps that read each Accept-CH member as a field-name and keep it only if it is a client hints token",
+};
+
+/// What a client hints token is: `Save-Data`, or one of the `Sec-CH-` names.
+pub const CLIENT_HINTS_7_1: SpecRef = SpecRef {
+    spec: "Client Hints Infrastructure",
+    section: Some("7.1"),
+    url: "https://wicg.github.io/client-hints-infrastructure/#client-hints-token-definition",
+    note: "Client hints token: the byte-lowercase form of Save-Data or of a `Sec-CH-` hint name, the list this document and the UA Client Hints one extend, every member of it either `save-data` or prefixed",
+};
+
 defects! {
     /// A member that is not a Token: `Accept-CH: "Sec-CH-UA-Model"`, a hint
     /// written as a String, or `(Sec-CH-UA)`, an Inner List.
@@ -41,6 +58,36 @@ defects! {
         default_severity: Severity::Error,
         spec: &[RFC_8942_3_1],
         strength: Strength::Must,
+    }
+
+    /// A Token member that is no client hints token by its shape: `ua`,
+    /// `platform`, `dpr`, `viewport-width`, the hint names of early drafts and
+    /// of the legacy unprefixed hints.
+    ///
+    /// **A user agent keeps only the members that are client hints tokens**,
+    /// and every one of those is `save-data` or begins `sec-ch-`: § 7.1 lists
+    /// them, and the documents that add hints (UA Client Hints adds
+    /// `Sec-CH-UA-Form-Factors`) add `Sec-CH-` names. So a member of neither
+    /// shape is dropped whatever list a user agent holds, and the hint it
+    /// meant is not sent. A prefixed name no document defines is not read
+    /// here: whether it is a hint is a question about a list that grows.
+    ///
+    /// **`_ignored`**: the member is dropped and the field still opts in to
+    /// every other hint it names.
+    ///
+    /// `warn`, with [`ACCEPT_CH_CONFLICTING`], whose loss is the same, an
+    /// opt-in that does nothing; `Unstated`, since the steps bind the user
+    /// agent.
+    ///
+    // cite(Client Hints Infrastructure § 3.2): "If hint is a client hints token add it to hintSet"
+    // cite(Client Hints Infrastructure § 7.1): "A client hints token is a byte-lowercase representation of one of Save-Data"
+    ACCEPT_CH_MEMBER_IGNORED = {
+        id: "accept_ch_member_ignored",
+        title: "An Accept-CH member names no client hint, and a user agent drops it",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[CLIENT_HINTS_3_2, CLIENT_HINTS_7_1],
+        strength: Strength::Unstated,
     }
 
     /// An `Accept-CH` on a response to a request the target says went to a
