@@ -59,7 +59,8 @@ defects! {
     /// not tell caches.** A cache selects a stored response by the fields
     /// `Vary` names, so one storing this response serves the variant chosen
     /// for one client's hint to a client whose hint differs. A `Vary: *`
-    /// names every field and is not this.
+    /// names every field and is not this, and neither is a response no cache
+    /// may store, which mixes no variants.
     ///
     /// `warn`, from the SHOULD.
     ///

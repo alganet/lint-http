@@ -33,7 +33,7 @@ impl RuleMeta for CriticalChValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads a response's `Critical-CH`, the hints its content depends on, against the same response's `Accept-CH` and `Vary`: the draft defining the field asks each hint it names to be in both.\n\n**Missing from `Accept-CH`**, the hint is one a user agent does not send, so the retry `Critical-CH` exists to cause never happens. **Missing from `Vary`**, the response varies on a request field it does not name, and a cache serves the variant chosen for one client's hint to every other; a `Vary: *` names every field. Each is one finding per response, naming every hint it concerns.\n\n**Only hints are read.** A member that is neither `save-data` nor a `sec-ch-` name is no client hints token, so no user agent sends it and neither absence costs anything; its `Accept-CH` copy is `accept_ch_member_ignored`'s. Names are compared without regard to case, and whether `Critical-CH` parses as a List is `structured_headers_valid`'s question."
+        "Reads a response's `Critical-CH`, the hints its content depends on, against the same response's `Accept-CH` and `Vary`: the draft defining the field asks each hint it names to be in both.\n\n**Missing from `Accept-CH`**, the hint is one a user agent does not send, so the retry `Critical-CH` exists to cause never happens. **Missing from `Vary`**, the response varies on a request field it does not name, and a cache serves the variant chosen for one client's hint to every other; a `Vary: *` names every field, and a response no cache may store (RFC 9111 §3: an OPTIONS answer, a `no-store`, a 403 stating no lifetime) is not asked, since it mixes no variants. Each is one finding per response, naming every hint it concerns.\n\n**Only hints are read.** A member that is neither `save-data` nor a `sec-ch-` name is no client hints token, so no user agent sends it and neither absence costs anything; its `Accept-CH` copy is `accept_ch_member_ignored`'s. Names are compared without regard to case, and whether `Critical-CH` parses as a List is `structured_headers_valid`'s question."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -134,8 +134,18 @@ impl Rule for CriticalChValid {
                 ),
             ));
         }
-        // A `*` names every field, so nothing is missing from it.
+        // A `*` names every field, so nothing is missing from it. And the cost
+        // is a cache's: a response no cache may store (a 403 with no stated
+        // lifetime, an OPTIONS answer, a `no-store`) mixes no variants, so the
+        // question is asked only of a response one could keep.
+        let storable = crate::helpers::stored_response::response_is_storable(
+            &tx.request.method,
+            &tx.request.headers,
+            resp.status,
+            &resp.headers,
+        );
         let unvaried: Vec<&String> = match &vary {
+            _ if !storable => Vec::new(),
             crate::helpers::vary::VaryNomination::Wildcard => Vec::new(),
             crate::helpers::vary::VaryNomination::Fields(fields) => {
                 hints.iter().filter(|h| !fields.contains(h)).collect()
@@ -190,6 +200,7 @@ mod tests {
     #[case::neither(&[("critical-ch", "Sec-CH-A")], &["critical_ch_accept_ch_missing", "critical_ch_vary_missing"])]
     #[case::no_hint(&[("critical-ch", "UA-Arch"), ("accept-ch", "UA-Arch")], &[])]
     #[case::absent(&[("accept-ch", "Sec-CH-A")], &[])]
+    #[case::not_storable(&[("critical-ch", "Sec-CH-A"), ("accept-ch", "Sec-CH-A"), ("cache-control", "no-store")], &[])]
     fn each_field_is_asked_for_each_hint(
         #[case] headers: &[(&str, &str)],
         #[case] expected: &[&str],

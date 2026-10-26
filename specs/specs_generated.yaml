@@ -2887,7 +2887,7 @@ sources:
     - file: lint-http-rules/src/violations/critical_ch.rs
       line: 46
     - file: lint-http-rules/src/violations/critical_ch.rs
-      line: 66
+      line: 67
 - label: draft-thomson-hybi-http-timeout-03
   url: https://datatracker.ietf.org/doc/html/draft-thomson-hybi-http-timeout-03
   fragments:
