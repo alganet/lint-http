@@ -350,6 +350,12 @@ under `--format json`, so one reader serves all three:
 {
   "records_read": 2,
   "records_unread": 0,
+  "hidden": {
+    "below_min_severity": 0,
+    "other_party": 0,
+    "other_hosts": 0
+  },
+  "unattributed": 0,
   "findings": [
     {
       "kind": "http_transaction",
@@ -377,7 +383,11 @@ under `--format json`, so one reader serves all three:
 ```
 
 `records_read` and `records_unread` are there because a reader cannot recover
-them from the array: an unreadable line leaves nothing behind to count. Each
+them from the array: an unreadable line leaves nothing behind to count. `hidden`
+is the same count for the findings a flag kept out of it, one per cause
+(`--min-severity`, `--about`, and the host scope `--all-hosts` lifts), and
+`unattributed` the findings shown under `--about` because no rule has said whose
+they are, which is what the text report's closing lines say. Each
 entry in `findings` is tagged by `kind`: an `http_transaction` carries `id`,
 the record's own as its capture line has it, then `method`, `uri`, `status`
 (`null` when the transaction got no response) and `answered_by_this_proxy` when

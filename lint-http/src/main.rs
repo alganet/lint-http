@@ -2228,13 +2228,33 @@ fn render_lint_report(
             struct Document<'a> {
                 records_read: usize,
                 records_unread: usize,
+                hidden: Hidden,
+                unattributed: usize,
                 findings: &'a [FindingsBlock],
+            }
+            // What the text report's `hidden:` line says, for the same reason
+            // the two counts above are here: a finding a flag kept out of the
+            // array leaves nothing behind to count, and a gate reading
+            // `--min-severity warn` output could not tell "nothing below warn"
+            // from "four hundred below warn". Always written, so zero is said
+            // rather than implied by an absence.
+            #[derive(serde::Serialize)]
+            struct Hidden {
+                below_min_severity: usize,
+                other_party: usize,
+                other_hosts: usize,
             }
             Ok(format!(
                 "{}\n",
                 serde_json::to_string_pretty(&Document {
                     records_read: summary.records_read,
                     records_unread: summary.records_unread,
+                    hidden: Hidden {
+                        below_min_severity: summary.hidden_severity,
+                        other_party: summary.hidden_party,
+                        other_hosts: summary.hidden_hosts,
+                    },
+                    unattributed: summary.unattributed,
                     findings,
                 })?
             ))
@@ -5520,6 +5540,38 @@ enabled = false
         )?;
         let doc: serde_json::Value = serde_json::from_str(&clean)?;
         assert_eq!(doc["records_unread"], 0);
+        Ok(())
+    }
+
+    /// What a flag kept out of the array is counted in the document, one
+    /// count per cause, and a report that hid nothing says zero rather than
+    /// leaving the keys out.
+    #[test]
+    fn the_json_document_counts_what_it_hides() -> anyhow::Result<()> {
+        let findings = sample_findings();
+        let summary = Summary {
+            hidden_severity: 4,
+            hidden_party: 2,
+            hidden_hosts: 1,
+            unattributed: 3,
+            ..Summary::counted(&findings, 3, 0, 0)
+        };
+        let out = render_lint_report(&findings, &summary, OutputFormat::Json, RenderOpts::plain())?;
+        let doc: serde_json::Value = serde_json::from_str(&out)?;
+        assert_eq!(doc["hidden"]["below_min_severity"], 4);
+        assert_eq!(doc["hidden"]["other_party"], 2);
+        assert_eq!(doc["hidden"]["other_hosts"], 1);
+        assert_eq!(doc["unattributed"], 3);
+
+        let clean = render_lint_report(
+            &findings,
+            &Summary::counted(&findings, 3, 0, 0),
+            OutputFormat::Json,
+            RenderOpts::plain(),
+        )?;
+        let doc: serde_json::Value = serde_json::from_str(&clean)?;
+        assert_eq!(doc["hidden"]["below_min_severity"], 0);
+        assert_eq!(doc["unattributed"], 0);
         Ok(())
     }
 
