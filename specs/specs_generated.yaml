@@ -3922,7 +3922,7 @@ sources:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
       line: 397
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 277
+      line: 280
     - file: lint-http-rules/src/violations/uri.rs
       line: 320
     - file: lint-http-rules/src/violations/uri.rs
@@ -16853,7 +16853,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 90
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 278
+      line: 281
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
       line: 290
   - label: lint-http-rules/src/helpers/request_target.rs (2)

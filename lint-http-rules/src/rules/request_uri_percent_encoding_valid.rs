@@ -251,7 +251,10 @@ impl Rule for RequestUriPercentEncodingValid {
             // cite(RFC 3986 § 2): "The ABNF notation defines its terminal values to be non-negative integers (codepoints) based on the US-ASCII coded character set [ASCII]."
             // cite(RFC 3986 § 2): "the integer values used by the ABNF must be mapped back to their corresponding characters via US-ASCII in order to complete the syntax rules."
             if let Some(ch) = crate::helpers::uri::find_non_uri_char(target) {
-                let shown = crate::helpers::shown::shown_in_finding(target);
+                // The record's heading prints the target whole, so the finding
+                // shows the stretch around the character it is about.
+                let at = target.find(ch).unwrap_or(0);
+                let shown = crate::helpers::shown::shown_around(target, at);
                 let shown_char = crate::helpers::shown::shown_in_finding(&ch.to_string());
                 let written = crate::helpers::uri::where_a_browser_left_it(target, ch);
 
@@ -276,12 +279,21 @@ impl Rule for RequestUriPercentEncodingValid {
             // and for `*`.
             // cite(RFC 3986 § 3.2.2): "This is the only place where square bracket characters are allowed in the URI syntax."
             // cite(RFC 9112 § 3.2, label: request-target forms): "request-target = origin-form / absolute-form / authority-form / asterisk-form"
-            if let Some(ch) =
-                crate::helpers::request_target::extract_path_and_query_from_request_target(target)
-                    .as_deref()
-                    .and_then(crate::helpers::uri::find_bracket)
+            let path_and_query =
+                crate::helpers::request_target::extract_path_and_query_from_request_target(target);
+            if let Some(ch) = path_and_query
+                .as_deref()
+                .and_then(crate::helpers::uri::find_bracket)
             {
-                let shown = crate::helpers::shown::shown_in_finding(target);
+                // Found in the path and query, which end the target, so the
+                // bracket's place in the target is counted from that suffix: a
+                // bracketed IP-literal host before it holds the same character.
+                let at = path_and_query
+                    .as_deref()
+                    .filter(|pq| target.ends_with(pq))
+                    .and_then(|pq| pq.find(ch).map(|i| target.len() - pq.len() + i))
+                    .unwrap_or(0);
+                let shown = crate::helpers::shown::shown_around(target, at);
                 let written = crate::helpers::uri::where_a_browser_left_it(target, ch);
 
                 return Some(ctx.report_with(
@@ -331,6 +343,24 @@ mod tests {
             assert_eq!(v.rule, "request_uri_percent_encoding_valid");
             v.message
         })
+    }
+
+    /// A long target is quoted around the character the finding is about:
+    /// the record's heading already prints it whole. A bracket is found in
+    /// the path even when a bracketed host comes before it.
+    #[rstest]
+    #[case::character(format!("http://h/{}?x={{y}}{}", "a".repeat(150), "b".repeat(150)), "…", "x={y")]
+    #[case::bracket(format!("http://[::1]/{}[0]{}", "a".repeat(150), "b".repeat(150)), "…", "a[0]b")]
+    #[case::short("http://h/a{b}".to_string(), "'http://h/a{b}'", "a{b")]
+    fn a_long_target_is_quoted_around_its_character(
+        #[case] uri: String,
+        #[case] marker: &str,
+        #[case] around: &str,
+    ) {
+        let message = judge(&uri, "HTTP/1.1").expect("a finding");
+        assert!(message.contains(marker), "{message}");
+        assert!(message.contains(around), "{message}");
+        assert!(!message.contains(&"a".repeat(41)), "{message}");
     }
 
     /// The finding says where the repair is made when a browser would have sent
