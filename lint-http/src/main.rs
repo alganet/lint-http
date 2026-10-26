@@ -2065,14 +2065,26 @@ fn group_findings(findings: &[FindingsBlock], opts: RenderOpts) -> Vec<Group<'_>
         }
     }
 
-    // Loudest first, then most frequent, then by name — so the ordering is a
-    // property of the findings and not of the order the capture happened to
-    // hold them in.
+    // Loudest first, then the entry drawn most often, then by name, then the
+    // value drawn most often within it — so the ordering is a property of the
+    // findings and not of the order the capture happened to hold them in. The
+    // entry's total and not the group's own count is the second key: an entry
+    // naming three values is three groups, and ranked by their own counts they
+    // were read apart, another entry's heading between them.
+    let mut totals: std::collections::HashMap<(lint::Severity, &str), usize> =
+        std::collections::HashMap::new();
+    for g in &order {
+        *totals
+            .entry((g.severity, violation_name(g.violation)))
+            .or_default() += g.count;
+    }
+    let total = |g: &Group<'_>| totals[&(g.severity, violation_name(g.violation))];
     order.sort_by(|a, b| {
         b.severity
             .cmp(&a.severity)
-            .then(b.count.cmp(&a.count))
+            .then(total(b).cmp(&total(a)))
             .then_with(|| violation_name(a.violation).cmp(violation_name(b.violation)))
+            .then(b.count.cmp(&a.count))
     });
     order
 }
@@ -4747,6 +4759,31 @@ enabled = false
         })];
         let groups = group_findings(&findings, RenderOpts::plain());
         assert_eq!(groups[0].severity, lint::Severity::Error);
+    }
+
+    /// An entry's groups sit together, ranked by the entry's total: `a` drawn
+    /// five times on one value and once on another comes before `b` drawn
+    /// three times, and its two groups are not split by `b`'s heading.
+    #[test]
+    fn the_groups_of_one_entry_sit_together() {
+        let mut findings = one_entry_on("entry_a", &["one", "one", "one", "one", "one", "two"]);
+        findings.extend(one_entry_on("entry_b", &["three", "three", "three"]));
+        let grouped = RenderOpts {
+            group: Grouping::Always,
+            ..RenderOpts::plain()
+        };
+        let order: Vec<(String, usize)> = group_findings(&findings, grouped)
+            .iter()
+            .map(|g| (g.violation.violation.clone(), g.count))
+            .collect();
+        assert_eq!(
+            order,
+            vec![
+                ("entry_a".to_string(), 5),
+                ("entry_a".to_string(), 1),
+                ("entry_b".to_string(), 3),
+            ]
+        );
     }
 
     /// `-q` prints the catalogue's own one-line title for the defect — the
