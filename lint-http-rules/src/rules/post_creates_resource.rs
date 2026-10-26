@@ -177,7 +177,8 @@ impl Rule for PostCreatesResource {
                      it — RFC 9110 §15.3.2 says the primary resource created is then identified by \
                      the target URI, which this request addressed as '{}' — so what is missing is \
                      the identifier being stated rather than left to be inferred",
-                    tx.request.uri
+                    // Its two ends: the record's heading prints it whole.
+                    crate::helpers::shown::shown_elided(&tx.request.uri)
                 ),
             ))
         };
@@ -251,6 +252,23 @@ mod tests {
     #[test]
     fn location_header_is_found_however_it_is_written() {
         assert!(run(&make_tx(201, vec![("Location", "/new")])).is_none());
+    }
+
+    /// A long target is named by its two ends, the report's heading printing
+    /// it whole; a short one is named as written.
+    #[test]
+    fn a_long_target_is_named_by_its_ends() {
+        let mut tx = make_tx(201, vec![]);
+        tx.request.uri = format!("/pong?code={}&v=2", "x".repeat(300));
+        let message = run(&tx).expect("a finding").message;
+        assert!(message.contains("'/pong?code=xxxx"), "{message}");
+        assert!(message.contains("…"), "{message}");
+        assert!(message.contains("xxxx&v=2'"), "{message}");
+        assert!(!message.contains(&"x".repeat(41)), "{message}");
+
+        let mut tx = make_tx(201, vec![]);
+        tx.request.uri = "/widgets".into();
+        assert!(run(&tx).expect("a finding").message.contains("'/widgets'"));
     }
 
     #[test]
