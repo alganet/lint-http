@@ -351,6 +351,12 @@ sources:
   # RfcRepo claims datatracker too, and this is the only rendition of a 2012
   # draft that carries section anchors — the I-D archive publishes it as plain
   # text, where `§ 2` is an address nothing can resolve.
+  - label: draft-davidben-http-client-hint-reliability-03
+    url: https://datatracker.ietf.org/doc/html/draft-davidben-http-client-hint-reliability-03
+    # Critical-CH: the response field a server names the client hints its
+    # content depends on, and the one sentence it addresses to that server --
+    # every hint it names also in Accept-CH and in Vary.
+
   - label: draft-thomson-hybi-http-timeout-03
     url: https://datatracker.ietf.org/doc/html/draft-thomson-hybi-http-timeout-03
 

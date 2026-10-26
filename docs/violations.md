@@ -240,6 +240,8 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [credentials_control_character_forbidden](violations/credentials_control_character_forbidden.md) — Credentials hold a control character
 - [credentials_empty](violations/credentials_empty.md) — Credentials are empty
 - [credentials_missing](violations/credentials_missing.md) — Credentials are absent after the scheme
+- [critical_ch_accept_ch_missing](violations/critical_ch_accept_ch_missing.md) — A Critical-CH hint is not in the response's Accept-CH, so it is never sent
+- [critical_ch_vary_missing](violations/critical_ch_vary_missing.md) — A Critical-CH hint is not in the response's Vary, so caches mix its variants
 - [cross_origin_embedder_policy_invalid](violations/cross_origin_embedder_policy_invalid.md) — Cross-Origin-Embedder-Policy names no embedder policy
 - [cross_origin_embedder_policy_isolation_missing](violations/cross_origin_embedder_policy_isolation_missing.md) — A Cross-Origin-Embedder-Policy is set to the value that does not isolate
 - [cross_origin_embedder_policy_report_to_malformed](violations/cross_origin_embedder_policy_report_to_malformed.md) — An embedder policy's report-to is not a String, so it reports nowhere

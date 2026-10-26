@@ -425,6 +425,9 @@ enabled = true
 # private method. The same array `request_method_token_valid` takes, for the same reason.
 registered_methods = ["GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "TRACE", "PATCH"]
 
+[rules.critical_ch_valid]
+enabled = true
+
 [rules.cross_origin_embedder_policy_valid]
 enabled = true
 
@@ -2120,6 +2123,16 @@ severity = "error"
 
 [violations.credentials_missing]
 # Credentials are absent after the scheme
+severity = "warn"
+
+[violations.critical_ch_accept_ch_missing]
+# A Critical-CH hint is not in the response's Accept-CH, so it is never sent
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
+
+[violations.critical_ch_vary_missing]
+# A Critical-CH hint is not in the response's Vary, so caches mix its variants
+# SHOULD obliges the sender, so this defaults to warn.
 severity = "warn"
 
 [violations.cross_origin_embedder_policy_invalid]
