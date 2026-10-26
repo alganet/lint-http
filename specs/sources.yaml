@@ -172,6 +172,12 @@ sources:
     # live; the TR is the stable rendition and is preferred for the same reason
     # rfc-editor is preferred over datatracker.
 
+  - label: Mixed Content
+    url: https://www.w3.org/TR/mixed-content/
+    type: text/html
+    # Cited for its Obsolescences section: the document that once defined the
+    # `block-all-mixed-content` CSP directive says it no longer does, and why.
+
   - label: Permissions Policy
     url: https://w3c.github.io/webappsec-permissions-policy/
     type: text/html

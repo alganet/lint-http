@@ -175,6 +175,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [content_security_policy_directive_duplicated](violations/content_security_policy_directive_duplicated.md) — A CSP policy names one directive twice, and the second is ignored
 - [content_security_policy_directive_empty](violations/content_security_policy_directive_empty.md) — A policy opens with a semicolon and names no first directive
 - [content_security_policy_directive_name_character_forbidden](violations/content_security_policy_directive_name_character_forbidden.md) — A CSP directive name holds a character the production does not admit
+- [content_security_policy_directive_obsolete](violations/content_security_policy_directive_obsolete.md) — A CSP policy carries a directive its specification retired
 - [content_security_policy_empty](violations/content_security_policy_empty.md) — Content-Security-Policy is written with no policy in it
 - [content_security_policy_frame_ancestors_conflicting](violations/content_security_policy_frame_ancestors_conflicting.md) — frame-ancestors and X-Frame-Options state different framing policies
 - [content_security_policy_host_source_ambiguous](violations/content_security_policy_host_source_ambiguous.md) — A host-source is spelled like a nonce, hash or keyword source missing its quotes

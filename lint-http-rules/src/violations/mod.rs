@@ -1421,6 +1421,8 @@ mod tests {
         "https://www.w3.org/TR/P3P/",
         // No conformance section and no statement of a convention.
         "https://www.w3.org/TR/reporting-1/",
+        // The same, and its one requirement is written "MUST".
+        "https://www.w3.org/TR/mixed-content/",
         "https://www.w3.org/TR/secure-contexts/",
     ];
 

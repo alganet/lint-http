@@ -95,6 +95,15 @@ pub const CSP3_6_5_2: SpecRef = SpecRef {
 
 /// Parsing a serialized CSP: how a directive value is cut up, and the earlier
 /// occurrence that wins where a name is written twice.
+/// Where the document that once defined `block-all-mixed-content` says it no
+/// longer does.
+pub const MIXED_CONTENT_6_1: SpecRef = SpecRef {
+    spec: "Mixed Content",
+    section: Some("6.1"),
+    url: "https://www.w3.org/TR/mixed-content/#strict-checking",
+    note: "Strict Mixed Content Checking, under Obsolescences: the `block-all-mixed-content` directive an earlier version defined, obsolete because a user agent now blocks all mixed content it cannot upgrade",
+};
+
 pub const CSP3_2_2_1: SpecRef = SpecRef {
     spec: "CSP3",
     section: Some("2.2.1"),
@@ -218,6 +227,32 @@ defects! {
         message: "",
         default_severity: Severity::Warn,
         spec: &[CSP3_2_2_1],
+    }
+
+    /// A policy carrying `block-all-mixed-content`.
+    ///
+    /// **The directive asks for what a user agent now does unasked.** Mixed
+    /// Content defined it to block every insecure subresource on a secure
+    /// page, and its current version retires it: a user agent blocks all mixed
+    /// content it cannot upgrade, so the directive changes nothing. Only this
+    /// one directive is the entry's: its retirement is the one a cited
+    /// document records.
+    ///
+    /// **`upgrade-insecure-requests` is not this.** The same section says that
+    /// directive is not obsolete, since it upgrades content a user agent would
+    /// otherwise block, and a policy carrying both keeps the second.
+    ///
+    /// `info`, with the obsolete fields: nothing is broken and nothing is lost,
+    /// and the line can be deleted.
+    ///
+    // cite(Mixed Content § 6.1): "An earlier version of this specification defined the block-all-mixed-content CSP directive."
+    // cite(Mixed Content § 6.1): "It is now obsolete, because all mixed content is now blocked if it can’t be autoupgraded."
+    CONTENT_SECURITY_POLICY_DIRECTIVE_OBSOLETE = {
+        id: "content_security_policy_directive_obsolete",
+        title: "A CSP policy carries a directive its specification retired",
+        message: "",
+        default_severity: Severity::Info,
+        spec: &[MIXED_CONTENT_6_1],
     }
 
     /// A nonce or hash source written without the single quotes the production
