@@ -2472,6 +2472,22 @@ sources:
   url: https://wicg.github.io/client-hints-infrastructure/
   type: text/html
   fragments:
+  - label: accept_ch_valid
+    section: § 3.2
+    snippet: If hint is a client hints token add it to hintSet
+    cited_by:
+    - file: lint-http-rules/src/rules/accept_ch_valid.rs
+      line: 154
+    - file: lint-http-rules/src/violations/accept_ch.rs
+      line: 82
+  - label: accept_ch_valid (2)
+    section: § 7.1
+    snippet: A client hints token is a byte-lowercase representation of one of Save-Data
+    cited_by:
+    - file: lint-http-rules/src/rules/accept_ch_valid.rs
+      line: 155
+    - file: lint-http-rules/src/violations/accept_ch.rs
+      line: 83
   - label: mod
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
@@ -9212,17 +9228,17 @@ sources:
     snippet: Its value MUST be an sf-list (Section 3.1 of [RFC8941]) whose members are Tokens (Section 3.3.4 of [RFC8941]).
     cited_by:
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
-      line: 121
+      line: 133
     - file: lint-http-rules/src/violations/accept_ch.rs
-      line: 36
+      line: 53
   - label: accept_ch_valid (2)
     section: § 3.1
     snippet: The opt-in MUST be ignored if delivered over non-secure transport (using a scheme different from HTTPS).
     cited_by:
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
-      line: 108
+      line: 120
     - file: lint-http-rules/src/violations/accept_ch.rs
-      line: 66
+      line: 113
 - label: RFC 9000
   url: https://www.rfc-editor.org/rfc/rfc9000.html
   fragments:
@@ -18945,7 +18961,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 152
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
-      line: 93
+      line: 105
     - file: lint-http-rules/src/rules/cache_status_valid.rs
       line: 208
     - file: lint-http-rules/src/rules/cdn_cache_control_valid.rs
@@ -18997,7 +19013,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 758
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
-      line: 101
+      line: 113
     - file: lint-http-rules/src/rules/cache_status_valid.rs
       line: 216
     - file: lint-http-rules/src/rules/link_template_valid.rs

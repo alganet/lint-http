@@ -10,18 +10,21 @@ SPDX-License-Identifier: ISC
 
 Reads each member of an `Accept-CH` response header for the type RFC 8942 §3.1 gives it: "Its value MUST be an sf-list (Section 3.1 of [RFC8941]) whose members are Tokens". A member of another type — a hint written as a String, an Inner List of hints, a number — is reported, with the Token to write, since a user agent matching the members against the hints it knows finds none there.
 
-**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. Whether a Token names a hint any document defines is not read.
+**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. Whether a Token names a hint is read by its shape alone: Client Hints Infrastructure §3.2 keeps a member only if it is a client hints token, and every one of those is `save-data` or a `sec-ch-` name (§7.1, and the documents that add hints add prefixed ones), so a Token of neither shape — `dpr`, `ua-platform`, `platform` — is dropped whatever list a user agent holds, and is reported at `warn` with the prefixed name where the member reads as one. A prefixed name no document defines is not read: that is a question about a list that grows.
 
 **The transport.** §3.1: "The opt-in MUST be ignored if delivered over non-secure transport". An `Accept-CH` answering a request whose target is a plain `http` URL to a host other than the user agent's own machine is reported, since no hint it names will be sent; an origin-form target states no scheme and is not read for this, and `http://localhost` is a secure context browsers act on the field in.
 
 ## Violations
 
 - [accept_ch_conflicting](../violations/accept_ch_conflicting.md) — Accept-CH is sent on a response a user agent ignores it on
+- [accept_ch_member_ignored](../violations/accept_ch_member_ignored.md) — An Accept-CH member names no client hint, and a user agent drops it
 - [accept_ch_member_invalid](../violations/accept_ch_member_invalid.md) — An Accept-CH member is not a Token
 
 ## Specifications
 
 - [RFC 8942 §3.1](https://www.rfc-editor.org/rfc/rfc8942.html#section-3.1): The Accept-CH Response Header Field — its value MUST be an sf-list whose members are Tokens, each a hint the server opts in to receive
+- [Client Hints Infrastructure §3.2](https://wicg.github.io/client-hints-infrastructure/#accept-ch-cache-definition): Integration with HTML: the steps that read each Accept-CH member as a field-name and keep it only if it is a client hints token
+- [Client Hints Infrastructure §7.1](https://wicg.github.io/client-hints-infrastructure/#client-hints-token-definition): Client hints token: the byte-lowercase form of Save-Data or of a `Sec-CH-` hint name, the list this document and the UA Client Hints one extend, every member of it either `save-data` or prefixed
 
 ## Configuration
 
@@ -44,6 +47,13 @@ Accept-CH: Sec-CH-UA-Model, Sec-CH-UA-Platform-Version
 ```http
 HTTP/1.1 200 OK
 Accept-CH: Sec-CH-UA-Platform, "Sec-CH-UA-Model"
+```
+
+### ❌ Bad a legacy hint name, which is no client hints token
+
+```http
+HTTP/1.1 200 OK
+Accept-CH: Sec-CH-UA-Platform, DPR
 ```
 
 ### ❌ Bad hints grouped in an Inner List
