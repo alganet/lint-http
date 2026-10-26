@@ -72,6 +72,7 @@ pub mod content_transfer_encoding;
 pub mod content_type;
 pub mod cookie;
 pub mod credentials;
+pub mod critical_ch;
 pub mod cross_origin;
 pub mod date;
 pub mod delta_seconds;
