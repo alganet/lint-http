@@ -170,25 +170,35 @@ impl Rule for ReportToGroupsValid {
         //
         // cite(Network Error Logging § 4.1.1): "The report_to member specifies the endpoint group that reports for this NEL policy will be sent to."
         let nel_beside_it = resp.headers.contains_key("nel");
+        // What moves is the groups, so the sentence names them where the value
+        // says what they are; a value whose groups are not all written as
+        // strings is quoted instead. A cloud provider's two groups carry
+        // endpoint URLs past a thousand characters, and quoting them to name
+        // the field said less than the two names do.
+        let subject = match declared_groups(&value) {
+            Some(groups) => format!("Report-To declares the endpoint {groups}"),
+            None => format!(
+                "Report-To '{}' declares this origin's endpoint groups",
+                crate::helpers::shown::shown_in_finding(&value)
+            ),
+        };
         out.push(ctx.report_with(
             &REPORT_TO_OBSOLETE,
             if nel_beside_it {
                 format!(
-                    "Report-To '{}' declares this origin's endpoint groups in a field that has \
+                    "{subject} in a field that has \
                      been replaced by Reporting-Endpoints; a Content-Security-Policy report-to \
                      directive's groups move to that field, but the NEL beside it sends its \
                      reports to an endpoint group and Network Error Logging names no field other \
                      than this one to declare a group in, so dropping this field would leave that \
-                     policy pointing at nothing",
-                    crate::helpers::shown::shown_in_finding(&value)
+                     policy pointing at nothing"
                 )
             } else {
                 format!(
-                    "Report-To '{}' declares this origin's endpoint groups in a field that has \
+                    "{subject} in a field that has \
                      been replaced by Reporting-Endpoints; the group names are what a Content-\
                      Security-Policy report-to directive points at, so they move to that field \
-                     rather than being dropped",
-                    crate::helpers::shown::shown_in_finding(&value)
+                     rather than being dropped"
                 )
             },
         ));
@@ -303,6 +313,31 @@ impl Rule for ReportToGroupsValid {
     }
 }
 
+/// The groups a Report-To value declares, named for a sentence: `group 'a'`,
+/// `groups 'a' and 'b'`, `groups 'a', 'b' and 'c'`.
+///
+/// `None` unless the value parses as the bracketed array and every member is
+/// an object whose `group` is a string: a group written any other way, or not
+/// at all, is the value's to show, and the sentence quotes it instead.
+// cite(MDN Report-To): "One or more endpoint-group definitions, defined as a JSON array that omits the surrounding"
+fn declared_groups(value: &str) -> Option<String> {
+    let parsed: serde_json::Value = serde_json::from_str(&format!("[{value}]")).ok()?;
+    let names: Vec<String> = parsed
+        .as_array()?
+        .iter()
+        .map(|g| {
+            g.get("group")?
+                .as_str()
+                .map(|n| format!("'{}'", crate::helpers::shown::shown_in_finding(n)))
+        })
+        .collect::<Option<_>>()?;
+    match names.as_slice() {
+        [] => None,
+        [one] => Some(format!("group {one}")),
+        [init @ .., last] => Some(format!("groups {} and {last}", init.join(", "))),
+    }
+}
+
 /// Registers this rule into the engine's auto-collected catalogue.
 #[linkme::distributed_slice(crate::rules::REGISTERED_RULES)]
 static REGISTRATION: &dyn crate::rules::Rule = &ReportToGroupsValid;
@@ -362,6 +397,28 @@ mod tests {
             .collect();
         assert_eq!(said.len(), 1, "one field, one finding: {found:?}");
         said[0].message.clone()
+    }
+
+    /// The sentence names the groups the value declares, and quotes the value
+    /// when a group is not written as a string or the value does not parse.
+    #[rstest::rstest]
+    #[case::one(
+        r#"{"group":"a","max_age":1,"endpoints":[{"url":"https://e.example/r"}]}"#,
+        "the endpoint group 'a' in"
+    )]
+    #[case::two(
+        r#"{"group":"a","max_age":1,"endpoints":[]},{"group":"b","max_age":1,"endpoints":[]}"#,
+        "the endpoint groups 'a' and 'b' in"
+    )]
+    #[case::three(
+        r#"{"group":"a"},{"group":"b"},{"group":"c"}"#,
+        "groups 'a', 'b' and 'c' in"
+    )]
+    #[case::unnamed(r#"{"max_age":1,"endpoints":[]}"#, "Report-To '{\"max_age\"")]
+    #[case::unparsed(r#"{"group":"a""#, "Report-To '{\"group\":\"a\"' declares")]
+    fn the_sentence_names_the_groups_it_moves(#[case] value: &str, #[case] said: &str) {
+        let message = obsolete_message(value, None);
+        assert!(message.contains(said), "{message}");
     }
 
     /// **The repair the sentence names is not the same repair for both of the
