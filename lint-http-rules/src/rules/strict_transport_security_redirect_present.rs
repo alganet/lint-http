@@ -181,6 +181,11 @@ impl Rule for StrictTransportSecurityRedirectPresent {
                 (301 | 302 | 303 | 307 | 308, None) => {
                     format!("a {} with no Location", resp.status)
                 }
+                (200..=299, _) => format!(
+                    "a {}, the content itself over the plain-http connection, which sends the \
+                     client nowhere",
+                    resp.status
+                ),
                 (status, _) => format!("a {status}, which sends the client nowhere"),
             };
             // cite(RFC 6797 § 7.2): "If an HSTS Host receives an HTTP request message over a non-secure transport, it SHOULD send an HTTP response message containing a status code indicating a permanent redirect, such as status code 301 (Section 10.3.2 of [RFC2616]), and a Location header field value containing either the HTTP request's original Effective Request URI (see Section 9 ("Constructing an Effective Request URI")) altered as necessary to have a URI scheme of "https", or a URI generated according to local policy with a URI scheme of "https"."
@@ -250,7 +255,7 @@ mod tests {
     #[rstest]
     #[case::permanent_to_https(301, Some("https://example.com/"), None)]
     #[case::permanent_308(308, Some("HTTPS://example.com/"), None)]
-    #[case::content(200, None, Some("answered with a 200, which sends the client nowhere"))]
+    #[case::content(200, None, Some("answered with a 200, the content itself over the plain-http connection, which sends the client nowhere"))]
     #[case::refused(403, None, Some("answered with a 403, which sends the client nowhere"))]
     #[case::temporary(302, Some("https://example.com/"), Some("a 302 to 'https://example.com/', a redirect that is not permanent, so the http URI stays the one to use"))]
     #[case::temporary_307(307, Some("https://example.com/"), Some("a 307 to"))]
