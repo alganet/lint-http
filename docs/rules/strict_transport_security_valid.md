@@ -8,7 +8,7 @@ SPDX-License-Identifier: ISC
 
 ## Description
 
-The `Strict-Transport-Security` response header signals HSTS policies. This rule ensures responses include the required `max-age` directive (a non-negative integer) and that optional directives `includeSubDomains` and `preload` are present without values. Unknown directives are accepted but any value must be a `token` or `quoted-string`. The value is read as the octets the sender wrote, so an octet outside the `token` alphabet is reported where it lands rather than as an encoding verdict about the whole field.\n\n**The field may be written only once.** RFC 6797 §7.1: *"If an STS header field is included, the HSTS Host MUST include only one such header field"* — and §6.1's directives are semicolon-separated, so no alternative of the production is a comma-separated list and RFC 9110 §5.3's exception does not reach the field. What a recipient does about it is not §5.2's recombination: §8.1 has a UA *"process only the first such header field"*, so a second line is discarded rather than joined, and the policy in force is whichever one the server emitted first. The finding names every line, because which one is first is the whole answer.
+The `Strict-Transport-Security` response header signals HSTS policies. This rule ensures responses include the required `max-age` directive (a non-negative integer) and that optional directives `includeSubDomains` and `preload` are present without values. An unknown directive's value must still be a `token` or `quoted-string`, and the directive itself is reported at `warn` in a policy a user agent otherwise processes: §6.1 has the user agent ignore a directive it does not recognise, so `max-age=31536000; includeSub` is a policy that leaves subdomains out, and the finding names `includeSubDomains`, the directive the name is one slip from. Recognised means `max-age`, `includeSubDomains` and the preload list's `preload`; a policy the user agent discards whole is told that instead. A policy with no `max-age` names what it wrote in its place when that is one slip from it: `max-age-16000000`, or a bare `31536000`. The value is read as the octets the sender wrote, so an octet outside the `token` alphabet is reported where it lands rather than as an encoding verdict about the whole field.\n\n**The field may be written only once.** RFC 6797 §7.1: *"If an STS header field is included, the HSTS Host MUST include only one such header field"* — and §6.1's directives are semicolon-separated, so no alternative of the production is a comma-separated list and RFC 9110 §5.3's exception does not reach the field. What a recipient does about it is not §5.2's recombination: §8.1 has a UA *"process only the first such header field"*, so a second line is discarded rather than joined, and the policy in force is whichever one the server emitted first. The finding names every line, because which one is first is the whole answer.
 
 ## Violations
 
@@ -22,6 +22,7 @@ The `Strict-Transport-Security` response header signals HSTS policies. This rule
 - [quoted_string_trailing_character_forbidden](../violations/quoted_string_trailing_character_forbidden.md) — Quoted-string is followed by something after its closing DQUOTE
 - [strict_transport_security_directive_duplicated](../violations/strict_transport_security_directive_duplicated.md) — A directive is written more than once in one policy
 - [strict_transport_security_directive_empty](../violations/strict_transport_security_directive_empty.md) — The policy holds a separator with no directive
+- [strict_transport_security_directive_ignored](../violations/strict_transport_security_directive_ignored.md) — A directive no user agent recognises is ignored
 - [strict_transport_security_directive_value_forbidden](../violations/strict_transport_security_directive_value_forbidden.md) — A valueless directive is written with a value
 - [strict_transport_security_directive_value_missing](../violations/strict_transport_security_directive_value_missing.md) — A directive that requires a value carries none
 - [strict_transport_security_empty](../violations/strict_transport_security_empty.md) — The policy is written with nothing in it
@@ -103,6 +104,12 @@ Strict-Transport-Security: max-age=31536000; includeSubDomains; includesubdomain
 
 ```http
 Strict-Transport-Security:
+```
+
+### ❌ Bad — a directive no user agent recognises, so the subdomains are not covered
+
+```http
+Strict-Transport-Security: max-age=31536000; includeSub
 ```
 
 ### ❌ Bad — `includeSubDomains` is valueless
