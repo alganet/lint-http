@@ -606,6 +606,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [status_transfer_encoding_forbidden](violations/status_transfer_encoding_forbidden.md) — A 1xx or 204 carries a Transfer-Encoding field
 - [strict_transport_security_directive_duplicated](violations/strict_transport_security_directive_duplicated.md) — A directive is written more than once in one policy
 - [strict_transport_security_directive_empty](violations/strict_transport_security_directive_empty.md) — The policy holds a separator with no directive
+- [strict_transport_security_directive_ignored](violations/strict_transport_security_directive_ignored.md) — A directive no user agent recognises is ignored
 - [strict_transport_security_directive_value_forbidden](violations/strict_transport_security_directive_value_forbidden.md) — A valueless directive is written with a value
 - [strict_transport_security_directive_value_missing](violations/strict_transport_security_directive_value_missing.md) — A directive that requires a value carries none
 - [strict_transport_security_empty](violations/strict_transport_security_empty.md) — The policy is written with nothing in it

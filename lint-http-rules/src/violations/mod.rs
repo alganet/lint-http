@@ -2306,6 +2306,7 @@ mod tests {
         "status_401_ignored",
         "status_412_ambiguous",
         "status_invalid",
+        "strict_transport_security_directive_ignored",
         "strict_transport_security_directive_value_forbidden",
         "structured_field_malformed",
         "trailer_member_invalid",

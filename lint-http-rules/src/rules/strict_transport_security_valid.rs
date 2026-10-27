@@ -17,6 +17,7 @@ use crate::violations::quoted_string::{
 use crate::violations::strict_transport_security::{
     RFC_6797_6_1, RFC_6797_6_1_1, RFC_6797_6_1_2, RFC_6797_7_2,
     STRICT_TRANSPORT_SECURITY_DIRECTIVE_DUPLICATED, STRICT_TRANSPORT_SECURITY_DIRECTIVE_EMPTY,
+    STRICT_TRANSPORT_SECURITY_DIRECTIVE_IGNORED,
     STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_FORBIDDEN,
     STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_MISSING, STRICT_TRANSPORT_SECURITY_EMPTY,
     STRICT_TRANSPORT_SECURITY_FORBIDDEN, STRICT_TRANSPORT_SECURITY_MAX_AGE_MISSING,
@@ -71,6 +72,7 @@ static DECLARED: &[&ViolationDef] = &[
     &STRICT_TRANSPORT_SECURITY_DIRECTIVE_DUPLICATED,
     &STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_MISSING,
     &STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_FORBIDDEN,
+    &STRICT_TRANSPORT_SECURITY_DIRECTIVE_IGNORED,
     &STRICT_TRANSPORT_SECURITY_FORBIDDEN,
     &DELTA_SECONDS_EMPTY,
     &DELTA_SECONDS_CHARACTER_FORBIDDEN,
@@ -123,7 +125,7 @@ impl RuleMeta for StrictTransportSecurityValid {
     }
 
     fn description(&self) -> &'static str {
-        "The `Strict-Transport-Security` response header signals HSTS policies. This rule ensures responses include the required `max-age` directive (a non-negative integer) and that optional directives `includeSubDomains` and `preload` are present without values. Unknown directives are accepted but any value must be a `token` or `quoted-string`. The value is read as the octets the sender wrote, so an octet outside the `token` alphabet is reported where it lands rather than as an encoding verdict about the whole field.\\n\\n**The field may be written only once.** RFC 6797 §7.1: *\"If an STS header field is included, the HSTS Host MUST include only one such header field\"* — and §6.1's directives are semicolon-separated, so no alternative of the production is a comma-separated list and RFC 9110 §5.3's exception does not reach the field. What a recipient does about it is not §5.2's recombination: §8.1 has a UA *\"process only the first such header field\"*, so a second line is discarded rather than joined, and the policy in force is whichever one the server emitted first. The finding names every line, because which one is first is the whole answer."
+        "The `Strict-Transport-Security` response header signals HSTS policies. This rule ensures responses include the required `max-age` directive (a non-negative integer) and that optional directives `includeSubDomains` and `preload` are present without values. An unknown directive's value must still be a `token` or `quoted-string`, and the directive itself is reported at `warn` in a policy a user agent otherwise processes: §6.1 has the user agent ignore a directive it does not recognise, so `max-age=31536000; includeSub` is a policy that leaves subdomains out, and the finding names `includeSubDomains`, the directive the name is one slip from. Recognised means `max-age`, `includeSubDomains` and the preload list's `preload`; a policy the user agent discards whole is told that instead. A policy with no `max-age` names what it wrote in its place when that is one slip from it: `max-age-16000000`, or a bare `31536000`. The value is read as the octets the sender wrote, so an octet outside the `token` alphabet is reported where it lands rather than as an encoding verdict about the whole field.\\n\\n**The field may be written only once.** RFC 6797 §7.1: *\"If an STS header field is included, the HSTS Host MUST include only one such header field\"* — and §6.1's directives are semicolon-separated, so no alternative of the production is a comma-separated list and RFC 9110 §5.3's exception does not reach the field. What a recipient does about it is not §5.2's recombination: §8.1 has a UA *\"process only the first such header field\"*, so a second line is discarded rather than joined, and the policy in force is whichever one the server emitted first. The finding names every line, because which one is first is the whole answer."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -198,6 +200,11 @@ impl RuleMeta for StrictTransportSecurityValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("— a policy with nothing in it"),
                 snippet: "Strict-Transport-Security:",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— a directive no user agent recognises, so the subdomains are not covered"),
+                snippet: "Strict-Transport-Security: max-age=31536000; includeSub",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -332,6 +339,12 @@ impl Rule for StrictTransportSecurityValid {
                 // given twice is seen whatever case each is spelled in.
                 let mut names: Vec<&str> = Vec::new();
                 let mut empty_directives = 0usize;
+                // Whether a user agent discards the field whole, which is
+                // what a directive's finding says when it carries
+                // `IGNORED_WHOLE`: every defect a directive can have but a
+                // value on `preload`, which the grammar generates and only
+                // the preload convention refuses.
+                let mut discarded = false;
                 // One finding per directive. `[ directive ] *( ";" [ directive ] )`
                 // writes them beside each other rather than inside each other,
                 // so a policy naming two of them badly is two things to
@@ -363,6 +376,7 @@ impl Rule for StrictTransportSecurityValid {
                     if let Some((def, message)) =
                         directive_defect(member, &mut saw_max_age, &mut names)
                     {
+                        discarded |= message.contains(IGNORED_WHOLE);
                         out.push(ctx.report_with(def, message));
                     }
                 }
@@ -379,6 +393,7 @@ impl Rule for StrictTransportSecurityValid {
                         .filter(|n| n.eq_ignore_ascii_case(name))
                         .count();
                     if first && times > 1 {
+                        discarded = true;
                         out.push(ctx.report_with(
                             &STRICT_TRANSPORT_SECURITY_DIRECTIVE_DUPLICATED,
                             format!(
@@ -396,6 +411,32 @@ impl Rule for StrictTransportSecurityValid {
                 // empty directive is this rule's own claim against a member the
                 // § 6.1 grammar derives, which is not a thing to repair inside a
                 // field already discarded.
+                // A directive no user agent recognises, asked only of a field
+                // one processes: a discarded field's findings already say
+                // nothing in it is in force.
+                // cite(RFC 6797 § 6.1): "If an STS header field contains directive(s) not recognized by the UA, the UA MUST ignore the unrecognized directives, and if the STS header field otherwise satisfies the above requirements (1 through 4), the UA MUST process the recognized directives."
+                if saw_max_age && !discarded {
+                    for name in names
+                        .iter()
+                        .filter(|n| !RECOGNISED.contains(&n.to_ascii_lowercase().as_str()))
+                    {
+                        let near = match near_directive(name) {
+                            Some("includeSubDomains") => "; it is one slip from 'includeSubDomains', so as written the policy does not cover this host's subdomains: write 'includeSubDomains'".to_string(),
+                            // The policy already states its duration, so a
+                            // second `max-age` would be a repeated directive.
+                            Some("max-age") | None => String::new(),
+                            Some(known) => format!("; it is one slip from '{known}': write '{known}'"),
+                        };
+                        out.push(ctx.report_with(
+                            &STRICT_TRANSPORT_SECURITY_DIRECTIVE_IGNORED,
+                            format!(
+                                "Strict-Transport-Security '{}' carries '{}', a directive no user agent recognises (RFC 6797 defines max-age and includeSubDomains, and the preload list reads preload); \u{a7}6.1 has a user agent ignore it and process the rest, so the policy this field states is the one written without it{near}",
+                                crate::helpers::shown::shown_in_finding(v),
+                                crate::helpers::shown::shown_in_finding(name),
+                            ),
+                        ));
+                    }
+                }
                 if !saw_max_age {
                     // Still ahead of the separator finding, and still instead
                     // of it rather than beside it: the ranks are the argument
@@ -414,8 +455,9 @@ impl Rule for StrictTransportSecurityValid {
                         format!(
                             "Strict-Transport-Security '{}' has no 'max-age' directive, the one \
                              RFC 6797 \u{a7}6.1.1 requires, so it states no duration for a user \
-                             agent to note the host for",
-                            crate::helpers::shown::shown_in_finding(v)
+                             agent to note the host for{}",
+                            crate::helpers::shown::shown_in_finding(v),
+                            names.iter().find_map(|n| max_age_slip(n)).unwrap_or_default()
                         ),
                     ));
                 } else if empty_directives > 0 {
@@ -448,9 +490,21 @@ impl Rule for StrictTransportSecurityValid {
             // 9110's escape reads it as never closing, or as closing on the
             // next directive's quote.
             // cite(RFC 6797 § 6.1): "quoted-string  = <quoted-string, defined in [RFC2616], Section 2.2>"
+            //
+            // The two readings are a question about syntax, so the directive
+            // no user agent recognises is set aside while they are compared:
+            // a reading drawing only that is one a user agent processes, not
+            // one that fails to derive. It is the first reading's alone, and
+            // that reading reports one only when its policy is processed.
+            let is_ignored =
+                |f: &Violation| f.violation == STRICT_TRANSPORT_SECURITY_DIRECTIVE_IGNORED.id;
+            let ignored: Vec<Violation> = judge(&line).into_iter().filter(is_ignored).collect();
             repeated.extend(
-                crate::helpers::quoted_string::judged_with_backslash_as_qdtext(&line, judge),
+                crate::helpers::quoted_string::judged_with_backslash_as_qdtext(&line, |v| {
+                    judge(v).into_iter().filter(|f| !is_ignored(f)).collect()
+                }),
             );
+            repeated.extend(ignored);
             repeated
         };
         // Beside what the value reading collected, and ahead of it. The two
@@ -528,6 +582,60 @@ fn policy_on_unsecured_transport(
             shown.join(", ")
         ),
     )]
+}
+
+/// The directive names a user agent acts on, lowercased: RFC 6797's two and
+/// the preload list's `preload`, the extension § 6.1 anticipates.
+const RECOGNISED: &[&str] = &["max-age", "includesubdomains", "preload"];
+
+/// The recognised directive an unrecognised name is one slip from, spelled
+/// as RFC 6797 and the preload list write it: hyphens or underscores moved
+/// (`include-sub-domains`), the name cut short (`includeSub`), or at most two
+/// characters wrong (`includeSubDomians`).
+fn near_directive(name: &str) -> Option<&'static str> {
+    let bare = |s: &str| s.to_ascii_lowercase().replace(['-', '_'], "");
+    let folded = bare(name);
+    [
+        ("max-age", "max-age"),
+        ("includesubdomains", "includeSubDomains"),
+        ("preload", "preload"),
+    ]
+    .into_iter()
+    .find(|(known, _)| {
+        let known_bare = bare(known);
+        folded == known_bare
+            || (folded.len() >= 7 && known_bare.starts_with(&folded))
+            || (known.len() >= 7 && crate::rules::edit_distance(&folded, &known_bare) <= 2)
+    })
+    .map(|(_, spelled)| spelled)
+}
+
+/// What a policy with no `max-age` wrote in its place, as a clause for the
+/// finding, when one of its directives is a duration a slip away from one:
+/// `max-age-16000000`, the `=` written as a hyphen; `31536000`, a count with
+/// no name; `maxage=60`, the name's hyphen lost.
+fn max_age_slip(name: &str) -> Option<String> {
+    let shown = crate::helpers::shown::shown_in_finding(name);
+    let lower = name.to_ascii_lowercase();
+    if let Some(digits) = lower
+        .strip_prefix("max-age")
+        .and_then(|rest| rest.strip_prefix(|c: char| !c.is_ascii_alphanumeric()))
+        .filter(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return Some(format!(
+            "; its '{shown}' is one directive whose name runs into its value, where \
+             'max-age={digits}' states the duration"
+        ));
+    }
+    if !name.is_empty() && name.bytes().all(|b| b.is_ascii_digit()) {
+        return Some(format!(
+            "; its '{shown}' is a duration with no directive name, where 'max-age={shown}' \
+             states it"
+        ));
+    }
+    (near_directive(name) == Some("max-age")).then(|| {
+        format!("; its '{shown}' is one slip from 'max-age', the name the duration goes under")
+    })
 }
 
 /// What is wrong with one `directive`, if anything, and what it tells the
@@ -695,7 +803,9 @@ fn directive_defect<'a>(
             }
         }
         _ => {
-            // Unknown directives: allow but ensure if a value is present it is token or quoted-string
+            // Unknown directives: the value is still a token or quoted-string;
+            // that the name is one no user agent recognises is asked once the
+            // whole policy is read, since only a processed policy ignores it.
             // cite(RFC 6797 § 6.1): "directive-value           = token | quoted-string"
             if let Some(vpart) = kv.next() {
                 let vpart = crate::helpers::headers::trim_ows(vpart);
@@ -1070,6 +1180,15 @@ mod tests {
         );
     }
 
+    /// Every finding a value draws but the ignored extension directive's,
+    /// for tests writing `foo` to exercise the syntax an extension may carry.
+    fn syntax_findings(value: &str) -> Vec<Violation> {
+        all_sts(value)
+            .into_iter()
+            .filter(|v| v.violation != "strict_transport_security_directive_ignored")
+            .collect()
+    }
+
     /// Every finding one `Strict-Transport-Security` value draws.
     fn all_sts(value: &str) -> Vec<Violation> {
         crate::test_helpers::run_rule_all(
@@ -1150,6 +1269,100 @@ mod tests {
         );
     }
 
+    /// A directive no user agent recognises is reported in a policy one
+    /// processes, naming the directive it is one slip from; in a policy one
+    /// discards whole, the finding saying so is the answer.
+    #[rstest]
+    #[case::cut_short("max-age=31536000; includeSub", &["strict_transport_security_directive_ignored"], Some("one slip from 'includeSubDomains', so as written the policy does not cover"))]
+    #[case::misspelled("max-age=1; includeSubDomians", &["strict_transport_security_directive_ignored"], Some("one slip from 'includeSubDomains'"))]
+    #[case::hyphenated("max-age=1; include-sub-domains", &["strict_transport_security_directive_ignored"], Some("one slip from 'includeSubDomains'"))]
+    #[case::near_preload("max-age=1; prelaod", &["strict_transport_security_directive_ignored"], Some("one slip from 'preload': write 'preload'"))]
+    #[case::extension("max-age=1; foo", &["strict_transport_security_directive_ignored"], None)]
+    #[case::near_a_max_age_already_there("max-age=1; maxage=2", &["strict_transport_security_directive_ignored"], None)]
+    #[case::case_folded("max-age=1; INCLUDESUBDOMAINS; Preload", &[], None)]
+    #[case::beside_a_preload_value("max-age=1; preload=1; foo", &["strict_transport_security_directive_value_forbidden", "strict_transport_security_directive_ignored"], None)]
+    #[case::discarded_no_max_age("includeSub", &["strict_transport_security_max_age_missing"], None)]
+    #[case::discarded_repeated("max-age=1; max-age=2; foo", &["strict_transport_security_directive_duplicated"], None)]
+    #[case::discarded_syntax("max-age=1; includeSubDomains=1; foo", &["strict_transport_security_directive_value_forbidden"], None)]
+    fn an_unrecognised_directive_is_asked_of_a_processed_policy(
+        #[case] value: &str,
+        #[case] expected: &[&str],
+        #[case] clause: Option<&str>,
+    ) {
+        let found = all_sts(value);
+        let ids: Vec<&str> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, expected, "{value}");
+        let ignored = found
+            .iter()
+            .find(|v| v.violation == "strict_transport_security_directive_ignored");
+        if let Some(v) = ignored {
+            let ending = clause.unwrap_or("written without it");
+            assert!(
+                v.message.contains(ending) && (clause.is_some() || v.message.ends_with(ending)),
+                "{}",
+                v.message
+            );
+        }
+    }
+
+    /// Over `http` no policy is in force, and both repairs are owed: the
+    /// field's place and its spelling, which the `https` responses share. The
+    /// sentence states what the policy says, which is true on either.
+    #[test]
+    fn an_insecure_response_draws_both_and_claims_nothing_in_force() {
+        let mut tx = make_resp("max-age=31536000; includeSub");
+        tx.request.uri = "http://example.com/".to_string();
+        let found = crate::test_helpers::run_rule_all(
+            &StrictTransportSecurityValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "strict_transport_security_valid",
+            ]),
+        );
+        let ids: Vec<&str> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(
+            ids,
+            [
+                "strict_transport_security_forbidden",
+                "strict_transport_security_directive_ignored"
+            ]
+        );
+        assert!(
+            !found[1].message.contains("in force"),
+            "{}",
+            found[1].message
+        );
+    }
+
+    /// A policy with no `max-age` names what it wrote in its place when that
+    /// is a duration one slip from it.
+    #[rstest]
+    #[case::hyphen_for_equals("max-age-16000000; includeSubDomains; preload;", "'max-age-16000000' is one directive whose name runs into its value, where 'max-age=16000000' states the duration")]
+    #[case::count_with_no_name(
+        "31536000",
+        "'31536000' is a duration with no directive name, where 'max-age=31536000' states it"
+    )]
+    #[case::hyphen_lost("maxage=60", "'maxage' is one slip from 'max-age'")]
+    fn a_missing_max_age_names_its_slip(#[case] value: &str, #[case] clause: &str) {
+        let found = all_sts(value);
+        let missing = found
+            .iter()
+            .find(|v| v.violation == "strict_transport_security_max_age_missing")
+            .expect("max_age_missing");
+        assert!(missing.message.contains(clause), "{}", missing.message);
+    }
+
+    #[test]
+    fn a_missing_max_age_with_no_slip_ends_at_the_duration() {
+        let found = all_sts("includeSubDomains");
+        assert!(
+            found[0].message.ends_with("note the host for"),
+            "{}",
+            found[0].message
+        );
+    }
+
     #[test]
     fn a_conforming_policy_is_silent() {
         assert!(all_sts("max-age=31536000; includeSubDomains; preload").is_empty());
@@ -1164,7 +1377,7 @@ mod tests {
     #[case::before_another_quoted_directive(r#"max-age=1; foo="a\"; bar="b""#)]
     #[case::before_max_age(r#"foo="a\"; max-age=1"#)]
     fn a_backslash_before_the_closing_quote_is_qdtext(#[case] value: &str) {
-        assert!(all_sts(value).is_empty(), "{:?}", all_sts(value));
+        assert!(syntax_findings(value).is_empty(), "{:?}", all_sts(value));
     }
 
     /// A separator is not an answer to a policy that states no duration.
@@ -1363,18 +1576,7 @@ mod tests {
 
     #[test]
     fn unknown_directive_with_quoted_string_is_ok() {
-        let rule = StrictTransportSecurityValid;
-        let tx = make_resp("max-age=1; foo=\"valid\"");
-        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[
-            "strict_transport_security_valid",
-        ]);
-        assert!(crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &cfg,
-        )
-        .is_none());
+        assert!(syntax_findings("max-age=1; foo=\"valid\"").is_empty());
     }
 
     #[test]
@@ -1447,18 +1649,7 @@ mod tests {
 
     #[test]
     fn unknown_directive_with_token_value_is_ok() {
-        let rule = StrictTransportSecurityValid;
-        let tx = make_resp("max-age=1; foo=bar");
-        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[
-            "strict_transport_security_valid",
-        ]);
-        assert!(crate::test_helpers::run_rule(
-            &rule,
-            &tx,
-            &crate::transaction_history::TransactionHistory::empty(),
-            &cfg,
-        )
-        .is_none());
+        assert!(syntax_findings("max-age=1; foo=bar").is_empty());
     }
 
     #[test]
@@ -1557,13 +1748,16 @@ mod tests {
             HeaderValue::from_bytes(b"max-age=1; ext=\"caf\xe9\"").expect("a field line"),
         );
         tx.response.as_mut().expect("a response").headers = hm;
-        let v = crate::test_helpers::run_rule(
+        let found: Vec<String> = crate::test_helpers::run_rule_all(
             &rule,
             &tx,
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
-        );
-        assert!(v.is_none(), "{v:?}");
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(found, ["strict_transport_security_directive_ignored"]);
     }
 
     /// Two policies on one response, and the finding names both — because

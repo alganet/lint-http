@@ -202,6 +202,47 @@ defects! {
         strength: Strength::Unstated,
     }
 
+    /// A directive a user agent does not recognise, in a policy it otherwise
+    /// processes: `includeSub` beside a `max-age`.
+    ///
+    /// **§ 6.1 has the user agent ignore it and keep the rest**, so the policy
+    /// the field states is the one written without it. The sentence says
+    /// "states" and not "in force": on an `http` response no policy is in
+    /// force at all (§ 8.1), which `strict_transport_security_forbidden` says
+    /// beside this, and the spelling is still wrong on the `https` responses
+    /// carrying it. That is the whole cost when the
+    /// name is an extension nobody implements, and it narrows the policy when
+    /// the name is a misspelling: `includeSub` leaves every subdomain outside
+    /// a policy whose sender meant to cover them. The finding names the
+    /// directive a name is one slip from.
+    ///
+    /// **Recognised means RFC 6797's two and the preload list's `preload`.**
+    /// § 6.1 leaves further directives to documents not yet written, with a
+    /// registry "defined for them at such time", and none has been, so the
+    /// vocabulary is closed by what exists.
+    ///
+    /// **Not reported where the field is ignored whole.** A policy with no
+    /// `max-age`, one repeating a directive, or one breaking § 6.1's syntax
+    /// is discarded by the user agent, and the finding saying so is the
+    /// answer: a sentence about one directive inside a discarded field sends
+    /// an operator to an edit that changes nothing. A name near `max-age` in
+    /// a policy with none is named in that finding instead.
+    ///
+    /// `warn`, and `Unstated`: the MUST quoted binds the user agent. Ranked
+    /// with `cache_control_directive_unregistered` and
+    /// `accept_ch_member_ignored`, the same reading of other vocabularies: a
+    /// sender asking for something no recipient does.
+    ///
+    // cite(RFC 6797 § 6.1): "If an STS header field contains directive(s) not recognized by the UA, the UA MUST ignore the unrecognized directives, and if the STS header field otherwise satisfies the above requirements (1 through 4), the UA MUST process the recognized directives."
+    STRICT_TRANSPORT_SECURITY_DIRECTIVE_IGNORED = {
+        id: "strict_transport_security_directive_ignored",
+        title: "A directive no user agent recognises is ignored",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_6797_6_1],
+        strength: Strength::Unstated,
+    }
+
     /// A policy on a response the request never secured — and so a policy the
     /// recipient throws away unread.
     ///
