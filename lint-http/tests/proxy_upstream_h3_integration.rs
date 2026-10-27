@@ -892,10 +892,17 @@ fn bind_origin_pair() -> anyhow::Result<(std::net::UdpSocket, std::net::TcpListe
 }
 
 #[tokio::test]
-async fn upstream_h3_discovered_via_alt_svc_is_used_on_next_request() -> anyhow::Result<()> {
-    // An H1 origin advertises H3 via Alt-Svc. The first request goes H1 (nothing
-    // discovered yet) and populates the discovery cache; the second request is
-    // routed over H3 to the advertised endpoint.
+async fn upstream_h3_alt_svc_of_an_http_origin_is_not_used() -> anyhow::Result<()> {
+    // An H1 origin reached over `http` advertises H3 via Alt-Svc, and an H3
+    // endpoint is listening where it points. Both requests still go H1: RFC
+    // 9114 § 3.1.2 has a client ensure a server is willing to serve a scheme
+    // other than `https` before making requests for it over HTTP/3, and an
+    // advertisement is not that assurance (RFC 8164 is a separate check). The
+    // discovery cache is keyed on host and port, so this advertisement written
+    // there would also have spoken for an `https` origin on the same port --
+    // and the converse, an `https` origin's advertisement answering a plain
+    // `http` request, recorded `http://` answers that the `https` site served.
+    // Discovery for `https` origins is tested in `h3_policy`.
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     let pki = gen_test_pki()?;
@@ -903,13 +910,9 @@ async fn upstream_h3_discovered_via_alt_svc_is_used_on_next_request() -> anyhow:
     let ca_pem_path = temp.path("lint_disc_ca", "pem");
     tokio::fs::write(&ca_pem_path, pki.ca_pem.as_bytes()).await?;
 
-    // The advertised H3 endpoint (serves "world" over H3). Its port is read back
-    // off the bound endpoint rather than reserved in advance, so nothing can take
-    // it in between.
     let (e_addr, _captured, e_handle) = start_h3_origin(&pki, udp_any()?)?;
     let port_e = e_addr.port();
 
-    // The H1 origin advertises `h3=":port_e"` (same host, the H3 port).
     let mock = MockServer::start().await;
     Mock::given(wiremock::matchers::method("GET"))
         .and(wiremock::matchers::path("/d"))
@@ -924,28 +927,22 @@ async fn upstream_h3_discovered_via_alt_svc_is_used_on_next_request() -> anyhow:
 
     let mut cfg = Config::default();
     cfg.general.h3_upstream_enabled = true;
-    // No allowlist: H3 is reached purely through Alt-Svc discovery.
     cfg.general.h3_upstream_extra_ca_certs = vec![ca_pem_path.to_string_lossy().to_string()];
     let mut temp = TempFiles::new();
     let (proxy_handle, proxy_addr, captures_path) =
         start_run_proxy_and_wait(cfg, &mut temp).await?;
 
-    // First request: H1 (wiremock), which advertises Alt-Svc.
-    let (s1, _h1, b1) = proxy_get(proxy_addr, &authority, "/d", &[]).await?;
-    assert_eq!(s1, 200);
-    assert_eq!(b1, b"h1", "first request is served by the H1 origin");
+    for attempt in ["first", "second"] {
+        let (status, _headers, body) = proxy_get(proxy_addr, &authority, "/d", &[]).await?;
+        assert_eq!(status, 200);
+        assert_eq!(
+            body, b"h1",
+            "the {attempt} request is served by the H1 origin"
+        );
+    }
 
-    // Second request: discovered → H3 endpoint, which answers "world".
-    let (s2, _h2, b2) = proxy_get(proxy_addr, &authority, "/d", &[]).await?;
-    assert_eq!(s2, 200);
-    assert_eq!(
-        b2, b"world",
-        "second request is served over H3 (discovered)"
-    );
-
-    // The capture is written asynchronously, so the H3 request's record may not
-    // be on disk the instant its response returns. Poll until it appears rather
-    // than reading once and racing the writer under a loaded CI CPU.
+    // Both records are on disk before any version is read, so a missing H3
+    // record is the routing's answer and not the writer's lag.
     let deadline = std::time::Instant::now() + startup_timeout();
     let versions = loop {
         let caps = read_captures(&captures_path).await?;
@@ -953,14 +950,15 @@ async fn upstream_h3_discovered_via_alt_svc_is_used_on_next_request() -> anyhow:
             .iter()
             .filter_map(|v| v["response"]["version"].as_str().map(str::to_string))
             .collect();
-        if versions.iter().any(|v| v == "HTTP/3.0") || std::time::Instant::now() > deadline {
+        if versions.len() >= 2 || std::time::Instant::now() > deadline {
             break versions;
         }
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     };
+    assert_eq!(versions.len(), 2, "{versions:?}");
     assert!(
-        versions.iter().any(|v| v == "HTTP/3.0"),
-        "a request should have been forwarded over H3 after discovery: {versions:?}"
+        versions.iter().all(|v| v != "HTTP/3.0"),
+        "an http origin's Alt-Svc routes nothing over H3: {versions:?}"
     );
 
     proxy_handle.abort();
@@ -969,13 +967,17 @@ async fn upstream_h3_discovered_via_alt_svc_is_used_on_next_request() -> anyhow:
 }
 
 #[tokio::test]
-async fn upstream_h3_discovered_endpoint_with_wrong_cert_is_not_used() -> anyhow::Result<()> {
-    // The discovered H3 endpoint presents a (trusted-CA) certificate that is
-    // valid for "wrong.example", NOT for the origin's 127.0.0.1 authority. Per
-    // RFC 7838 §2.1 the mapping must not be used: the H3 handshake fails the
-    // name check and the proxy falls back to H1, leaving the H3 endpoint unused.
+async fn upstream_h3_endpoint_with_wrong_cert_is_not_used() -> anyhow::Result<()> {
+    // The H3 endpoint at an allowlisted authority presents a (trusted-CA)
+    // certificate valid for "wrong.example", NOT for the origin's 127.0.0.1.
+    // Per RFC 7838 §2.1 it must not be used: the H3 handshake fails the name
+    // check and the proxy falls back to H1, leaving the H3 endpoint unused.
+    //
+    // This reached the endpoint through an `http` origin's Alt-Svc until that
+    // stopped routing anything (see the test above); the allowlist dials the
+    // same name check.
     use rcgen::SanType;
-    use wiremock::{Mock, MockServer, ResponseTemplate};
+    use tokio::io::AsyncWriteExt;
 
     // Leaf valid for "wrong.example" only.
     let pki = gen_test_pki_san(SanType::DnsName("wrong.example".try_into()?))?;
@@ -983,37 +985,38 @@ async fn upstream_h3_discovered_endpoint_with_wrong_cert_is_not_used() -> anyhow
     let ca_pem_path = temp.path("lint_disc_badca", "pem");
     tokio::fs::write(&ca_pem_path, pki.ca_pem.as_bytes()).await?;
 
-    let (e_addr, e_captured, e_handle) = start_h3_origin(&pki, udp_any()?)?;
-    let port_e = e_addr.port();
+    let (udp, tcp_std) = bind_origin_pair()?;
+    let authority = format!("127.0.0.1:{}", udp.local_addr()?.port());
+    let (_e_addr, e_captured, e_handle) = start_h3_origin(&pki, udp)?;
 
-    let mock = MockServer::start().await;
-    Mock::given(wiremock::matchers::method("GET"))
-        .and(wiremock::matchers::path("/w"))
-        .respond_with(
-            ResponseTemplate::new(200)
-                .set_body_string("h1-origin")
-                .insert_header("alt-svc", format!("h3=\":{port_e}\"; ma=3600").as_str()),
-        )
-        .mount(&mock)
-        .await;
-    let authority = format!("127.0.0.1:{}", mock.address().port());
+    tcp_std.set_nonblocking(true)?;
+    let tcp = tokio::net::TcpListener::from_std(tcp_std)?;
+    let h1_origin = tokio::spawn(async move {
+        while let Ok((mut sock, _)) = tcp.accept().await {
+            tokio::spawn(async move {
+                let _ = sock
+                    .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nh1-origin")
+                    .await;
+            });
+        }
+    });
 
     let mut cfg = Config::default();
     cfg.general.h3_upstream_enabled = true;
+    cfg.general.h3_upstream_authorities = vec![authority.clone()];
     cfg.general.h3_upstream_extra_ca_certs = vec![ca_pem_path.to_string_lossy().to_string()];
     cfg.general.h3_upstream_connect_timeout_ms = 2000;
     let mut temp = TempFiles::new();
     let (proxy_handle, proxy_addr, _captures_path) =
         start_run_proxy_and_wait(cfg, &mut temp).await?;
 
-    // First request populates discovery; second would use H3 but the cert is
-    // not valid for the origin, so it falls back to H1.
-    let (s1, _h1, _b1) = proxy_get(proxy_addr, &authority, "/w", &[]).await?;
-    assert_eq!(s1, 200);
-    let (s2, _h2, b2) = proxy_get(proxy_addr, &authority, "/w", &[]).await?;
-    assert_eq!(s2, 200, "the request still succeeds by falling back to H1");
+    let (status, _headers, body) = proxy_get(proxy_addr, &authority, "/w", &[]).await?;
     assert_eq!(
-        b2, b"h1-origin",
+        status, 200,
+        "the request still succeeds by falling back to H1"
+    );
+    assert_eq!(
+        body, b"h1-origin",
         "served by the H1 origin, not the H3 endpoint"
     );
 
@@ -1027,6 +1030,7 @@ async fn upstream_h3_discovered_endpoint_with_wrong_cert_is_not_used() -> anyhow
 
     proxy_handle.abort();
     e_handle.abort();
+    h1_origin.abort();
     Ok(())
 }
 

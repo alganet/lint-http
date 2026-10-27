@@ -351,10 +351,27 @@ impl H3Policy {
         let Some(authority) = uri.authority().map(|a| a.as_str()) else {
             return H3Selection::Skip(SkipH3::NoAuthority);
         };
+        // Every key below is a host and a port, with 443 standing in for a
+        // port nobody wrote, so an `http` target with none looked up the
+        // `https` origin's entries and was sent to its HTTP/3 service: a plain
+        // `http` request answered by the `https` site and recorded as the
+        // `http` origin's answer. Its own default port keys it, and only an
+        // operator's allowlist entry routes it: an `https` origin's Alt-Svc
+        // does not speak for it, and nothing else here asks the origin whether
+        // it serves the scheme over QUIC.
+        // cite(RFC 9114 § 3.1.2): "Prior to making requests for an origin whose scheme is not "https", the client MUST ensure the server is willing to serve that scheme."
+        let https = is_https(uri);
+        let keyed;
+        let authority = if https || uri.port_u16().is_some() {
+            authority
+        } else {
+            keyed = format!("{authority}:80");
+            keyed.as_str()
+        };
         if self.is_suppressed(authority) {
             return H3Selection::Skip(SkipH3::Suppressed(authority.to_string()));
         }
-        match self.route_for(authority) {
+        match self.route(authority, https) {
             Some(route) => H3Selection::Attempt {
                 authority: route.authority.clone(),
                 route: Box::new(route),
@@ -407,12 +424,19 @@ impl H3Policy {
         }
     }
 
+    /// [`Self::route`] for an `https` origin, the one discovery speaks for.
+    #[cfg(test)]
+    pub(super) fn route_for(&self, authority: &str) -> Option<H3Route> {
+        self.route(authority, true)
+    }
+
     /// Resolve how to reach `authority` over HTTP/3, or `None` if it should not
     /// be attempted. The denylist wins over everything; otherwise the configured
-    /// allowlist dials the origin directly, and a fresh Alt-Svc discovery dials
-    /// the advertised endpoint. Either way the TLS name stays the origin host so
-    /// the endpoint cert is validated for the origin (RFC 7838 §2.1).
-    pub(super) fn route_for(&self, authority: &str) -> Option<H3Route> {
+    /// allowlist dials the origin directly, and, where `discover` says an
+    /// `https` origin is asking, a fresh Alt-Svc discovery dials the advertised
+    /// endpoint. Either way the TLS name stays the origin host so the endpoint
+    /// cert is validated for the origin (RFC 7838 §2.1).
+    fn route(&self, authority: &str, discover: bool) -> Option<H3Route> {
         // Match on the canonical key so allowlist/denylist/discovery/pool all
         // agree regardless of whether `:443` is spelled out (host case-folded).
         let key = normalize_authority(authority)?;
@@ -428,7 +452,7 @@ impl H3Policy {
                 authority: key,
             });
         }
-        let (dial_host, dial_port) = self.discovered(&key)?;
+        let (dial_host, dial_port) = self.discovered(&key).filter(|_| discover)?;
         Some(H3Route {
             dial_host,
             dial_port,
@@ -523,6 +547,15 @@ fn normalize_authority(authority: &str) -> Option<String> {
     } else {
         format!("{host}:{port}")
     })
+}
+
+/// Whether `uri` names an `https` origin, the only one whose `Alt-Svc` this
+/// policy records or consults: an alternative service is the advertising
+/// origin's, scheme included, and the cache is keyed without one.
+// cite(RFC 7838 § 2): "Alternative services are considered authoritative for an origin's resources, in the sense of [RFC7230], Section 9.1."
+pub(super) fn is_https(uri: &Uri) -> bool {
+    uri.scheme_str()
+        .is_some_and(|s| s.eq_ignore_ascii_case("https"))
 }
 
 /// The routing-relevant content of an `Alt-Svc` header.
@@ -1013,6 +1046,38 @@ mod tests {
                 assert_eq!(authority, "other.example");
             }
             _ => panic!("nothing routes this origin over H3"),
+        }
+    }
+
+    /// An `https` origin's Alt-Svc does not route an `http` target, and an
+    /// `http` target with no port is keyed on 80: every key defaults the port
+    /// to 443, so `http://h/` found the `https` origin's route and a plain
+    /// `http` request was answered by the `https` site. An operator's entry
+    /// naming the `http` origin's port still routes it.
+    #[test]
+    fn an_http_target_is_not_routed_by_the_https_origin() {
+        let policy = policy_with(|g| {
+            g.h3_upstream_authorities =
+                vec!["listed.example".to_string(), "plain.example:80".to_string()];
+            g.h3_upstream_trust_alt_svc = true;
+        });
+        let mut alt = HeaderMap::new();
+        alt.insert("alt-svc", "h3=\":443\"; ma=86400".parse().expect("value"));
+        policy.record_alt_svc("advertised.example", "advertised.example", &alt);
+        for (target, attempted) in [
+            ("https://advertised.example/", true),
+            ("http://advertised.example/", false),
+            ("http://advertised.example:443/", false),
+            ("https://listed.example/", true),
+            ("http://listed.example/", false),
+            ("http://plain.example/", true),
+        ] {
+            let uri: Uri = target.parse().expect("target");
+            assert_eq!(
+                matches!(policy.select(&uri), H3Selection::Attempt { .. }),
+                attempted,
+                "{target}"
+            );
         }
     }
 
