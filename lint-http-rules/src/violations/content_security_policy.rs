@@ -111,6 +111,15 @@ pub const CSP3_2_2_1: SpecRef = SpecRef {
     note: "Parse a serialized CSP — a directive value is the token split on ASCII whitespace, directive names are case-insensitive, and a name already in the directive set makes the later occurrence be skipped",
 };
 
+/// Nonce Reuse: the server's obligations for every nonce it delivers, and
+/// why they matter.
+pub const CSP3_7_1: SpecRef = SpecRef {
+    spec: "CSP3",
+    section: Some("7.1"),
+    url: "https://www.w3.org/TR/CSP3/#security-nonces",
+    note: "Nonce Reuse — a nonce overrides the other restrictions of its directive, so the server generates a unique value each time it transmits a policy, of at least 128 bits before encoding",
+};
+
 defects! {
     /// A `Content-Security-Policy` field written and left blank.
     ///
@@ -547,6 +556,64 @@ defects! {
         default_severity: Severity::Error,
         spec: &[CSP3_6_5_2, CSP3_2_2_1],
         strength: Strength::Grammar,
+    }
+    /// A nonce an earlier response from the same origin already carried.
+    ///
+    /// **§ 7.1 binds the server to a new value per transmission**, because a
+    /// nonce overrides the other restrictions of the directive it is in: a
+    /// script carrying it runs whatever else the policy forbids. A value sent
+    /// twice is one a requester can read before the response it protects is
+    /// sent, so it no longer keeps anything out.
+    ///
+    /// **The deployed shape is a shared cache.** Every repeat on the counted
+    /// wire is a `public` page a CDN answered from storage, its `Age` growing
+    /// between the copies: the origin generated the nonce once and the cache
+    /// handed it to everyone who asked. The cure is the origin's, which is
+    /// why the party is the server whichever hop answered.
+    ///
+    /// **Not compared: a `304`, a `206`, or an answer to `HEAD`.** Each speaks
+    /// for a response already stored -- a cache updates a stored response
+    /// with a `304`'s or a `HEAD` response's header fields, and a `206` is part
+    /// of one -- and the markup inside it carries the nonce it was sent with,
+    /// so a fresh value there would break the page, not protect it.
+    ///
+    /// **`_duplicated`**: the value is written in two transmissions where § 7.1
+    /// allows it one. `error`, from the MUST.
+    ///
+    // cite(CSP3 § 7.1): "If a server delivers a nonce-source expression as part of a policy, the server MUST generate a unique value each time it transmits a policy."
+    // cite(CSP3 § 7.1): "Nonces override the other restrictions present in the directive in which they’re delivered."
+    CONTENT_SECURITY_POLICY_NONCE_DUPLICATED = {
+        id: "content_security_policy_nonce_duplicated",
+        title: "A CSP nonce repeats one an earlier response carried",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[CSP3_7_1],
+        strength: Strength::Must,
+    }
+
+    /// A nonce too short to hold the 128 bits § 7.1 asks for.
+    ///
+    /// **The bound is the alphabet, so no encoding is assumed.** A
+    /// `base64-value` character is one of 64, so it carries at most six bits
+    /// whatever wrote it -- base64 of random bytes, hex, a counter -- and a
+    /// value of fewer than 22 such characters (`=` padding carries none) holds
+    /// fewer than 128 bits however it was made. A longer value is not read:
+    /// 32 hex digits are 128 bits, and nothing on the wire says how a value of
+    /// that length was produced.
+    ///
+    /// **`_length_invalid`**: the value derives and is too short, as a
+    /// `Sec-WebSocket-Key` decoding to other than 16 bytes is. `warn`, from
+    /// the SHOULD.
+    ///
+    // cite(CSP3 § 7.1): "The generated value SHOULD be at least 128 bits long (before encoding), and SHOULD be generated via a cryptographically secure random number generator in order to ensure that the value is difficult for an attacker to predict."
+    // cite(CSP3 § 2.3.1, label: base64-value grammar): "base64-value  = 1*( ALPHA / DIGIT / "+" / "/" / "-" / "_" )*2( "=" )"
+    CONTENT_SECURITY_POLICY_NONCE_LENGTH_INVALID = {
+        id: "content_security_policy_nonce_length_invalid",
+        title: "A CSP nonce is too short to hold 128 bits",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[CSP3_7_1],
+        strength: Strength::Should,
     }
 }
 

@@ -1282,6 +1282,13 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
     // the challenge it answers supplied a value, and that challenge is in an
     // earlier response on the origin.
     (&digest_auth_valid::DigestAuthValid, QueryType::ByOrigin),
+    // A nonce is compared with the ones earlier responses on the origin
+    // delivered, from any resource there: a value fixed in configuration
+    // repeats across pages as a cached one repeats on one.
+    (
+        &content_security_policy_nonce_valid::ContentSecurityPolicyNonceValid,
+        QueryType::ByOrigin,
+    ),
     // A problem type's title is compared with the titles earlier responses on
     // the origin gave the same type, which any resource there may have sent.
     (

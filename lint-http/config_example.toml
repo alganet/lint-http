@@ -355,6 +355,9 @@ enabled = true
 [rules.content_security_policy_and_frame_options_consistent]
 enabled = true
 
+[rules.content_security_policy_nonce_valid]
+enabled = true
+
 [rules.content_security_policy_report_to_named]
 enabled = true
 
@@ -1853,6 +1856,16 @@ severity = "warn"
 
 [violations.content_security_policy_host_source_ambiguous]
 # A host-source is spelled like a nonce, hash or keyword source missing its quotes
+severity = "warn"
+
+[violations.content_security_policy_nonce_duplicated]
+# A CSP nonce repeats one an earlier response carried
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
+[violations.content_security_policy_nonce_length_invalid]
+# A CSP nonce is too short to hold 128 bits
+# SHOULD obliges the sender, so this defaults to warn.
 severity = "warn"
 
 [violations.content_security_policy_report_to_malformed]
