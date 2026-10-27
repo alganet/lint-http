@@ -57,6 +57,7 @@ pub mod cache_control;
 pub mod cache_status;
 pub mod cdn_cache_control;
 pub mod challenge;
+pub mod change_password;
 pub mod charset;
 pub mod clear_site_data;
 pub mod comment;
@@ -1404,6 +1405,7 @@ mod tests {
         "https://www.w3.org/TR/upgrade-insecure-requests/",
         "https://privacycg.github.io/storage-access-headers/",
         "https://www.w3.org/TR/webvtt1/",
+        "https://w3c.github.io/webappsec-change-password-url/",
     ];
 
     /// The documents from the same bodies that were read and are read by RFC

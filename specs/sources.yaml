@@ -178,6 +178,13 @@ sources:
     # Cited for its Obsolescences section: the document that once defined the
     # `block-all-mixed-content` CSP directive says it no longer does, and why.
 
+  - label: Change Password URL
+    url: https://w3c.github.io/webappsec-change-password-url/
+    type: text/html
+    # "A Well-Known URL for Changing Passwords", WebAppSec's editor's draft.
+    # Cited for § 3's server sentence: redirect the URL with a temporary
+    # status. Its conformance section writes the keywords in lower case.
+
   - label: Permissions Policy
     url: https://w3c.github.io/webappsec-permissions-policy/
     type: text/html
