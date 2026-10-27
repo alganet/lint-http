@@ -12,7 +12,7 @@ Reads the answer to a request made over `http` to a host that has already sent t
 
 **Anything else is reported at `warn`**, from the SHOULD: content served over `http`, an error status, a `302` or `307`, and a permanent redirect whose `Location` is not `https`. The finding names what was sent. §7.2's note gives the reasons the sentence is not a MUST, the risk of server-side redirects and sites whose third-party parts break when redirected, and the finding does not weigh them for the deployment.
 
-**The host is known from the same client's history**: an earlier `https` response from the same host carrying a `Strict-Transport-Security` whose first line states a `max-age` above zero. A host never seen over `https`, one whose last policy was `max-age=0`, and a request whose transport the capture does not state are not asked.
+**The host is known from the same client's history**: an earlier `https` response from the same host carrying a `Strict-Transport-Security` whose first line states a `max-age` above zero. A host never seen over `https`, one whose last policy was `max-age=0`, a host written as an IP address, which §8.1.1 has a user agent never note as an HSTS host, and a request whose transport the capture does not state are not asked.
 
 ## Violations
 

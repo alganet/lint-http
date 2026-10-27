@@ -302,8 +302,10 @@ defects! {
     /// `https` response from the same host carrying a policy whose `max-age`
     /// is above zero, the first field line read as § 8.1 has a user agent
     /// read it. A host never seen over `https`, or whose last policy was
-    /// `max-age=0`, which retires it, is not asked. A request whose transport
-    /// the capture does not state is not either.
+    /// `max-age=0`, which retires it, is not asked, and neither is one written
+    /// as an IP address, which § 8.1.1 has a user agent never note as an HSTS
+    /// host. A request whose transport the capture does not state is not
+    /// either.
     ///
     /// **`_missing`**: the permanent redirect § 7.2 asks for is not what was
     /// sent. `warn`, from the SHOULD, and § 7.2's note gives the reasons it is
