@@ -1056,6 +1056,9 @@ enabled = true
 [rules.warning_header_syntax]
 enabled = true
 
+[rules.webfinger_access_control_allow_origin_present]
+enabled = true
+
 [rules.websocket_handshake_valid]
 enabled = true
 
@@ -4247,6 +4250,11 @@ severity = "info"
 [violations.warning_text_missing]
 # Warning member carries no warn-text
 # GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
+
+[violations.webfinger_access_control_allow_origin_missing]
+# A WebFinger response to a cross-origin request carries no Access-Control-Allow-Origin
+# MUST obliges the sender, so this defaults to error.
 severity = "error"
 
 [violations.websocket_frame_close_body_malformed]

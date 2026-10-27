@@ -167,6 +167,7 @@ pub mod validator;
 pub mod vary;
 pub mod via;
 pub mod warning;
+pub mod webfinger;
 pub mod websocket_frame;
 pub mod well_known;
 pub mod x_content_type_options;
