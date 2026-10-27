@@ -174,7 +174,7 @@ fn strip_prefix_ignore_ascii_case<'a>(value: &'a str, prefix: &str) -> Option<&'
 /// `content_security_policy_and_frame_options_consistent`, which reads the
 /// enforced field alone and is right to: that rule asks what a policy *does*,
 /// and a report-only one does nothing.
-const POLICY_FIELDS: [(&str, &str); 2] = [
+pub(crate) const POLICY_FIELDS: [(&str, &str); 2] = [
     ("Content-Security-Policy", "content-security-policy"),
     (
         "Content-Security-Policy-Report-Only",
@@ -551,6 +551,34 @@ fn base64_value_stray(value: &str) -> Option<String> {
         0..=2 => None,
         n => Some(format!("{n} '=' at its end")),
     }
+}
+
+/// The nonce values one field line of a policy field names, in order: each
+/// `'nonce-…'` source in a directive that takes a source list, whose value
+/// derives from `base64-value`.
+///
+/// Read as this rule reads the line: comma-separated policies, `;`-separated
+/// directives, whitespace-separated sources. A nonce whose value does not
+/// derive is this rule's finding and is not handed out, so a reader of the
+/// values never judges one twice.
+// cite(CSP3 § 2.3.1): "nonce-source  = "'nonce-" base64-value "'""
+pub(crate) fn nonces(line: &str) -> Vec<&str> {
+    crate::helpers::list::sender_list_members(line)
+        .flat_map(crate::helpers::list::parse_semicolon_list)
+        .filter_map(|directive| {
+            let mut words = directive.split_ascii_whitespace();
+            words
+                .next()
+                .filter(|name| takes_source_list(name))
+                .map(|_| words)
+        })
+        .flatten()
+        .filter_map(|source| {
+            let inner = source.strip_prefix('\'')?.strip_suffix('\'')?;
+            strip_prefix_ignore_ascii_case(inner, "nonce-")
+        })
+        .filter(|value| base64_value_stray(value).is_none())
+        .collect()
 }
 
 /// Whether `source` derives as a `host-source` or a `scheme-source`, the two
