@@ -47,6 +47,7 @@ mod digest_algorithms;
 mod encoding_labels;
 mod field_statuses;
 mod media_types;
+mod provisional_media_types;
 mod status_phrases;
 mod structured_types;
 
@@ -63,13 +64,25 @@ fn holds(names: &[&str], name: &str) -> bool {
         .is_ok()
 }
 
-/// Whether the Media Types registry lists `type_/subtype`.
+/// Whether IANA lists `type_/subtype`, in the Media Types registry or in its
+/// list of provisional standards-tree registrations.
 ///
 /// The pair is asked, not a string the caller assembled: a registration is a
 /// template naming one top-level type and one subtype, and a `+suffix` or a
 /// wildcard is neither.
+///
+/// **A provisional registration is a registration.** RFC 6838 gives the
+/// standards tree an early assignment for types still in development, which
+/// IANA publishes in a list of its own, and says a type stops being registered
+/// "in any sense" when that registration is abandoned. Read against the main
+/// tables alone, `application/reports+json` -- the type the Reporting API's
+/// delivery algorithm has a browser send -- was called a type with no
+/// registration telling a recipient what it is, and the browser was reported
+/// for doing what the specification says.
+// cite(RFC 6838 § 5.2.1): "When the registration is abandoned, the media type is no longer registered in any sense; it can subsequently be registered just like any other unassigned media type name."
 pub fn media_type_registered(type_: &str, subtype: &str) -> bool {
-    holds(media_types::NAMES, &format!("{type_}/{subtype}"))
+    let name = format!("{type_}/{subtype}");
+    holds(media_types::NAMES, &name) || holds(provisional_media_types::NAMES, &name)
 }
 
 /// Whether the Character Sets registry lists `name` as a charset's name, its
@@ -227,6 +240,7 @@ mod tests {
     /// sorts and folds; this is what holds a hand edit to the same standard.
     #[rstest]
     #[case::media_types(media_types::NAMES)]
+    #[case::provisional_media_types(provisional_media_types::NAMES)]
     #[case::charsets(charsets::NAMES)]
     #[case::auth_schemes(auth_schemes::NAMES)]
     #[case::structured_items(structured_types::ITEMS)]

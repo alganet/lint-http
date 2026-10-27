@@ -1084,7 +1084,7 @@ sources:
     snippet: If label is an ASCII case-insensitive match for any of the labels listed in the table below, then return the corresponding encoding; otherwise return failure.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 93
+      line: 106
     - file: lint-http-rules/src/rules/charset_registered.rs
       line: 296
     - file: lint-http-rules/src/rules/media_type_charset_valid.rs
@@ -1094,7 +1094,7 @@ sources:
     snippet: Remove any leading and trailing ASCII whitespace from label.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 94
+      line: 107
   - label: mod
     section: § 3
     snippet: This specification depends on the Infra Standard.
@@ -7325,6 +7325,18 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1878
+  - label: lint-http-rules/src/registries/mod.rs
+    section: § 5.2.1
+    snippet: When the registration is abandoned, the media type is no longer registered in any sense; it can subsequently be registered just like any other unassigned media type name.
+    cited_by:
+    - file: lint-http-rules/src/registries/mod.rs
+      line: 82
+  - label: lint-http-rules/src/registries/provisional_media_types.rs
+    section: § 5.2.1
+    snippet: Upon receipt of a provisional registration, IANA will check the name and contact information, then publish the registration in a distinct publicly visible provisional registration list.
+    cited_by:
+    - file: lint-http-rules/src/registries/provisional_media_types.rs
+      line: 14
   - label: media_type
     section: § 4.3
     snippet: Parameter names are case-insensitive and no meaning is attached to the order in which they appear.
@@ -11812,7 +11824,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1295
     - file: lint-http-rules/src/registries/mod.rs
-      line: 59
+      line: 60
     - file: lint-http-rules/src/rules/auth_scheme_registered.rs
       line: 190
     - file: lint-http-rules/src/rules/basic_auth_base64_valid.rs
@@ -13176,7 +13188,7 @@ sources:
     - file: lint-http-rules/src/helpers/response_content.rs
       line: 91
     - file: lint-http-rules/src/registries/mod.rs
-      line: 57
+      line: 58
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 374
     - file: lint-http-rules/src/rules/charset_present.rs
@@ -13872,7 +13884,7 @@ sources:
     - file: lint-http-rules/src/registries/field_statuses.rs
       line: 14
     - file: lint-http-rules/src/registries/mod.rs
-      line: 163
+      line: 176
     - file: lint-http-rules/src/rules/retired_field_names.rs
       line: 144
     - file: lint-http-rules/src/rules/vary_header_valid.rs
@@ -13896,13 +13908,13 @@ sources:
     snippet: The reason phrases listed here are only recommendations -- they can be replaced by local equivalents or left out altogether without affecting the protocol.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 212
+      line: 225
   - label: lint-http-rules/src/registries/mod.rs (2)
     section: § 5.1
     snippet: Field names are case-insensitive and ought to be registered within the "Hypertext Transfer Protocol (HTTP) Field Name Registry"; see Section 16.3.1.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 142
+      line: 155
     - file: lint-http-rules/src/rules/post_creates_resource.rs
       line: 143
     - file: lint-http-rules/src/rules/trailer_fields_valid.rs
@@ -13916,7 +13928,7 @@ sources:
     snippet: In both cases, charset names are matched case-insensitively.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 58
+      line: 59
     - file: lint-http-rules/src/rules/charset_registered.rs
       line: 80
     - file: lint-http-rules/src/rules/charset_registered.rs
@@ -19399,7 +19411,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 308
     - file: lint-http-rules/src/registries/mod.rs
-      line: 116
+      line: 129
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 642
   - label: lint-http-rules/src/helpers/structured_fields.rs (49)
@@ -19551,7 +19563,7 @@ sources:
     snippet: Given an array of bytes as input_bytes that represent the chosen field's field-value (which is empty if that field is not present) and field_type (one of "dictionary", "list", or "item"), return the parsed field value.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 128
+      line: 141
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
       line: 524
   - label: lint-http-rules/src/registries/structured_types.rs
