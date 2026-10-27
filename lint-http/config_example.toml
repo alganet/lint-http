@@ -1897,6 +1897,11 @@ severity = "error"
 # SHOULD obliges the sender, so this defaults to warn.
 severity = "warn"
 
+[violations.content_type_security_txt_charset_missing]
+# A security.txt is served as text/plain with no charset, which RFC 9116 requires to be utf-8
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.cookie_attribute_duplicated]
 # Set-Cookie writes one attribute name more than once
 # SHOULD obliges the sender, so this defaults to warn.
