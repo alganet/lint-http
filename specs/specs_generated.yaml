@@ -7162,6 +7162,28 @@ sources:
     cited_by:
     - file: lint-http-rules/src/violations/strict_transport_security.rs
       line: 195
+  - label: strict_transport_security_redirect_present
+    section: § 6.1.1
+    snippet: The delta-seconds production is specified in [RFC2616].
+    cited_by:
+    - file: lint-http-rules/src/rules/strict_transport_security_redirect_present.rs
+      line: 105
+  - label: strict_transport_security_redirect_present (2)
+    section: § 7.2
+    snippet: If an HSTS Host receives an HTTP request message over a non-secure transport, it SHOULD send an HTTP response message containing a status code indicating a permanent redirect, such as status code 301 (Section 10.3.2 of [RFC2616]), and a Location header field value containing either the HTTP request's original Effective Request URI (see Section 9 ("Constructing an Effective Request URI")) altered as necessary to have a URI scheme of "https", or a URI generated according to local policy with a URI scheme of "https".
+    cited_by:
+    - file: lint-http-rules/src/rules/strict_transport_security_redirect_present.rs
+      line: 180
+    - file: lint-http-rules/src/violations/strict_transport_security.rs
+      line: 314
+  - label: strict_transport_security_redirect_present (3)
+    section: § 8.1
+    snippet: If a UA receives more than one STS header field in an HTTP response message over secure transport, then the UA MUST process only the first such header field.
+    cited_by:
+    - file: lint-http-rules/src/rules/strict_transport_security_redirect_present.rs
+      line: 75
+    - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
+      line: 288
   - label: strict_transport_security_valid
     section: § 6.1
     snippet: All directives MUST appear only once in an STS header field.
@@ -7233,12 +7255,6 @@ sources:
     - file: lint-http-rules/src/violations/strict_transport_security.rs
       line: 276
   - label: strict_transport_security_valid (10)
-    section: § 8.1
-    snippet: If a UA receives more than one STS header field in an HTTP response message over secure transport, then the UA MUST process only the first such header field.
-    cited_by:
-    - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 288
-  - label: strict_transport_security_valid (11)
     section: § 8.1
     snippet: If an HTTP response is received over insecure transport, the UA MUST ignore any present STS header field(s).
     cited_by:

@@ -260,9 +260,9 @@ defects! {
     /// — and the level comes from there, exactly as it does for
     /// [`REFERER_FORBIDDEN`](crate::violations::referer::REFERER_FORBIDDEN),
     /// the entry this one is shaped after. § 7.2's other sentence to the host,
-    /// the SHOULD about redirecting to `https`, is a different obligation with
-    /// no reader here: this entry says the field must not be sent, never that
-    /// a redirect must be.
+    /// the SHOULD about redirecting to `https`, is a different obligation and
+    /// [`STRICT_TRANSPORT_SECURITY_REDIRECT_MISSING`]'s: this entry says the
+    /// field must not be sent, never that a redirect must be.
     ///
     /// **A request whose transport is unknown draws nothing**, and that is a
     /// limit worth stating on the page rather than in the rule alone. Only an
@@ -282,6 +282,43 @@ defects! {
         default_severity: Severity::Error,
         spec: &[RFC_6797_7_2],
         strength: Strength::Must,
+    }
+
+    /// A request over `http` to a host that has sent this client a policy
+    /// over `https`, answered with anything but a permanent redirect to an
+    /// `https` URI.
+    ///
+    /// **What it costs is the first visit.** A user agent holding the policy
+    /// never sends the request: it rewrites the URI to `https` itself. The
+    /// request is made by one that has no policy yet, or whose policy
+    /// expired, and the redirect is the one way such a client is sent to
+    /// `https`, where it reads the policy. Content served over `http` keeps
+    /// it on the connection an attacker can read and rewrite; a `403` sends
+    /// it nowhere; a `302`, `303` or `307` to `https` gets it there and,
+    /// not being permanent, leaves the `http` URI the one to use; a redirect to another `http` URI is
+    /// one more request in the clear.
+    ///
+    /// **The host is known from this client's own history**: an earlier
+    /// `https` response from the same host carrying a policy whose `max-age`
+    /// is above zero, the first field line read as § 8.1 has a user agent
+    /// read it. A host never seen over `https`, or whose last policy was
+    /// `max-age=0`, which retires it, is not asked. A request whose transport
+    /// the capture does not state is not either.
+    ///
+    /// **`_missing`**: the permanent redirect § 7.2 asks for is not what was
+    /// sent. `warn`, from the SHOULD, and § 7.2's note gives the reasons it is
+    /// not a MUST -- the risk of server-side redirects, and sites whose
+    /// third-party parts break when redirected -- which the finding does not
+    /// weigh for the deployment.
+    ///
+    // cite(RFC 6797 § 7.2): "If an HSTS Host receives an HTTP request message over a non-secure transport, it SHOULD send an HTTP response message containing a status code indicating a permanent redirect, such as status code 301 (Section 10.3.2 of [RFC2616]), and a Location header field value containing either the HTTP request's original Effective Request URI (see Section 9 ("Constructing an Effective Request URI")) altered as necessary to have a URI scheme of "https", or a URI generated according to local policy with a URI scheme of "https"."
+    STRICT_TRANSPORT_SECURITY_REDIRECT_MISSING = {
+        id: "strict_transport_security_redirect_missing",
+        title: "An HSTS host answers plain http without a permanent redirect to https",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_6797_7_2],
+        strength: Strength::Should,
     }
 }
 

@@ -1316,6 +1316,12 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
     // callback there can be, and both of this rule's callback entries could
     // fire on no value at all.
     (&oauth2_code_flow::Oauth2CodeFlow, QueryType::ByClient),
+    // An HSTS host is known by a policy it sent over https, and the request
+    // judged went to http: two origins of one host.
+    (
+        &strict_transport_security_redirect_present::StrictTransportSecurityRedirectPresent,
+        QueryType::ByClient,
+    ),
     // A `Cookie` pair that echoes a `Set-Cookie` is the server's octets, and a
     // cookie comes back on any target the host's store matches, not on the
     // one that set it -- so the response that handed it out is in no
