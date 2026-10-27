@@ -33,6 +33,15 @@ pub const RFC_7763_2: SpecRef = SpecRef {
 };
 
 /// iCalendar's character set: the `charset` a MIME transport must carry.
+/// Where a `security.txt` file lives and how it is served: over `https`, as
+/// `text/plain` with `charset=utf-8`.
+pub const RFC_9116_3: SpecRef = SpecRef {
+    spec: "RFC 9116",
+    section: Some("3"),
+    url: "https://www.rfc-editor.org/rfc/rfc9116.html#section-3",
+    note: "Location of the security.txt File — under `/.well-known/`, accessed over `https`, with a Content-Type of `text/plain` and the charset parameter set to `utf-8`",
+};
+
 pub const RFC_5545_3_1_4: SpecRef = SpecRef {
     spec: "RFC 5545",
     section: Some("3.1.4"),
@@ -143,6 +152,34 @@ defects! {
         message: "",
         default_severity: Severity::Error,
         spec: &[RFC_5545_3_1_4],
+        strength: Strength::Must,
+    }
+
+    /// A `security.txt` served as `text/plain` with no `charset`.
+    ///
+    /// The type's registration leaves the parameter optional and
+    /// `content_type_charset_missing` is this crate's policy for it; RFC 9116
+    /// requires it of this one file, so the response at the path the document
+    /// fixes (and the legacy top-level one it mentions) is asked under an
+    /// entry of its own. Only a 2xx is a served file: a 404 at the path is the
+    /// absence of one, and its page is the general policy's.
+    ///
+    /// **Only the absence.** § 3 also asks for the type to be `text/plain`
+    /// and the value to be `utf-8`; a file served as another type, or with
+    /// another charset, is a different reading this entry does not make.
+    ///
+    /// `error`, from the MUST. The cost is the general entry's: a recipient
+    /// with no parameter decodes `text/plain` by a default of its own, and
+    /// RFC 2046's is US-ASCII, so a contact or policy line holding a non-ASCII
+    /// name is misread.
+    ///
+    // cite(RFC 9116 § 3): "It MUST have a Content-Type of "text/plain" with the default charset parameter set to "utf-8" (as per Section 4.1.3 of [RFC2046])."
+    CONTENT_TYPE_SECURITY_TXT_CHARSET_MISSING = {
+        id: "content_type_security_txt_charset_missing",
+        title: "A security.txt is served as text/plain with no charset, which RFC 9116 requires to be utf-8",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9116_3],
         strength: Strength::Must,
     }
 }

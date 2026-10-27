@@ -191,6 +191,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [content_type_charset_missing](violations/content_type_charset_missing.md) — A text media type does not say which character encoding it used
 - [content_type_markdown_charset_missing](violations/content_type_markdown_charset_missing.md) — A text/markdown response names no charset, which its registration requires
 - [content_type_missing](violations/content_type_missing.md) — A message carries content and does not say what it is
+- [content_type_security_txt_charset_missing](violations/content_type_security_txt_charset_missing.md) — A security.txt is served as text/plain with no charset, which RFC 9116 requires to be utf-8
 - [cookie_attribute_duplicated](violations/cookie_attribute_duplicated.md) — Set-Cookie writes one attribute name more than once
 - [cookie_attribute_empty](violations/cookie_attribute_empty.md) — Set-Cookie writes a ';' with no attribute after it
 - [cookie_attribute_obsolete](violations/cookie_attribute_obsolete.md) — Set-Cookie carries an attribute only RFC 2109 defined

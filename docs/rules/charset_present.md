@@ -16,7 +16,7 @@ HTTP does not require the parameter — RFC 9110 defines what `charset` means an
 
 **The JavaScript types are outside the policy**, because their own registration declines it: RFC 9239 §4 makes the parameter optional on `text/javascript` and the other `text/*` names it registers "despite the recommendation in BCP 13 [RFC6838] for text/* types", a module script is decoded as UTF-8 whatever the parameter says, and UTF-8 is assumed without it. The names are the ones RFC 9239 registers — `text/javascript` with its alias names, and `text/ecmascript` with its — so `text/x-javascript`, which browsers run and nothing registers, is still asked.
 
-**So are the types whose registration fixes the encoding at UTF-8**, for the same reason in stronger terms. HTML's registration of `text/event-stream` (§17.7) admits the parameter only with the value `utf-8`, says it "serves no purpose" and is allowed "for compatibility with legacy servers", and HTML decodes every event stream as UTF-8 (§9.2.6). RFC 6350 §3.1 makes vCard's charset UTF-8 with "no way to override this". WebVTT registers `text/vtt` with no parameter at all, and its parser decodes every file as UTF-8 (§6.1). There is no recipient guessing the encoding for the finding to warn about. `text/markdown` and `text/calendar` go the other way: RFC 7763 §2 says "charset is REQUIRED" and RFC 5545 §3.1.4 that it "MUST be used in MIME transports", so each is reported under an entry of its own, at `error`.
+**So are the types whose registration fixes the encoding at UTF-8**, for the same reason in stronger terms. HTML's registration of `text/event-stream` (§17.7) admits the parameter only with the value `utf-8`, says it "serves no purpose" and is allowed "for compatibility with legacy servers", and HTML decodes every event stream as UTF-8 (§9.2.6). RFC 6350 §3.1 makes vCard's charset UTF-8 with "no way to override this". WebVTT registers `text/vtt` with no parameter at all, and its parser decodes every file as UTF-8 (§6.1). There is no recipient guessing the encoding for the finding to warn about. `text/markdown` and `text/calendar` go the other way: RFC 7763 §2 says "charset is REQUIRED" and RFC 5545 §3.1.4 that it "MUST be used in MIME transports", so each is reported under an entry of its own, at `error`. One file asks for it by where it is served: RFC 9116 §3 has a `security.txt` carry `text/plain` with `charset=utf-8`, so a 2xx `text/plain` answering `/.well-known/security.txt`, or the legacy `/security.txt`, with no charset is `content_type_security_txt_charset_missing`, at `error`.
 
 **A response with no content to render is skipped**: `1xx`, `204`, `205` and `304`. The hazard this rule names is a recipient guessing the encoding of text it is about to render, and none of those messages carries any — the field beside them describes something the recipient is not receiving. A `304` is the case where the advice was not merely idle but contradictory, since §15.4.5 tells the sender not to generate representation metadata on one at all and `status_304_representation_metadata` reports it. **A response to `HEAD` is deliberately not skipped**: §8.2 makes its representation header fields describe the data a `GET` would have enclosed, so a charset absent there is absent from the representation.
 
@@ -27,6 +27,7 @@ The parameter list is read quote-aware, so a `;` inside a quoted value does not 
 - [content_type_calendar_charset_missing](../violations/content_type_calendar_charset_missing.md) — A text/calendar response names no charset, which iCalendar requires in MIME transports
 - [content_type_charset_missing](../violations/content_type_charset_missing.md) — A text media type does not say which character encoding it used
 - [content_type_markdown_charset_missing](../violations/content_type_markdown_charset_missing.md) — A text/markdown response names no charset, which its registration requires
+- [content_type_security_txt_charset_missing](../violations/content_type_security_txt_charset_missing.md) — A security.txt is served as text/plain with no charset, which RFC 9116 requires to be utf-8
 
 ## Specifications
 
@@ -34,6 +35,7 @@ The parameter list is read quote-aware, so a `;` inside a quoted value does not 
 - [RFC 9110 §8.3.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.3.2): What `charset` is for. Note it mandates nothing: no requirement to send the parameter exists, so reporting its absence is this crate's policy
 - [RFC 7763 §2](https://www.rfc-editor.org/rfc/rfc7763.html#section-2): Markdown Media Type Registration Application — charset is REQUIRED, with no default
 - [RFC 5545 §3.1.4](https://www.rfc-editor.org/rfc/rfc5545.html#section-3.1.4): Character Set — the charset Content-Type parameter MUST be used in MIME transports
+- [RFC 9116 §3](https://www.rfc-editor.org/rfc/rfc9116.html#section-3): Location of the security.txt File — under `/.well-known/`, accessed over `https`, with a Content-Type of `text/plain` and the charset parameter set to `utf-8`
 - [RFC 9239 §4](https://www.rfc-editor.org/rfc/rfc9239.html#section-4): The JavaScript types' own registration: the `charset` parameter is optional on them despite BCP 13's recommendation for `text/*`, a module script is UTF-8 whatever it says, and UTF-8 is assumed without it — which is why those types are outside this rule
 - [HTML IANA §17.7](https://html.spec.whatwg.org/multipage/iana.html#text/event-stream): HTML's definition of `text/event-stream`: the `charset` parameter's only value is `utf-8` and it "serves no purpose", since a stream is always decoded as UTF-8 — which is why that type is outside this rule
 - [RFC 6350 §3.1](https://www.rfc-editor.org/rfc/rfc6350.html#section-3.1): vCard's charset is UTF-8 and there is no way to override it — which is why `text/vcard` is outside this rule
@@ -91,4 +93,14 @@ Content-Type: text/markdown
 ```http
 HTTP/1.1 200 OK
 Content-Type: text/calendar
+```
+
+### ❌ Bad (RFC 9116 has a security.txt carry charset=utf-8)
+
+```http
+GET /.well-known/security.txt HTTP/1.1
+Host: example.com
+
+HTTP/1.1 200 OK
+Content-Type: text/plain
 ```
