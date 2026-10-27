@@ -172,8 +172,15 @@ pub(super) async fn exchange(
 
     // Feed any `Alt-Svc` advertisement (seen on whichever leg served this
     // response) into the H3 discovery cache, so a later request to this origin
-    // can opportunistically use H3 (RFC 7838 / RFC 9114 §3.1.1).
-    if let Some(h3) = shared.upstream.h3.as_ref() {
+    // can opportunistically use H3 (RFC 7838 / RFC 9114 §3.1.1). An `https`
+    // origin's alone: the cache is keyed on host and port, and an `http`
+    // origin's advertisement written there would speak for the `https` one.
+    if let Some(h3) = shared
+        .upstream
+        .h3
+        .as_ref()
+        .filter(|_| h3_policy::is_https(&uri))
+    {
         if let Some(a) = uri.authority() {
             h3.policy()
                 .record_alt_svc(a.as_str(), a.host(), &upstream_headers);
