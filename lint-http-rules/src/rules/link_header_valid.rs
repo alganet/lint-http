@@ -1737,7 +1737,10 @@ fn relation_type_defect(t: &str) -> Result<(), Defect> {
             .map(|defect| Defect::named(scheme_name(defect), defect.message())),
         None => Some(Defect::named(
             &LINK_RELATION_TYPE_MALFORMED,
-            "it has no scheme".to_string(),
+            format!(
+                "it has no scheme{}",
+                reg_rel_type_slip(t).unwrap_or_default()
+            ),
         )),
     };
 
@@ -1785,6 +1788,33 @@ fn relation_type_defect(t: &str) -> Result<(), Defect> {
     }
 
     Ok(())
+}
+
+/// The registered-shaped name a relation type deriving from neither
+/// alternative is one slip from, as a clause for the finding: single quotes
+/// around it (`rel='canonical'`, where an apostrophe is a `tchar` and so part
+/// of the token a recipient reads), or capitals (`Next`).
+fn reg_rel_type_slip(t: &str) -> Option<String> {
+    let unquoted = t
+        .strip_prefix('\'')
+        .and_then(|u| u.strip_suffix('\''))
+        .filter(|u| is_reg_rel_type(u));
+    if let Some(u) = unquoted {
+        return Some(format!(
+            ", and it is '{}' with single quotes around it, which this field does not quote with: \
+             a recipient reads the quotes as part of the name, so write rel={} or rel=\"{}\"",
+            shown_in_finding(u),
+            shown_in_finding(u),
+            shown_in_finding(u)
+        ));
+    }
+    let lower = t.to_ascii_lowercase();
+    is_reg_rel_type(&lower).then(|| {
+        format!(
+            ", and written in lowercase, '{}', it is one",
+            shown_in_finding(&lower)
+        )
+    })
 }
 
 /// `reg-rel-type = LOALPHA *( LOALPHA / DIGIT / "." / "-" )`.
@@ -2065,7 +2095,12 @@ mod tests {
     )]
     #[case(
         b"</a>; rel=Next",
-        "member 1 names the relation type 'Next', which is not a reg-rel-type (a lowercase letter, then lowercase letters, digits, '.' and '-') and is not an absolute URI either: it has no scheme"
+        "member 1 names the relation type 'Next', which is not a reg-rel-type (a lowercase letter, then lowercase letters, digits, '.' and '-') and is not an absolute URI either: it has no scheme, and written in lowercase, 'next', it is one"
+    )]
+    // An apostrophe is a `tchar`, so the quotes are part of the token read.
+    #[case(
+        b"</a>; rel='canonical'",
+        "member 1 names the relation type ''canonical'', which is not a reg-rel-type (a lowercase letter, then lowercase letters, digits, '.' and '-') and is not an absolute URI either: it has no scheme, and it is 'canonical' with single quotes around it, which this field does not quote with: a recipient reads the quotes as part of the name, so write rel=canonical or rel=\"canonical\""
     )]
     #[case(
         b"</a>; rel=\"9x:/b\"",
