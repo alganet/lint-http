@@ -306,7 +306,7 @@ sources:
     snippet: This specification depends on the Infra Standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1374
+      line: 1375
   - label: options_method_capabilities
     section: § 3.3.3
     snippet: 'An HTTP response to a CORS-preflight request can include the following headers:'
@@ -668,7 +668,7 @@ sources:
     snippet: This specification depends on Infra.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1373
+      line: 1374
 - label: HTML Links
   url: https://html.spec.whatwg.org/multipage/links.html
   type: text/html
@@ -1100,7 +1100,7 @@ sources:
     snippet: This specification depends on the Infra Standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1376
+      line: 1377
 - label: URL
   url: https://url.spec.whatwg.org/
   type: text/html
@@ -1138,7 +1138,7 @@ sources:
     snippet: This specification depends on Infra.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1375
+      line: 1376
   - label: refresh
     section: § 4.3
     snippet: A path-relative-URL string must be zero or more URL-path-segment strings, separated from each other by U+002F (/), and not start with U+002F (/).
@@ -1210,13 +1210,13 @@ sources:
     snippet: All of the above is applicable to both this standard and any document that uses this standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1372
+      line: 1373
   - label: mod (2)
     section: § 2.1
     snippet: These keywords have equivalent meaning when written in lowercase and cannot appear in non-normative content.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1371
+      line: 1372
   - label: refresh_header_syntax
     section: § 4.5
     snippet: To isomorphic decode a byte sequence input, return a string whose code point length is equal to input’s length and whose code points have the same values as the values of input’s bytes, in the same order.
@@ -1244,7 +1244,7 @@ sources:
     snippet: This specification depends on the Infra Standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1377
+      line: 1378
 - label: CSP3
   url: https://www.w3.org/TR/CSP3/
   type: text/html
@@ -1625,7 +1625,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1378
+      line: 1379
 - label: WebVTT
   url: https://www.w3.org/TR/webvtt1/
   type: text/html
@@ -1640,7 +1640,7 @@ sources:
     snippet: For readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1387
+      line: 1388
 - label: Clear-Site-Data
   url: https://www.w3.org/TR/clear-site-data/
   type: text/html
@@ -1686,7 +1686,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1379
+      line: 1380
 - label: Secure Contexts
   url: https://www.w3.org/TR/secure-contexts/
   type: text/html
@@ -1749,7 +1749,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1380
+      line: 1381
   - label: sec_fetch_dest_value_valid
     section: § 2.1
     snippet: If r’s destination is the empty string, set header’s value to the string "empty"
@@ -1849,7 +1849,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1381
+      line: 1382
   - label: timing_allow_origin_valid
     snippet: Timing-Allow-Origin = 1#( origin-or-null / wildcard )
     cited_by:
@@ -1887,7 +1887,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1382
+      line: 1383
   - label: metric-name grammar
     section: § 2
     snippet: '*( OWS ";" OWS server-timing-param ) metric-name = token'
@@ -2020,6 +2020,24 @@ sources:
       line: 866
     - file: lint-http-rules/src/violations/content_security_policy.rs
       line: 249
+- label: Change Password URL
+  url: https://w3c.github.io/webappsec-change-password-url/
+  type: text/html
+  fragments:
+  - label: change_password
+    section: § 3
+    snippet: The above paragraph restricts servers to using temporary redirect codes.
+    cited_by:
+    - file: lint-http-rules/src/violations/change_password.rs
+      line: 58
+  - label: change_password_url_redirect_valid
+    section: § 3
+    snippet: Servers should redirect HTTP requests for an origin’s change password url to the actual page on which users may change their password by returning a response with a redirect status of 302, 303, or 307, and a Location header.
+    cited_by:
+    - file: lint-http-rules/src/rules/change_password_url_redirect_valid.rs
+      line: 94
+    - file: lint-http-rules/src/violations/change_password.rs
+      line: 57
 - label: Permissions Policy
   url: https://w3c.github.io/webappsec-permissions-policy/
   type: text/html
@@ -2046,7 +2064,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1384
+      line: 1385
   - label: permissions_policy
     section: § 5.2
     snippet: Member Values may have a Parameter named "report-to", whose value must be a Token.
@@ -2207,7 +2225,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1383
+      line: 1384
   - label: referer_uri_valid
     section: § 10.1
     snippet: The referrer policies "origin", "origin-when-cross-origin" and "unsafe-url" might leak the origin and the URL of a secure site respectively via insecure transport.
@@ -2494,7 +2512,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1385
+      line: 1386
   - label: structured_headers_valid
     section: § 3.2
     snippet: for its origin by sending an empty Accept-CH header in a response
@@ -2585,7 +2603,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1386
+      line: 1387
   - label: sec_fetch_storage_access_value_valid
     section: § 4.1
     snippet: In order to support forward-compatibility with as-yet-unknown semantics, servers SHOULD ignore this header if it contains an invalid value.
@@ -4611,19 +4629,19 @@ sources:
     snippet: The equal sign separates the name from the definition of the rule.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1562
+      line: 1564
   - label: mod (2)
     section: § 3.3
     snippet: 'ABNF permits this incremental definition through the construct:'
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1563
+      line: 1565
   - label: mod (3)
     section: § 3.6
     snippet: The operator "*" preceding an element indicates repetition.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1593
+      line: 1595
   - label: problem_details_structure_valid
     section: § B.1
     snippet: ALPHA          =  %x41-5A / %x61-7A   ; A-Z / a-z
@@ -8546,19 +8564,19 @@ sources:
     snippet: The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all capitals, as shown here.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1530
+      line: 1532
   - label: mod (2)
     section: § 2
     snippet: The words have the meanings specified herein only when they are in all capitals.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1333
+      line: 1334
   - label: mod (3)
     section: § 2
     snippet: When these words are not capitalized, they have their normal English meanings and are not affected by this document.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1334
+      line: 1335
 - label: RFC 8187
   url: https://www.rfc-editor.org/rfc/rfc8187.html
   fragments:
@@ -10161,6 +10179,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/violations/challenge.rs
       line: 242
+  - label: change_password_url_redirect_valid
+    section: § 15.4.2
+    snippet: The server is suggesting that a user agent with link-editing capability can permanently replace references to the target URI with one of the new references sent by the server.
+    cited_by:
+    - file: lint-http-rules/src/rules/change_password_url_redirect_valid.rs
+      line: 95
   - label: charset
     section: § 8.3.2
     snippet: In the fields defined by this document, charset names appear either in parameters (Content-Type), or, for Accept-Encoding, in the form of a plain token.
@@ -11604,7 +11628,7 @@ sources:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 493
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1550
+      line: 1552
     - file: lint-http-rules/src/violations/request_target.rs
       line: 336
     - file: lint-http-rules/src/violations/request_target.rs

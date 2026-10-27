@@ -282,6 +282,9 @@ enabled = true
 [rules.cdn_cache_control_valid]
 enabled = true
 
+[rules.change_password_url_redirect_valid]
+enabled = true
+
 [rules.charset_present]
 enabled = true
 
@@ -1569,6 +1572,11 @@ severity = "error"
 [violations.challenge_token68_invalid]
 # Authentication token68 is indistinguishable from a parameter
 severity = "info"
+
+[violations.change_password_status_invalid]
+# The change password URL redirects permanently, where the draft asks for a temporary redirect
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
 
 [violations.charset_empty]
 # Charset parameter carries no name

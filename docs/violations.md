@@ -118,6 +118,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [challenge_parameter_duplicated](violations/challenge_parameter_duplicated.md) — Authentication challenge names one parameter more than once
 - [challenge_scheme_missing](violations/challenge_scheme_missing.md) — Authentication parameter belongs to no challenge
 - [challenge_token68_invalid](violations/challenge_token68_invalid.md) — Authentication token68 is indistinguishable from a parameter
+- [change_password_status_invalid](violations/change_password_status_invalid.md) — The change password URL redirects permanently, where the draft asks for a temporary redirect
 - [charset_empty](violations/charset_empty.md) — Charset parameter carries no name
 - [charset_label_unregistered](violations/charset_label_unregistered.md) — A charset label the Encoding Standard reads is not in the IANA registry
 - [charset_unregistered](violations/charset_unregistered.md) — A charset name is not in the IANA registry
