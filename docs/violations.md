@@ -599,6 +599,8 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [status_416_missing](violations/status_416_missing.md) — A 206 answers a range set no range of which is satisfiable
 - [status_416_unsolicited](violations/status_416_unsolicited.md) — 416 Range Not Satisfiable answers a request that named no range
 - [status_417_ignored](violations/status_417_ignored.md) — A request repeats an expectation a 417 already refused
+- [status_451_blocked_by_missing](violations/status_451_blocked_by_missing.md) — A 451 does not name the entity blocking access
+- [status_451_explanation_missing](violations/status_451_explanation_missing.md) — A 451 carries no explanation of the legal demand
 - [status_content_forbidden](violations/status_content_forbidden.md) — A status that cannot carry content carries some
 - [status_content_length_forbidden](violations/status_content_length_forbidden.md) — A 1xx or 204 carries a Content-Length field
 - [status_invalid](violations/status_invalid.md) — The status code is outside the range 100..599
