@@ -236,6 +236,19 @@ genregistries:
           ("RFC 9110 § 8.3.1", "Media types ought to be registered with IANA according to the procedures defined in [BCP13]."),
           [("NAMES", media, 2000)])
 
+    # The standards tree's other list: a type a standards body is still
+    # developing, published by IANA apart from the Media Types tables until it
+    # is approved or abandoned.
+    provisional = [r["Media Type"].strip().lower()
+                   for r in rows("provisional-standard-media-types/provisional-standard-types.csv",
+                                 "Media Type,Organization,Reference")]
+    write("provisional_media_types", "Provisional Standard Media Types",
+          "provisional-standard-media-types/provisional-standard-media-types.xhtml",
+          ["provisional-standard-media-types/provisional-standard-types.csv"],
+          "Every `type/subtype` it lists",
+          ("RFC 6838 § 5.2.1", "Upon receipt of a provisional registration, IANA will check the name and contact information, then publish the registration in a distinct publicly visible provisional registration list."),
+          [("NAMES", provisional, 20)])
+
     charsets = []
     for r in rows("character-sets/character-sets-1.csv", "Preferred MIME Name,Name,MIBenum"):
         cells = [r["Preferred MIME Name"], r["Name"]] + r["Aliases"].split("\n")
