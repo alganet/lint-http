@@ -221,6 +221,24 @@ pub const RFC_9110_15: SpecRef = SpecRef {
 
 /// 405 Method Not Allowed: what the status states, and the field it requires
 /// with the clause naming what that field must hold.
+/// The status code, and what a response carrying it should say of the legal
+/// demand.
+pub const RFC_7725_3: SpecRef = SpecRef {
+    spec: "RFC 7725",
+    section: Some("3"),
+    url: "https://www.rfc-editor.org/rfc/rfc7725.html#section-3",
+    note: "451 Unavailable For Legal Reasons — the explanation of the legal demand a response SHOULD carry in its body",
+};
+
+/// Who is blocking: the `Link` a `451` SHOULD carry, and the `rel` it MUST
+/// carry when it does.
+pub const RFC_7725_4: SpecRef = SpecRef {
+    spec: "RFC 7725",
+    section: Some("4"),
+    url: "https://www.rfc-editor.org/rfc/rfc7725.html#section-4",
+    note: "Identifying Blocking Entities — the entity returning a 451 SHOULD name itself in a Link whose rel is blocked-by",
+};
+
 pub const RFC_9110_15_5_6: SpecRef = SpecRef {
     spec: "RFC 9110",
     section: Some("15.5.6"),
@@ -1491,6 +1509,49 @@ defects! {
         spec: &[RFC_9110_15],
     }
 
+    /// A `451` with no `Link` whose relation types include `blocked-by`.
+    ///
+    /// **The status says a legal demand is being obeyed and not by whom.** §
+    /// 3 notes the server answering might not be the origin, and § 4 lists
+    /// ISPs, cache providers and DNS servers as entities that block, so the
+    /// field is the one place the response names which of them answered. A
+    /// client that cannot tell an ISP's block from the origin's has no one to
+    /// ask about it.
+    ///
+    /// `warn`, from the SHOULD. § 4's MUST (`rel` is `blocked-by`) binds a
+    /// `Link` used for this purpose, so a `Link` naming other relations is
+    /// read as the purpose not being served, which is this entry, rather
+    /// than as a broken MUST: nothing says which member was meant.
+    ///
+    // cite(RFC 7725 § 4): "When an entity blocks access to a resource and returns status 451, it SHOULD include a "Link" HTTP header field [RFC5988] whose value is a URI reference [RFC3986] identifying itself."
+    // cite(RFC 7725 § 4): "When used for this purpose, the "Link" header field MUST have a "rel" parameter whose value is "blocked-by"."
+    STATUS_451_BLOCKED_BY_MISSING = {
+        id: "status_451_blocked_by_missing",
+        title: "A 451 does not name the entity blocking access",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_7725_4],
+        strength: Strength::Should,
+    }
+
+    /// A `451` whose content is empty.
+    ///
+    /// § 3 asks the body to explain the legal demand: who made it, under
+    /// which legislation, and to which people and resources it applies. A
+    /// capture cannot judge an explanation, so only its absence is read: a
+    /// framed length of zero, on a response to anything but `HEAD`.
+    ///
+    /// `warn`, from the SHOULD.
+    ///
+    // cite(RFC 7725 § 3): "Responses using this status code SHOULD include an explanation, in the response body, of the details of the legal demand: the party making it, the applicable legislation or regulation, and what classes of person and resource it applies to."
+    STATUS_451_EXPLANATION_MISSING = {
+        id: "status_451_explanation_missing",
+        title: "A 451 carries no explanation of the legal demand",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_7725_3],
+        strength: Strength::Should,
+    }
 }
 
 #[cfg(test)]

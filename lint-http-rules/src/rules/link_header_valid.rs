@@ -776,6 +776,34 @@ fn validate_link(value: &str, is_response: bool) -> Vec<Defect> {
     out
 }
 
+/// Each member's relation types, as a recipient reads them: the first
+/// `rel`'s value, unquoted and split on spaces, every member's together.
+///
+/// For a reader asking whether one type is present (a `451`'s `blocked-by`):
+/// a member this rule reports as malformed contributes whatever of its `rel`
+/// can still be read, and whether it was well written is this rule's finding.
+// cite(RFC 8288 § 3.3): "The rel parameter MUST be present but MUST NOT appear more than once in a given link-value; occurrences after the first MUST be ignored by parsers."
+pub(crate) fn relation_types(value: &str) -> Vec<String> {
+    split_link_values(value)
+        .into_iter()
+        .flat_map(|member| {
+            let params = member.split_once('>').map_or("", |(_, after)| after);
+            split_semicolons_respecting_quotes(params)
+                .into_iter()
+                .filter_map(|segment| parse_token_bws_word(trim_ows(segment)).ok())
+                .find(|p| p.name.eq_ignore_ascii_case("rel"))
+                .and_then(|p| p.value)
+                .map(|v| {
+                    v.split(' ')
+                        .filter(|t| !t.is_empty())
+                        .map(str::to_owned)
+                        .collect()
+                })
+                .unwrap_or_else(Vec::new)
+        })
+        .collect()
+}
+
 /// Cut a `Link` field value at the commas that separate its members.
 ///
 /// Two constructs in a `link-value` hold a comma as data, and the document says

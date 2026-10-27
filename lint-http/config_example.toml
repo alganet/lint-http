@@ -932,6 +932,9 @@ enabled = true
 [rules.status_426_upgrade_valid]
 enabled = true
 
+[rules.status_451_blocking_valid]
+enabled = true
+
 [rules.status_and_caching_semantics]
 enabled = true
 
@@ -3795,6 +3798,16 @@ severity = "warn"
 
 [violations.status_417_ignored]
 # A request repeats an expectation a 417 already refused
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
+
+[violations.status_451_blocked_by_missing]
+# A 451 does not name the entity blocking access
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
+
+[violations.status_451_explanation_missing]
+# A 451 carries no explanation of the legal demand
 # SHOULD obliges the sender, so this defaults to warn.
 severity = "warn"
 

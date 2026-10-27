@@ -678,13 +678,13 @@ sources:
     snippet: A preload destination is "fetch", "font", "image", "script", "style", or "track".
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1626
+      line: 1654
   - label: link_header_valid (2)
     section: § 4.6.8.20
     snippet: If destination is not a preload destination, then return null.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1627
+      line: 1655
 - label: HTML Speculative Loading
   url: https://html.spec.whatwg.org/multipage/speculative-loading.html
   type: text/html
@@ -860,19 +860,19 @@ sources:
     snippet: The as attribute specifies either a preload destination or a module preload destination for a preload request for the resource given by the href attribute. It is an enumerated attribute.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1597
+      line: 1625
   - label: link_header_valid (2)
     section: § 4.2.4.4
     snippet: Apply link options from parsed header attributes to options given attribs
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1569
+      line: 1597
   - label: preload as existence
     section: § 4.2.4.4
     snippet: If attribs["as"] does not exist, then return false.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1570
+      line: 1598
     - file: lint-http-rules/src/violations/link.rs
       line: 194
   - label: link_header_valid (3)
@@ -880,13 +880,13 @@ sources:
     snippet: If attribs["crossorigin"] exists and is an ASCII case-insensitive match for one of the CORS settings attribute keywords
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1596
+      line: 1624
   - label: preload as translation
     section: § 4.2.4.4
     snippet: If destination is null, then return false.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1595
+      line: 1623
     - file: lint-http-rules/src/violations/link.rs
       line: 225
   - label: link_header_valid (4)
@@ -894,13 +894,13 @@ sources:
     snippet: Let destination be the result of translating attribs["as"].
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1594
+      line: 1622
   - label: link_header_valid (5)
     section: § 4.2.4.4
     snippet: To process link headers given a Document doc, a response response, and a "pre-media" or "media" phase
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1568
+      line: 1596
   - label: refresh
     section: § 4.2.5.3
     snippet: Set urlRecord to the result of encoding-parsing a URL given urlString, relative to document.
@@ -3977,9 +3977,9 @@ sources:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 418
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 966
+      line: 994
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1768
+      line: 1796
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
       line: 374
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
@@ -4285,7 +4285,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
       line: 568
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1723
+      line: 1751
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
       line: 449
     - file: lint-http-rules/src/violations/uri.rs
@@ -4353,7 +4353,7 @@ sources:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 320
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 827
+      line: 855
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
       line: 290
   - label: query
@@ -4387,7 +4387,7 @@ sources:
     - file: lint-http-rules/src/helpers/uri.rs
       line: 92
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 980
+      line: 1008
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
       line: 388
   - label: location_header_uri_valid
@@ -6373,7 +6373,7 @@ sources:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
       line: 152
     - file: lint-http-rules/src/violations/status.rs
-      line: 629
+      line: 647
   - label: Sec-WebSocket-Protocol-Client
     section: § 4.3
     snippet: Sec-WebSocket-Protocol-Client = 1#token
@@ -7224,7 +7224,7 @@ sources:
     snippet: 'Type and subtype names MUST conform to the following ABNF:'
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1873
+      line: 1901
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
       line: 227
   - label: link_header_valid (2)
@@ -7232,7 +7232,7 @@ sources:
     snippet: restricted-name = restricted-name-first *126restricted-name-chars restricted-name-first  = ALPHA / DIGIT
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1874
+      line: 1902
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
       line: 241
     - file: lint-http-rules/src/violations/media_type.rs
@@ -7242,13 +7242,13 @@ sources:
     snippet: restricted-name-chars = ALPHA / DIGIT / "!" / "#" / "$" / "&" / "-" / "^" / "_"
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1875
+      line: 1903
   - label: link_header_valid (4)
     section: § 4.2
     snippet: restricted-name-chars =/ "+" ; Characters after last plus always ; specify a structured syntax suffix
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1877
+      line: 1905
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
       line: 235
     - file: lint-http-rules/src/violations/media_type.rs
@@ -7258,13 +7258,13 @@ sources:
     snippet: restricted-name-chars =/ "." ; Characters before first dot always ; specify a facet name
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1876
+      line: 1904
   - label: link_header_valid (6)
     section: § 4.2
     snippet: type-name = restricted-name subtype-name = restricted-name
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1850
+      line: 1878
   - label: media_type
     section: § 4.3
     snippet: Parameter names are case-insensitive and no meaning is attached to the order in which they appear.
@@ -8240,6 +8240,28 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/status.rs
       line: 26
+  - label: status
+    section: § 4
+    snippet: When used for this purpose, the "Link" header field MUST have a "rel" parameter whose value is "blocked-by".
+    cited_by:
+    - file: lint-http-rules/src/violations/status.rs
+      line: 1527
+  - label: status_451_blocking_valid
+    section: § 3
+    snippet: 'Responses using this status code SHOULD include an explanation, in the response body, of the details of the legal demand: the party making it, the applicable legislation or regulation, and what classes of person and resource it applies to.'
+    cited_by:
+    - file: lint-http-rules/src/rules/status_451_blocking_valid.rs
+      line: 128
+    - file: lint-http-rules/src/violations/status.rs
+      line: 1546
+  - label: status_451_blocking_valid (2)
+    section: § 4
+    snippet: When an entity blocks access to a resource and returns status 451, it SHOULD include a "Link" HTTP header field [RFC5988] whose value is a URI reference [RFC3986] identifying itself.
+    cited_by:
+    - file: lint-http-rules/src/rules/status_451_blocking_valid.rs
+      line: 88
+    - file: lint-http-rules/src/violations/status.rs
+      line: 1526
 - label: RFC 7763
   url: https://www.rfc-editor.org/rfc/rfc7763.html
   fragments:
@@ -8728,7 +8750,7 @@ sources:
     snippet: 'This document uses the Augmented Backus-Naur Form (ABNF) [RFC5234] notation of [RFC7230], including the #rule, and explicitly includes the following rules from it'
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1245
+      line: 1273
   - label: link_header_valid (2)
     section: § 1.2
     snippet: The requirements regarding conformance and error handling highlighted in [RFC7230], Section 2.5 apply to this document.
@@ -8740,25 +8762,27 @@ sources:
     snippet: Registered relation type names MUST conform to the reg-rel-type rule (see Section 3.3) and MUST be compared character by character in a case-insensitive fashion.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1555
+      line: 1583
+    - file: lint-http-rules/src/rules/status_451_blocking_valid.rs
+      line: 89
   - label: link_header_valid (4)
     section: § 2.1.2
     snippet: When extension relation types are compared, they MUST be compared as strings (after converting to URIs if serialised in a different format) in a case-insensitive fashion, character by character.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1713
+      line: 1741
   - label: link_header_valid (5)
     section: § 2.2
     snippet: The names of target attributes SHOULD conform to the token rule, but SHOULD NOT include any of the characters "%", "'", or "*", for portability across serialisations and MUST be compared in a case-insensitive fashion.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1308
+      line: 1336
   - label: link_header_valid (6)
     section: § 3
     snippet: Individual link-params specify their syntax in terms of the value after any necessary unquoting
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1244
+      line: 1272
   - label: link_header_valid (7)
     section: § 3
     snippet: 'Link       = #link-value link-value = "<" URI-Reference ">" *( OWS ";" OWS link-param )'
@@ -8770,7 +8794,7 @@ sources:
     snippet: Note that any link-param can be generated with values using either the token or the quoted-string syntax; therefore, recipients MUST be able to parse both forms.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1243
+      line: 1271
   - label: link_header_valid (9)
     section: § 3
     snippet: The Link header field provides a means for serialising one or more links into HTTP headers.
@@ -8782,9 +8806,9 @@ sources:
     snippet: link-param = token BWS [ "=" BWS ( token / quoted-string ) ]
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1242
+      line: 1270
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1259
+      line: 1287
     - file: lint-http-rules/src/violations/link.rs
       line: 423
   - label: link-value assembly
@@ -8792,9 +8816,9 @@ sources:
     snippet: link-value = "<" URI-Reference ">" *( OWS ";" OWS link-param )
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 826
+      line: 854
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1145
+      line: 1173
     - file: lint-http-rules/src/violations/link.rs
       line: 44
     - file: lint-http-rules/src/violations/link.rs
@@ -8808,7 +8832,7 @@ sources:
     snippet: Each link-value conveys one target IRI as a URI-Reference (after conversion to one, if necessary; see [RFC3987], Section 3.1) inside angle brackets ("<>").
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 933
+      line: 961
     - file: lint-http-rules/src/violations/link.rs
       line: 351
   - label: link_header_valid (11)
@@ -8816,21 +8840,23 @@ sources:
     snippet: 'The ABNF for the "anchor" parameter''s value is:'
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 922
+      line: 950
   - label: link_header_valid (12)
     section: § 3.3
     snippet: Note that extension relation types are REQUIRED to be absolute URIs in Link header fields and MUST be quoted when they contain characters not allowed in tokens
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1712
+      line: 1740
   - label: rel at most once
     section: § 3.3
     snippet: The rel parameter MUST be present but MUST NOT appear more than once in a given link-value; occurrences after the first MUST be ignored by parsers.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 897
+      line: 785
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1635
+      line: 925
+    - file: lint-http-rules/src/rules/link_header_valid.rs
+      line: 1663
     - file: lint-http-rules/src/violations/link.rs
       line: 119
     - file: lint-http-rules/src/violations/link.rs
@@ -8840,33 +8866,33 @@ sources:
     snippet: The rel parameter can, however, contain multiple link relation types.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1654
+      line: 1682
   - label: link_header_valid (14)
     section: § 3.3
     snippet: The relation type of a link conveyed in the Link header field is conveyed in the "rel" parameter's value.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1634
+      line: 1662
   - label: link_header_valid (15)
     section: § 3.3
     snippet: ext-rel-type   = URI ; Section 3 of [RFC3986]
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1711
+      line: 1739
   - label: link_header_valid (16)
     section: § 3.3
     snippet: reg-rel-type   = LOALPHA *( LOALPHA / DIGIT / "." / "-" )
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1710
+      line: 1738
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1827
+      line: 1855
   - label: relation-type alternation
     section: § 3.3
     snippet: relation-type  = reg-rel-type / ext-rel-type
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1709
+      line: 1737
     - file: lint-http-rules/src/violations/link.rs
       line: 327
   - label: rel value production
@@ -8874,7 +8900,7 @@ sources:
     snippet: relation-type *( 1*SP relation-type )
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1653
+      line: 1681
     - file: lint-http-rules/src/violations/link.rs
       line: 273
     - file: lint-http-rules/src/violations/link.rs
@@ -8884,31 +8910,31 @@ sources:
     snippet: Its value MUST be quoted if it contains a semicolon (";") or comma (",").
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1492
+      line: 1520
   - label: link_header_valid (18)
     section: § 3.4.1
     snippet: The "title*" link-param can be used to encode this attribute in a different character set and/or contain language information as per [RFC8187].
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1356
+      line: 1384
   - label: link_header_valid (19)
     section: § 3.4.1
     snippet: 'The ABNF for the hreflang parameter''s value is:'
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1454
+      line: 1482
   - label: link_header_valid (20)
     section: § 3.4.1
     snippet: 'The ABNF for the media parameter''s value is:'
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1491
+      line: 1519
   - label: type value ABNF
     section: § 3.4.1
     snippet: 'The ABNF for the type parameter''s value is:'
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1468
+      line: 1496
     - file: lint-http-rules/src/violations/link.rs
       line: 164
   - label: link_header_valid (21)
@@ -8916,25 +8942,25 @@ sources:
     snippet: The title attribute MUST NOT appear more than once in a given link; occurrences after the first MUST be ignored by parsers.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 899
+      line: 927
   - label: link_header_valid (22)
     section: § 3.4.1
     snippet: The title* link-param MUST NOT appear more than once in a given link-value; occurrences after the first MUST be ignored by parsers.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 900
+      line: 928
   - label: link_header_valid (23)
     section: § 3.4.1
     snippet: The type attribute MUST NOT appear more than once in a given link-value; occurrences after the first MUST be ignored by parsers.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 901
+      line: 929
   - label: attribute at most once
     section: § 3.4.1
     snippet: There MUST NOT be more than one media attribute in a link-value; occurrences after the first MUST be ignored by parsers.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 898
+      line: 926
     - file: lint-http-rules/src/violations/link.rs
       line: 141
   - label: link_header_valid (24)
@@ -8942,25 +8968,25 @@ sources:
     snippet: Such target attributes MAY be defined to use the encoding in [RFC8187] (e.g., "example" and "example*").
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1355
+      line: 1383
   - label: link_header_valid (25)
     section: § 6
     snippet: Similarly, the anchor parameter of the Link header field does not support IRIs; therefore, IRIs must be converted to URIs before inclusion there.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 923
+      line: 951
   - label: link_header_valid (26)
     section: § B.2
     snippet: Let relations_string be the second item of the first tuple of link_parameters whose first item matches the string "rel" or the empty string ("") if it is not present.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1395
+      line: 1423
   - label: link_header_valid (27)
     section: § B.3
     snippet: If the last character of parameter_name is an asterisk ("*"), decode parameter_value according to [RFC8187].
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1354
+      line: 1382
 - label: RFC 8297
   url: https://www.rfc-editor.org/rfc/rfc8297.html
   fragments:
@@ -9826,7 +9852,7 @@ sources:
     - file: lint-http-rules/src/rules/status_206_required_fields.rs
       line: 144
     - file: lint-http-rules/src/violations/status.rs
-      line: 320
+      line: 338
   - label: accept_ranges_on_partial_content
     section: § 14.2
     snippet: A server MUST ignore a Range header field received with a request method that is unrecognized or for which range handling is not defined.
@@ -9852,7 +9878,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 247
     - file: lint-http-rules/src/violations/status.rs
-      line: 422
+      line: 440
   - label: accept_ranges_on_partial_content (4)
     section: § 14.2
     snippet: The "Range" header field on a GET request modifies the method semantics to request transfer of only one or more subranges of the selected representation data (Section 8.1), rather than the entire selected representation.
@@ -10030,7 +10056,7 @@ sources:
     - file: lint-http-rules/src/rules/status_code_semantics.rs
       line: 220
     - file: lint-http-rules/src/violations/status.rs
-      line: 1054
+      line: 1072
   - label: authorization_credentials_valid
     section: § 11.6.2
     snippet: Its value consists of credentials containing the authentication information of the user agent for the realm of the resource being requested
@@ -10128,7 +10154,7 @@ sources:
     - file: lint-http-rules/src/rules/status_304_required_fields.rs
       line: 160
     - file: lint-http-rules/src/violations/status.rs
-      line: 860
+      line: 878
   - label: challenge
     section: § 11.7.1
     snippet: 'Proxy-Authenticate = #challenge'
@@ -10342,9 +10368,9 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 888
     - file: lint-http-rules/src/violations/status.rs
-      line: 913
+      line: 931
     - file: lint-http-rules/src/violations/status.rs
-      line: 989
+      line: 1007
   - label: conditional_request_handling (4)
     section: § 13.1.2
     snippet: If the field value is "*", the condition is false if the origin server has a current representation for the target resource.
@@ -10356,7 +10382,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 889
     - file: lint-http-rules/src/violations/status.rs
-      line: 954
+      line: 972
   - label: conditional_request_handling (5)
     section: § 13.1.2
     snippet: If the field value is a list of entity tags, the condition is false if one of the listed tags matches the entity tag of the selected representation.
@@ -11186,7 +11212,7 @@ sources:
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
       line: 282
     - file: lint-http-rules/src/violations/status.rs
-      line: 1271
+      line: 1289
   - label: head_status_matches_get (2)
     section: § 15.5.6
     snippet: The origin server MUST generate an Allow header field in a 405 response containing a list of the target resource's currently supported methods.
@@ -11198,7 +11224,7 @@ sources:
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
       line: 281
     - file: lint-http-rules/src/violations/status.rs
-      line: 1239
+      line: 1257
   - label: head_status_matches_get (3)
     section: § 15.6.2
     snippet: The 501 (Not Implemented) status code indicates that the server does not support the functionality required to fulfill the request.
@@ -11326,7 +11352,7 @@ sources:
     snippet: A recipient MUST parse for such bad whitespace and remove it before interpreting the protocol element.
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1294
+      line: 1322
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
       line: 418
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
@@ -11498,7 +11524,7 @@ sources:
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
       line: 24
     - file: lint-http-rules/src/violations/status.rs
-      line: 1485
+      line: 1503
     - file: lint-http/src/proxy/upstream_h3.rs
       line: 464
   - label: lint-http-core/src/http_version.rs
@@ -11552,7 +11578,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 732
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1396
+      line: 1424
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
       line: 272
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
@@ -11608,7 +11634,7 @@ sources:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 350
     - file: lint-http-rules/src/violations/status.rs
-      line: 663
+      line: 681
   - label: lint-http-rules/src/helpers/accept_ranges.rs
     section: § 14.1
     snippet: All range unit names are case-insensitive and ought to be registered within the "HTTP Range Unit Registry", as defined in Section 16.5.1.
@@ -12044,7 +12070,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1126
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1293
+      line: 1321
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
       line: 417
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
@@ -12156,7 +12182,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
       line: 267
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 1051
+      line: 1079
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
       line: 475
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
@@ -12430,7 +12456,7 @@ sources:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
       line: 250
     - file: lint-http-rules/src/violations/status.rs
-      line: 423
+      line: 441
   - label: lint-http-rules/src/helpers/content_range.rs (5)
     section: § 14.1.2
     snippet: In the byte-range syntax, first-pos, last-pos, and suffix-length are expressed as decimal number of octets.  Since there is no predefined limit to the length of content, recipients MUST anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows.
@@ -12904,7 +12930,7 @@ sources:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 650
     - file: lint-http-rules/src/rules/link_header_valid.rs
-      line: 863
+      line: 891
     - file: lint-http-rules/src/violations/quoted_pair.rs
       line: 48
   - label: lint-http-rules/src/helpers/list.rs (4)
@@ -13354,7 +13380,7 @@ sources:
     - file: lint-http-rules/src/rules/status_205_reset_content.rs
       line: 80
     - file: lint-http-rules/src/violations/status.rs
-      line: 1348
+      line: 1366
   - label: lint-http-rules/src/helpers/response_content.rs (2)
     section: § 15.3.7.1
     snippet: If a single part is being transferred, the server generating the 206 response MUST generate a Content-Range header field, describing what range of the selected representation is enclosed, and a content consisting of the range.
@@ -13494,7 +13520,7 @@ sources:
     - file: lint-http-rules/src/rules/status_206_required_fields.rs
       line: 41
     - file: lint-http-rules/src/violations/status.rs
-      line: 369
+      line: 387
   - label: lint-http-rules/src/helpers/same_request.rs (2)
     section: § 15.4.5
     snippet: 'The server generating a 304 response MUST generate any of the following header fields that would have been sent in a 200 (OK) response to the same request:'
@@ -13508,7 +13534,7 @@ sources:
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
       line: 217
     - file: lint-http-rules/src/violations/status.rs
-      line: 737
+      line: 755
   - label: lint-http-rules/src/helpers/status.rs
     section: § 15
     snippet: However, a client MUST understand the class of any status code, as indicated by the first digit, and treat an unrecognized status code as being equivalent to the x00 status code of that class.
@@ -13546,7 +13572,7 @@ sources:
     - file: lint-http-rules/src/rules/status_1xx_vs_request_version.rs
       line: 11
     - file: lint-http-rules/src/violations/status.rs
-      line: 1459
+      line: 1477
     - file: lint-http/src/proxy/websocket/mod.rs
       line: 50
   - label: 3xx redirection class
@@ -14104,7 +14130,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 170
     - file: lint-http-rules/src/violations/status.rs
-      line: 1380
+      line: 1398
     - file: lint-http/src/proxy/websocket/handshake.rs
       line: 174
   - label: no_body_for_1xx_204_304 (2)
@@ -14128,7 +14154,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 165
     - file: lint-http-rules/src/violations/status.rs
-      line: 1325
+      line: 1343
   - label: no_body_for_1xx_204_304 (5)
     section: § 8.6
     snippet: A server MAY send a Content-Length header field in a 304 (Not Modified) response to a conditional GET request (Section 15.4.5); a server MUST NOT send Content-Length in such a response unless its field value equals the decimal number of octets that would have been sent in the content of a 200 (OK) response to the same request.
@@ -14146,7 +14172,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 250
     - file: lint-http-rules/src/violations/status.rs
-      line: 1403
+      line: 1421
   - label: no_connection_specific_fields
     section: § 7.6.1
     snippet: 'This includes but is not limited to:'
@@ -14590,7 +14616,7 @@ sources:
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 73
     - file: lint-http-rules/src/violations/status.rs
-      line: 738
+      line: 756
   - label: redirect_chain_valid (7)
     section: § 15.4.6
     snippet: The 305 (Use Proxy) status code was defined in a previous version of this specification and is now deprecated (Appendix B of [RFC7231]).
@@ -14630,7 +14656,7 @@ sources:
     - file: lint-http-rules/src/rules/redirect_status_and_location_valid.rs
       line: 59
     - file: lint-http-rules/src/violations/status.rs
-      line: 1214
+      line: 1232
   - label: referer_uri_valid
     section: § 10.1.3
     snippet: A user agent MUST NOT include the fragment and userinfo components of the URI reference [URI], if any, when generating the Referer field value.
@@ -14952,77 +14978,77 @@ sources:
     snippet: Alternatively, if the request is a state-changing operation that appears to have already been applied to the selected representation, the origin server MAY respond with a 2xx (Successful) status code
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 916
+      line: 934
     - file: lint-http-rules/src/violations/status.rs
-      line: 1023
+      line: 1041
   - label: status (2)
     section: § 13.1.1
     snippet: An origin server that evaluates an If-Match condition MUST NOT perform the requested method if the condition evaluates to false.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 914
+      line: 932
     - file: lint-http-rules/src/violations/status.rs
-      line: 1022
+      line: 1040
   - label: status (3)
     section: § 13.1.4
     snippet: An origin server that evaluates an If-Unmodified-Since condition MUST NOT perform the requested method if the condition evaluates to false.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 915
+      line: 933
   - label: status (4)
     section: § 13.2.1
     snippet: a recipient cache or origin server MUST evaluate received request preconditions after it has successfully performed its normal request checks and just before it would process the request content (if any) or perform the action associated with the request method.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 955
+      line: 973
   - label: status (5)
     section: § 15.2.2
     snippet: The 101 (Switching Protocols) status code indicates that the server understands and is willing to comply with the client's request, via the Upgrade header field (Section 7.8), for a change in the application protocol being used on this connection.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 589
+      line: 607
   - label: status (6)
     section: § 15.3.7
     snippet: A 206 response is heuristically cacheable; i.e., unless otherwise indicated by explicit cache controls (see Section 4.2.2 of [CACHING]).
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 370
+      line: 388
   - label: status (7)
     section: § 15.3.7.2
     snippet: A server MUST NOT generate a multipart response to a request for a single range, since a client that does not request multiple parts might not support multipart responses.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 451
+      line: 469
   - label: status (8)
     section: § 15.4.2
     snippet: For historical reasons, a user agent MAY change the request method from POST to GET for the subsequent request. If this behavior is undesired, the 308 (Permanent Redirect) status code can be used instead.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 1163
+      line: 1181
   - label: status (9)
     section: § 15.4.3
     snippet: For historical reasons, a user agent MAY change the request method from POST to GET for the subsequent request. If this behavior is undesired, the 307 (Temporary Redirect) status code can be used instead.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 1184
+      line: 1202
   - label: status (10)
     section: § 15.5.2
     snippet: If the 401 response contains the same challenge as the prior response, and the user agent has already attempted authentication at least once, then the user agent SHOULD present the enclosed representation to the user, since it usually contains relevant diagnostic information.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 1106
+      line: 1124
   - label: status (11)
     section: § 7.8
     snippet: A server MUST NOT switch to a protocol that was not indicated by the client in the corresponding request's Upgrade header field.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 545
+      line: 563
   - label: status (12)
     section: § 9.3.4
     snippet: If the target resource does not have a current representation and the PUT successfully creates one, then the origin server MUST inform the user agent by sending a 201 (Created) response.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 953
+      line: 971
   - label: status_101_switching_protocols
     section: § 7.8
     snippet: A server that sends a 101 (Switching Protocols) response MUST send an Upgrade header field to indicate the new protocol(s) to which the connection is being switched; if multiple protocol layers are being switched, the sender MUST list the protocols in layer-ascending order.
@@ -15076,7 +15102,7 @@ sources:
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
       line: 34
     - file: lint-http-rules/src/violations/status.rs
-      line: 1301
+      line: 1319
   - label: status_200_vs_204_body_consistent (4)
     section: § 15.3.1
     snippet: The 200 (OK) status code indicates that the request has succeeded.
@@ -15114,7 +15140,7 @@ sources:
     - file: lint-http-rules/src/rules/status_304_representation_metadata.rs
       line: 139
     - file: lint-http-rules/src/violations/status.rs
-      line: 690
+      line: 708
   - label: status_304_representation_metadata (2)
     section: § 8.2
     snippet: Representation header fields provide metadata about the representation.
@@ -15182,7 +15208,7 @@ sources:
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
       line: 235
     - file: lint-http-rules/src/violations/status.rs
-      line: 399
+      line: 417
   - label: status_code_semantics
     section: § 11.6.1
     snippet: A proxy forwarding a response MUST NOT modify any WWW-Authenticate header fields in that response.
@@ -15242,7 +15268,7 @@ sources:
     - file: lint-http-rules/src/rules/status_code_semantics.rs
       line: 258
     - file: lint-http-rules/src/violations/status.rs
-      line: 1133
+      line: 1151
   - label: status_code_semantics (9)
     section: § A
     snippet: Proxy-Authenticate = [ challenge *( OWS "," OWS challenge ) ]
@@ -15262,7 +15288,7 @@ sources:
     - file: lint-http-rules/src/rules/status_code_valid_range.rs
       line: 142
     - file: lint-http-rules/src/violations/status.rs
-      line: 1213
+      line: 1231
   - label: status_code_valid_range (2)
     section: § 15
     snippet: Implementations often use three-digit integer values outside of that range (i.e., 600..999) for internal communication of non-HTTP status (e.g., library errors).
@@ -17040,7 +17066,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 298
     - file: lint-http-rules/src/violations/status.rs
-      line: 1424
+      line: 1442
   - label: post_creates_resource
     section: § 3.3
     snippet: Otherwise, the target URI's combined path and query component is the request-target.
@@ -17651,7 +17677,7 @@ sources:
     snippet: HTTP/2 does not support the 101 (Switching Protocols) informational status code (Section 15.2.2 of [HTTP]).
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 501
+      line: 519
   - label: status_101_switching_protocols
     section: § 11.2
     snippet: 'Description: (OBSOLETE) Hypertext Transfer Protocol version 2 (HTTP/2)'
@@ -18072,7 +18098,7 @@ sources:
     - file: lint-http-rules/src/rules/status_426_upgrade_valid.rs
       line: 184
     - file: lint-http-rules/src/violations/status.rs
-      line: 502
+      line: 520
   - label: the TE exception
     section: § 4.2
     snippet: The only exception to this is the TE header field, which MAY be present in an HTTP/3 request header; when it is, it MUST NOT contain any value other than "trailers".
