@@ -32,7 +32,7 @@ impl RuleMeta for StrictTransportSecurityRedirectPresent {
     }
 
     fn description(&self) -> &'static str {
-        "Reads the answer to a request made over `http` to a host that has already sent this client an HSTS policy over `https`. RFC 6797 §7.2 has such a host answer with a permanent redirect, such as `301`, whose `Location` is an `https` URI. A user agent holding the policy never sends the request, since it rewrites the URI itself; the client that does is one with no policy yet, or one whose policy expired, and the redirect is how it reaches `https` and reads the policy.\n\n**Anything else is reported at `warn`**, from the SHOULD: content served over `http`, an error status, a `302` or `307`, and a permanent redirect whose `Location` is not `https`. The finding names what was sent. §7.2's note gives the reasons the sentence is not a MUST, the risk of server-side redirects and sites whose third-party parts break when redirected, and the finding does not weigh them for the deployment.\n\n**The host is known from the same client's history**: an earlier `https` response from the same host carrying a `Strict-Transport-Security` whose first line states a `max-age` above zero. A host never seen over `https`, one whose last policy was `max-age=0`, and a request whose transport the capture does not state are not asked."
+        "Reads the answer to a request made over `http` to a host that has already sent this client an HSTS policy over `https`. RFC 6797 §7.2 has such a host answer with a permanent redirect, such as `301`, whose `Location` is an `https` URI. A user agent holding the policy never sends the request, since it rewrites the URI itself; the client that does is one with no policy yet, or one whose policy expired, and the redirect is how it reaches `https` and reads the policy.\n\n**Anything else is reported at `warn`**, from the SHOULD: content served over `http`, an error status, a `302` or `307`, and a permanent redirect whose `Location` is not `https`. The finding names what was sent. §7.2's note gives the reasons the sentence is not a MUST, the risk of server-side redirects and sites whose third-party parts break when redirected, and the finding does not weigh them for the deployment.\n\n**The host is known from the same client's history**: an earlier `https` response from the same host carrying a `Strict-Transport-Security` whose first line states a `max-age` above zero. A host never seen over `https`, one whose last policy was `max-age=0`, a host written as an IP address, which §8.1.1 has a user agent never note as an HSTS host, and a request whose transport the capture does not state are not asked."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -129,6 +129,12 @@ impl Rule for StrictTransportSecurityRedirectPresent {
                 return None;
             }
             let host = target_uri_host(&tx.request.uri, &tx.request.headers)?;
+            // An address is never a host a user agent keeps a policy for, so
+            // no redirect sends a client anywhere it would read one.
+            // cite(RFC 6797 § 8.1.1): "If the substring matching the host production from the Request-URI (of the message to which the host responded) syntactically matches the IP-literal or IPv4address productions from Section 3.2.2 of [RFC3986], then the UA MUST NOT note this host as a Known HSTS Host."
+            if host.starts_with('[') || host.parse::<std::net::Ipv4Addr>().is_ok() {
+                return None;
+            }
             // The latest policy this client was sent by the host over a
             // secure transport; one retired by `max-age=0` makes it no longer
             // a host with a policy to send the client to.
@@ -302,6 +308,9 @@ mod tests {
     #[case::host_any_case(vec![secure("max-age=600")], "http://EXAMPLE.com/", true)]
     #[case::secure_request(vec![secure("max-age=600")], "https://example.com/", false)]
     #[case::transport_unstated(vec![secure("max-age=600")], "/", false)]
+    #[case::ipv4_host(vec![exchange("https://192.0.2.1/", 200, &[("strict-transport-security", "max-age=600")])], "http://192.0.2.1/", false)]
+    #[case::ipv6_host(vec![exchange("https://[2001:db8::1]/", 200, &[("strict-transport-security", "max-age=600")])], "http://[2001:db8::1]/", false)]
+    #[case::numeric_label_name(vec![exchange("https://1.2.3.example/", 200, &[("strict-transport-security", "max-age=600")])], "http://1.2.3.example/", true)]
     fn only_a_host_known_for_a_policy_is_asked(
         #[case] earlier: Vec<crate::http_transaction::HttpTransaction>,
         #[case] target: &str,
