@@ -443,7 +443,7 @@ headers = ["etag", "content-type", "content-length"]
     }
 
     fn description(&self) -> &'static str {
-        "Ensure responses to `HEAD` carry the header fields the server would have sent for a `GET` on the same resource. RFC 9110 §9.3.2 asks this with a SHOULD, and the configured `headers` array names the fields to compare; `Content-Length` is the exception, governed by §8.6's MUST NOT unless its value equals the octet count a `GET` would have delivered.\n\n**The comparison is evidence, not the sentence.** §9.3.2 is about the response the server *would have sent* for a `GET` at that moment, and what this rule has is the `GET`s it observed earlier. It reads all of them, and a `GET` counts only where it describes the same thing the `HEAD` does — the same status code, no `ETag` or `Last-Modified` that moved, and a request that selects the same representation under the response's `Vary` (RFC 9111 §4.1) — and then, field by field, only where every `GET` that counts gives the same answer. Two `GET`s that already disagree about a length are a resource that is not holding still, and a `HEAD` matching either of them or neither shows nothing about the server, so that field is not reported — save a `HEAD` declaring zero octets where each of them delivered content, the case below. What the rule cannot see is a representation that changed with no validator to show it and no second `GET` to disagree. For the fields §9.3.2 governs, that assumption stands behind every finding. For `Content-Length` it is not assumed but reported, because §8.6 counts octets and only a strong validator says the octets held still: where no strong `ETag` is on both responses, a misstated length and a resource that changed are the same observation, and the difference is named as undetermined rather than as §8.6's MUST NOT. A `Last-Modified` or a weak tag agreeing is not enough (RFC 9110 §8.8.1, §8.8.2.2): a page rendered on every request keeps one while its length moves. The one difference that needs no stable representation is a `HEAD` declaring zero octets for a resource a `GET` was seen to deliver content for, which stays §8.6's whatever the resource became. Where the `GET`'s own reading did not reach the end of its body, the octets it was counted for measure the reading and not the representation, and the `Content-Length` comparison declines rather than convict the later `HEAD` of an earlier client's disconnect.\n\n**The exceptions are an open class.** §9.3.2 permits a server to omit any header field whose value is determined only while generating the content, and no field announces its membership — so the rule can only excuse the ones a specification names: `Content-Length` (§8.6), `Vary` (§9.3.2's own example), `ETag` (§8.8.1 names a hash of the representation data as a tag a server has only once the data is available, and a HEAD generates none; a tag present on both and different still says the representation changed) and `Transfer-Encoding` (RFC 9112 §6.1, which also makes its value incomparable). A field outside that set which the server legitimately omitted is still reported; configure `headers` accordingly."
+        "Ensure responses to `HEAD` carry the header fields the server would have sent for a `GET` on the same resource. RFC 9110 §9.3.2 asks this with a SHOULD, and the configured `headers` array names the fields to compare; `Content-Length` is the exception, governed by §8.6's MUST NOT unless its value equals the octet count a `GET` would have delivered.\n\n**The comparison is evidence, not the sentence.** §9.3.2 is about the response the server *would have sent* for a `GET` at that moment, and what this rule has is the `GET`s it observed earlier. It reads all of them, and a `GET` counts only where it describes the same thing the `HEAD` does — the same status code, no `ETag` or `Last-Modified` that moved, a request that selects the same representation under the response's `Vary` (RFC 9111 §4.1), and the same `Range` and `If-Range`, since a `GET` asking for another range is answered with another part — and then, field by field, only where every `GET` that counts gives the same answer. Two `GET`s that already disagree about a length are a resource that is not holding still, and a `HEAD` matching either of them or neither shows nothing about the server, so that field is not reported — save a `HEAD` declaring zero octets where each of them delivered content, the case below. What the rule cannot see is a representation that changed with no validator to show it and no second `GET` to disagree. For the fields §9.3.2 governs, that assumption stands behind every finding. For `Content-Length` it is not assumed but reported, because §8.6 counts octets and only a strong validator says the octets held still: where no strong `ETag` is on both responses, a misstated length and a resource that changed are the same observation, and the difference is named as undetermined rather than as §8.6's MUST NOT. A `Last-Modified` or a weak tag agreeing is not enough (RFC 9110 §8.8.1, §8.8.2.2): a page rendered on every request keeps one while its length moves. The one difference that needs no stable representation is a `HEAD` declaring zero octets for a resource a `GET` was seen to deliver content for, which stays §8.6's whatever the resource became. Where the `GET`'s own reading did not reach the end of its body, the octets it was counted for measure the reading and not the representation, and the `Content-Length` comparison declines rather than convict the later `HEAD` of an earlier client's disconnect.\n\n**The exceptions are an open class.** §9.3.2 permits a server to omit any header field whose value is determined only while generating the content, and no field announces its membership — so the rule can only excuse the ones a specification names: `Content-Length` (§8.6), `Vary` (§9.3.2's own example), `ETag` (§8.8.1 names a hash of the representation data as a tag a server has only once the data is available, and a HEAD generates none; a tag present on both and different still says the representation changed) and `Transfer-Encoding` (RFC 9112 §6.1, which also makes its value incomparable). A field outside that set which the server legitimately omitted is still reported; configure `headers` accordingly."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -633,6 +633,18 @@ impl Rule for HeadResponseHeadersMatchGet {
                             &prev_resp.headers,
                             &tx.request.headers,
                         )
+                        // And a GET asking for another range was answered with
+                        // another part, or a multipart body around several, so
+                        // it is not this request either: a `bytes=0-9,20-29`
+                        // GET's `multipart/byteranges` is no measure of a
+                        // `bytes=0-9` HEAD's type or length.
+                        && ["range", "if-range"].iter().all(|name| {
+                            crate::helpers::headers::field_lines_as_written(&t.request.headers, name)
+                                == crate::helpers::headers::field_lines_as_written(
+                                    &tx.request.headers,
+                                    name,
+                                )
+                        })
                 })
                 .collect();
             if gets.is_empty() {
@@ -1059,6 +1071,46 @@ mod tests {
             .unwrap()
             .message
             .contains("includes header field not present on GET: 'x-foo', so a client asking HEAD for the representation's metadata is told something GET does not say"));
+    }
+
+    /// The GET § 9.3.2 names is this request with the method changed, so one
+    /// asking for another range answered for another part: nginx's HEAD
+    /// `bytes=0-9` answered 206 `image/x-icon` beside the sweep's
+    /// `bytes=0-9,20-29` GET answered `multipart/byteranges`.
+    #[rstest]
+    #[case::another_range(Some("bytes=0-9,20-29"), Some("bytes=0-9"), 0)]
+    #[case::a_range_beside_none(Some("bytes=0-9"), None, 0)]
+    #[case::the_same_range(Some("bytes=0-9"), Some("bytes=0-9"), 1)]
+    #[case::no_range_on_either(None, None, 1)]
+    fn a_get_asking_for_another_range_is_not_compared(
+        #[case] get_range: Option<&str>,
+        #[case] head_range: Option<&str>,
+        #[case] expected: usize,
+    ) {
+        let rule = HeadResponseHeadersMatchGet;
+        let mut prev =
+            make_prev_with_headers(&[("content-type", "multipart/byteranges; boundary=b")]);
+        let mut head = make_head_with_headers(&[("content-type", "image/x-icon")]);
+        prev.response.as_mut().unwrap().status = 206;
+        head.response.as_mut().unwrap().status = 206;
+        head.request.uri = prev.request.uri.clone();
+        if let Some(r) = get_range {
+            prev.request.headers.insert("range", r.parse().unwrap());
+        }
+        if let Some(r) = head_range {
+            head.request.headers.insert("range", r.parse().unwrap());
+        }
+        let found = crate::test_helpers::run_rule_all(
+            &rule,
+            &head,
+            &crate::transaction_history::TransactionHistory::from_transactions(vec![prev]),
+            &make_cfg_with_headers(vec!["content-type"]),
+        );
+        assert_eq!(
+            found.len(),
+            expected,
+            "{get_range:?} / {head_range:?}: {found:?}"
+        );
     }
 
     /// A value the HEAD writes differently states what it costs, as the two
