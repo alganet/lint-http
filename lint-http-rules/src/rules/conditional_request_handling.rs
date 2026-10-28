@@ -10,8 +10,9 @@ use crate::violations::conditional::{
 use crate::violations::etag::RFC_9110_8_8_3;
 use crate::violations::method::RFC_9110_9_3_4;
 use crate::violations::status::{
-    RFC_9110_13_1_1, RFC_9110_13_1_2, RFC_9110_15_4_5, STATUS_201_MISSING, STATUS_304_MISSING,
-    STATUS_304_UNSOLICITED, STATUS_412_AMBIGUOUS, STATUS_412_FORBIDDEN, STATUS_412_MISSING,
+    RFC_9110_13_1_1, RFC_9110_13_1_2, RFC_9110_15_4_5, RFC_9110_15_5_13, STATUS_201_MISSING,
+    STATUS_304_MISSING, STATUS_304_UNSOLICITED, STATUS_412_AMBIGUOUS, STATUS_412_FORBIDDEN,
+    STATUS_412_MISSING, STATUS_412_UNSOLICITED,
 };
 use crate::violations::ViolationDef;
 
@@ -48,12 +49,6 @@ const RFC_9110_13_2: crate::rules::SpecRef = crate::rules::SpecRef {
     section: Some("13.2"),
     url: "https://www.rfc-editor.org/rfc/rfc9110.html#section-13.2",
     note: "Evaluation of Preconditions (precedence rules)",
-};
-const RFC_9110_15_5_13: crate::rules::SpecRef = crate::rules::SpecRef {
-    spec: "RFC 9110",
-    section: Some("15.5.13"),
-    url: "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.13",
-    note: "412 Precondition Failed — a condition in the request's header fields evaluated false, which is how a 412 names the condition it answers",
 };
 const RFC_9110_8_8_2: crate::rules::SpecRef = crate::rules::SpecRef {
     spec: "RFC 9110",
@@ -1055,6 +1050,75 @@ impl ConditionalRequestHandling {
         ))
     }
 
+    /// A `GET` or `HEAD` answered `412` although its `If-Match` names, by the
+    /// strong comparison, the entity tag the resource was last seen with.
+    ///
+    /// § 13.2.2 evaluates `If-Match` first, and a true one leaves
+    /// `If-Unmodified-Since` ignored (§ 13.1.4) and hands on to
+    /// `If-None-Match`, so a request carrying that or an extension's
+    /// `If`-named field is declined: either may be the false condition. So is
+    /// a `412` whose own `ETag` the tag does not match, since that says the
+    /// representation changed, and a resource last seen with a weak tag or
+    /// none. `*` is not read.
+    // cite(RFC 9110 § 13.1.1): "An origin server MUST use the strong comparison function when comparing entity tags for If-Match (Section 8.8.3.2), since the client intends this precondition to prevent the method from being applied if there have been any changes to the representation data."
+    // cite(RFC 9110 § 13.1.4): "A recipient MUST ignore If-Unmodified-Since if the request contains an If-Match header field; the condition in If-Match is considered to be a more accurate replacement for the condition in If-Unmodified-Since, and the two are only combined for the sake of interoperating with older intermediaries that might not implement If-Match."
+    fn if_match_was_answered_412(
+        &self,
+        tx: &crate::http_transaction::HttpTransaction,
+        sent: &Preconditions,
+        history: &crate::transaction_history::TransactionHistory,
+        ctx: &crate::rules::RuleContext<'_>,
+    ) -> Option<Violation> {
+        let method = tx.request.method.as_str();
+        if !sent.if_match || sent.if_none_match || !is_get_or_head(method) {
+            return None;
+        }
+        let resp = tx.response.as_ref()?;
+        if resp.status != 412 {
+            return None;
+        }
+        let extension = tx.request.headers.keys().any(|name| {
+            let name = name.as_str();
+            (name == "if" || name.starts_with("if-"))
+                && !matches!(
+                    name,
+                    "if-match" | "if-unmodified-since" | "if-modified-since" | "if-range"
+                )
+        });
+        if extension {
+            return None;
+        }
+        let listed = listed_tags(&tx.request.headers, "if-match");
+        if is_wildcard(&listed) {
+            return None;
+        }
+        let seen = LastSeen::of(history, &tx.client);
+        let current = seen.etag.as_deref().filter(|t| !is_weak(t))?;
+        let matched = listed
+            .iter()
+            .find(|t| !is_weak(t) && t.as_str() == current)?;
+        let own = crate::helpers::validator::extract_validators_from_response(&resp.headers).0;
+        if own.as_deref().is_some_and(|tag| tag != current) {
+            return None;
+        }
+        let beside = if sent.if_unmodified_since {
+            "; it can only have been read from the request's If-Unmodified-Since, which \
+             \u{a7}13.1.4 has a recipient ignore whenever If-Match is present"
+        } else {
+            ""
+        };
+        Some(ctx.by_server().report_with(
+            &STATUS_412_UNSOLICITED,
+            format!(
+                "{method} carried If-Match: {}, the entity tag this resource was last seen with, \
+                 so by the strong comparison the condition was true; RFC 9110 \u{a7}15.5.13 \
+                 defines 412 as a condition that evaluated false, and the client is refused a \
+                 representation its own tag says is current{beside}",
+                crate::helpers::shown::shown_in_finding(matched)
+            ),
+        ))
+    }
+
     /// A `304` answering a request that was not a conditional `GET` or `HEAD`.
     ///
     /// **Read out of the request and the status line alone**, with no history:
@@ -1258,6 +1322,7 @@ static DECLARED: &[&ViolationDef] = &[
     &STATUS_201_MISSING,
     &STATUS_304_UNSOLICITED,
     &STATUS_412_FORBIDDEN,
+    &STATUS_412_UNSOLICITED,
 ];
 
 impl RuleMeta for ConditionalRequestHandling {
@@ -1404,6 +1469,11 @@ impl RuleMeta for ConditionalRequestHandling {
                 label: Some("— the same PUT answered 204, which says a representation that was there was replaced"),
                 snippet: "> PUT /new HTTP/1.1\n> If-None-Match: *\n\n< 204 No Content  HTTP/1.1",
             },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— the tag the server just sent makes If-Match true; the 412 was read from the date beside it"),
+                snippet: "> GET /resource HTTP/1.1\n\n< 200 OK  HTTP/1.1\n< ETag: \"abc\"\n\n> GET /resource HTTP/1.1\n> If-Match: \"abc\"\n> If-Unmodified-Since: Mon, 01 Jan 1990 00:00:00 GMT\n\n< 412 Precondition Failed  HTTP/1.1",
+            },
         ]
     }
 }
@@ -1448,7 +1518,8 @@ impl Rule for ConditionalRequestHandling {
             self.if_none_match_was_evaluated(tx, &sent, ctx)
                 .or_else(|| self.if_modified_since_was_evaluated(tx, &sent, ctx))
                 .or_else(|| self.precondition_on_state_change_was_evaluated(tx, history, ctx))
-                .or_else(|| self.if_none_match_was_answered_412(tx, &sent, ctx)),
+                .or_else(|| self.if_none_match_was_answered_412(tx, &sent, ctx))
+                .or_else(|| self.if_match_was_answered_412(tx, &sent, history, ctx)),
         );
         out.extend(unsolicited);
         out
@@ -2134,6 +2205,59 @@ mod tests {
             found[0].message.contains("304"),
             "the finding names the status that was owed"
         );
+    }
+
+    /// A `412` to a `GET` whose `If-Match` is the tag the resource was last
+    /// seen with is reported; the date beside it is named as ignored; a weak
+    /// last tag, another tag, a `412` naming a new tag of its own, `*`, an
+    /// `If-None-Match` beside, or a state-changing method are not read.
+    #[rstest]
+    #[case::tag_alone("GET", "\"a\"", "\"a\"", &[], &[], Some(false))]
+    #[case::date_beside("GET", "\"a\"", "\"a\"", &[("if-unmodified-since", "Mon, 01 Jan 1990 00:00:00 GMT")], &[], Some(true))]
+    #[case::head("HEAD", "\"a\"", "\"a\"", &[], &[], Some(false))]
+    #[case::last_tag_weak("GET", "W/\"a\"", "W/\"a\"", &[], &[], None)]
+    #[case::another_tag("GET", "\"b\"", "\"a\"", &[], &[], None)]
+    #[case::wildcard("GET", "*", "\"a\"", &[], &[], None)]
+    #[case::moved_says_the_412("GET", "\"a\"", "\"a\"", &[], &[("etag", "\"c\"")], None)]
+    #[case::same_tag_on_the_412("GET", "\"a\"", "\"a\"", &[], &[("etag", "\"a\"")], Some(false))]
+    #[case::none_match_beside("GET", "\"a\"", "\"a\"", &[("if-none-match", "\"a\"")], &[], None)]
+    #[case::state_changing("PUT", "\"a\"", "\"a\"", &[], &[], None)]
+    fn a_412_to_a_true_if_match_is_unsolicited(
+        #[case] method: &str,
+        #[case] if_match: &str,
+        #[case] last: &str,
+        #[case] beside: &[(&str, &str)],
+        #[case] on_412: &[(&str, &str)],
+        #[case] reported: Option<bool>,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(412, on_412);
+        let mut pairs = vec![("if-match", if_match)];
+        pairs.extend_from_slice(beside);
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&pairs);
+        tx.request.method = method.to_string();
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
+            make_prev_with_headers(&[("etag", last)]),
+        ]);
+        let found = crate::test_helpers::run_rule_all(
+            &ConditionalRequestHandling,
+            &crate::test_helpers::recorded_after(tx, &history),
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "conditional_request_handling",
+            ]),
+        );
+        let hit = found
+            .iter()
+            .find(|v| v.violation == "status_412_unsolicited");
+        assert_eq!(hit.is_some(), reported.is_some(), "{found:?}");
+        if let (Some(v), Some(named)) = (hit, reported) {
+            assert_eq!(
+                v.message.contains("ignore whenever If-Match is present"),
+                named,
+                "{}",
+                v.message
+            );
+        }
     }
 
     /// A matching tag answered 200 beside an `If-Modified-Since` says the date

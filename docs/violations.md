@@ -599,6 +599,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [status_412_ambiguous](violations/status_412_ambiguous.md) — A false precondition is answered with success, and nothing shows whether the change was already in place
 - [status_412_forbidden](violations/status_412_forbidden.md) — A GET or HEAD whose If-None-Match was false is answered 412 rather than 304
 - [status_412_missing](violations/status_412_missing.md) — A false precondition on a state-changing request is answered with success rather than 412
+- [status_412_unsolicited](violations/status_412_unsolicited.md) — 412 Precondition Failed answers a GET or HEAD whose If-Match the server's own tag makes true
 - [status_416_missing](violations/status_416_missing.md) — A 206 answers a range set no range of which is satisfiable
 - [status_416_unsolicited](violations/status_416_unsolicited.md) — 416 Range Not Satisfiable answers a request that named no range
 - [status_417_ignored](violations/status_417_ignored.md) — A request repeats an expectation a 417 already refused

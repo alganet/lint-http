@@ -27,6 +27,7 @@ Warn when a conditional request names a validator (ETag / Last-Modified) that no
 - [status_412_ambiguous](../violations/status_412_ambiguous.md) — A false precondition is answered with success, and nothing shows whether the change was already in place
 - [status_412_forbidden](../violations/status_412_forbidden.md) — A GET or HEAD whose If-None-Match was false is answered 412 rather than 304
 - [status_412_missing](../violations/status_412_missing.md) — A false precondition on a state-changing request is answered with success rather than 412
+- [status_412_unsolicited](../violations/status_412_unsolicited.md) — 412 Precondition Failed answers a GET or HEAD whose If-Match the server's own tag makes true
 
 ## Specifications
 
@@ -39,7 +40,7 @@ Warn when a conditional request names a validator (ETag / Last-Modified) that no
 - [RFC 9110 §8.8.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.8.3): Entity Tags — `entity-tag = [ weak ] opaque-tag`, `weak = %s"W/"` (case-sensitive by the `%s` prefix), `opaque-tag = DQUOTE *etagc DQUOTE`, and `etagc` as VCHAR minus the DQUOTE plus obs-text
 - [RFC 9110 §8.8.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.8.2): Last-Modified header field
 - [RFC 9110 §15.4.5](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.4.5): 304 Not Modified — the fields a 304 MUST send, the SHOULD NOT against any other representation metadata unless it guides cache updates, and the response being terminated by the end of the header section
-- [RFC 9110 §15.5.13](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.13): 412 Precondition Failed — a condition in the request's header fields evaluated false, which is how a 412 names the condition it answers
+- [RFC 9110 §15.5.13](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.13): 412 Precondition Failed — one or more conditions given in the request header fields evaluated to false when tested on the server
 - [RFC 9110 §9.3.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.3.4): PUT — the MUST asking an origin server whose PUT created the target's representation to answer 201, and the 200 or 204 it reserves for one that was modified
 
 ## Configuration
@@ -298,4 +299,19 @@ enabled = true
 > If-None-Match: *
 
 < 204 No Content  HTTP/1.1
+```
+
+### ❌ Bad — the tag the server just sent makes If-Match true; the 412 was read from the date beside it
+
+```http
+> GET /resource HTTP/1.1
+
+< 200 OK  HTTP/1.1
+< ETag: "abc"
+
+> GET /resource HTTP/1.1
+> If-Match: "abc"
+> If-Unmodified-Since: Mon, 01 Jan 1990 00:00:00 GMT
+
+< 412 Precondition Failed  HTTP/1.1
 ```
