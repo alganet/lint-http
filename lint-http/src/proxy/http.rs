@@ -278,13 +278,24 @@ impl TargetUri {
 /// asterisk-form one is written with the empty path the asterisk stands for.
 fn recorded_target(uri: &Uri, target: Option<&TargetUri>) -> String {
     match target {
-        None if uri.path() == "*" => format!(
+        None => recorded_absolute_target(uri),
+        Some(target) => target.to_target_string(),
+    }
+}
+
+/// The record of a request whose `Uri` already carries its scheme and
+/// authority, as every HTTP/2 and HTTP/3 request does: the `Uri` printed,
+/// except that `:path *` is written as the empty path it stands for, where
+/// printing would glue the asterisk onto the authority.
+pub(crate) fn recorded_absolute_target(uri: &Uri) -> String {
+    if uri.path() == "*" {
+        format!(
             "{}://{}",
             uri.scheme_str().unwrap_or_default(),
             uri.authority().map(|a| a.as_str()).unwrap_or_default()
-        ),
-        None => uri.to_string(),
-        Some(target) => target.to_target_string(),
+        )
+    } else {
+        uri.to_string()
     }
 }
 
