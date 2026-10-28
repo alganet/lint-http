@@ -129,6 +129,15 @@ pub const RFC_9113_8_6: SpecRef = SpecRef {
 /// What a 304 is for, the fields it owes, and the SHOULD NOT that keeps
 /// everything else off it. The goal stated in the same sentence is the reason:
 /// a response whose whole point is to transfer as little as possible.
+/// 412 Precondition Failed: a condition in the request's header fields
+/// evaluated to false.
+pub const RFC_9110_15_5_13: SpecRef = SpecRef {
+    spec: "RFC 9110",
+    section: Some("15.5.13"),
+    url: "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.13",
+    note: "412 Precondition Failed — one or more conditions given in the request header fields evaluated to false when tested on the server",
+};
+
 pub const RFC_9110_15_4_5: SpecRef = SpecRef {
     spec: "RFC 9110",
     section: Some("15.4.5"),
@@ -1012,6 +1021,37 @@ defects! {
         default_severity: Severity::Error,
         spec: &[RFC_9110_13_1_2],
         strength: Strength::Must,
+    }
+
+    /// A `GET` or `HEAD` answered `412` whose `If-Match` names, by the strong
+    /// comparison, the entity tag the resource was last seen with.
+    ///
+    /// **The definition is the sentence**, as it is for
+    /// [`STATUS_304_UNSOLICITED`]: § 15.5.13 has a `412` say a condition
+    /// evaluated false, and a tag the server itself sent the client, still
+    /// current by everything since, is the true one. The deployed shape is a
+    /// server that also read an `If-Unmodified-Since` beside the tag, which
+    /// § 13.1.4 has a recipient ignore whenever `If-Match` is present; the
+    /// finding says so where the request carried both.
+    ///
+    /// **Read only where nothing else can have been false.** A request that
+    /// also carried `If-None-Match` or an extension's `If`-named field is
+    /// declined; so is a `412` that carries an `ETag` of its own the tag does
+    /// not match, which says the representation changed; so is a resource
+    /// last seen with a weak tag, which the strong comparison never matches,
+    /// or with none. `*` is not read.
+    ///
+    /// **`_unsolicited`**: the status answers a condition the request did not
+    /// fail. `warn`, with [`STATUS_304_UNSOLICITED`]: no sentence prohibits it,
+    /// since the definition says what the code indicates.
+    ///
+    // cite(RFC 9110 § 15.5.13): "The 412 (Precondition Failed) status code indicates that one or more conditions given in the request header fields evaluated to false when tested on the server"
+    STATUS_412_UNSOLICITED = {
+        id: "status_412_unsolicited",
+        title: "412 Precondition Failed answers a GET or HEAD whose If-Match the server's own tag makes true",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_9110_15_5_13],
     }
 
     /// A state-changing request whose `If-Match` or `If-Unmodified-Since`
