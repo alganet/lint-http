@@ -143,7 +143,7 @@ impl Rule for AcceptEncodingAndContentEncodingConsistent {
             let denoted = crate::helpers::content_coding::coding_denoted(first);
             let named = crate::helpers::shown::shown_in_finding(first);
             let how = match prefs.iter().find(|(name, _)| *name == denoted) {
-                Some(_) => format!("gives {named} a weight of 0, which is \"not acceptable\""),
+                Some(_) => format!("gives {named} a weight of 0 (\"not acceptable\")"),
                 None if prefs.iter().any(|(name, _)| name == "*") => {
                     format!("lists no {named} and gives `*` a weight of 0")
                 }
@@ -153,7 +153,7 @@ impl Rule for AcceptEncodingAndContentEncodingConsistent {
             Some(ctx.report_with(
                 &CONTENT_CODING_CONFLICTING,
                 format!(
-                    "Content-Encoding {} answers Accept-Encoding: '{}', which {how}, while it \
+                    "Content-Encoding {} answers Accept-Encoding: '{}', which {how} and \
                      accepts the uncoded representation: RFC 9110 \u{a7}12.5.3 has the origin send \
                      no content coding then, and a client that refused the coding is handed octets \
                      it said it cannot use; send the representation uncoded",
