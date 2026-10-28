@@ -927,12 +927,23 @@ impl ConditionalRequestHandling {
             .iter()
             .find(|tag| crate::helpers::validator::inm_matches_known(tag, &etag))?;
 
+        // A server that answers 200 here has often read the date beside the
+        // tag (nginx evaluates both), so the finding says the date is not the
+        // server's to read: an operator told only that the tag matched would
+        // look for a server that ignores If-None-Match.
+        // cite(RFC 9110 § 13.1.3): "A recipient MUST ignore If-Modified-Since if the request contains an If-None-Match header field; the condition in If-None-Match is considered to be a more accurate replacement for the condition in If-Modified-Since, and the two are only combined for the sake of interoperating with older intermediaries that might not implement If-None-Match."
+        let beside = if sent.if_modified_since {
+            "; the request's If-Modified-Since does not change that, since \u{a7}13.1.3 has a \
+             recipient ignore it whenever If-None-Match is present"
+        } else {
+            ""
+        };
         Some(ctx.by_server().report_with(
             &STATUS_304_MISSING,
             format!(
                 "{method} carried If-None-Match: {matched}, which weakly matches the response's \
                  ETag {etag}, so the condition was false; the server answered {answered} where \
-                 RFC 9110 \u{a7}13.1.2 requires a 304 (Not Modified) for GET or HEAD"
+                 RFC 9110 \u{a7}13.1.2 requires a 304 (Not Modified) for GET or HEAD{beside}"
             ),
         ))
     }
@@ -2122,6 +2133,48 @@ mod tests {
         assert!(
             found[0].message.contains("304"),
             "the finding names the status that was owed"
+        );
+    }
+
+    /// A matching tag answered 200 beside an `If-Modified-Since` says the date
+    /// was not the server's to read (nginx evaluates both); the same tag alone
+    /// says nothing about a date.
+    #[rstest]
+    #[case::date_beside_the_tag(Some("Mon, 01 Jan 1990 00:00:00 GMT"), true)]
+    #[case::tag_alone(None, false)]
+    fn a_date_beside_a_matching_tag_is_named_as_ignored(
+        #[case] since: Option<&str>,
+        #[case] named: bool,
+    ) {
+        let mut tx =
+            crate::test_helpers::make_test_transaction_with_response(200, &[("etag", "\"a\"")]);
+        let mut pairs = vec![("if-none-match", "\"a\"")];
+        if let Some(d) = since {
+            pairs.push(("if-modified-since", d));
+        }
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&pairs);
+        tx.request.method = "GET".to_string();
+        let history = crate::transaction_history::TransactionHistory::from_transactions(vec![
+            make_prev_with_headers(&[("etag", "\"a\"")]),
+        ]);
+        let found = crate::test_helpers::run_rule_all(
+            &ConditionalRequestHandling,
+            &crate::test_helpers::recorded_after(tx, &history),
+            &history,
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "conditional_request_handling",
+            ]),
+        );
+        let hit = found
+            .iter()
+            .find(|v| v.violation == "status_304_missing")
+            .expect("the matching tag answered 200 is reported");
+        assert_eq!(
+            hit.message
+                .contains("ignore it whenever If-None-Match is present"),
+            named,
+            "{}",
+            hit.message
         );
     }
 
