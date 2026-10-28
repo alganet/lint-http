@@ -17119,7 +17119,7 @@ sources:
     - file: lint-http/src/proxy/http.rs
       line: 208
     - file: lint-http/src/proxy/http.rs
-      line: 363
+      line: 382
   - label: request-target forms
     section: § 3.2
     snippet: request-target = origin-form / absolute-form / authority-form / asterisk-form
@@ -17171,7 +17171,7 @@ sources:
     - file: lint-http/src/proxy/http.rs
       line: 186
     - file: lint-http/src/proxy/http.rs
-      line: 292
+      line: 307
   - label: lint-http-rules/src/helpers/response_content.rs
     section: § 6.3
     snippet: Any 2xx (Successful) response to a CONNECT request implies that the connection will become a tunnel immediately after the empty line that concludes the header fields.
@@ -17231,7 +17231,7 @@ sources:
     snippet: When a client wishes to request OPTIONS for the server as a whole
     cited_by:
     - file: lint-http/src/proxy/http.rs
-      line: 364
+      line: 383
   - label: lint-http/src/proxy/websocket/handshake.rs
     section: § 3.2.1
     snippet: If the target URI's path component is empty, the client MUST send "/" as the path within the origin-form of request-target.
@@ -17635,6 +17635,8 @@ sources:
       line: 471
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 345
+    - file: lint-http/src/proxy/http.rs
+      line: 344
   - label: host_and_authority_consistent (2)
     section: § 8.3.1
     snippet: A server SHOULD treat a request as malformed if it contains a Host header field that identifies an entity that differs from the entity in the ":authority" pseudo-header field.

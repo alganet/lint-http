@@ -273,6 +273,21 @@ impl TargetUri {
     }
 }
 
+/// The target URI a record states: `target`'s reconstruction where the request
+/// carried no scheme, and the request's own `Uri` where it did, except that an
+/// asterisk-form one is written with the empty path the asterisk stands for.
+fn recorded_target(uri: &Uri, target: Option<&TargetUri>) -> String {
+    match target {
+        None if uri.path() == "*" => format!(
+            "{}://{}",
+            uri.scheme_str().unwrap_or_default(),
+            uri.authority().map(|a| a.as_str()).unwrap_or_default()
+        ),
+        None => uri.to_string(),
+        Some(target) => target.to_target_string(),
+    }
+}
+
 async fn handle_http_logic<B>(
     mut req: Request<B>,
     shared: Arc<Shared>,
@@ -320,10 +335,14 @@ where
     // target has. A record built from the forwarding URI could state neither,
     // and a request this proxy refuses to forward is still a request that was
     // made.
-    let uri_str = match &target {
-        None => req.uri().to_string(),
-        Some(target) => target.to_target_string(),
-    };
+    //
+    // An HTTP/2 request arrives with its scheme and authority already on the
+    // `Uri`, so it takes the first arm, and one in asterisk-form keeps `:path *`
+    // there: printed whole it reads `https://host*`, which is no URI. It is
+    // written as the HTTP/1.1 reconstruction writes the same request, with
+    // the empty path the asterisk stands for.
+    // cite(RFC 9113 § 8.3.1): "A request in asterisk form (for OPTIONS) includes the value '*' for the ":path" pseudo-header field."
+    let uri_str = recorded_target(req.uri(), target.as_ref());
     let req_headers = req.headers().clone();
 
     let client_ip = conn_metadata.remote_addr.ip();
@@ -586,6 +605,23 @@ mod tests {
         let target = TargetUri::reconstruct(&req, &hyper::http::uri::Scheme::HTTP);
         assert!(target.authority.is_none(), "{hosts:?}");
         assert_eq!(target.to_target_string(), "http:///x", "{hosts:?}");
+    }
+
+    /// HTTP/2 hands the request over with its scheme and authority, and an
+    /// asterisk-form one keeps `:path *` on the `Uri`, which prints as
+    /// `https://h.example*`; the record writes it as HTTP/1.1's does.
+    #[test]
+    fn an_h2_asterisk_target_is_recorded_with_an_empty_path() {
+        let uri = Uri::builder()
+            .scheme("https")
+            .authority("h.example")
+            .path_and_query("*")
+            .build()
+            .expect("an h2 asterisk-form uri");
+        assert_eq!(uri.to_string(), "https://h.example*");
+        assert_eq!(recorded_target(&uri, None), "https://h.example");
+        let rooted: Uri = "https://h.example/".parse().unwrap();
+        assert_eq!(recorded_target(&rooted, None), "https://h.example/");
     }
 
     /// The asterisk-form's combined path and query component is empty, and
