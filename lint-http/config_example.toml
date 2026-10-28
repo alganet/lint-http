@@ -120,6 +120,9 @@ enabled = true
 [rules.accept_charset_valid]
 enabled = true
 
+[rules.accept_encoding_and_content_encoding_consistent]
+enabled = true
+
 [rules.accept_encoding_parameter_valid]
 enabled = true
 
@@ -1660,6 +1663,11 @@ severity = "info"
 # A connection-option names a field the whole chain must read
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
+
+[violations.content_coding_conflicting]
+# A response is coded with a content coding the request's Accept-Encoding did not accept
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
 
 [violations.content_coding_identity_forbidden]
 # The identity coding is named where a coding belongs
