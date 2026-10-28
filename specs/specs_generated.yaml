@@ -13670,6 +13670,8 @@ sources:
       line: 159
     - file: lint-http-rules/src/rules/status_206_required_fields.rs
       line: 41
+    - file: lint-http-rules/src/rules/vary_consistent.rs
+      line: 84
     - file: lint-http-rules/src/violations/status.rs
       line: 396
   - label: lint-http-rules/src/helpers/same_request.rs (2)
@@ -16105,6 +16107,8 @@ sources:
       line: 105
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
       line: 216
+    - file: lint-http-rules/src/rules/vary_consistent.rs
+      line: 83
   - label: content_security_policy_nonce_valid (2)
     section: § 4.3.5
     snippet: If a cache updates a stored response with the metadata provided in a HEAD response, the cache MUST use the header fields provided in the HEAD response to update the stored response (see Section 3.2).
@@ -16550,7 +16554,7 @@ sources:
     - file: lint-http-rules/src/rules/vary_and_cors_consistent.rs
       line: 130
     - file: lint-http-rules/src/rules/vary_consistent.rs
-      line: 76
+      line: 82
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 674
   - label: lint-http-rules/src/helpers/stored_response.rs (13)
@@ -16784,7 +16788,7 @@ sources:
     snippet: Some resources mistakenly omit the Vary header field from their default response (i.e., the one sent when the request does not express any preferences)
     cited_by:
     - file: lint-http-rules/src/rules/vary_consistent.rs
-      line: 97
+      line: 106
   - label: warning
     section: § 5.5
     snippet: The "Warning" header field was used to carry additional information about the status or transformation of a message that might not be reflected in the status code.
