@@ -15,6 +15,7 @@ Reports a cacheable response whose content coding was chosen from the request's 
 **When it is not reported.** The SHOULD is conditional, and each condition the wire shows is read:
 
 - the response has to be one a cache could keep at all (RFC 9111 §3) — a `GET`, a final status, no `no-store`, and some licence to store it;
+- the response has to carry content: a `204`, `205` or `304` has none (RFC 9110 §6.4.1, §15.3.6), so there is no coded body to hand on;
 - the request has to have carried a non-empty `Accept-Encoding`: a request without one accepts any coding (§12.5.3), so a coded answer to it selected nothing;
 - the response must not already limit reuse. §12.5.5 lets `Vary` be elided *"particularly when reuse is already limited by cache response directives"*, so an unqualified `no-cache`, a `private`, or a `max-age=0` with no `s-maxage` is the origin having made that choice.
 
