@@ -7138,7 +7138,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_no_access_token.rs
       line: 118
     - file: lint-http-rules/src/violations/request_target.rs
-      line: 434
+      line: 437
   - label: request_target_no_access_token (2)
     section: § 2.3
     snippet: Server success (2XX status) responses to these requests SHOULD contain a Cache-Control header with the "private" option.
@@ -7146,7 +7146,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_no_access_token.rs
       line: 140
     - file: lint-http-rules/src/violations/request_target.rs
-      line: 415
+      line: 418
 - label: RFC 6797
   url: https://www.rfc-editor.org/rfc/rfc6797.html
   fragments:
@@ -19779,7 +19779,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_no_access_token.rs
       line: 108
     - file: lint-http-rules/src/violations/request_target.rs
-      line: 474
+      line: 477
 - label: RFC 9745
   url: https://www.rfc-editor.org/rfc/rfc9745.html
   fragments:

@@ -149,10 +149,26 @@ impl Rule for RequestTargetNoAccessToken {
             let stores_nothing = crate::helpers::cache_control::has(&resp.headers, "no-store")
                 && !crate::helpers::cache_control::has(&resp.headers, "must-understand");
             if !crate::helpers::cache_control::has(&resp.headers, "private") && !stores_nothing {
+                // The SHOULD holds on every success, and the shared cache it
+                // guards against holds only a response its method lets it
+                // keep: a PUT's, or a POST's without a Content-Location, is in
+                // none, so the sentence says the leak waits on that.
+                let consequence =
+                    if crate::helpers::stored_response::method_keeps_it_from_every_cache(
+                        &tx.request.method,
+                        &resp.headers,
+                    ) {
+                        format!(
+                        "no cache keeps a response to {} as sent, so nothing is exposed yet, and the field is what keeps a shared cache from keying it by a URI holding the token once one may",
+                        tx.request.method
+                    )
+                    } else {
+                        "a shared cache keys the response by a URI holding the token and can hand it to anyone asking for that URI".to_string()
+                    };
                 out.push(ctx.by_server().report_with(
                     &crate::violations::request_target::ACCESS_TOKEN_RESPONSE_PRIVATE_MISSING,
                     format!(
-                        "This {} answers a request whose target carries access_token in its query, and its Cache-Control holds neither private nor no-store: a shared cache keys the response by a URI holding the token and can hand it to anyone asking for that URI (RFC 6750 \u{a7}2.3: \"SHOULD contain a Cache-Control header with the \"private\" option\")",
+                        "This {} answers a request whose target carries access_token in its query, and its Cache-Control holds neither private nor no-store: {consequence} (RFC 6750 \u{a7}2.3: \"SHOULD contain a Cache-Control header with the \"private\" option\")",
                         resp.status
                     ),
                 ));
@@ -268,6 +284,37 @@ mod tests {
         assert!(found
             .iter()
             .all(|v| v.party == Some(crate::lint::Party::Server)));
+    }
+
+    /// The consequence is a shared cache's, which holds a response only where
+    /// its method lets it: a POST without a Content-Location, or a PUT, is
+    /// still reported and says nothing is exposed yet.
+    #[rstest::rstest]
+    #[case::get("GET", &[], "can hand it to anyone")]
+    #[case::post("POST", &[], "no cache keeps a response to POST as sent")]
+    #[case::post_with_location("POST", &[("content-location", "/r?access_token=abc")], "can hand it to anyone")]
+    #[case::put("PUT", &[], "no cache keeps a response to PUT as sent")]
+    fn the_consequence_follows_the_method(
+        #[case] method: &str,
+        #[case] extra: &[(&str, &str)],
+        #[case] says: &str,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, extra);
+        tx.request.method = method.to_string();
+        tx.request.uri = "/r?access_token=abc".into();
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &RequestTargetNoAccessToken,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "request_target_no_access_token",
+            ]),
+        )
+        .into_iter()
+        .filter(|v| v.violation == "access_token_response_private_missing")
+        .collect();
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].message.contains(says), "{}", found[0].message);
     }
 
     #[test]

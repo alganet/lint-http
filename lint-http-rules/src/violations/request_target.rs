@@ -407,7 +407,10 @@ defects! {
     ///
     /// The token is in the URI, so a shared cache keys the response by it and
     /// hands what the token unlocked to whoever asks for that URI. A response
-    /// carrying `no-store` is not reported: nothing stores it at all.
+    /// carrying `no-store` is not reported: nothing stores it at all. One its
+    /// method keeps from every cache (a `PUT`'s, a `POST`'s with no
+    /// `Content-Location`) is, since the SHOULD reads every success, and its
+    /// sentence says nothing is exposed yet.
     ///
     /// `warn`, from the SHOULD, beside the request's own entry: this one is
     /// the server's.
