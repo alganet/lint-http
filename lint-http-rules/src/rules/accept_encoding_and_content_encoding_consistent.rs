@@ -30,7 +30,7 @@ impl RuleMeta for AcceptEncodingAndContentEncodingConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Reads each content coding a response applied against the `Accept-Encoding` its request sent, by RFC 9110 §12.5.3's test: a listed coding is acceptable unless its weight is 0, which §12.4.2 makes \"not acceptable\"; a coding not listed is acceptable only under a `*` whose weight is not 0; and an empty field wants no coding at all. A coding the request did not accept is reported at `warn` where the request accepted the uncoded representation, since §12.5.3 has the origin send that when no acceptable coding is available.\n\n`x-gzip` and `x-compress` are read as `gzip` and `compress`, as §8.4.1 has a recipient read them. **Not read:** a request with no `Accept-Encoding`, which accepts any coding; and one that refused the uncoded representation too (`identity;q=0`, or `*;q=0` with no entry for `identity`), the case the sentence leaves open. A weight that is no `qvalue` is ignored, leaving its member at the default weight of 1, as `accept_and_content_type_negotiation` reads one. A `304`, whose header fields speak for a stored response, is not read either."
+        "Reads each content coding a response applied against the `Accept-Encoding` its request sent, by RFC 9110 §12.5.3's test: a listed coding is acceptable unless its weight is 0, which §12.4.2 makes \"not acceptable\"; a coding not listed is acceptable only under a `*` whose weight is not 0; and an empty field wants no coding at all. A coding the request did not accept is reported at `warn` where the request accepted the uncoded representation, since §12.5.3 has the origin send that when no acceptable coding is available.\n\n`x-gzip` and `x-compress` are read as `gzip` and `compress`, as §8.4.1 has a recipient read them. **Not read:** a request with no `Accept-Encoding`, which accepts any coding; and one that refused the uncoded representation too (`identity;q=0`, or `*;q=0` with no entry for `identity`), the case the sentence leaves open. A `Content-Encoding` member that names no coding (`*`, or a name no `token` admits) is `content_encoding_registered`'s finding and is read past. A weight that is no `qvalue` is ignored, leaving its member at the default weight of 1, as `accept_and_content_type_negotiation` reads one. A `304`, whose header fields speak for a stored response, is not read either."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -132,8 +132,17 @@ impl Rule for AcceptEncodingAndContentEncodingConsistent {
             }
             // cite(RFC 9110 § 12.5.3): "If the representation's content coding is one of the content codings listed in the Accept-Encoding field value, then it is acceptable unless it is accompanied by a qvalue of 0."
             // cite(RFC 9110 § 12.5.3): "An Accept-Encoding header field with a field value that is empty implies that the user agent does not want any content coding in response."
+            // A member that names no coding -- `*`, a name no `token` admits --
+            // is `content_encoding_registered`'s finding, and no coding for the
+            // request to have refused.
             let refused: Vec<&String> = applied
                 .iter()
+                .filter(|coding| {
+                    let name = crate::helpers::headers::trim_ows(coding);
+                    !name.is_empty()
+                        && name != "*"
+                        && crate::helpers::token::find_invalid_token_char(name).is_none()
+                })
                 .filter(|coding| {
                     let denoted = crate::helpers::content_coding::coding_denoted(coding);
                     !weight_of(&prefs, &denoted).is_some_and(|w| w > 0.0)
@@ -246,6 +255,9 @@ mod tests {
         Some("gives gzip a weight of 0")
     )]
     #[case::uncoded(Some("gzip;q=0, identity"), None, 200, None)]
+    #[case::wildcard_coding(Some("gzip"), Some("*"), 200, None)]
+    #[case::no_token(Some("gzip"), Some("g@z"), 200, None)]
+    #[case::past_a_wildcard(Some("gzip"), Some("*, br"), 200, Some("lists no br and names no `*`"))]
     #[case::not_modified(Some("gzip;q=0, identity"), Some("gzip"), 304, None)]
     fn a_coding_the_request_did_not_accept_is_reported(
         #[case] accept: Option<&str>,
