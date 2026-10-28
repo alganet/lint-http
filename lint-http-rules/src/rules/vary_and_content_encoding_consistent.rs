@@ -39,7 +39,7 @@ impl RuleMeta for VaryAndContentEncodingConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a cacheable response whose content coding was chosen from the request's `Accept-Encoding` and whose `Vary` does not name that field.\n\n**The coding is the selection, and the response says so.** A server answering `Accept-Encoding: gzip, br` with `Content-Encoding: br` has tailored the content to a preference the request expressed — the case RFC 9110 §12.5.5 has in mind when it says an origin *\"SHOULD generate a Vary header field on a cacheable response when it wishes that response to be selectively reused\"*. Without it, a cache compares nothing about the next request's `Accept-Encoding` (RFC 9111 §4.1) and hands the `br` body to a client that cannot decode it.\n\n**When it is not reported.** The SHOULD is conditional, and each condition the wire shows is read:\n\n- the response has to be one a cache could keep at all (RFC 9111 §3) — a `GET`, a final status, no `no-store`, and some licence to store it;\n- the request has to have carried a non-empty `Accept-Encoding`: a request without one accepts any coding (§12.5.3), so a coded answer to it selected nothing;\n- the response must not already limit reuse. §12.5.5 lets `Vary` be elided *\"particularly when reuse is already limited by cache response directives\"*, so an unqualified `no-cache`, a `private`, or a `max-age=0` with no `s-maxage` is the origin having made that choice.\n\n`Vary: *` satisfies it — no cache reuses such a response under any coding — and so does `Accept-Encoding` on any `Vary` field line, in any case.\n\n**Not this rule's.** Whether the coding is registered, or one the request accepted, is `content_encoding_registered`'s; a coded response whose earlier sibling for the same resource shared its strong `ETag` is `etag_and_content_encoding_consistent`'s."
+        "Reports a cacheable response whose content coding was chosen from the request's `Accept-Encoding` and whose `Vary` does not name that field.\n\n**The coding is the selection, and the response says so.** A server answering `Accept-Encoding: gzip, br` with `Content-Encoding: br` has tailored the content to a preference the request expressed — the case RFC 9110 §12.5.5 has in mind when it says an origin *\"SHOULD generate a Vary header field on a cacheable response when it wishes that response to be selectively reused\"*. Without it, a cache compares nothing about the next request's `Accept-Encoding` (RFC 9111 §4.1) and hands the `br` body to a client that cannot decode it.\n\n**When it is not reported.** The SHOULD is conditional, and each condition the wire shows is read:\n\n- the response has to be one a cache could keep at all (RFC 9111 §3) — a `GET`, a final status, no `no-store`, and some licence to store it;\n- the response has to carry content: a `204`, `205` or `304` has none (RFC 9110 §6.4.1, §15.3.6), so there is no coded body to hand on;\n- the request has to have carried a non-empty `Accept-Encoding`: a request without one accepts any coding (§12.5.3), so a coded answer to it selected nothing;\n- the response must not already limit reuse. §12.5.5 lets `Vary` be elided *\"particularly when reuse is already limited by cache response directives\"*, so an unqualified `no-cache`, a `private`, or a `max-age=0` with no `s-maxage` is the origin having made that choice.\n\n`Vary: *` satisfies it — no cache reuses such a response under any coding — and so does `Accept-Encoding` on any `Vary` field line, in any case.\n\n**Not this rule's.** Whether the coding is registered, or one the request accepted, is `content_encoding_registered`'s; a coded response whose earlier sibling for the same resource shared its strong `ETag` is `etag_and_content_encoding_consistent`'s."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -121,6 +121,14 @@ impl Rule for VaryAndContentEncodingConsistent {
             )
             || reuse_already_limited(&resp.headers)
         {
+            return Vec::new();
+        }
+        // A response with no content has no coded body for a cache to hand on:
+        // the coding names nothing the client receives, which is
+        // `status_metadata_redundant`'s finding.
+        // cite(RFC 9110 § 6.4.1): "All 1xx (Informational), 204 (No Content), and 304 (Not Modified) responses do not include content."
+        // cite(RFC 9110 § 15.3.6): "Since the 205 status code implies that no additional content will be provided, a server MUST NOT generate content in a 205 response."
+        if matches!(resp.status, 204 | 205 | 304) {
             return Vec::new();
         }
 
@@ -258,6 +266,9 @@ mod tests {
     #[case::post("POST", ASKS, 200, &[("content-encoding", "gzip"), ("cache-control", "max-age=60")])]
     #[case::no_store("GET", ASKS, 200, &[("content-encoding", "gzip"), ("cache-control", "no-store")])]
     #[case::not_storable_status("GET", ASKS, 403, &[("content-encoding", "gzip")])]
+    #[case::no_content("GET", ASKS, 204, &[("content-encoding", "gzip"), ("cache-control", "max-age=60")])]
+    #[case::reset_content("GET", ASKS, 205, &[("content-encoding", "gzip"), ("cache-control", "max-age=60")])]
+    #[case::not_modified("GET", ASKS, 304, &[("content-encoding", "gzip"), ("cache-control", "max-age=60")])]
     #[case::no_cache("GET", ASKS, 200, &[("content-encoding", "gzip"), ("cache-control", "no-cache")])]
     #[case::private("GET", ASKS, 200, &[("content-encoding", "gzip"), ("cache-control", "private, max-age=900")])]
     #[case::max_age_zero("GET", ASKS, 200, &[("content-encoding", "gzip"), ("cache-control", "public, max-age=0, must-revalidate")])]

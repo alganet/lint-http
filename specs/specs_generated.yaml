@@ -9679,7 +9679,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_encoding_present.rs
       line: 135
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
-      line: 130
+      line: 138
     - file: lint-http-rules/src/violations/accept_encoding.rs
       line: 56
   - label: accept_encoding_and_content_encoding_consistent (4)
@@ -13530,6 +13530,8 @@ sources:
       line: 185
     - file: lint-http-rules/src/rules/status_205_reset_content.rs
       line: 80
+    - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
+      line: 130
     - file: lint-http-rules/src/violations/status.rs
       line: 1406
   - label: lint-http-rules/src/helpers/response_content.rs (2)
@@ -14306,6 +14308,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 165
+    - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
+      line: 129
     - file: lint-http-rules/src/violations/status.rs
       line: 1383
   - label: no_body_for_1xx_204_304 (5)
@@ -16550,7 +16554,7 @@ sources:
     - file: lint-http-rules/src/rules/vary_and_cache_consistent.rs
       line: 117
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
-      line: 146
+      line: 154
     - file: lint-http-rules/src/rules/vary_and_cors_consistent.rs
       line: 130
     - file: lint-http-rules/src/rules/vary_consistent.rs
