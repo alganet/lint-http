@@ -132,6 +132,35 @@ defects! {
         default_severity: Severity::Warn,
         spec: &[RFC_9110_8_4_1],
     }
+
+    /// A response coded with a content coding the request's `Accept-Encoding`
+    /// did not accept, while it accepted the uncoded representation.
+    ///
+    /// **§ 12.5.3 states the test**: a listed coding is acceptable unless its
+    /// weight is 0, a coding not listed is acceptable only under a `*` whose
+    /// weight is not 0, and an empty field wants no coding at all. Where no
+    /// coding the request accepts is available, the origin SHOULD send the
+    /// representation uncoded, unless the request refused that too
+    /// (`identity;q=0`, or `*;q=0` with no entry for `identity`), which is the
+    /// one case the sentence leaves open and is declined here.
+    ///
+    /// **The deployed shape is a coding applied whatever the request says**:
+    /// Cloudflare's challenge pages and Target's home page answer
+    /// `Accept-Encoding: gzip;q=0, identity` with `Content-Encoding: gzip`. A
+    /// client that refused the coding is handed octets it said it cannot use.
+    ///
+    /// **`_conflicting`**: the coding and the request's field disagree, and
+    /// neither is wrong on its own. `warn`, from the SHOULD.
+    ///
+    // cite(RFC 9110 § 12.5.3): "If a non-empty Accept-Encoding header field is present in a request and none of the available representations for the response have a content coding that is listed as acceptable, the origin server SHOULD send a response without any content coding unless the identity coding is indicated as unacceptable."
+    CONTENT_CODING_CONFLICTING = {
+        id: "content_coding_conflicting",
+        title: "A response is coded with a content coding the request's Accept-Encoding did not accept",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_9110_12_5_3],
+        strength: Strength::Should,
+    }
 }
 
 #[cfg(test)]

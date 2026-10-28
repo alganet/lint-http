@@ -136,6 +136,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [conditional_validator_conflicting](violations/conditional_validator_conflicting.md) — A precondition names a validator older than the last one seen
 - [conditional_validator_missing](violations/conditional_validator_missing.md) — A precondition names a validator this exchange never provided
 - [connection_option_forbidden](violations/connection_option_forbidden.md) — A connection-option names a field the whole chain must read
+- [content_coding_conflicting](violations/content_coding_conflicting.md) — A response is coded with a content coding the request's Accept-Encoding did not accept
 - [content_coding_identity_forbidden](violations/content_coding_identity_forbidden.md) — The identity coding is named where a coding belongs
 - [content_coding_redundant](violations/content_coding_redundant.md) — One coding is named twice in one field
 - [content_coding_unregistered](violations/content_coding_unregistered.md) — Content coding is not one the deployment recognises

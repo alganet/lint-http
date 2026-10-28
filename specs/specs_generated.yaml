@@ -9474,6 +9474,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 352
+    - file: lint-http-rules/src/rules/accept_encoding_and_content_encoding_consistent.rs
+      line: 73
   - label: accept_and_content_type_negotiation (5)
     section: § 12.4.2
     snippet: The weight is normalized to a real number in the range 0 through 1, where 0.001 is the least preferred and 1 is the most preferred; a value of 0 means "not acceptable".
@@ -9650,6 +9652,60 @@ sources:
       line: 242
     - file: lint-http-rules/src/rules/charset_registered.rs
       line: 395
+  - label: accept_encoding_and_content_encoding_consistent
+    section: § 12.5.3
+    snippet: 'Accept-Encoding = #( codings [ weight ] ) codings = content-coding / "identity" / "*"'
+    cited_by:
+    - file: lint-http-rules/src/rules/accept_encoding_and_content_encoding_consistent.rs
+      line: 72
+  - label: accept_encoding_and_content_encoding_consistent (2)
+    section: § 12.5.3
+    snippet: An Accept-Encoding header field with a field value that is empty implies that the user agent does not want any content coding in response.
+    cited_by:
+    - file: lint-http-rules/src/rules/accept_encoding_and_content_encoding_consistent.rs
+      line: 134
+    - file: lint-http-rules/src/rules/accept_encoding_parameter_valid.rs
+      line: 236
+    - file: lint-http-rules/src/rules/accept_encoding_present.rs
+      line: 142
+    - file: lint-http-rules/src/violations/accept_encoding.rs
+      line: 78
+  - label: accept_encoding_and_content_encoding_consistent (3)
+    section: § 12.5.3
+    snippet: If no Accept-Encoding header field is in the request, any content coding is considered acceptable by the user agent.
+    cited_by:
+    - file: lint-http-rules/src/rules/accept_encoding_and_content_encoding_consistent.rs
+      line: 123
+    - file: lint-http-rules/src/rules/accept_encoding_present.rs
+      line: 135
+    - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
+      line: 130
+    - file: lint-http-rules/src/violations/accept_encoding.rs
+      line: 56
+  - label: accept_encoding_and_content_encoding_consistent (4)
+    section: § 12.5.3
+    snippet: If the representation has no content coding, then it is acceptable by default unless specifically excluded by the Accept-Encoding header field stating either "identity;q=0" or "*;q=0" without a more specific entry for "identity".
+    cited_by:
+    - file: lint-http-rules/src/rules/accept_encoding_and_content_encoding_consistent.rs
+      line: 129
+    - file: lint-http-rules/src/rules/accept_encoding_present.rs
+      line: 183
+  - label: accept_encoding_and_content_encoding_consistent (5)
+    section: § 12.5.3
+    snippet: If the representation's content coding is one of the content codings listed in the Accept-Encoding field value, then it is acceptable unless it is accompanied by a qvalue of 0.
+    cited_by:
+    - file: lint-http-rules/src/rules/accept_encoding_and_content_encoding_consistent.rs
+      line: 133
+  - label: accept_encoding_and_content_encoding_consistent (6)
+    section: § 12.5.3
+    snippet: The asterisk "*" symbol in an Accept-Encoding field matches any available content coding not explicitly listed in the field.
+    cited_by:
+    - file: lint-http-rules/src/rules/accept_encoding_and_content_encoding_consistent.rs
+      line: 92
+    - file: lint-http-rules/src/rules/accept_encoding_parameter_valid.rs
+      line: 288
+    - file: lint-http-rules/src/violations/content_coding.rs
+      line: 71
   - label: accept_encoding_parameter_valid
     section: § 12.5.3
     snippet: 'Accept-Encoding  = #( codings [ weight ] ) codings          = content-coding / "identity" / "*"'
@@ -9664,35 +9720,17 @@ sources:
       line: 289
   - label: accept_encoding_parameter_valid (3)
     section: § 12.5.3
-    snippet: An Accept-Encoding header field with a field value that is empty implies that the user agent does not want any content coding in response.
-    cited_by:
-    - file: lint-http-rules/src/rules/accept_encoding_parameter_valid.rs
-      line: 236
-    - file: lint-http-rules/src/rules/accept_encoding_present.rs
-      line: 142
-    - file: lint-http-rules/src/violations/accept_encoding.rs
-      line: 78
-  - label: accept_encoding_parameter_valid (4)
-    section: § 12.5.3
     snippet: Each codings value MAY be given an associated quality value (weight) representing the preference for that encoding, as defined in Section 12.4.2.
     cited_by:
     - file: lint-http-rules/src/rules/accept_encoding_parameter_valid.rs
       line: 335
-  - label: accept_encoding_parameter_valid (5)
-    section: § 12.5.3
-    snippet: The asterisk "*" symbol in an Accept-Encoding field matches any available content coding not explicitly listed in the field.
-    cited_by:
-    - file: lint-http-rules/src/rules/accept_encoding_parameter_valid.rs
-      line: 288
-    - file: lint-http-rules/src/violations/content_coding.rs
-      line: 71
-  - label: accept_encoding_parameter_valid (6)
+  - label: accept_encoding_parameter_valid (4)
     section: § 12.5.3
     snippet: The field value is evaluated the same way as in a request.
     cited_by:
     - file: lint-http-rules/src/rules/accept_encoding_parameter_valid.rs
       line: 124
-  - label: accept_encoding_parameter_valid (7)
+  - label: accept_encoding_parameter_valid (5)
     section: § 12.5.3
     snippet: When sent by a user agent in a request, Accept-Encoding indicates the content codings acceptable in a response.
     cited_by:
@@ -9700,13 +9738,13 @@ sources:
       line: 122
     - file: lint-http-rules/src/rules/accept_encoding_present.rs
       line: 134
-  - label: accept_encoding_parameter_valid (8)
+  - label: accept_encoding_parameter_valid (6)
     section: § 12.5.3
     snippet: When the Accept-Encoding header field is present in a response, it indicates what content codings the resource was willing to accept in the associated request.
     cited_by:
     - file: lint-http-rules/src/rules/accept_encoding_parameter_valid.rs
       line: 123
-  - label: accept_encoding_parameter_valid (9)
+  - label: accept_encoding_parameter_valid (7)
     section: § 8.4.1
     snippet: content-coding   = token
     cited_by:
@@ -9721,22 +9759,6 @@ sources:
     - file: lint-http-rules/src/rules/accept_encoding_present.rs
       line: 136
   - label: accept_encoding_present (2)
-    section: § 12.5.3
-    snippet: If no Accept-Encoding header field is in the request, any content coding is considered acceptable by the user agent.
-    cited_by:
-    - file: lint-http-rules/src/rules/accept_encoding_present.rs
-      line: 135
-    - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
-      line: 130
-    - file: lint-http-rules/src/violations/accept_encoding.rs
-      line: 56
-  - label: accept_encoding_present (3)
-    section: § 12.5.3
-    snippet: If the representation has no content coding, then it is acceptable by default unless specifically excluded by the Accept-Encoding header field stating either "identity;q=0" or "*;q=0" without a more specific entry for "identity".
-    cited_by:
-    - file: lint-http-rules/src/rules/accept_encoding_present.rs
-      line: 183
-  - label: accept_encoding_present (4)
     section: § 9.3.6
     snippet: Any 2xx (Successful) response indicates that the sender (and all inbound proxies) will switch to tunnel mode immediately after the response header section; data received after that header section is from the server identified by the request target.
     cited_by:
@@ -9744,7 +9766,7 @@ sources:
       line: 118
     - file: lint-http-rules/src/rules/connect_response_framing_valid.rs
       line: 131
-  - label: accept_encoding_present (5)
+  - label: accept_encoding_present (3)
     section: § 9.3.6
     snippet: The CONNECT method requests that the recipient establish a tunnel to the destination origin server identified by the request target and, if successful, thereafter restrict its behavior to blind forwarding of data, in both directions, until the tunnel is closed.
     cited_by:
@@ -10696,6 +10718,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/connection_header_tokens_valid.rs
       line: 77
+  - label: content_coding
+    section: § 12.5.3
+    snippet: If a non-empty Accept-Encoding header field is present in a request and none of the available representations for the response have a content coding that is listed as acceptable, the origin server SHOULD send a response without any content coding unless the identity coding is indicated as unacceptable.
+    cited_by:
+    - file: lint-http-rules/src/violations/content_coding.rs
+      line: 155
   - label: content_encoding_and_type_consistent
     section: § 15.3.5
     snippet: Metadata in the response header fields refer to the target resource and its selected representation after the requested action was applied.
