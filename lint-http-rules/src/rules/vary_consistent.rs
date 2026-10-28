@@ -31,7 +31,7 @@ impl RuleMeta for VaryConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a resource whose responses disagree about what selects them: one names a request field in `Vary`, and another — sent to a request that did not carry the field — does not.\n\n**RFC 9111 §4.1 names this as a mistake.** *\"Some resources mistakenly omit the Vary header field from their default response (i.e., the one sent when the request does not express any preferences), with the effect of choosing it for subsequent requests to that resource even when more preferable responses are available.\"* The common shape is a server that adds `Vary: Accept-Encoding` only when it compresses: its answer to a request without `Accept-Encoding` goes out with no `Vary`, a cache stores it, and every later client gets the uncompressed body. The same shape with `Cookie` hands the anonymous page to a signed-in user.\n\n**Which responses are compared.** Two responses to `GET`s from the same client for the same target URI, both with the same status code, both of which a cache could have stored (RFC 9111 §3), with no non-error response to an unsafe method between them from any client: that one replaced the representation, and the one in its place may negotiate differently or not at all. A `Vary: *` on either side is no list to compare. A field counts as absent from a request only where the request carried no line of it at all.\n\n**One finding for each response that omits the field.** When the omitting response arrives after one that named the field, the finding is on it. When it arrived first, the finding is on the first response that names the field, naming the earlier one — and not again on every response after that, so a resource that was wrong once is reported once.\n\n**Not this rule's.** A `206` or a `304` that leaves out the `Vary` its `200` carried is `status_206_required_fields`' and `status_304_required_fields`'. A coded response without `Accept-Encoding` in `Vary` is `vary_and_content_encoding_consistent`'s, whatever its siblings say."
+        "Reports a resource whose responses disagree about what selects them: one names a request field in `Vary`, and another — sent to a request that did not carry the field — does not.\n\n**RFC 9111 §4.1 names this as a mistake.** *\"Some resources mistakenly omit the Vary header field from their default response (i.e., the one sent when the request does not express any preferences), with the effect of choosing it for subsequent requests to that resource even when more preferable responses are available.\"* The common shape is a server that adds `Vary: Accept-Encoding` only when it compresses: its answer to a request without `Accept-Encoding` goes out with no `Vary`, a cache stores it, and every later client gets the uncompressed body. The same shape with `Cookie` hands the anonymous page to a signed-in user.\n\n**Which responses are compared.** Two responses to `GET`s from the same client for the same target URI, both with the same status code and neither a `206` nor a `304`, both of which a cache could have stored (RFC 9111 §3), with no non-error response to an unsafe method between them from any client: that one replaced the representation, and the one in its place may negotiate differently or not at all. A `Vary: *` on either side is no list to compare. A field counts as absent from a request only where the request carried no line of it at all.\n\n**One finding for each response that omits the field.** When the omitting response arrives after one that named the field, the finding is on it. When it arrived first, the finding is on the first response that names the field, naming the earlier one — and not again on every response after that, so a resource that was wrong once is reported once.\n\n**Not this rule's.** A `206` or a `304` that leaves out the `Vary` its `200` carried is `status_206_required_fields`' and `status_304_required_fields`'; and a `304` without `Vary` is no default response at all, since a cache only updates its stored response with the fields a `304` carries (RFC 9111 §4.3.4). A coded response without `Accept-Encoding` in `Vary` is `vary_and_content_encoding_consistent`'s, whatever its siblings say."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -73,10 +73,19 @@ impl RuleMeta for VaryConsistent {
 ///
 /// `*` is no list: it says the selection turned on something no request field
 /// names, so there is no field for a sibling to have left out.
+///
+/// A `304` and a `206` are not compared: a `304` is never the default response
+/// a cache holds, since it only updates the stored one with the fields it
+/// carries, so one without `Vary` leaves the stored `Vary` in place; and each
+/// owes the `Vary` its `200` would have carried, which
+/// `status_304_required_fields` and `status_206_required_fields` read.
 // cite(RFC 9111 § 4.1): "A stored response with a Vary header field value containing a member "*" always fails to match."
+// cite(RFC 9111 § 4.3.4): "For each stored response identified, the cache MUST update its header fields with the header fields provided in the 304 (Not Modified) response, as per Section 3.2."
+// cite(RFC 9110 § 15.3.7): "A server that generates a 206 response MUST generate the following header fields, in addition to those required in the subsections below, if the field would have been sent in a 200 (OK) response to the same request: Date, Cache-Control, ETag, Expires, Content-Location, and Vary."
 fn nominated(tx: &crate::http_transaction::HttpTransaction) -> Option<Vec<String>> {
     let resp = tx.response.as_ref()?;
     if tx.request.method != "GET"
+        || matches!(resp.status, 206 | 304)
         || !crate::helpers::stored_response::response_is_storable(
             &tx.request.method,
             &tx.request.headers,
@@ -337,6 +346,9 @@ mod tests {
     #[case::the_request_carried_it(&[(GZIP, 200, VARIED), (BR, 200, PLAIN)])]
     #[case::other_status(&[(GZIP, 200, VARIED), (NONE, 404, PLAIN)])]
     #[case::not_storable(&[(GZIP, 200, VARIED), (NONE, 200, NO_STORE)])]
+    #[case::not_modified_first(&[(NONE, 304, PLAIN), (NONE, 304, VARIED)])]
+    #[case::not_modified_after(&[(NONE, 304, VARIED), (NONE, 304, PLAIN)])]
+    #[case::partial(&[(NONE, 206, PLAIN), (NONE, 206, VARIED)])]
     #[case::wildcard_default(&[(GZIP, 200, VARIED), (NONE, 200, WILDCARD)])]
     #[case::wildcard_sibling(&[(GZIP, 200, WILDCARD), (NONE, 200, PLAIN)])]
     #[case::alone(&[(NONE, 200, PLAIN)])]
