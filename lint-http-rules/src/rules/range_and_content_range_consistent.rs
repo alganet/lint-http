@@ -523,7 +523,8 @@ impl Rule for RangeAndContentRangeConsistent {
 /// The sentence for a `206` answering a `bytes` range set none of whose
 /// range-specs is satisfiable against the complete length the `206` states;
 /// `None` when one is, when the set is not a valid ranges-specifier (that is
-/// `range_header_syntax`'s), or when the response states no length.
+/// `range_header_syntax`'s), or when the response states no length and the
+/// set holds a range-spec some length would satisfy.
 ///
 /// § 14.1.2 makes an `int-range` satisfiable when its first-pos is under the
 /// current length and a `suffix-range` when its suffix-length is not zero; a
@@ -535,6 +536,18 @@ fn unsatisfiable_range_set(
     let (unit, set) = requested?;
     if !unit.eq_ignore_ascii_case("bytes") {
         return None;
+    }
+    // A set of suffixes of no octets is unsatisfiable at every length, so it
+    // needs none from the response: Cloudflare answered `bytes=-0` with
+    // `bytes 4884-4883/4884`, a Content-Range that names no range at all.
+    // cite(RFC 9110 § 14.1.2): "a suffix-range with a non-zero suffix-length."
+    if crate::helpers::content_range::range_set_satisfiable(set, u128::MAX) == Some(false) {
+        return Some(format!(
+            "206 Partial Content answers Range 'bytes={}', every range-spec in which asks for a \
+             suffix of no octets, which \u{a7}14.1.2 makes unsatisfiable at any length, and \
+             \u{a7}14.2 has a server send 416 (Range Not Satisfiable) for such a set",
+            crate::helpers::shown::shown_in_finding(set)
+        ));
     }
     let cr = content_range_as_written(&resp.headers)?;
     let crate::helpers::content_range::ContentRange::Satisfied {
@@ -1872,15 +1885,23 @@ mod tests {
     )]
     #[case("bytes=9-5", "bytes 0-1/2", false)]
     #[case("items=5-9", "bytes 0-1/2", false)]
+    // A zero suffix is unsatisfiable at every length, so a Content-Range that
+    // states none, or names no range, does not decline it.
+    #[case("bytes=-0", "bytes 4884-4883/4884", true)]
+    #[case("bytes=-0", "bytes 0-1/*", true)]
+    #[case("bytes=-0, -0", "", true)]
+    #[case("bytes=-0, 7-9", "bytes 0-1/*", false)]
     fn a_206_answering_an_unsatisfiable_set_owes_a_416(
         #[case] range: &str,
         #[case] content_range: &str,
         #[case] reported: bool,
     ) {
-        let mut tx = crate::test_helpers::make_test_transaction_with_response(
-            206,
-            &[("content-range", content_range), ("content-length", "2")],
-        );
+        let headers: Vec<(&str, &str)> =
+            [("content-range", content_range), ("content-length", "2")]
+                .into_iter()
+                .filter(|(_, v)| !v.is_empty())
+                .collect();
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(206, &headers);
         tx.request.headers.insert("range", range.parse().unwrap());
         let found = crate::test_helpers::run_rule_all(
             &RangeAndContentRangeConsistent,

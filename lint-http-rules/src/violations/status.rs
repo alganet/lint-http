@@ -439,7 +439,9 @@ defects! {
     /// **Read against the 206's own length**, so no history is needed: the
     /// `Content-Range` names the complete length, and § 14.1.2 defines
     /// satisfiability by it. A complete length of `*` states none, and a
-    /// multipart `206` carries the lengths in its parts; both are declined.
+    /// multipart `206` carries the lengths in its parts; both are declined,
+    /// except for a set of suffixes of zero octets, which no length satisfies
+    /// and which is read whatever the `Content-Range` says.
     ///
     /// `_missing`: the `416` the section asks for is not there, and what is
     /// there is a part the client did not ask for.
