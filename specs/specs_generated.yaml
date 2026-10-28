@@ -9663,7 +9663,7 @@ sources:
     snippet: An Accept-Encoding header field with a field value that is empty implies that the user agent does not want any content coding in response.
     cited_by:
     - file: lint-http-rules/src/rules/accept_encoding_and_content_encoding_consistent.rs
-      line: 134
+      line: 138
     - file: lint-http-rules/src/rules/accept_encoding_parameter_valid.rs
       line: 236
     - file: lint-http-rules/src/rules/accept_encoding_present.rs
@@ -9675,7 +9675,7 @@ sources:
     snippet: If no Accept-Encoding header field is in the request, any content coding is considered acceptable by the user agent.
     cited_by:
     - file: lint-http-rules/src/rules/accept_encoding_and_content_encoding_consistent.rs
-      line: 123
+      line: 127
     - file: lint-http-rules/src/rules/accept_encoding_present.rs
       line: 135
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
@@ -9687,7 +9687,7 @@ sources:
     snippet: If the representation has no content coding, then it is acceptable by default unless specifically excluded by the Accept-Encoding header field stating either "identity;q=0" or "*;q=0" without a more specific entry for "identity".
     cited_by:
     - file: lint-http-rules/src/rules/accept_encoding_and_content_encoding_consistent.rs
-      line: 129
+      line: 133
     - file: lint-http-rules/src/rules/accept_encoding_present.rs
       line: 183
   - label: accept_encoding_and_content_encoding_consistent (5)
@@ -9695,7 +9695,7 @@ sources:
     snippet: If the representation's content coding is one of the content codings listed in the Accept-Encoding field value, then it is acceptable unless it is accompanied by a qvalue of 0.
     cited_by:
     - file: lint-http-rules/src/rules/accept_encoding_and_content_encoding_consistent.rs
-      line: 133
+      line: 137
   - label: accept_encoding_and_content_encoding_consistent (6)
     section: § 12.5.3
     snippet: The asterisk "*" symbol in an Accept-Encoding field matches any available content coding not explicitly listed in the field.
@@ -9706,6 +9706,30 @@ sources:
       line: 288
     - file: lint-http-rules/src/violations/content_coding.rs
       line: 71
+  - label: accept_encoding_and_content_encoding_consistent (7)
+    section: § 6.4.1
+    snippet: All 1xx (Informational), 204 (No Content), and 304 (Not Modified) responses do not include content.
+    cited_by:
+    - file: lint-http-rules/src/rules/accept_encoding_and_content_encoding_consistent.rs
+      line: 118
+    - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
+      line: 165
+    - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
+      line: 129
+    - file: lint-http-rules/src/violations/status.rs
+      line: 1383
+  - label: accept_encoding_and_content_encoding_consistent (8)
+    section: § 9.3.2
+    snippet: The server SHOULD send the same header fields in response to a HEAD request as it would have sent if the request method had been GET.
+    cited_by:
+    - file: lint-http-rules/src/rules/accept_encoding_and_content_encoding_consistent.rs
+      line: 168
+    - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
+      line: 568
+    - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
+      line: 197
+    - file: lint-http-rules/src/violations/method.rs
+      line: 431
   - label: accept_encoding_parameter_valid
     section: § 12.5.3
     snippet: 'Accept-Encoding  = #( codings [ weight ] ) codings          = content-coding / "identity" / "*"'
@@ -11344,16 +11368,6 @@ sources:
       line: 35
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
       line: 114
-  - label: head_response_headers_match_get (13)
-    section: § 9.3.2
-    snippet: The server SHOULD send the same header fields in response to a HEAD request as it would have sent if the request method had been GET.
-    cited_by:
-    - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 568
-    - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
-      line: 197
-    - file: lint-http-rules/src/violations/method.rs
-      line: 431
   - label: head_status_matches_get
     section: § 15.5.6
     snippet: The 405 (Method Not Allowed) status code indicates that the method received in the request-line is known by the origin server but not supported by the target resource.
@@ -13524,6 +13538,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/response_content.rs
       line: 51
+    - file: lint-http-rules/src/rules/accept_encoding_and_content_encoding_consistent.rs
+      line: 119
     - file: lint-http-rules/src/rules/charset_present.rs
       line: 179
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
@@ -14303,16 +14319,6 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 172
   - label: no_body_for_1xx_204_304 (4)
-    section: § 6.4.1
-    snippet: All 1xx (Informational), 204 (No Content), and 304 (Not Modified) responses do not include content.
-    cited_by:
-    - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
-      line: 165
-    - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
-      line: 129
-    - file: lint-http-rules/src/violations/status.rs
-      line: 1383
-  - label: no_body_for_1xx_204_304 (5)
     section: § 8.6
     snippet: A server MAY send a Content-Length header field in a 304 (Not Modified) response to a conditional GET request (Section 15.4.5); a server MUST NOT send Content-Length in such a response unless its field value equals the decimal number of octets that would have been sent in the content of a 200 (OK) response to the same request.
     cited_by:
@@ -14322,7 +14328,7 @@ sources:
       line: 186
     - file: lint-http-rules/src/rules/status_304_representation_metadata.rs
       line: 154
-  - label: no_body_for_1xx_204_304 (6)
+  - label: no_body_for_1xx_204_304 (5)
     section: § 8.6
     snippet: A server MUST NOT send a Content-Length header field in any response with a status code of 1xx (Informational) or 204 (No Content).
     cited_by:
