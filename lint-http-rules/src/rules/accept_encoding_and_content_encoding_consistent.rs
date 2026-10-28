@@ -30,7 +30,7 @@ impl RuleMeta for AcceptEncodingAndContentEncodingConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Reads each content coding a response applied against the `Accept-Encoding` its request sent, by RFC 9110 §12.5.3's test: a listed coding is acceptable unless its weight is 0, which §12.4.2 makes \"not acceptable\"; a coding not listed is acceptable only under a `*` whose weight is not 0; and an empty field wants no coding at all. A coding the request did not accept is reported at `warn` where the request accepted the uncoded representation, since §12.5.3 has the origin send that when no acceptable coding is available.\n\n`x-gzip` and `x-compress` are read as `gzip` and `compress`, as §8.4.1 has a recipient read them. **Not read:** a request with no `Accept-Encoding`, which accepts any coding; and one that refused the uncoded representation too (`identity;q=0`, or `*;q=0` with no entry for `identity`), the case the sentence leaves open. A `Content-Encoding` member that names no coding (`*`, or a name no `token` admits) is `content_encoding_registered`'s finding and is read past. A weight that is no `qvalue` is ignored, leaving its member at the default weight of 1, as `accept_and_content_type_negotiation` reads one. A `304`, whose header fields speak for a stored response, is not read either."
+        "Reads each content coding a response applied against the `Accept-Encoding` its request sent, by RFC 9110 §12.5.3's test: a listed coding is acceptable unless its weight is 0, which §12.4.2 makes \"not acceptable\"; a coding not listed is acceptable only under a `*` whose weight is not 0; and an empty field wants no coding at all. A coding the request did not accept is reported at `warn` where the request accepted the uncoded representation, since §12.5.3 has the origin send that when no acceptable coding is available.\n\n`x-gzip` and `x-compress` are read as `gzip` and `compress`, as §8.4.1 has a recipient read them. **Not read:** a request with no `Accept-Encoding`, which accepts any coding; and one that refused the uncoded representation too (`identity;q=0`, or `*;q=0` with no entry for `identity`), the case the sentence leaves open. A `Content-Encoding` member that names no coding (`*`, or a name no `token` admits) is `content_encoding_registered`'s finding and is read past. A weight that is no `qvalue` is ignored, leaving its member at the default weight of 1, as `accept_and_content_type_negotiation` reads one. A `204`, `205` or `304`, which carries no content to code, is not read either; a `HEAD` is, since its fields say what its `GET`'s would be."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -113,7 +113,11 @@ impl Rule for AcceptEncodingAndContentEncodingConsistent {
         // one finding (or none) becomes the vector.
         let finding = || -> Option<Violation> {
             let resp = tx.response.as_ref()?;
-            if resp.status == 304 {
+            // A response with no content codes nothing the client receives;
+            // the coding beside it is `status_metadata_redundant`'s finding.
+            // cite(RFC 9110 § 6.4.1): "All 1xx (Informational), 204 (No Content), and 304 (Not Modified) responses do not include content."
+            // cite(RFC 9110 § 15.3.6): "Since the 205 status code implies that no additional content will be provided, a server MUST NOT generate content in a 205 response."
+            if matches!(resp.status, 204 | 205 | 304) {
                 return None;
             }
             let applied = crate::helpers::content_coding::applied_codings(&resp.headers);
@@ -159,12 +163,20 @@ impl Rule for AcceptEncodingAndContentEncodingConsistent {
                 None if prefs.is_empty() => "is empty, which wants no content coding".to_string(),
                 None => format!("lists no {named} and names no `*`"),
             };
+            // A HEAD's fields say what its GET's would be, so the client is
+            // not handed the octets here, and would be by the GET.
+            // cite(RFC 9110 § 9.3.2): "The server SHOULD send the same header fields in response to a HEAD request as it would have sent if the request method had been GET."
+            let handed = if tx.request.method == "HEAD" {
+                "would be handed, by the GET this HEAD stands for,"
+            } else {
+                "is handed"
+            };
             Some(ctx.report_with(
                 &CONTENT_CODING_CONFLICTING,
                 format!(
                     "Content-Encoding {} answers Accept-Encoding: '{}', which {how} and \
                      accepts the uncoded representation: RFC 9110 \u{a7}12.5.3 has the origin send \
-                     no content coding then, and a client that refused the coding is handed octets \
+                     no content coding then, and a client that refused the coding {handed} octets \
                      it said it cannot use; send the representation uncoded",
                     applied.join(", "),
                     crate::helpers::shown::shown_in_finding(&written),
@@ -200,6 +212,36 @@ mod tests {
                 "accept_encoding_and_content_encoding_consistent",
             ]),
         )
+    }
+
+    /// A HEAD's fields speak for its GET's, so the octets are the GET's.
+    #[test]
+    fn a_head_says_the_get_would_hand_them() {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("content-encoding", "gzip")],
+        );
+        tx.request.method = "HEAD".to_string();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[(
+            "accept-encoding",
+            "gzip;q=0, identity",
+        )]);
+        let got = crate::test_helpers::run_rule_all(
+            &AcceptEncodingAndContentEncodingConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "accept_encoding_and_content_encoding_consistent",
+            ]),
+        );
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert!(
+            got[0]
+                .message
+                .contains("would be handed, by the GET this HEAD stands for,"),
+            "{}",
+            got[0].message
+        );
     }
 
     /// § 12.5.3's test, member by member.
@@ -259,6 +301,8 @@ mod tests {
     #[case::no_token(Some("gzip"), Some("g@z"), 200, None)]
     #[case::past_a_wildcard(Some("gzip"), Some("*, br"), 200, Some("lists no br and names no `*`"))]
     #[case::not_modified(Some("gzip;q=0, identity"), Some("gzip"), 304, None)]
+    #[case::no_content(Some("gzip;q=0, identity"), Some("gzip"), 204, None)]
+    #[case::reset_content(Some("gzip;q=0, identity"), Some("gzip"), 205, None)]
     fn a_coding_the_request_did_not_accept_is_reported(
         #[case] accept: Option<&str>,
         #[case] coding: Option<&str>,
