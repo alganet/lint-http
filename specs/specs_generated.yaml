@@ -9873,7 +9873,7 @@ sources:
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 71
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
-      line: 364
+      line: 361
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
       line: 283
     - file: lint-http-rules/src/violations/method.rs
@@ -9915,7 +9915,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
       line: 472
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
-      line: 302
+      line: 299
   - label: accept_ranges_and_206_consistent
     section: § 14
     snippet: Range requests are an OPTIONAL feature of HTTP, designed so that recipients not implementing this feature (or not supporting it for the target resource) can respond as if it is a normal GET request without impacting interoperability.
@@ -10107,7 +10107,7 @@ sources:
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 67
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
-      line: 375
+      line: 372
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
       line: 245
   - label: allow_header_method_tokens_valid (3)
@@ -13611,7 +13611,7 @@ sources:
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 249
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
-      line: 366
+      line: 363
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 227
     - file: lint-http-rules/src/rules/patch_partial_update.rs
@@ -14359,7 +14359,7 @@ sources:
     snippet: An origin server MUST generate an Allow header field in a 405 (Method Not Allowed) response and MAY do so in any other response.
     cited_by:
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
-      line: 323
+      line: 320
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
       line: 223
   - label: options_method_capabilities (2)
@@ -14367,9 +14367,9 @@ sources:
     snippet: The 2xx (Successful) class of status code indicates that the client's request was successfully received, understood, and accepted.
     cited_by:
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
-      line: 314
+      line: 311
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
-      line: 365
+      line: 362
   - label: options_method_capabilities (3)
     section: § 9.3.7
     snippet: A server generating a successful response to OPTIONS SHOULD send any header that might indicate optional features implemented by the server and applicable to the target resource (e.g., Allow), including potential extensions not defined by this specification.
@@ -14377,7 +14377,7 @@ sources:
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 66
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
-      line: 324
+      line: 321
     - file: lint-http-rules/src/violations/method.rs
       line: 325
   - label: options_method_capabilities (4)
@@ -14385,7 +14385,7 @@ sources:
     snippet: If the request target is not an asterisk, the OPTIONS request applies to the options that are available when communicating with the target resource.
     cited_by:
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
-      line: 303
+      line: 300
   - label: options_method_capabilities (5)
     section: § 9.3.7
     snippet: The OPTIONS method requests information about the communication options available for the target resource, at either the origin server or an intervening intermediary.
@@ -17119,7 +17119,7 @@ sources:
     - file: lint-http/src/proxy/http.rs
       line: 208
     - file: lint-http/src/proxy/http.rs
-      line: 382
+      line: 393
   - label: request-target forms
     section: § 3.2
     snippet: request-target = origin-form / absolute-form / authority-form / asterisk-form
@@ -17171,7 +17171,7 @@ sources:
     - file: lint-http/src/proxy/http.rs
       line: 186
     - file: lint-http/src/proxy/http.rs
-      line: 307
+      line: 318
   - label: lint-http-rules/src/helpers/response_content.rs
     section: § 6.3
     snippet: Any 2xx (Successful) response to a CONNECT request implies that the connection will become a tunnel immediately after the empty line that concludes the header fields.
@@ -17231,7 +17231,7 @@ sources:
     snippet: When a client wishes to request OPTIONS for the server as a whole
     cited_by:
     - file: lint-http/src/proxy/http.rs
-      line: 383
+      line: 394
   - label: lint-http/src/proxy/websocket/handshake.rs
     section: § 3.2.1
     snippet: If the target URI's path component is empty, the client MUST send "/" as the path within the origin-form of request-target.
@@ -17636,7 +17636,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 345
     - file: lint-http/src/proxy/http.rs
-      line: 344
+      line: 355
   - label: host_and_authority_consistent (2)
     section: § 8.3.1
     snippet: A server SHOULD treat a request as malformed if it contains a Host header field that identifies an entity that differs from the entity in the ":authority" pseudo-header field.
@@ -18171,7 +18171,7 @@ sources:
     - file: lint-http/src/proxy/hop_by_hop.rs
       line: 77
     - file: lint-http/src/proxy/http3.rs
-      line: 399
+      line: 413
   - label: lint-http/src/h3_instrument.rs
     section: § 6.2.1
     snippet: A control stream is indicated by a stream type of 0x00.
@@ -18196,6 +18196,12 @@ sources:
     cited_by:
     - file: lint-http/src/proxy/hop_by_hop.rs
       line: 79
+  - label: lint-http/src/proxy/http3.rs
+    section: § 4.3.1
+    snippet: An OPTIONS request that does not include a path component includes the value * (ASCII 0x2a) for the :path pseudo-header field; see Section 7.1 of [HTTP].
+    cited_by:
+    - file: lint-http/src/proxy/http3.rs
+      line: 355
   - label: no_body_for_1xx_204_304
     section: § 4.1
     snippet: Interim responses do not contain content or trailer sections.

@@ -184,6 +184,18 @@ pub(super) async fn run_h3_accept_loop(
     let _ = tokio::time::timeout(drain, endpoint.wait_idle()).await;
 }
 
+/// The URI to forward to, built from its parts: concatenated, a `:path` of
+/// `*` joined the authority and read as `host*`, a host that is not the one
+/// asked, where the part has to stay the asterisk-form the request was.
+fn forward_uri(scheme: hyper::http::uri::Scheme, host: &str, path: &str) -> Uri {
+    Uri::builder()
+        .scheme(scheme)
+        .authority(host)
+        .path_and_query(path)
+        .build()
+        .unwrap_or_else(|_| Uri::from_static("https://localhost/"))
+}
+
 /// Handle a single HTTP/3 connection: accept request streams, forward upstream,
 /// lint, capture, and return responses.
 async fn handle_h3_connection(
@@ -337,7 +349,11 @@ async fn handle_h3_request(
     let started = Instant::now();
 
     let method = req.method().clone();
-    let uri_str = req.uri().to_string();
+    // An asterisk-form OPTIONS keeps `:path *` on the `Uri`, which printed
+    // whole is `https://host*`; it is recorded as HTTP/1.1 and HTTP/2 record
+    // it, with the empty path.
+    // cite(RFC 9114 § 4.3.1): "An OPTIONS request that does not include a path component includes the value * (ASCII 0x2a) for the :path pseudo-header field; see Section 7.1 of [HTTP]."
+    let uri_str = super::http::recorded_absolute_target(req.uri());
     let req_headers = req.headers().clone();
 
     let client_ip = conn_metadata.remote_addr.ip();
@@ -371,9 +387,7 @@ async fn handle_h3_request(
             .path_and_query()
             .map(|pq: &hyper::http::uri::PathAndQuery| pq.as_str())
             .unwrap_or("/");
-        format!("{}://{}{}", scheme, host, path)
-            .parse::<Uri>()
-            .unwrap_or_else(|_| Uri::from_static("https://localhost/"))
+        forward_uri(scheme, host, path)
     };
 
     // Split the bidirectional stream so the request body streams to the upstream
@@ -437,6 +451,20 @@ async fn handle_h3_request(
 
 #[cfg(test)]
 mod tests {
+
+    /// `:path *` stays the asterisk-form it is, under the host asked.
+    #[test]
+    fn an_asterisk_path_is_forwarded_to_the_host_asked() {
+        let uri = super::forward_uri(hyper::http::uri::Scheme::HTTPS, "h.example", "*");
+        assert_eq!(uri.authority().map(|a| a.as_str()), Some("h.example"));
+        assert_eq!(uri.path(), "*");
+        assert_eq!(
+            super::super::http::recorded_absolute_target(&uri),
+            "https://h.example"
+        );
+        let rooted = super::forward_uri(hyper::http::uri::Scheme::HTTPS, "h.example", "/a?b");
+        assert_eq!(rooted.to_string(), "https://h.example/a?b");
+    }
     use crate::capture::CaptureWriter;
     use crate::proxy::http::handle_request;
     use crate::proxy::run_proxy_with_limit;
