@@ -6417,7 +6417,7 @@ sources:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
       line: 152
     - file: lint-http-rules/src/violations/status.rs
-      line: 656
+      line: 658
   - label: Sec-WebSocket-Protocol-Client
     section: § 4.3
     snippet: Sec-WebSocket-Protocol-Client = 1#token
@@ -8340,7 +8340,7 @@ sources:
     snippet: When used for this purpose, the "Link" header field MUST have a "rel" parameter whose value is "blocked-by".
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 1567
+      line: 1569
   - label: status_451_blocking_valid
     section: § 3
     snippet: 'Responses using this status code SHOULD include an explanation, in the response body, of the details of the legal demand: the party making it, the applicable legislation or regulation, and what classes of person and resource it applies to.'
@@ -8348,7 +8348,7 @@ sources:
     - file: lint-http-rules/src/rules/status_451_blocking_valid.rs
       line: 128
     - file: lint-http-rules/src/violations/status.rs
-      line: 1586
+      line: 1588
   - label: status_451_blocking_valid (2)
     section: § 4
     snippet: When an entity blocks access to a resource and returns status 451, it SHOULD include a "Link" HTTP header field [RFC5988] whose value is a URI reference [RFC3986] identifying itself.
@@ -8356,7 +8356,7 @@ sources:
     - file: lint-http-rules/src/rules/status_451_blocking_valid.rs
       line: 88
     - file: lint-http-rules/src/violations/status.rs
-      line: 1566
+      line: 1568
 - label: RFC 7763
   url: https://www.rfc-editor.org/rfc/rfc7763.html
   fragments:
@@ -9717,7 +9717,7 @@ sources:
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
       line: 129
     - file: lint-http-rules/src/violations/status.rs
-      line: 1383
+      line: 1385
   - label: accept_encoding_and_content_encoding_consistent (8)
     section: § 9.3.2
     snippet: The server SHOULD send the same header fields in response to a HEAD request as it would have sent if the request method had been GET.
@@ -10007,7 +10007,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 178
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 576
+      line: 589
   - label: accept_ranges_on_partial_content (2)
     section: § 14.2
     snippet: An origin server MUST ignore a Range header field that contains a range unit it does not understand.
@@ -10025,7 +10025,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 247
     - file: lint-http-rules/src/violations/status.rs
-      line: 449
+      line: 451
   - label: accept_ranges_on_partial_content (4)
     section: § 14.2
     snippet: The "Range" header field on a GET request modifies the method semantics to request transfer of only one or more subranges of the selected representation data (Section 8.1), rather than the entire selected representation.
@@ -10203,7 +10203,7 @@ sources:
     - file: lint-http-rules/src/rules/status_code_semantics.rs
       line: 220
     - file: lint-http-rules/src/violations/status.rs
-      line: 1112
+      line: 1114
   - label: authorization_credentials_valid
     section: § 11.6.2
     snippet: Its value consists of credentials containing the authentication information of the user agent for the realm of the resource being requested
@@ -10289,7 +10289,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 123
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 609
+      line: 622
   - label: cached_validators_reused (5)
     section: § 15.4.5
     snippet: The 304 (Not Modified) status code indicates that a conditional GET or HEAD request has been received and would have resulted in a 200 (OK) response if it were not for the fact that the condition evaluated to false.
@@ -10301,7 +10301,7 @@ sources:
     - file: lint-http-rules/src/rules/status_304_required_fields.rs
       line: 160
     - file: lint-http-rules/src/violations/status.rs
-      line: 887
+      line: 889
   - label: challenge
     section: § 11.7.1
     snippet: 'Proxy-Authenticate = #challenge'
@@ -10485,7 +10485,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
       line: 322
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 697
+      line: 710
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
       line: 322
   - label: If-Range grammar
@@ -10523,9 +10523,9 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 883
     - file: lint-http-rules/src/violations/status.rs
-      line: 940
+      line: 942
     - file: lint-http-rules/src/violations/status.rs
-      line: 1016
+      line: 1018
   - label: conditional_request_handling (4)
     section: § 13.1.2
     snippet: If the field value is "*", the condition is false if the origin server has a current representation for the target resource.
@@ -10537,7 +10537,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 884
     - file: lint-http-rules/src/violations/status.rs
-      line: 981
+      line: 983
   - label: conditional_request_handling (5)
     section: § 13.1.2
     snippet: If the field value is a list of entity tags, the condition is false if one of the listed tags matches the entity tag of the selected representation.
@@ -10657,7 +10657,7 @@ sources:
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
       line: 234
     - file: lint-http-rules/src/violations/status.rs
-      line: 1048
+      line: 1050
   - label: conditional_request_handling (22)
     section: § 8.8
     snippet: For example, an ETag field in a 201 (Created) response communicates the entity tag of the newly created resource's representation
@@ -11377,7 +11377,7 @@ sources:
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
       line: 282
     - file: lint-http-rules/src/violations/status.rs
-      line: 1329
+      line: 1331
   - label: head_status_matches_get (2)
     section: § 15.5.6
     snippet: The origin server MUST generate an Allow header field in a 405 response containing a list of the target resource's currently supported methods.
@@ -11389,7 +11389,7 @@ sources:
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
       line: 281
     - file: lint-http-rules/src/violations/status.rs
-      line: 1297
+      line: 1299
   - label: head_status_matches_get (3)
     section: § 15.6.2
     snippet: The 501 (Not Implemented) status code indicates that the server does not support the functionality required to fulfill the request.
@@ -11689,7 +11689,7 @@ sources:
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
       line: 24
     - file: lint-http-rules/src/violations/status.rs
-      line: 1543
+      line: 1545
     - file: lint-http/src/proxy/upstream_h3.rs
       line: 464
   - label: lint-http-core/src/http_version.rs
@@ -11799,7 +11799,7 @@ sources:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 350
     - file: lint-http-rules/src/violations/status.rs
-      line: 690
+      line: 692
   - label: lint-http-rules/src/helpers/accept_ranges.rs
     section: § 14.1
     snippet: All range unit names are case-insensitive and ought to be registered within the "HTTP Range Unit Registry", as defined in Section 16.5.1.
@@ -11871,7 +11871,7 @@ sources:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 454
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 625
+      line: 638
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
       line: 275
     - file: lint-http-rules/src/rules/status_code_semantics.rs
@@ -12621,7 +12621,7 @@ sources:
     - file: lint-http-rules/src/rules/range_header_syntax.rs
       line: 250
     - file: lint-http-rules/src/violations/status.rs
-      line: 450
+      line: 452
   - label: lint-http-rules/src/helpers/content_range.rs (5)
     section: § 14.1.2
     snippet: In the byte-range syntax, first-pos, last-pos, and suffix-length are expressed as decimal number of octets.  Since there is no predefined limit to the length of content, recipients MUST anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows.
@@ -12847,7 +12847,7 @@ sources:
     - file: lint-http-rules/src/rules/etag_syntax.rs
       line: 147
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 701
+      line: 714
     - file: lint-http-rules/src/rules/trailer_fields_valid.rs
       line: 800
   - label: lint-http-rules/src/helpers/headers.rs
@@ -13549,7 +13549,7 @@ sources:
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
       line: 130
     - file: lint-http-rules/src/violations/status.rs
-      line: 1406
+      line: 1408
   - label: lint-http-rules/src/helpers/response_content.rs (2)
     section: § 15.3.7.1
     snippet: If a single part is being transferred, the server generating the 206 response MUST generate a Content-Range header field, describing what range of the selected representation is enclosed, and a content consisting of the range.
@@ -13705,7 +13705,7 @@ sources:
     - file: lint-http-rules/src/rules/status_and_caching_semantics.rs
       line: 217
     - file: lint-http-rules/src/violations/status.rs
-      line: 764
+      line: 766
   - label: lint-http-rules/src/helpers/status.rs
     section: § 15
     snippet: However, a client MUST understand the class of any status code, as indicated by the first digit, and treat an unrecognized status code as being equivalent to the x00 status code of that class.
@@ -13743,7 +13743,7 @@ sources:
     - file: lint-http-rules/src/rules/status_1xx_vs_request_version.rs
       line: 11
     - file: lint-http-rules/src/violations/status.rs
-      line: 1517
+      line: 1519
     - file: lint-http/src/proxy/websocket/mod.rs
       line: 50
   - label: 3xx redirection class
@@ -13907,7 +13907,7 @@ sources:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
       line: 172
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 699
+      line: 712
   - label: lint-http-rules/src/helpers/validator.rs (4)
     section: § 8.8.3.2
     snippet: two entity tags are equivalent if their opaque-tags match character-by-character, regardless of either or both being tagged as "weak".
@@ -14301,7 +14301,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 170
     - file: lint-http-rules/src/violations/status.rs
-      line: 1438
+      line: 1440
     - file: lint-http/src/proxy/websocket/handshake.rs
       line: 174
   - label: no_body_for_1xx_204_304 (2)
@@ -14335,7 +14335,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 250
     - file: lint-http-rules/src/violations/status.rs
-      line: 1461
+      line: 1463
   - label: no_connection_specific_fields
     section: § 7.6.1
     snippet: 'This includes but is not limited to:'
@@ -14491,13 +14491,13 @@ sources:
     snippet: If the HTTP-date validator provided exactly matches the Last-Modified field value for the selected representation, the condition is true.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 700
+      line: 713
   - label: range_and_content_range_consistent (2)
     section: § 13.1.5
     snippet: If the entity-tag validator provided exactly matches the ETag field value for the selected representation using the strong comparison function (Section 8.8.3.2), the condition is true.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 698
+      line: 711
   - label: range_and_content_range_consistent (3)
     section: § 14.1.2
     snippet: If the representation data has a content coding applied, each byte range is calculated with respect to the encoded sequence of bytes, not the sequence of underlying bytes that would be obtained after decoding.
@@ -14511,48 +14511,54 @@ sources:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 387
   - label: range_and_content_range_consistent (5)
+    section: § 14.1.2
+    snippet: a suffix-range with a non-zero suffix-length.
+    cited_by:
+    - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
+      line: 543
+  - label: range_and_content_range_consistent (6)
     section: § 14.2
     snippet: For this specification, GET is the only method for which range handling is defined.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 577
-  - label: range_and_content_range_consistent (6)
+      line: 590
+  - label: range_and_content_range_consistent (7)
     section: § 14.4
     snippet: 'A server generating a 416 (Range Not Satisfiable) response to a byte-range request SHOULD send a Content-Range header field with an unsatisfied-range value, as in the following example:'
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 469
-  - label: range_and_content_range_consistent (7)
+  - label: range_and_content_range_consistent (8)
     section: § 14.4
     snippet: If a 206 (Partial Content) response contains a Content-Range header field with a range unit (Section 14.1) that the recipient does not understand, the recipient MUST NOT attempt to recombine it with a stored representation.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 388
-  - label: range_and_content_range_consistent (8)
+  - label: range_and_content_range_consistent (9)
     section: § 14.4
     snippet: The Content-Range header field has no meaning for status codes that do not explicitly describe its semantic.  For this specification, only the 206 (Partial Content) and 416 (Range Not Satisfiable) status codes describe a meaning for Content-Range.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 289
-  - label: range_and_content_range_consistent (9)
+  - label: range_and_content_range_consistent (10)
     section: § 14.4
     snippet: The complete-length in a 416 response indicates the current length of the selected representation.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 488
-  - label: range_and_content_range_consistent (10)
+  - label: range_and_content_range_consistent (11)
     section: § 14.5
     snippet: Some origin servers support PUT of a partial representation when the user agent sends a Content-Range header field (Section 14.4) in the request, though such support is inconsistent and depends on private agreements with user agents.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 658
-  - label: range_and_content_range_consistent (11)
+      line: 671
+  - label: range_and_content_range_consistent (12)
     section: § 15.3.7.2
     snippet: Within the header area of each body part in the multipart content, the server MUST generate a Content-Range header field corresponding to the range being enclosed in that body part.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 349
-  - label: range_and_content_range_consistent (12)
+  - label: range_and_content_range_consistent (13)
     section: § 15.5.17
     snippet: A server that generates a 416 response to a byte-range request SHOULD generate a Content-Range header field specifying the current length of the selected representation (Section 14.4).
     cited_by:
@@ -14779,7 +14785,7 @@ sources:
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
       line: 73
     - file: lint-http-rules/src/violations/status.rs
-      line: 765
+      line: 767
   - label: redirect_chain_valid (7)
     section: § 15.4.6
     snippet: The 305 (Use Proxy) status code was defined in a previous version of this specification and is now deprecated (Appendix B of [RFC7231]).
@@ -14819,7 +14825,7 @@ sources:
     - file: lint-http-rules/src/rules/redirect_status_and_location_valid.rs
       line: 59
     - file: lint-http-rules/src/violations/status.rs
-      line: 1272
+      line: 1274
   - label: referer_uri_valid
     section: § 10.1.3
     snippet: A user agent MUST NOT include the fragment and userinfo components of the URI reference [URI], if any, when generating the Referer field value.
@@ -15141,35 +15147,35 @@ sources:
     snippet: Alternatively, if the request is a state-changing operation that appears to have already been applied to the selected representation, the origin server MAY respond with a 2xx (Successful) status code
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 943
+      line: 945
     - file: lint-http-rules/src/violations/status.rs
-      line: 1081
+      line: 1083
   - label: status (2)
     section: § 13.1.1
     snippet: An origin server that evaluates an If-Match condition MUST NOT perform the requested method if the condition evaluates to false.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 941
+      line: 943
     - file: lint-http-rules/src/violations/status.rs
-      line: 1080
+      line: 1082
   - label: status (3)
     section: § 13.1.4
     snippet: An origin server that evaluates an If-Unmodified-Since condition MUST NOT perform the requested method if the condition evaluates to false.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 942
+      line: 944
   - label: status (4)
     section: § 13.2.1
     snippet: a recipient cache or origin server MUST evaluate received request preconditions after it has successfully performed its normal request checks and just before it would process the request content (if any) or perform the action associated with the request method.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 982
+      line: 984
   - label: status (5)
     section: § 15.2.2
     snippet: The 101 (Switching Protocols) status code indicates that the server understands and is willing to comply with the client's request, via the Upgrade header field (Section 7.8), for a change in the application protocol being used on this connection.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 616
+      line: 618
   - label: status (6)
     section: § 15.3.7
     snippet: A 206 response is heuristically cacheable; i.e., unless otherwise indicated by explicit cache controls (see Section 4.2.2 of [CACHING]).
@@ -15181,37 +15187,37 @@ sources:
     snippet: A server MUST NOT generate a multipart response to a request for a single range, since a client that does not request multiple parts might not support multipart responses.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 478
+      line: 480
   - label: status (8)
     section: § 15.4.2
     snippet: For historical reasons, a user agent MAY change the request method from POST to GET for the subsequent request. If this behavior is undesired, the 308 (Permanent Redirect) status code can be used instead.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 1221
+      line: 1223
   - label: status (9)
     section: § 15.4.3
     snippet: For historical reasons, a user agent MAY change the request method from POST to GET for the subsequent request. If this behavior is undesired, the 307 (Temporary Redirect) status code can be used instead.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 1242
+      line: 1244
   - label: status (10)
     section: § 15.5.2
     snippet: If the 401 response contains the same challenge as the prior response, and the user agent has already attempted authentication at least once, then the user agent SHOULD present the enclosed representation to the user, since it usually contains relevant diagnostic information.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 1164
+      line: 1166
   - label: status (11)
     section: § 7.8
     snippet: A server MUST NOT switch to a protocol that was not indicated by the client in the corresponding request's Upgrade header field.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 572
+      line: 574
   - label: status (12)
     section: § 9.3.4
     snippet: If the target resource does not have a current representation and the PUT successfully creates one, then the origin server MUST inform the user agent by sending a 201 (Created) response.
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 980
+      line: 982
   - label: status_101_switching_protocols
     section: § 7.8
     snippet: A server that sends a 101 (Switching Protocols) response MUST send an Upgrade header field to indicate the new protocol(s) to which the connection is being switched; if multiple protocol layers are being switched, the sender MUST list the protocols in layer-ascending order.
@@ -15265,7 +15271,7 @@ sources:
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
       line: 34
     - file: lint-http-rules/src/violations/status.rs
-      line: 1359
+      line: 1361
   - label: status_200_vs_204_body_consistent (4)
     section: § 15.3.1
     snippet: The 200 (OK) status code indicates that the request has succeeded.
@@ -15303,7 +15309,7 @@ sources:
     - file: lint-http-rules/src/rules/status_304_representation_metadata.rs
       line: 139
     - file: lint-http-rules/src/violations/status.rs
-      line: 717
+      line: 719
   - label: status_304_representation_metadata (2)
     section: § 8.2
     snippet: Representation header fields provide metadata about the representation.
@@ -15431,7 +15437,7 @@ sources:
     - file: lint-http-rules/src/rules/status_code_semantics.rs
       line: 258
     - file: lint-http-rules/src/violations/status.rs
-      line: 1191
+      line: 1193
   - label: status_code_semantics (9)
     section: § A
     snippet: Proxy-Authenticate = [ challenge *( OWS "," OWS challenge ) ]
@@ -15451,7 +15457,7 @@ sources:
     - file: lint-http-rules/src/rules/status_code_valid_range.rs
       line: 142
     - file: lint-http-rules/src/violations/status.rs
-      line: 1271
+      line: 1273
   - label: status_code_valid_range (2)
     section: § 15
     snippet: Implementations often use three-digit integer values outside of that range (i.e., 600..999) for internal communication of non-HTTP status (e.g., library errors).
@@ -17239,7 +17245,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 298
     - file: lint-http-rules/src/violations/status.rs
-      line: 1482
+      line: 1484
   - label: post_creates_resource
     section: § 3.3
     snippet: Otherwise, the target URI's combined path and query component is the request-target.
@@ -17850,7 +17856,7 @@ sources:
     snippet: HTTP/2 does not support the 101 (Switching Protocols) informational status code (Section 15.2.2 of [HTTP]).
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 528
+      line: 530
   - label: status_101_switching_protocols
     section: § 11.2
     snippet: 'Description: (OBSOLETE) Hypertext Transfer Protocol version 2 (HTTP/2)'
@@ -18277,7 +18283,7 @@ sources:
     - file: lint-http-rules/src/rules/status_426_upgrade_valid.rs
       line: 184
     - file: lint-http-rules/src/violations/status.rs
-      line: 529
+      line: 531
   - label: the TE exception
     section: § 4.2
     snippet: The only exception to this is the TE header field, which MAY be present in an HTTP/3 request header; when it is, it MUST NOT contain any value other than "trailers".
