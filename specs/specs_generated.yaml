@@ -9873,7 +9873,7 @@ sources:
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 71
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
-      line: 359
+      line: 364
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
       line: 283
     - file: lint-http-rules/src/violations/method.rs
@@ -10107,7 +10107,7 @@ sources:
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 67
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
-      line: 370
+      line: 375
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
       line: 245
   - label: allow_header_method_tokens_valid (3)
@@ -13611,7 +13611,7 @@ sources:
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 249
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
-      line: 361
+      line: 366
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 227
     - file: lint-http-rules/src/rules/patch_partial_update.rs
@@ -14359,7 +14359,7 @@ sources:
     snippet: An origin server MUST generate an Allow header field in a 405 (Method Not Allowed) response and MAY do so in any other response.
     cited_by:
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
-      line: 318
+      line: 323
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
       line: 223
   - label: options_method_capabilities (2)
@@ -14367,9 +14367,9 @@ sources:
     snippet: The 2xx (Successful) class of status code indicates that the client's request was successfully received, understood, and accepted.
     cited_by:
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
-      line: 309
+      line: 314
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
-      line: 360
+      line: 365
   - label: options_method_capabilities (3)
     section: § 9.3.7
     snippet: A server generating a successful response to OPTIONS SHOULD send any header that might indicate optional features implemented by the server and applicable to the target resource (e.g., Allow), including potential extensions not defined by this specification.
@@ -14377,7 +14377,7 @@ sources:
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 66
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
-      line: 319
+      line: 324
     - file: lint-http-rules/src/violations/method.rs
       line: 325
   - label: options_method_capabilities (4)
