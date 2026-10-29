@@ -33,11 +33,14 @@ impl RuleMeta for CriticalChValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads a response's `Critical-CH`, the hints its content depends on, against the same response's `Accept-CH` and `Vary`: the draft defining the field asks each hint it names to be in both.\n\n**Missing from `Accept-CH`**, the hint is one a user agent does not send, so the retry `Critical-CH` exists to cause never happens. **Missing from `Vary`**, the response varies on a request field it does not name, and a cache serves the variant chosen for one client's hint to every other; a `Vary: *` names every field, and a response no cache may store (RFC 9111 §3: an OPTIONS answer, a `no-store`, a 403 stating no lifetime) is not asked, since it mixes no variants. Each is one finding per response, naming every hint it concerns.\n\n**Only hints are read.** A member that is neither `save-data` nor a `sec-ch-` name is no client hints token, so no user agent sends it and neither absence costs anything; its `Accept-CH` copy is `accept_ch_member_ignored`'s. Names are compared without regard to case, and whether `Critical-CH` parses as a List is `structured_headers_valid`'s question."
+        "Reads a response's `Critical-CH`, the hints its content depends on, against the same response's `Accept-CH` and `Vary`: the draft defining the field asks each hint it names to be in both.\n\n**Missing from `Accept-CH`**, the hint is one a user agent does not send, so the retry `Critical-CH` exists to cause never happens. **Missing from `Vary`**, the response varies on a request field it does not name, and a cache serves the variant chosen for one client's hint to every other; a `Vary: *` names every field, and a response no cache may store (RFC 9111 §3: an OPTIONS answer, a `no-store`, a 403 stating no lifetime) is not asked, since it mixes no variants. Each is one finding per response, naming every hint it concerns. Over a plain `http` target to a host other than the user agent's own machine, RFC 8942 §3.1 has the opt-in ignored as well, so the `Accept-CH` finding's repair also says to serve the response over https.\n\n**Only hints are read.** A member that is neither `save-data` nor a `sec-ch-` name is no client hints token, so no user agent sends it and neither absence costs anything; its `Accept-CH` copy is `accept_ch_member_ignored`'s. Names are compared without regard to case, and whether `Critical-CH` parses as a List is `structured_headers_valid`'s question."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[CLIENT_HINT_RELIABILITY_3]
+        &[
+            CLIENT_HINT_RELIABILITY_3,
+            crate::violations::accept_ch::RFC_8942_3_1,
+        ]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -124,12 +127,25 @@ impl Rule for CriticalChValid {
         // cite(draft-davidben-http-client-hint-reliability-03 § 3): "Each token listed in the Critical-CH header SHOULD additionally be present in the Accept-CH and Vary response headers."
         let not_opted: Vec<&String> = hints.iter().filter(|h| !accept_ch.contains(h)).collect();
         if !not_opted.is_empty() {
+            // Over a plain `http` target the opt-in is ignored as well, so
+            // adding the hint there changes nothing on its own, and the repair
+            // says what does.
+            // cite(RFC 8942 § 3.1): "The opt-in MUST be ignored if delivered over non-secure transport (using a scheme different from HTTPS)."
+            let transport = if crate::helpers::request_target::target_is_known_insecure(
+                &tx.request.uri,
+                &tx.request.headers,
+            ) {
+                " and serve the response over https, since RFC 8942 \u{a7}3.1 has a user agent \
+                 ignore an Accept-CH answering this http request"
+            } else {
+                ""
+            };
             out.push(ctx.report_with(
                 &CRITICAL_CH_ACCEPT_CH_MISSING,
                 format!(
                     "Critical-CH names {} and the response's Accept-CH does not, so a user agent \
                      sends no such hint and never retries the request for it: add {} to \
-                     Accept-CH",
+                     Accept-CH{transport}",
                     listed(&not_opted),
                     if not_opted.len() == 1 { "it" } else { "each" },
                 ),
@@ -207,6 +223,33 @@ mod tests {
         #[case] expected: &[&str],
     ) {
         assert_eq!(ids(headers), expected, "{headers:?}");
+    }
+
+    /// Over a plain `http` target an added `Accept-CH` is ignored too, so the
+    /// repair names the transport; over `https` it does not.
+    #[rstest]
+    #[case("http://example.com/", true)]
+    #[case("https://example.com/", false)]
+    #[case("http://localhost/", false)]
+    fn the_repair_names_the_transport_it_needs(#[case] target: &str, #[case] named: bool) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("critical-ch", "Sec-CH-A"), ("vary", "Sec-CH-A")],
+        );
+        tx.request.uri = target.into();
+        let found = crate::test_helpers::run_rule_all(
+            &CriticalChValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["critical_ch_valid"]),
+        );
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(
+            found[0].message.contains("serve the response over https"),
+            named,
+            "{target}: {}",
+            found[0].message
+        );
     }
 
     /// One finding per response, naming every hint it concerns.
