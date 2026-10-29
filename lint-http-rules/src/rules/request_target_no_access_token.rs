@@ -152,7 +152,28 @@ impl Rule for RequestTargetNoAccessToken {
                 // The SHOULD holds on every success, and the shared cache it
                 // guards against holds only a response its method lets it
                 // keep: a PUT's, or a POST's without a Content-Location, is in
-                // none, so the sentence says the leak waits on that.
+                // none, so the sentence says the leak waits on that. The
+                // request can keep it out of a shared cache too: its own
+                // `no-store` forbids every cache to store the answer, and an
+                // `Authorization` beside it forbids a shared one to reuse it
+                // unless the response says otherwise.
+                // cite(RFC 9111 § 5.2.1.5): "The no-store request directive indicates that a cache MUST NOT store any part of either this request or any response to it."
+                // cite(RFC 9111 § 3.5): "A shared cache MUST NOT use a cached response to a request with an Authorization header field (Section 11.6.2 of [HTTP]) to satisfy any subsequent request unless the response contains a Cache-Control field with a response directive (Section 5.2.2) that allows it to be stored by a shared cache, and the cache conforms to the requirements of that directive for that response."
+                // cite(RFC 9111 § 3.5): "In this specification, the following response directives have such an effect: must-revalidate (Section 5.2.2.2), public (Section 5.2.2.9), and s-maxage (Section 5.2.2.10)."
+                let request_keeps_it_out = if crate::helpers::cache_control::has_unqualified(
+                    &tx.request.headers,
+                    "no-store",
+                ) {
+                    Some("its no-store")
+                } else if tx.request.headers.contains_key("authorization")
+                    && !["must-revalidate", "public", "s-maxage"]
+                        .iter()
+                        .any(|d| crate::helpers::cache_control::has(&resp.headers, d))
+                {
+                    Some("its Authorization beside no public, s-maxage or must-revalidate")
+                } else {
+                    None
+                };
                 let consequence =
                     if crate::helpers::stored_response::method_keeps_it_from_every_cache(
                         &tx.request.method,
@@ -161,6 +182,10 @@ impl Rule for RequestTargetNoAccessToken {
                         format!(
                         "no cache keeps a response to {} as sent, so nothing is exposed yet, and the field is what keeps a shared cache from keying it by a URI holding the token once one may",
                         tx.request.method
+                    )
+                    } else if let Some(field) = request_keeps_it_out {
+                        format!(
+                        "the request kept this answer from every shared cache with {field}, so nothing is exposed by it, and the field is what keeps a shared cache from keying the answer by a URI holding the token when a request for that URI comes without one"
                     )
                     } else {
                         "a shared cache keys the response by a URI holding the token and can hand it to anyone asking for that URI".to_string()
@@ -288,20 +313,29 @@ mod tests {
 
     /// The consequence is a shared cache's, which holds a response only where
     /// its method lets it: a POST without a Content-Location, or a PUT, is
-    /// still reported and says nothing is exposed yet.
+    /// still reported and says nothing is exposed yet. So does a request that
+    /// kept the answer out itself, with `no-store` or with `Authorization`
+    /// where the response names none of § 3.5's three directives.
     #[rstest::rstest]
-    #[case::get("GET", &[], "can hand it to anyone")]
-    #[case::post("POST", &[], "no cache keeps a response to POST as sent")]
-    #[case::post_with_location("POST", &[("content-location", "/r?access_token=abc")], "can hand it to anyone")]
-    #[case::put("PUT", &[], "no cache keeps a response to PUT as sent")]
+    #[case::get("GET", &[], &[], "can hand it to anyone")]
+    #[case::post("POST", &[], &[], "no cache keeps a response to POST as sent")]
+    #[case::post_with_location("POST", &[], &[("content-location", "/r?access_token=abc")], "can hand it to anyone")]
+    #[case::put("PUT", &[], &[], "no cache keeps a response to PUT as sent")]
+    #[case::request_no_store("GET", &[("cache-control", "no-store")], &[], "with its no-store, so nothing is exposed")]
+    #[case::request_authorization("GET", &[("authorization", "Basic YTpi")], &[], "with its Authorization beside no public")]
+    #[case::authorization_beside_public("GET", &[("authorization", "Basic YTpi")], &[("cache-control", "public")], "can hand it to anyone")]
+    #[case::authorization_beside_s_maxage("GET", &[("authorization", "Basic YTpi")], &[("cache-control", "s-maxage=60")], "can hand it to anyone")]
+    #[case::authorization_beside_must_revalidate("GET", &[("authorization", "Basic YTpi")], &[("cache-control", "must-revalidate")], "can hand it to anyone")]
     fn the_consequence_follows_the_method(
         #[case] method: &str,
+        #[case] request: &[(&str, &str)],
         #[case] extra: &[(&str, &str)],
         #[case] says: &str,
     ) {
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, extra);
         tx.request.method = method.to_string();
         tx.request.uri = "/r?access_token=abc".into();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(request);
         let found: Vec<_> = crate::test_helpers::run_rule_all(
             &RequestTargetNoAccessToken,
             &tx,
