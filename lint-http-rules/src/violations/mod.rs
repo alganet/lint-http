@@ -2271,6 +2271,7 @@ mod tests {
         "content_security_policy_directive_duplicated",
         "content_security_policy_frame_ancestors_conflicting",
         "content_security_policy_host_source_ambiguous",
+        "cookie_empty",
         "cookie_name_character_forbidden",
         "cookie_name_empty",
         "cookie_pair_equals_missing",

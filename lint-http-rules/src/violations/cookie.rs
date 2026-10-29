@@ -753,6 +753,34 @@ defects! {
         strength: Strength::Unstated,
     }
 
+    /// A `Cookie` field line with nothing on it: `Cookie:` and no
+    /// `cookie-pair`.
+    ///
+    /// § 4.2.1's `cookie-string` opens with a `cookie-pair`, which no empty
+    /// value derives, and a user agent with no cookie to send has § 5.4's
+    /// other course, which is to omit the field. `Cookie: ;` and
+    /// `Cookie: =1` are each another entry's, a separator and a name; this is
+    /// the line that writes neither. What it costs is a line a server reads as
+    /// no cookie, as it reads an absent field.
+    ///
+    /// **`error`, with `cookie_name_empty`**, on that entry's `Cookie`
+    /// argument: § 4.2.1 states no keyword, and RFC 9110 § 2.2's MUST NOT
+    /// binds a sender generating a value the field's ABNF does not derive.
+    /// § 5.4's MAY is quoted for the course the repair names; it is a user
+    /// agent's permission and obliges nothing, so the entry states no
+    /// strength.
+    ///
+    // cite(RFC 6265 § 4.2.1): "cookie-string = cookie-pair *( ";" SP cookie-pair )"
+    // cite(RFC 6265 § 5.4): "A user agent MAY omit the Cookie header in its entirety."
+    COOKIE_EMPTY = {
+        id: "cookie_empty",
+        title: "A Cookie field line carries no cookie-pair",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_6265_4_2_1],
+        strength: Strength::Unstated,
+    }
+
     /// A `cookie-pair` whose name has no characters before its `=`: `=v` in
     /// either field, or `Set-Cookie: =v; Path=/`.
     ///

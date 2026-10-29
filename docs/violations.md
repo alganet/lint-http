@@ -210,6 +210,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [cookie_domain_ipv6_literal_forbidden](violations/cookie_domain_ipv6_literal_forbidden.md) — Set-Cookie Domain attribute is an IPv6 literal
 - [cookie_domain_leading_dot_obsolete](violations/cookie_domain_leading_dot_obsolete.md) — Set-Cookie Domain attribute keeps the obsolete leading dot
 - [cookie_domain_missing](violations/cookie_domain_missing.md) — Set-Cookie Domain attribute carries no value
+- [cookie_empty](violations/cookie_empty.md) — A Cookie field line carries no cookie-pair
 - [cookie_expires_date_malformed](violations/cookie_expires_date_malformed.md) — Set-Cookie Expires is not a date a user agent will read
 - [cookie_expires_empty](violations/cookie_expires_empty.md) — Set-Cookie Expires is written with no date after its '='
 - [cookie_expires_malformed](violations/cookie_expires_malformed.md) — Set-Cookie Expires is readable but is not an rfc1123-date

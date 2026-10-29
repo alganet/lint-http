@@ -2005,6 +2005,10 @@ severity = "info"
 # Set-Cookie Domain attribute carries no value
 severity = "warn"
 
+[violations.cookie_empty]
+# A Cookie field line carries no cookie-pair
+severity = "error"
+
 [violations.cookie_expires_date_malformed]
 # Set-Cookie Expires is not a date a user agent will read
 # SHOULD obliges the sender, so this defaults to warn.

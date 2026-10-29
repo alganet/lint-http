@@ -12,6 +12,7 @@ This rule measures the `Cookie` request header against RFC 6265 §4.2.1's gramma
 
 ## Violations
 
+- [cookie_empty](../violations/cookie_empty.md) — A Cookie field line carries no cookie-pair
 - [cookie_name_character_forbidden](../violations/cookie_name_character_forbidden.md) — Cookie name holds a character outside tchar
 - [cookie_name_empty](../violations/cookie_name_empty.md) — A cookie-pair is written with an empty cookie-name
 - [cookie_name_obsolete](../violations/cookie_name_obsolete.md) — A Cookie pair is named as RFC 2109's attributes were
@@ -89,6 +90,13 @@ Cookie: SID="31d4d96e407aad42"
 
 # RFC 6265bis stores a pair with no '=' as a cookie with no name and sends
 # it back as its value alone: the missing '=' is the Set-Cookie's
+```
+
+### ❌ Bad (a Cookie line with no cookie-pair on it)
+
+```http
+GET / HTTP/1.1
+Cookie: 
 ```
 
 ### ❌ Bad (no '=' in a pair)
