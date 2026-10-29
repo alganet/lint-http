@@ -250,8 +250,11 @@ impl Rule for Status405AllowValid {
                     .as_ref()
                     .is_some_and(|trailers| trailers.contains_key("allow"));
 
+                // The method is named, since it is what the client was refused
+                // and what an operator looks for in the access log.
                 return Some(ctx.report_with(&STATUS_405_ALLOW_MISSING, format!(
-                    "405 Method Not Allowed with no Allow header field, so the client is told its method is refused and not which methods the target resource supports: RFC 9110 \u{a7} 15.5.6 has the origin server list them in Allow, and a resource that supports none says so with an empty field value, which is not the same as leaving the field out{}",
+                    "405 Method Not Allowed answers {} with no Allow header field, so the client is told that method is refused and not which methods the target resource supports: RFC 9110 \u{a7} 15.5.6 has the origin server list them in Allow, and a resource that supports none says so with an empty field value, which is not the same as leaving the field out{}",
+                    shown_in_finding(&tx.request.method),
                     if in_trailer_section {
                         ". This response's trailer section carries an Allow, and a trailer field does not answer a requirement on the header section"
                     } else {
@@ -378,6 +381,11 @@ mod tests {
         assert!(
             missing.message.contains("not which methods"),
             "the finding says what the client is left without: {}",
+            missing.message
+        );
+        assert!(
+            missing.message.contains("answers DELETE"),
+            "the finding names the method refused: {}",
             missing.message
         );
 
