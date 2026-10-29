@@ -338,6 +338,11 @@ defects! {
     /// not answer with a part), one loss — so its findings carry no citation
     /// and each message names the section it was read from.
     ///
+    /// **Nor does a `Range` in a unit the server answers in another.** A
+    /// server that understood `items` would answer in it, so a `206` sending
+    /// `bytes 0-9/13060` to `Range: items=0-9` does not, and § 14.2 has an
+    /// origin server ignore a `Range` whose unit it does not understand.
+    ///
     /// `warn`, and no strength. The definition binds nobody, and § 14.2's MUST
     /// is half the entry, so one entry over both states neither half's
     /// strength. The status and its `Content-Range` say what the client holds,
