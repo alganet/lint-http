@@ -18,6 +18,8 @@ Reports a `Permissions-Policy` response header carrying something a browser will
 
 **Field lines are joined before parsing**, as RFC 9651 §4.2 requires — a Dictionary may have its members spread across lines, so judging a line on its own describes a message nobody sent. A member repeated across the joined value loses all but its last allowlist (§4.2.2), which is not an error and not visible in the header, so it is reported.
 
+**A Document's policy.** On the answer to a subresource request (a `Sec-Fetch-Dest` naming a script, an image, `empty` or another of Fetch's subresource destinations) the response becomes no Document and no browser applies the header, so each finding keeps what the value does wrong and says no browser reads the header there, in place of what would be enforced.
+
 **Unknown feature names are not reported.** §5.2 says a member naming no supported feature is ignored, and RFC 9651 §3.2 says recipients MUST ignore members with unknown keys — so a name this rule does not recognise is not a defect, and there is no allowlist of features here.
 
 ## Violations
