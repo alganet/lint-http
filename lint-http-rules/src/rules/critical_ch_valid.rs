@@ -7,13 +7,32 @@ use crate::helpers::shown::shown_in_finding;
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::critical_ch::{
-    CLIENT_HINT_RELIABILITY_3, CRITICAL_CH_ACCEPT_CH_MISSING, CRITICAL_CH_VARY_MISSING,
+    CLIENT_HINT_RELIABILITY_3, CRITICAL_CH_ACCEPT_CH_MISSING, CRITICAL_CH_MEMBER_INVALID,
+    CRITICAL_CH_VARY_MISSING,
+};
+use crate::violations::structured_fields::{
+    STRUCTURED_FIELD_CHARACTER_FORBIDDEN, STRUCTURED_FIELD_INNER_LIST_MALFORMED,
+    STRUCTURED_FIELD_KEY_MALFORMED, STRUCTURED_FIELD_MEMBER_EMPTY, STRUCTURED_FIELD_VALUE_EMPTY,
+    STRUCTURED_FIELD_VALUE_MALFORMED,
 };
 use crate::violations::ViolationDef;
 
-/// Two entries from one sentence, split by the field the hint is missing
-/// from, since the cost and the repair differ.
-static DECLARED: &[&ViolationDef] = &[&CRITICAL_CH_ACCEPT_CH_MISSING, &CRITICAL_CH_VARY_MISSING];
+/// The value's own grammar first: a parse failure is the shared
+/// structured-field entries', since no registry types the field for the rule
+/// that reads them, and a member of another type is this field's. Then two
+/// entries from one sentence, split by the field the hint is missing from,
+/// since the cost and the repair differ.
+static DECLARED: &[&ViolationDef] = &[
+    &CRITICAL_CH_MEMBER_INVALID,
+    &CRITICAL_CH_ACCEPT_CH_MISSING,
+    &CRITICAL_CH_VARY_MISSING,
+    &STRUCTURED_FIELD_CHARACTER_FORBIDDEN,
+    &STRUCTURED_FIELD_MEMBER_EMPTY,
+    &STRUCTURED_FIELD_KEY_MALFORMED,
+    &STRUCTURED_FIELD_VALUE_EMPTY,
+    &STRUCTURED_FIELD_VALUE_MALFORMED,
+    &STRUCTURED_FIELD_INNER_LIST_MALFORMED,
+];
 
 /// Reads a response's `Critical-CH` against its own `Accept-CH` and `Vary`.
 pub struct CriticalChValid;
@@ -33,13 +52,18 @@ impl RuleMeta for CriticalChValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads a response's `Critical-CH`, the hints its content depends on, against the same response's `Accept-CH` and `Vary`: the draft defining the field asks each hint it names to be in both.\n\n**Missing from `Accept-CH`**, the hint is one a user agent does not send, so the retry `Critical-CH` exists to cause never happens. **Missing from `Vary`**, the response varies on a request field it does not name, and a cache serves the variant chosen for one client's hint to every other; a `Vary: *` names every field, and a response no cache may store (RFC 9111 §3: an OPTIONS answer, a `no-store`, a 403 stating no lifetime) is not asked, since it mixes no variants. Each is one finding per response, naming every hint it concerns. Over a plain `http` target to a host other than the user agent's own machine, RFC 8942 §3.1 has the opt-in ignored as well, so the `Accept-CH` finding's repair also says to serve the response over https.\n\n**Only hints are read.** A member that is neither `save-data` nor a `sec-ch-` name is no client hints token, so no user agent sends it and neither absence costs anything; its `Accept-CH` copy is `accept_ch_member_ignored`'s. Names are compared without regard to case, and whether `Critical-CH` parses as a List is `structured_headers_valid`'s question."
+        "Reads a response's `Critical-CH`, the hints its content depends on, against the same response's `Accept-CH` and `Vary`: the draft defining the field asks each hint it names to be in both.\n\n**The value is read first.** The draft's §3 has it be an sf-list whose members are Tokens, the sentence RFC 8942 §3.1 states for `Accept-CH`. A value that fails RFC 9651 parsing is discarded by a user agent, so it is reported once, under the structured-field entry for the failure, and its hints are not read; a member that parses as a String, an Inner List or a number is `critical_ch_member_invalid`, since no hint is found in it.\n\n**Missing from `Accept-CH`**, the hint is one a user agent does not send, so the retry `Critical-CH` exists to cause never happens. **Missing from `Vary`**, the response varies on a request field it does not name, and a cache serves the variant chosen for one client's hint to every other; a `Vary: *` names every field, and a response no cache may store (RFC 9111 §3: an OPTIONS answer, a `no-store`, a 403 stating no lifetime) is not asked, since it mixes no variants. Each is one finding per response, naming every hint it concerns. Over a plain `http` target to a host other than the user agent's own machine, RFC 8942 §3.1 has the opt-in ignored as well, so the `Accept-CH` finding's repair also says to serve the response over https.\n\n**Only hints are read.** A member that is neither `save-data` nor a `sec-ch-` name is no client hints token, so no user agent sends it and neither absence costs anything; its `Accept-CH` copy is `accept_ch_member_ignored`'s. Names are compared without regard to case, and whether `Critical-CH` parses as a List is `structured_headers_valid`'s question."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
         &[
             CLIENT_HINT_RELIABILITY_3,
             crate::violations::accept_ch::RFC_8942_3_1,
+            crate::violations::structured_fields::RFC_9651_4_2,
+            crate::violations::structured_fields::RFC_9651_4_2_1_2,
+            crate::violations::structured_fields::RFC_9651_4_2_2,
+            crate::violations::structured_fields::RFC_9651_4_2_3_1,
+            crate::violations::structured_fields::RFC_9651_4_2_3_3,
         ]
     }
 
@@ -69,6 +93,11 @@ impl RuleMeta for CriticalChValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(a critical hint the response does not opt in to)"),
                 snippet: "HTTP/1.1 200 OK\nAccept-CH: Sec-CH-UA-Platform\nCritical-CH: Sec-CH-UA-Model\nVary: Sec-CH-UA-Model",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(a critical hint written as a String, which names no hint)"),
+                snippet: "HTTP/1.1 200 OK\nAccept-CH: Sec-CH-UA-Model\nCritical-CH: \"Sec-CH-UA-Model\"\nVary: Sec-CH-UA-Model",
             },
         ]
     }
@@ -103,6 +132,36 @@ impl Rule for CriticalChValid {
         let Some(critical) = combined_field_value_as_written(&resp.headers, "critical-ch") else {
             return Vec::new();
         };
+        // The value's own grammar, read over the joined lines as RFC 9651
+        // § 4.2 parses them. A failure discards the field, so it is the one
+        // finding: no hint in it is read, and a hint reading would name a
+        // member the parse never produced.
+        // cite(draft-davidben-http-client-hint-reliability-03 § 3): "It is a Structured Header [RFC8941] whose value MUST be an sf-list (Section 3.1 of [RFC8941]) whose members are tokens (Section 3.3.4 of [RFC8941])."
+        // cite(RFC 9651 § 4.2): "If parsing fails, either the entire field value MUST be ignored (i.e., treated as if the field were not present in the section), or alternatively the complete HTTP message MUST be treated as malformed."
+        let joined =
+            crate::helpers::structured_fields::joined_input_string(&resp.headers, "critical-ch")
+                .unwrap_or_default();
+        let unparsed = |def: &'static ViolationDef, why: &str| {
+            vec![ctx.report_with(
+                def,
+                format!(
+                    "Critical-CH '{}' fails Structured Fields parsing: {why}; a user agent \
+                     discards the field, so no hint in it is critical and the request is never \
+                     retried for one",
+                    shown_in_finding(&joined)
+                ),
+            )]
+        };
+        if let Some(why) = crate::helpers::structured_fields::sf_field_bytes_invalid(&joined) {
+            return unparsed(&STRUCTURED_FIELD_CHARACTER_FORBIDDEN, why);
+        }
+        if let Some(defect) = crate::helpers::structured_fields::parse_list(&joined) {
+            return unparsed(
+                crate::violations::structured_fields::structured_field_defect(defect.kind),
+                &defect.message,
+            );
+        }
+        let mut out = invalid_members(&joined, ctx);
         let accept_ch = combined_field_value_as_written(&resp.headers, "accept-ch")
             .map(|v| hint_names(&v))
             .unwrap_or_default();
@@ -123,7 +182,6 @@ impl Rule for CriticalChValid {
                 .join(", ")
         };
 
-        let mut out = Vec::new();
         // cite(draft-davidben-http-client-hint-reliability-03 § 3): "Each token listed in the Critical-CH header SHOULD additionally be present in the Accept-CH and Vary response headers."
         let not_opted: Vec<&String> = hints.iter().filter(|h| !accept_ch.contains(h)).collect();
         if !not_opted.is_empty() {
@@ -183,6 +241,56 @@ impl Rule for CriticalChValid {
         }
         out
     }
+}
+
+/// Each member of a parsed `Critical-CH` that is not a Token: a String, an
+/// Inner List, a number. A user agent matching the members against the hints
+/// it would send finds none in one of these, so the request is not retried
+/// for it. The reading `accept_ch_valid` gives `Accept-CH`'s members, from
+/// the same sentence.
+fn invalid_members(value: &str, ctx: &crate::rules::RuleContext<'_>) -> Vec<Violation> {
+    use crate::helpers::structured_fields::{
+        bare_item_type, split_commas_outside_quotes, split_item,
+    };
+    let mut out = Vec::new();
+    for member in split_commas_outside_quotes(value) {
+        let member = crate::helpers::headers::trim_ows(member);
+        if member.is_empty() {
+            continue;
+        }
+        let (bare, kind) = if member.starts_with('(') {
+            (
+                member.find(')').map_or(member, |at| &member[..=at]),
+                Some("Inner List"),
+            )
+        } else {
+            let bare = split_item(member).0;
+            (bare, bare_item_type(bare))
+        };
+        if kind == Some("Token") {
+            continue;
+        }
+        let repair = match bare.strip_prefix('"').and_then(|v| v.strip_suffix('"')) {
+            Some(inner) if crate::helpers::structured_fields::is_valid_token_like(inner) => {
+                format!(": write it as the Token {}", shown_in_finding(inner))
+            }
+            _ if kind == Some("Inner List") => {
+                ": write each hint as a member of its own, separated by commas".to_string()
+            }
+            _ => String::new(),
+        };
+        out.push(ctx.report_with(
+            &CRITICAL_CH_MEMBER_INVALID,
+            format!(
+                "Critical-CH writes the {} {} as a member, where the draft defining it has every \
+                 member be a Token naming a hint, so a user agent finds no hint in this one and \
+                 never retries the request for it{repair}",
+                kind.unwrap_or("item"),
+                shown_in_finding(bare),
+            ),
+        ));
+    }
+    out
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -248,6 +356,56 @@ mod tests {
             found[0].message.contains("serve the response over https"),
             named,
             "{target}: {}",
+            found[0].message
+        );
+    }
+
+    /// The value's own grammar: a parse failure is the one finding, and a
+    /// member of another type names no hint. Accept-CH and Vary name both
+    /// hints on every row, so the hint entries have nothing to say.
+    #[rstest]
+    #[case::string("\"Sec-CH-A\"", &["critical_ch_member_invalid"])]
+    #[case::inner_list("(Sec-CH-A)", &["critical_ch_member_invalid"])]
+    #[case::integer("1", &["critical_ch_member_invalid"])]
+    #[case::comma_missing("Sec-CH-A Sec-CH-B", &["structured_field_value_malformed"])]
+    #[case::member_empty("Sec-CH-A,,Sec-CH-B", &["structured_field_member_empty"])]
+    #[case::trailing_comma("Sec-CH-A,", &["structured_field_member_empty"])]
+    #[case::outside_ascii("Sec-CH-\u{e9}", &["structured_field_character_forbidden"])]
+    #[case::parameter("Sec-CH-A;x=1", &[])]
+    #[case::two_hints("Sec-CH-A, Sec-CH-B", &[])]
+    fn the_value_is_an_sf_list_of_tokens(#[case] value: &str, #[case] expected: &[&str]) {
+        assert_eq!(
+            ids(&[
+                ("critical-ch", value),
+                ("accept-ch", "Sec-CH-A, Sec-CH-B"),
+                ("vary", "Sec-CH-A, Sec-CH-B"),
+            ]),
+            expected,
+            "{value}"
+        );
+    }
+
+    /// The member finding names the member and the Token to write.
+    #[test]
+    fn a_member_finding_names_what_to_write() {
+        let found = crate::test_helpers::run_rule_all(
+            &CriticalChValid,
+            &crate::test_helpers::make_test_transaction_with_response(
+                200,
+                &[
+                    ("critical-ch", "\"Sec-CH-A\""),
+                    ("accept-ch", "Sec-CH-A"),
+                    ("vary", "Sec-CH-A"),
+                ],
+            ),
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["critical_ch_valid"]),
+        );
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].message.contains("String \"Sec-CH-A\" as a member")
+                && found[0].message.ends_with("write it as the Token Sec-CH-A"),
+            "{}",
             found[0].message
         );
     }
