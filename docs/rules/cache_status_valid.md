@@ -16,11 +16,14 @@ Reads each member of a `Cache-Status` field against the types RFC 9211 gives it.
 
 **Why it matters though the field parses.** Each of those values is a legal List member, so the field is read; RFC 9651 §2.2 then has a recipient ignore the entire field when a constraint its definition sets is violated, and RFC 9211 defines no other handling, so every cache's report in the field is lost.
 
-**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. A parameter no definition names is an extension and is not judged, and neither is which `fwd` reason is written: §2.2 lists reasons without closing the set. §2.1's "`hit` and `fwd` are exclusive; only one of them should appear on each list member" writes no keyword, and is not read.
+**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. A parameter no definition names is an extension and is not judged, and neither is which `fwd` reason is written: §2.2 lists reasons without closing the set. 
+
+**A `hit` beside a `fwd`.** §2.1 calls the two exclusive: a true `hit` says the request was not forwarded, and `fwd` says it went forward and why. A member carrying both is reported at `warn`, as a contradiction for the cache's operator to resolve, since the sentence's "should" is lowercase and states no requirement. A `hit=?0` beside a `fwd` agrees with it, and where a key is written twice the last value, the one RFC 9651 §4.2.3.2 keeps, is read.
 
 ## Violations
 
 - [cache_status_member_invalid](../violations/cache_status_member_invalid.md) — A Cache-Status member identifies its cache with something other than a String or Token
+- [cache_status_parameter_conflicting](../violations/cache_status_parameter_conflicting.md) — A Cache-Status member says its cache both satisfied the request and forwarded it
 - [cache_status_parameter_invalid](../violations/cache_status_parameter_invalid.md) — A Cache-Status parameter is written in a type its definition does not give it
 
 ## Specifications
@@ -49,6 +52,13 @@ Cache-Status: OriginCache; hit; ttl=1100, "CDN Company Here"; fwd=uri-miss; stor
 ```http
 HTTP/1.1 200 OK
 Cache-Status: ExampleCache; hit; ttl="10"
+```
+
+### ❌ Bad a member saying its cache both satisfied the request and forwarded it
+
+```http
+HTTP/1.1 200 OK
+Cache-Status: ExampleCache; hit; fwd=uri-miss
 ```
 
 ### ❌ Bad a cache identified by an Integer, where § 2 requires a String or Token

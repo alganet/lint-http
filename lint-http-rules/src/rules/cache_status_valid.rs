@@ -10,16 +10,19 @@ use crate::helpers::structured_fields::{
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::cache_status::{
-    CACHE_STATUS_MEMBER_INVALID, CACHE_STATUS_PARAMETER_INVALID, RFC_9211_2, RFC_9651_2_2,
+    CACHE_STATUS_MEMBER_INVALID, CACHE_STATUS_PARAMETER_CONFLICTING,
+    CACHE_STATUS_PARAMETER_INVALID, RFC_9211_2, RFC_9651_2_2,
 };
 use crate::violations::ViolationDef;
 
-/// Two entries: the type of a member's identifier, which § 2 binds with a
-/// MUST, and the type of each parameter § 2.1 to § 2.8 defines. Whether the
-/// field parses as a List is `structured_headers_valid`'s.
+/// Three entries: the type of a member's identifier, which § 2 binds with a
+/// MUST, the type of each parameter § 2.1 to § 2.8 defines, and a `hit`
+/// beside the `fwd` § 2.1 makes it exclusive with. Whether the field parses
+/// as a List is `structured_headers_valid`'s.
 static DECLARED: &[&ViolationDef] = &[
     &CACHE_STATUS_MEMBER_INVALID,
     &CACHE_STATUS_PARAMETER_INVALID,
+    &CACHE_STATUS_PARAMETER_CONFLICTING,
 ];
 
 /// The members of a `Cache-Status` field, each read against the types RFC 9211
@@ -150,7 +153,7 @@ impl RuleMeta for CacheStatusValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads each member of a `Cache-Status` field against the types RFC 9211 gives it.\n\n**The identifier.** §2 has each List member identify the cache that inserted it, and \"this identifier MUST be a String or Token\". A member that is a number, a Boolean, a Byte Sequence or an Inner List — `Cache-Status: 1; hit` — is reported.\n\n**The parameters.** §2.1 to §2.8 each give one parameter its type: `hit`, `stored` and `collapsed` a Boolean, `fwd` a Token, `fwd-status` and `ttl` an Integer, `key` a String, `detail` a String or a Token. A parameter written with no `=` is the Boolean true, which only the three Boolean parameters may be. So `ttl=\"10\"`, `hit=1`, `fwd=\"miss\"` and a bare `ttl` are each reported, with what was written and what to write. Every parameter written is read, an earlier one of a repeated key included.\n\n**Why it matters though the field parses.** Each of those values is a legal List member, so the field is read; RFC 9651 §2.2 then has a recipient ignore the entire field when a constraint its definition sets is violated, and RFC 9211 defines no other handling, so every cache's report in the field is lost.\n\n**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. A parameter no definition names is an extension and is not judged, and neither is which `fwd` reason is written: §2.2 lists reasons without closing the set. §2.1's \"`hit` and `fwd` are exclusive; only one of them should appear on each list member\" writes no keyword, and is not read."
+        "Reads each member of a `Cache-Status` field against the types RFC 9211 gives it.\n\n**The identifier.** §2 has each List member identify the cache that inserted it, and \"this identifier MUST be a String or Token\". A member that is a number, a Boolean, a Byte Sequence or an Inner List — `Cache-Status: 1; hit` — is reported.\n\n**The parameters.** §2.1 to §2.8 each give one parameter its type: `hit`, `stored` and `collapsed` a Boolean, `fwd` a Token, `fwd-status` and `ttl` an Integer, `key` a String, `detail` a String or a Token. A parameter written with no `=` is the Boolean true, which only the three Boolean parameters may be. So `ttl=\"10\"`, `hit=1`, `fwd=\"miss\"` and a bare `ttl` are each reported, with what was written and what to write. Every parameter written is read, an earlier one of a repeated key included.\n\n**Why it matters though the field parses.** Each of those values is a legal List member, so the field is read; RFC 9651 §2.2 then has a recipient ignore the entire field when a constraint its definition sets is violated, and RFC 9211 defines no other handling, so every cache's report in the field is lost.\n\n**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. A parameter no definition names is an extension and is not judged, and neither is which `fwd` reason is written: §2.2 lists reasons without closing the set. \n\n**A `hit` beside a `fwd`.** §2.1 calls the two exclusive: a true `hit` says the request was not forwarded, and `fwd` says it went forward and why. A member carrying both is reported at `warn`, as a contradiction for the cache's operator to resolve, since the sentence's \"should\" is lowercase and states no requirement. A `hit=?0` beside a `fwd` agrees with it, and where a key is written twice the last value, the one RFC 9651 §4.2.3.2 keeps, is read."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -179,6 +182,11 @@ impl RuleMeta for CacheStatusValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("a remaining lifetime written as a String, so a recipient ignores the field"),
                 snippet: "HTTP/1.1 200 OK\nCache-Status: ExampleCache; hit; ttl=\"10\"",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("a member saying its cache both satisfied the request and forwarded it"),
+                snippet: "HTTP/1.1 200 OK\nCache-Status: ExampleCache; hit; fwd=uri-miss",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -251,7 +259,23 @@ impl Rule for CacheStatusValid {
             if inner_list {
                 continue;
             }
-            for (key, value, bare_key) in parameters(member) {
+            // The two exclusive parameters, by the value a parser keeps: the
+            // last of a repeated key.
+            // cite(RFC 9211 § 2.1): "The value of "hit" is a Boolean that, when true, indicates that the request was satisfied by the cache; that is, it was not forwarded, and the response was obtained from the cache."
+            // cite(RFC 9651 § 4.2.3.2): "If parameters already contains a key param_key (comparing character for character), overwrite its value with param_value."
+            let written = parameters(member);
+            let kept = |name: &str| written.iter().rev().find(|(k, _, _)| *k == name);
+            if let (Some((_, "?1", _)), Some((_, reason, false))) = (kept("hit"), kept("fwd")) {
+                out.push(ctx.report_with(
+                    &CACHE_STATUS_PARAMETER_CONFLICTING,
+                    format!(
+                        "Cache-Status member '{}' writes a true 'hit' and 'fwd={}', which RFC 9211 \u{a7}2.1 calls exclusive: the one says the cache satisfied the request without forwarding it, the other that it went forward, and the member says both of one request, where at most one is so; keep the one that is",
+                        shown_in_finding(bare),
+                        shown_in_finding(reason),
+                    ),
+                ));
+            }
+            for (key, value, bare_key) in written {
                 let Some((_, section, typed)) = PARAMETERS.iter().find(|(name, _, _)| *name == key)
                 else {
                     continue;
@@ -340,6 +364,13 @@ mod tests {
     #[case::member_inner_list("ExampleCache; hit, (a b)", &["cache_status_member_invalid"])]
     #[case::both("1; ttl=\"10\"", &["cache_status_member_invalid", "cache_status_parameter_invalid"])]
     #[case::earlier_duplicate_still_written("ExampleCache; ttl=\"10\"; ttl=10", &["cache_status_parameter_invalid"])]
+    // § 2.1's exclusive pair, by the value a parser keeps.
+    #[case::hit_and_fwd("ExampleCache; hit; fwd=miss", &["cache_status_parameter_conflicting"])]
+    #[case::hit_true_and_fwd("ExampleCache; hit=?1; fwd=stale; fwd-status=304", &["cache_status_parameter_conflicting"])]
+    #[case::hit_false_and_fwd("ExampleCache; hit=?0; fwd=miss", &[])]
+    #[case::hit_overwritten("ExampleCache; hit; hit=?0; fwd=miss", &[])]
+    #[case::hit_in_another_member("A; hit, B; fwd=miss", &[])]
+    #[case::hit_beside_a_bare_fwd("ExampleCache; hit; fwd", &["cache_status_parameter_invalid"])]
     fn each_member_is_read_against_its_types(#[case] value: &str, #[case] ids: &[&str]) {
         let found: Vec<_> = run(value).into_iter().map(|v| v.violation).collect();
         assert_eq!(found, ids, "{value}");

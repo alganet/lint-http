@@ -85,4 +85,32 @@ defects! {
         spec: &[RFC_9211_2],
         strength: Strength::Unstated,
     }
+
+    /// A member that says its cache satisfied the request and forwarded it:
+    /// `ExampleCache; hit; fwd=miss`.
+    ///
+    /// § 2.1 defines `hit` as a request "not forwarded" and § 2.2 `fwd` as
+    /// one that "went forward towards the origin", and calls the two
+    /// exclusive. A member carrying a true `hit` and a `fwd` states both, so
+    /// the one field a cache writes to say what it did says two things that
+    /// cannot both be so of this request. A
+    /// `hit=?0` beside a `fwd` agrees with it. Where a key is written twice,
+    /// the value RFC 9651 § 4.2.3.2 keeps, the last, is the one read.
+    ///
+    /// `warn`, with `status_405_allow_conflicting`: two statements in one
+    /// message contradict each other and the sender is the one to say which
+    /// holds. `Unstated`: § 2.1's sentence is "should", lowercase, which RFC
+    /// 8174 keeps from being a keyword, so no requirement is broken, and no
+    /// recipient handling is defined for it.
+    ///
+    // cite(RFC 9211 § 2.1): "The value of "hit" is a Boolean that, when true, indicates that the request was satisfied by the cache; that is, it was not forwarded, and the response was obtained from the cache."
+    // cite(RFC 9211 § 2.2): ""fwd", when present, indicates that the request went forward towards the origin; its value is a Token that indicates why."
+    CACHE_STATUS_PARAMETER_CONFLICTING = {
+        id: "cache_status_parameter_conflicting",
+        title: "A Cache-Status member says its cache both satisfied the request and forwarded it",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_9211_2],
+        strength: Strength::Unstated,
+    }
 }
