@@ -230,7 +230,11 @@ impl ConditionalDateSyntax {
                         crate::http_date::HttpDateDefect::Empty => {
                             format!(
                                 "{shown} header is empty or contains only whitespace, so the field names no instant{}",
-                                ignored_cost(lowercase, &tx.request.method)
+                                ignored_cost(
+                                lowercase,
+                                &tx.request.method,
+                                tx.response.as_ref().map(|r| r.status),
+                            )
                             )
                         }
                         crate::http_date::HttpDateDefect::CalendarInvalid => {
@@ -248,7 +252,11 @@ impl ConditionalDateSyntax {
                         | crate::http_date::HttpDateDefect::SurroundingWhitespace => format!(
                             "{shown} '{written}' derives from no HTTP-date, so the field names no \
                              instant (RFC 9110 §5.6.7){}",
-                            ignored_cost(lowercase, &tx.request.method)
+                            ignored_cost(
+                                lowercase,
+                                &tx.request.method,
+                                tx.response.as_ref().map(|r| r.status),
+                            )
                         ),
                     },
                 ));
@@ -262,19 +270,38 @@ impl ConditionalDateSyntax {
 /// What a recipient does with a value that is no valid HTTP-date, said in the
 /// field's own terms: it ignores the field, so the precondition the sender
 /// wrote is not evaluated at all.
+///
+/// **Unless the answer shows it was read.** A `304` to an `If-Modified-Since`,
+/// or a `412` to an `If-Unmodified-Since`, is the status the condition's
+/// outcome would have produced, so the recipient read the field the section
+/// has it ignore -- old Internet Explorer's `date; length=N` draws a `304`
+/// from most servers -- and the sentence says what a conforming one does
+/// beside what this one did, which is the server's own finding.
 // cite(RFC 9110 § 13.1.4): "A recipient MUST ignore the If-Unmodified-Since header field if the received field value is not a valid HTTP-date (including when the field value appears to be a list of dates)."
 // cite(RFC 9110 § 13.1.3): "A recipient MUST ignore the If-Modified-Since header field if the received field value is not a valid HTTP-date, the field value has more than one member, or if the request method is neither GET nor HEAD."
-fn ignored_cost(lowercase: &str, method: &str) -> String {
+fn ignored_cost(lowercase: &str, method: &str, status: Option<u16>) -> String {
     match lowercase {
+        "if-unmodified-since" if status == Some(412) => format!(
+            "; a recipient following RFC 9110 \u{a7}13.1.4 ignores the field and carries the \
+             {} out unconditionally, and this one answered 412 (Precondition Failed), reading \
+             a date the section has it ignore",
+            crate::helpers::shown::shown_in_finding(method)
+        ),
         "if-unmodified-since" => format!(
-            "; a recipient ignores the field (RFC 9110 §13.1.4), so the {} is carried out \
+            "; a recipient ignores the field (RFC 9110 \u{a7}13.1.4), so the {} is carried out \
              unconditionally, whatever happened to the resource since",
             crate::helpers::shown::shown_in_finding(method)
         ),
         // On any other method § 13.1.3 has it ignored whatever its value, so
         // a value no date derives costs that request nothing more.
+        _ if (method == "GET" || method == "HEAD") && status == Some(304) => {
+            "; a recipient following RFC 9110 \u{a7}13.1.3 ignores the field and answers with \
+             the full representation, and this one answered 304 (Not Modified), reading a date \
+             the section has it ignore"
+                .to_string()
+        }
         _ if method == "GET" || method == "HEAD" => {
-            "; a recipient ignores the field (RFC 9110 §13.1.3), so it answers with the full \
+            "; a recipient ignores the field (RFC 9110 \u{a7}13.1.3), so it answers with the full \
              representation where a 304 could have been sent"
                 .to_string()
         }
@@ -461,7 +488,7 @@ mod tests {
         #[case] method: &str,
         #[case] said: Option<&str>,
     ) {
-        let mut tx = crate::test_helpers::make_test_transaction();
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
         tx.request.method = method.into();
         tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[(field, "yesterday")]);
         let v = crate::test_helpers::run_rule(
@@ -476,6 +503,58 @@ mod tests {
             Some(said) => assert!(v.message.contains(said), "{}", v.message),
             None => assert!(v.message.ends_with("(RFC 9110 §5.6.7)"), "{}", v.message),
         }
+    }
+
+    /// An answer that is the condition's own outcome shows the recipient read
+    /// the field the section has it ignore, and the sentence says so instead
+    /// of what a conforming one would have done.
+    #[rstest]
+    #[case(
+        "if-modified-since",
+        "GET",
+        304,
+        "and this one answered 304 (Not Modified)"
+    )]
+    #[case(
+        "if-modified-since",
+        "HEAD",
+        304,
+        "and this one answered 304 (Not Modified)"
+    )]
+    #[case("if-modified-since", "GET", 200, "where a 304 could have been sent")]
+    #[case(
+        "if-unmodified-since",
+        "PUT",
+        412,
+        "and this one answered 412 (Precondition Failed)"
+    )]
+    #[case(
+        "if-unmodified-since",
+        "PUT",
+        204,
+        "so the PUT is carried out unconditionally"
+    )]
+    fn the_answer_says_whether_the_date_was_read(
+        #[case] field: &str,
+        #[case] method: &str,
+        #[case] status: u16,
+        #[case] said: &str,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(status, &[]);
+        tx.request.method = method.into();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[(
+            field,
+            "Sat, 26 Sep 2026 10:00:00 GMT; length=10",
+        )]);
+        let v = crate::test_helpers::run_rule(
+            &ConditionalDateSyntax,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["conditional_date_syntax"]),
+        )
+        .expect("a finding");
+        assert_eq!(v.violation, "http_date_malformed");
+        assert!(v.message.contains(said), "{}", v.message);
     }
 
     /// Repeating one of these fields is not a list construct: each field line

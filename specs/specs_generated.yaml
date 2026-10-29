@@ -10395,7 +10395,7 @@ sources:
     snippet: A recipient MUST ignore the If-Modified-Since header field if the received field value is not a valid HTTP-date, the field value has more than one member, or if the request method is neither GET nor HEAD.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_date_syntax.rs
-      line: 266
+      line: 281
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
       line: 205
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
@@ -10415,7 +10415,7 @@ sources:
     snippet: A recipient MUST ignore the If-Unmodified-Since header field if the received field value is not a valid HTTP-date (including when the field value appears to be a list of dates).
     cited_by:
     - file: lint-http-rules/src/rules/conditional_date_syntax.rs
-      line: 265
+      line: 280
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
       line: 206
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
