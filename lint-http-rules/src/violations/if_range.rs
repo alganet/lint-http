@@ -196,7 +196,9 @@ defects! {
     /// Unlike its four siblings, what it costs is the octets: a download
     /// resumed this way joins the tail of one representation onto the head of
     /// another, and nothing in the response tells the client so except the
-    /// validator it was sent to check.
+    /// validator it was sent to check. Where only a weak mark kept two equal
+    /// opaque-tags apart, the head is one the tag promises equivalent and not
+    /// identical, so the octets may line up and nothing says whether they do.
     ///
     // cite(RFC 9110 § 13.1.5): "A recipient of an If-Range header field MUST ignore the Range header field if the If-Range condition evaluates to false."
     IF_RANGE_IGNORED = {
