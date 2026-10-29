@@ -347,7 +347,7 @@ impl RuleMeta for RefreshHeaderSyntax {
     }
 
     fn description(&self) -> &'static str {
-        "Validate the syntax of the `Refresh` response header. Long treated as non-standard, it is now specified by the HTML Standard (§ 7.8), which says it is the HTTP equivalent of a `meta` element with `http-equiv=\"refresh\"` and *takes the same value*. That value has exactly two conforming forms: a delay in seconds on its own, or a delay followed by `;`, one or more spaces, `URL=` (in any case), and a valid URL string that does not begin with a quote. This rule reports a value matching neither, and, at `info`, a `URL=` with nothing after it: the empty string is a valid URL string and refreshes the document itself, so the value conforms and only the target it may have meant is missing.\n\nWhere the verdicts come from, since § 7.8 states no requirement of its own: the `must` is the authoring conformance requirement written for the `meta` pragma's content attribute, and \"takes the same value\" is the sentence that carries it to the field. The URL is judged against the WHATWG URL Standard's alphabet — its *URL units* — rather than RFC 3986's, so a non-ASCII octet is a URL code point here, and a relative reference such as `1http://x` is a conforming URL rather than a malformed scheme.\n\nOnly the URL's alphabet is checked. Whether its components are in a legal order, and whether its host parses, are the URL parser's questions and are not asked.\n\n**An `http` or `https` URL may not carry a userinfo.** RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in such a reference sent as a field value, and tells a recipient to treat one as an error, since it is likely there to obscure where the refresh navigates. The URL is the one HTML's processing model navigates to, so a value the authoring requirement refuses — `0;url=…`, a quoted URL — is still read, and a network-path URL takes the document's scheme. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). An `http` or `https` URL naming no host — `0; url=https:///next` — is reported too, under RFC 9110 §4.2.1 and §4.2.2, which forbid a sender to generate one with an empty host identifier; one naming no authority at all (`0; url=https:/next`) fails the two schemes' own grammars.\n\nMore than one `Refresh` field line is reported on its own terms: HTML records that it has no specification for that case, so the finding is an interoperability report rather than a violation of a stated requirement, and nothing further is measured — the string a recipient parses is the combination of the lines, not any one of them. The userinfo is the exception, read on each line: §4.2.4 is about the reference the sender generated, and each line holds one."
+        "Validate the syntax of the `Refresh` response header. Long treated as non-standard, it is now specified by the HTML Standard (§ 7.8), which says it is the HTTP equivalent of a `meta` element with `http-equiv=\"refresh\"` and *takes the same value*. That value has exactly two conforming forms: a delay in seconds on its own, or a delay followed by `;`, one or more spaces, `URL=` (in any case), and a valid URL string that does not begin with a quote. This rule reports a value matching neither, and, at `info`, a `URL=` with nothing after it: the empty string is a valid URL string and refreshes the document itself, so the value conforms and only the target it may have meant is missing.\n\nWhere the verdicts come from, since § 7.8 states no requirement of its own: the `must` is the authoring conformance requirement written for the `meta` pragma's content attribute, and \"takes the same value\" is the sentence that carries it to the field. The URL is judged against the WHATWG URL Standard's alphabet — its *URL units* — rather than RFC 3986's, so a non-ASCII octet is a URL code point here, and a relative reference such as `1http://x` is a conforming URL rather than a malformed scheme.\n\nOnly the URL's alphabet is checked. Whether its components are in a legal order, and whether its host parses, are the URL parser's questions and are not asked.\n\n**An `http` or `https` URL may not carry a userinfo.** RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in such a reference sent as a field value, and tells a recipient to treat one as an error, since it is likely there to obscure where the refresh navigates. The URL is the one HTML's processing model navigates to, so a value the authoring requirement refuses — `0;url=…`, a quoted URL — is still read, and a network-path URL takes the document's scheme. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). An `http` or `https` URL naming no host — `0; url=https:///next` — is reported too, under RFC 9110 §4.2.1 and §4.2.2, which forbid a sender to generate one with an empty host identifier; one naming no authority at all (`0; url=https:/next`) fails the two schemes' own grammars.\n\nMore than one `Refresh` field line is reported on its own terms: HTML records that it has no specification for that case, so the finding is an interoperability report rather than a violation of a stated requirement, and nothing further is measured — the string a recipient parses is the combination of the lines, not any one of them. The userinfo is the exception, read on each line: §4.2.4 is about the reference the sender generated, and each line holds one.\n\n**On the answer to a subresource request** the header is not read, since the response becomes no Document, and an empty `URL=` there says so in place of the refresh it would cause."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -449,7 +449,23 @@ impl Rule for RefreshHeaderSyntax {
             // The conformance requirement `refresh_value_error` implements is written
             // for the `meta` pragma's content attribute; this is the sentence that
             // makes it this field's requirement too.
+            //
+            // The header is read only where the response becomes a Document, so
+            // on the answer to a subresource request the empty URL refreshes
+            // nothing, and the finding says so in place of what it would do.
+            // cite(Fetch § 2.2.5): "A subresource request is a request whose destination is "audio", "audioworklet", "font", "image", "json", "manifest", "paintworklet", "script", "style", "text", "track", "video", "xslt", or the empty string."
+            let subresource = crate::helpers::fetch_destination::subresource(&tx.request.headers);
             refresh_value_error(value).map(|(def, why)| {
+                let why = match &subresource {
+                    Some(dest) if std::ptr::eq(def, &REFRESH_URL_EMPTY) => format!(
+                        "`URL=` names the empty URL, which refreshes the document that reads it, \
+                         as the delay alone would; it answers a subresource request \
+                         (Sec-Fetch-Dest: {dest}), which becomes no Document, so no browser \
+                         reads the header here; a target the sender meant to write is not in \
+                         the value"
+                    ),
+                    _ => why,
+                };
                 ctx.report_with(
                     def,
                     format!(
@@ -579,6 +595,28 @@ mod tests {
             "{}",
             v[0].message
         );
+    }
+
+    /// The empty URL refreshes the document that reads it, and on the answer
+    /// to a subresource request no browser reads the header at all.
+    #[rstest]
+    #[case(Some("image"), "it answers a subresource request (Sec-Fetch-Dest: image), which becomes no Document, so no browser reads the header here")]
+    #[case(Some("document"), "which is valid and refreshes this document")]
+    #[case(None, "which is valid and refreshes this document")]
+    fn an_empty_url_on_a_subresource_answer_refreshes_nothing(
+        #[case] dest: Option<&str>,
+        #[case] said: &str,
+    ) {
+        let mut tx = make_tx_with_refresh(&[b"5; URL="]);
+        if let Some(dest) = dest {
+            tx.request.headers.insert(
+                "sec-fetch-dest",
+                hyper::header::HeaderValue::from_str(dest).unwrap(),
+            );
+        }
+        let v = judge(&tx).expect("a finding");
+        assert_eq!(v.violation, "refresh_url_empty");
+        assert!(v.message.contains(said), "{}", v.message);
     }
 
     fn judge(tx: &crate::http_transaction::HttpTransaction) -> Option<Violation> {

@@ -18,6 +18,8 @@ Only the URL's alphabet is checked. Whether its components are in a legal order,
 
 More than one `Refresh` field line is reported on its own terms: HTML records that it has no specification for that case, so the finding is an interoperability report rather than a violation of a stated requirement, and nothing further is measured — the string a recipient parses is the combination of the lines, not any one of them. The userinfo is the exception, read on each line: §4.2.4 is about the reference the sender generated, and each line holds one.
 
+**On the answer to a subresource request** the header is not read, since the response becomes no Document, and an empty `URL=` there says so in place of the refresh it would cause.
+
 ## Violations
 
 - [field_line_duplicated](../violations/field_line_duplicated.md) — A field is written on more lines than its definition allows
