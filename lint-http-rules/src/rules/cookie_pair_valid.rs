@@ -8,7 +8,7 @@ use crate::helpers::token::find_invalid_token_char;
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::cookie::{
-    COOKIE_NAME_CHARACTER_FORBIDDEN, COOKIE_NAME_EMPTY, COOKIE_NAME_OBSOLETE,
+    COOKIE_EMPTY, COOKIE_NAME_CHARACTER_FORBIDDEN, COOKIE_NAME_EMPTY, COOKIE_NAME_OBSOLETE,
     COOKIE_PAIR_EQUALS_MISSING, COOKIE_SEPARATOR_MALFORMED, COOKIE_VALUE_CHARACTER_FORBIDDEN,
     RFC_6265_1, RFC_6265_4_1_1, RFC_6265_4_2_1,
 };
@@ -24,6 +24,7 @@ pub struct CookiePairValid;
 /// because the entry is shared with `Set-Cookie`, whose document writes its
 /// grammar as a SHOULD NOT; `token`'s ids state RFC 9110 § 2.2's MUST NOT.
 static DECLARED: &[&ViolationDef] = &[
+    &COOKIE_EMPTY,
     &COOKIE_PAIR_EQUALS_MISSING,
     &COOKIE_NAME_EMPTY,
     &COOKIE_NAME_CHARACTER_FORBIDDEN,
@@ -110,6 +111,11 @@ impl RuleMeta for CookiePairValid {
             },
             Example {
                 compliance: Compliance::NonCompliant,
+                label: Some("(a Cookie line with no cookie-pair on it)"),
+                snippet: "GET / HTTP/1.1\nCookie: ",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
                 label: Some("(no '=' in a pair)"),
                 snippet: "GET / HTTP/1.1\nCookie: SID",
             },
@@ -181,6 +187,19 @@ impl CookiePairValid {
         handed: &[String],
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
+        // A line with nothing on it holds no `cookie-pair` and no separator,
+        // so neither reader below has anything to say of it; a user agent with
+        // no cookie to send omits the field instead.
+        // cite(RFC 6265 § 5.4): "A user agent MAY omit the Cookie header in its entirety."
+        if crate::helpers::headers::trim_ows(line).is_empty() {
+            return vec![ctx.report_with(
+                &COOKIE_EMPTY,
+                "Cookie field line is empty, where RFC 6265 \u{a7}4.2.1's cookie-string holds at \
+                 least one cookie-pair, so the line sends no cookie; a client with none to send \
+                 omits the field, as \u{a7}5.4 lets a user agent do"
+                    .into(),
+            )];
+        }
         // Every `;` on the line is a separator: neither a `cookie-name` nor a
         // `cookie-value` holds one.
         let segments: Vec<&str> = line.split(';').collect();
@@ -597,6 +616,7 @@ mod tests {
     #[case::two_missing("a=1;b=2;c=3", 2)]
     #[case::conforming("a=1; b=2; c=3", 0)]
     #[case::one_pair("a=1", 0)]
+    #[case::empty_line("", 0)]
     fn each_separator_is_a_semicolon_and_one_space(#[case] value: &str, #[case] expected: usize) {
         let tx = crate::test_helpers::make_test_transaction_with_headers(&[("cookie", value)]);
         let found: Vec<_> = crate::test_helpers::run_rule_all(
@@ -609,6 +629,25 @@ mod tests {
         .filter(|v| v.violation == "cookie_separator_malformed")
         .collect();
         assert_eq!(found.len(), expected, "{value}: {found:?}");
+    }
+
+    /// A line with nothing on it is its own entry, and the only one: there is
+    /// no pair to judge and no separator to read. Whitespace alone is empty.
+    #[rstest]
+    #[case("")]
+    #[case(" ")]
+    fn an_empty_line_sends_no_cookie(#[case] value: &str) {
+        let tx = crate::test_helpers::make_test_transaction_with_headers(&[("cookie", value)]);
+        let ids: Vec<String> = crate::test_helpers::run_rule_all(
+            &CookiePairValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["cookie_pair_valid"]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(ids, ["cookie_empty"], "{value:?}");
     }
 
     /// `SID=31d4;d96e` above split on `;` into `SID=31d4` (fine) and `d96e`
