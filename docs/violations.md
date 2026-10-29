@@ -181,6 +181,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [content_security_policy_directive_obsolete](violations/content_security_policy_directive_obsolete.md) — A CSP policy carries a directive its specification retired
 - [content_security_policy_empty](violations/content_security_policy_empty.md) — Content-Security-Policy is written with no policy in it
 - [content_security_policy_frame_ancestors_conflicting](violations/content_security_policy_frame_ancestors_conflicting.md) — frame-ancestors and X-Frame-Options state different framing policies
+- [content_security_policy_frame_ancestors_fallback_conflicting](violations/content_security_policy_frame_ancestors_fallback_conflicting.md) — X-Frame-Options permits a user agent predating frame-ancestors the same-origin frames the directive refuses
 - [content_security_policy_host_source_ambiguous](violations/content_security_policy_host_source_ambiguous.md) — A host-source is spelled like a nonce, hash or keyword source missing its quotes
 - [content_security_policy_nonce_duplicated](violations/content_security_policy_nonce_duplicated.md) — A CSP nonce repeats one an earlier response carried
 - [content_security_policy_nonce_length_invalid](violations/content_security_policy_nonce_length_invalid.md) — A CSP nonce is too short to hold 128 bits

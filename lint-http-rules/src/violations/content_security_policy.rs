@@ -459,12 +459,11 @@ defects! {
     }
 
     /// A response whose `X-Frame-Options` and whose `frame-ancestors` say
-    /// different things about who may embed it: `DENY` beside `'self'`,
-    /// `SAMEORIGIN` beside `'none'`, an `ALLOW-FROM` naming an origin the
-    /// policy does not list.
+    /// different things about who may embed it: `DENY` beside `'self'`, an
+    /// `ALLOW-FROM` naming an origin the policy does not list.
     ///
-    /// **One entry over five shapes, because the claim, the sender and the
-    /// repair are one.** A server wrote two framing policies into one response
+    /// **One entry over four shapes, because the claim, the sender, the
+    /// repair and the cost are one.** A server wrote two framing policies into one response
     /// and they disagree; the fix is to make them agree, whichever way. The
     /// message says which pair was in front of it.
     ///
@@ -487,6 +486,8 @@ defects! {
     /// `warn`, and the direction of the mistake is why it is not `info`: the
     /// header that loses is the legacy one, so a `DENY` that a policy overrides
     /// is a framing restriction the deployment believes it has and does not.
+    /// The other direction, a `SAMEORIGIN` beside `'none'`, loses nothing at a
+    /// browser that implements the directive, and is the entry below.
     ///
     /// **Not a finding: `DENY` beside a policy naming any origin but
     /// `'self'`.** HTML § 7.7 gives the older header two conforming values,
@@ -512,6 +513,39 @@ defects! {
         title: "frame-ancestors and X-Frame-Options state different framing policies",
         message: "",
         default_severity: Severity::Warn,
+        spec: &[CSP3_6_4_2],
+    }
+
+    /// `X-Frame-Options: SAMEORIGIN` beside an enforced `frame-ancestors
+    /// 'none'`: the legacy header permits same-origin frames the directive
+    /// refuses.
+    ///
+    /// **The disagreement above, in the direction that costs a current browser
+    /// nothing.** § 6.4.2.2 has the directive override the header, so every
+    /// browser that implements it refuses every frame, as `'none'` says. The
+    /// `SAMEORIGIN` is read only by a user agent predating the directive, and
+    /// to that user agent it permits framing by the response's own origin,
+    /// which the policy refuses: the fallback is weaker than the policy it
+    /// stands in for, where `DENY` would state it. On the counted wire this is
+    /// Cloudflare's and Wikipedia's REST API's pairing.
+    ///
+    /// **Its own entry because the level differs, not the claim.** The entry
+    /// above is `warn` because a `DENY` that a policy overrides is a
+    /// restriction lost at every current browser; here none is lost there, and
+    /// what remains is a same-origin frame at a user agent old enough not to
+    /// know the directive. That is the argument `x_frame_options_allow_from_redundant`
+    /// is `info` on, a framing header that speaks only past the directive, so
+    /// this is `info`. Stated by no keyword:
+    /// both fields are well formed, as above. On the answer to a subresource
+    /// request the message says no browser reads either header, as the entry
+    /// above does.
+    ///
+    // cite(CSP3 § 6.4.2.2, label: frame-ancestors overrides X-Frame-Options): "In order to allow backwards-compatible deployment, the frame-ancestors directive overrides the"
+    CONTENT_SECURITY_POLICY_FRAME_ANCESTORS_FALLBACK_CONFLICTING = {
+        id: "content_security_policy_frame_ancestors_fallback_conflicting",
+        title: "X-Frame-Options permits a user agent predating frame-ancestors the same-origin frames the directive refuses",
+        message: "",
+        default_severity: Severity::Info,
         spec: &[CSP3_6_4_2],
     }
 
