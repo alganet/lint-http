@@ -9875,7 +9875,7 @@ sources:
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 361
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
-      line: 283
+      line: 286
     - file: lint-http-rules/src/violations/method.rs
       line: 371
   - label: accept_patch_header_valid (2)
@@ -11379,7 +11379,7 @@ sources:
     - file: lint-http-rules/src/rules/head_status_matches_get.rs
       line: 21
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
-      line: 282
+      line: 285
     - file: lint-http-rules/src/violations/status.rs
       line: 1338
   - label: head_status_matches_get (2)
@@ -11391,7 +11391,7 @@ sources:
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
       line: 246
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
-      line: 281
+      line: 284
     - file: lint-http-rules/src/violations/status.rs
       line: 1306
   - label: head_status_matches_get (3)
@@ -15337,13 +15337,13 @@ sources:
     snippet: The actual set of allowed methods is defined by the origin server at the time of each request.
     cited_by:
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
-      line: 284
+      line: 287
   - label: status_405_allow_valid (2)
     section: § 9.1
     snippet: However, the set of allowed methods can change dynamically.
     cited_by:
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
-      line: 285
+      line: 288
   - label: status_426_upgrade_valid
     section: § 15.5.22
     snippet: The 426 (Upgrade Required) status code indicates that the server refuses to perform the request using the current protocol but might be willing to do so after the client upgrades to a different protocol.
