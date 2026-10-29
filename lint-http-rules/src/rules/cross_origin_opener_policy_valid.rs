@@ -54,7 +54,7 @@ impl RuleMeta for CrossOriginOpenerPolicyValid {
     }
 
     fn description(&self) -> &'static str {
-        "This rule checks the `Cross-Origin-Opener-Policy` response header value and ensures it is one of the allowed tokens: **`same-origin`**, **`same-origin-allow-popups`**, **`noopener-allow-popups`**, or **`unsafe-none`**. `Cross-Origin-Opener-Policy-Report-Only` is read the same way under the same entries, each finding naming its field; its branch of the processing model acts on `same-origin` and `same-origin-allow-popups` only, so `noopener-allow-popups` there watches for nothing. The value is a structured-field token, compared as written — a browser reading `Same-Origin` ignores the header — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. A parameter given twice on the Item (`report-to=\"nowhere\"; report-to=\"default\"`) is reported too, since RFC 9651 §4.2.3.2 keeps the last and the first is dead text. A browser takes that endpoint only from a String, so `report-to=coop` loses the reports: on the enforcing header the policy still holds and its violations go unreported, and on the report-only header, whose reports are all it does, the header does nothing at all. On a subresource's answer, and over a plain `http` target on a host other than this machine, where no opener policy is obtained, the endpoint costs nothing and the finding says no browser reads the header there. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `same-origin-plus-COEP` is an opener policy value, but the HTML Standard states it cannot be set directly through this header — it results from combining `same-origin` with a compatible `Cross-Origin-Embedder-Policy` — so a response carrying it is flagged. This header is response-only; the rule applies to server responses. The policy is a Document's, so on a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a manifest or a `fetch()` call (`empty`) — no browser reads the header at all; a value it could not read is still reported there, and the message says the header has no reader instead of naming what the document gets."
+        "This rule checks the `Cross-Origin-Opener-Policy` response header value and ensures it is one of the allowed tokens: **`same-origin`**, **`same-origin-allow-popups`**, **`noopener-allow-popups`**, or **`unsafe-none`**. `Cross-Origin-Opener-Policy-Report-Only` is read the same way under the same entries, each finding naming its field; its branch of the processing model acts on `same-origin` and `same-origin-allow-popups` only, so `noopener-allow-popups` there watches for nothing. The value is a structured-field token, compared as written — a browser reading `Same-Origin` ignores the header — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. A parameter given twice on the Item (`report-to=\"nowhere\"; report-to=\"default\"`) is reported too, since RFC 9651 §4.2.3.2 keeps the last and the first is dead text. A browser takes that endpoint only from a String, so `report-to=coop` loses the reports: on the enforcing header the policy still holds and its violations go unreported, and on the report-only header, whose reports are all it does, the header does nothing at all. On a subresource's answer, and over a plain `http` target on a host other than this machine, where no opener policy is obtained, the endpoint costs nothing and the finding says no browser reads the header there. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `same-origin-plus-COEP` is an opener policy value, but the HTML Standard states it cannot be set directly through this header — it results from combining `same-origin` with a compatible `Cross-Origin-Embedder-Policy` — so a response carrying it is flagged. This header is response-only; the rule applies to server responses. The policy is a Document's, so on a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a manifest or a `fetch()` call (`empty`) — no browser reads the header at all; a value it could not read is still reported there, and the message says the header has no reader instead of naming what the document gets. The same holds for a frame's or a worker's answer (`Sec-Fetch-Dest: iframe`, `frame`, `embed`, `object`, `worker`): HTML §7.4.5 obtains the policy only when the navigable is a top-level traversable, so the document a frame loads keeps `unsafe-none` whatever the header says, and the message says no browser reads it there."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -147,14 +147,29 @@ impl Rule for CrossOriginOpenerPolicyValid {
         // subresource request, which becomes no Document, has no reader for it
         // at all, and the finding says so instead.
         // cite(HTML § 7.1.3.1): "A Document's cross-origin opener policy is derived from the `Cross-Origin-Opener-Policy` and `Cross-Origin-Opener-Policy-Report-Only` HTTP response headers."
+        // And a browser obtains the policy only for a top-level navigation,
+        // so the answer to a frame's or a worker's request, which does become
+        // a Document or a worker, has no reader for it either.
+        // cite(HTML Browsing the Web § 7.4.5): "If navigable is a top-level traversable:"
+        // cite(HTML Browsing the Web § 7.4.5): "Set responseCOOP to the result of obtaining an opener policy given response and request's reserved client."
         let subresource = crate::helpers::fetch_destination::subresource(&tx.request.headers);
+        let unread =
+            crate::helpers::fetch_destination::beneath_top_level(&tx.request.headers).map(|dest| {
+                match subresource {
+                    Some(_) => format!(
+                    "it answers a subresource request (Sec-Fetch-Dest: {dest}), which becomes no \
+                     Document, so no browser reads the header here"
+                ),
+                    None => crate::helpers::fetch_destination::no_top_level_reader(&dest),
+                }
+            });
         let insecure = crate::helpers::request_target::target_is_known_insecure(
             &tx.request.uri,
             &tx.request.headers,
         );
         let mut out: Vec<Violation> = [ENFORCED, REPORT_ONLY]
             .iter()
-            .filter_map(|field| field.finding(&resp.headers, subresource.as_deref(), insecure, ctx))
+            .filter_map(|field| field.finding(&resp.headers, unread.as_deref(), insecure, ctx))
             .collect();
         out.extend(
             [ENFORCED, REPORT_ONLY]
@@ -237,7 +252,7 @@ impl Field {
     fn finding(
         &self,
         headers: &hyper::HeaderMap,
-        subresource: Option<&str>,
+        unread: Option<&str>,
         insecure: bool,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Option<Violation> {
@@ -270,13 +285,9 @@ impl Field {
         let line = crate::helpers::headers::field_line_as_written(hv);
         let val = crate::helpers::headers::trim_ows(&line);
 
-        let consequence = |otherwise: &str| {
-            match subresource {
-            Some(dest) => format!(
-                "; it answers a subresource request (Sec-Fetch-Dest: {dest}), which becomes no Document, so no browser reads the header here"
-            ),
+        let consequence = |otherwise: &str| match unread {
+            Some(clause) => format!("; {clause}"),
             None => otherwise.to_string(),
-        }
         };
 
         // Must not be a comma-separated list. The split respects quotes
@@ -360,7 +371,7 @@ impl Field {
         if written == "String" {
             return None;
         }
-        let cost = if insecure && subresource.is_none() {
+        let cost = if insecure && unread.is_none() {
             "; the target is not potentially trustworthy, so no browser obtains the policy here at all"
                 .to_string()
         } else {
@@ -459,7 +470,12 @@ mod tests {
     #[case::iframe(
         Some("iframe"),
         "restrict-properties",
-        "the document gets 'unsafe-none'"
+        "(Sec-Fetch-Dest: iframe), and a browser reads the header only from the answer to one"
+    )]
+    #[case::worker(
+        Some("worker"),
+        "same-origin;",
+        "(Sec-Fetch-Dest: worker), and a browser reads the header only from the answer to one"
     )]
     #[case::unstated(None, "restrict-properties", "the document gets 'unsafe-none'")]
     fn the_sentence_names_a_document_only_where_one_is_made(

@@ -14,6 +14,8 @@ Reads each member of an `Accept-CH` response header for the type RFC 8942 §3.1 
 
 **The transport.** §3.1: "The opt-in MUST be ignored if delivered over non-secure transport". An `Accept-CH` answering a request whose target is a plain `http` URL to a host other than the user agent's own machine is reported, since no hint it names will be sent; an origin-form target states no scheme and is not read for this, and `http://localhost` is a secure context browsers act on the field in.
 
+**Only a top-level navigation's answer is read by a browser.** Client Hints Infrastructure §3.2 updates the hint set from the response to a navigation and aborts unless the context is top-level, so on the answer to a request whose `Sec-Fetch-Dest` names a subresource, a frame (`iframe`, `frame`, `embed`, `object`) or a worker, nothing reads the field. A member's finding still stands there and says no browser reads the header, in place of what one would send; the transport is not asked, since the opt-in it costs is never read either.
+
 ## Violations
 
 - [accept_ch_conflicting](../violations/accept_ch_conflicting.md) — Accept-CH is sent on a response a user agent ignores it on

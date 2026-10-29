@@ -93,6 +93,13 @@ sources:
     # header enters the processing model: it is isomorphic-decoded, not UTF-8
     # decoded, and the note there says multiple field lines are unspecified.
 
+  - label: HTML Browsing the Web
+    url: https://html.spec.whatwg.org/multipage/browsing-the-web.html
+    type: text/html
+    # § 7.4.5 "populating a session history entry" is where a navigation
+    # obtains the opener policy, inside "If navigable is a top-level
+    # traversable", so a frame's answer is never read for COOP.
+
   - label: HTML Server-Sent Events
     url: https://html.spec.whatwg.org/multipage/server-sent-events.html
     type: text/html

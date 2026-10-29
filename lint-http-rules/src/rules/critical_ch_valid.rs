@@ -52,7 +52,7 @@ impl RuleMeta for CriticalChValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads a response's `Critical-CH`, the hints its content depends on, against the same response's `Accept-CH` and `Vary`: the draft defining the field asks each hint it names to be in both.\n\n**The value is read first.** The draft's §3 has it be an sf-list whose members are Tokens, the sentence RFC 8942 §3.1 states for `Accept-CH`. A value that fails RFC 9651 parsing is discarded by a user agent, so it is reported once, under the structured-field entry for the failure, and its hints are not read; a member that parses as a String, an Inner List or a number is `critical_ch_member_invalid`, since no hint is found in it.\n\n**Missing from `Accept-CH`**, the hint is one a user agent does not send, so the retry `Critical-CH` exists to cause never happens. **Missing from `Vary`**, the response varies on a request field it does not name, and a cache serves the variant chosen for one client's hint to every other; a `Vary: *` names every field, and a response no cache may store (RFC 9111 §3: an OPTIONS answer, a `no-store`, a 403 stating no lifetime) is not asked, since it mixes no variants. Each is one finding per response, naming every hint it concerns. Over a plain `http` target to a host other than the user agent's own machine, RFC 8942 §3.1 has the opt-in ignored as well, so the `Accept-CH` finding's repair also says to serve the response over https.\n\n**Only hints are read.** A member that is neither `save-data` nor a `sec-ch-` name is no client hints token, so no user agent sends it and neither absence costs anything; its `Accept-CH` copy is `accept_ch_member_ignored`'s. Names are compared without regard to case, and whether `Critical-CH` parses as a List is `structured_headers_valid`'s question."
+        "Reads a response's `Critical-CH`, the hints its content depends on, against the same response's `Accept-CH` and `Vary`: the draft defining the field asks each hint it names to be in both.\n\n**The value is read first.** The draft's §3 has it be an sf-list whose members are Tokens, the sentence RFC 8942 §3.1 states for `Accept-CH`. A value that fails RFC 9651 parsing is discarded by a user agent, so it is reported once, under the structured-field entry for the failure, and its hints are not read; a member that parses as a String, an Inner List or a number is `critical_ch_member_invalid`, since no hint is found in it.\n\n**Missing from `Accept-CH`**, the hint is one a user agent does not send, so the retry `Critical-CH` exists to cause never happens. **Missing from `Vary`**, the response varies on a request field it does not name, and a cache serves the variant chosen for one client's hint to every other; a `Vary: *` names every field, and a response no cache may store (RFC 9111 §3: an OPTIONS answer, a `no-store`, a 403 stating no lifetime) is not asked, since it mixes no variants. Each is one finding per response, naming every hint it concerns. Over a plain `http` target to a host other than the user agent's own machine, RFC 8942 §3.1 has the opt-in ignored as well, so the `Accept-CH` finding's repair also says to serve the response over https. A user agent asks whether to retry only on the answer to a top-level navigation (Client Hints Infrastructure §3.3), so on the answer to a request whose `Sec-Fetch-Dest` names a subresource, a frame or a worker, each finding about the value or the opt-in says no browser reads the field there, in place of the retry it would cost, and the transport is not added to the repair; the `Vary` finding is a cache's and reads the same on any answer.\n\n**Only hints are read.** A member that is neither `save-data` nor a `sec-ch-` name is no client hints token, so no user agent sends it and neither absence costs anything; its `Accept-CH` copy is `accept_ch_member_ignored`'s. Names are compared without regard to case, and whether `Critical-CH` parses as a List is `structured_headers_valid`'s question."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -141,14 +141,25 @@ impl Rule for CriticalChValid {
         let joined =
             crate::helpers::structured_fields::joined_input_string(&resp.headers, "critical-ch")
                 .unwrap_or_default();
+        // A user agent asks whether to retry only for the answer to a
+        // top-level navigation, so on any other answer what the value costs
+        // is that nothing reads it, and the finding says that instead.
+        // cite(Client Hints Infrastructure § 3.3): "If the top-level browsing context does not equal browsingContext, abort these steps."
+        let beneath = crate::helpers::fetch_destination::beneath_top_level(&tx.request.headers);
+        let unread = beneath
+            .as_deref()
+            .map(crate::helpers::fetch_destination::no_top_level_reader);
         let unparsed = |def: &'static ViolationDef, why: &str| {
             vec![ctx.report_with(
                 def,
                 format!(
-                    "Critical-CH '{}' fails Structured Fields parsing: {why}; a user agent \
-                     discards the field, so no hint in it is critical and the request is never \
-                     retried for one",
-                    shown_in_finding(&joined)
+                    "Critical-CH '{}' fails Structured Fields parsing: {why}; {}",
+                    shown_in_finding(&joined),
+                    unread
+                        .clone()
+                        .unwrap_or_else(|| "a user agent discards the field, so no \
+                         hint in it is critical and the request is never retried for one"
+                            .to_string()),
                 ),
             )]
         };
@@ -161,7 +172,7 @@ impl Rule for CriticalChValid {
                 &defect.message,
             );
         }
-        let mut out = invalid_members(&joined, ctx);
+        let mut out = invalid_members(&joined, unread.as_deref(), ctx);
         let accept_ch = combined_field_value_as_written(&resp.headers, "accept-ch")
             .map(|v| hint_names(&v))
             .unwrap_or_default();
@@ -189,10 +200,11 @@ impl Rule for CriticalChValid {
             // adding the hint there changes nothing on its own, and the repair
             // says what does.
             // cite(RFC 8942 § 3.1): "The opt-in MUST be ignored if delivered over non-secure transport (using a scheme different from HTTPS)."
-            let transport = if crate::helpers::request_target::target_is_known_insecure(
-                &tx.request.uri,
-                &tx.request.headers,
-            ) {
+            let transport = if unread.is_none()
+                && crate::helpers::request_target::target_is_known_insecure(
+                    &tx.request.uri,
+                    &tx.request.headers,
+                ) {
                 " and serve the response over https, since RFC 8942 \u{a7}3.1 has a user agent \
                  ignore an Accept-CH answering this http request"
             } else {
@@ -201,10 +213,17 @@ impl Rule for CriticalChValid {
             out.push(ctx.report_with(
                 &CRITICAL_CH_ACCEPT_CH_MISSING,
                 format!(
-                    "Critical-CH names {} and the response's Accept-CH does not, so a user agent \
-                     sends no such hint and never retries the request for it: add {} to \
+                    "Critical-CH names {} and the response's Accept-CH does not{}: add {} to \
                      Accept-CH{transport}",
                     listed(&not_opted),
+                    unread.as_ref().map_or_else(
+                        || {
+                            ", so a user agent sends no such hint and never retries the request \
+                            for it"
+                                .to_string()
+                        },
+                        |clause| format!("; {clause}"),
+                    ),
                     if not_opted.len() == 1 { "it" } else { "each" },
                 ),
             ));
@@ -248,7 +267,11 @@ impl Rule for CriticalChValid {
 /// it would send finds none in one of these, so the request is not retried
 /// for it. The reading `accept_ch_valid` gives `Accept-CH`'s members, from
 /// the same sentence.
-fn invalid_members(value: &str, ctx: &crate::rules::RuleContext<'_>) -> Vec<Violation> {
+fn invalid_members(
+    value: &str,
+    unread: Option<&str>,
+    ctx: &crate::rules::RuleContext<'_>,
+) -> Vec<Violation> {
     use crate::helpers::structured_fields::{
         bare_item_type, split_commas_outside_quotes, split_item,
     };
@@ -283,10 +306,17 @@ fn invalid_members(value: &str, ctx: &crate::rules::RuleContext<'_>) -> Vec<Viol
             &CRITICAL_CH_MEMBER_INVALID,
             format!(
                 "Critical-CH writes the {} {} as a member, where the draft defining it has every \
-                 member be a Token naming a hint, so a user agent finds no hint in this one and \
-                 never retries the request for it{repair}",
+                 member be a Token naming a hint{}{repair}",
                 kind.unwrap_or("item"),
                 shown_in_finding(bare),
+                unread.map_or_else(
+                    || {
+                        ", so a user agent finds no hint in this one and never retries the \
+                        request for it"
+                            .to_string()
+                    },
+                    |clause| format!("; {clause}"),
+                ),
             ),
         ));
     }
@@ -312,6 +342,59 @@ mod tests {
         .into_iter()
         .map(|v| v.violation)
         .collect()
+    }
+
+    /// A user agent asks whether to retry only on the answer to a top-level
+    /// navigation, so on a frame's or a subresource's answer each finding
+    /// says nothing reads the field, and the transport is not added to the
+    /// repair; the cache's question is the same on any answer.
+    #[rstest]
+    #[case(Some("iframe"), "https://example/", "Sec-CH-A", &["critical_ch_accept_ch_missing", "critical_ch_vary_missing"], true)]
+    #[case(Some("script"), "http://example/", "\"Sec-CH-A\"", &["critical_ch_member_invalid"], true)]
+    #[case(Some("image"), "https://example/", "Sec-CH-A Sec-CH-B", &["structured_field_value_malformed"], true)]
+    #[case(Some("document"), "https://example/", "Sec-CH-A", &["critical_ch_accept_ch_missing", "critical_ch_vary_missing"], false)]
+    fn beneath_a_top_level_navigation_nothing_retries(
+        #[case] dest: Option<&str>,
+        #[case] target: &str,
+        #[case] value: &str,
+        #[case] expected: &[&str],
+        #[case] unread: bool,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("critical-ch", value)],
+        );
+        tx.request.uri = target.into();
+        if let Some(dest) = dest {
+            tx.request
+                .headers
+                .insert("sec-fetch-dest", dest.parse().unwrap());
+        }
+        let found = crate::test_helpers::run_rule_all(
+            &CriticalChValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["critical_ch_valid"]),
+        );
+        let ids: Vec<&str> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, expected, "{found:?}");
+        for v in found
+            .iter()
+            .filter(|v| v.violation != "critical_ch_vary_missing")
+        {
+            assert_eq!(
+                v.message.contains("no top-level navigation"),
+                unread,
+                "{}",
+                v.message
+            );
+            assert_eq!(v.message.contains("retr"), !unread, "{}", v.message);
+            assert!(
+                !v.message.contains("serve the response over https"),
+                "{}",
+                v.message
+            );
+        }
     }
 
     /// Each field's absence is its own entry; a `Vary: *` names every field;

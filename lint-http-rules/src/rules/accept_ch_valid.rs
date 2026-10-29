@@ -38,7 +38,7 @@ impl RuleMeta for AcceptChValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads each member of an `Accept-CH` response header for the type RFC 8942 §3.1 gives it: \"Its value MUST be an sf-list (Section 3.1 of [RFC8941]) whose members are Tokens\". A member of another type — a hint written as a String, an Inner List of hints, a number — is reported, with the Token to write, since a user agent matching the members against the hints it knows finds none there.\n\n**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. Whether a Token names a hint is read by its shape alone: Client Hints Infrastructure §3.2 keeps a member only if it is a client hints token, and every one of those is `save-data` or a `sec-ch-` name (§7.1, and the documents that add hints add prefixed ones), so a Token of neither shape — `dpr`, `ua-platform`, `platform` — is dropped whatever list a user agent holds, and is reported at `warn` with the prefixed name where the member reads as one. A prefixed name no document defines is not read: that is a question about a list that grows.\n\n**The transport.** §3.1: \"The opt-in MUST be ignored if delivered over non-secure transport\". An `Accept-CH` answering a request whose target is a plain `http` URL to a host other than the user agent's own machine is reported, since no hint it names will be sent; an origin-form target states no scheme and is not read for this, and `http://localhost` is a secure context browsers act on the field in."
+        "Reads each member of an `Accept-CH` response header for the type RFC 8942 §3.1 gives it: \"Its value MUST be an sf-list (Section 3.1 of [RFC8941]) whose members are Tokens\". A member of another type — a hint written as a String, an Inner List of hints, a number — is reported, with the Token to write, since a user agent matching the members against the hints it knows finds none there.\n\n**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. Whether a Token names a hint is read by its shape alone: Client Hints Infrastructure §3.2 keeps a member only if it is a client hints token, and every one of those is `save-data` or a `sec-ch-` name (§7.1, and the documents that add hints add prefixed ones), so a Token of neither shape — `dpr`, `ua-platform`, `platform` — is dropped whatever list a user agent holds, and is reported at `warn` with the prefixed name where the member reads as one. A prefixed name no document defines is not read: that is a question about a list that grows.\n\n**The transport.** §3.1: \"The opt-in MUST be ignored if delivered over non-secure transport\". An `Accept-CH` answering a request whose target is a plain `http` URL to a host other than the user agent's own machine is reported, since no hint it names will be sent; an origin-form target states no scheme and is not read for this, and `http://localhost` is a secure context browsers act on the field in.\n\n**Only a top-level navigation's answer is read by a browser.** Client Hints Infrastructure §3.2 updates the hint set from the response to a navigation and aborts unless the context is top-level, so on the answer to a request whose `Sec-Fetch-Dest` names a subresource, a frame (`iframe`, `frame`, `embed`, `object`) or a worker, nothing reads the field. A member's finding still stands there and says no browser reads the header, in place of what one would send; the transport is not asked, since the opt-in it costs is never read either."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -117,11 +117,26 @@ impl Rule for AcceptChValid {
             return Vec::new();
         }
         let mut out = Vec::new();
+        // A user agent reads the field only from the answer to a top-level
+        // navigation: a subresource's, a frame's or a worker's answer updates
+        // no hint set, so what a member costs is said only where one is read,
+        // and the transport, whose cost is that opt-in, is not asked at all.
+        // cite(Client Hints Infrastructure § 3.2): "If the top-level browsing context does not equal browsingContext, abort these steps."
+        let beneath = crate::helpers::fetch_destination::beneath_top_level(&tx.request.headers);
+        let consequence = |otherwise: &str| match &beneath {
+            Some(dest) => format!(
+                "; {}",
+                crate::helpers::fetch_destination::no_top_level_reader(dest)
+            ),
+            None => otherwise.to_string(),
+        };
         // cite(RFC 8942 § 3.1): "The opt-in MUST be ignored if delivered over non-secure transport (using a scheme different from HTTPS)."
-        if crate::helpers::request_target::target_is_known_insecure(
-            &tx.request.uri,
-            &tx.request.headers,
-        ) {
+        if beneath.is_none()
+            && crate::helpers::request_target::target_is_known_insecure(
+                &tx.request.uri,
+                &tx.request.headers,
+            )
+        {
             out.push(ctx.report_with(
                 &ACCEPT_CH_CONFLICTING,
                 format!(
@@ -159,9 +174,12 @@ impl Rule for AcceptChValid {
                         &ACCEPT_CH_MEMBER_IGNORED,
                         format!(
                             "Accept-CH names '{}', which is no client hints token: every one is \
-                             Save-Data or a Sec-CH- name, so a user agent adds this member to no \
-                             hint set and sends nothing for it{}",
+                             Save-Data or a Sec-CH- name{}{}",
                             shown_in_finding(bare),
+                            consequence(
+                                ", so a user agent adds this member to no hint set and sends \
+                                 nothing for it"
+                            ),
                             prefixed_hint(&name)
                                 .map(|h| format!("; the hint is named '{h}'"))
                                 .unwrap_or_default()
@@ -183,8 +201,9 @@ impl Rule for AcceptChValid {
             out.push(ctx.report_with(
                 &ACCEPT_CH_MEMBER_INVALID,
                 format!(
-                    "Accept-CH writes the {} {shown} as a member, where RFC 8942 \u{a7}3.1 has every member be a Token naming a hint, so a user agent matching the members against the hints it knows opts in to nothing for this one{repair}",
+                    "Accept-CH writes the {} {shown} as a member, where RFC 8942 \u{a7}3.1 has every member be a Token naming a hint{}{repair}",
                     kind.unwrap_or("item"),
+                    consequence(", so a user agent matching the members against the hints it knows opts in to nothing for this one"),
                 ),
             ));
         }
@@ -347,6 +366,51 @@ mod tests {
             reported,
             "{target}: {ids:?}"
         );
+    }
+
+    /// A user agent reads the field only from the answer to a top-level
+    /// navigation, so on a subresource's, a frame's or a worker's answer a
+    /// member's finding says nothing reads it, and the transport is not asked.
+    #[rstest]
+    #[case(Some("image"), "https://example.com/", "Arch", &["accept_ch_member_ignored"], true)]
+    #[case(Some("iframe"), "https://example.com/", "\"Sec-CH-UA\"", &["accept_ch_member_invalid"], true)]
+    #[case(Some("worker"), "https://example.com/", "Arch", &["accept_ch_member_ignored"], true)]
+    #[case(Some("document"), "https://example.com/", "Arch", &["accept_ch_member_ignored"], false)]
+    #[case(None, "https://example.com/", "Arch", &["accept_ch_member_ignored"], false)]
+    #[case(Some("image"), "http://example.com/", "Sec-CH-UA", &[], true)]
+    #[case(Some("document"), "http://example.com/", "Sec-CH-UA", &["accept_ch_conflicting"], false)]
+    fn beneath_a_top_level_navigation_nothing_reads_it(
+        #[case] dest: Option<&str>,
+        #[case] target: &str,
+        #[case] value: &str,
+        #[case] expected: &[&str],
+        #[case] unread: bool,
+    ) {
+        let mut tx =
+            crate::test_helpers::make_test_transaction_with_response(200, &[("accept-ch", value)]);
+        tx.request.uri = target.into();
+        if let Some(dest) = dest {
+            tx.request
+                .headers
+                .insert("sec-fetch-dest", dest.parse().unwrap());
+        }
+        let found = crate::test_helpers::run_rule_all(
+            &AcceptChValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_shipped_config(&AcceptChValid),
+        );
+        let ids: Vec<&str> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, expected, "{dest:?} {target}: {found:?}");
+        for v in &found {
+            assert_eq!(
+                v.message.contains("no top-level navigation"),
+                unread,
+                "{}",
+                v.message
+            );
+            assert_eq!(v.message.contains("a user agent"), !unread, "{}", v.message);
+        }
     }
 
     /// The finding names the member and what to write.
