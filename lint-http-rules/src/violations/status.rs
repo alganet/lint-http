@@ -422,7 +422,10 @@ defects! {
     ///
     /// A `Range` on a method other than `GET` is no range set either: § 14.2
     /// has a server ignore it, so there was nothing for the 416 to reject. Two
-    /// sentences, as for the 206 beside it.
+    /// sentences, as for the 206 beside it. Nor is a `Range` in a unit the
+    /// 416 rejects in another (`items=0-9` answered `bytes */3622`): a server
+    /// that understood the unit would answer in it, and § 14.2 has one that
+    /// does not ignore the field.
     ///
     /// `warn`, and no strength, as [`STATUS_206_UNSOLICITED`] argues: a
     /// definition and half of § 14.2's MUST, and a status that says plainly
