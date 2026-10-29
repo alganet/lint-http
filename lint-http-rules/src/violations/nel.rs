@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: ISC
 
 //! `NEL` defects — the four ways a network error logging policy is discarded
-//! whole.
+//! whole, and the transport it is never registered over.
 //!
 //! **Every entry here costs the entire policy, and that is § 4.2's doing.** The
 //! algorithm is a sequence of *abort these steps*: one member of the wrong type
@@ -232,5 +232,41 @@ defects! {
         default_severity: Severity::Error,
         spec: &[NEL_4_1_1, NEL_4_1_2, NEL_4_1_4, NEL_4_1_5, NEL_4_1_6, NEL_4_2],
         strength: Strength::Must,
+    }
+
+    /// A `NEL` policy, one that would register, on a response to a request
+    /// whose target is a plain `http` URL to a host other than the user
+    /// agent's own machine.
+    ///
+    /// § 4.2's first condition aborts before the field is read at all when the
+    /// request's origin is not potentially trustworthy, so the origin
+    /// registers no policy and no network error is ever reported for it,
+    /// while the field reads to every operator as though it were. **Read only
+    /// where the target says so**, as `accept_ch_conflicting` is: an
+    /// origin-form request states no scheme, and a request to the user
+    /// agent's own machine is to a potentially trustworthy origin (Secure
+    /// Contexts § 3.1).
+    ///
+    /// **A withdrawal is not this entry.** A `max_age` of 0 over `http`
+    /// removes nothing, since no policy can have been registered for that
+    /// origin, and asking for it there costs nothing.
+    ///
+    /// **`_conflicting`**: the field and the transport the response answered
+    /// disagree, and neither is wrong on its own.
+    ///
+    /// `warn`, and `Unstated`, the level `accept_ch_conflicting` takes for
+    /// the same cost: no sentence binds the server, and what is lost is the
+    /// reporting the field asks for, while nothing the user agent stores is
+    /// discarded. The origin's `https` answers register the policy when they
+    /// carry it.
+    ///
+    // cite(Network Error Logging § 4.2): "Abort these steps if any of the following conditions are true: The result of executing the "Is origin potentially trustworthy?" algorithm on request's origin is not Potentially Trustworthy."
+    NEL_CONFLICTING = {
+        id: "nel_conflicting",
+        title: "NEL is sent on a response a user agent ignores it on",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[NEL_4_2],
+        strength: Strength::Unstated,
     }
 }

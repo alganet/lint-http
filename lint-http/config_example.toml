@@ -3035,6 +3035,10 @@ severity = "warn"
 # The body never closes its last part
 severity = "warn"
 
+[violations.nel_conflicting]
+# NEL is sent on a response a user agent ignores it on
+severity = "warn"
+
 [violations.nel_malformed]
 # NEL does not parse, so the origin registers no policy
 # GRAMMAR obliges the sender, so this defaults to error.

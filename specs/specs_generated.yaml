@@ -2349,25 +2349,25 @@ sources:
     snippet: policy for the origin. The user agent MUST process the first valid
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 280
+      line: 288
   - label: nel_policy_valid (2)
     section: § 4.1.1
     snippet: and OPTIONAL if the intent is to remove a previous registration – see
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 411
+      line: 451
   - label: nel_policy_valid (3)
     section: § 4.1.3
     snippet: include_subdomains is present in the object, or its value
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 487
+      line: 527
   - label: nel_policy_valid (4)
     section: § 4.1.4
     snippet: its value MUST be a number between 0.0 and
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 443
+      line: 483
     - file: lint-http-rules/src/violations/nel.rs
       line: 226
   - label: nel_policy_valid (5)
@@ -2375,45 +2375,53 @@ sources:
     snippet: value MUST be a number between 0.0 and 1.0,
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 444
+      line: 484
   - label: nel_policy_valid (6)
     section: § 4.1.7
     snippet: about this origin. If present, its value MUST be a list of
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 465
+      line: 505
   - label: nel_policy_valid (7)
+    section: § 4.2
+    snippet: 'Abort these steps if any of the following conditions are true: The result of executing the "Is origin potentially trustworthy?" algorithm on request''s origin is not Potentially Trustworthy.'
+    cited_by:
+    - file: lint-http-rules/src/rules/nel_policy_valid.rs
+      line: 316
+    - file: lint-http-rules/src/violations/nel.rs
+      line: 263
+  - label: nel_policy_valid (8)
     section: § 4.2
     snippet: If item has a member named request_headers, whose value is not a list, or if any element of that list is not a string, abort these steps.
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 464
-  - label: nel_policy_valid (8)
+      line: 504
+  - label: nel_policy_valid (9)
     section: § 4.2
     snippet: If item has no member named max_age, or that member's value is not a number, abort these steps.
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 366
+      line: 406
     - file: lint-http-rules/src/violations/nel.rs
       line: 156
-  - label: nel_policy_valid (9)
+  - label: nel_policy_valid (10)
     section: § 4.2
     snippet: If the value of item's max_age member is 0, then remove any NEL policy from the policy cache whose origin is
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 410
-  - label: nel_policy_valid (10)
+      line: 450
+  - label: nel_policy_valid (11)
     section: § 4.2
     snippet: Let item be the first element of list.
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 279
-  - label: nel_policy_valid (11)
+      line: 287
+  - label: nel_policy_valid (12)
     section: § 4.2
     snippet: Let list be the result of executing the algorithm defined in Section 4 of [HTTP-JFV] on header. If that algorithm results in an error, or if list is empty, abort these steps.
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 260
+      line: 268
     - file: lint-http-rules/src/violations/nel.rs
       line: 135
   - label: NEL sends its reports to an endpoint group
@@ -2967,7 +2975,7 @@ sources:
     snippet: combine all header field instances into a single field as per
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 200
+      line: 208
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
       line: 144
   - label: nel_policy_valid (2)
@@ -2975,7 +2983,7 @@ sources:
     snippet: run the resulting octet sequence through a JSON parser.
     cited_by:
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 217
+      line: 225
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
       line: 214
   - label: Report-To grammar
@@ -12877,7 +12885,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 221
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
-      line: 201
+      line: 209
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
       line: 210
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
