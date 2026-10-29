@@ -42,6 +42,12 @@ defects! {
     /// no production to break — a value that is not that literal is simply one
     /// the algorithm reads as "not nosniff" and moves past.
     ///
+    /// **A list on one line is this entry too**, `nosniff, nosniff` or
+    /// `nosniff, sniff`: the production generates the one literal, and the
+    /// line is what two lines recombine into, which `field_line_duplicated`
+    /// reports. determine-nosniff reads only the first value, so where that
+    /// is `nosniff` the protection is on and the message says so.
+    ///
     /// `error`, from the production, which generates one value. The difference
     /// from the entry below is intent: a server that wrote this field meant to
     /// turn sniffing off, and has not — the deployment believes it has a

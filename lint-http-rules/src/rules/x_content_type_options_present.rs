@@ -126,7 +126,7 @@ content_types = ["text/html", "text/javascript", "application/javascript", "appl
     }
 
     fn description(&self) -> &'static str {
-        "This rule checks if responses include the `X-Content-Type-Options: nosniff` header.\n\nThis security header prevents browsers from \"MIME-sniffing\" a response away from the declared `Content-Type`. This reduces exposure to drive-by download attacks and cross-site scripting (XSS) vulnerabilities where a browser might execute a file as HTML/JavaScript even if the server served it as an image or text.\n\nA header that is present but whose first value is not `nosniff` (matched case-insensitively, per the Fetch standard's determine-nosniff algorithm) is also flagged: it does not enable the protection.\n\nA response writing the field on more than one line is flagged too, whether or not the lines agree. Fetch \u{a7}3.6 defines the value as the single literal `nosniff` and gives it no comma-separated-list alternative, so RFC 9110 \u{a7}5.3's exception does not reach it; the splitting in *determine-nosniff* is a recipient recovering a first member from a value it should not have been sent, which is a recipient's rule and not a sender's licence. The repetition is reported in place of the value verdict, as it is for every other singleton field in this catalogue, and the finding says what that verdict would have been: *determine-nosniff* reads only the first value of the list the lines join into, so `sniff` before `nosniff` leaves the protection off."
+        "This rule checks if responses include the `X-Content-Type-Options: nosniff` header.\n\nThis security header prevents browsers from \"MIME-sniffing\" a response away from the declared `Content-Type`. This reduces exposure to drive-by download attacks and cross-site scripting (XSS) vulnerabilities where a browser might execute a file as HTML/JavaScript even if the server served it as an image or text.\n\nA header that is present but whose first value is not `nosniff` (matched case-insensitively, per the Fetch standard's determine-nosniff algorithm) is also flagged: it does not enable the protection. So is one line written as a list, `nosniff, nosniff`: the production is the one literal, and the protection is on, which the message says.\n\nA response writing the field on more than one line is flagged too, whether or not the lines agree. Fetch \u{a7}3.6 defines the value as the single literal `nosniff` and gives it no comma-separated-list alternative, so RFC 9110 \u{a7}5.3's exception does not reach it; the splitting in *determine-nosniff* is a recipient recovering a first member from a value it should not have been sent, which is a recipient's rule and not a sender's licence. The repetition is reported in place of the value verdict, as it is for every other singleton field in this catalogue, and the finding says what that verdict would have been: *determine-nosniff* reads only the first value of the list the lines join into, so `sniff` before `nosniff` leaves the protection off."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -273,8 +273,11 @@ impl Rule for XContentTypeOptionsPresent {
 
             // A present header must actually enable the protection: browsers read the
             // first list element case-insensitively, so anything else means sniffing
-            // stays on while the sender believes otherwise. A conforming extra element
-            // after a valid first one is tolerated (the processing model ignores it).
+            // stays on while the sender believes otherwise. An element after a
+            // `nosniff` leaves the protection on, and is still a value the
+            // production does not generate: it is one literal, which is the
+            // argument the repetition above is reported on, and one line
+            // written `nosniff, nosniff` is those two lines recombined.
             // cite(Fetch § 3.6): "X-Content-Type-Options = "nosniff" ; case-insensitive"
             // cite(Fetch § 3.6): "If values[0] is an ASCII case-insensitive match for "nosniff", then return true."
             //
@@ -295,6 +298,12 @@ impl Rule for XContentTypeOptionsPresent {
                 if !first.eq_ignore_ascii_case("nosniff") {
                     return Some(ctx.report_with(&X_CONTENT_TYPE_OPTIONS_INVALID, format!(
                             "X-Content-Type-Options value '{}' does not enable nosniff (the value must be `nosniff`, case-insensitive)",
+                            crate::helpers::shown::shown_in_finding(crate::helpers::headers::trim_ows(&xcto))
+                        )));
+                }
+                if crate::helpers::list::split_commas_respecting_quotes(&xcto).len() > 1 {
+                    return Some(ctx.report_with(&X_CONTENT_TYPE_OPTIONS_INVALID, format!(
+                            "X-Content-Type-Options value '{}' is a list, where `X-Content-Type-Options = \"nosniff\"` (Fetch \u{a7}3.6) is one literal; determine-nosniff reads only the first value, so the protection is in force and the rest adds nothing: write `nosniff` alone",
                             crate::helpers::shown::shown_in_finding(crate::helpers::headers::trim_ows(&xcto))
                         )));
                 }
@@ -389,12 +398,13 @@ mod tests {
     /// match: the protection is off exactly as it is for `nosnif`. Read
     /// through `to_str`, the line was refused and the rule said nothing. The
     /// last row is the control: the octet after a comma belongs to a later
-    /// value, and determine-nosniff reads only the first.
+    /// value, and determine-nosniff reads only the first, so the protection
+    /// is on and what is reported is the list.
     #[rstest]
     #[case(b"nosniff\xa4", Some("'nosniff\u{a4}'"))]
     #[case(b"\xa0nosniff", Some("'\\u{a0}nosniff'"))]
     #[case(b"nosnif", Some("'nosnif'"))]
-    #[case(b"nosniff, \xa4", None)]
+    #[case(b"nosniff, \xa4", Some("so the protection is in force"))]
     fn an_obs_text_octet_in_the_first_value_turns_the_protection_off(
         #[case] value: &[u8],
         #[case] shown: Option<&str>,
@@ -500,7 +510,9 @@ mod tests {
     // ASCII case-insensitively against `nosniff`.
     #[case(200, vec![("content-type", "text/html"), ("x-content-type-options", "foobar")], vec!["text/html"], true, Some("X-Content-Type-Options value 'foobar' does not enable nosniff (the value must be `nosniff`, case-insensitive)"))]
     #[case(200, vec![("content-type", "text/html"), ("x-content-type-options", "NOSNIFF")], vec!["text/html"], false, None)]
-    #[case(200, vec![("content-type", "text/html"), ("x-content-type-options", "nosniff, extra")], vec!["text/html"], false, None)]
+    // A list on one line is the two lines recombined: the protection is on,
+    // and the production is still one literal.
+    #[case(200, vec![("content-type", "text/html"), ("x-content-type-options", "nosniff, extra")], vec!["text/html"], true, Some("X-Content-Type-Options value 'nosniff, extra' is a list, where `X-Content-Type-Options = \"nosniff\"` (Fetch \u{a7}3.6) is one literal; determine-nosniff reads only the first value, so the protection is in force and the rest adds nothing: write `nosniff` alone"))]
     // The value check is independent of status and configured types: a malformed
     // security header is wrong wherever it is sent.
     #[case(404, vec![("content-type", "text/html"), ("x-content-type-options", "sniff")], vec!["text/html"], true, Some("X-Content-Type-Options value 'sniff' does not enable nosniff (the value must be `nosniff`, case-insensitive)"))]

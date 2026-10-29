@@ -428,7 +428,7 @@ sources:
     snippet: Let input be the result of isomorphic decoding value.
     cited_by:
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
-      line: 286
+      line: 289
   - label: x_content_type_options_present (2)
     section: § 3.6
     snippet: If values[0] is an ASCII case-insensitive match for "nosniff", then return true.
@@ -436,23 +436,23 @@ sources:
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
       line: 238
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
-      line: 279
+      line: 282
     - file: lint-http-rules/src/violations/x_content_type_options.rs
-      line: 70
+      line: 76
   - label: x_content_type_options_present (3)
     section: § 3.6
     snippet: The `X-Content-Type-Options` response header can be used to require checking of a response’s `Content-Type` header against the destination of a request.
     cited_by:
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
-      line: 315
+      line: 324
   - label: x_content_type_options_present (4)
     section: § 3.6
     snippet: X-Content-Type-Options = "nosniff" ; case-insensitive
     cited_by:
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
-      line: 278
+      line: 281
     - file: lint-http-rules/src/violations/x_content_type_options.rs
-      line: 50
+      line: 56
   - label: x_content_type_options_present (5)
     section: § 3.6.1
     snippet: If destination is "style" and mimeType is failure or its essence is not "text/css", then return blocked.
@@ -460,7 +460,7 @@ sources:
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
       line: 107
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
-      line: 355
+      line: 364
   - label: x_content_type_options_present (6)
     section: § 3.6.1
     snippet: If destination is script-like and mimeType is failure or is not a JavaScript MIME type, then return blocked.
@@ -468,13 +468,13 @@ sources:
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
       line: 106
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
-      line: 354
+      line: 363
   - label: x_content_type_options_present (7)
     section: § 3.6.1
     snippet: Only request destinations that are script-like or "style" are considered as any exploits pertain to them.
     cited_by:
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
-      line: 327
+      line: 336
 - label: HTML
   url: https://html.spec.whatwg.org/multipage/browsers.html
   type: text/html
