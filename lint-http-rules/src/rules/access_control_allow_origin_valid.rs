@@ -276,7 +276,20 @@ impl Rule for AccessControlAllowOriginValid {
                         == "null"
                         && member != "null"
                     {
-                        "the literal `null` is written bare, without anything around it".to_string()
+                        // What the value writes around the word, and what the
+                        // field admits: the sentence used to say `null` "is
+                        // written bare", the repair, as though it described
+                        // this value, which is the one thing it is not.
+                        let (head, tail) = member.split_once("null").unwrap_or_default();
+                        let around = match (head.is_empty(), tail.is_empty()) {
+                            (false, false) => format!("'{head}' before and '{tail}' after"),
+                            (false, true) => format!("'{head}' before"),
+                            (true, _) => format!("'{tail}' after"),
+                        };
+                        format!(
+                            "it writes {around} the literal `null`, which the field admits only \
+                             bare, with nothing around it"
+                        )
                     } else if !member.contains("://") {
                         "it is neither `*`, the literal `null`, nor an origin, having no `scheme://`"
                             .to_string()
@@ -651,7 +664,12 @@ mod tests {
     /// A value that is no origin says why: a wrapped `null`, no `scheme://`,
     /// or an authority no serialized origin names.
     #[rstest::rstest]
-    #[case("(null)", "the literal `null` is written bare")]
+    #[case(
+        "(null)",
+        "it writes '(' before and ')' after the literal `null`, which the field admits only bare"
+    )]
+    #[case("\"null\"", "it writes '\"' before and '\"' after the literal `null`")]
+    #[case("null)", "it writes ')' after the literal `null`")]
     #[case("example.com", "having no `scheme://`")]
     #[case("https://exa mple.com", "")]
     #[case("https://a.example/", "it carries a path after its authority")]

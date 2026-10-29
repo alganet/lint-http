@@ -64,7 +64,7 @@ sources:
     - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
       line: 162
     - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
-      line: 306
+      line: 319
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
       line: 348
     - file: lint-http-rules/src/violations/access_control_allow_origin.rs
