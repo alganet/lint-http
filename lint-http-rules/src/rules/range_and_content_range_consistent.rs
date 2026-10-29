@@ -196,7 +196,7 @@ units = ["bytes"]
     }
 
     fn description(&self) -> &'static str {
-        "Validate the semantics and syntax of `Range` (request) and `Content-Range` (response) interactions.\n\n**A 206 carrying a single part** MUST include a `Content-Range` describing the enclosed range, and `Content-Length` (when present) must equal that range's length.\n\n**A 206 carrying multiple parts** is the opposite case, and RFC 9110 §15.3.7.2 is explicit about it: the parts each carry their own `Content-Range` and the header section MUST NOT carry one. A response whose `Content-Type` is `multipart/byteranges` is therefore checked for the *presence* of the field rather than its absence — and, since a client that asked for one range may not be able to read a multipart response, for having been sent to a request that asked for more than one. What is inside the parts is message content, which this rule does not read.\n\n**A 416** (Range Not Satisfiable) is the rejection of the ranges in the request's `Range` field. To a *byte*-range request it should carry `Content-Range: bytes */<complete-length>`; both sentences asking for that field say SHOULD and both say it of byte ranges only, so its absence is not reported for other units. A `Content-Range` the server did send is checked whatever the unit: a 416 encloses no part, so the satisfied form cannot be what it means.\n\nA 206 or a 416 whose request carried no `Range` at all contradicts the status code's own definition, and so does one whose request carried a `Range` on a method other than `GET`: RFC 9110 §14.2 defines range handling for `GET` alone and says a server MUST ignore the field on any other method, `HEAD` included, so there was no range request to answer. That is a finding about the status code, and it is reported *beside* whatever the response's `Content-Range` says rather than in place of it: the two are claims about different subjects, and a client handed `Content-Range: bytes 42-1233/1000` still has to read it to know what it was given.\n\n**A 206 answering an `If-Range` that was false** sent the range the condition had withdrawn. RFC 9110 §13.1.5 has the recipient evaluate the field against the selected representation's own validator — an entity tag by the strong comparison against `ETag`, a date by exact match against `Last-Modified` — and MUST ignore the `Range` when the condition is false, sending the whole representation; the validator compared is the one the 206 itself carries. A client resuming a download from such a response joins a part of one representation to a copy of another. Only a false the two messages prove is reported: nothing is said where the 206 carries no validator of the kind the `If-Range` holds, where either field is written twice or unreadably, or where a date matches, since a matching date is true only if it is also a strong validator. A 416 is not asked: §13.2.1 has a server ignore every precondition where the same request without them would not have been answered 2xx or 412, and an unsatisfiable range is a 416 either way.\n\nA 416 answering a *partial PUT* is the exception: such a request names its range in its own `Content-Range`, and RFC 9110 §14.5 leaves that exchange to private agreement between the parties, so there is no sentence here to measure it against.\n\n**Not this rule's findings:** a malformed `Content-Length` belongs to `content_length_valid`, which owns that field's syntax on both sides — this rule declines rather than reporting it a second time; a `Range` value that is not a `ranges-specifier` belongs to `range_header_syntax`, and leaves this rule knowing less rather than guessing.\n\n**A 206 answering a range set none of which is satisfiable** is reported too: RFC 9110 §14.1.2 makes a `bytes` range satisfiable when it starts under the representation's length or is a suffix of at least one octet, and §14.2 asks a server to send 416 for a set with none. The length read is the complete length the 206's own `Content-Range` states, so no history is needed; a length of `*` and a multipart 206 state none, and are declined."
+        "Validate the semantics and syntax of `Range` (request) and `Content-Range` (response) interactions.\n\n**A 206 carrying a single part** MUST include a `Content-Range` describing the enclosed range, and `Content-Length` (when present) must equal that range's length.\n\n**A 206 carrying multiple parts** is the opposite case, and RFC 9110 §15.3.7.2 is explicit about it: the parts each carry their own `Content-Range` and the header section MUST NOT carry one. A response whose `Content-Type` is `multipart/byteranges` is therefore checked for the *presence* of the field rather than its absence — and, since a client that asked for one range may not be able to read a multipart response, for having been sent to a request that asked for more than one. What is inside the parts is message content, which this rule does not read.\n\n**A 416** (Range Not Satisfiable) is the rejection of the ranges in the request's `Range` field. To a *byte*-range request it should carry `Content-Range: bytes */<complete-length>`; both sentences asking for that field say SHOULD and both say it of byte ranges only, so its absence is not reported for other units. A `Content-Range` the server did send is checked whatever the unit: a 416 encloses no part, so the satisfied form cannot be what it means.\n\nA 206 or a 416 whose request carried no `Range` at all contradicts the status code's own definition, and so does one whose request carried a `Range` on a method other than `GET`: RFC 9110 §14.2 defines range handling for `GET` alone and says a server MUST ignore the field on any other method, `HEAD` included, so there was no range request to answer. That is a finding about the status code, and it is reported *beside* whatever the response's `Content-Range` says rather than in place of it: the two are claims about different subjects, and a client handed `Content-Range: bytes 42-1233/1000` still has to read it to know what it was given.\n\n**A 206 answering an `If-Range` that was false** sent the range the condition had withdrawn. RFC 9110 §13.1.5 has the recipient evaluate the field against the selected representation's own validator — an entity tag by the strong comparison against `ETag`, a date by exact match against `Last-Modified` — and MUST ignore the `Range` when the condition is false, sending the whole representation; the validator compared is the one the 206 itself carries. A client resuming a download from such a response joins a part of one representation to a copy of another, or, where only a weak mark kept two equal opaque-tags apart, to a copy the tag promises equivalent and not identical. Only a false the two messages prove is reported: nothing is said where the 206 carries no validator of the kind the `If-Range` holds, where either field is written twice or unreadably, or where a date matches, since a matching date is true only if it is also a strong validator. A 416 is not asked: §13.2.1 has a server ignore every precondition where the same request without them would not have been answered 2xx or 412, and an unsatisfiable range is a 416 either way.\n\nA 416 answering a *partial PUT* is the exception: such a request names its range in its own `Content-Range`, and RFC 9110 §14.5 leaves that exchange to private agreement between the parties, so there is no sentence here to measure it against.\n\n**Not this rule's findings:** a malformed `Content-Length` belongs to `content_length_valid`, which owns that field's syntax on both sides — this rule declines rather than reporting it a second time; a `Range` value that is not a `ranges-specifier` belongs to `range_header_syntax`, and leaves this rule knowing less rather than guessing.\n\n**A 206 answering a range set none of which is satisfiable** is reported too: RFC 9110 §14.1.2 makes a `bytes` range satisfiable when it starts under the representation's length or is a suffix of at least one octet, and §14.2 asks a server to send 416 for a set with none. The length read is the complete length the 206's own `Content-Range` states, so no history is needed; a length of `*` and a multipart 206 state none, and are declined."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -744,11 +744,21 @@ fn if_range_found_false(
         } else {
             "the two tags differ"
         };
+        // Where only a weak mark kept the tags apart, the weak comparison
+        // still passes: the client's copy is one the tag promises equivalent,
+        // not one it says differs, so the octets may or may not line up.
+        let joined = if crate::helpers::validator::normalize_etag(&asked)
+            == crate::helpers::validator::normalize_etag(&current)
+        {
+            "a copy the tag promises only equivalent to this one, not the same octets"
+        } else {
+            "a copy of another"
+        };
         return Some(format!(
             "206 Partial Content sends a range although the request's If-Range {} does not \
              match this response's ETag {} ({why}); RFC 9110 \u{a7}13.1.5 has the recipient \
              ignore the Range when the condition is false and send the whole representation, \
-             so the client joins this part to a copy of another",
+             so the client joins this part to {joined}",
             shown_in_finding(&asked),
             shown_in_finding(&current)
         ));
@@ -1242,6 +1252,42 @@ mod tests {
                 assert!(v.message.contains(value), "{value} not in {:?}", v.message);
             }
         }
+    }
+
+    /// The cost names what the client's copy is: another representation where
+    /// the opaque-tags differ, and only an equivalent one where a weak mark is
+    /// all that kept two equal opaque-tags apart.
+    #[rstest]
+    #[case::tags_differ("\"v0\"", "\"v1\"", "a copy of another")]
+    #[case::weak_on_both_differ("W/\"v0\"", "W/\"v1\"", "a copy of another")]
+    #[case::weak_asked_same("W/\"v1\"", "\"v1\"", "promises only equivalent")]
+    #[case::weak_current_same("\"v1\"", "W/\"v1\"", "promises only equivalent")]
+    #[case::weak_on_both_same("W/\"v1\"", "W/\"v1\"", "promises only equivalent")]
+    fn the_cost_says_what_the_copy_is(
+        #[case] asked: &str,
+        #[case] current: &str,
+        #[case] cost: &str,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            206,
+            &[("content-range", "bytes 0-1/2"), ("etag", current)],
+        );
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[
+            ("range", "bytes=0-1"),
+            ("if-range", asked),
+        ]);
+        let all = crate::test_helpers::run_rule_all(
+            &RangeAndContentRangeConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg_with_units(&["bytes"]),
+        );
+        let found: Vec<_> = all
+            .iter()
+            .filter(|v| v.violation == "if_range_ignored")
+            .collect();
+        assert_eq!(found.len(), 1, "{all:?}");
+        assert!(found[0].message.contains(cost), "{:?}", found[0].message);
     }
 
     /// § 8.8.3 lets the tag follow the content, and it is still the tag the
