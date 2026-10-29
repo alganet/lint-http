@@ -215,6 +215,10 @@ sources:
       line: 22
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
       line: 493
+    - file: lint-http-rules/src/rules/refresh_header_syntax.rs
+      line: 456
+    - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
+      line: 152
   - label: lint-http-rules/src/helpers/origin.rs
     section: § 3.2
     snippet: The origin serialization defined here is more constrained than [RFC3986]’s grammar in two substantial ways.
@@ -728,7 +732,7 @@ sources:
     - file: lint-http-rules/src/helpers/framing.rs
       line: 28
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 256
+      line: 269
     - file: lint-http-rules/src/violations/x_frame_options.rs
       line: 131
   - label: lint-http-rules/src/helpers/framing.rs (3)
@@ -738,7 +742,7 @@ sources:
     - file: lint-http-rules/src/helpers/framing.rs
       line: 87
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 258
+      line: 271
     - file: lint-http-rules/src/violations/x_frame_options.rs
       line: 70
   - label: lint-http-rules/src/helpers/framing.rs (4)
@@ -774,7 +778,7 @@ sources:
     - file: lint-http-rules/src/helpers/framing.rs
       line: 90
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 260
+      line: 273
   - label: refresh_header_syntax
     section: § 7.8
     snippet: It takes the same value and works largely the same.
@@ -818,7 +822,7 @@ sources:
     snippet: This means it contains multiple invalid values, which we treat the same way as if the header was omitted entirely.
     cited_by:
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 259
+      line: 272
 - label: HTML Scripting
   url: https://html.spec.whatwg.org/multipage/scripting.html
   type: text/html
@@ -1334,7 +1338,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
       line: 541
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
-      line: 257
+      line: 270
     - file: lint-http-rules/src/violations/x_frame_options.rs
       line: 132
   - label: content_security_policy_and_frame_options_consistent (4)
@@ -12281,7 +12285,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
       line: 268
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 469
+      line: 485
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
       line: 286
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
@@ -12317,7 +12321,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
       line: 269
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 470
+      line: 486
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
       line: 287
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
@@ -12379,7 +12383,7 @@ sources:
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
       line: 475
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 468
+      line: 484
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
       line: 285
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs

@@ -45,7 +45,7 @@ impl RuleMeta for XFrameOptionsValueValid {
     }
 
     fn description(&self) -> &'static str {
-        "The `X-Frame-Options` response header protects content from being embedded in frames by other origins. This rule validates that the header, when present, uses one of the two values in the HTML Standard's conformance ABNF: `DENY` or `SAMEORIGIN` (matched case-insensitively). The `ALLOW-FROM` variant from RFC 7034 is flagged: the HTML Standard supersedes that document, browsers do not implement it, and a resource relying on it is unprotected — use the CSP `frame-ancestors` directive instead. Multiple header occurrences are also rejected.\n\n**Every finding says what a browser applies**, because HTML's processing model answers for any value, not only a conforming one. It reads several lines as the one comma-separated list they join into, and folds the list into a set of distinct values: more than one naming `DENY`, `SAMEORIGIN` or `ALLOWALL` refuses every frame, more than one naming none of them is treated as an absent field, and a lone unrecognised value is too. So `DENY` and `SAMEORIGIN` on two lines leave the resource unframeable from any origin, which is `DENY`'s policy, and two `SAMEORIGIN` lines are one `SAMEORIGIN`. Where an enforced Content-Security-Policy `frame-ancestors` directive sits beside the field, the model returns before it reads the field at all, and the finding says that instead: the field then speaks only to a user agent that predates the directive. An `ALLOW-FROM` there leaves nothing unprotected — the directive is already doing what it tried to do — so it is reported as redundant, at `info`, and not as the retired value a resource relies on; a report-only policy enforces nothing and changes neither."
+        "The `X-Frame-Options` response header protects content from being embedded in frames by other origins. This rule validates that the header, when present, uses one of the two values in the HTML Standard's conformance ABNF: `DENY` or `SAMEORIGIN` (matched case-insensitively). The `ALLOW-FROM` variant from RFC 7034 is flagged: the HTML Standard supersedes that document, browsers do not implement it, and a resource relying on it is unprotected — use the CSP `frame-ancestors` directive instead. Multiple header occurrences are also rejected.\n\n**Every finding says what a browser applies**, because HTML's processing model answers for any value, not only a conforming one. It reads several lines as the one comma-separated list they join into, and folds the list into a set of distinct values: more than one naming `DENY`, `SAMEORIGIN` or `ALLOWALL` refuses every frame, more than one naming none of them is treated as an absent field, and a lone unrecognised value is too. So `DENY` and `SAMEORIGIN` on two lines leave the resource unframeable from any origin, which is `DENY`'s policy, and two `SAMEORIGIN` lines are one `SAMEORIGIN`. Where an enforced Content-Security-Policy `frame-ancestors` directive sits beside the field, the model returns before it reads the field at all, and the finding says that instead: the field then speaks only to a user agent that predates the directive. An `ALLOW-FROM` there leaves nothing unprotected — the directive is already doing what it tried to do — so it is reported as redundant, at `info`, and not as the retired value a resource relies on; a report-only policy enforces nothing and changes neither.\n\n**On the answer to a subresource request** (a `Sec-Fetch-Dest` naming a script, an image, `empty` or another of Fetch's subresource destinations) the header is not read, since the response becomes no Document: each finding stands, and says no browser reads the header there in place of what one would embed."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -146,6 +146,19 @@ impl Rule for XFrameOptionsValueValid {
                 return Vec::new();
             };
             let overridden = crate::helpers::framing::FrameAncestors::of(headers).is_some();
+            // The header is read only where the response becomes a Document,
+            // so on the answer to a subresource request no browser frames
+            // anything by it, and that is the consequence each finding states.
+            // cite(Fetch § 2.2.5): "A subresource request is a request whose destination is "audio", "audioworklet", "font", "image", "json", "manifest", "paintworklet", "script", "style", "text", "track", "video", "xslt", or the empty string."
+            let subresource = crate::helpers::fetch_destination::subresource(&tx.request.headers);
+            let applies = |repeated: bool| match &subresource {
+                Some(dest) => format!(
+                    "{} answers a subresource request (Sec-Fetch-Dest: {dest}), which becomes no \
+                     Document, so no browser reads the header here",
+                    if repeated { "It" } else { "it" }
+                ),
+                None => what_a_user_agent_applies(&read, repeated, overridden),
+            };
             let mut out = Vec::new();
             if count > 1 {
                 out.push(ctx.report_with(
@@ -161,7 +174,7 @@ impl Rule for XFrameOptionsValueValid {
                             ),
                             "the value is a single keyword and not a comma-separated list",
                         ),
-                        what_a_user_agent_applies(&read, true, overridden)
+                        applies(true)
                     ),
                 ));
             }
@@ -209,7 +222,7 @@ impl Rule for XFrameOptionsValueValid {
                             false => " (use the Content-Security-Policy frame-ancestors directive instead)",
                         },
                         crate::helpers::shown::shown_in_finding(val),
-                        what_a_user_agent_applies(&read, false, overridden)
+                        applies(false)
                     ),
                 ));
                 }
@@ -219,7 +232,7 @@ impl Rule for XFrameOptionsValueValid {
                     format!(
                         "X-Frame-Options contains unsupported value: '{}', {}",
                         crate::helpers::shown::shown_in_finding(val),
-                        what_a_user_agent_applies(&read, false, overridden)
+                        applies(false)
                     ),
                 ))
             };
@@ -374,6 +387,41 @@ mod tests {
                 v
             );
         }
+    }
+
+    /// On the answer to a subresource request the header frames nothing, and
+    /// each finding says so in place of what a browser would embed; a
+    /// navigation keeps the framing consequence.
+    #[rstest]
+    #[case(&["ALLOWALL"], Some("image"), "'ALLOWALL', it answers a subresource request (Sec-Fetch-Dest: image), which becomes no Document, so no browser reads the header here")]
+    #[case(&["ALLOW-FROM https://a.example"], Some("script"), "'ALLOW-FROM https://a.example', it answers a subresource request (Sec-Fetch-Dest: script)")]
+    #[case(&["DENY", "DENY"], Some("empty"), ". It answers a subresource request (Sec-Fetch-Dest: empty)")]
+    #[case(&["ALLOWALL"], Some("document"), "so any origin may embed this response")]
+    #[case(&["ALLOWALL"], None, "so any origin may embed this response")]
+    fn a_subresource_answer_is_framed_by_nothing(
+        #[case] lines: &[&str],
+        #[case] dest: Option<&str>,
+        #[case] said: &str,
+    ) {
+        let pairs: Vec<(&str, &str)> = lines.iter().map(|v| ("x-frame-options", *v)).collect();
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &pairs);
+        if let Some(dest) = dest {
+            tx.request.headers.insert(
+                "sec-fetch-dest",
+                hyper::header::HeaderValue::from_str(dest).unwrap(),
+            );
+        }
+        let rule = XFrameOptionsValueValid;
+        let found = crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        );
+        assert!(
+            found.iter().any(|v| v.message.contains(said)),
+            "{said:?} not in {found:?}"
+        );
     }
 
     /// The retired variant and the value that was never one report two ids at
