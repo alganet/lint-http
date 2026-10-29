@@ -1129,6 +1129,71 @@ impl ConditionalRequestHandling {
         ))
     }
 
+    /// A `412` answering a request whose only precondition was an
+    /// `If-Unmodified-Since` that § 13.1.4 has a recipient ignore: no single
+    /// field line holding an `HTTP-date`.
+    ///
+    /// **The status says a condition evaluated false, and none was
+    /// evaluated.** Ignored, the field leaves the request unconditional, so a
+    /// `412` read a value the section has the server discard. `If-Match` or
+    /// `If-None-Match` beside it may be the false one, and so may an
+    /// extension's `If`-named field, so any of them declines the reading;
+    /// `If-Modified-Since` and `If-Range` never produce a `412`.
+    // cite(RFC 9110 § 13.1.4): "A recipient MUST ignore the If-Unmodified-Since header field if the received field value is not a valid HTTP-date (including when the field value appears to be a list of dates)."
+    fn ignored_date_was_answered_412(
+        &self,
+        tx: &crate::http_transaction::HttpTransaction,
+        sent: &Preconditions,
+        ctx: &crate::rules::RuleContext<'_>,
+    ) -> Option<Violation> {
+        if !sent.if_unmodified_since || sent.if_match || sent.if_none_match {
+            return None;
+        }
+        let resp = tx.response.as_ref()?;
+        if resp.status != 412 {
+            return None;
+        }
+        let extension = tx.request.headers.keys().any(|name| {
+            let name = name.as_str();
+            (name == "if" || name.starts_with("if-"))
+                && !matches!(
+                    name,
+                    "if-unmodified-since" | "if-modified-since" | "if-range"
+                )
+        });
+        if extension {
+            return None;
+        }
+        let lines = crate::helpers::headers::field_lines_as_written(
+            &tx.request.headers,
+            "if-unmodified-since",
+        );
+        let why = match lines.as_slice() {
+            [line]
+                if crate::http_date::is_valid_http_date(crate::helpers::headers::trim_ows(
+                    line,
+                )) =>
+            {
+                return None;
+            }
+            [line] => format!(
+                "If-Unmodified-Since: {}, which is no HTTP-date",
+                crate::helpers::shown::shown_in_finding(line)
+            ),
+            _ => format!("If-Unmodified-Since on {} field lines", lines.len()),
+        };
+        let method = tx.request.method.as_str();
+        Some(ctx.by_server().report_with(
+            &STATUS_412_UNSOLICITED,
+            format!(
+                "{method} carried no If-Match or If-None-Match and {why}; RFC 9110 \u{a7}13.1.4 \
+                 has a recipient ignore such a field, so no condition was evaluated, and \
+                 \u{a7}15.5.13 defines 412 as one that evaluated false: the server read a date \
+                 the section has it discard, and refused the {method} on it"
+            ),
+        ))
+    }
+
     /// A `304` answering a request that was not a conditional `GET` or `HEAD`.
     ///
     /// **Read out of the request and the status line alone**, with no history:
@@ -1398,7 +1463,7 @@ impl RuleMeta for ConditionalRequestHandling {
     }
 
     fn description(&self) -> &'static str {
-        "Warn when a conditional request names a validator (ETag / Last-Modified) that no response for the same resource and client ever carried. **The question is about the value, not about the response that happened to arrive last**: a tag an earlier response handed out is accounted for however many validator-less responses have followed it, and a tag no response ever carried is unaccounted for however recently some *other* tag was sent. `If-None-Match: *` and `If-Match: *` are never reported *as an unaccounted validator* — `*` is an existence condition, names no validator, and is a legitimate thing for a client holding nothing to send.\n\n**And flag a conditional `GET` or `HEAD` whose condition was false and was answered with a `2xx` anyway** (RFC 9110 §13.1.2 and §13.1.3 owe a `304 (Not Modified)` there). The whole class, not only `200`: §13.2.2 evaluates both fields before `Range`, so a matching tag beside a range is owed a `304` and a `206` performed the method just as a `200` does, and a `2xx` nobody registered is a `200` to every recipient (§15). The condition is evaluated the way each section says: entity tags by the **weak** comparison §13.1.2 mandates, so `If-None-Match: W/\"abc\"` against an `ETag: \"abc\"` is a match and one `W/` added or dropped in a CDN does not make the check silent; a list is split on the commas between its members and not on the ones an `etagc` admits inside a tag; and `If-None-Match: *` is false against any `2xx` that carried a representation, whether or not that response also carried a validator.\n\n**And flag a `412` answering a `GET` or `HEAD` whose only precondition was `If-None-Match`.** RFC 9110 §15.5.13 defines `412` as a condition in the request's header fields evaluating false, so the status says that one did, and §13.1.2 answers a false `If-None-Match` with `304` on those two methods and `412` only on the rest. A request that also carried `If-Match`, `If-Unmodified-Since` or an extension's `If`-named field is not read, since those may produce a `412` of their own.\n\n**And flag a `304` that answers anything but a conditional `GET` or `HEAD`.** RFC 9110 §15.4.5 defines the status as a conditional `GET` or `HEAD` whose condition evaluated false, so a `304` to a `POST`, `PUT`, `DELETE`, `PATCH`, `OPTIONS`, `TRACE` or `CONNECT` is an answer no precondition can produce there — §13.1.2 answers a false `If-None-Match` with `412` on every other method, and §13.1.3 has `If-Modified-Since` ignored on them — and a `304` to a `GET` or `HEAD` that carried neither `If-None-Match` nor `If-Modified-Since` tells the client to reuse a stored response its request never said it holds. So does one whose only precondition was an `If-Modified-Since` §13.1.3 has a recipient ignore: a value that is no `HTTP-date` (old Internet Explorer's `; length=` suffix among them), or the field on more than one line. A method no cited document defines is declined, since it may define conditional semantics of its own.\n\n**And flag a `PUT` carrying `If-None-Match: *` answered `200` or `204`.** The wildcard is false wherever the origin has a current representation (RFC 9110 §13.1.2), and the origin evaluates it before performing the method (§13.2.1), so a performed `PUT` found none and created one, which §9.3.4 says MUST be answered `201 (Created)`; `200` and `204` are the answers it gives a representation that was modified. Where the history shows a representation was current, the condition was false and the `412` is what is reported instead. A request also carrying `If-Match` is not read, and neither is a `202`, which has created nothing yet."
+        "Warn when a conditional request names a validator (ETag / Last-Modified) that no response for the same resource and client ever carried. **The question is about the value, not about the response that happened to arrive last**: a tag an earlier response handed out is accounted for however many validator-less responses have followed it, and a tag no response ever carried is unaccounted for however recently some *other* tag was sent. `If-None-Match: *` and `If-Match: *` are never reported *as an unaccounted validator* — `*` is an existence condition, names no validator, and is a legitimate thing for a client holding nothing to send.\n\n**And flag a conditional `GET` or `HEAD` whose condition was false and was answered with a `2xx` anyway** (RFC 9110 §13.1.2 and §13.1.3 owe a `304 (Not Modified)` there). The whole class, not only `200`: §13.2.2 evaluates both fields before `Range`, so a matching tag beside a range is owed a `304` and a `206` performed the method just as a `200` does, and a `2xx` nobody registered is a `200` to every recipient (§15). The condition is evaluated the way each section says: entity tags by the **weak** comparison §13.1.2 mandates, so `If-None-Match: W/\"abc\"` against an `ETag: \"abc\"` is a match and one `W/` added or dropped in a CDN does not make the check silent; a list is split on the commas between its members and not on the ones an `etagc` admits inside a tag; and `If-None-Match: *` is false against any `2xx` that carried a representation, whether or not that response also carried a validator.\n\n**And flag a `412` answering a `GET` or `HEAD` whose only precondition was `If-None-Match`.** RFC 9110 §15.5.13 defines `412` as a condition in the request's header fields evaluating false, so the status says that one did, and §13.1.2 answers a false `If-None-Match` with `304` on those two methods and `412` only on the rest. A request that also carried `If-Match`, `If-Unmodified-Since` or an extension's `If`-named field is not read, since those may produce a `412` of their own. A `412` to a request whose only precondition was an `If-Unmodified-Since` §13.1.4 has a recipient ignore (no `HTTP-date`, or more than one line) is flagged on any method, since an ignored field evaluates nothing and so cannot have been false.\n\n**And flag a `304` that answers anything but a conditional `GET` or `HEAD`.** RFC 9110 §15.4.5 defines the status as a conditional `GET` or `HEAD` whose condition evaluated false, so a `304` to a `POST`, `PUT`, `DELETE`, `PATCH`, `OPTIONS`, `TRACE` or `CONNECT` is an answer no precondition can produce there — §13.1.2 answers a false `If-None-Match` with `412` on every other method, and §13.1.3 has `If-Modified-Since` ignored on them — and a `304` to a `GET` or `HEAD` that carried neither `If-None-Match` nor `If-Modified-Since` tells the client to reuse a stored response its request never said it holds. So does one whose only precondition was an `If-Modified-Since` §13.1.3 has a recipient ignore: a value that is no `HTTP-date` (old Internet Explorer's `; length=` suffix among them), or the field on more than one line. A method no cited document defines is declined, since it may define conditional semantics of its own.\n\n**And flag a `PUT` carrying `If-None-Match: *` answered `200` or `204`.** The wildcard is false wherever the origin has a current representation (RFC 9110 §13.1.2), and the origin evaluates it before performing the method (§13.2.1), so a performed `PUT` found none and created one, which §9.3.4 says MUST be answered `201 (Created)`; `200` and `204` are the answers it gives a representation that was modified. Where the history shows a representation was current, the condition was false and the `412` is what is reported instead. A request also carrying `If-Match` is not read, and neither is a `202`, which has created nothing yet."
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -1572,16 +1637,17 @@ impl Rule for ConditionalRequestHandling {
         out.extend(self.validator_was_observed(tx, &sent, &history.handed_to(tx), ctx));
         // The two `304` readings are exclusive by § 13.2.2, which evaluates
         // `If-Modified-Since` only where `If-None-Match` is absent.
-        // The four origin readings are exclusive: the two `304` ones by
-        // § 13.2.2, which evaluates `If-Modified-Since` only where
-        // `If-None-Match` is absent, the state-changing one by method, and the
-        // `412`-on-`GET` one by status.
+        // The origin readings are exclusive: the two `304` ones by § 13.2.2,
+        // which evaluates `If-Modified-Since` only where `If-None-Match` is
+        // absent, the state-changing one by method, and the three `412` ones
+        // by which precondition the request carried.
         out.extend(
             self.if_none_match_was_evaluated(tx, &sent, ctx)
                 .or_else(|| self.if_modified_since_was_evaluated(tx, &sent, ctx))
                 .or_else(|| self.precondition_on_state_change_was_evaluated(tx, history, ctx))
                 .or_else(|| self.if_none_match_was_answered_412(tx, &sent, ctx))
-                .or_else(|| self.if_match_was_answered_412(tx, &sent, history, ctx)),
+                .or_else(|| self.if_match_was_answered_412(tx, &sent, history, ctx))
+                .or_else(|| self.ignored_date_was_answered_412(tx, &sent, ctx)),
         );
         out.extend(unsolicited);
         out
@@ -1702,6 +1768,53 @@ mod tests {
         if let Some(v) = found.first() {
             assert_eq!(v.party, Some(crate::lint::Party::Server));
             assert!(v.message.starts_with(method), "{v:?}");
+        }
+    }
+
+    /// A `412` says a condition evaluated false, and an `If-Unmodified-Since`
+    /// § 13.1.4 has ignored evaluated nothing: no `HTTP-date`, or two lines,
+    /// on any method. A readable date, an `If-Match` or `If-None-Match`
+    /// beside it, or an extension's `If` field may be the false one.
+    #[rstest]
+    #[case::suffix_on_get("GET", vec![("if-unmodified-since", "Mon, 01 Jan 1990 00:00:00 GMT; length=10")], 412, true)]
+    #[case::no_date_on_put("PUT", vec![("if-unmodified-since", "yesterday")], 412, true)]
+    #[case::two_lines("DELETE", vec![("if-unmodified-since", "Mon, 01 Jan 1990 00:00:00 GMT"), ("if-unmodified-since", "Mon, 01 Jan 1990 00:00:00 GMT")], 412, true)]
+    #[case::beside_a_modified_since("GET", vec![("if-unmodified-since", "yesterday"), ("if-modified-since", "Mon, 01 Jan 1990 00:00:00 GMT")], 412, true)]
+    #[case::readable("GET", vec![("if-unmodified-since", "Mon, 01 Jan 1990 00:00:00 GMT")], 412, false)]
+    #[case::beside_if_match("GET", vec![("if-unmodified-since", "yesterday"), ("if-match", "\"v0\"")], 412, false)]
+    #[case::beside_if_none_match("PUT", vec![("if-unmodified-since", "yesterday"), ("if-none-match", "*")], 412, false)]
+    #[case::beside_an_extension("PUT", vec![("if-unmodified-since", "yesterday"), ("if-schedule-tag-match", "\"a\"")], 412, false)]
+    #[case::answered_200("GET", vec![("if-unmodified-since", "yesterday")], 200, false)]
+    fn a_412_to_an_ignored_date_evaluated_nothing(
+        #[case] method: &str,
+        #[case] request: Vec<(&str, &str)>,
+        #[case] status: u16,
+        #[case] reported: bool,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(status, &[]);
+        tx.request.method = method.to_string();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&request);
+        let all = crate::test_helpers::run_rule_all(
+            &ConditionalRequestHandling,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "conditional_request_handling",
+            ]),
+        );
+        let found: Vec<_> = all
+            .iter()
+            .filter(|v| v.violation == "status_412_unsolicited")
+            .collect();
+        assert_eq!(
+            found.len(),
+            usize::from(reported),
+            "{method} {request:?} -> {status}: {all:?}"
+        );
+        if let Some(v) = found.first() {
+            assert_eq!(v.party, Some(crate::lint::Party::Server));
+            assert!(v.message.starts_with(method), "{v:?}");
+            assert!(v.message.contains("\u{a7}13.1.4"), "{v:?}");
         }
     }
 

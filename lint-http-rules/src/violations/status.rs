@@ -1038,6 +1038,11 @@ defects! {
     /// § 13.1.4 has a recipient ignore whenever `If-Match` is present; the
     /// finding says so where the request carried both.
     ///
+    /// **And a request whose only precondition was an `If-Unmodified-Since`
+    /// that § 13.1.4 has a recipient ignore** (no `HTTP-date`, or more than
+    /// one line), on any method: ignored, it evaluated nothing, so no
+    /// condition was false.
+    ///
     /// **Read only where nothing else can have been false.** A request that
     /// also carried `If-None-Match` or an extension's `If`-named field is
     /// declined; so is a `412` that carries an `ETag` of its own the tag does
