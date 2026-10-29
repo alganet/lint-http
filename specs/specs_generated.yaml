@@ -10685,7 +10685,7 @@ sources:
     snippet: If the target resource does have a current representation and that representation is successfully modified in accordance with the state of the enclosed representation, then the origin server MUST send either a 200 (OK) or a 204 (No Content) response to indicate successful completion of the request.
     cited_by:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 1317
+      line: 1342
   - label: connect_response_framing_valid
     section: § 5.3
     snippet: A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma
@@ -13589,7 +13589,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 106
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
-      line: 1211
+      line: 1236
     - file: lint-http-rules/src/rules/connect_response_framing_valid.rs
       line: 122
     - file: lint-http-rules/src/rules/cors_request_header_syntax.rs
