@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: ISC
 
-//! `Critical-CH` defects — a critical hint the response does not ask for, or
-//! does not say it varies on.
+//! `Critical-CH` defects — a member that is no Token, and a critical hint the
+//! response does not ask for or does not say it varies on.
 //!
 //! **One sentence, two fields, and two costs.** The draft defining the field
 //! asks each hint it names to be in `Accept-CH` and in `Vary` too. Missing
@@ -12,6 +12,12 @@
 //! the response varies on a request field it does not name, so a cache
 //! storing it hands the variant chosen for one client to every other. The two
 //! are separate entries because the repair, and the reader hurt, differ.
+//!
+//! **The value is read before the hints in it.** The draft's § 3 has the value
+//! be an sf-list whose members are Tokens, the sentence RFC 8942 § 3.1 states
+//! for `Accept-CH`. A value that fails RFC 9651 parsing is the shared
+//! structured-field entries' finding and the only one, since nothing in it is
+//! read; a member of another type is [`CRITICAL_CH_MEMBER_INVALID`].
 //!
 //! **Only hints are read.** A member that is no client hints token by its
 //! shape (neither `save-data` nor a `sec-ch-` name) is never sent, so neither
@@ -32,6 +38,28 @@ pub const CLIENT_HINT_RELIABILITY_3: SpecRef = SpecRef {
 };
 
 defects! {
+    /// A `Critical-CH` member that is not a Token: `Critical-CH:
+    /// "Sec-CH-UA-Model"`, a hint written as a String, `(Sec-CH-UA)`, an Inner
+    /// List, or a number.
+    ///
+    /// § 3 names each critical hint as a Token, and a user agent matching the
+    /// members against the hints it would send finds none in a member of
+    /// another type, so the request is never retried for it. The sibling of
+    /// `accept_ch_member_invalid`, from the same sentence in the document the
+    /// draft extends.
+    ///
+    /// `error`, from the MUST, which binds the server sending the field.
+    ///
+    // cite(draft-davidben-http-client-hint-reliability-03 § 3): "It is a Structured Header [RFC8941] whose value MUST be an sf-list (Section 3.1 of [RFC8941]) whose members are tokens (Section 3.3.4 of [RFC8941])."
+    CRITICAL_CH_MEMBER_INVALID = {
+        id: "critical_ch_member_invalid",
+        title: "A Critical-CH member is not a Token, so it names no hint",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[CLIENT_HINT_RELIABILITY_3],
+        strength: Strength::Must,
+    }
+
     /// A `Critical-CH` hint the same response's `Accept-CH` does not name:
     /// `Critical-CH: Sec-CH-Prefers-Color-Scheme` beside an `Accept-CH` that
     /// lacks it.

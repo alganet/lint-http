@@ -246,6 +246,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [credentials_empty](violations/credentials_empty.md) — Credentials are empty
 - [credentials_missing](violations/credentials_missing.md) — Credentials are absent after the scheme
 - [critical_ch_accept_ch_missing](violations/critical_ch_accept_ch_missing.md) — A Critical-CH hint is not in the response's Accept-CH, so it is never sent
+- [critical_ch_member_invalid](violations/critical_ch_member_invalid.md) — A Critical-CH member is not a Token, so it names no hint
 - [critical_ch_vary_missing](violations/critical_ch_vary_missing.md) — A Critical-CH hint is not in the response's Vary, so caches mix its variants
 - [cross_origin_embedder_policy_invalid](violations/cross_origin_embedder_policy_invalid.md) — Cross-Origin-Embedder-Policy names no embedder policy
 - [cross_origin_embedder_policy_isolation_missing](violations/cross_origin_embedder_policy_isolation_missing.md) — A Cross-Origin-Embedder-Policy is set to the value that does not isolate

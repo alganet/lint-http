@@ -2173,6 +2173,11 @@ severity = "warn"
 # SHOULD obliges the sender, so this defaults to warn.
 severity = "warn"
 
+[violations.critical_ch_member_invalid]
+# A Critical-CH member is not a Token, so it names no hint
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.critical_ch_vary_missing]
 # A Critical-CH hint is not in the response's Vary, so caches mix its variants
 # SHOULD obliges the sender, so this defaults to warn.

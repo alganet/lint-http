@@ -2539,7 +2539,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
       line: 155
     - file: lint-http-rules/src/rules/critical_ch_valid.rs
-      line: 113
+      line: 172
     - file: lint-http-rules/src/violations/accept_ch.rs
       line: 83
   - label: mod
@@ -2935,11 +2935,19 @@ sources:
     snippet: Each token listed in the Critical-CH header SHOULD additionally be present in the Accept-CH and Vary response headers.
     cited_by:
     - file: lint-http-rules/src/rules/critical_ch_valid.rs
-      line: 127
+      line: 185
     - file: lint-http-rules/src/violations/critical_ch.rs
-      line: 46
+      line: 74
     - file: lint-http-rules/src/violations/critical_ch.rs
-      line: 67
+      line: 95
+  - label: critical_ch_valid (2)
+    section: § 3
+    snippet: It is a Structured Header [RFC8941] whose value MUST be an sf-list (Section 3.1 of [RFC8941]) whose members are tokens (Section 3.3.4 of [RFC8941]).
+    cited_by:
+    - file: lint-http-rules/src/rules/critical_ch_valid.rs
+      line: 139
+    - file: lint-http-rules/src/violations/critical_ch.rs
+      line: 53
 - label: draft-thomson-hybi-http-timeout-03
   url: https://datatracker.ietf.org/doc/html/draft-thomson-hybi-http-timeout-03
   fragments:
@@ -9396,7 +9404,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
       line: 120
     - file: lint-http-rules/src/rules/critical_ch_valid.rs
-      line: 133
+      line: 191
     - file: lint-http-rules/src/violations/accept_ch.rs
       line: 113
 - label: RFC 9000
@@ -19219,6 +19227,8 @@ sources:
       line: 933
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 1062
+    - file: lint-http-rules/src/rules/critical_ch_valid.rs
+      line: 140
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 234
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs

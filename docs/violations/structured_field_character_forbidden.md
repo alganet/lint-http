@@ -30,6 +30,7 @@ severity = "warn"
 
 ## Reported By
 
+- [critical_ch_valid](../rules/critical_ch_valid.md)
 - [permissions_policy_directives_valid](../rules/permissions_policy_directives_valid.md)
 - [priority_header_syntax](../rules/priority_header_syntax.md)
 - [structured_headers_valid](../rules/structured_headers_valid.md)
