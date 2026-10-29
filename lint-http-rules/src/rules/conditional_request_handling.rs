@@ -1177,21 +1177,46 @@ impl ConditionalRequestHandling {
                     &tx.request.headers,
                     "if-modified-since",
                 );
-                let why = match lines.as_slice() {
-                    [line] => format!(
-                        "If-Modified-Since: {}, which is no HTTP-date",
-                        crate::helpers::shown::shown_in_finding(line)
+                let (why, cost) = match lines.as_slice() {
+                    // A readable date before a `;` is old Internet Explorer's
+                    // `date; length=N`, and a server that answers 304 read the
+                    // date and dropped the rest: the client did name a copy,
+                    // and was answered on a reading the section forbids.
+                    [line] => (
+                        format!(
+                            "If-Modified-Since: {}, which is no HTTP-date",
+                            crate::helpers::shown::shown_in_finding(line)
+                        ),
+                        match line.split_once(';') {
+                            Some((date, _))
+                                if crate::http_date::is_valid_http_date(
+                                    crate::helpers::headers::trim_ows(date),
+                                ) =>
+                            {
+                                "the 304 (Not Modified) read the date the value opens with and \
+                                 dropped the rest, so the client reuses its copy on a condition \
+                                 no recipient may read from the field, and whatever the suffix \
+                                 asked for goes unanswered"
+                            }
+                            _ => {
+                                "the 304 (Not Modified) tells the client to reuse a stored \
+                                 response its request never said it holds"
+                            }
+                        },
                     ),
-                    _ => format!("If-Modified-Since on {} field lines", lines.len()),
+                    _ => (
+                        format!("If-Modified-Since on {} field lines", lines.len()),
+                        "the 304 (Not Modified) tells the client to reuse a stored response \
+                         on a condition no recipient may read from the field",
+                    ),
                 };
                 return Some(ctx.by_server().report_with(
                     &STATUS_304_UNSOLICITED,
                     format!(
-                        "{method} carried {why} and no If-None-Match, and RFC 9110 \u{a7}13.1.3 \
+                        "{method} carried no If-None-Match and {why}; RFC 9110 \u{a7}13.1.3 \
                          has a recipient ignore such a field, so the request was not conditional; \
-                         the 304 (Not Modified) tells the client to reuse a stored response its \
-                         request never said it holds, where \u{a7}15.4.5 defines 304 as the \
-                         answer to a conditional GET or HEAD whose condition was false"
+                         {cost}, where \u{a7}15.4.5 defines 304 as the answer to a conditional \
+                         GET or HEAD whose condition was false"
                     ),
                 ));
             }
@@ -1678,6 +1703,35 @@ mod tests {
             assert_eq!(v.party, Some(crate::lint::Party::Server));
             assert!(v.message.starts_with(method), "{v:?}");
         }
+    }
+
+    /// The cost names what the client holds: a date before a `;` names its
+    /// copy, which the 304 read past the section; a value with no date, or the
+    /// field on two lines, names none the server may read.
+    #[rstest]
+    #[case::length_suffix(&["Sat, 26 Sep 2026 10:00:00 GMT; length=10"], "read the date the value opens with")]
+    #[case::no_date(&["yesterday"], "its request never said it holds")]
+    #[case::junk_after_a_semicolon(&["soon; length=10"], "its request never said it holds")]
+    #[case::two_lines(&["Sat, 26 Sep 2026 10:00:00 GMT", "Sat, 26 Sep 2026 10:00:00 GMT"], "on 2 field lines")]
+    fn an_ignored_date_says_what_the_client_holds(#[case] lines: &[&str], #[case] says: &str) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(304, &[]);
+        tx.request.method = "GET".to_string();
+        let pairs: Vec<_> = lines.iter().map(|v| ("if-modified-since", *v)).collect();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&pairs);
+        let all = crate::test_helpers::run_rule_all(
+            &ConditionalRequestHandling,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "conditional_request_handling",
+            ]),
+        );
+        let found: Vec<_> = all
+            .iter()
+            .filter(|v| v.violation == "status_304_unsolicited")
+            .collect();
+        assert_eq!(found.len(), 1, "{all:?}");
+        assert!(found[0].message.contains(says), "{}", found[0].message);
     }
 
     /// A precondition solicits a `304` only by being false, and the `304`'s own
