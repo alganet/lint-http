@@ -487,7 +487,7 @@ fn ignored_items(list: &str, feature: &str) -> Verdict {
     Verdict::ItemsIgnored(
         &crate::violations::permissions_policy::PERMISSIONS_POLICY_ALLOWLIST_ITEM_IGNORED,
         format!(
-            "member '{}' has {} in its allowlist, which a browser drops while enforcing the rest: \
+            "member '{}' has {} in its allowlist, which a recipient drops, processing the rest: \
              § 5.2 permits a string, the token '*' or the token 'self' inside the list, so an \
              origin is written as a string, as \"https://a.example\"",
             feature,
