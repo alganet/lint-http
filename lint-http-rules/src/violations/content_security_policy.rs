@@ -477,6 +477,13 @@ defects! {
     /// implements CSP and live at every one that does not. An operator reading
     /// the headers cannot tell which is in force without knowing that sentence.
     ///
+    /// **On the answer to a subresource request the finding stands and the
+    /// framing consequence does not.** Both headers are read only where the
+    /// response becomes a Document, so where `Sec-Fetch-Dest` names a script,
+    /// an image or a `fetch()` neither frames anything; the two policies still
+    /// disagree for a navigation to the same URL, and the message says no
+    /// browser reads either here, as the opener and embedder policy entries do.
+    ///
     /// `warn`, and the direction of the mistake is why it is not `info`: the
     /// header that loses is the legacy one, so a `DENY` that a policy overrides
     /// is a framing restriction the deployment believes it has and does not.
