@@ -1557,6 +1557,10 @@ severity = "warn"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.cache_status_parameter_conflicting]
+# A Cache-Status member says its cache both satisfied the request and forwarded it
+severity = "warn"
+
 [violations.cache_status_parameter_invalid]
 # A Cache-Status parameter is written in a type its definition does not give it
 severity = "warn"
