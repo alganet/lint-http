@@ -866,7 +866,9 @@ defects! {
     /// `412` (§ 13.1.2), a false `If-Match` or `If-Unmodified-Since` is `412`
     /// on every method, and `If-Modified-Since` is ignored. On a `GET` or
     /// `HEAD` with neither field, the status tells the client to reuse a stored
-    /// response its request never said it holds.
+    /// response its request never said it holds, and so it does where the only
+    /// one was an `If-Modified-Since` that § 13.1.3 has a recipient ignore (no
+    /// `HTTP-date`, or more than one line).
     ///
     /// **A true condition solicits no `304` either**, and the definition says
     /// so in its last clause: the `200` is withheld only "for the fact that the
