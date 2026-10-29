@@ -1868,6 +1868,10 @@ severity = "error"
 # frame-ancestors and X-Frame-Options state different framing policies
 severity = "warn"
 
+[violations.content_security_policy_frame_ancestors_fallback_conflicting]
+# X-Frame-Options permits a user agent predating frame-ancestors the same-origin frames the directive refuses
+severity = "info"
+
 [violations.content_security_policy_host_source_ambiguous]
 # A host-source is spelled like a nonce, hash or keyword source missing its quotes
 severity = "warn"

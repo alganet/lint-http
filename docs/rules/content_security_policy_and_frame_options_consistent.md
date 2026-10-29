@@ -10,7 +10,7 @@ SPDX-License-Identifier: ISC
 
 Detect contradictory framing directives between `Content-Security-Policy` (the `frame-ancestors` directive) and `X-Frame-Options`. These headers express framing restrictions; when they conflict, they create ambiguity that may cause different user agents to allow or block framing inconsistently.
 
-A `DENY` beside a policy that names any origin other than `'self'` is not reported: no conforming `X-Frame-Options` value states such a policy, and `DENY` is the fallback that permits a user agent predating `frame-ancestors` nothing the policy forbids.
+A `SAMEORIGIN` beside `'none'` is `content_security_policy_frame_ancestors_fallback_conflicting`, at `info`: every browser that implements the directive refuses every frame, as `'none'` says, and only a user agent predating it reads the weaker header. A `DENY` beside a policy that names any origin other than `'self'` is not reported: no conforming `X-Frame-Options` value states such a policy, and `DENY` is the fallback that permits a user agent predating `frame-ancestors` nothing the policy forbids.
 
 **An `ALLOW-FROM` origin is matched the way CSP matches it**, not compared as text: a user agent parses the ancestor's origin into a URL and asks whether any source expression matches it (CSP3 §6.4.2.1, §6.7.2.8). So a wildcard host (`https://*.example.com`), a source with no scheme, a scheme alone (`https:`), `*`, a default port written out on either side, and a `'self'` whose `http` origin the `https` origin upgrades are all agreement, while a source carrying a path never matches an origin, whose path is `/`. `'self'` is the request target's origin; where the target does not state its scheme, a disagreement is reported only if it holds under both `http` and `https`.
 
@@ -23,6 +23,7 @@ Note: this check considers only enforceable header-delivered CSP policies (`Cont
 ## Violations
 
 - [content_security_policy_frame_ancestors_conflicting](../violations/content_security_policy_frame_ancestors_conflicting.md) — frame-ancestors and X-Frame-Options state different framing policies
+- [content_security_policy_frame_ancestors_fallback_conflicting](../violations/content_security_policy_frame_ancestors_fallback_conflicting.md) — X-Frame-Options permits a user agent predating frame-ancestors the same-origin frames the directive refuses
 
 ## Specifications
 
@@ -68,7 +69,7 @@ X-Frame-Options: DENY
 ```http
 Content-Security-Policy: frame-ancestors 'none'
 X-Frame-Options: SAMEORIGIN
-# CSP disallows all framing but XFO says allow same origin -> contradiction
+# CSP disallows all framing but XFO lets a user agent predating frame-ancestors frame it from its own origin
 ```
 
 ```http
