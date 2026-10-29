@@ -213,6 +213,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/fetch_destination.rs
       line: 22
+    - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
+      line: 493
   - label: lint-http-rules/src/helpers/origin.rs
     section: § 3.2
     snippet: The origin serialization defined here is more constrained than [RFC3986]’s grammar in two substantial ways.
@@ -694,7 +696,7 @@ sources:
     snippet: 'For web developers and conformance checkers, its value ABNF is:'
     cited_by:
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 500
+      line: 507
   - label: content_security_policy_and_frame_options_consistent
     section: § 7.7
     snippet: The `X-Frame-Options` HTTP response header is a way of controlling whether and how a Document may be loaded inside of a child navigable.
@@ -708,7 +710,7 @@ sources:
     snippet: X-Frame-Options = "DENY" / "SAMEORIGIN"
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 520
+      line: 540
     - file: lint-http-rules/src/violations/x_frame_options.rs
       line: 68
   - label: lint-http-rules/src/helpers/framing.rs
@@ -1300,19 +1302,19 @@ sources:
     snippet: In order to allow backwards-compatible deployment, the frame-ancestors directive overrides the
     cited_by:
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 502
+      line: 509
   - label: content_security_policy (3)
     section: § 6.5.2
     snippet: The report-to directive defines a reporting endpoint to which violation reports ought to be sent
     cited_by:
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 550
+      line: 557
   - label: content_security_policy (4)
     section: § 7.1
     snippet: Nonces override the other restrictions present in the directive in which they’re delivered.
     cited_by:
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 584
+      line: 591
   - label: content_security_policy_and_frame_options_consistent
     section: § 6.4.2.1
     snippet: If § 6.7.2.7 Does url match source list in origin with redirect count? returns Does Not Match when executed upon origin, this directive’s value, self-origin, and 0, return "Blocked".
@@ -1330,7 +1332,7 @@ sources:
     snippet: In order to allow backwards-compatible deployment, the frame-ancestors directive overrides the ``X-Frame-Options`` header.
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
-      line: 521
+      line: 541
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
       line: 257
     - file: lint-http-rules/src/violations/x_frame_options.rs
@@ -1456,7 +1458,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_nonce_valid.rs
       line: 132
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 583
+      line: 590
   - label: content_security_policy_nonce_valid (2)
     section: § 7.1
     snippet: The generated value SHOULD be at least 128 bits long (before encoding), and SHOULD be generated via a cryptographically secure random number generator in order to ensure that the value is difficult for an attacker to predict.
@@ -1464,7 +1466,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_nonce_valid.rs
       line: 167
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 608
+      line: 615
   - label: content_security_policy_report_to_named
     section: § 2.2.1
     snippet: Directive names are case-insensitive
@@ -1478,7 +1480,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_report_to_named.rs
       line: 186
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 551
+      line: 558
   - label: report-to grammar
     section: § 6.5.2
     snippet: directive-value = token
@@ -1486,7 +1488,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_report_to_named.rs
       line: 194
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 549
+      line: 556
   - label: content_security_policy_valid
     section: § 2.2.1
     snippet: If token is an empty string, or if token is not an ASCII string, continue.
@@ -1530,7 +1532,7 @@ sources:
     - file: lint-http-rules/src/violations/content_security_policy.rs
       line: 451
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 609
+      line: 616
   - label: content_security_policy_valid (6)
     section: § 2.3.1
     snippet: host-char   = ALPHA / DIGIT / "-"
@@ -1646,7 +1648,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
       line: 475
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 501
+      line: 508
   - label: mod
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:

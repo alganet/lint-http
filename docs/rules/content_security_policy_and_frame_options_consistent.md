@@ -18,6 +18,8 @@ A `DENY` beside a policy that names any origin other than `'self'` is not report
 
 Note: this check considers only enforceable header-delivered CSP policies (`Content-Security-Policy`); `Content-Security-Policy-Report-Only` is ignored because it does not itself change framing enforcement.
 
+**On the answer to a subresource request** (a `Sec-Fetch-Dest` naming a script, an image, `empty` or another of Fetch's subresource destinations) neither header is read, since the response becomes no Document: the disagreement is still reported, and the message says no browser reads either header there in place of what one would frame.
+
 ## Violations
 
 - [content_security_policy_frame_ancestors_conflicting](../violations/content_security_policy_frame_ancestors_conflicting.md) — frame-ancestors and X-Frame-Options state different framing policies
