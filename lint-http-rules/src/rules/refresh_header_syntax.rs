@@ -169,6 +169,22 @@ fn refresh_value_error(s: &str) -> Option<(&'static ViolationDef, String)> {
     // One or more ASCII digits and nothing else — no sign, no radix point. This
     // is why the check is not `parse::<u64>()`, which accepts a leading `+`.
     if time.is_empty() || !time.chars().all(|c| c.is_ascii_digit()) {
+        // A delay that derived, followed by a `,` or whitespace where the `;`
+        // belongs: the integer is not what is wrong, so the finding names the
+        // separator rather than calling the whole value a bad number.
+        let digits = time.len() - time.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        let rest = &time[digits..];
+        if digits > 0 && rest.starts_with(|c: char| c == ',' || is_ascii_whitespace(c)) {
+            return Some((
+                &REFRESH_VALUE_MALFORMED,
+                format!(
+                    "the delay '{}' is followed by '{}', where the second form separates the \
+                     URL with `;` and whitespace: `<seconds>; URL=<url>`",
+                    &time[..digits],
+                    crate::helpers::shown::shown_in_finding(rest)
+                ),
+            ));
+        }
         return Some((
             &REFRESH_VALUE_MALFORMED,
             format!(
@@ -610,8 +626,15 @@ mod tests {
     #[case(b"5.5; url=/x", "not a valid non-negative integer")]
     // `u64::from_str` accepts a leading `+`; `1*ASCII digit` does not.
     #[case(b"+5", "not a valid non-negative integer")]
-    // Neither form admits a `,` where the `;` belongs.
-    #[case(b"5, 10", "not a valid non-negative integer")]
+    // Neither form admits a `,` where the `;` belongs, and the delay before
+    // it derived, so the finding names the separator.
+    #[case(b"5, 10", "the delay '5' is followed by ', 10'")]
+    #[case(b"5, url=/x", "the delay '5' is followed by ', url=/x'")]
+    #[case(
+        b"0 https://example.test/",
+        "the delay '0' is followed by ' https://example.test/'"
+    )]
+    #[case(b"5.5", "'5.5' is not a valid non-negative integer")]
     // The second form is missing entirely, so the `;` delimits nothing.
     #[case(b"5;", "followed by nothing")]
     #[case(b"5;   ", "followed by nothing")]
