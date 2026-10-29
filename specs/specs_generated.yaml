@@ -7138,7 +7138,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_no_access_token.rs
       line: 118
     - file: lint-http-rules/src/violations/request_target.rs
-      line: 437
+      line: 441
   - label: request_target_no_access_token (2)
     section: § 2.3
     snippet: Server success (2XX status) responses to these requests SHOULD contain a Cache-Control header with the "private" option.
@@ -7146,7 +7146,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_no_access_token.rs
       line: 140
     - file: lint-http-rules/src/violations/request_target.rs
-      line: 418
+      line: 422
 - label: RFC 6797
   url: https://www.rfc-editor.org/rfc/rfc6797.html
   fragments:
@@ -16657,6 +16657,8 @@ sources:
       line: 307
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
       line: 225
+    - file: lint-http-rules/src/rules/request_target_no_access_token.rs
+      line: 160
   - label: lint-http-rules/src/helpers/stored_response.rs (25)
     section: § 5.3
     snippet: A cache recipient MUST interpret invalid date formats, especially the value "0", as representing a time in the past (i.e., "already expired").
@@ -16775,6 +16777,18 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
       line: 405
+  - label: request_target_no_access_token
+    section: § 3.5
+    snippet: A shared cache MUST NOT use a cached response to a request with an Authorization header field (Section 11.6.2 of [HTTP]) to satisfy any subsequent request unless the response contains a Cache-Control field with a response directive (Section 5.2.2) that allows it to be stored by a shared cache, and the cache conforms to the requirements of that directive for that response.
+    cited_by:
+    - file: lint-http-rules/src/rules/request_target_no_access_token.rs
+      line: 161
+  - label: request_target_no_access_token (2)
+    section: § 3.5
+    snippet: 'In this specification, the following response directives have such an effect: must-revalidate (Section 5.2.2.2), public (Section 5.2.2.9), and s-maxage (Section 5.2.2.10).'
+    cited_by:
+    - file: lint-http-rules/src/rules/request_target_no_access_token.rs
+      line: 162
   - label: singleton_fields_not_repeated
     section: § 5.1
     snippet: The "Age" response header field conveys the sender's estimate of the time since the response was generated or successfully validated at the origin server.
@@ -19793,7 +19807,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_no_access_token.rs
       line: 108
     - file: lint-http-rules/src/violations/request_target.rs
-      line: 477
+      line: 481
 - label: RFC 9745
   url: https://www.rfc-editor.org/rfc/rfc9745.html
   fragments:

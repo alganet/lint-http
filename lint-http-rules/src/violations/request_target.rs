@@ -410,7 +410,11 @@ defects! {
     /// carrying `no-store` is not reported: nothing stores it at all. One its
     /// method keeps from every cache (a `PUT`'s, a `POST`'s with no
     /// `Content-Location`) is, since the SHOULD reads every success, and its
-    /// sentence says nothing is exposed yet.
+    /// sentence says nothing is exposed yet; so is one the request kept from
+    /// every shared cache, with its own `no-store` or with `Authorization`
+    /// beside a response naming none of `public`, `s-maxage` and
+    /// `must-revalidate` (RFC 9111 § 3.5), since the next request for that URI
+    /// may come without either.
     ///
     /// `warn`, from the SHOULD, beside the request's own entry: this one is
     /// the server's.
