@@ -48,6 +48,44 @@ pub fn subresource(request: &hyper::HeaderMap) -> Option<String> {
     SUBRESOURCE.contains(&dest).then(|| dest.to_string())
 }
 
+/// The destination `Sec-Fetch-Dest` names, as written, when it is one of
+/// Fetch's destinations other than `document`: a subresource, a nested
+/// navigation (`iframe`, `frame`, `embed`, `object`), a worker or a report.
+/// The answer to such a request is never a top-level navigation's, so a
+/// header a browser reads only from that answer has no reader on it. `None`
+/// when the field is absent, names `document`, or names a token Fetch does
+/// not list.
+// cite(Fetch § 2.2.5): "A non-subresource request is a request whose destination is "document", "embed", "frame", "iframe", "object", "report", "serviceworker", "sharedworker", or "worker"."
+// cite(Fetch § 2.2.5): "A navigation request is a request whose destination is "document", "embed", "frame", "iframe", or "object"."
+pub fn beneath_top_level(request: &hyper::HeaderMap) -> Option<String> {
+    const NESTED_OR_WORKER: [&str; 8] = [
+        "embed",
+        "frame",
+        "iframe",
+        "object",
+        "report",
+        "serviceworker",
+        "sharedworker",
+        "worker",
+    ];
+    if let Some(dest) = subresource(request) {
+        return Some(dest);
+    }
+    let line = super::headers::first_field_line_as_written(request, "sec-fetch-dest")?;
+    let dest = super::structured_fields::item_bare(&line)?;
+    NESTED_OR_WORKER.contains(&dest).then(|| dest.to_string())
+}
+
+/// The clause a finding about a header read only from the answer to a
+/// top-level navigation gives in place of what a browser would do with it,
+/// on the answer to a request `beneath_top_level` names.
+pub fn no_top_level_reader(dest: &str) -> String {
+    format!(
+        "it answers a request that is no top-level navigation (Sec-Fetch-Dest: {dest}), and a \
+         browser reads the header only from the answer to one, so no browser reads the header here"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,5 +121,31 @@ mod tests {
             headers.insert("sec-fetch-dest", dest.parse().unwrap());
         }
         assert_eq!(subresource(&headers).as_deref(), expected, "{dest:?}");
+    }
+
+    /// Every destination but `document` is beneath a top-level navigation:
+    /// the subresources, the nested navigations, the workers and a report.
+    #[rstest]
+    #[case(Some("image"), Some("image"))]
+    #[case(Some("empty"), Some("empty"))]
+    #[case(Some("iframe"), Some("iframe"))]
+    #[case(Some("frame"), Some("frame"))]
+    #[case(Some("object"), Some("object"))]
+    #[case(Some("worker"), Some("worker"))]
+    #[case(Some("serviceworker"), Some("serviceworker"))]
+    #[case(Some("iframe;x=1"), Some("iframe"))]
+    #[case(Some("document"), None)]
+    #[case(Some("Iframe"), None)]
+    #[case(Some("speculation"), None)]
+    #[case(None, None)]
+    fn beneath_top_level_is_every_destination_but_document(
+        #[case] dest: Option<&str>,
+        #[case] expected: Option<&str>,
+    ) {
+        let mut headers = hyper::HeaderMap::new();
+        if let Some(dest) = dest {
+            headers.insert("sec-fetch-dest", dest.parse().unwrap());
+        }
+        assert_eq!(beneath_top_level(&headers).as_deref(), expected, "{dest:?}");
     }
 }
