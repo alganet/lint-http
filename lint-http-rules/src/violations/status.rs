@@ -1049,7 +1049,8 @@ defects! {
     /// **And a request whose only precondition was an `If-Unmodified-Since`
     /// that § 13.1.4 has a recipient ignore** (no `HTTP-date`, or more than
     /// one line), on any method: ignored, it evaluated nothing, so no
-    /// condition was false.
+    /// condition was false. And a `412` to `CONNECT`, `OPTIONS` or `TRACE`, on which
+    /// § 13.2.1 has a server ignore every precondition this document defines.
     ///
     /// **Read only where nothing else can have been false.** A request that
     /// also carried `If-None-Match` or an extension's `If`-named field is
