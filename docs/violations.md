@@ -431,6 +431,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [multipart_body_delimiter_missing](violations/multipart_body_delimiter_missing.md) — The body carries no delimiter line for its boundary
 - [multipart_body_part_missing](violations/multipart_body_part_missing.md) — The only delimiter line is the terminating one
 - [multipart_body_terminator_missing](violations/multipart_body_terminator_missing.md) — The body never closes its last part
+- [nel_conflicting](violations/nel_conflicting.md) — NEL is sent on a response a user agent ignores it on
 - [nel_malformed](violations/nel_malformed.md) — NEL does not parse, so the origin registers no policy
 - [nel_max_age_missing](violations/nel_max_age_missing.md) — NEL states no max_age, and the policy is discarded
 - [nel_member_invalid](violations/nel_member_invalid.md) — A NEL member carries a value its definition refuses

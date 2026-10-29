@@ -5,8 +5,8 @@
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::nel::{
-    JFV_4, NEL_4_1, NEL_4_1_1, NEL_4_1_2, NEL_4_1_4, NEL_4_1_5, NEL_4_1_6, NEL_4_2, NEL_MALFORMED,
-    NEL_MAX_AGE_MISSING, NEL_MEMBER_INVALID, NEL_REPORT_TO_MISSING,
+    JFV_4, NEL_4_1, NEL_4_1_1, NEL_4_1_2, NEL_4_1_4, NEL_4_1_5, NEL_4_1_6, NEL_4_2,
+    NEL_CONFLICTING, NEL_MALFORMED, NEL_MAX_AGE_MISSING, NEL_MEMBER_INVALID, NEL_REPORT_TO_MISSING,
 };
 use crate::violations::ViolationDef;
 
@@ -14,10 +14,13 @@ use crate::violations::ViolationDef;
 /// registers for itself, and this rule reads it.
 pub struct NelPolicyValid;
 
-/// The four ways § 4.2 abandons the policy, and no more. Every one of them
-/// leaves the origin with no network error logging registered at all, which is
-/// what the entries say and what makes them one severity.
+/// The four ways § 4.2 abandons the policy, and the transport it never reads
+/// the field over. Each of the four leaves the origin with no network error
+/// logging registered at all, which is what the entries say and what makes
+/// them one severity; the transport costs the same, and is `warn` for the
+/// reason its entry gives.
 static DECLARED: &[&ViolationDef] = &[
+    &NEL_CONFLICTING,
     &NEL_MALFORMED,
     &NEL_MAX_AGE_MISSING,
     &NEL_REPORT_TO_MISSING,
@@ -96,7 +99,7 @@ impl RuleMeta for NelPolicyValid {
     }
 
     fn description(&self) -> &'static str {
-        "This rule reads the `NEL` response header — the network error logging policy an origin registers for itself — and reports the ways Network Error Logging §4.2 throws the whole policy away.\n\n**A finding here usually costs the entire policy.** §4.2 is a sequence of *abort these steps*: one member of the wrong type and the user agent registers nothing, so the origin's error reporting is silently off and no report ever says so. Two findings cost something else, and say so: a `max_age` that is a number and not a non-negative integer is registered as written, since §4.2 aborts only on a value that is not a number, and a member written wrong beside a `max_age` of 0 changes nothing, since the withdrawal skips every step that would read it. That is the same harm `structured_field_malformed` states for a Structured Field a parse refuses, and the commonest real defect is the same one — JSON writes a string with DQUOTE, so a policy written `{'report_to':'default'}` is refused entire.\n\n**The syntax is not NEL's own.** §4.2 hands parsing to Section 4 of HTTP-JFV, which combines the field lines, wraps them in `[` and `]` and runs a JSON parser: the value is a *list* of objects, and a bare object — which is what every origin sends — is that list with one element.\n\n**Which element the user agent reads is a question the document answers twice**, and a finding here has to be true under both. §4.2's fourth step is \"let item be the first element of list\"; §4.1 says the user agent \"MUST process the first *valid* policy in the array and ignore any additional policies\". They disagree exactly where an early element is defective and a later one is not — §4.2 aborts, §4.1 registers the good one. So this rule is silent the moment any element reads clean, and reports the first element's defects otherwise. With the single element every real value carries, the two readings are the same reading.\n\n**`max_age: 0` is a withdrawal, not a defective policy.** §4.2 removes any cached policy for the origin at that point and skips every remaining step, so `report_to` — REQUIRED to register — is expressly optional beside it, as §4.1.1 says in its own words. A rule asking for it unconditionally would report the documented way to withdraw a policy. The sixth step reads the member's *value*, so `0.0` withdraws as `0` does.\n\n**`max_age` is read more strictly than a recipient reads it, on purpose.** §4.2 aborts only where the value \"is not a number\", which `1.5` is; §4.1.2 binds the *sender* to a non-negative integer, and the sender is who this catalogue reports. **It is read by value, not by spelling:** a JSON number has one grammar, so `6.048e5` and an integer wider than 64 bits are non-negative integers, the reading `problem_details_structure_valid` gives a `status` of `404.0`.\n\n**Not reported:** `include_subdomains` with a value that is not a boolean. §4.1.3 says such a value simply does not enable the policy for subdomains — no step aborts and nothing is discarded, so it is not a finding however wrong it looks beside the others. Nor is a well-formed list of two policy objects, for the reason above."
+        "This rule reads the `NEL` response header — the network error logging policy an origin registers for itself — and reports the ways Network Error Logging §4.2 throws the whole policy away.\n\n**A finding here usually costs the entire policy.** §4.2 is a sequence of *abort these steps*: one member of the wrong type and the user agent registers nothing, so the origin's error reporting is silently off and no report ever says so. Two findings cost something else, and say so: a `max_age` that is a number and not a non-negative integer is registered as written, since §4.2 aborts only on a value that is not a number, and a member written wrong beside a `max_age` of 0 changes nothing, since the withdrawal skips every step that would read it. That is the same harm `structured_field_malformed` states for a Structured Field a parse refuses, and the commonest real defect is the same one — JSON writes a string with DQUOTE, so a policy written `{'report_to':'default'}` is refused entire.\n\n**The syntax is not NEL's own.** §4.2 hands parsing to Section 4 of HTTP-JFV, which combines the field lines, wraps them in `[` and `]` and runs a JSON parser: the value is a *list* of objects, and a bare object — which is what every origin sends — is that list with one element.\n\n**Which element the user agent reads is a question the document answers twice**, and a finding here has to be true under both. §4.2's fourth step is \"let item be the first element of list\"; §4.1 says the user agent \"MUST process the first *valid* policy in the array and ignore any additional policies\". They disagree exactly where an early element is defective and a later one is not — §4.2 aborts, §4.1 registers the good one. So this rule is silent the moment any element reads clean, and reports the first element's defects otherwise. With the single element every real value carries, the two readings are the same reading.\n\n**`max_age: 0` is a withdrawal, not a defective policy.** §4.2 removes any cached policy for the origin at that point and skips every remaining step, so `report_to` — REQUIRED to register — is expressly optional beside it, as §4.1.1 says in its own words. A rule asking for it unconditionally would report the documented way to withdraw a policy. The sixth step reads the member's *value*, so `0.0` withdraws as `0` does.\n\n**`max_age` is read more strictly than a recipient reads it, on purpose.** §4.2 aborts only where the value \"is not a number\", which `1.5` is; §4.1.2 binds the *sender* to a non-negative integer, and the sender is who this catalogue reports. **It is read by value, not by spelling:** a JSON number has one grammar, so `6.048e5` and an integer wider than 64 bits are non-negative integers, the reading `problem_details_structure_valid` gives a `status` of `404.0`.\n\n**The transport.** §4.2 aborts before reading the field when the request's origin is not potentially trustworthy, so a policy that would register, answering a request whose target is a plain `http` URL to a host other than the user agent's own machine, is reported at `warn`: the origin registers nothing. An origin-form target states no scheme and is not read for this, and a `max_age` of 0 there withdraws nothing that could have registered.\n\n**Not reported:** `include_subdomains` with a value that is not a boolean. §4.1.3 says such a value simply does not enable the policy for subdomains — no step aborts and nothing is discarded, so it is not a finding however wrong it looks beside the others. Nor is a well-formed list of two policy objects, for the reason above."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -168,6 +171,11 @@ impl RuleMeta for NelPolicyValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(a sampling rate outside 0.0 to 1.0)"),
                 snippet: "HTTP/1.1 200 OK\nNEL: {\"report_to\":\"g\",\"max_age\":3600,\"success_fraction\":1.5}",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(a policy on a response to a plain http request, which a user agent never registers)"),
+                snippet: "> GET http://example.com/ HTTP/1.1\n> Host: example.com\n\n< HTTP/1.1 200 OK\n< NEL: {\"report_to\":\"default\",\"max_age\":2592000}",
             },
         ]
     }
@@ -292,7 +300,7 @@ impl Rule for NelPolicyValid {
                 .policy_findings(element, &as_written(i), &value, ctx)
                 .is_empty()
             {
-                return Vec::new();
+                return self.unregistered(tx, element, ctx).into_iter().collect();
             }
         }
         self.policy_findings(first, &as_written(0), &value, ctx)
@@ -300,6 +308,38 @@ impl Rule for NelPolicyValid {
 }
 
 impl NelPolicyValid {
+    /// A policy that reads clean, answering a request § 4.2 never processes a
+    /// policy for: a plain `http` target to a host other than the user
+    /// agent's own machine. A withdrawal there removes nothing, since no
+    /// policy can have been registered for that origin, and is not reported.
+    ///
+    // cite(Network Error Logging § 4.2): "Abort these steps if any of the following conditions are true: The result of executing the "Is origin potentially trustworthy?" algorithm on request's origin is not Potentially Trustworthy."
+    fn unregistered(
+        &self,
+        tx: &crate::http_transaction::HttpTransaction,
+        policy: &serde_json::Value,
+        ctx: &crate::rules::RuleContext<'_>,
+    ) -> Option<Violation> {
+        let withdrawal = policy.get("max_age").and_then(serde_json::Value::as_f64) == Some(0.0);
+        (!withdrawal
+            && crate::helpers::request_target::target_is_known_insecure(
+                &tx.request.uri,
+                &tx.request.headers,
+            ))
+        .then(|| {
+            ctx.report_with(
+                &NEL_CONFLICTING,
+                format!(
+                    "NEL answers the http request '{}', and Network Error Logging \u{a7}4.2 \
+                     aborts before reading a policy whose request's origin is not potentially \
+                     trustworthy, so this origin registers no network error logging and no \
+                     network error is reported for it: serve the response over https",
+                    crate::helpers::shown::shown_in_finding(&tx.request.uri)
+                ),
+            )
+        })
+    }
+
     /// Read one element of the array as a NEL policy object, answering with
     /// every defect it holds.
     ///
@@ -498,9 +538,16 @@ mod tests {
     use super::*;
     use rstest::rstest;
 
+    /// Over `https`, where § 4.2 reads the field; the transport has its own
+    /// test below.
     fn findings_for(lines: &[&str]) -> Vec<Violation> {
+        findings_over("https://example/", lines)
+    }
+
+    fn findings_over(target: &str, lines: &[&str]) -> Vec<Violation> {
         let headers: Vec<(&str, &str)> = lines.iter().map(|v| ("nel", *v)).collect();
-        let tx = crate::test_helpers::make_test_transaction_with_response(200, &headers);
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &headers);
+        tx.request.uri = target.into();
         let rule = NelPolicyValid;
         crate::test_helpers::run_rule_all(
             &rule,
@@ -700,6 +747,42 @@ mod tests {
             vec!["nel_member_invalid", "nel_report_to_missing"],
             "the first element's own defects, not the second's"
         );
+    }
+
+    /// Over a plain `http` target a policy that would register is never read;
+    /// over `https`, to the user agent's own machine, or on a target stating
+    /// no scheme, it is not this entry. A withdrawal over `http` removes
+    /// nothing that could have registered, and a defective policy has its own
+    /// finding.
+    #[rstest]
+    #[case("http://example.com/", r#"{"report_to":"d","max_age":3600}"#, true)]
+    #[case("http://example.com/", r#"{"max_age":0}"#, false)]
+    #[case("http://example.com/", r#"{"max_age":3600}"#, false)]
+    #[case("https://example.com/", r#"{"report_to":"d","max_age":3600}"#, false)]
+    #[case("http://localhost:8080/", r#"{"report_to":"d","max_age":3600}"#, false)]
+    #[case("/", r#"{"report_to":"d","max_age":3600}"#, false)]
+    fn a_policy_over_http_is_never_registered(
+        #[case] target: &str,
+        #[case] value: &str,
+        #[case] reported: bool,
+    ) {
+        let found = findings_over(target, &[value]);
+        let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(
+            ids.contains(&"nel_conflicting"),
+            reported,
+            "{target} {value}: {ids:?}"
+        );
+        if reported {
+            assert_eq!(ids, ["nel_conflicting"]);
+            assert!(
+                found[0]
+                    .message
+                    .contains("answers the http request 'http://example.com/'"),
+                "{}",
+                found[0].message
+            );
+        }
     }
 
     /// A response with no `NEL` reaches none of this. The header is optional.

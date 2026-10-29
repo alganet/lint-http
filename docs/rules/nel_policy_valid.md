@@ -20,11 +20,14 @@ This rule reads the `NEL` response header — the network error logging policy a
 
 **`max_age` is read more strictly than a recipient reads it, on purpose.** §4.2 aborts only where the value "is not a number", which `1.5` is; §4.1.2 binds the *sender* to a non-negative integer, and the sender is who this catalogue reports. **It is read by value, not by spelling:** a JSON number has one grammar, so `6.048e5` and an integer wider than 64 bits are non-negative integers, the reading `problem_details_structure_valid` gives a `status` of `404.0`.
 
+**The transport.** §4.2 aborts before reading the field when the request's origin is not potentially trustworthy, so a policy that would register, answering a request whose target is a plain `http` URL to a host other than the user agent's own machine, is reported at `warn`: the origin registers nothing. An origin-form target states no scheme and is not read for this, and a `max_age` of 0 there withdraws nothing that could have registered.
+
 **Not reported:** `include_subdomains` with a value that is not a boolean. §4.1.3 says such a value simply does not enable the policy for subdomains — no step aborts and nothing is discarded, so it is not a finding however wrong it looks beside the others. Nor is a well-formed list of two policy objects, for the reason above.
 
 ## Violations
 
 - [json_number_invalid](../violations/json_number_invalid.md) — A JSON number is past a double's range
+- [nel_conflicting](../violations/nel_conflicting.md) — NEL is sent on a response a user agent ignores it on
 - [nel_malformed](../violations/nel_malformed.md) — NEL does not parse, so the origin registers no policy
 - [nel_max_age_missing](../violations/nel_max_age_missing.md) — NEL states no max_age, and the policy is discarded
 - [nel_member_invalid](../violations/nel_member_invalid.md) — A NEL member carries a value its definition refuses
@@ -107,4 +110,14 @@ NEL: {"max_age":3600}
 ```http
 HTTP/1.1 200 OK
 NEL: {"report_to":"g","max_age":3600,"success_fraction":1.5}
+```
+
+### ❌ Bad (a policy on a response to a plain http request, which a user agent never registers)
+
+```http
+> GET http://example.com/ HTTP/1.1
+> Host: example.com
+
+< HTTP/1.1 200 OK
+< NEL: {"report_to":"default","max_age":2592000}
 ```
