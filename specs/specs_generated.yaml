@@ -11189,7 +11189,7 @@ sources:
     snippet: This abstract definition of content reflects the data after it has been extracted from the message framing.
     cited_by:
     - file: lint-http-rules/src/rules/digest_and_content_consistent.rs
-      line: 145
+      line: 146
     - file: lint-http-rules/src/rules/json_content_valid.rs
       line: 213
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
@@ -11198,6 +11198,14 @@ sources:
       line: 759
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
       line: 267
+  - label: digest_and_content_consistent (2)
+    section: § 9.3.2
+    snippet: However, a server MAY omit header fields for which a value is determined only while generating the content.
+    cited_by:
+    - file: lint-http-rules/src/rules/digest_and_content_consistent.rs
+      line: 171
+    - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
+      line: 34
   - label: early_data_header_safe_method
     section: § 16.1.1
     snippet: 'HTTP method registrations MUST include the following fields:'
@@ -11465,12 +11473,6 @@ sources:
     - file: lint-http-rules/src/violations/method.rs
       line: 537
   - label: head_response_headers_match_get (11)
-    section: § 9.3.2
-    snippet: However, a server MAY omit header fields for which a value is determined only while generating the content.
-    cited_by:
-    - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
-      line: 34
-  - label: head_response_headers_match_get (12)
     section: § 9.3.2
     snippet: Such a response to GET might contain Content-Length and Vary fields, for example, that are not generated within a HEAD response.
     cited_by:
@@ -19085,7 +19087,7 @@ sources:
     snippet: The Content-Digest HTTP field can be used in requests and responses to communicate digests that are calculated using a hashing algorithm applied to the actual message content (see Section 6.4 of [HTTP]).
     cited_by:
     - file: lint-http-rules/src/rules/digest_and_content_consistent.rs
-      line: 165
+      line: 166
     - file: lint-http-rules/src/violations/digest.rs
       line: 387
   - label: digest_and_content_consistent (2)
@@ -19093,7 +19095,7 @@ sources:
     snippet: The Repr-Digest HTTP field can be used in requests and responses to communicate digests that are calculated using a hashing algorithm applied to the entire selected representation data (see Section 8.1 of [HTTP]).
     cited_by:
     - file: lint-http-rules/src/rules/digest_and_content_consistent.rs
-      line: 186
+      line: 210
     - file: lint-http-rules/src/violations/digest.rs
       line: 388
   - label: digest_and_content_consistent (3)
@@ -19101,7 +19103,7 @@ sources:
     snippet: When Integrity fields are used in a trailer section, the field-values are received after the content.
     cited_by:
     - file: lint-http-rules/src/rules/digest_and_content_consistent.rs
-      line: 161
+      line: 162
   - label: content-digest dictionary
     section: § 2
     snippet: 'It is a Dictionary (see Section 3.2 of [STRUCTURED-FIELDS]), where each:'
