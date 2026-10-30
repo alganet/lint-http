@@ -20,6 +20,7 @@ Reads each member of a `Proxy-Status` field against the types RFC 9209 gives it.
 
 ## Violations
 
+- [proxy_status_error_status_conflicting](../violations/proxy_status_error_status_conflicting.md) — A Proxy-Status error type rides on another status than the one RFC 9209 recommends for it
 - [proxy_status_member_invalid](../violations/proxy_status_member_invalid.md) — A Proxy-Status member identifies its intermediary with something other than a String or Token
 - [proxy_status_next_protocol_invalid](../violations/proxy_status_next_protocol_invalid.md) — A Proxy-Status next-protocol is neither a Token nor a Byte Sequence
 - [proxy_status_parameter_invalid](../violations/proxy_status_parameter_invalid.md) — A Proxy-Status error, next-hop or details is written in another type

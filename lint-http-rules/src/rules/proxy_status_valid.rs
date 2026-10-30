@@ -11,8 +11,9 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::cache_status::RFC_9651_2_2;
 use crate::violations::proxy_status::{
-    PROXY_STATUS_MEMBER_INVALID, PROXY_STATUS_NEXT_PROTOCOL_INVALID,
-    PROXY_STATUS_PARAMETER_INVALID, PROXY_STATUS_RECEIVED_STATUS_INVALID, RFC_9209_2,
+    PROXY_STATUS_ERROR_STATUS_CONFLICTING, PROXY_STATUS_MEMBER_INVALID,
+    PROXY_STATUS_NEXT_PROTOCOL_INVALID, PROXY_STATUS_PARAMETER_INVALID,
+    PROXY_STATUS_RECEIVED_STATUS_INVALID, RFC_9209_2,
 };
 use crate::violations::ViolationDef;
 
@@ -24,6 +25,7 @@ static DECLARED: &[&ViolationDef] = &[
     &PROXY_STATUS_RECEIVED_STATUS_INVALID,
     &PROXY_STATUS_NEXT_PROTOCOL_INVALID,
     &PROXY_STATUS_PARAMETER_INVALID,
+    &PROXY_STATUS_ERROR_STATUS_CONFLICTING,
 ];
 
 /// The members of a `Proxy-Status` field, each read against the types RFC 9209
@@ -49,6 +51,30 @@ fn parameters(item: &str) -> Vec<(&str, &str, bool)> {
         })
         .collect()
 }
+
+/// The proxy error types § 2.3 marks as answered only by the intermediary's
+/// own response, with the status it recommends; `None` is
+/// `http_request_error`'s, the applicable 4xx. `proxy_internal_response`
+/// recommends no status and is not listed.
+// cite(RFC 9209 § 2.3.1): "Recommended HTTP Status Code: 504"
+const RECOMMENDED: &[(&str, Option<u16>)] = &[
+    ("connection_limit_reached", Some(503)),
+    ("connection_refused", Some(502)),
+    ("connection_timeout", Some(504)),
+    ("destination_ip_prohibited", Some(502)),
+    ("destination_ip_unroutable", Some(502)),
+    ("destination_not_found", Some(500)),
+    ("destination_unavailable", Some(503)),
+    ("dns_error", Some(502)),
+    ("dns_timeout", Some(504)),
+    ("http_request_denied", Some(403)),
+    ("http_request_error", None),
+    ("http_upgrade_failed", Some(502)),
+    ("proxy_configuration_error", Some(500)),
+    ("proxy_internal_error", Some(500)),
+    ("proxy_loop_detected", Some(502)),
+    ("tls_certificate_error", Some(502)),
+];
 
 /// A Token, as a parameter value is one: not a Boolean, which a bare key is.
 fn token(value: &str, bare: bool) -> bool {
@@ -197,6 +223,30 @@ impl Rule for ProxyStatusValid {
             if inner_list {
                 continue;
             }
+            // The status a response generated for the error carries.
+            // cite(RFC 9209 § 2.1.1): "When generating an HTTP response containing the error, its HTTP status code SHOULD be set to the recommended HTTP status code."
+            if let Some((name, recommended)) = parameters(member)
+                .into_iter()
+                .rev()
+                .find(|(key, _, bare)| *key == "error" && !bare)
+                .and_then(|(_, value, _)| RECOMMENDED.iter().find(|(n, _)| *n == value))
+            {
+                let status = resp.status;
+                let off = match recommended {
+                    Some(code) => status != *code,
+                    None => !(400..500).contains(&status),
+                };
+                if off {
+                    let wanted = recommended
+                        .map_or("the applicable 4xx".to_string(), |code| code.to_string());
+                    out.push(ctx.report_with(
+                        &PROXY_STATUS_ERROR_STATUS_CONFLICTING,
+                        format!(
+                            "Proxy-Status member '{shown}' reports error={name}, a proxy error type only the intermediary's own response carries, on a {status} response, where RFC 9209 \u{a7}2.3 recommends {wanted} for it and \u{a7}2.1.1 has a response generated for the error carry that status"
+                        ),
+                    ));
+                }
+            }
             for (key, value, bare_key) in parameters(member) {
                 // An identifier a Token can spell is written as one.
                 // cite(RFC 9209 § 2.1.3): "If the protocol identifier is able to be expressed as a Token using ASCII encoding, that form MUST be used."
@@ -313,7 +363,7 @@ mod tests {
     #[case::next_protocol_bytes_spelling_a_token("ExampleCDN; next-protocol=:aDI=:", &[N])]
     #[case::next_protocol_bytes_of_other_octets("ExampleCDN; next-protocol=:/w==:", &[])]
     #[case::extension("ExampleCDN; e_proxy=\"x\"", &[])]
-    #[case::member_integer("1; error=dns_timeout", &[M])]
+    #[case::member_integer("1; error=dns_error", &[M])]
     #[case::member_inner_list("(a b)", &[M])]
     #[case::received_string("ExampleCDN; received-status=\"503\"", &[R])]
     #[case::received_bare("ExampleCDN; received-status", &[R])]
@@ -324,6 +374,43 @@ mod tests {
     #[case::error_bare("ExampleCDN; error", &[P])]
     fn each_member_is_read_against_its_types(#[case] value: &str, #[case] ids: &[&str]) {
         assert_eq!(run(value), ids, "{value}");
+    }
+
+    /// An intermediary's own error response carries the status § 2.3
+    /// recommends for its error type; a type an origin's response may carry
+    /// is not read.
+    #[rstest]
+    #[case(504, "ExampleCDN; error=dns_timeout", false)]
+    #[case(502, "ExampleCDN; error=dns_timeout", true)]
+    #[case(429, "ExampleCDN; error=http_request_error", false)]
+    #[case(503, "ExampleCDN; error=http_request_error", true)]
+    #[case(200, "ExampleCDN; error=http_response_incomplete", false)]
+    #[case(500, "ExampleCDN; error=proxy_internal_response", false)]
+    #[case(502, "ExampleCDN; error=some_extension", false)]
+    fn an_intermediarys_error_response_carries_its_recommended_status(
+        #[case] status: u16,
+        #[case] value: &str,
+        #[case] reported: bool,
+    ) {
+        let tx = crate::test_helpers::make_test_transaction_with_response(
+            status,
+            &[("proxy-status", value)],
+        );
+        let found: Vec<String> = crate::test_helpers::run_rule_all(
+            &ProxyStatusValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_shipped_config(&ProxyStatusValid),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        let expected = if reported {
+            vec!["proxy_status_error_status_conflicting".to_string()]
+        } else {
+            Vec::new()
+        };
+        assert_eq!(found, expected, "{status} {value}");
     }
 
     /// A field that does not parse as a List is `structured_headers_valid`'s.

@@ -3372,6 +3372,11 @@ severity = "info"
 # A request carries a field the specification asks clients not to send
 severity = "info"
 
+[violations.proxy_status_error_status_conflicting]
+# A Proxy-Status error type rides on another status than the one RFC 9209 recommends for it
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
+
 [violations.proxy_status_member_invalid]
 # A Proxy-Status member identifies its intermediary with something other than a String or Token
 # MUST obliges the sender, so this defaults to error.
