@@ -16,8 +16,9 @@ use crate::violations::ext_value::{
 };
 use crate::violations::language::{
     tag_defect, LANGUAGE_TAG_CHARACTER_FORBIDDEN, LANGUAGE_TAG_EDGE_HYPHEN_FORBIDDEN,
-    LANGUAGE_TAG_EMPTY, LANGUAGE_TAG_LEADING_LETTER_MISSING, LANGUAGE_TAG_SUBTAG_EMPTY,
-    LANGUAGE_TAG_SUBTAG_LENGTH_INVALID, LANGUAGE_TAG_WHITESPACE_OR_CONTROL_FORBIDDEN, RFC_5646_2_1,
+    LANGUAGE_TAG_EMPTY, LANGUAGE_TAG_LEADING_LETTER_MISSING, LANGUAGE_TAG_MALFORMED,
+    LANGUAGE_TAG_SUBTAG_EMPTY, LANGUAGE_TAG_SUBTAG_LENGTH_INVALID,
+    LANGUAGE_TAG_WHITESPACE_OR_CONTROL_FORBIDDEN, RFC_5646_2_1,
 };
 use crate::violations::link::{
     HTML_SEMANTICS_4_2_4_4, LINK_ATTRIBUTE_DUPLICATED, LINK_MEMBER_MALFORMED, LINK_PARAM_EMPTY,
@@ -152,6 +153,7 @@ static DECLARED: &[&ViolationDef] = &[
     &LANGUAGE_TAG_LEADING_LETTER_MISSING,
     &LANGUAGE_TAG_SUBTAG_EMPTY,
     &LANGUAGE_TAG_SUBTAG_LENGTH_INVALID,
+    &LANGUAGE_TAG_MALFORMED,
     &EXT_VALUE_MALFORMED,
     &EXT_VALUE_CHARSET_FORBIDDEN,
     &EXT_VALUE_UTF8_INVALID,
@@ -360,10 +362,11 @@ impl RuleMeta for LinkHeaderValid {
          nothing: the document says in as many words that it does not override `Content-Type`, \
          and this rule reads the value's grammar, never the response it points at.\
          \n\n\
-         **The `hreflang` check is the catalogue's conservative Language-Tag floor.** The shared \
-         validator enforces what RFC 5646 §2.1's prose states — alphanumeric subtags, \
-         hyphen-separated, at most eight characters, a first subtag of letters — and deliberately \
-         not the full ABNF, because quoting more would claim a check not performed. Every \
+         **The `hreflang` check is RFC 5646's `Language-Tag`.** The shared floor enforces \
+         alphanumeric subtags, hyphen-separated, at most eight characters, a first subtag of \
+         letters, and the positional grammar is read past it: a language, then at most one \
+         script and one region, variants, extensions and private use, in that order \
+         (`language_tag_malformed`), as for `Content-Language`. Every \
          occurrence is judged: repeating the attribute is conforming (it is §3.4.1's way of \
          saying several languages are available), and each repetition still owes the production.\
          \n\n\
@@ -1482,7 +1485,7 @@ fn link_value_defects(member: &str, is_response: bool) -> Vec<Defect> {
             // cite(RFC 8288 § 3.4.1): "The ABNF for the hreflang parameter's value is:"
             "hreflang" => {
                 let value = parsed.value.as_deref().unwrap_or_default();
-                if let Err(why) = crate::helpers::language::validate_language_tag(value) {
+                if let Err(why) = crate::helpers::language::validate_language_tag_grammar(value) {
                     out.push(Defect::named(
                         tag_defect(why),
                         format!(

@@ -2,7 +2,8 @@
 //
 // SPDX-License-Identifier: ISC
 
-//! Language tag defects — the seven ways a tag or a range is not one.
+//! Language tag defects — the seven ways a tag or a range is not one, and the
+//! eighth, a tag whose subtags are out of the order only a tag is held to.
 //!
 //! Two fields carry two different productions: `Content-Language` a
 //! `language-tag` and `Accept-Language` the broader `language-range`. One
@@ -167,6 +168,26 @@ defects! {
         spec: &[RFC_5646_2_1],
         strength: Strength::Grammar,
     }
+    /// A tag every subtag of which the shared floor admits, in an order
+    /// RFC 5646's `langtag` does not: `en-US-GB` (a second region), `e-US` (a
+    /// one-letter language), `en-a` (a singleton with nothing after it).
+    ///
+    /// Read only where a field carries a `Language-Tag` (`Content-Language`,
+    /// `hreflang`): RFC 4647's `language-range` needs no well-formedness, so
+    /// `Accept-Language` is held to the floor alone.
+    ///
+    /// `error`, from the production: `langtag` writes its subtags in one order,
+    /// and a tag out of it derives from none of `Language-Tag`'s alternatives.
+    ///
+    // cite(RFC 5646 § 2.1): "extension     = singleton 1*("-" (2*8alphanum))"
+    LANGUAGE_TAG_MALFORMED = {
+        id: "language_tag_malformed",
+        title: "Language tag's subtags are in an order RFC 5646 does not write",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_5646_2_1],
+        strength: Strength::Grammar,
+    }
 }
 
 /// The defect a parsed [`LanguageTagDefect`] reports as.
@@ -179,6 +200,7 @@ pub fn tag_defect(defect: LanguageTagDefect<'_>) -> &'static ViolationDef {
         LanguageTagDefect::FirstSubtagNotLetters(_) => &LANGUAGE_TAG_LEADING_LETTER_MISSING,
         LanguageTagDefect::EmptySubtag => &LANGUAGE_TAG_SUBTAG_EMPTY,
         LanguageTagDefect::SubtagTooLong(_) => &LANGUAGE_TAG_SUBTAG_LENGTH_INVALID,
+        LanguageTagDefect::Misplaced { .. } => &LANGUAGE_TAG_MALFORMED,
     }
 }
 
@@ -186,7 +208,7 @@ pub fn tag_defect(defect: LanguageTagDefect<'_>) -> &'static ViolationDef {
 mod tests {
     use super::*;
 
-    /// Seven variants, seven ids, spelled out: the helper's split is only
+    /// Eight variants, eight ids, spelled out: the helper's split is only
     /// worth having if it survives the mapping, and a variant answering with
     /// its neighbour's def would report the right sentence under the wrong
     /// name at the wrong configured severity.
@@ -214,6 +236,13 @@ mod tests {
             (
                 LanguageTagDefect::SubtagTooLong("toolongsubtag"),
                 "language_tag_subtag_length_invalid",
+            ),
+            (
+                LanguageTagDefect::Misplaced {
+                    subtag: "GB",
+                    why: "",
+                },
+                "language_tag_malformed",
             ),
         ] {
             assert_eq!(tag_defect(defect).id, id);
