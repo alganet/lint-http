@@ -174,7 +174,7 @@ impl Rule for CrossOriginOpenerPolicyValid {
         out.extend(
             [ENFORCED, REPORT_ONLY]
                 .iter()
-                .flat_map(|field| field.repeated_parameters(&resp.headers, ctx)),
+                .flat_map(|field| field.repeated_parameters(&resp.headers, unread.as_deref(), ctx)),
         );
         out
     }
@@ -233,6 +233,7 @@ impl Field {
     fn repeated_parameters(
         &self,
         headers: &hyper::HeaderMap,
+        unread: Option<&str>,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
         crate::helpers::structured_fields::item_line_repeated_parameter_keys(headers, self.name)
@@ -241,8 +242,12 @@ impl Field {
                 ctx.report_with(
                     &crate::violations::structured_fields::STRUCTURED_FIELD_PARAMETER_DUPLICATED,
                     format!(
-                        "{} gives the parameter '{key}' more than once; a browser keeps the last and ignores the others, so the earlier ones have no effect",
-                        self.shown
+                        "{} gives the parameter '{key}' more than once; {}",
+                        self.shown,
+                        unread.map_or_else(
+                            || "a browser keeps the last and ignores the others, so the earlier ones have no effect".to_string(),
+                            |clause| format!("a parser keeps the last, and {clause}"),
+                        ),
                     ),
                 )
             })
@@ -903,5 +908,43 @@ mod tests {
             v.message,
             "Cross-Origin-Opener-Policy-Report-Only's report-to is the Token coop, and a browser takes the reporting endpoint only from a String; it answers a subresource request (Sec-Fetch-Dest: script), which becomes no Document, so no browser reads the header here"
         );
+    }
+
+    /// A parameter given twice is a parser's to settle, and where no browser
+    /// reads the header the finding says so in place of what one keeps.
+    #[rstest]
+    #[case(
+        Some("script"),
+        "a parser keeps the last, and it answers a subresource request (Sec-Fetch-Dest: script)"
+    )]
+    #[case(Some("iframe"), "a parser keeps the last, and it answers a request that is no top-level navigation (Sec-Fetch-Dest: iframe)")]
+    #[case(None, "a browser keeps the last and ignores the others")]
+    fn a_repeated_parameter_says_who_reads_it(#[case] dest: Option<&str>, #[case] said: &str) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[(
+                "cross-origin-opener-policy",
+                "same-origin; report-to=\"a\"; report-to=\"b\"",
+            )],
+        );
+        tx.request.uri = "https://example.com/".into();
+        if let Some(dest) = dest {
+            tx.request
+                .headers
+                .insert("sec-fetch-dest", dest.parse().unwrap());
+        }
+        let found = crate::test_helpers::run_rule_all(
+            &CrossOriginOpenerPolicyValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "cross_origin_opener_policy_valid",
+            ]),
+        );
+        let v = found
+            .iter()
+            .find(|v| v.violation == "structured_field_parameter_duplicated")
+            .expect("the repetition");
+        assert!(v.message.contains(said), "{}", v.message);
     }
 }
