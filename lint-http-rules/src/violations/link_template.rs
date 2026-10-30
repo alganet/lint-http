@@ -75,4 +75,47 @@ defects! {
         spec: &[RFC_9652_2],
         strength: Strength::Must,
     }
+
+    /// A member whose String is no URI Template: `"/{x"`, an expression no
+    /// brace closes, `"/{!x}"`, an operator RFC 6570 reserves, `"/{x-y}"`, a
+    /// variable name holding a character no `varchar` is.
+    ///
+    /// § 2 has each String contain a URI Template, and a recipient expands it
+    /// with the template's variables to get the link's target; one that is no
+    /// template has no expansion, so the link is unusable.
+    ///
+    /// `warn`, with `link_template_member_invalid`: the sentence carries no
+    /// keyword, and what is lost is the one link.
+    ///
+    // cite(RFC 9652 § 2): "Each String contains a URI Template and can have Parameters that carry metadata associated with that template."
+    LINK_TEMPLATE_URI_TEMPLATE_MALFORMED = {
+        id: "link_template_uri_template_malformed",
+        title: "A Link-Template String is no URI Template",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_9652_2],
+        strength: Strength::Unstated,
+    }
+
+    /// A member with no `rel`: `Link-Template: "/{x}"`.
+    ///
+    /// § 2 conveys the link's relation type in `rel` "as they are for the Link
+    /// header field", where RFC 8288 § 3.3 has the parameter be present. The
+    /// MUST is the Link field's, and reaches this one by that equivalence,
+    /// which is why the entry is not `link_rel_missing`: a link with no
+    /// relation type is one no recipient knows what to do with, in either
+    /// field.
+    ///
+    /// `warn`, with `link_template_member_invalid`: no sentence of RFC 9652
+    /// states the requirement in its own words.
+    ///
+    // cite(RFC 8288 § 3.3): "The rel parameter MUST be present but MUST NOT appear more than once in a given link-value; occurrences after the first MUST be ignored by parsers."
+    LINK_TEMPLATE_REL_MISSING = {
+        id: "link_template_rel_missing",
+        title: "A Link-Template member carries no rel",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_9652_2],
+        strength: Strength::Unstated,
+    }
 }

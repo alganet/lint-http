@@ -2293,6 +2293,7 @@ mod tests {
         "feature_policy_obsolete",
         "field_obsolete",
         "host_value_conflicting",
+        "link_template_rel_missing",
         "location_redirect_redundant",
         "method_case_invalid",
         "method_head_content_length_ambiguous",

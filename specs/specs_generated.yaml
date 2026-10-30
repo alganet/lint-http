@@ -7014,6 +7014,57 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
       line: 387
+- label: RFC 6570
+  url: https://www.rfc-editor.org/rfc/rfc6570.html
+  fragments:
+  - label: lint-http-rules/src/helpers/uri_template.rs
+    section: § 1.5
+    snippet: ucschar        =  %xA0-D7FF / %xF900-FDCF / %xFDF0-FFEF
+    cited_by:
+    - file: lint-http-rules/src/helpers/uri_template.rs
+      line: 68
+  - label: lint-http-rules/src/helpers/uri_template.rs (2)
+    section: § 2
+    snippet: URI-Template  = *( literals / expression )
+    cited_by:
+    - file: lint-http-rules/src/helpers/uri_template.rs
+      line: 16
+  - label: lint-http-rules/src/helpers/uri_template.rs (3)
+    section: § 2.1
+    snippet: literals      =  %x21 / %x23-24 / %x26 / %x28-3B / %x3D / %x3F-5B
+    cited_by:
+    - file: lint-http-rules/src/helpers/uri_template.rs
+      line: 17
+  - label: lint-http-rules/src/helpers/uri_template.rs (4)
+    section: § 2.2
+    snippet: The operator characters equals ("="), comma (","), exclamation ("!"), at sign ("@"), and pipe ("|") are reserved for future extensions.
+    cited_by:
+    - file: lint-http-rules/src/helpers/uri_template.rs
+      line: 88
+  - label: lint-http-rules/src/helpers/uri_template.rs (5)
+    section: § 2.2
+    snippet: expression    =  "{" [ operator ] variable-list "}"
+    cited_by:
+    - file: lint-http-rules/src/helpers/uri_template.rs
+      line: 87
+  - label: lint-http-rules/src/helpers/uri_template.rs (6)
+    section: § 2.3
+    snippet: variable-list =  varspec *( "," varspec )
+    cited_by:
+    - file: lint-http-rules/src/helpers/uri_template.rs
+      line: 89
+  - label: lint-http-rules/src/helpers/uri_template.rs (7)
+    section: § 2.3
+    snippet: varname       =  varchar *( ["."] varchar )
+    cited_by:
+    - file: lint-http-rules/src/helpers/uri_template.rs
+      line: 110
+  - label: lint-http-rules/src/helpers/uri_template.rs (8)
+    section: § 2.4.1
+    snippet: max-length    =  %x31-39 0*3DIGIT   ; positive integer < 10000
+    cited_by:
+    - file: lint-http-rules/src/helpers/uri_template.rs
+      line: 111
 - label: RFC 6585
   url: https://www.rfc-editor.org/rfc/rfc6585.html
   fragments:
@@ -9112,10 +9163,14 @@ sources:
       line: 928
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1667
+    - file: lint-http-rules/src/rules/link_template_valid.rs
+      line: 234
     - file: lint-http-rules/src/violations/link.rs
       line: 119
     - file: lint-http-rules/src/violations/link.rs
       line: 245
+    - file: lint-http-rules/src/violations/link_template.rs
+      line: 112
   - label: link_header_valid (13)
     section: § 3.3
     snippet: The rel parameter can, however, contain multiple link relation types.
@@ -19440,7 +19495,7 @@ sources:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
       line: 1235
     - file: lint-http-rules/src/rules/link_template_valid.rs
-      line: 138
+      line: 168
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
       line: 399
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
@@ -19488,7 +19543,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_status_valid.rs
       line: 224
     - file: lint-http-rules/src/rules/link_template_valid.rs
-      line: 145
+      line: 175
     - file: lint-http-rules/src/rules/sec_ch_ua_valid.rs
       line: 258
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
@@ -19951,26 +20006,34 @@ sources:
   fragments:
   - label: link_template_valid
     section: § 2
+    snippet: Each String contains a URI Template and can have Parameters that carry metadata associated with that template.
+    cited_by:
+    - file: lint-http-rules/src/rules/link_template_valid.rs
+      line: 215
+    - file: lint-http-rules/src/violations/link_template.rs
+      line: 90
+  - label: link_template_valid (2)
+    section: § 2
     snippet: The Link-template header field's value is a List of Strings (see [STRUCTURED-FIELDS]).
     cited_by:
     - file: lint-http-rules/src/rules/link_template_valid.rs
-      line: 164
+      line: 194
     - file: lint-http-rules/src/violations/link_template.rs
       line: 46
-  - label: link_template_valid (2)
+  - label: link_template_valid (3)
     section: § 2
     snippet: The link context and link relation type for the link (as defined in Section 2 of [WEB-LINKING]) are conveyed using the 'anchor' and 'rel' Parameters, as they are for the Link header field in Section 3 of [WEB-LINKING]. Their values MUST be Strings.
     cited_by:
     - file: lint-http-rules/src/rules/link_template_valid.rs
-      line: 186
+      line: 247
     - file: lint-http-rules/src/violations/link_template.rs
       line: 68
-  - label: link_template_valid (3)
+  - label: link_template_valid (4)
     section: § 2
     snippet: These Parameter values MUST be Strings, unless they contain non-ASCII characters, in which case they MUST be Display Strings.
     cited_by:
     - file: lint-http-rules/src/rules/link_template_valid.rs
-      line: 196
+      line: 257
     - file: lint-http-rules/src/violations/link_template.rs
       line: 69
   - label: structured_headers_valid

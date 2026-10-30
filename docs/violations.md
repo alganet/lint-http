@@ -381,6 +381,8 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [link_target_delimiter_missing](violations/link_target_delimiter_missing.md) — Link member's target is not inside angle brackets
 - [link_template_member_invalid](violations/link_template_member_invalid.md) — A Link-Template member is not a String
 - [link_template_parameter_invalid](violations/link_template_parameter_invalid.md) — A Link-Template parameter is written in a type RFC 9652 refuses it
+- [link_template_rel_missing](violations/link_template_rel_missing.md) — A Link-Template member carries no rel
+- [link_template_uri_template_malformed](violations/link_template_uri_template_malformed.md) — A Link-Template String is no URI Template
 - [link_type_malformed](violations/link_type_malformed.md) — Link type attribute does not derive from type-name "/" subtype-name
 - [list_member_empty](violations/list_member_empty.md) — List holds an empty element
 - [list_member_missing](violations/list_member_missing.md) — List with a one-element floor holds no element
