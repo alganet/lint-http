@@ -535,6 +535,9 @@ struct Written {
 /// nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StorageRefusal {
+    /// A name and value whose lengths sum past 4096 octets, which the parsing
+    /// algorithm ignores before any attribute is read; `octets` is the sum.
+    PairTooLong { octets: usize },
     /// A `Domain` that is a public suffix and not the request host itself: a
     /// single label, which the Public Suffix List's implicit `*` rule makes one.
     /// Longer suffixes (`co.uk`) need the list and are not read.
@@ -580,6 +583,12 @@ fn read_set_cookie(header_value: &str, request_uri: &str) -> Option<Written> {
     };
     for attr in split_set_cookie(header_value).1 {
         let val_opt = attr.value;
+        // An attribute whose value is longer than the parser keeps is not in
+        // the cookie-attribute-list, so it decides nothing, and an earlier one
+        // of the same name stands.
+        if val_opt.is_some_and(attribute_value_too_long) {
+            continue;
+        }
         match attr.name.to_ascii_lowercase().as_str() {
             // Every `Domain` is appended, an empty one too, and the last one
             // decides: one with nothing in it, or nothing but the dot the
@@ -646,6 +655,19 @@ fn read_set_cookie(header_value: &str, request_uri: &str) -> Option<Written> {
     Some(written)
 }
 
+/// The most octets the parsing algorithm keeps in one attribute's value.
+pub const ATTRIBUTE_VALUE_OCTETS: usize = 1024;
+
+/// The most octets a cookie's name and value may hold together.
+pub const PAIR_OCTETS: usize = 4096;
+
+/// Whether an attribute's value, as written (one `char` per octet), is longer
+/// than the parsing algorithm keeps.
+// cite(draft-ietf-httpbis-rfc6265bis § 5.6): "If the attribute-value is longer than 1024 octets, ignore the cookie-av string and return to Step 1 of this algorithm."
+pub fn attribute_value_too_long(value: &str) -> bool {
+    value.chars().count() > ATTRIBUTE_VALUE_OCTETS
+}
+
 /// Whether a name begins with a cookie name prefix, matched the way § 5.4 has
 /// a user agent match it.
 // cite(draft-ietf-httpbis-rfc6265bis § 5.4): "To prevent these issues, UAs MUST match cookie name prefixes case-insensitively."
@@ -663,6 +685,15 @@ impl Written {
     /// and one that names no host is not a host a `Domain` fails to match.
     fn refusals(&self, request_uri: &str, request_host: Option<&str>) -> Vec<StorageRefusal> {
         let mut out = Vec::new();
+        // Before § 5.7 at all: the parser ignores the line, so no later step
+        // has a cookie to refuse. The name and value are read one `char` per
+        // octet, so their counts are octets.
+        // cite(draft-ietf-httpbis-rfc6265bis § 5.6): "If the sum of the lengths of the name string and the value string is more than 4096 octets, abort this algorithm and ignore the set-cookie-string entirely."
+        let octets = self.name.chars().count() + self.value.chars().count();
+        if octets > PAIR_OCTETS {
+            out.push(StorageRefusal::PairTooLong { octets });
+            return out;
+        }
         let host_only = self.domain.as_deref().is_none_or(str::is_empty);
         // A public suffix comes first in § 5.7's order. A single label is one
         // without a list: the Public Suffix List's implicit `*` rule makes
@@ -1602,6 +1633,25 @@ mod tests {
                 ("empty".into(), "".into()),
             ]
         );
+    }
+
+    /// The store reads the parser's lengths: a pair past 4096 octets stores
+    /// nothing, and a `Path` past 1024 is not in the attribute list, so the
+    /// earlier `Path` decides.
+    #[test]
+    fn the_store_keeps_what_the_parser_keeps() {
+        let ts = chrono::Utc::now();
+        let long_pair = format!("n={}", "v".repeat(4096));
+        assert!(
+            parse_set_cookie(&long_pair, "https://example.com/a/b", &no_headers(), ts).is_none()
+        );
+        let at_limit = format!("n={}", "v".repeat(4095));
+        assert!(
+            parse_set_cookie(&at_limit, "https://example.com/a/b", &no_headers(), ts).is_some()
+        );
+        let long_path = format!("n=1; Path=/kept; Path=/{}", "p".repeat(1024));
+        let c = parse_set_cookie(&long_path, "https://example.com/a/b", &no_headers(), ts).unwrap();
+        assert_eq!(c.path, "/kept");
     }
 
     #[test]

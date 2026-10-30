@@ -84,6 +84,8 @@ static DECLARED: &[&ViolationDef] = &[
     &COOKIE_SECURE_CONFLICTING,
     &COOKIE_DOMAIN_CONFLICTING,
     &crate::violations::cookie::COOKIE_DOMAIN_INVALID,
+    &crate::violations::cookie::COOKIE_PAIR_INVALID,
+    &crate::violations::cookie::COOKIE_ATTRIBUTE_IGNORED,
     &COOKIE_SAME_SITE_MISSING,
     &COOKIE_SAME_SITE_INVALID,
     &COOKIE_MAX_AGE_MISSING,
@@ -170,6 +172,22 @@ impl CookieAttributeConsistent {
         let mut written: Vec<(String, Vec<String>)> = Vec::new();
         for attribute in attributes {
             out.extend(self.attribute_defect(&attribute, cookie, ctx));
+            // cite(draft-ietf-httpbis-rfc6265bis § 5.6): "If the attribute-value is longer than 1024 octets, ignore the cookie-av string and return to Step 1 of this algorithm."
+            if let Some(value) = attribute
+                .value
+                .filter(|v| crate::helpers::cookie::attribute_value_too_long(v))
+            {
+                out.push(ctx.report_with(
+                    &crate::violations::cookie::COOKIE_ATTRIBUTE_IGNORED,
+                    about(&format!(
+                        "Set-Cookie writes '{}' with a value of {} octets, and a user agent \
+                         ignores an attribute whose value runs past 1024, so the cookie is \
+                         stored as if the attribute were not on the line",
+                        crate::helpers::shown::shown_in_finding(attribute.name),
+                        value.chars().count()
+                    )),
+                ));
+            }
             if !attribute.name.is_empty() {
                 let folded = attribute.name.to_ascii_lowercase();
                 let as_written = match attribute.value {
@@ -1158,9 +1176,9 @@ impl Rule for CookieAttributeConsistent {
 }
 
 impl CookieAttributeConsistent {
-    /// The cookies a user agent ignores entirely, for the four reasons only
-    /// this rule names: a `Partitioned` cookie that is not `Secure`, a name
-    /// prefix the attributes do not meet, a `Secure`
+    /// The cookies a user agent ignores entirely, for the reasons only
+    /// this rule names: a name and value past 4096 octets, a `Partitioned`
+    /// cookie that is not `Secure`, a name prefix the attributes do not meet, a `Secure`
     /// cookie set over a connection the target says was not secure, and a
     /// `Domain` the request host does not domain-match.
     ///
@@ -1184,6 +1202,14 @@ impl CookieAttributeConsistent {
         crate::helpers::cookie::storage_refusals(line, &tx.request.uri, &tx.request.headers)
             .into_iter()
             .filter_map(|refusal| match refusal {
+                StorageRefusal::PairTooLong { octets } => Some(ctx.report_with(
+                    &crate::violations::cookie::COOKIE_PAIR_INVALID,
+                    about(&format!(
+                        "Set-Cookie writes a name and value of {octets} octets together, and a \
+                         user agent ignores a cookie whose name and value run past 4096, so the \
+                         line sets nothing: keep the value server-side and send a short key"
+                    )),
+                )),
                 StorageRefusal::SecureOverInsecure => Some(ctx.report_with(
                     &COOKIE_SECURE_CONFLICTING,
                     about(
@@ -1500,6 +1526,41 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         )
+    }
+
+    /// The parsing algorithm's two length limits: a name and value past 4096
+    /// octets together ignore the line, and an attribute value past 1024
+    /// ignores that attribute. Each limit is met exactly by the control.
+    #[rstest]
+    #[case(4096, 0, None)]
+    #[case(4097, 0, Some(("cookie_pair_invalid", "4097 octets")))]
+    #[case(1, 1024, None)]
+    #[case(1, 1025, Some(("cookie_attribute_ignored", "'Path' with a value of 1025 octets")))]
+    fn a_cookie_past_the_parsers_lengths_is_ignored(
+        #[case] pair: usize,
+        #[case] path: usize,
+        #[case] expected: Option<(&str, &str)>,
+    ) {
+        // `n` and a value making the pair `pair` octets; a Path of `path`.
+        let mut line = format!("n={}", "v".repeat(pair - 1));
+        if path > 0 {
+            line.push_str(&format!("; Path=/{}", "p".repeat(path - 1)));
+        }
+        line.push_str("; Secure; HttpOnly; SameSite=Lax; Max-Age=60");
+        let found: Vec<_> = all_set_cookie(&line)
+            .into_iter()
+            .filter(|v| {
+                v.violation == "cookie_pair_invalid" || v.violation == "cookie_attribute_ignored"
+            })
+            .collect();
+        match expected {
+            Some((id, part)) => {
+                assert_eq!(found.len(), 1, "{found:?}");
+                assert_eq!(found[0].violation, id);
+                assert!(found[0].message.contains(part), "{}", found[0].message);
+            }
+            None => assert!(found.is_empty(), "{found:?}"),
+        }
     }
 
     /// A response is allowed to set many cookies, and this rule answers for

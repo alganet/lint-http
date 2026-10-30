@@ -33,6 +33,7 @@ It also reports, at `info`, whitespace § 4.1.1's grammar does not print beside 
 
 - [cookie_attribute_duplicated](../violations/cookie_attribute_duplicated.md) — Set-Cookie writes one attribute name more than once
 - [cookie_attribute_empty](../violations/cookie_attribute_empty.md) — Set-Cookie writes a ';' with no attribute after it
+- [cookie_attribute_ignored](../violations/cookie_attribute_ignored.md) — A cookie attribute's value runs past 1024 octets
 - [cookie_attribute_obsolete](../violations/cookie_attribute_obsolete.md) — Set-Cookie carries an attribute only RFC 2109 defined
 - [cookie_attribute_separator_space_missing](../violations/cookie_attribute_separator_space_missing.md) — Set-Cookie separates an attribute with ';' and no space
 - [cookie_attribute_whitespace_forbidden](../violations/cookie_attribute_whitespace_forbidden.md) — Set-Cookie writes whitespace beside an attribute where its grammar has none
@@ -51,6 +52,7 @@ It also reports, at `info`, whitespace § 4.1.1's grammar does not print beside 
 - [cookie_name_duplicated](../violations/cookie_name_duplicated.md) — One response sets the same cookie-name on more than one Set-Cookie line
 - [cookie_name_empty](../violations/cookie_name_empty.md) — A cookie-pair is written with an empty cookie-name
 - [cookie_pair_equals_missing](../violations/cookie_pair_equals_missing.md) — A cookie-pair is written without its '='
+- [cookie_pair_invalid](../violations/cookie_pair_invalid.md) — A cookie's name and value run past 4096 octets
 - [cookie_pair_missing](../violations/cookie_pair_missing.md) — Set-Cookie carries no cookie-pair
 - [cookie_partitioned_conflicting](../violations/cookie_partitioned_conflicting.md) — A Partitioned cookie is not Secure
 - [cookie_prefix_conflicting](../violations/cookie_prefix_conflicting.md) — A cookie name prefix asks for attributes the cookie does not carry
