@@ -452,6 +452,9 @@ enabled = true
 [rules.deprecation_header_syntax]
 enabled = true
 
+[rules.digest_and_content_consistent]
+enabled = true
+
 [rules.digest_auth_nonce_handling]
 enabled = true
 
@@ -2314,6 +2317,10 @@ severity = "info"
 
 [violations.digest_preference_malformed]
 # Want-Digest preference is not an Integer
+severity = "warn"
+
+[violations.digest_value_conflicting]
+# A Content-Digest or Repr-Digest member is not the digest of what it covers
 severity = "warn"
 
 [violations.digest_value_empty]
