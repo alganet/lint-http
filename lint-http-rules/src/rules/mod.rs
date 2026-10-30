@@ -2621,8 +2621,10 @@ enabled = "true"
         // this document's names for them. What it exports besides those
         // splitters is a predicate, a lookup, a sentence, or one whole cookie
         // assembled out of a walk that has already happened.
-        const NOT_A_MEMBER_WALK: [&str; 41] = [
+        const NOT_A_MEMBER_WALK: [&str; 42] = [
             "quoting_is_balanced",
+            // Whether one attribute's value is longer than the parser keeps.
+            "attribute_value_too_long",
             "channel_allows",
             // Which channel a request travelled, asked of its target and host.
             "retrieval_channel",

@@ -1975,6 +1975,10 @@ severity = "warn"
 # Departs from that: The SHOULD NOT is § 4.1.1's, and the sibling entries that quote it report at `warn` on the strength of it. This one cannot: § 5.2 is a MUST on the recipient, and it reads a `;` with nothing after it as an attribute with an empty name and ignores it, so the empty attribute changes nothing any conforming user agent does. The bracket `cookie_attribute_separator_space_missing` stands in, for the same separator.
 severity = "info"
 
+[violations.cookie_attribute_ignored]
+# A cookie attribute's value runs past 1024 octets
+severity = "warn"
+
 [violations.cookie_attribute_obsolete]
 # Set-Cookie carries an attribute only RFC 2109 defined
 severity = "info"
@@ -2090,6 +2094,10 @@ severity = "info"
 
 [violations.cookie_pair_equals_missing]
 # A cookie-pair is written without its '='
+severity = "error"
+
+[violations.cookie_pair_invalid]
+# A cookie's name and value run past 4096 octets
 severity = "error"
 
 [violations.cookie_pair_missing]

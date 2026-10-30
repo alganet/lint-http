@@ -1125,6 +1125,48 @@ defects! {
         spec: &[DRAFT_IETF_HTTPBIS_RFC6265BIS],
     }
 
+    /// A `Set-Cookie` whose name and value together run past 4096 octets.
+    /// The parsing algorithm ignores the whole line before it reads a single
+    /// attribute, so the cookie is never stored and nothing on the line takes
+    /// effect.
+    ///
+    /// **`_invalid`**: the grammar sets no length, so the pair derives; it is
+    /// refused past the grammar, by the recipient's algorithm.
+    ///
+    /// `error`, with `cookie_domain_conflicting`'s reason: a cookie a user
+    /// agent discards. The sentence binds the user agent, so the strength is
+    /// unstated.
+    ///
+    // cite(draft-ietf-httpbis-rfc6265bis § 5.6): "If the sum of the lengths of the name string and the value string is more than 4096 octets, abort this algorithm and ignore the set-cookie-string entirely."
+    COOKIE_PAIR_INVALID = {
+        id: "cookie_pair_invalid",
+        title: "A cookie's name and value run past 4096 octets",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[DRAFT_IETF_HTTPBIS_RFC6265BIS],
+    }
+
+    /// A `Set-Cookie` attribute whose value is longer than 1024 octets. The
+    /// parsing algorithm drops that attribute and keeps the cookie, so the
+    /// cookie is stored as if the attribute had not been written: a `Path` or
+    /// `Domain` of that length leaves the cookie at its default scope, and an
+    /// earlier attribute of the same name decides in its place.
+    ///
+    /// **`_ignored`**: what the sender wrote, a recipient drops, as
+    /// `accept_ch_member_ignored` names a member no user agent acts on.
+    ///
+    /// `warn`, below [`COOKIE_PAIR_INVALID`]: the cookie is stored, with
+    /// whatever the dropped attribute would have changed left at its default.
+    ///
+    // cite(draft-ietf-httpbis-rfc6265bis § 5.6): "If the attribute-value is longer than 1024 octets, ignore the cookie-av string and return to Step 1 of this algorithm."
+    COOKIE_ATTRIBUTE_IGNORED = {
+        id: "cookie_attribute_ignored",
+        title: "A cookie attribute's value runs past 1024 octets",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[DRAFT_IETF_HTTPBIS_RFC6265BIS],
+    }
+
     /// `Expires` written as a bare attribute. The timestamp itself is
     /// [`http_date`](crate::violations::http_date)'s — `sane-cookie-date` is
     /// RFC 6265's name for the same production — so what is left here is the
