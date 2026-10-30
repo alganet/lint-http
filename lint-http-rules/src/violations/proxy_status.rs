@@ -1,0 +1,103 @@
+// SPDX-FileCopyrightText: 2026 Alexandre Gomes Gaigalas <alganet@gmail.com>
+//
+// SPDX-License-Identifier: ISC
+
+//! `Proxy-Status` defects — a member or a parameter written in a type its
+//! definition does not give it.
+//!
+//! RFC 9209 makes the field a List, so whether it parses is the Structured
+//! Fields subject's. What is left is the layer above the parse: § 2 says what
+//! each member is, and § 2.1.1 to § 2.1.5 the type of each parameter, two of
+//! them with a MUST and three without one. A value that parses and has another
+//! type breaks a constraint its field's definition sets, and RFC 9651 § 2.2
+//! has a recipient ignore the entire field when that happens.
+
+use crate::lint::Severity;
+use crate::lint::Strength;
+use crate::rules::SpecRef;
+use crate::violations::defects;
+
+/// The field: a List, each member an intermediary's identifier, and the
+/// parameters § 2.1 defines on it.
+pub const RFC_9209_2: SpecRef = SpecRef {
+    spec: "RFC 9209",
+    section: Some("2"),
+    url: "https://www.rfc-editor.org/rfc/rfc9209.html#section-2",
+    note: "The Proxy-Status HTTP Response Header Field — a List whose members each identify an intermediary, an identifier that MUST be a String or Token, and the parameters error, next-hop, next-protocol, received-status and details with the type of each",
+};
+
+defects! {
+    /// A member that identifies its intermediary with an item other than a
+    /// String or a Token: `Proxy-Status: 1; error=dns_timeout`.
+    ///
+    /// `error`, from the MUST, which binds the intermediary that appended the
+    /// member.
+    ///
+    // cite(RFC 9209 § 2): "Each member of the List identifies the intermediary that inserted the value and MUST have a type of either String or Token."
+    PROXY_STATUS_MEMBER_INVALID = {
+        id: "proxy_status_member_invalid",
+        title: "A Proxy-Status member identifies its intermediary with something other than a String or Token",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9209_2],
+        strength: Strength::Must,
+    }
+
+    /// A `received-status` that is no Integer: `received-status="503"`.
+    ///
+    /// `error`, from the MUST.
+    ///
+    // cite(RFC 9209 § 2.1.4): "The value MUST be an Integer."
+    PROXY_STATUS_RECEIVED_STATUS_INVALID = {
+        id: "proxy_status_received_status_invalid",
+        title: "A Proxy-Status received-status is not an Integer",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9209_2],
+        strength: Strength::Must,
+    }
+
+    /// A `next-protocol` that is neither a Token nor a Byte Sequence
+    /// (`next-protocol="h2"`), or a Byte Sequence spelling an identifier a
+    /// Token can (`next-protocol=:aDI=:`, which is `h2`).
+    ///
+    /// `error`, from the two MUSTs: the type, and the Token form wherever it
+    /// can be written.
+    ///
+    // cite(RFC 9209 § 2.1.3): "The value MUST be either a Token or Byte Sequence representing a TLS ALPN Protocol ID"
+    // cite(RFC 9209 § 2.1.3): "If the protocol identifier is able to be expressed as a Token using ASCII encoding, that form MUST be used."
+    PROXY_STATUS_NEXT_PROTOCOL_INVALID = {
+        id: "proxy_status_next_protocol_invalid",
+        title: "A Proxy-Status next-protocol is neither a Token nor a Byte Sequence",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9209_2],
+        strength: Strength::Must,
+    }
+
+    /// An `error`, `next-hop` or `details` written in another type than its
+    /// section gives it: `error="dns_timeout"`, `next-hop=1`, `details=x`.
+    ///
+    /// § 2.1.1 has `error` be a Token naming a proxy error type, § 2.1.2
+    /// `next-hop` a String or a Token, and § 2.1.5 `details` a String, each
+    /// with no keyword; § 2.1.5's own example writes `error` as a String,
+    /// which the sentence defining the parameter does not admit, and the
+    /// definition is read. A parameter the section does not define is an
+    /// extension, which a recipient ignores, and is not judged.
+    ///
+    /// `warn`, with `cache_status_parameter_invalid`, for its reason: the
+    /// types are stated with no keyword, and what is lost is the field, which
+    /// RFC 9651 § 2.2 has a recipient ignore whole.
+    ///
+    // cite(RFC 9209 § 2.1.1): "The error parameter's value is a Token that is a proxy error type."
+    // cite(RFC 9209 § 2.1.2): "The next-hop parameter's value is a String or Token that identifies the intermediary or origin server selected (and used, if contacted) to obtain this response."
+    // cite(RFC 9209 § 2.1.5): "The details parameter's value is a String containing additional information not captured anywhere else."
+    PROXY_STATUS_PARAMETER_INVALID = {
+        id: "proxy_status_parameter_invalid",
+        title: "A Proxy-Status error, next-hop or details is written in another type",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_9209_2],
+        strength: Strength::Unstated,
+    }
+}

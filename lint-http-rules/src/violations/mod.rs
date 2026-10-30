@@ -129,6 +129,7 @@ pub mod problem_details;
 pub mod product;
 pub mod proxy_authenticate;
 pub mod proxy_connection;
+pub mod proxy_status;
 pub mod quic_transport_parameters;
 pub mod quoted_pair;
 pub mod quoted_string;

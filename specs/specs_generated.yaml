@@ -328,7 +328,7 @@ sources:
     snippet: This specification depends on the Infra Standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1376
+      line: 1377
   - label: options_method_capabilities
     section: § 3.3.3
     snippet: 'An HTTP response to a CORS-preflight request can include the following headers:'
@@ -690,7 +690,7 @@ sources:
     snippet: This specification depends on Infra.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1375
+      line: 1376
 - label: HTML Links
   url: https://html.spec.whatwg.org/multipage/links.html
   type: text/html
@@ -1138,7 +1138,7 @@ sources:
     snippet: This specification depends on the Infra Standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1378
+      line: 1379
 - label: URL
   url: https://url.spec.whatwg.org/
   type: text/html
@@ -1212,7 +1212,7 @@ sources:
     snippet: This specification depends on Infra.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1377
+      line: 1378
   - label: refresh
     section: § 4.3
     snippet: A path-relative-URL string must be zero or more URL-path-segment strings, separated from each other by U+002F (/), and not start with U+002F (/).
@@ -1290,13 +1290,13 @@ sources:
     snippet: All of the above is applicable to both this standard and any document that uses this standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1374
+      line: 1375
   - label: mod (2)
     section: § 2.1
     snippet: These keywords have equivalent meaning when written in lowercase and cannot appear in non-normative content.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1373
+      line: 1374
   - label: refresh_header_syntax
     section: § 4.5
     snippet: To isomorphic decode a byte sequence input, return a string whose code point length is equal to input’s length and whose code points have the same values as the values of input’s bytes, in the same order.
@@ -1324,7 +1324,7 @@ sources:
     snippet: This specification depends on the Infra Standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1379
+      line: 1380
 - label: CSP3
   url: https://www.w3.org/TR/CSP3/
   type: text/html
@@ -1733,7 +1733,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1380
+      line: 1381
 - label: WebVTT
   url: https://www.w3.org/TR/webvtt1/
   type: text/html
@@ -1748,7 +1748,7 @@ sources:
     snippet: For readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1389
+      line: 1390
 - label: Clear-Site-Data
   url: https://www.w3.org/TR/clear-site-data/
   type: text/html
@@ -1794,7 +1794,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1381
+      line: 1382
 - label: Secure Contexts
   url: https://www.w3.org/TR/secure-contexts/
   type: text/html
@@ -1857,7 +1857,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1382
+      line: 1383
   - label: sec_fetch_dest_value_valid
     section: § 2.1
     snippet: If r’s destination is the empty string, set header’s value to the string "empty"
@@ -1957,7 +1957,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1383
+      line: 1384
   - label: timing_allow_origin_valid
     snippet: Timing-Allow-Origin = 1#( origin-or-null / wildcard )
     cited_by:
@@ -1995,7 +1995,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1384
+      line: 1385
   - label: metric-name grammar
     section: § 2
     snippet: '*( OWS ";" OWS server-timing-param ) metric-name = token'
@@ -2172,7 +2172,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1386
+      line: 1387
   - label: permissions_policy
     section: § 5.2
     snippet: Member Values may have a Parameter named "report-to", whose value must be a Token.
@@ -2333,7 +2333,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1385
+      line: 1386
   - label: referer_uri_valid
     section: § 10.1
     snippet: The referrer policies "origin", "origin-when-cross-origin" and "unsafe-url" might leak the origin and the URL of a secure site respectively via insecure transport.
@@ -2640,7 +2640,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1387
+      line: 1388
   - label: structured_headers_valid
     section: § 3.2
     snippet: for its origin by sending an empty Accept-CH header in a response
@@ -2737,7 +2737,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1388
+      line: 1389
   - label: sec_fetch_storage_access_value_valid
     section: § 4.1
     snippet: In order to support forward-compatibility with as-yet-unknown semantics, servers SHOULD ignore this header if it contains an invalid value.
@@ -4771,19 +4771,19 @@ sources:
     snippet: The equal sign separates the name from the definition of the rule.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1565
+      line: 1566
   - label: mod (2)
     section: § 3.3
     snippet: 'ABNF permits this incremental definition through the construct:'
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1566
+      line: 1567
   - label: mod (3)
     section: § 3.6
     snippet: The operator "*" preceding an element indicates repetition.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1596
+      line: 1597
   - label: problem_details_structure_valid
     section: § B.1
     snippet: ALPHA          =  %x41-5A / %x61-7A   ; A-Z / a-z
@@ -8852,19 +8852,19 @@ sources:
     snippet: The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all capitals, as shown here.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1533
+      line: 1534
   - label: mod (2)
     section: § 2
     snippet: The words have the meanings specified herein only when they are in all capitals.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1335
+      line: 1336
   - label: mod (3)
     section: § 2
     snippet: When these words are not capitalized, they have their normal English meanings and are not affected by this document.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1336
+      line: 1337
 - label: RFC 8187
   url: https://www.rfc-editor.org/rfc/rfc8187.html
   fragments:
@@ -11992,7 +11992,7 @@ sources:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 493
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1553
+      line: 1554
     - file: lint-http-rules/src/violations/request_target.rs
       line: 336
     - file: lint-http-rules/src/violations/request_target.rs
@@ -18578,6 +18578,71 @@ sources:
       line: 121
     - file: lint-http-rules/src/violations/expect_ct.rs
       line: 80
+- label: RFC 9209
+  url: https://www.rfc-editor.org/rfc/rfc9209.html
+  fragments:
+  - label: proxy_status_valid
+    section: § 2
+    snippet: Each member of the List identifies the intermediary that inserted the value and MUST have a type of either String or Token.
+    cited_by:
+    - file: lint-http-rules/src/rules/proxy_status_valid.rs
+      line: 187
+    - file: lint-http-rules/src/violations/proxy_status.rs
+      line: 36
+  - label: proxy_status_valid (2)
+    section: § 2
+    snippet: Its value is a List (see Section 3.1 of [STRUCTURED-FIELDS]).
+    cited_by:
+    - file: lint-http-rules/src/rules/proxy_status_valid.rs
+      line: 167
+  - label: proxy_status_valid (3)
+    section: § 2.1.1
+    snippet: The error parameter's value is a Token that is a proxy error type.
+    cited_by:
+    - file: lint-http-rules/src/rules/proxy_status_valid.rs
+      line: 235
+    - file: lint-http-rules/src/violations/proxy_status.rs
+      line: 92
+  - label: proxy_status_valid (4)
+    section: § 2.1.2
+    snippet: The next-hop parameter's value is a String or Token that identifies the intermediary or origin server selected (and used, if contacted) to obtain this response.
+    cited_by:
+    - file: lint-http-rules/src/rules/proxy_status_valid.rs
+      line: 241
+    - file: lint-http-rules/src/violations/proxy_status.rs
+      line: 93
+  - label: proxy_status_valid (5)
+    section: § 2.1.3
+    snippet: If the protocol identifier is able to be expressed as a Token using ASCII encoding, that form MUST be used.
+    cited_by:
+    - file: lint-http-rules/src/rules/proxy_status_valid.rs
+      line: 202
+    - file: lint-http-rules/src/violations/proxy_status.rs
+      line: 68
+  - label: proxy_status_valid (6)
+    section: § 2.1.3
+    snippet: The value MUST be either a Token or Byte Sequence representing a TLS ALPN Protocol ID
+    cited_by:
+    - file: lint-http-rules/src/rules/proxy_status_valid.rs
+      line: 225
+    - file: lint-http-rules/src/violations/proxy_status.rs
+      line: 67
+  - label: proxy_status_valid (7)
+    section: § 2.1.4
+    snippet: The value MUST be an Integer.
+    cited_by:
+    - file: lint-http-rules/src/rules/proxy_status_valid.rs
+      line: 219
+    - file: lint-http-rules/src/violations/proxy_status.rs
+      line: 50
+  - label: proxy_status_valid (8)
+    section: § 2.1.5
+    snippet: The details parameter's value is a String containing additional information not captured anywhere else.
+    cited_by:
+    - file: lint-http-rules/src/rules/proxy_status_valid.rs
+      line: 251
+    - file: lint-http-rules/src/violations/proxy_status.rs
+      line: 94
 - label: RFC 9211
   url: https://www.rfc-editor.org/rfc/rfc9211.html
   fragments:
@@ -19512,6 +19577,8 @@ sources:
       line: 179
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
       line: 101
+    - file: lint-http-rules/src/rules/proxy_status_valid.rs
+      line: 161
     - file: lint-http-rules/src/rules/reporting_endpoints_url_valid.rs
       line: 145
     - file: lint-http-rules/src/rules/sec_ch_ua_valid.rs

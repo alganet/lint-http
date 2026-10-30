@@ -503,6 +503,10 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [product_separator_missing](violations/product_separator_missing.md) — A product list writes no whitespace between two elements
 - [proxy_authenticate_redundant](violations/proxy_authenticate_redundant.md) — Proxy-Authenticate arrives on a status that gives it nothing to do
 - [proxy_connection_obsolete](violations/proxy_connection_obsolete.md) — A request carries a field the specification asks clients not to send
+- [proxy_status_member_invalid](violations/proxy_status_member_invalid.md) — A Proxy-Status member identifies its intermediary with something other than a String or Token
+- [proxy_status_next_protocol_invalid](violations/proxy_status_next_protocol_invalid.md) — A Proxy-Status next-protocol is neither a Token nor a Byte Sequence
+- [proxy_status_parameter_invalid](violations/proxy_status_parameter_invalid.md) — A Proxy-Status error, next-hop or details is written in another type
+- [proxy_status_received_status_invalid](violations/proxy_status_received_status_invalid.md) — A Proxy-Status received-status is not an Integer
 - [quic_connection_flow_control_invalid](violations/quic_connection_flow_control_invalid.md) — QUIC parameters advertise no connection-level flow control
 - [quic_control_stream_limit_invalid](violations/quic_control_stream_limit_invalid.md) — QUIC parameters leave no room for HTTP/3's control streams
 - [quic_idle_timeout_invalid](violations/quic_idle_timeout_invalid.md) — QUIC idle timeout reclaims nothing
