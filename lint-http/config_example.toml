@@ -731,6 +731,9 @@ enabled = true
 # explains: the generated file runs these sections together, and a comment
 # above a key reads as introducing everything under it.
 
+[rules.proxy_status_valid]
+enabled = true
+
 [rules.range_and_content_range_consistent]
 enabled = true
 # Range units whose first-pos/last-pos may be read as octet offsets and checked
@@ -3368,6 +3371,25 @@ severity = "info"
 [violations.proxy_connection_obsolete]
 # A request carries a field the specification asks clients not to send
 severity = "info"
+
+[violations.proxy_status_member_invalid]
+# A Proxy-Status member identifies its intermediary with something other than a String or Token
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
+[violations.proxy_status_next_protocol_invalid]
+# A Proxy-Status next-protocol is neither a Token nor a Byte Sequence
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
+[violations.proxy_status_parameter_invalid]
+# A Proxy-Status error, next-hop or details is written in another type
+severity = "warn"
+
+[violations.proxy_status_received_status_invalid]
+# A Proxy-Status received-status is not an Integer
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.quic_connection_flow_control_invalid]
 # QUIC parameters advertise no connection-level flow control
