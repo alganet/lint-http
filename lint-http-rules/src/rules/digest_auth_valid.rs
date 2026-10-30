@@ -14,8 +14,9 @@ use crate::violations::ext_value::{
 };
 use crate::violations::language::{
     tag_defect, LANGUAGE_TAG_CHARACTER_FORBIDDEN, LANGUAGE_TAG_EDGE_HYPHEN_FORBIDDEN,
-    LANGUAGE_TAG_EMPTY, LANGUAGE_TAG_LEADING_LETTER_MISSING, LANGUAGE_TAG_SUBTAG_EMPTY,
-    LANGUAGE_TAG_SUBTAG_LENGTH_INVALID, LANGUAGE_TAG_WHITESPACE_OR_CONTROL_FORBIDDEN, RFC_5646_2_1,
+    LANGUAGE_TAG_EMPTY, LANGUAGE_TAG_LEADING_LETTER_MISSING, LANGUAGE_TAG_MALFORMED,
+    LANGUAGE_TAG_SUBTAG_EMPTY, LANGUAGE_TAG_SUBTAG_LENGTH_INVALID,
+    LANGUAGE_TAG_WHITESPACE_OR_CONTROL_FORBIDDEN, RFC_5646_2_1,
 };
 use crate::violations::ViolationDef;
 
@@ -64,6 +65,7 @@ static DECLARED: &[&ViolationDef] = &[
     &LANGUAGE_TAG_LEADING_LETTER_MISSING,
     &LANGUAGE_TAG_SUBTAG_EMPTY,
     &LANGUAGE_TAG_SUBTAG_LENGTH_INVALID,
+    &LANGUAGE_TAG_MALFORMED,
 ];
 
 impl RuleMeta for DigestAuthValid {
@@ -470,7 +472,7 @@ fn parameter_defect(
         // reader every other `Language-Tag` in the catalogue goes through; it is
         // part of the value's grammar, so it is asked before the charset choice.
         if let Some(language) = crate::helpers::parameter::ext_value_language(v) {
-            if let Err(why) = crate::helpers::language::validate_language_tag(language) {
+            if let Err(why) = crate::helpers::language::validate_language_tag_grammar(language) {
                 return Some(ctx.report_with(
                     tag_defect(why),
                     format!(
