@@ -32,7 +32,7 @@ impl RuleMeta for DigestAndContentConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Recomputes each `sha-256` and `sha-512` member of a response's `Content-Digest` and `Repr-Digest` over the octets the capture holds, and reports a member that is not their hash.\n\n**`Content-Digest` covers the content as sent.** RFC 9530 §2 computes it over the actual message content, a content coding included, so a gzip response's digest is of the gzip octets, and a `HEAD` answer's is of empty content (Appendix B.2). It is compared wherever the content was captured whole: not where the capture is a prefix, the reading stopped early, or a transfer coding other than `chunked` is still on the octets.\n\n**`Repr-Digest` covers the representation**, which the content is wherever the exchange hands over what `Content-Type` labels, all of it (no `Content-Range`, no `multipart/byteranges`), in no content coding; it is compared there and nowhere else, since a decoder or the rest of the representation would be needed. Either field is read in the header section and in the trailer section, which RFC 9530 §6.4 lets both use.\n\n**What this rule does not decide.** A member whose value is no Byte Sequence or decodes to nothing, and a key naming no registered algorithm, are `digest_header_syntax`'s; only the two registered active algorithms are recomputed. A repeated key is read by the value RFC 9651 keeps, the last. A request's digests are not read."
+        "Recomputes each `sha-256` and `sha-512` member of a response's `Content-Digest` and `Repr-Digest` over the octets the capture holds, and reports a member that is not their hash.\n\n**`Content-Digest` covers the content as sent.** RFC 9530 §2 computes it over the actual message content, a content coding included, so a gzip response's digest is of the gzip octets, and a `HEAD` answer's is of empty content (Appendix B.2): one carrying the digest of the representation a `GET` would carry is told the content is empty and that the representation's digest is `Repr-Digest`'s, since RFC 9110 §9.3.2 lets a `HEAD` answer omit a field whose value comes from the content. It is compared wherever the content was captured whole: not where the capture is a prefix, the reading stopped early, or a transfer coding other than `chunked` is still on the octets.\n\n**`Repr-Digest` covers the representation**, which the content is wherever the exchange hands over what `Content-Type` labels, all of it (no `Content-Range`, no `multipart/byteranges`), in no content coding; it is compared there and nowhere else, since a decoder or the rest of the representation would be needed. Either field is read in the header section and in the trailer section, which RFC 9530 §6.4 lets both use.\n\n**What this rule does not decide.** A member whose value is no Byte Sequence or decodes to nothing, and a key naming no registered algorithm, are `digest_header_syntax`'s; only the two registered active algorithms are recomputed. A repeated key is read by the value RFC 9651 keeps, the last. A request's digests are not read."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -111,7 +111,8 @@ fn mismatches(
         .filter_map(|(algorithm, value)| {
             let bare = crate::helpers::structured_fields::split_item(value).0;
             let inner = bare.strip_prefix(':')?.strip_suffix(':')?;
-            let written = engine.decode(inner).ok()?;
+            // A value that decodes to nothing is `digest_value_empty`'s.
+            let written = engine.decode(inner).ok().filter(|w| !w.is_empty())?;
             let computed = digest_of(algorithm, octets)?;
             (written != computed).then(|| {
                 (
@@ -163,10 +164,33 @@ impl Rule for DigestAndContentConsistent {
             .chain(resp.trailers.as_ref())
             .collect();
         // cite(RFC 9530 § 2): "The Content-Digest HTTP field can be used in requests and responses to communicate digests that are calculated using a hashing algorithm applied to the actual message content (see Section 6.4 of [HTTP])."
+        // An exchange that gives the response no content -- a HEAD, a 204, a
+        // 1xx -- carries empty content, and its Content-Digest is of that; a
+        // digest of the representation a GET would carry is Repr-Digest's, and
+        // a HEAD answer may omit a field whose value comes from the content.
+        // cite(RFC 9110 § 9.3.2): "However, a server MAY omit header fields for which a value is determined only while generating the content."
+        let contentless = crate::helpers::response_content::response_content(
+            &tx.request.method,
+            resp.status,
+            &resp.headers,
+        ) == crate::helpers::response_content::ResponseContent::Absent;
         for (algorithm, written, computed) in sections
             .iter()
             .flat_map(|section| mismatches(section, "content-digest", octets))
         {
+            if contentless && octets.is_empty() {
+                out.push(ctx.report_with(
+                    &DIGEST_VALUE_CONFLICTING,
+                    format!(
+                        "Content-Digest's {algorithm} is :{written}:, where this answer carries \
+                         no content and the {algorithm} of empty content is :{computed}:: RFC \
+                         9530 \u{a7}2 computes the field over the content the message carries, \
+                         as its Appendix B.2 does for a HEAD answer; the digest of the \
+                         representation is Repr-Digest's to state, or the field can be left out"
+                    ),
+                ));
+                continue;
+            }
             out.push(ctx.report_with(
                 &DIGEST_VALUE_CONFLICTING,
                 format!(
@@ -269,6 +293,7 @@ mod tests {
     #[case::unregistered("GET", 200, &[("content-digest", "sha256=:AAAA:")], HELLO, 0)]
     #[case::repeated_last_wins("GET", 200, &[("content-digest", "sha-256=:AAAA:, sha-256=:RK/0qy18MlBSVnWgjwz6lZEWjP/lF5HF9bvEF8FabDg=:")], HELLO, 0)]
     #[case::undecodable("GET", 200, &[("content-digest", "sha-256=:!!:")], HELLO, 0)]
+    #[case::no_bytes("GET", 200, &[("content-digest", "sha-256=::")], HELLO, 0)]
     #[case::transfer_coded("GET", 200, &[("content-digest", HELLO_256), ("transfer-encoding", "gzip, chunked")], b"\x1f\x8b", 0)]
     fn each_member_is_recomputed_over_what_it_covers(
         #[case] method: &str,
@@ -301,6 +326,21 @@ mod tests {
             ]),
         );
         assert_eq!(found.len(), 1, "{found:?}");
+    }
+
+    /// On an answer with no content, the sentence says so and names the field
+    /// a representation's digest belongs in.
+    #[test]
+    fn a_head_answer_is_told_its_content_is_empty() {
+        let found = run("HEAD", 200, &[("content-digest", HELLO_256)], b"");
+        assert_eq!(found.len(), 1, "{found:?}");
+        let message = &found[0].message;
+        assert!(message.contains("carries no content"), "{message}");
+        assert!(
+            message.contains(":47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=:"),
+            "{message}"
+        );
+        assert!(message.contains("Repr-Digest's to state"), "{message}");
     }
 
     /// The finding names what was written and what the octets hash to.
