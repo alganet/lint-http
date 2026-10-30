@@ -30,4 +30,5 @@ severity = "warn"
 
 ## Reported By
 
+- [access_control_allow_origin_valid](../rules/access_control_allow_origin_valid.md)
 - [origin_matching_for_cors](../rules/origin_matching_for_cors.md)

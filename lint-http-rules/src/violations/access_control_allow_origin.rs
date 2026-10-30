@@ -164,6 +164,17 @@ defects! {
     /// [`response_tainting`](crate::helpers::response_tainting)). A same-origin
     /// `POST` carries `Origin` too, and is shared whatever this field says.
     ///
+    /// **And without a requester, the same spelling.** A value the serializer
+    /// writes another way equals no request's serialization, so on every
+    /// other exchange -- no `Origin`, or one naming another origin --
+    /// `access_control_allow_origin_valid` reports it under this entry, naming
+    /// the origin it spells and how to write it. The two rules never report
+    /// one exchange: beside an `Origin` serializing to the spelled origin the
+    /// field rule declines, and the pairing rule decides, reading whether the
+    /// check runs for that request. The claim and the repair are this entry's,
+    /// and so is the level: the value names an origin, so the server meant to
+    /// share with one, and the check shares with none.
+    ///
     /// `warn`, below the two entries above: the value is well formed and no
     /// sentence obliges a server to share with the origin that asked. It is
     /// above `info` because the deployment is wrong about itself: the value

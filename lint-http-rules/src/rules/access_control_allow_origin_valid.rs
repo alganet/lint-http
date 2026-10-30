@@ -5,8 +5,8 @@
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::access_control_allow_origin::{
-    ACCESS_CONTROL_ALLOW_ORIGIN_EMPTY, ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED, FETCH_3_3_3,
-    FETCH_3_3_4,
+    ACCESS_CONTROL_ALLOW_ORIGIN_CONFLICTING, ACCESS_CONTROL_ALLOW_ORIGIN_EMPTY,
+    ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED, FETCH_3_3_3, FETCH_3_3_4, FETCH_4_10,
 };
 use crate::violations::field::{FIELD_LINE_DUPLICATED, RFC_9110_5_3};
 use crate::violations::origin::{ORIGIN_PORT_INVALID, URL_4_1};
@@ -14,8 +14,12 @@ use crate::violations::ViolationDef;
 
 /// The field's two findings, plus the one a field with no list form always has
 /// available: its own repetition, and the one a serialized origin carries
-/// wherever it is written: a port no sixteen-bit integer holds.
+/// wherever it is written: a port no sixteen-bit integer holds. And the
+/// spelling `origin_matching_for_cors` reports beside the `Origin` it
+/// respells, on every exchange that rule does not read: a value no user agent
+/// serializes equals no request's origin, whoever asked.
 static DECLARED: &[&ViolationDef] = &[
+    &ACCESS_CONTROL_ALLOW_ORIGIN_CONFLICTING,
     &ACCESS_CONTROL_ALLOW_ORIGIN_EMPTY,
     &ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED,
     &FIELD_LINE_DUPLICATED,
@@ -61,7 +65,7 @@ impl RuleMeta for AccessControlAllowOriginValid {
     }
 
     fn description(&self) -> &'static str {
-        "This rule checks that the `Access-Control-Allow-Origin` response header is syntactically valid: it must be a single value and that value must be either `*`, `null`, or a valid serialized-origin (scheme://host[:port]).\n\nThe field has no list form, so a comma-separated value is not a broken list — it is a value the CORS check's byte comparison matches against no origin at all, which is what a bare host such as `example.com` is too. Both are reported as the same defect, and the message names the shape that arrived.\n\nA line written with nothing on it is reported separately: that sender meant to state an origin and stated none. Repeated field lines are the field-order defect twenty other fields report."
+        "This rule checks that the `Access-Control-Allow-Origin` response header is syntactically valid: it must be a single value and that value must be either `*`, `null`, or a valid serialized-origin (scheme://host[:port]).\n\nThe field has no list form, so a comma-separated value is not a broken list — it is a value the CORS check's byte comparison matches against no origin at all, which is what a bare host such as `example.com` is too. Both are reported as the same defect, and the message names the shape that arrived.\n\nA line written with nothing on it is reported separately: that sender meant to state an origin and stated none. Repeated field lines are the field-order defect twenty other fields report.\n\n**A spelling no user agent serializes.** A value that is a serialized origin by the grammar and that RFC 6454's serializer writes another way -- a capital in the scheme or the host, or a default port written out (`https://A.EXAMPLE`, `https://a.example:443`) -- equals no request's origin, since the CORS check compares the field with the request origin's serialization byte for byte. It is `access_control_allow_origin_conflicting`, naming the origin it spells and how to write it; beside an `Origin` that serializes to that origin it is `origin_matching_for_cors`'s question, which names the origin that asked and declines where the check does not read the response."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -70,6 +74,7 @@ impl RuleMeta for AccessControlAllowOriginValid {
             FETCH_3_3_3,
             FETCH_3_3_4,
             FETCH_3_2,
+            FETCH_4_10,
             RFC_6454_7_1,
             URL_4_1,
             RFC_9110_5_3,
@@ -326,7 +331,41 @@ impl Rule for AccessControlAllowOriginValid {
                 return Some(ctx.report_with(&ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED, message));
             }
 
-            None
+            // A value deriving from the production in a spelling no user agent
+            // serializes an origin in -- a capital in the scheme or host, a
+            // default port written out -- equals no request's serialization,
+            // since the check compares the two byte for byte and serializing
+            // lowercases both parts and elides that port. The serializer run
+            // over the value says which origin it names and how to write it.
+            // Beside an `Origin` that serializes to the same origin the
+            // question is the pairing rule's: it names the origin that asked,
+            // and it knows whether the check reads this response at all, which
+            // on a same-origin `POST` or a navigation it does not.
+            // cite(Fetch § 4.10): "If the result of byte-serializing a request origin with request is not origin, then return failure."
+            // cite(RFC 6454 § 4): "Let uri-host be the host component of the URI, converted to lower case (using the i;ascii-casemap collation defined in [RFC4790])."
+            let serialized = crate::helpers::origin::ascii_serialized_origin(&member)?;
+            if serialized == member {
+                return None;
+            }
+            let asked =
+                crate::helpers::headers::field_lines_as_written(&tx.request.headers, "origin")
+                    .first()
+                    .and_then(|o| crate::helpers::origin::ascii_serialized_origin(o));
+            if asked.as_deref() == Some(serialized.as_str()) {
+                return None;
+            }
+            Some(ctx.report_with(
+                &ACCESS_CONTROL_ALLOW_ORIGIN_CONFLICTING,
+                format!(
+                    "Access-Control-Allow-Origin '{}' names the origin '{}' in a spelling no user \
+                     agent serializes an origin in, and the CORS check compares the field with the \
+                     requesting origin's serialization byte for byte, so the response is shared \
+                     with no origin; write '{}'",
+                    crate::helpers::shown::shown_in_finding(&member),
+                    crate::helpers::shown::shown_in_finding(&serialized),
+                    crate::helpers::shown::shown_in_finding(&serialized),
+                ),
+            ))
         };
         Vec::from_iter(finding())
     }
@@ -729,6 +768,55 @@ mod tests {
         );
         let v = v.expect("a finding");
         assert!(v.message.contains("invalid origin"), "{}", v.message);
+    }
+
+    /// A value the serializer writes another way equals no request's
+    /// origin, whoever asked; beside an `Origin` it respells it is the pairing
+    /// rule's question, whether or not the check reads this response.
+    #[rstest]
+    #[case("https://A.EXAMPLE", None, Some("'https://a.example'"))]
+    #[case(
+        "HTTPS://a.example",
+        Some("https://b.example"),
+        Some("'https://a.example'")
+    )]
+    #[case("https://a.example:443", None, Some("'https://a.example'"))]
+    #[case("http://a.example:80", None, Some("'http://a.example'"))]
+    #[case("https://a.example:8443", None, None)]
+    #[case("https://a.example", None, None)]
+    #[case("https://A.EXAMPLE", Some("https://a.example"), None)]
+    #[case("HTTPS://a.example", Some("HTTPS://A.example"), None)]
+    fn a_spelling_no_user_agent_serializes_is_shared_with_nobody(
+        #[case] value: &str,
+        #[case] origin: Option<&str>,
+        #[case] write: Option<&str>,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("access-control-allow-origin", value)],
+        );
+        if let Some(origin) = origin {
+            tx.request.headers.insert("origin", origin.parse().unwrap());
+            tx.request
+                .headers
+                .insert("sec-fetch-mode", "cors".parse().unwrap());
+        }
+        let found = crate::test_helpers::run_rule(
+            &AccessControlAllowOriginValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "access_control_allow_origin_valid",
+            ]),
+        );
+        match write {
+            Some(w) => {
+                let v = found.expect("a finding");
+                assert_eq!(v.violation, "access_control_allow_origin_conflicting");
+                assert!(v.message.ends_with(&format!("write {w}")), "{}", v.message);
+            }
+            None => assert!(found.is_none(), "{value} / {origin:?}: {found:?}"),
+        }
     }
 
     #[test]

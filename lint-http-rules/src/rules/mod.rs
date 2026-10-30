@@ -4474,10 +4474,17 @@ enabled = "true"
     /// `cross_origin_opener_policy_valid` for the field it owns, whose
     /// `report-to` is where the repetition costs something. One production,
     /// two readers, as `structured_field_key_duplicated` beside it has.
+    ///
+    /// **136, and it is a spelling with no requester.**
+    /// `access_control_allow_origin_conflicting` is a value the serializer
+    /// writes another way, which the pairing rule reports beside the `Origin`
+    /// it respells and the field's own rule on every other exchange. The two
+    /// readers decline into each other, so one exchange never draws it twice;
+    /// two declarers, because one needs the request and one does not.
     #[test]
     fn no_violation_is_emitted_by_two_rules() {
         /// Read from what the assertion prints, never incremented.
-        const CEILING: usize = 135;
+        const CEILING: usize = 136;
 
         let mut declarers: std::collections::BTreeMap<&str, Vec<&str>> =
             std::collections::BTreeMap::new();
