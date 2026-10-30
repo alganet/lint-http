@@ -16,7 +16,7 @@ The field is `Allow = [ method *( OWS "," OWS method ) ]` (RFC 9110 §A), and a 
 
 Where the field appears on several lines in one section, the lines are one value (§5.2), and an empty element written at either end of a line is counted in it — `Allow: GET,` followed by `Allow: POST` is reported. **An empty line is not an empty element, and this rule used to report one.** `Allow: GET` followed by `Allow:` is a line listing one method beside a line listing none; the comma §5.2 puts between them is the recipient's combination, and a line holding no element is the whole of an empty list rather than a member of the other line's. A value carrying an octet outside US-ASCII is measured rather than skipped: `obs-text` is an octet `field-content` admits and `token` does not, so the member is reported for not being a token, which is what is wrong with it. The finding names that octet — `0xC9`, not the code point some encoding would read it as — while the member beside it is shown escaped for legibility, so the two halves of the message are read differently on purpose.
 
-**Not reported: a method name written in an unexpected case.** `Allow: get, POST` advertises a method whose name is `get`, and the method token is case-sensitive (§9.1) — but nothing in §10.2.1 restricts which names a resource may advertise, and separating a mis-cased standard name from a deployment's own lowercase extension needs the registry. `request_method_token_valid` is the rule that asks that question, of a request's method, and it carries the required `registered_methods` array the question needs; making that array required here would silence this grammar check on every deployment that has not written one.
+**A method name written in another case is read where the deployment names its methods.** `Allow: get, POST` advertises a method whose name is `get`, and the method token is case-sensitive (§9.1) — but nothing in §10.2.1 restricts which names a resource may advertise, and separating a mis-cased standard name from a deployment's own lowercase extension needs the names it expects. So the rule takes an optional `registered_methods` array, as `request_method_token_valid` and `cors_response_header_syntax` take a required one: where it is set, a member that is one of those names in another case, and not itself one of them, is `method_case_invalid`; where it is not, only the grammar is read, so the check stays on for every deployment that has not written one.
 
 **Not reported: whether the advertised methods are the right ones.** §10.2.1 says "The actual set of allowed methods is defined by the origin server at the time of each request", so no capture disagrees with an `Allow` list by holding a different one. A duplicated member is not reported either — the section calls the value a set in prose, and the production repeats `method` without restriction.
 
@@ -27,6 +27,7 @@ Scope: this rule reads header sections — a request's and a response's — and 
 ## Violations
 
 - [list_member_empty](../violations/list_member_empty.md) — List holds an empty element
+- [method_case_invalid](../violations/method_case_invalid.md) — A method is a standardized name written in another case
 - [token_character_forbidden](../violations/token_character_forbidden.md) — Token holds a character outside tchar
 - [token_whitespace_or_control_forbidden](../violations/token_whitespace_or_control_forbidden.md) — Token holds whitespace or a control character
 
@@ -38,12 +39,16 @@ Scope: this rule reads header sections — a request's and a response's — and 
 - [RFC 9110 §5.6.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.2): Tokens — `token = 1*tchar`, and the fifteen punctuation marks besides the digits and letters that `tchar` admits
 - [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.5): A field value excludes the whitespace around it, so a value that is only whitespace is the empty value — and `obs-text` is an octet field content admits, which is why the value is read as octets rather than through a UTF-8 decode
 - [RFC 9110 §2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-2.2): The sentence that makes a value outside its own grammar a violation, and the reason both halves of the exchange are measured: it addresses whoever generated the element
+- [RFC 9110 §9.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.1): `method = token`, the token's case-sensitivity, the convention that standardized methods are defined in all-uppercase US-ASCII letters, the 501 an origin server gives an unrecognized method, and the MUST that every general-purpose server support GET and HEAD
 
 ## Configuration
 
 ```toml
 [rules.allow_header_method_tokens_valid]
 enabled = true
+# Optional: the method names this deployment expects spelled as defined; a
+# member that is one of them in another case is reported.
+registered_methods = ["GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "TRACE", "PATCH"]
 ```
 
 ## Examples

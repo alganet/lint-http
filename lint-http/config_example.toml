@@ -161,6 +161,9 @@ enabled = true
 
 [rules.allow_header_method_tokens_valid]
 enabled = true
+# Optional: the method names this deployment expects spelled as defined; a
+# member that is one of them in another case is reported.
+registered_methods = ["GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "TRACE", "PATCH"]
 
 [rules.alt_svc_h3_advertisement_valid]
 enabled = true
