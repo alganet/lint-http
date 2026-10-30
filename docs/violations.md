@@ -261,6 +261,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [delta_seconds_character_forbidden](violations/delta_seconds_character_forbidden.md) — A time in seconds holds an octet DIGIT does not admit
 - [delta_seconds_empty](violations/delta_seconds_empty.md) — A time in seconds is stated with no digits
 - [deprecation_malformed](violations/deprecation_malformed.md) — A Deprecation is not a Structured Field Date
+- [digest_algorithm_forbidden](violations/digest_algorithm_forbidden.md) — A digest field a message signature covers names a Deprecated algorithm
 - [digest_algorithm_unregistered](violations/digest_algorithm_unregistered.md) — Digest field names an algorithm the IANA registry does not hold
 - [digest_challenge_algorithm_duplicated](violations/digest_challenge_algorithm_duplicated.md) — Two Digest challenges for one realm offer the same algorithm
 - [digest_challenge_parameter_invalid](violations/digest_challenge_parameter_invalid.md) — A Digest challenge parameter carries a value RFC 7616 does not give it
