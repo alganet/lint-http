@@ -4157,6 +4157,10 @@ severity = "warn"
 # A fragment holds a number sign of its own
 severity = "warn"
 
+[violations.uri_host_ambiguous]
+# A reference's host is read as a name by RFC 3986 and as another IPv4 address by a browser
+severity = "warn"
+
 [violations.uri_host_bracket_forbidden]
 # Host holds a square bracket outside an IP literal
 severity = "warn"
@@ -4176,6 +4180,10 @@ severity = "error"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.uri_host_invalid]
+# A reference's host ends in a number a browser's URL parser refuses as an IPv4 address
+severity = "warn"
+
 [violations.uri_host_ip_literal_delimiter_missing]
 # An IPv6 address is written without the brackets that mark it
 severity = "warn"
@@ -4192,6 +4200,10 @@ severity = "error"
 
 [violations.uri_port_character_forbidden]
 # Port holds a character that is not a digit
+severity = "warn"
+
+[violations.uri_port_invalid]
+# A reference's port is past the sixteen bits a URL's port holds
 severity = "warn"
 
 [violations.uri_scheme_character_forbidden]
