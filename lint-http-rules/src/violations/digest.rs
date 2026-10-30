@@ -44,6 +44,15 @@ pub const RFC_9530_2: SpecRef = SpecRef {
         "`Content-Digest`: a Dictionary keyed by hashing algorithm whose values are Byte Sequences",
 };
 
+/// `Repr-Digest`: the same Dictionary, hashed over the selected
+/// representation rather than the content the message carries.
+pub const RFC_9530_3: SpecRef = SpecRef {
+    spec: "RFC 9530",
+    section: Some("3"),
+    url: "https://www.rfc-editor.org/rfc/rfc9530.html#section-3",
+    note: "`Repr-Digest`: digests of the entire selected representation data",
+};
+
 /// `Want-Content-Digest` and `Want-Repr-Digest`: the same Dictionary with a
 /// weight where the digest goes.
 pub const RFC_9530_4: SpecRef = SpecRef {
@@ -356,6 +365,34 @@ defects! {
         message: "",
         default_severity: Severity::Info,
         spec: &[RFC_9530_4],
+    }
+
+    /// A `Content-Digest` or `Repr-Digest` member whose digest is not the
+    /// digest of what the field covers: a `sha-256` or `sha-512` that is not
+    /// the hash of the content the response carries, or, where that content
+    /// is the whole representation with no coding, of the representation.
+    ///
+    /// § 2 defines `Content-Digest` as a digest "applied to the actual message
+    /// content", which is the octets as sent, a content coding included (its
+    /// Appendix B.2 computes a HEAD response's on empty content), and § 3
+    /// `Repr-Digest` as one over "the entire selected representation data".
+    /// A member naming a registered algorithm and carrying another hash is a
+    /// field saying the content is something it is not.
+    ///
+    /// `warn`, with `json_content_malformed`: two things the message states
+    /// contradict each other, and no sentence puts a keyword on the digest
+    /// matching. What it costs is the field's purpose: § 2 lets a recipient
+    /// validate the digest, and one that does finds the content altered.
+    ///
+    // cite(RFC 9530 § 2): "The Content-Digest HTTP field can be used in requests and responses to communicate digests that are calculated using a hashing algorithm applied to the actual message content (see Section 6.4 of [HTTP])."
+    // cite(RFC 9530 § 3): "The Repr-Digest HTTP field can be used in requests and responses to communicate digests that are calculated using a hashing algorithm applied to the entire selected representation data (see Section 8.1 of [HTTP])."
+    DIGEST_VALUE_CONFLICTING = {
+        id: "digest_value_conflicting",
+        title: "A Content-Digest or Repr-Digest member is not the digest of what it covers",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_9530_2, RFC_9530_3],
+        strength: Strength::Unstated,
     }
 }
 

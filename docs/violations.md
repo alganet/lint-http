@@ -278,6 +278,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [digest_member_empty](violations/digest_member_empty.md) — Digest field writes a comma with no member beside it
 - [digest_preference_invalid](violations/digest_preference_invalid.md) — Want-Digest preference is outside the range 0 to 10
 - [digest_preference_malformed](violations/digest_preference_malformed.md) — Want-Digest preference is not an Integer
+- [digest_value_conflicting](violations/digest_value_conflicting.md) — A Content-Digest or Repr-Digest member is not the digest of what it covers
 - [digest_value_empty](violations/digest_value_empty.md) — Digest field member carries no digest
 - [digest_value_malformed](violations/digest_value_malformed.md) — Digest field member's value is not a Byte Sequence
 - [domain_label_character_forbidden](violations/domain_label_character_forbidden.md) — Domain label holds a character outside letters, digits and hyphen

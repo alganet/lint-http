@@ -3956,7 +3956,7 @@ sources:
     snippet: instance-digest = digest-algorithm "=" <encoded digest output>
     cited_by:
     - file: lint-http-rules/src/violations/digest.rs
-      line: 226
+      line: 235
   - label: digest_header_syntax
     section: § 4.1.1
     snippet: All digest-algorithm values are case-insensitive.
@@ -7486,7 +7486,7 @@ sources:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
       line: 308
     - file: lint-http-rules/src/violations/digest.rs
-      line: 130
+      line: 139
   - label: problem_details_structure_valid
     section: § 6.5.11
     snippet: The 413 (Payload Too Large) status code indicates that the server is refusing to process a request because the request payload is larger than the server is willing or able to process.
@@ -11184,6 +11184,20 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/date_and_time_headers_consistent.rs
       line: 339
+  - label: digest_and_content_consistent
+    section: § 6.4
+    snippet: This abstract definition of content reflects the data after it has been extracted from the message framing.
+    cited_by:
+    - file: lint-http-rules/src/rules/digest_and_content_consistent.rs
+      line: 145
+    - file: lint-http-rules/src/rules/json_content_valid.rs
+      line: 213
+    - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
+      line: 195
+    - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
+      line: 759
+    - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
+      line: 267
   - label: early_data_header_safe_method
     section: § 16.1.1
     snippet: 'HTTP method registrations MUST include the following fields:'
@@ -11554,18 +11568,6 @@ sources:
     cited_by:
     - file: lint-http-rules/src/violations/http_date.rs
       line: 309
-  - label: json_content_valid
-    section: § 6.4
-    snippet: This abstract definition of content reflects the data after it has been extracted from the message framing.
-    cited_by:
-    - file: lint-http-rules/src/rules/json_content_valid.rs
-      line: 213
-    - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
-      line: 195
-    - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
-      line: 759
-    - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
-      line: 267
   - label: keep_alive_header_valid
     section: § 7.6.1
     snippet: Keep-Alive (Section 19.7.1 of [RFC2068])
@@ -19077,7 +19079,29 @@ sources:
     snippet: This document obsoletes RFC 3230 and the Digest and Want-Digest HTTP fields.
     cited_by:
     - file: lint-http-rules/src/violations/digest.rs
-      line: 110
+      line: 119
+  - label: digest_and_content_consistent
+    section: § 2
+    snippet: The Content-Digest HTTP field can be used in requests and responses to communicate digests that are calculated using a hashing algorithm applied to the actual message content (see Section 6.4 of [HTTP]).
+    cited_by:
+    - file: lint-http-rules/src/rules/digest_and_content_consistent.rs
+      line: 165
+    - file: lint-http-rules/src/violations/digest.rs
+      line: 387
+  - label: digest_and_content_consistent (2)
+    section: § 3
+    snippet: The Repr-Digest HTTP field can be used in requests and responses to communicate digests that are calculated using a hashing algorithm applied to the entire selected representation data (see Section 8.1 of [HTTP]).
+    cited_by:
+    - file: lint-http-rules/src/rules/digest_and_content_consistent.rs
+      line: 186
+    - file: lint-http-rules/src/violations/digest.rs
+      line: 388
+  - label: digest_and_content_consistent (3)
+    section: § 6.4
+    snippet: When Integrity fields are used in a trailer section, the field-values are received after the content.
+    cited_by:
+    - file: lint-http-rules/src/rules/digest_and_content_consistent.rs
+      line: 161
   - label: content-digest dictionary
     section: § 2
     snippet: 'It is a Dictionary (see Section 3.2 of [STRUCTURED-FIELDS]), where each:'
@@ -19099,7 +19123,7 @@ sources:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
       line: 957
     - file: lint-http-rules/src/violations/digest.rs
-      line: 254
+      line: 263
   - label: digest_header_syntax (3)
     section: § 4
     snippet: If Want-Content-Digest or Want-Repr-Digest are used in a response, it indicates that the server would like the client to provide the respective Integrity field on future requests.
@@ -19119,9 +19143,9 @@ sources:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
       line: 1064
     - file: lint-http-rules/src/violations/digest.rs
-      line: 330
+      line: 339
     - file: lint-http-rules/src/violations/digest.rs
-      line: 352
+      line: 361
   - label: digest_header_syntax (5)
     section: § 5
     snippet: Algorithms with a status value of "Active" are suitable for many purposes and it is RECOMMENDED that applications use these algorithms.
@@ -19129,7 +19153,7 @@ sources:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
       line: 1007
     - file: lint-http-rules/src/violations/digest.rs
-      line: 311
+      line: 320
   - label: lint-http-rules/src/helpers/field_placement.rs
     section: § 2
     snippet: Content-Digest can be sent in a trailer section.
@@ -19169,6 +19193,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/deprecation_header_syntax.rs
       line: 180
+  - label: digest_and_content_consistent
+    section: § 4.2.2
+    snippet: If dictionary already contains a key this_key (comparing character for character), overwrite its value
+    cited_by:
+    - file: lint-http-rules/src/rules/digest_and_content_consistent.rs
+      line: 102
   - label: digest_header_syntax
     section: § 2.3
     snippet: To preserve forward compatibility, field specifications are discouraged from defining the presence of an unrecognized parameter as an error condition.
