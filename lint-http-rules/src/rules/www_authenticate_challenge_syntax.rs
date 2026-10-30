@@ -1285,8 +1285,8 @@ mod tests {
         assert_eq!(
             messages,
             [
-                "Invalid character ' ' in WWW-Authenticate auth-param value 'a b' for 'realm'",
-                "Invalid character ' ' in WWW-Authenticate auth-param value 'u tf' for 'charset'",
+                "Invalid character ' ' in WWW-Authenticate auth-param value 'a b' for 'realm': a value written without quotes is a token, which admits no ' '; the quoted-string form admits it: write realm=\"a b\"",
+                "Invalid character ' ' in WWW-Authenticate auth-param value 'u tf' for 'charset': a value written without quotes is a token, which admits no ' '; the quoted-string form admits it: write charset=\"u tf\"",
             ]
         );
     }
