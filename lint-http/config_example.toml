@@ -2803,6 +2803,14 @@ severity = "warn"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.link_template_rel_missing]
+# A Link-Template member carries no rel
+severity = "warn"
+
+[violations.link_template_uri_template_malformed]
+# A Link-Template String is no URI Template
+severity = "warn"
+
 [violations.link_type_malformed]
 # Link type attribute does not derive from type-name "/" subtype-name
 # GRAMMAR obliges the sender, so this defaults to error.

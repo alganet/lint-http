@@ -128,6 +128,7 @@ pub mod structured_fields;
 pub mod token;
 pub mod token_list;
 pub mod uri;
+pub mod uri_template;
 pub mod validator;
 pub mod vary;
 pub mod websocket;

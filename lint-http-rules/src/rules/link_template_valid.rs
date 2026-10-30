@@ -10,17 +10,37 @@ use crate::helpers::structured_fields::{
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::link_template::{
-    LINK_TEMPLATE_MEMBER_INVALID, LINK_TEMPLATE_PARAMETER_INVALID, RFC_9652_2,
+    LINK_TEMPLATE_MEMBER_INVALID, LINK_TEMPLATE_PARAMETER_INVALID, LINK_TEMPLATE_REL_MISSING,
+    LINK_TEMPLATE_URI_TEMPLATE_MALFORMED, RFC_9652_2,
 };
 use crate::violations::ViolationDef;
 
-/// Two entries: the type of a member, which § 2 states with no keyword, and the
-/// type of a parameter, which it binds with two MUSTs. Whether the field parses
-/// as a List is `structured_headers_valid`'s.
+/// Four entries: the type of a member, which § 2 states with no keyword, the
+/// type of a parameter, which it binds with two MUSTs, the template a String
+/// holds, and the `rel` a link carries. Whether the field parses as a List is
+/// `structured_headers_valid`'s.
 static DECLARED: &[&ViolationDef] = &[
     &LINK_TEMPLATE_MEMBER_INVALID,
     &LINK_TEMPLATE_PARAMETER_INVALID,
+    &LINK_TEMPLATE_URI_TEMPLATE_MALFORMED,
+    &LINK_TEMPLATE_REL_MISSING,
 ];
+
+/// The grammar each String's template is read against.
+const RFC_6570_2: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "RFC 6570",
+    section: Some("2"),
+    url: "https://www.rfc-editor.org/rfc/rfc6570.html#section-2",
+    note: "URI Template syntax — literals, and expressions of an optional operator and a list of variables, each with an optional prefix or explode modifier",
+};
+
+/// Where the relation type a link conveys has to be present.
+const RFC_8288_3_3: crate::rules::SpecRef = crate::rules::SpecRef {
+    spec: "RFC 8288",
+    section: Some("3.3"),
+    url: "https://www.rfc-editor.org/rfc/rfc8288.html#section-3.3",
+    note: "The rel parameter — present, once, in every link-value",
+};
 
 /// The members of a `Link-Template` field, each read against the types RFC 9652
 /// § 2 gives it and its parameters.
@@ -80,11 +100,11 @@ impl RuleMeta for LinkTemplateValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads each member of a `Link-Template` field against the types RFC 9652 §2 gives it.\n\n**The member.** The field's value \"is a List of Strings\", each String a URI Template. A member of another type — a template written unquoted, which parses as a Token only while it starts with a letter and holds no `{`, an Integer, an Inner List — is reported.\n\n**The parameters.** §2 binds two lists: the `anchor` and `rel` Parameters \"MUST be Strings\", and the link's other Parameters, its target attributes, \"MUST be Strings, unless they contain non-ASCII characters, in which case they MUST be Display Strings\". So `rel=item`, `title=1`, a bare `rel`, and `title=%\"plain\"` — a Display String holding nothing outside ASCII — are each reported, with what was written and what to write.\n\n**Why it matters though the field parses.** Each of those values is a legal List member, so the field is read; RFC 9651 §2.2 then has a recipient ignore the entire field when a constraint its definition sets is violated, and RFC 9652 defines no other handling.\n\n**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. Whether a String is a URI Template RFC 6570 derives, and whether `rel` names a relation type, are not read."
+        "Reads each member of a `Link-Template` field against the types RFC 9652 §2 gives it.\n\n**The member.** The field's value \"is a List of Strings\", each String a URI Template. A member of another type — a template written unquoted, which parses as a Token only while it starts with a letter and holds no `{`, an Integer, an Inner List — is reported.\n\n**The parameters.** §2 binds two lists: the `anchor` and `rel` Parameters \"MUST be Strings\", and the link's other Parameters, its target attributes, \"MUST be Strings, unless they contain non-ASCII characters, in which case they MUST be Display Strings\". So `rel=item`, `title=1`, a bare `rel`, and `title=%\"plain\"` — a Display String holding nothing outside ASCII — are each reported, with what was written and what to write.\n\n**Why it matters though the field parses.** Each of those values is a legal List member, so the field is read; RFC 9651 §2.2 then has a recipient ignore the entire field when a constraint its definition sets is violated, and RFC 9652 defines no other handling.\n\n**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. Whether `rel` names a registered relation type is not read.\n\n**The template and the relation type.** Each String \"contains a URI Template\", so one RFC 6570 §2 does not derive — an expression no brace closes, an operator §2.2 reserves (`=`, `,`, `!`, `@`, `|`), a variable name holding a character no `varchar` is, a prefix length outside 1 to 9999, a literal space, quote, angle bracket or brace — is `link_template_uri_template_malformed`. And §2 conveys the link's relation type in `rel` \"as they are for the Link header field\", where RFC 8288 §3.3 has it be present, so a member with no `rel` is `link_template_rel_missing`. Both are `warn`: RFC 9652 states neither with a keyword of its own."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[RFC_9652_2]
+        &[RFC_9652_2, RFC_6570_2, RFC_8288_3_3]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -114,6 +134,16 @@ impl RuleMeta for LinkTemplateValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("a template written unquoted, a Token where the field is a List of Strings"),
                 snippet: "HTTP/1.1 200 OK\nLink-Template: books/author; rel=\"author\"",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("an expression no brace closes, so the String is no URI Template"),
+                snippet: "HTTP/1.1 200 OK\nLink-Template: \"/books/{book_id\"; rel=\"author\"",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("a templated link with no relation type"),
+                snippet: "HTTP/1.1 200 OK\nLink-Template: \"/{username}\"",
             },
         ]
     }
@@ -179,6 +209,37 @@ impl Rule for LinkTemplateValid {
             }
             if inner_list {
                 continue;
+            }
+            // The String's content is a URI Template, which a recipient
+            // expands into the link's target; read once its escapes are undone.
+            // cite(RFC 9652 § 2): "Each String contains a URI Template and can have Parameters that carry metadata associated with that template."
+            if kind == Some("String") {
+                let content = bare
+                    .strip_prefix('"')
+                    .and_then(|b| b.strip_suffix('"'))
+                    .unwrap_or(bare)
+                    .replace("\\\"", "\"")
+                    .replace("\\\\", "\\");
+                if let Some(why) = crate::helpers::uri_template::uri_template_defect(&content) {
+                    out.push(ctx.report_with(
+                        &LINK_TEMPLATE_URI_TEMPLATE_MALFORMED,
+                        format!(
+                            "Link-Template member '{}' is no URI Template: {why}; RFC 9652 \u{a7}2 has each String contain one (RFC 6570), and a recipient that cannot expand it has no link",
+                            shown_in_finding(bare),
+                        ),
+                    ));
+                }
+            }
+            // The relation type is the link's, conveyed as Link conveys it.
+            // cite(RFC 8288 § 3.3): "The rel parameter MUST be present but MUST NOT appear more than once in a given link-value; occurrences after the first MUST be ignored by parsers."
+            if !parameters(member).iter().any(|(key, _, _)| *key == "rel") {
+                out.push(ctx.report_with(
+                    &LINK_TEMPLATE_REL_MISSING,
+                    format!(
+                        "Link-Template member '{}' carries no 'rel', so the link it describes names no relation type: RFC 9652 \u{a7}2 conveys the relation type in 'rel' as the Link field does, where RFC 8288 \u{a7}3.3 has the parameter be present",
+                        shown_in_finding(bare),
+                    ),
+                ));
             }
             for (key, value, bare_key) in parameters(member) {
                 let quoted = !bare_key && is_quoted_string(value);
@@ -269,6 +330,8 @@ mod tests {
 
     const M: &str = "link_template_member_invalid";
     const P: &str = "link_template_parameter_invalid";
+    const T: &str = "link_template_uri_template_malformed";
+    const R: &str = "link_template_rel_missing";
 
     /// RFC 9652's own examples, and each way § 2's types can be missed.
     #[rstest]
@@ -277,8 +340,8 @@ mod tests {
     #[case::rfc_display(r#""/author"; rel="author"; title=%"Bj%c3%b6rn J%c3%a4rnsida""#, &[])]
     #[case::rfc_var_base(r#""/widgets/{widget_id}"; rel="https://example.org/rel/widget"; var-base="https://example.org/vars/""#, &[])]
     #[case::two_members(r#""/a"; rel="x", "/b"; rel="y""#, &[])]
-    #[case::member_token("a, b", &[M, M])]
-    #[case::member_integer("1", &[M])]
+    #[case::member_token(r#"a; rel="x", b; rel="y""#, &[M, M])]
+    #[case::member_integer(r#"1; rel="x""#, &[M])]
     #[case::member_inner_list(r#"("/a" "/b"); rel="x""#, &[M])]
     #[case::rel_token(r#""/{x}"; rel=item"#, &[P])]
     #[case::rel_bare(r#""/{x}"; rel"#, &[P])]
@@ -287,6 +350,12 @@ mod tests {
     #[case::title_ascii_display(r#""/{x}"; rel="a"; title=%"plain""#, &[P])]
     #[case::title_escaped_percent(r#""/{x}"; rel="a"; title=%"100%25""#, &[P])]
     #[case::both(r#"x; rel=item"#, &[M, P])]
+    // The template a String holds, and the relation type a member carries.
+    #[case::template_unclosed(r#""/{x"; rel="a""#, &[T])]
+    #[case::template_reserved_operator(r#""/{!x}"; rel="a""#, &[T])]
+    #[case::template_escaped_quote(r#""/a\"b"; rel="a""#, &[T])]
+    #[case::rel_missing(r#""/{x}""#, &[R])]
+    #[case::rel_missing_with_anchor(r##""/{x}"; anchor="#a""##, &[R])]
     fn each_member_is_read_against_its_types(#[case] value: &str, #[case] ids: &[&str]) {
         let found: Vec<_> = run(value).into_iter().map(|v| v.violation).collect();
         assert_eq!(found, ids, "{value}");
