@@ -1110,7 +1110,8 @@ fn ext_value_defects(param: &str, value: &str) -> Vec<Defect> {
         )),
         Ok(()) => {
             if let Some(language) = crate::helpers::parameter::ext_value_language(value) {
-                if let Err(why) = crate::helpers::language::validate_language_tag(language) {
+                if let Err(why) = crate::helpers::language::validate_language_tag_grammar(language)
+                {
                     out.push(Defect::named(
                         tag_defect(why),
                         format!(

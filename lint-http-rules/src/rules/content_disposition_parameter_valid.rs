@@ -15,8 +15,9 @@ use crate::violations::ext_value::{
 };
 use crate::violations::language::{
     tag_defect, LANGUAGE_TAG_CHARACTER_FORBIDDEN, LANGUAGE_TAG_EDGE_HYPHEN_FORBIDDEN,
-    LANGUAGE_TAG_EMPTY, LANGUAGE_TAG_LEADING_LETTER_MISSING, LANGUAGE_TAG_SUBTAG_EMPTY,
-    LANGUAGE_TAG_SUBTAG_LENGTH_INVALID, LANGUAGE_TAG_WHITESPACE_OR_CONTROL_FORBIDDEN, RFC_5646_2_1,
+    LANGUAGE_TAG_EMPTY, LANGUAGE_TAG_LEADING_LETTER_MISSING, LANGUAGE_TAG_MALFORMED,
+    LANGUAGE_TAG_SUBTAG_EMPTY, LANGUAGE_TAG_SUBTAG_LENGTH_INVALID,
+    LANGUAGE_TAG_WHITESPACE_OR_CONTROL_FORBIDDEN, RFC_5646_2_1,
 };
 use crate::violations::parameter::{
     PARAMETER_EQUALS_MISSING, PARAMETER_VALUE_EMPTY, RFC_9110_5_6_6,
@@ -69,6 +70,7 @@ static DECLARED: &[&ViolationDef] = &[
     &LANGUAGE_TAG_LEADING_LETTER_MISSING,
     &LANGUAGE_TAG_SUBTAG_EMPTY,
     &LANGUAGE_TAG_SUBTAG_LENGTH_INVALID,
+    &LANGUAGE_TAG_MALFORMED,
     &TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
     &TOKEN_CHARACTER_FORBIDDEN,
     &TOKEN_EMPTY,
@@ -328,7 +330,7 @@ fn ext_value_content_defect(
     val: &str,
 ) -> Option<(&'static ViolationDef, String)> {
     if let Some(language) = crate::helpers::parameter::ext_value_language(val) {
-        if let Err(why) = crate::helpers::language::validate_language_tag(language) {
+        if let Err(why) = crate::helpers::language::validate_language_tag_grammar(language) {
             return Some((
                 tag_defect(why),
                 format!(
