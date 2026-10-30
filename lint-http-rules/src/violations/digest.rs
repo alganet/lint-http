@@ -309,8 +309,8 @@ defects! {
     /// The registry's `Deprecated` keys (`md5`, `sha`, the checksums) are
     /// registered and are not this entry: § 5 lets them preserve integrity
     /// against corruption and refuses them where the digest is signed for
-    /// authenticity, which a message signature covering the field would
-    /// show, and no entry reads that pairing yet.
+    /// authenticity, which a message signature covering the field shows:
+    /// that pairing is [`DIGEST_ALGORITHM_FORBIDDEN`].
     ///
     /// `warn`, with [`DIGEST_VALUE_MALFORMED`] and for its reason: what is
     /// lost is the integrity check the sender meant to provide, and the
@@ -393,6 +393,28 @@ defects! {
         default_severity: Severity::Warn,
         spec: &[RFC_9530_2, RFC_9530_3],
         strength: Strength::Unstated,
+    }
+
+    /// A digest field a message signature covers whose key names a
+    /// Deprecated algorithm: `Signature-Input: sig1=("content-digest")` beside
+    /// `Content-Digest: md5=:...:`.
+    ///
+    /// § 5 has a Deprecated algorithm be unused where an adversary may act,
+    /// and names signing an Integrity field's value for authenticity as that
+    /// setting, which a `Signature-Input` covering the field writes on the
+    /// wire. An attacker able to find a second preimage for the weak hash can
+    /// swap the content and keep the signature.
+    ///
+    /// `error`, from the MUST NOT, which binds the signer that covered it.
+    ///
+    // cite(RFC 9530 § 5): "These algorithms MAY be used to preserve integrity against corruption, but MUST NOT be used in a potentially adversarial setting, for example, when signing Integrity fields' values for authenticity."
+    DIGEST_ALGORITHM_FORBIDDEN = {
+        id: "digest_algorithm_forbidden",
+        title: "A digest field a message signature covers names a Deprecated algorithm",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9530_5],
+        strength: Strength::Must,
     }
 }
 

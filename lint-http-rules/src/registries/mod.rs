@@ -137,6 +137,12 @@ pub fn digest_algorithm_registered(key: &str) -> bool {
     .any(|names| names.binary_search(&key).is_ok())
 }
 
+/// Whether the hash algorithm registry lists `key` as Deprecated, a status
+/// RFC 9530 § 5 forbids in a potentially adversarial setting.
+pub fn digest_algorithm_deprecated(key: &str) -> bool {
+    digest_algorithms::DEPRECATED.binary_search(&key).is_ok()
+}
+
 /// The three `field_type`s RFC 9651 § 4.2 parses a field value as.
 // cite(RFC 9651 § 4.2): "Given an array of bytes as input_bytes that represent the chosen field's field-value (which is empty if that field is not present) and field_type (one of "dictionary", "list", or "item"), return the parsed field value."
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

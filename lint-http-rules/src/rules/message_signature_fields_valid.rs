@@ -10,6 +10,7 @@ use crate::helpers::structured_fields::{
 };
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
+use crate::violations::digest::{DIGEST_ALGORITHM_FORBIDDEN, RFC_9530_5};
 use crate::violations::message_signature::{
     ACCEPT_SIGNATURE_MEMBER_INVALID, RFC_9421_2, RFC_9421_2_1, RFC_9421_2_3, RFC_9421_4_1,
     RFC_9421_4_2, RFC_9421_5_1, SIGNATURE_COMPONENT_CASE_INVALID, SIGNATURE_COMPONENT_DUPLICATED,
@@ -19,6 +20,7 @@ use crate::violations::message_signature::{
 use crate::violations::ViolationDef;
 
 static DECLARED: &[&ViolationDef] = &[
+    &DIGEST_ALGORITHM_FORBIDDEN,
     &SIGNATURE_INPUT_MEMBER_INVALID,
     &ACCEPT_SIGNATURE_MEMBER_INVALID,
     &SIGNATURE_MEMBER_INVALID,
@@ -147,6 +149,7 @@ impl RuleMeta for MessageSignatureFieldsValid {
             RFC_9421_4_1,
             RFC_9421_4_2,
             RFC_9421_5_1,
+            RFC_9530_5,
         ]
     }
 
@@ -199,6 +202,11 @@ impl RuleMeta for MessageSignatureFieldsValid {
                 label: Some("a request for a signature whose components are one String"),
                 snippet: "POST /foo HTTP/1.1\nAccept-Signature: sig1=\"@method\"",
             },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("a signature covering a digest made with a Deprecated algorithm"),
+                snippet: "POST /foo HTTP/1.1\nContent-Digest: md5=:YWJj:\nSignature-Input: sig1=(\"content-digest\");created=1618884475\nSignature: sig1=:YWJj:",
+            },
         ]
     }
 }
@@ -208,6 +216,7 @@ impl MessageSignatureFieldsValid {
     fn read(
         field: Field,
         value: &str,
+        message: &[&hyper::HeaderMap],
         party: crate::lint::Party,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
@@ -319,6 +328,9 @@ impl MessageSignatureFieldsValid {
                 } else {
                     seen.push(id);
                 }
+                // A digest field the signature covers is signed for its
+                // authenticity, which a Deprecated algorithm may not serve.
+                out.extend(deprecated_digests(field, label, name, message, party, ctx));
                 // cite(RFC 9421 § 2.3): "Specifically, the signature parameters message component is REQUIRED as the last line of the signature base (Section 2.5), and the component identifier MUST NOT be enumerated within the set of covered components for any signature, including itself."
                 if name == "@signature-params" {
                     out.push(ctx.by(party).report_with(
@@ -392,7 +404,17 @@ impl Rule for MessageSignatureFieldsValid {
                 sections.push((t, crate::lint::Party::Server));
             }
         }
-        for (headers, party) in sections {
+        // The message a signature belongs to: both of its sections, where a
+        // covered digest field may be in either.
+        let message_of = |party: crate::lint::Party| -> Vec<&hyper::HeaderMap> {
+            sections
+                .iter()
+                .filter(|(_, p)| *p == party)
+                .map(|(h, _)| *h)
+                .collect()
+        };
+        for (headers, party) in sections.iter().copied() {
+            let message = message_of(party);
             for field in Field::ALL {
                 // A Dictionary is a structure over the whole field, so the lines
                 // are joined before it is parsed, as RFC 9651 § 4.2 has a parser do.
@@ -400,12 +422,62 @@ impl Rule for MessageSignatureFieldsValid {
                 if let Some(value) =
                     crate::helpers::structured_fields::joined_input_string(headers, field.key())
                 {
-                    out.extend(Self::read(field, &value, party, ctx));
+                    out.extend(Self::read(field, &value, &message, party, ctx));
                 }
             }
         }
         out
     }
+}
+
+/// One finding per Deprecated key in a digest field a `Signature-Input`
+/// member covers.
+// cite(RFC 9530 § 5): "These algorithms MAY be used to preserve integrity against corruption, but MUST NOT be used in a potentially adversarial setting, for example, when signing Integrity fields' values for authenticity."
+fn deprecated_digests(
+    field: Field,
+    label: &str,
+    name: &str,
+    message: &[&hyper::HeaderMap],
+    party: crate::lint::Party,
+    ctx: &crate::rules::RuleContext<'_>,
+) -> Vec<Violation> {
+    if field != Field::SignatureInput || !matches!(name, "content-digest" | "repr-digest") {
+        return Vec::new();
+    }
+    deprecated_keys(message, name)
+        .into_iter()
+        .map(|algorithm| {
+            ctx.by(party).report_with(
+                &DIGEST_ALGORITHM_FORBIDDEN,
+                format!(
+                    "Signature-Input member '{label}' covers {name}, whose '{algorithm}' key names an algorithm the registry lists as Deprecated, and RFC 9530 \u{a7}5 has such an algorithm never be used when signing an Integrity field's value for authenticity: digest with sha-256 or sha-512"
+                ),
+            )
+        })
+        .collect()
+}
+
+/// The keys of a digest field in `message` that name a Deprecated algorithm,
+/// each once, from both of the message's sections.
+fn deprecated_keys(message: &[&hyper::HeaderMap], field: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for section in message {
+        let Some(value) = crate::helpers::structured_fields::joined_input_string(section, field)
+        else {
+            continue;
+        };
+        let Ok(members) = crate::helpers::structured_fields::parse_dictionary(&value) else {
+            continue;
+        };
+        for member in members {
+            if crate::registries::digest_algorithm_deprecated(member.key)
+                && !found.iter().any(|k| k == member.key)
+            {
+                found.push(member.key.to_string());
+            }
+        }
+    }
+    found
 }
 
 /// The member to write in place of a covered-component list of the wrong
@@ -623,6 +695,70 @@ mod tests {
                 Compliance::Compliant => assert!(found.is_empty(), "{}: {found:?}", ex.snippet),
                 Compliance::NonCompliant => assert!(!found.is_empty(), "{}", ex.snippet),
             }
+        }
+    }
+
+    /// A covered digest field with a Deprecated key is signed for its
+    /// authenticity with a weak hash; an Active key, an uncovered field, and
+    /// a covered field with no weak key are not reported.
+    #[rstest]
+    #[case(
+        r#"sig1=("@method" "content-digest");created=1"#,
+        "content-digest",
+        "md5=:YWJj:",
+        true
+    )]
+    #[case(
+        r#"sig1=("repr-digest");created=1"#,
+        "repr-digest",
+        "sha=:YWJj:, sha-256=:YWJj:",
+        true
+    )]
+    #[case(
+        r#"sig1=("content-digest");created=1"#,
+        "content-digest",
+        "sha-256=:YWJj:",
+        false
+    )]
+    #[case(r#"sig1=("@method");created=1"#, "content-digest", "md5=:YWJj:", false)]
+    #[case(
+        r#"sig1=("content-digest");created=1"#,
+        "repr-digest",
+        "md5=:YWJj:",
+        false
+    )]
+    fn a_signed_digest_names_no_deprecated_algorithm(
+        #[case] input: &str,
+        #[case] field: &str,
+        #[case] digest: &str,
+        #[case] reported: bool,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[
+            ("signature-input", input),
+            ("signature", "sig1=:YWJj:"),
+            (field, digest),
+        ]);
+        let found = crate::test_helpers::run_rule_all(
+            &MessageSignatureFieldsValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "message_signature_fields_valid",
+            ]),
+        );
+        let hits: Vec<&Violation> = found
+            .iter()
+            .filter(|v| v.violation == "digest_algorithm_forbidden")
+            .collect();
+        assert_eq!(!hits.is_empty(), reported, "{input} / {digest}: {found:?}");
+        if reported {
+            assert!(
+                hits[0].message.contains("listed as Deprecated")
+                    || hits[0].message.contains("as Deprecated"),
+                "{}",
+                hits[0].message
+            );
         }
     }
 }

@@ -21,6 +21,7 @@ Reads the members of `Signature-Input`, `Signature` and `Accept-Signature` again
 ## Violations
 
 - [accept_signature_member_invalid](../violations/accept_signature_member_invalid.md) — An Accept-Signature member is not an Inner List of Strings
+- [digest_algorithm_forbidden](../violations/digest_algorithm_forbidden.md) — A digest field a message signature covers names a Deprecated algorithm
 - [signature_component_case_invalid](../violations/signature_component_case_invalid.md) — A field is named as a covered component in upper case
 - [signature_component_duplicated](../violations/signature_component_duplicated.md) — A list of covered components names one component twice
 - [signature_input_member_invalid](../violations/signature_input_member_invalid.md) — A Signature-Input member is not an Inner List of Strings
@@ -36,6 +37,7 @@ Reads the members of `Signature-Input`, `Signature` and `Accept-Signature` again
 - [RFC 9421 §4.1](https://www.rfc-editor.org/rfc/rfc9421.html#section-4.1): The Signature-Input HTTP Field — a Dictionary whose member values are the covered components serialized as an Inner List, with the signature parameters
 - [RFC 9421 §4.2](https://www.rfc-editor.org/rfc/rfc9421.html#section-4.2): The Signature HTTP Field — a Dictionary whose member values are Byte Sequences holding the signature values
 - [RFC 9421 §5.1](https://www.rfc-editor.org/rfc/rfc9421.html#section-5.1): The Accept-Signature Field — a Dictionary whose member values are the requested covered components, serialized as Section 2.3 serializes them
+- [RFC 9530 §5](https://www.rfc-editor.org/rfc/rfc9530.html#section-5): Hash Algorithm Considerations and Registration: the "Hash Algorithms for HTTP Digest Fields" registry, keyed by the Dictionary key the four fields write, and the recommendation to use its `Active` algorithms
 
 ## Configuration
 
@@ -94,4 +96,13 @@ Signature-Input: sig1=("@method" "@signature-params");created=1618884475
 ```http
 POST /foo HTTP/1.1
 Accept-Signature: sig1="@method"
+```
+
+### ❌ Bad a signature covering a digest made with a Deprecated algorithm
+
+```http
+POST /foo HTTP/1.1
+Content-Digest: md5=:YWJj:
+Signature-Input: sig1=("content-digest");created=1618884475
+Signature: sig1=:YWJj:
 ```

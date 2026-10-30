@@ -2244,6 +2244,11 @@ severity = "error"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.digest_algorithm_forbidden]
+# A digest field a message signature covers names a Deprecated algorithm
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.digest_algorithm_unregistered]
 # Digest field names an algorithm the IANA registry does not hold
 # SHOULD obliges the sender, so this defaults to warn.

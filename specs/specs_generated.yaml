@@ -14194,7 +14194,7 @@ sources:
     - file: lint-http-rules/src/registries/field_statuses.rs
       line: 14
     - file: lint-http-rules/src/registries/mod.rs
-      line: 176
+      line: 182
     - file: lint-http-rules/src/rules/retired_field_names.rs
       line: 144
     - file: lint-http-rules/src/rules/vary_header_valid.rs
@@ -14218,13 +14218,13 @@ sources:
     snippet: The reason phrases listed here are only recommendations -- they can be replaced by local equivalents or left out altogether without affecting the protocol.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 225
+      line: 231
   - label: lint-http-rules/src/registries/mod.rs (2)
     section: § 5.1
     snippet: Field names are case-insensitive and ought to be registered within the "Hypertext Transfer Protocol (HTTP) Field Name Registry"; see Section 16.3.1.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 155
+      line: 161
     - file: lint-http-rules/src/rules/post_creates_resource.rs
       line: 143
     - file: lint-http-rules/src/rules/trailer_fields_valid.rs
@@ -18933,7 +18933,7 @@ sources:
     snippet: Within a single list of covered components, each component identifier MUST occur only once.
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 308
+      line: 317
     - file: lint-http-rules/src/violations/message_signature.rs
       line: 171
   - label: message_signature_fields_valid (2)
@@ -18941,7 +18941,7 @@ sources:
     snippet: While HTTP field names are case insensitive, implementations MUST use lowercased field names (e.g., content-type, date, etag) when using them as component names.
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 332
+      line: 344
     - file: lint-http-rules/src/violations/message_signature.rs
       line: 211
   - label: message_signature_fields_valid (3)
@@ -18949,7 +18949,7 @@ sources:
     snippet: Specifically, the signature parameters message component is REQUIRED as the last line of the signature base (Section 2.5), and the component identifier MUST NOT be enumerated within the set of covered components for any signature, including itself.
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 322
+      line: 334
     - file: lint-http-rules/src/violations/message_signature.rs
       line: 191
   - label: message_signature_fields_valid (4)
@@ -18957,37 +18957,37 @@ sources:
     snippet: 'alg: The HTTP message signature algorithm from the "HTTP Signature Algorithms" registry, as a String value.'
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 70
+      line: 72
   - label: message_signature_fields_valid (5)
     section: § 2.3
     snippet: 'expires: Expiration time as a UNIX timestamp value of type Integer.'
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 68
+      line: 70
   - label: message_signature_fields_valid (6)
     section: § 2.3
     snippet: 'nonce: A random unique value generated for this signature as a String value.'
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 69
+      line: 71
   - label: message_signature_fields_valid (7)
     section: § 2.3
     snippet: 'tag: An application-specific tag for the signature as a String value.'
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 71
+      line: 73
   - label: message_signature_fields_valid (8)
     section: § 4.1
     snippet: The signer MAY include the Signature-Input field as a trailer to facilitate signing a message after its content has been processed by the signer.
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 383
+      line: 395
   - label: message_signature_fields_valid (9)
     section: § 4.2
     snippet: 'The member''s value is a Byte Sequence containing the signature value for the message signature identified by the label:'
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 240
+      line: 249
     - file: lint-http-rules/src/violations/message_signature.rs
       line: 128
   - label: message_signature_fields_valid (10)
@@ -18995,7 +18995,7 @@ sources:
     snippet: 'created: The signer is requested to generate and include a creation time. This parameter has no associated value when sent as a signature request.'
     cited_by:
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 351
+      line: 363
     - file: lint-http-rules/src/violations/message_signature.rs
       line: 152
   - label: structured_headers_valid
@@ -19303,6 +19303,14 @@ sources:
     cited_by:
     - file: lint-http-rules/src/registries/digest_algorithms.rs
       line: 14
+  - label: message_signature_fields_valid
+    section: § 5
+    snippet: These algorithms MAY be used to preserve integrity against corruption, but MUST NOT be used in a potentially adversarial setting, for example, when signing Integrity fields' values for authenticity.
+    cited_by:
+    - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
+      line: 435
+    - file: lint-http-rules/src/violations/digest.rs
+      line: 410
 - label: RFC 9651
   url: https://www.rfc-editor.org/rfc/rfc9651.html
   fragments:
@@ -19497,7 +19505,7 @@ sources:
     - file: lint-http-rules/src/rules/link_template_valid.rs
       line: 168
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 399
+      line: 421
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 179
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
@@ -19673,7 +19681,7 @@ sources:
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
       line: 579
     - file: lint-http-rules/src/rules/message_signature_fields_valid.rs
-      line: 218
+      line: 227
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 213
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
@@ -19933,7 +19941,7 @@ sources:
     snippet: Given an array of bytes as input_bytes that represent the chosen field's field-value (which is empty if that field is not present) and field_type (one of "dictionary", "list", or "item"), return the parsed field value.
     cited_by:
     - file: lint-http-rules/src/registries/mod.rs
-      line: 141
+      line: 147
     - file: lint-http-rules/src/rules/structured_headers_valid.rs
       line: 524
   - label: lint-http-rules/src/registries/structured_types.rs
