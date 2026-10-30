@@ -101,6 +101,82 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/cached_validators_reused.rs
       line: 142
+  - label: content_type
+    section: § 2.10
+    snippet: 'If destination is script-like and one of the following is true, then return blocked:'
+    cited_by:
+    - file: lint-http-rules/src/violations/content_type.rs
+      line: 225
+  - label: content_type (2)
+    section: § 4.1
+    snippet: If response is not a network error and any of the following returns blocked
+    cited_by:
+    - file: lint-http-rules/src/violations/content_type.rs
+      line: 226
+  - label: content_type_and_destination_consistent
+    section: § 2.10
+    snippet: If mimeType is failure, then return allowed.
+    cited_by:
+    - file: lint-http-rules/src/rules/content_type_and_destination_consistent.rs
+      line: 80
+  - label: content_type_and_destination_consistent (2)
+    section: § 2.10
+    snippet: mimeType’s essence is "text/csv".
+    cited_by:
+    - file: lint-http-rules/src/rules/content_type_and_destination_consistent.rs
+      line: 88
+  - label: content_type_and_destination_consistent (3)
+    section: § 2.10
+    snippet: mimeType’s essence starts with "audio/", "image/", or "video/".
+    cited_by:
+    - file: lint-http-rules/src/rules/content_type_and_destination_consistent.rs
+      line: 87
+  - label: content_type_and_destination_consistent (4)
+    section: § 2.2.5
+    snippet: A request’s destination is script-like if it is "audioworklet", "paintworklet", "script", "serviceworker", "sharedworker", or "worker".
+    cited_by:
+    - file: lint-http-rules/src/rules/content_type_and_destination_consistent.rs
+      line: 20
+  - label: content_type_and_destination_consistent (5)
+    section: § 3.5
+    snippet: If temporaryMimeType is failure or its essence is "*/*", then continue.
+    cited_by:
+    - file: lint-http-rules/src/rules/content_type_and_destination_consistent.rs
+      line: 39
+  - label: content_type_and_destination_consistent (6)
+    section: § 3.6
+    snippet: If values[0] is an ASCII case-insensitive match for "nosniff", then return true.
+    cited_by:
+    - file: lint-http-rules/src/rules/content_type_and_destination_consistent.rs
+      line: 64
+    - file: lint-http-rules/src/rules/x_content_type_options_present.rs
+      line: 238
+    - file: lint-http-rules/src/rules/x_content_type_options_present.rs
+      line: 282
+    - file: lint-http-rules/src/violations/x_content_type_options.rs
+      line: 76
+  - label: content_type_and_destination_consistent (7)
+    section: § 3.6.1
+    snippet: If destination is "style" and mimeType is failure or its essence is not "text/css", then return blocked.
+    cited_by:
+    - file: lint-http-rules/src/rules/content_type_and_destination_consistent.rs
+      line: 79
+    - file: lint-http-rules/src/rules/x_content_type_options_present.rs
+      line: 107
+    - file: lint-http-rules/src/rules/x_content_type_options_present.rs
+      line: 364
+  - label: content_type_and_destination_consistent (8)
+    section: § 3.6.1
+    snippet: If destination is script-like and mimeType is failure or is not a JavaScript MIME type, then return blocked.
+    cited_by:
+    - file: lint-http-rules/src/rules/content_type_and_destination_consistent.rs
+      line: 78
+    - file: lint-http-rules/src/rules/x_content_type_options_present.rs
+      line: 106
+    - file: lint-http-rules/src/rules/x_content_type_options_present.rs
+      line: 363
+    - file: lint-http-rules/src/violations/content_type.rs
+      line: 224
   - label: cors_response_header_syntax
     section: § 2.2.1
     snippet: To normalize a method, if it is a byte-case-insensitive match for `DELETE`, `GET`, `HEAD`, `OPTIONS`, `POST`, or `PUT`, byte-uppercase it.
@@ -453,21 +529,11 @@ sources:
       line: 289
   - label: x_content_type_options_present (2)
     section: § 3.6
-    snippet: If values[0] is an ASCII case-insensitive match for "nosniff", then return true.
-    cited_by:
-    - file: lint-http-rules/src/rules/x_content_type_options_present.rs
-      line: 238
-    - file: lint-http-rules/src/rules/x_content_type_options_present.rs
-      line: 282
-    - file: lint-http-rules/src/violations/x_content_type_options.rs
-      line: 76
-  - label: x_content_type_options_present (3)
-    section: § 3.6
     snippet: The `X-Content-Type-Options` response header can be used to require checking of a response’s `Content-Type` header against the destination of a request.
     cited_by:
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
       line: 324
-  - label: x_content_type_options_present (4)
+  - label: x_content_type_options_present (3)
     section: § 3.6
     snippet: X-Content-Type-Options = "nosniff" ; case-insensitive
     cited_by:
@@ -475,23 +541,7 @@ sources:
       line: 281
     - file: lint-http-rules/src/violations/x_content_type_options.rs
       line: 56
-  - label: x_content_type_options_present (5)
-    section: § 3.6.1
-    snippet: If destination is "style" and mimeType is failure or its essence is not "text/css", then return blocked.
-    cited_by:
-    - file: lint-http-rules/src/rules/x_content_type_options_present.rs
-      line: 107
-    - file: lint-http-rules/src/rules/x_content_type_options_present.rs
-      line: 364
-  - label: x_content_type_options_present (6)
-    section: § 3.6.1
-    snippet: If destination is script-like and mimeType is failure or is not a JavaScript MIME type, then return blocked.
-    cited_by:
-    - file: lint-http-rules/src/rules/x_content_type_options_present.rs
-      line: 106
-    - file: lint-http-rules/src/rules/x_content_type_options_present.rs
-      line: 363
-  - label: x_content_type_options_present (7)
+  - label: x_content_type_options_present (4)
     section: § 3.6.1
     snippet: Only request destinations that are script-like or "style" are considered as any exploits pertain to them.
     cited_by:
@@ -1313,6 +1363,18 @@ sources:
   url: https://mimesniff.spec.whatwg.org/
   type: text/html
   fragments:
+  - label: content_type_and_destination_consistent
+    section: § 4.4
+    snippet: If subtype is the empty string or does not solely contain HTTP token code points, then return failure.
+    cited_by:
+    - file: lint-http-rules/src/rules/content_type_and_destination_consistent.rs
+      line: 41
+  - label: content_type_and_destination_consistent (2)
+    section: § 4.4
+    snippet: If type is the empty string or does not solely contain HTTP token code points, then return failure.
+    cited_by:
+    - file: lint-http-rules/src/rules/content_type_and_destination_consistent.rs
+      line: 40
   - label: lint-http-rules/src/helpers/media_type.rs
     section: § 4.6
     snippet: 'A JavaScript MIME type is any MIME type whose essence is one of the following:'
@@ -5097,7 +5159,7 @@ sources:
     - file: lint-http-rules/src/rules/charset_present.rs
       line: 278
     - file: lint-http-rules/src/violations/content_type.rs
-      line: 148
+      line: 164
 - label: RFC 5646
   url: https://www.rfc-editor.org/rfc/rfc5646.html
   fragments:
@@ -8572,7 +8634,7 @@ sources:
     - file: lint-http-rules/src/rules/charset_present.rs
       line: 277
     - file: lint-http-rules/src/violations/content_type.rs
-      line: 131
+      line: 147
 - label: RFC 7838
   url: https://www.rfc-editor.org/rfc/rfc7838.html
   fragments:
@@ -10546,7 +10608,7 @@ sources:
     - file: lint-http-rules/src/rules/charset_present.rs
       line: 235
     - file: lint-http-rules/src/violations/content_type.rs
-      line: 113
+      line: 129
   - label: charset_registered
     section: § 8.3
     snippet: 'The "Content-Type" header field indicates the media type of the associated representation: either the representation enclosed in the message content or the selected representation, as determined by the message semantics.'
@@ -11112,7 +11174,7 @@ sources:
     - file: lint-http-rules/src/rules/patch_partial_update.rs
       line: 162
     - file: lint-http-rules/src/violations/content_type.rs
-      line: 86
+      line: 102
   - label: content_type_present (2)
     section: § 8.3
     snippet: Content-Type = media-type
@@ -18557,7 +18619,7 @@ sources:
     - file: lint-http-rules/src/rules/charset_present.rs
       line: 284
     - file: lint-http-rules/src/violations/content_type.rs
-      line: 176
+      line: 192
 - label: RFC 9126
   url: https://www.rfc-editor.org/rfc/rfc9126.html
   fragments:

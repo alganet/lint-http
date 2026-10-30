@@ -195,6 +195,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [content_transfer_encoding_redundant](violations/content_transfer_encoding_redundant.md) — A MIME field HTTP does not use names the identity transformation
 - [content_type_calendar_charset_missing](violations/content_type_calendar_charset_missing.md) — A text/calendar response names no charset, which iCalendar requires in MIME transports
 - [content_type_charset_missing](violations/content_type_charset_missing.md) — A text media type does not say which character encoding it used
+- [content_type_destination_conflicting](violations/content_type_destination_conflicting.md) — A script or stylesheet load is answered with a type it refuses
 - [content_type_markdown_charset_missing](violations/content_type_markdown_charset_missing.md) — A text/markdown response names no charset, which its registration requires
 - [content_type_missing](violations/content_type_missing.md) — A message carries content and does not say what it is
 - [content_type_security_txt_charset_missing](violations/content_type_security_txt_charset_missing.md) — A security.txt is served as text/plain with no charset, which RFC 9116 requires to be utf-8

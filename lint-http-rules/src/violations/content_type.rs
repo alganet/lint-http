@@ -65,6 +65,22 @@ pub const RFC_9110_8_3_2: SpecRef = SpecRef {
     note: "What `charset` is for. Note it mandates nothing: no requirement to send the parameter exists, so reporting its absence is this crate's policy",
 };
 
+/// The step that refuses a script or stylesheet load a type under `nosniff`.
+pub const FETCH_3_6_1: SpecRef = SpecRef {
+    spec: "Fetch",
+    section: Some("3.6.1"),
+    url: "https://fetch.spec.whatwg.org/#should-response-to-request-be-blocked-due-to-nosniff?",
+    note: "Should response to request be blocked due to nosniff? — a script-like destination refused anything but a JavaScript MIME type, a style destination anything but `text/css`",
+};
+
+/// The step that refuses a script load an audio, image, video or CSV type.
+pub const FETCH_2_10: SpecRef = SpecRef {
+    spec: "Fetch",
+    section: Some("2.10"),
+    url: "https://fetch.spec.whatwg.org/#should-response-to-request-be-blocked-due-to-mime-type?",
+    note: "Should response to request be blocked due to its MIME type? — a script-like destination refused `audio/*`, `image/*`, `video/*` and `text/csv`",
+};
+
 defects! {
     /// A message carrying content and no `Content-Type`.
     ///
@@ -181,6 +197,39 @@ defects! {
         default_severity: Severity::Error,
         spec: &[RFC_9116_3],
         strength: Strength::Must,
+    }
+
+    /// A response to a script or stylesheet load from its own site, whose type
+    /// Fetch refuses to that load: under `nosniff`, a script-like destination
+    /// anything but a JavaScript MIME type and a stylesheet anything but
+    /// `text/css`; with or without it, a script-like destination an audio,
+    /// image or video type or `text/csv`. Main fetch turns the response into a
+    /// network error, so the script never runs and the stylesheet never
+    /// applies.
+    ///
+    /// **Same-origin and same-site loads only.** Refusing another site's page
+    /// the response as script is what `nosniff` exists for: an API's JSON or a
+    /// page's HTML loaded by a `<script>` elsewhere is refused by design, and
+    /// nothing in the exchange tells that load from a third party's broken
+    /// embed. A page of the response's own site loading it is not that attack,
+    /// so the refusal there is the site's own load failing.
+    ///
+    /// **`_conflicting`**: the type and the destination disagree, and neither
+    /// is wrong alone.
+    ///
+    /// `error`, with `cookie_domain_conflicting`'s reason: a response a user
+    /// agent discards. The sentences bind the user agent, so the strength is
+    /// unstated.
+    ///
+    // cite(Fetch § 3.6.1): "If destination is script-like and mimeType is failure or is not a JavaScript MIME type, then return blocked."
+    // cite(Fetch § 2.10): "If destination is script-like and one of the following is true, then return blocked:"
+    // cite(Fetch § 4.1): "If response is not a network error and any of the following returns blocked"
+    CONTENT_TYPE_DESTINATION_CONFLICTING = {
+        id: "content_type_destination_conflicting",
+        title: "A script or stylesheet load is answered with a type it refuses",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[FETCH_3_6_1, FETCH_2_10],
     }
 }
 
