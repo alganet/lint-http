@@ -411,6 +411,32 @@ fn no_interior(val: &str) -> QuotedStringDefect {
     }
 }
 
+/// `value` written as a `quoted-string`: wrapped in DQUOTEs, with each DQUOTE
+/// and backslash in it escaped as a `quoted-pair`; `None` when it holds a
+/// character neither `qdtext` nor a `quoted-pair` admits (a control other than
+/// HTAB, or DEL), which no quoting can carry.
+///
+/// The repair a finding offers for a value whose bare form refuses a
+/// character the quoted form admits, as a SP in a token.
+// cite(RFC 9110 § 5.6.4): "qdtext         = HTAB / SP / %x21 / %x23-5B / %x5D-7E / obs-text"
+// cite(RFC 9110 § 5.6.4): "quoted-pair    = "\" ( HTAB / SP / VCHAR / obs-text )"
+pub fn as_quoted_string(value: &str) -> Option<String> {
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push('"');
+    for c in value.chars() {
+        match c {
+            '"' | '\\' => {
+                out.push('\\');
+                out.push(c);
+            }
+            '\t' | ' '..='~' | '\u{80}'..='\u{ff}' => out.push(c),
+            _ => return None,
+        }
+    }
+    out.push('"');
+    Some(out)
+}
+
 /// `value` spelled so that RFC 9110's escape reads every backslash inside a
 /// quoted-string as the octet it is, or `None` when no quoted-string in it
 /// holds one.
@@ -478,6 +504,22 @@ pub fn judged_with_backslash_as_qdtext<T>(value: &str, judge: impl Fn(&str) -> V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A value quoted for a repair: SP and obs-text stand as written, DQUOTE
+    /// and the backslash are escaped, and a control no quoting carries is
+    /// refused.
+    #[rstest::rstest]
+    #[case("Bitbucket.org HTTP", Some("\"Bitbucket.org HTTP\""))]
+    #[case("a\"b\\c", Some("\"a\\\"b\\\\c\""))]
+    #[case("b\u{a0}c\td", Some("\"b\u{a0}c\td\""))]
+    #[case("a\u{1}b", None)]
+    #[case("a\u{7f}", None)]
+    fn a_value_is_quoted_where_quoting_can_carry_it(
+        #[case] value: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        assert_eq!(as_quoted_string(value).as_deref(), expected, "{value:?}");
+    }
 
     /// The backslash before a closing DQUOTE closes the string in the second
     /// spelling, and one outside a quoted-string is left as the sender wrote it.

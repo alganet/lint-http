@@ -614,10 +614,23 @@ impl AuthDefect<'_> {
                 value,
                 character,
             } => format!(
-                "Invalid character {} in {field} auth-param value '{}' for '{}'",
+                "Invalid character {} in {field} auth-param value '{}' for '{}': a value \
+                 written without quotes is a token, which admits no {}{}",
                 crate::helpers::shown::describe_char(character),
                 crate::helpers::shown::shown_in_finding(value),
-                crate::helpers::shown::shown_in_finding(name)
+                crate::helpers::shown::shown_in_finding(name),
+                crate::helpers::shown::describe_char(character),
+                // The repair is the other alternative of the same production,
+                // where one admits the character.
+                // cite(RFC 9110 § 11.2): "auth-param     = token BWS "=" BWS ( token / quoted-string )"
+                match crate::helpers::quoted_string::as_quoted_string(value) {
+                    Some(quoted) => format!(
+                        "; the quoted-string form admits it: write {}={}",
+                        crate::helpers::shown::shown_in_finding(name),
+                        crate::helpers::shown::shown_in_finding(&quoted)
+                    ),
+                    None => ", and no quoted-string admits it either: remove it".to_string(),
+                }
             ),
             Self::ParameterQuotedValue {
                 name,
