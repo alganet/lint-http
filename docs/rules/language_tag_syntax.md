@@ -12,7 +12,7 @@ Check the language tags in `Content-Language` and the language ranges in `Accept
 
 **The two fields do not use the same production, and RFC 9110 §8.5.1 says so outright:** "Accept-Language uses the broader `language-range` production defined in Section 12.5.4, whereas Content-Language uses the `language-tag` production defined below." A range is RFC 4647 §2.1; a tag is RFC 5646 §2.1. This rule's specifications used to claim that Accept-Language uses RFC 5646 tags, which is the opposite of what §8.5.1 says.
 
-**One validator serves both, and it checks only what the two productions agree on.** That is deliberate. RFC 4647 is explicit that a basic language range carries no well-formedness requirement at all — an ill-formed one "will probably not match anything", which is a statement about matching rather than a licence to reject it. So the check is set at the properties a range and a tag share, and **where they differ this rule is lenient toward Content-Language**: `en-US-Latn` is a conforming range and not a conforming tag (script must precede region), and `e` is a conforming range whose single letter no `language` alternative of RFC 5646 admits. Neither is reported. Being stricter would take two validators and a decision about how much of RFC 5646 to implement; being wrong in the other direction would report conforming `Accept-Language` values, which is worse.
+**One validator serves both, and it checks only what the two productions agree on.** That is deliberate. RFC 4647 is explicit that a basic language range carries no well-formedness requirement at all — an ill-formed one "will probably not match anything", which is a statement about matching rather than a licence to reject it. So that floor is all `Accept-Language` is held to. **A `Content-Language` is read a second time, against RFC 5646 §2.1's positional grammar**: a language of two to eight letters (a two- or three-letter one may carry up to three extlangs), then at most one script, at most one region, any variants, extensions each opened by a singleton with a subtag after it, and private use, in that order; or a private-use tag, or a grandfathered one. So `en-US-Latn` (script after region), `e` (a one-letter language), `en-US-GB` (two regions) and `en-a` (a singleton with nothing after it) are reported there as `language_tag_malformed`, and are conforming ranges in `Accept-Language`.
 
 **`*` is skipped in Accept-Language and reported in Content-Language.** It is one of the two alternatives of `language-range` and is not a `language-tag`; `Content-Language = #language-tag` has no wildcard. The asymmetry belongs to the two grammars, not to this rule.
 
@@ -30,6 +30,7 @@ Check the language tags in `Content-Language` and the language ranges in `Accept
 - [language_tag_edge_hyphen_forbidden](../violations/language_tag_edge_hyphen_forbidden.md) — Language tag starts or ends with a hyphen
 - [language_tag_empty](../violations/language_tag_empty.md) — Language tag is empty
 - [language_tag_leading_letter_missing](../violations/language_tag_leading_letter_missing.md) — Language tag's first subtag is not letters alone
+- [language_tag_malformed](../violations/language_tag_malformed.md) — Language tag's subtags are in an order RFC 5646 does not write
 - [language_tag_subtag_empty](../violations/language_tag_subtag_empty.md) — Language tag has an empty subtag
 - [language_tag_subtag_length_invalid](../violations/language_tag_subtag_length_invalid.md) — Language subtag is longer than eight characters
 - [language_tag_whitespace_or_control_forbidden](../violations/language_tag_whitespace_or_control_forbidden.md) — Language tag holds whitespace or a control character
@@ -89,4 +90,10 @@ Accept-Language: 123-US
 
 ```http
 Content-Language: *
+```
+
+### ❌ Bad (a second region, which RFC 5646's langtag has no place for)
+
+```http
+Content-Language: en-US-GB
 ```

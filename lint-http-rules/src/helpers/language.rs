@@ -4,7 +4,9 @@
 
 /// The ways a language tag fails, named rather than described.
 ///
-/// Seven variants for seven branches, and the split matters because they are
+/// Seven variants for the floor's seven branches, and an eighth,
+/// [`Misplaced`](Self::Misplaced), for the order only a tag is held to. The split
+/// matters because they are
 /// not all the same strength. [`Empty`](Self::Empty),
 /// [`WhitespaceOrControl`](Self::WhitespaceOrControl) and
 /// [`BadCharacter`](Self::BadCharacter) are the character set. The hyphen and
@@ -31,6 +33,10 @@ pub enum LanguageTagDefect<'a> {
     EmptySubtag,
     /// A subtag over eight characters, carrying the subtag itself.
     SubtagTooLong(&'a str),
+    /// A subtag the floor admits and RFC 5646's `langtag` has no place for
+    /// where it is written, carrying the subtag and why: a one-letter primary
+    /// language, a second region, a singleton with nothing after it.
+    Misplaced { subtag: &'a str, why: &'static str },
 }
 
 impl LanguageTagDefect<'_> {
@@ -64,6 +70,7 @@ impl LanguageTagDefect<'_> {
             }
             Self::EmptySubtag => "empty subtag in language tag".to_string(),
             Self::SubtagTooLong(sub) => format!("subtag '{sub}' is too long (max 8 chars)"),
+            Self::Misplaced { subtag, why } => format!("subtag '{subtag}' {why}"),
         }
     }
 }
@@ -173,6 +180,136 @@ pub fn validate_language_tag(tag: &str) -> Result<(), LanguageTagDefect<'_>> {
     Ok(())
 }
 
+/// RFC 5646 § 2.1's `Language-Tag` read by position, past
+/// [`validate_language_tag`]'s floor: a `langtag`'s language (two to eight
+/// letters, a two- or three-letter one followed by up to three extlangs),
+/// then at most one script, at most one region, any variants, extensions each
+/// opened by a singleton with a subtag after it, and private use; or a
+/// `privateuse` tag; or one of the grandfathered tags. For a field carrying a
+/// tag, not a range: RFC 4647's `language-range` is the floor alone.
+// cite(RFC 5646 § 2.1): "script        = 4ALPHA              ; ISO 15924 code"
+// cite(RFC 5646 § 2.1): "region        = 2ALPHA              ; ISO 3166-1 code"
+// cite(RFC 5646 § 2.1): "variant       = 5*8alphanum         ; registered variants"
+// cite(RFC 5646 § 2.1): "extension     = singleton 1*("-" (2*8alphanum))"
+pub fn validate_language_tag_grammar(tag: &str) -> Result<(), LanguageTagDefect<'_>> {
+    validate_language_tag(tag)?;
+    const GRANDFATHERED: [&str; 26] = [
+        "en-gb-oed",
+        "i-ami",
+        "i-bnn",
+        "i-default",
+        "i-enochian",
+        "i-hak",
+        "i-klingon",
+        "i-lux",
+        "i-mingo",
+        "i-navajo",
+        "i-pwn",
+        "i-tao",
+        "i-tay",
+        "i-tsu",
+        "sgn-be-fr",
+        "sgn-be-nl",
+        "sgn-ch-de",
+        "art-lojban",
+        "cel-gaulish",
+        "no-bok",
+        "no-nyn",
+        "zh-guoyu",
+        "zh-hakka",
+        "zh-min",
+        "zh-min-nan",
+        "zh-xiang",
+    ];
+    if GRANDFATHERED.contains(&tag.to_ascii_lowercase().as_str()) {
+        return Ok(());
+    }
+    let subtags: Vec<&str> = tag.split('-').collect();
+    let alpha = |s: &str, n: std::ops::RangeInclusive<usize>| {
+        n.contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphabetic())
+    };
+    let alnum = |s: &str, n: std::ops::RangeInclusive<usize>| {
+        n.contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric())
+    };
+    let misplaced = |subtag, why| Err(LanguageTagDefect::Misplaced { subtag, why });
+    let private_use = |rest: &[&'_ str]| rest.iter().all(|s| alnum(s, 1..=8)) && !rest.is_empty();
+
+    let first = subtags[0];
+    if first.eq_ignore_ascii_case("x") {
+        return if private_use(&subtags[1..]) {
+            Ok(())
+        } else {
+            misplaced(first, "opens a private-use tag with no subtag after it")
+        };
+    }
+    if !alpha(first, 2..=8) {
+        return misplaced(
+            first,
+            "is the primary language, which RFC 5646 writes as two to eight letters",
+        );
+    }
+    let mut i = 1;
+    // Up to three extlangs, after a two- or three-letter language only.
+    if first.len() <= 3 {
+        let mut extlangs = 0;
+        while extlangs < 3 && subtags.get(i).is_some_and(|s| alpha(s, 3..=3)) {
+            i += 1;
+            extlangs += 1;
+        }
+    }
+    if subtags.get(i).is_some_and(|s| alpha(s, 4..=4)) {
+        i += 1;
+    }
+    if subtags
+        .get(i)
+        .is_some_and(|s| alpha(s, 2..=2) || (s.len() == 3 && s.bytes().all(|b| b.is_ascii_digit())))
+    {
+        i += 1;
+    }
+    while subtags.get(i).is_some_and(|s| {
+        alnum(s, 5..=8) || (s.len() == 4 && s.as_bytes()[0].is_ascii_digit() && alnum(s, 4..=4))
+    }) {
+        i += 1;
+    }
+    while let Some(singleton) = subtags
+        .get(i)
+        .copied()
+        .filter(|s| s.len() == 1 && !s.eq_ignore_ascii_case("x"))
+    {
+        let start = i + 1;
+        let mut end = start;
+        while subtags.get(end).is_some_and(|s| alnum(s, 2..=8)) {
+            end += 1;
+        }
+        if end == start {
+            return misplaced(
+                singleton,
+                "opens an extension with no subtag of two to eight characters after it",
+            );
+        }
+        i = end;
+    }
+    if let Some(x) = subtags
+        .get(i)
+        .copied()
+        .filter(|s| s.eq_ignore_ascii_case("x"))
+    {
+        return if private_use(&subtags[i + 1..]) {
+            Ok(())
+        } else {
+            misplaced(x, "opens private use with no subtag after it")
+        };
+    }
+    match subtags.get(i) {
+        None => Ok(()),
+        Some(extra) => misplaced(
+            extra,
+            "has no place where it is written: a langtag is a language, then at most one script, \
+             one region, any variants, extensions and private use, in that order",
+        ),
+    }
+}
+
 /// Whether a language tag names English: its primary language subtag is
 /// `en`, whatever region, script or variant follows. Tags are compared without
 /// regard to case.
@@ -186,6 +323,7 @@ pub fn names_english(tag: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rstest::rstest;
 
     #[test]
     fn names_english_reads_the_primary_subtag() {
@@ -335,5 +473,39 @@ mod tests {
     #[test]
     fn non_ascii_characters_are_rejected() {
         assert!(validate_language_tag("en-ç").is_err());
+    }
+
+    /// RFC 5646 § 2.1's positional grammar, past the floor: the forms a tag
+    /// takes, and the orders it does not.
+    #[rstest]
+    #[case("en", None)]
+    #[case("en-US", None)]
+    #[case("zh-Hant-TW", None)]
+    #[case("sr-Latn-RS", None)]
+    #[case("es-419", None)]
+    #[case("zh-yue-HK", None)]
+    #[case("de-CH-1996", None)]
+    #[case("sl-rozaj-biske", None)]
+    #[case("en-US-u-islamcal", None)]
+    #[case("en-a-bbb-x-a-ccc", None)]
+    #[case("x-whatever", None)]
+    #[case("qaa-Qaaa-QM-x-southern", None)]
+    #[case("i-klingon", None)]
+    #[case("zh-min-nan", None)]
+    #[case("e-US", Some("e"))]
+    #[case("en-US-GB", Some("GB"))]
+    #[case("en-US-Latn", Some("Latn"))]
+    #[case("en-a", Some("a"))]
+    #[case("en-x", Some("x"))]
+    #[case("x", Some("x"))]
+    #[case("en-a-b", Some("a"))]
+    fn a_tag_is_read_by_position(#[case] tag: &str, #[case] misplaced: Option<&str>) {
+        match (validate_language_tag_grammar(tag), misplaced) {
+            (Ok(()), None) => {}
+            (Err(LanguageTagDefect::Misplaced { subtag, .. }), Some(expected)) => {
+                assert_eq!(subtag, expected, "{tag}")
+            }
+            (other, _) => panic!("{tag}: {other:?}"),
+        }
     }
 }

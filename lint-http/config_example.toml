@@ -2711,6 +2711,11 @@ severity = "error"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.language_tag_malformed]
+# Language tag's subtags are in an order RFC 5646 does not write
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.language_tag_subtag_empty]
 # Language tag has an empty subtag
 # GRAMMAR obliges the sender, so this defaults to error.

@@ -6,18 +6,19 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::language::{
     tag_defect, LANGUAGE_TAG_CHARACTER_FORBIDDEN, LANGUAGE_TAG_EDGE_HYPHEN_FORBIDDEN,
-    LANGUAGE_TAG_EMPTY, LANGUAGE_TAG_LEADING_LETTER_MISSING, LANGUAGE_TAG_SUBTAG_EMPTY,
-    LANGUAGE_TAG_SUBTAG_LENGTH_INVALID, LANGUAGE_TAG_WHITESPACE_OR_CONTROL_FORBIDDEN, RFC_5646_2_1,
+    LANGUAGE_TAG_EMPTY, LANGUAGE_TAG_LEADING_LETTER_MISSING, LANGUAGE_TAG_MALFORMED,
+    LANGUAGE_TAG_SUBTAG_EMPTY, LANGUAGE_TAG_SUBTAG_LENGTH_INVALID,
+    LANGUAGE_TAG_WHITESPACE_OR_CONTROL_FORBIDDEN, RFC_5646_2_1,
 };
 use crate::violations::list::{LIST_MEMBER_EMPTY, RFC_9110_5_6_1_1};
 use crate::violations::ViolationDef;
 
 pub struct LanguageTagSyntax;
 
-/// The defects this rule reports — the seven the two productions agree on.
-/// They are the tag's, not this rule's: `link_header_valid` reads a tag out of
-/// an `hreflang` parameter through the same validator and will report the same
-/// seven.
+/// The defects this rule reports — the seven the two productions agree on,
+/// and the eighth, the order only a tag is held to. They are the tag's, not
+/// this rule's: `link_header_valid` reads a tag out of an `hreflang` parameter
+/// through the same validators and will report the same eight.
 static DECLARED: &[&ViolationDef] = &[
     &LIST_MEMBER_EMPTY,
     &LANGUAGE_TAG_EMPTY,
@@ -27,6 +28,7 @@ static DECLARED: &[&ViolationDef] = &[
     &LANGUAGE_TAG_SUBTAG_EMPTY,
     &LANGUAGE_TAG_LEADING_LETTER_MISSING,
     &LANGUAGE_TAG_SUBTAG_LENGTH_INVALID,
+    &LANGUAGE_TAG_MALFORMED,
 ];
 
 /// The specification references this rule declares, each named so a finding
@@ -73,7 +75,7 @@ impl RuleMeta for LanguageTagSyntax {
     }
 
     fn description(&self) -> &'static str {
-        "Check the language tags in `Content-Language` and the language ranges in `Accept-Language` for the syntax problems that are unambiguous: a non-alphanumeric character, whitespace, an empty subtag, a leading or trailing hyphen, a subtag longer than eight characters, and a first subtag holding anything but letters. Common forms pass — `en`, `en-US`, `zh-Hant`, `sr-Latn-RS`, `es-419`, and private-use tags like `x-custom`.\n\n**The two fields do not use the same production, and RFC 9110 §8.5.1 says so outright:** \"Accept-Language uses the broader `language-range` production defined in Section 12.5.4, whereas Content-Language uses the `language-tag` production defined below.\" A range is RFC 4647 §2.1; a tag is RFC 5646 §2.1. This rule's specifications used to claim that Accept-Language uses RFC 5646 tags, which is the opposite of what §8.5.1 says.\n\n**One validator serves both, and it checks only what the two productions agree on.** That is deliberate. RFC 4647 is explicit that a basic language range carries no well-formedness requirement at all — an ill-formed one \"will probably not match anything\", which is a statement about matching rather than a licence to reject it. So the check is set at the properties a range and a tag share, and **where they differ this rule is lenient toward Content-Language**: `en-US-Latn` is a conforming range and not a conforming tag (script must precede region), and `e` is a conforming range whose single letter no `language` alternative of RFC 5646 admits. Neither is reported. Being stricter would take two validators and a decision about how much of RFC 5646 to implement; being wrong in the other direction would report conforming `Accept-Language` values, which is worse.\n\n**`*` is skipped in Accept-Language and reported in Content-Language.** It is one of the two alternatives of `language-range` and is not a `language-tag`; `Content-Language = #language-tag` has no wildcard. The asymmetry belongs to the two grammars, not to this rule.\n\n**Weights are not read here.** In `Accept-Language` everything from the first `;` onward is stripped and left to `accept_language_weight_valid`; in `Content-Language` there is no `;` in the grammar, so one reaches the validator and is reported as the invalid character it is.\n\n**An octet outside visible US-ASCII is reported, not skipped.** Neither production has a quoted-string in it, so no such octet is ever legal here — and refusing to decode the value used to make the whole field line vanish, hiding any other defect on it.\n\n**Every field line of both fields is read**, since each is a list whose members may be spread across lines.\n\n**An empty list element is reported, and a field line holding no element at all is not.** §5.6.1.2 expands `#element` with every position bracketed and tells a recipient to ignore what that admits; §5.6.1.1 expands the same construct for a sender with nothing bracketed, and forbids generating an empty element. So `Accept-Language: en,,de` and `Content-Language: en,` are commas the sender may not write, while a bare `Content-Language:` is the zero-element list `#language-tag` does generate. The empty *tag* is a different finding and stays one: `;q=0.5` is a member the sender wrote with a weight and no range in front of it."
+        "Check the language tags in `Content-Language` and the language ranges in `Accept-Language` for the syntax problems that are unambiguous: a non-alphanumeric character, whitespace, an empty subtag, a leading or trailing hyphen, a subtag longer than eight characters, and a first subtag holding anything but letters. Common forms pass — `en`, `en-US`, `zh-Hant`, `sr-Latn-RS`, `es-419`, and private-use tags like `x-custom`.\n\n**The two fields do not use the same production, and RFC 9110 §8.5.1 says so outright:** \"Accept-Language uses the broader `language-range` production defined in Section 12.5.4, whereas Content-Language uses the `language-tag` production defined below.\" A range is RFC 4647 §2.1; a tag is RFC 5646 §2.1. This rule's specifications used to claim that Accept-Language uses RFC 5646 tags, which is the opposite of what §8.5.1 says.\n\n**One validator serves both, and it checks only what the two productions agree on.** That is deliberate. RFC 4647 is explicit that a basic language range carries no well-formedness requirement at all — an ill-formed one \"will probably not match anything\", which is a statement about matching rather than a licence to reject it. So that floor is all `Accept-Language` is held to. **A `Content-Language` is read a second time, against RFC 5646 §2.1's positional grammar**: a language of two to eight letters (a two- or three-letter one may carry up to three extlangs), then at most one script, at most one region, any variants, extensions each opened by a singleton with a subtag after it, and private use, in that order; or a private-use tag, or a grandfathered one. So `en-US-Latn` (script after region), `e` (a one-letter language), `en-US-GB` (two regions) and `en-a` (a singleton with nothing after it) are reported there as `language_tag_malformed`, and are conforming ranges in `Accept-Language`.\n\n**`*` is skipped in Accept-Language and reported in Content-Language.** It is one of the two alternatives of `language-range` and is not a `language-tag`; `Content-Language = #language-tag` has no wildcard. The asymmetry belongs to the two grammars, not to this rule.\n\n**Weights are not read here.** In `Accept-Language` everything from the first `;` onward is stripped and left to `accept_language_weight_valid`; in `Content-Language` there is no `;` in the grammar, so one reaches the validator and is reported as the invalid character it is.\n\n**An octet outside visible US-ASCII is reported, not skipped.** Neither production has a quoted-string in it, so no such octet is ever legal here — and refusing to decode the value used to make the whole field line vanish, hiding any other defect on it.\n\n**Every field line of both fields is read**, since each is a list whose members may be spread across lines.\n\n**An empty list element is reported, and a field line holding no element at all is not.** §5.6.1.2 expands `#element` with every position bracketed and tells a recipient to ignore what that admits; §5.6.1.1 expands the same construct for a sender with nothing bracketed, and forbids generating an empty element. So `Accept-Language: en,,de` and `Content-Language: en,` are commas the sender may not write, while a bare `Content-Language:` is the zero-element list `#language-tag` does generate. The empty *tag* is a different finding and stays one: `;q=0.5` is a member the sender wrote with a weight and no range in front of it."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -139,6 +141,11 @@ impl RuleMeta for LanguageTagSyntax {
                 label: Some("(Content-Language has no wildcard alternative)"),
                 snippet: "Content-Language: *",
             },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(a second region, which RFC 5646's langtag has no place for)"),
+                snippet: "Content-Language: en-US-GB",
+            },
         ]
     }
 }
@@ -166,21 +173,24 @@ impl Rule for LanguageTagSyntax {
             // probably not match anything", which is a statement about matching, not
             // a licence to reject it.
             //
-            // One validator serves both, and that is a choice rather than an
-            // oversight: it checks the properties the two productions agree on and
-            // nothing beyond. Where they differ it is lenient — `en-US-Latn` is a
-            // conforming range and not a conforming tag, and `e` is a conforming
-            // range whose single letter no `language` alternative admits — so a
-            // Content-Language carrying either goes unreported here. Being stricter
-            // would need two validators and a decision about how much of RFC 5646
-            // to implement; being wrong in the other direction would report
-            // conforming Accept-Language values, which is worse.
+            // One validator serves both as a floor: it checks the properties the
+            // two productions agree on. Where they differ, a Content-Language
+            // is read a second time against RFC 5646's positional grammar, so
+            // `en-US-Latn` and `e` are reported there and not in
+            // Accept-Language, where they are conforming ranges.
             // cite(RFC 9110 § 8.5.1): "HTTP uses language tags within the Accept-Language and Content-Language header fields.  Accept-Language uses the broader language-range production defined in Section 12.5.4, whereas Content-Language uses the language-tag production defined below."
             // cite(RFC 4647 § 2.1): "A basic language range differs from the language tags defined in [RFC4646] only in that there is no requirement that it be "well-formed" or be validated against the IANA Language Subtag Registry."
+            // A tag field is held to the tag's positional grammar besides the
+            // floor; a range field to the floor alone.
             let check_tag =
                 |hdr: &str, tag: &str, party: crate::lint::Party| -> Option<Violation> {
+                    let read = if hdr == "Content-Language" {
+                        crate::helpers::language::validate_language_tag_grammar
+                    } else {
+                        crate::helpers::language::validate_language_tag
+                    };
                     // cite(RFC 9110 § 8.5.1): "A language tag, as defined in [RFC5646], identifies a natural language spoken, written, or otherwise conveyed by human beings for communication of information to other human beings."
-                    if let Err(e) = crate::helpers::language::validate_language_tag(tag) {
+                    if let Err(e) = read(tag) {
                         return Some(ctx.by(party).report_with(
                             tag_defect(e),
                             format!(
@@ -602,7 +612,11 @@ mod tests {
         use crate::rules::{Compliance, RuleMeta as _};
         let rule = LanguageTagSyntax;
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
-        let reasons: [(&str, &str); 4] = [
+        let reasons: [(&str, &str); 5] = [
+            (
+                "Content-Language: en-US-GB",
+                "has no place where it is written",
+            ),
             ("Accept-Language: en_US", "invalid character '_'"),
             ("Content-Language: en-TooLongSubtag123", "too long"),
             ("Accept-Language: 123-US", "does not begin with a letter"),
@@ -855,5 +869,40 @@ mod tests {
             ),
             None => assert!(v.is_none(), "{field}: {value:?} drew {v:?}"),
         }
+    }
+
+    /// A tag field is read by position past the floor; a range field is not.
+    #[rstest]
+    #[case("content-language", "en-US-GB", true)]
+    #[case("content-language", "e", true)]
+    #[case("content-language", "en-US-Latn", true)]
+    #[case("content-language", "sr-Latn-RS", false)]
+    #[case("accept-language", "en-US-GB", false)]
+    #[case("accept-language", "e", false)]
+    fn a_tag_field_is_read_by_position(
+        #[case] field: &str,
+        #[case] value: &str,
+        #[case] reported: bool,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        if field == "content-language" {
+            tx.response.as_mut().unwrap().headers =
+                crate::test_helpers::make_headers_from_pairs(&[(field, value)]);
+        } else {
+            tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[(field, value)]);
+        }
+        let found = crate::test_helpers::run_rule_all(
+            &LanguageTagSyntax,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["language_tag_syntax"]),
+        );
+        assert_eq!(
+            found
+                .iter()
+                .any(|v| v.violation == "language_tag_malformed"),
+            reported,
+            "{field} {value}: {found:?}"
+        );
     }
 }
