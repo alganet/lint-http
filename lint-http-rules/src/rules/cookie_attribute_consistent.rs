@@ -833,12 +833,25 @@ impl CookieAttributeConsistent {
                 ),
                 crate::http_date::HttpDateDefect::SurroundingWhitespace
                 | crate::http_date::HttpDateDefect::Unparsable => {
-                    if crate::helpers::cookie::cookie_date_is_readable(value) {
+                    if let Some(at) = crate::helpers::cookie::cookie_date_instant(value) {
+                        // The instant § 5.1.1 reads, written the way § 4.1.1
+                        // asks: the operator is told the spelling to send,
+                        // which is the same expiry and nothing else. A year
+                        // past four digits has no rfc1123-date to write.
+                        // cite(RFC 6265 § 4.1.1): "expires-av        = "Expires=" sane-cookie-date"
+                        let repair = if (1..=9999).contains(&chrono::Datelike::year(&at)) {
+                            format!(
+                                ": write '{}', the same instant",
+                                at.format("%a, %d %b %Y %H:%M:%S GMT")
+                            )
+                        } else {
+                            String::new()
+                        };
                         ctx.report_with(
                             &COOKIE_EXPIRES_MALFORMED,
                             about(&format!(
                                 "Set-Cookie attribute 'Expires' is not an rfc1123-date, though \
-                                 § 5.1.1 reads it: '{value}'"
+                                 § 5.1.1 reads it: '{value}'{repair}"
                             )),
                         )
                     } else {
@@ -1526,6 +1539,34 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         )
+    }
+
+    /// An `Expires` § 5.1.1 reads and § 4.1.1 does not print is answered with
+    /// the rfc1123-date of the instant it names, so the repair changes the
+    /// spelling and nothing else.
+    #[rstest]
+    #[case(
+        "Mon, 19-Oct-2026 19:39:20 GMT",
+        "write 'Mon, 19 Oct 2026 19:39:20 GMT', the same instant"
+    )]
+    #[case(
+        "Sunday, 10-Jan-2027 15:49:31 GMT",
+        "write 'Sun, 10 Jan 2027 15:49:31 GMT', the same instant"
+    )]
+    #[case(
+        "Wed Sep 29 2027 02:27:24 GMT+0000 (Coordinated Universal Time)",
+        "write 'Wed, 29 Sep 2027 02:27:24 GMT', the same instant"
+    )]
+    fn a_readable_expires_is_answered_with_its_rfc1123_spelling(
+        #[case] expires: &str,
+        #[case] repair: &str,
+    ) {
+        let found: Vec<_> = all_set_cookie(&format!("n=1; Expires={expires}"))
+            .into_iter()
+            .filter(|v| v.violation == "cookie_expires_malformed")
+            .collect();
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].message.contains(repair), "{}", found[0].message);
     }
 
     /// The parsing algorithm's two length limits: a name and value past 4096

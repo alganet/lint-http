@@ -5658,7 +5658,7 @@ sources:
     snippet: Change the status of [RFC2109] to Historic (it has already been obsoleted by [RFC2965]).
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 867
+      line: 880
     - file: lint-http-rules/src/violations/cookie.rs
       line: 435
     - file: lint-http-rules/src/violations/cookie.rs
@@ -5699,6 +5699,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
       line: 702
+    - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
+      line: 841
     - file: lint-http-rules/src/violations/cookie.rs
       line: 1175
     - file: lint-http-rules/src/violations/cookie.rs
@@ -5716,7 +5718,7 @@ sources:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
       line: 558
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 886
+      line: 899
     - file: lint-http-rules/src/violations/cookie.rs
       line: 719
     - file: lint-http-rules/src/violations/cookie.rs
@@ -5774,7 +5776,7 @@ sources:
     snippet: (Notice that attributes with unrecognized attribute-names are ignored.)
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 868
+      line: 881
     - file: lint-http-rules/src/violations/cookie.rs
       line: 436
   - label: cookie_attribute_consistent (14)
