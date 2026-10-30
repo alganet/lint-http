@@ -8,6 +8,7 @@ use crate::helpers::shown::{describe_octet, shown_in_finding};
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::list::{LIST_MEMBER_EMPTY, RFC_9110_5_6_1_1};
+use crate::violations::method::{METHOD_CASE_INVALID, RFC_9110_9_1};
 use crate::violations::token::{
     token_character, RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN,
     TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
@@ -29,6 +30,7 @@ static DECLARED: &[&ViolationDef] = &[
     &LIST_MEMBER_EMPTY,
     &TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
     &TOKEN_CHARACTER_FORBIDDEN,
+    &METHOD_CASE_INVALID,
 ];
 
 impl AllowHeaderMethodTokensValid {
@@ -157,6 +159,27 @@ impl AllowHeaderMethodTokensValid {
                 ));
                 continue;
             }
+
+            // A registered method written in another case advertises a method
+            // of that other name, since the token is case-sensitive; telling it
+            // from a deployment's own lowercase method needs the names this
+            // deployment expects, so it is asked only when it configured them.
+            // cite(RFC 9110 § 9.1): "The method token is case-sensitive because it might be used as a gateway to object-based systems with case-sensitive method names."
+            let registered: &crate::helpers::rule_config::RegisteredMethods = ctx.state();
+            let folded = member.to_ascii_uppercase();
+            if folded != member
+                && !registered.registered_methods.iter().any(|r| r == member)
+                && registered.registered_methods.iter().any(|r| r == &folded)
+            {
+                out.push(ctx.by(party).report_with(
+                    &METHOD_CASE_INVALID,
+                    format!(
+                        "Allow in the {section} header section: member '{}' is '{folded}' written in another case. The method token is case-sensitive, so this advertises a method named '{}' and not {folded}: write {folded}",
+                        shown_in_finding(member),
+                        shown_in_finding(member),
+                    ),
+                ));
+            }
         }
 
         if saw_an_empty_element {
@@ -215,7 +238,30 @@ impl RuleMeta for AllowHeaderMethodTokensValid {
 
     fn config_example(&self) -> &'static str {
         r#"enabled = true
+# Optional: the method names this deployment expects spelled as defined; a
+# member that is one of them in another case is reported.
+registered_methods = ["GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "TRACE", "PATCH"]
 "#
+    }
+
+    /// The `registered_methods` array is optional here: without it the
+    /// members are read for their grammar alone.
+    fn prepare(&self, cfg: &crate::config::Config) -> anyhow::Result<crate::rules::ResolvedRule> {
+        let configured = cfg
+            .get_rule_config(self.id())
+            .and_then(|c| c.as_table())
+            .is_some_and(|t| t.contains_key("registered_methods"));
+        let state = if configured {
+            crate::helpers::rule_config::registered_methods(cfg, self.id())?
+        } else {
+            crate::helpers::rule_config::RegisteredMethods {
+                registered_methods: Vec::new(),
+            }
+        };
+        crate::rules::validate_rule_table(cfg, self.id())?;
+        Ok(crate::rules::ResolvedRule {
+            state: Box::new(state),
+        })
     }
 
     fn title(&self) -> Option<&'static str> {
@@ -223,7 +269,7 @@ impl RuleMeta for AllowHeaderMethodTokensValid {
     }
 
     fn description(&self) -> &'static str {
-        "Validates the `Allow` header field's own value — the set of methods a resource advertises as supported.\n\nThe field is `Allow = [ method *( OWS \",\" OWS method ) ]` (RFC 9110 §A), and a `method` is a `token` (§9.1). So every member must be `1*tchar`: `Allow: GET POST` names one member and no method, because SP is not a `tchar`, and `Allow: PO@T` fails on a delimiter (§5.6.2). No member may be empty — `Allow: GET,,POST` and `Allow: GET,` are lists a sender MUST NOT generate (§5.6.1.1).\n\n**An empty value is not an empty member, and this rule used to report it.** The production's outer brackets make a list of no methods a list, and §10.2.1 goes further than tolerating it: \"An empty Allow field value indicates that the resource allows no methods, which might occur in a 405 response if the resource has been temporarily disabled by configuration.\" So `Allow:` is a resource saying something, in the response the section names — and a rule reporting it contradicted the sentence it was written from. `Allow:   ` is the same value: §5.5 excludes whitespace around a field value before it is evaluated.\n\nWhere the field appears on several lines in one section, the lines are one value (§5.2), and an empty element written at either end of a line is counted in it — `Allow: GET,` followed by `Allow: POST` is reported. **An empty line is not an empty element, and this rule used to report one.** `Allow: GET` followed by `Allow:` is a line listing one method beside a line listing none; the comma §5.2 puts between them is the recipient's combination, and a line holding no element is the whole of an empty list rather than a member of the other line's. A value carrying an octet outside US-ASCII is measured rather than skipped: `obs-text` is an octet `field-content` admits and `token` does not, so the member is reported for not being a token, which is what is wrong with it. The finding names that octet — `0xC9`, not the code point some encoding would read it as — while the member beside it is shown escaped for legibility, so the two halves of the message are read differently on purpose.\n\n**Not reported: a method name written in an unexpected case.** `Allow: get, POST` advertises a method whose name is `get`, and the method token is case-sensitive (§9.1) — but nothing in §10.2.1 restricts which names a resource may advertise, and separating a mis-cased standard name from a deployment's own lowercase extension needs the registry. `request_method_token_valid` is the rule that asks that question, of a request's method, and it carries the required `registered_methods` array the question needs; making that array required here would silence this grammar check on every deployment that has not written one.\n\n**Not reported: whether the advertised methods are the right ones.** §10.2.1 says \"The actual set of allowed methods is defined by the origin server at the time of each request\", so no capture disagrees with an `Allow` list by holding a different one. A duplicated member is not reported either — the section calls the value a set in prose, and the production repeats `method` without restriction.\n\n**Not checked at all: \"A proxy MUST NOT modify the Allow header field\" (§10.2.1).** A capture records one message as this proxy saw it, not the same message before and after a hop, so the two values that requirement compares are never both present. It is left here as a decline rather than as an unremarked gap.\n\nScope: this rule reads header sections — a request's and a response's — and measures the value whatever protocol version carried it, because the production is written in the version-independent document. §10.2 places the field among response context fields; an `Allow` in a request is unusual rather than forbidden, so it is measured and not reported for being there. **A trailer section is not read.** Whether a field name may arrive as a trailer at all is §6.5.1's question, and it is asked of every name at once by `trailer_fields_valid` rather than field by field here — so an `Allow` in a trailer draws whatever that rule says about it and nothing from this one. Whether a 405 response carries the field at all is §15.5.6's question and `status_405_allow_valid`'s; whether an OPTIONS response carries it is `options_method_capabilities`'s."
+        "Validates the `Allow` header field's own value — the set of methods a resource advertises as supported.\n\nThe field is `Allow = [ method *( OWS \",\" OWS method ) ]` (RFC 9110 §A), and a `method` is a `token` (§9.1). So every member must be `1*tchar`: `Allow: GET POST` names one member and no method, because SP is not a `tchar`, and `Allow: PO@T` fails on a delimiter (§5.6.2). No member may be empty — `Allow: GET,,POST` and `Allow: GET,` are lists a sender MUST NOT generate (§5.6.1.1).\n\n**An empty value is not an empty member, and this rule used to report it.** The production's outer brackets make a list of no methods a list, and §10.2.1 goes further than tolerating it: \"An empty Allow field value indicates that the resource allows no methods, which might occur in a 405 response if the resource has been temporarily disabled by configuration.\" So `Allow:` is a resource saying something, in the response the section names — and a rule reporting it contradicted the sentence it was written from. `Allow:   ` is the same value: §5.5 excludes whitespace around a field value before it is evaluated.\n\nWhere the field appears on several lines in one section, the lines are one value (§5.2), and an empty element written at either end of a line is counted in it — `Allow: GET,` followed by `Allow: POST` is reported. **An empty line is not an empty element, and this rule used to report one.** `Allow: GET` followed by `Allow:` is a line listing one method beside a line listing none; the comma §5.2 puts between them is the recipient's combination, and a line holding no element is the whole of an empty list rather than a member of the other line's. A value carrying an octet outside US-ASCII is measured rather than skipped: `obs-text` is an octet `field-content` admits and `token` does not, so the member is reported for not being a token, which is what is wrong with it. The finding names that octet — `0xC9`, not the code point some encoding would read it as — while the member beside it is shown escaped for legibility, so the two halves of the message are read differently on purpose.\n\n**A method name written in another case is read where the deployment names its methods.** `Allow: get, POST` advertises a method whose name is `get`, and the method token is case-sensitive (§9.1) — but nothing in §10.2.1 restricts which names a resource may advertise, and separating a mis-cased standard name from a deployment's own lowercase extension needs the names it expects. So the rule takes an optional `registered_methods` array, as `request_method_token_valid` and `cors_response_header_syntax` take a required one: where it is set, a member that is one of those names in another case, and not itself one of them, is `method_case_invalid`; where it is not, only the grammar is read, so the check stays on for every deployment that has not written one.\n\n**Not reported: whether the advertised methods are the right ones.** §10.2.1 says \"The actual set of allowed methods is defined by the origin server at the time of each request\", so no capture disagrees with an `Allow` list by holding a different one. A duplicated member is not reported either — the section calls the value a set in prose, and the production repeats `method` without restriction.\n\n**Not checked at all: \"A proxy MUST NOT modify the Allow header field\" (§10.2.1).** A capture records one message as this proxy saw it, not the same message before and after a hop, so the two values that requirement compares are never both present. It is left here as a decline rather than as an unremarked gap.\n\nScope: this rule reads header sections — a request's and a response's — and measures the value whatever protocol version carried it, because the production is written in the version-independent document. §10.2 places the field among response context fields; an `Allow` in a request is unusual rather than forbidden, so it is measured and not reported for being there. **A trailer section is not read.** Whether a field name may arrive as a trailer at all is §6.5.1's question, and it is asked of every name at once by `trailer_fields_valid` rather than field by field here — so an `Allow` in a trailer draws whatever that rule says about it and nothing from this one. Whether a 405 response carries the field at all is §15.5.6's question and `status_405_allow_valid`'s; whether an OPTIONS response carries it is `options_method_capabilities`'s."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -234,6 +280,7 @@ impl RuleMeta for AllowHeaderMethodTokensValid {
             RFC_9110_5_6_2,
             RFC_9110_5_5,
             RFC_9110_2_2,
+            RFC_9110_9_1,
         ]
     }
 
@@ -438,7 +485,7 @@ mod tests {
             &rule,
             &tx,
             &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+            &crate::test_helpers::make_shipped_config(&rule),
         )
     }
 
@@ -476,7 +523,7 @@ mod tests {
             &rule,
             &tx,
             &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+            &crate::test_helpers::make_shipped_config(&rule),
         )
     }
 
@@ -491,9 +538,11 @@ mod tests {
     #[case("GET, , POST", false, true)]
     #[case("GET POST", false, true)]
     #[case("GET, PO@T", false, true)]
-    // A name in another case is a `token`, and which names a resource may advertise
-    // is not this rule's question.
-    #[case("get, POST", false, false)]
+    // A name in another case is a `token`; under the shipped config's
+    // `registered_methods` a registered one is reported for its case, and a
+    // lowercase name the list does not hold is the deployment's own.
+    #[case("get, POST", false, true)]
+    #[case("purge, POST", false, false)]
     // Response header variants exercising the response branch.
     #[case("GET, , POST", true, true)]
     #[case("GET, PO@T", true, true)]
@@ -615,7 +664,7 @@ mod tests {
             &rule,
             &tx,
             &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+            &crate::test_helpers::make_shipped_config(&rule),
         );
         assert_eq!(found.len(), 2, "each section carries its own finding");
         let parties: Vec<_> = found.iter().filter_map(|v| v.party).collect();
@@ -733,7 +782,7 @@ mod tests {
             &rule,
             &tx,
             &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+            &crate::test_helpers::make_shipped_config(&rule),
         )
         .is_none());
     }
@@ -806,5 +855,51 @@ mod tests {
 
         rule.prepare(&cfg)?;
         Ok(())
+    }
+
+    /// A registered method in another case is asked only where the deployment
+    /// names its methods; its own lowercase method, and a member spelled as
+    /// registered, are not reported.
+    #[rstest]
+    #[case(Some(&["GET", "POST"][..]), "get, POST", true)]
+    #[case(Some(&["GET", "POST"][..]), "GET, Post", true)]
+    #[case(Some(&["GET", "POST", "purge"][..]), "GET, purge", false)]
+    #[case(Some(&["GET", "POST"][..]), "GET, purge", false)]
+    #[case(None, "get, POST", false)]
+    fn a_registered_method_in_another_case_is_read_where_names_are_configured(
+        #[case] registered: Option<&[&str]>,
+        #[case] value: &str,
+        #[case] reported: bool,
+    ) {
+        let mut table = toml::map::Map::new();
+        table.insert("enabled".into(), toml::Value::Boolean(true));
+        if let Some(names) = registered {
+            table.insert(
+                "registered_methods".into(),
+                toml::Value::Array(
+                    names
+                        .iter()
+                        .map(|n| toml::Value::String(n.to_string()))
+                        .collect(),
+                ),
+            );
+        }
+        let mut cfg = crate::config::Config::default();
+        cfg.rules.insert(
+            "allow_header_method_tokens_valid".into(),
+            toml::Value::Table(table),
+        );
+        let tx = crate::test_helpers::make_test_transaction_with_response(405, &[("allow", value)]);
+        let found = crate::test_helpers::run_rule_all(
+            &AllowHeaderMethodTokensValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg,
+        );
+        assert_eq!(
+            found.iter().any(|v| v.violation == "method_case_invalid"),
+            reported,
+            "{registered:?} {value}: {found:?}"
+        );
     }
 }

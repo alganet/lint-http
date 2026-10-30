@@ -10078,7 +10078,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
       line: 242
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
-      line: 53
+      line: 55
     - file: lint-http-rules/src/rules/context_fields_direction.rs
       line: 60
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
@@ -10300,7 +10300,7 @@ sources:
     snippet: The response header fields below provide additional information about the response, beyond what is implied by the status code, including information about the server, about the target resource, or about related resources.
     cited_by:
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
-      line: 55
+      line: 57
     - file: lint-http-rules/src/rules/context_fields_direction.rs
       line: 59
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
@@ -10316,7 +10316,7 @@ sources:
     snippet: An empty Allow field value indicates that the resource allows no methods, which might occur in a 405 response if the resource has been temporarily disabled by configuration.
     cited_by:
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
-      line: 80
+      line: 82
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 67
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
@@ -10328,7 +10328,7 @@ sources:
     snippet: The purpose of this field is strictly to inform the recipient of valid request methods associated with the resource.
     cited_by:
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
-      line: 54
+      line: 56
     - file: lint-http-rules/src/violations/method.rs
       line: 372
   - label: allow_header_method_tokens_valid (4)
@@ -10336,19 +10336,19 @@ sources:
     snippet: 'Empty elements do not contribute to the count of elements present.  A recipient MUST parse and ignore a reasonable number of empty list elements: enough to handle common mistakes by senders that merge values, but not so much that they could be used as a denial-of-service mechanism.'
     cited_by:
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
-      line: 107
+      line: 109
   - label: Allow grammar, sender-expanded
     section: § A
     snippet: Allow = [ method *( OWS "," OWS method ) ]
     cited_by:
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
-      line: 79
+      line: 81
   - label: allow_header_method_tokens_valid (5)
     section: § A
     snippet: method = token minute = 2DIGIT
     cited_by:
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
-      line: 128
+      line: 130
     - file: lint-http-rules/src/rules/http2_pseudo_headers_valid.rs
       line: 385
     - file: lint-http-rules/src/rules/http3_pseudo_headers_valid.rs
@@ -11950,7 +11950,7 @@ sources:
     - file: lint-http-core/src/lint.rs
       line: 330
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
-      line: 255
+      line: 302
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 502
     - file: lint-http-rules/src/rules/expect_header_valid.rs
@@ -12394,7 +12394,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 394
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
-      line: 106
+      line: 108
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 1091
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
@@ -13294,7 +13294,7 @@ sources:
     - file: lint-http-rules/src/helpers/word.rs
       line: 88
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
-      line: 96
+      line: 98
     - file: lint-http-rules/src/rules/range_header_syntax.rs
       line: 200
     - file: lint-http-rules/src/rules/status_405_allow_valid.rs
@@ -13378,7 +13378,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
       line: 125
     - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
-      line: 81
+      line: 83
     - file: lint-http-rules/src/rules/connection_header_tokens_valid.rs
       line: 78
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
@@ -13801,6 +13801,8 @@ sources:
       line: 243
     - file: lint-http-rules/src/rules/accept_patch_header_valid.rs
       line: 420
+    - file: lint-http-rules/src/rules/allow_header_method_tokens_valid.rs
+      line: 167
     - file: lint-http-rules/src/rules/cache_coherence.rs
       line: 65
     - file: lint-http-rules/src/rules/cached_validators_reused.rs
