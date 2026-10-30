@@ -2665,13 +2665,19 @@ sources:
       line: 84
   - label: activate_storage_access_valid (4)
     section: § 4.2
+    snippet: If storageAccessStatus is not "inactive", return failure.
+    cited_by:
+    - file: lint-http-rules/src/rules/activate_storage_access_valid.rs
+      line: 223
+  - label: activate_storage_access_valid (5)
+    section: § 4.2
     snippet: If the result of byte-serializing a request origin with request is not allowedOrigin’s value, then return failure.
     cited_by:
     - file: lint-http-rules/src/rules/activate_storage_access_valid.rs
-      line: 218
+      line: 224
     - file: lint-http-rules/src/violations/activate_storage_access.rs
-      line: 126
-  - label: activate_storage_access_valid (5)
+      line: 131
+  - label: activate_storage_access_valid (6)
     section: § 4.2
     snippet: If value is not a token, return failure.
     cited_by:
@@ -2679,7 +2685,7 @@ sources:
       line: 151
     - file: lint-http-rules/src/violations/activate_storage_access.rs
       line: 42
-  - label: activate_storage_access_valid (6)
+  - label: activate_storage_access_valid (7)
     section: § 4.2
     snippet: Let parsedHeader be the result of getting a structured field value given "Activate-Storage-Access" and "item" from response’s header list.
     cited_by:

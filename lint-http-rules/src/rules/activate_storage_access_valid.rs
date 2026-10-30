@@ -42,7 +42,7 @@ impl RuleMeta for ActivateStorageAccessValid {
     }
 
     fn description(&self) -> &'static str {
-        "Validate the `Activate-Storage-Access` response header, with which a server asks the user agent to activate an existing storage-access permission: `load` before loading a document, or `retry` to send the request again with unpartitioned cookies. Storage Access Headers § 4.2 makes it a Structured Field Item whose value is a Token, and defines one parameter, `allowed-origin`, a String.\n\nThe rule reads what § 4.2's two checks do with an Item that parsed, and reports each header the user agent reads and then ignores:\n\n- a value that is not a Token (`\"load\"`), or a Token other than `load` and `retry` (`Load`: Tokens keep their case);\n- a `retry` with no `allowed-origin`, which the retry check refuses outright;\n- an `allowed-origin` that is neither a String nor the Token `*`;\n- an `allowed-origin` String that is not the request's origin as its `Origin` field states it, or the String `\"*\"`, which matches no origin (the wildcard is the Token `*`).\n\nWhether the line parses as an Item at all is `structured_headers_valid`'s finding, as is the field written on two lines."
+        "Validate the `Activate-Storage-Access` response header, with which a server asks the user agent to activate an existing storage-access permission: `load` before loading a document, or `retry` to send the request again with unpartitioned cookies. Storage Access Headers § 4.2 makes it a Structured Field Item whose value is a Token, and defines one parameter, `allowed-origin`, a String.\n\nThe rule reads what § 4.2's two checks do with an Item that parsed, and reports each header the user agent reads and then ignores:\n\n- a value that is not a Token (`\"load\"`), or a Token other than `load` and `retry` (`Load`: Tokens keep their case);\n- a `retry` with no `allowed-origin`, which the retry check refuses outright;\n- an `allowed-origin` that is neither a String nor the Token `*`;\n- an `allowed-origin` String that is the String `\"*\"`, which matches no origin (the wildcard is the Token `*`), or that is not the request origin's serialization, asked only of a request whose `Sec-Fetch-Storage-Access` is `inactive`, the one the retry check runs for; an `Origin` writing a default port out or a capital is compared as it serializes.\n\nWhether the line parses as an Item at all is `structured_headers_valid`'s finding, as is the field written on two lines."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -215,20 +215,35 @@ impl Rule for ActivateStorageAccessValid {
                     "Activate-Storage-Access's allowed-origin is the String \"*\", which the retry check compares with the request's origin and no origin is; the wildcard is the Token: write allowed-origin=*".into(),
                 ));
             }
+            // The origin is compared only where the check runs: the request's
+            // storage access is "inactive", which a user agent states in
+            // Sec-Fetch-Storage-Access, and the value compared is the request
+            // origin's serialization, which an `Origin` writing a default port
+            // out or a capital does not spell.
+            // cite(Storage Access Headers § 4.2): "If storageAccessStatus is not "inactive", return failure."
             // cite(Storage Access Headers § 4.2): "If the result of byte-serializing a request origin with request is not allowedOrigin’s value, then return failure."
+            let status = crate::helpers::headers::first_field_line_as_written(
+                &tx.request.headers,
+                "sec-fetch-storage-access",
+            )?;
+            if crate::helpers::structured_fields::item_bare(&status)? != "inactive" {
+                return None;
+            }
             let origins =
                 crate::helpers::headers::field_lines_as_written(&tx.request.headers, "origin");
             let [origin] = origins.as_slice() else {
                 return None;
             };
             let origin = crate::helpers::headers::trim_ows(origin);
-            (origin != named).then(|| {
+            let serialized = crate::helpers::origin::ascii_serialized_origin(origin)
+                .unwrap_or_else(|| origin.to_string());
+            (serialized != named).then(|| {
                 ctx.report_with(
                     &ACTIVATE_STORAGE_ACCESS_ALLOWED_ORIGIN_CONFLICTING,
                     format!(
-                        "Activate-Storage-Access's allowed-origin is '{}', and the request's origin is '{}': the retry check compares the two as bytes, so this request is not retried",
+                        "Activate-Storage-Access's allowed-origin is '{}', and the request's origin serializes to '{}': the retry check compares the two as bytes, so this request is not retried",
                         crate::helpers::shown::shown_in_finding(&named),
-                        crate::helpers::shown::shown_in_finding(origin)
+                        crate::helpers::shown::shown_in_finding(&serialized)
                     ),
                 )
             })
@@ -327,6 +342,17 @@ mod tests {
         Some("activate_storage_access_allowed_origin_conflicting")
     )]
     #[case::unparsed("load;;", None, None)]
+    // The origin is compared as the request origin serializes.
+    #[case::retry_default_port_written(
+        "retry; allowed-origin=\"https://a.example\"",
+        Some("https://a.example:443"),
+        None
+    )]
+    #[case::retry_capital_host(
+        "retry; allowed-origin=\"https://a.example\"",
+        Some("https://A.EXAMPLE"),
+        None
+    )]
     fn each_check_failure_is_reported(
         #[case] value: &str,
         #[case] origin: Option<&str>,
@@ -337,8 +363,10 @@ mod tests {
             &[("activate-storage-access", value)],
         );
         if let Some(origin) = origin {
-            tx.request.headers =
-                crate::test_helpers::make_headers_from_pairs(&[("origin", origin)]);
+            tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[
+                ("origin", origin),
+                ("sec-fetch-storage-access", "inactive"),
+            ]);
         }
         let found = crate::test_helpers::run_rule_all(
             &ActivateStorageAccessValid,
@@ -356,6 +384,50 @@ mod tests {
             Vec::from_iter(expected),
             "{value:?} {origin:?}: {found:?}"
         );
+    }
+
+    /// The retry check runs only for a request whose storage access is
+    /// inactive, so the origin is compared only there: a request stating no
+    /// status, or another one, is not retried whatever the origin.
+    #[rstest]
+    #[case(None, false)]
+    #[case(Some("none"), false)]
+    #[case(Some("active"), false)]
+    #[case(Some("inactive"), true)]
+    fn the_origin_is_asked_only_where_the_retry_check_runs(
+        #[case] status: Option<&str>,
+        #[case] reported: bool,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[(
+                "activate-storage-access",
+                "retry; allowed-origin=\"https://a.example\"",
+            )],
+        );
+        let mut pairs = vec![("origin", "https://b.example")];
+        if let Some(status) = status {
+            pairs.push(("sec-fetch-storage-access", status));
+        }
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&pairs);
+        let found = crate::test_helpers::run_rule_all(
+            &ActivateStorageAccessValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "activate_storage_access_valid",
+            ]),
+        );
+        assert_eq!(!found.is_empty(), reported, "{status:?}: {found:?}");
+        if reported {
+            assert!(
+                found[0]
+                    .message
+                    .contains("serializes to 'https://b.example'"),
+                "{}",
+                found[0].message
+            );
+        }
     }
 
     #[test]

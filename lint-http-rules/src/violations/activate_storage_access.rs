@@ -117,9 +117,14 @@ defects! {
     ///
     /// The retry check compares the String with the request's serialized
     /// origin, byte for byte, and returns failure when they differ, so the
-    /// request is not retried. Read only where the request states its origin
-    /// in one `Origin` line; the String `"*"` is reported regardless, since the
-    /// wildcard is the Token `*` and the String matches nothing.
+    /// request is not retried. Read only where the check runs and the request
+    /// states its origin in one `Origin` line: the check fails before it reads
+    /// the header unless the request's storage access is "inactive", which a
+    /// user agent states in `Sec-Fetch-Storage-Access`. The origin compared is
+    /// the `Origin` value's serialization, so a default port written out or a
+    /// capital there is not a difference. The String `"*"` is reported
+    /// regardless, since the wildcard is the Token `*` and the String matches
+    /// nothing.
     ///
     /// `warn`, with the rest of this subject.
     ///
