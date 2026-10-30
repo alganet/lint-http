@@ -34,14 +34,17 @@ A `%` must open a well-formed `pct-encoded` triplet, and a value that carries a 
 - [uri_bracket_forbidden](../violations/uri_bracket_forbidden.md) — Path, query or fragment holds a square bracket
 - [uri_character_forbidden](../violations/uri_character_forbidden.md) — Value holds a character no URI is written with
 - [uri_fragment_character_forbidden](../violations/uri_fragment_character_forbidden.md) — A fragment holds a number sign of its own
+- [uri_host_ambiguous](../violations/uri_host_ambiguous.md) — A reference's host is read as a name by RFC 3986 and as another IPv4 address by a browser
 - [uri_host_bracket_forbidden](../violations/uri_host_bracket_forbidden.md) — Host holds a square bracket outside an IP literal
 - [uri_host_character_forbidden](../violations/uri_host_character_forbidden.md) — Host holds a character outside the registered-name alphabet
 - [uri_host_closing_bracket_missing](../violations/uri_host_closing_bracket_missing.md) — Host opens an IP literal and never closes it
 - [uri_host_empty](../violations/uri_host_empty.md) — An http or https reference names no host
+- [uri_host_invalid](../violations/uri_host_invalid.md) — A reference's host ends in a number a browser's URL parser refuses as an IPv4 address
 - [uri_host_ip_literal_delimiter_missing](../violations/uri_host_ip_literal_delimiter_missing.md) — An IPv6 address is written without the brackets that mark it
 - [uri_host_ip_literal_malformed](../violations/uri_host_ip_literal_malformed.md) — Host is written as an IP literal and is not one
 - [uri_host_trailing_character_forbidden](../violations/uri_host_trailing_character_forbidden.md) — Host carries something after the bracket that closes its IP literal
 - [uri_port_character_forbidden](../violations/uri_port_character_forbidden.md) — Port holds a character that is not a digit
+- [uri_port_invalid](../violations/uri_port_invalid.md) — A reference's port is past the sixteen bits a URL's port holds
 - [uri_scheme_character_forbidden](../violations/uri_scheme_character_forbidden.md) — URI scheme holds a character outside letters, digits, '+', '-' and '.'
 - [uri_scheme_empty](../violations/uri_scheme_empty.md) — URI scheme is empty
 - [uri_scheme_leading_letter_missing](../violations/uri_scheme_leading_letter_missing.md) — URI scheme does not begin with a letter
@@ -63,6 +66,8 @@ A `%` must open a well-formed `pct-encoded` triplet, and a value that carries a 
 - [RFC 3986 §3.2.2](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.2.2): Host — `host = IP-literal / IPv4address / reg-name`, where the square brackets of the IP literal are the only ones the URI syntax admits anywhere
 - [RFC 3986 §3.2.3](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.2.3): Port — `port = *DIGIT`, which has no lower bound, no upper bound, and admits the empty string
 - [RFC 3986 §3.5](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.5): Fragment: indicated by a number sign and terminated by the end of the URI; separated from the rest of the URI before a dereference and resolved solely by the user agent
+- [URL §4.1](https://url.spec.whatwg.org/#url-representation): URL representation — a URL's port is null or a 16-bit unsigned integer, which bounds the digits a serialized origin's port may hold
+- [URL §3.5](https://url.spec.whatwg.org/#host-parsing): Host parsing — a host that ends in a number is parsed as an IPv4 address, whose parts may be octal or hexadecimal and fewer than four, and which fails past 255 per part or past four parts
 
 ## Configuration
 
@@ -149,4 +154,25 @@ Location: /next#section#2
 ```http
 HTTP/1.1 302 Found
 Location: https://www.example.com@attacker.example/login
+```
+
+### ❌ Bad a port past sixteen bits, which a browser's URL parser refuses
+
+```http
+HTTP/1.1 302 Found
+Location: https://www.example.com:65536/
+```
+
+### ❌ Bad a host ending in a number no IPv4 parser accepts
+
+```http
+HTTP/1.1 302 Found
+Location: https://256.1.1.1/
+```
+
+### ❌ Bad an octal IPv4 part, which a browser reads as 8.0.0.1
+
+```http
+HTTP/1.1 302 Found
+Location: https://010.0.0.1/
 ```

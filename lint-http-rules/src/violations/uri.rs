@@ -34,7 +34,17 @@ use crate::helpers::scheme::SchemeNameDefect;
 use crate::lint::Severity;
 use crate::lint::Strength;
 use crate::rules::SpecRef;
+use crate::violations::origin::URL_4_1;
 use crate::violations::request_target::RFC_3986_3_5;
+
+/// Where a browser's URL parser reads a host that ends in a number: as an
+/// IPv4 address, in decimal, octal or hexadecimal parts.
+pub const URL_3_5: SpecRef = SpecRef {
+    spec: "URL",
+    section: Some("3.5"),
+    url: "https://url.spec.whatwg.org/#host-parsing",
+    note: "Host parsing — a host that ends in a number is parsed as an IPv4 address, whose parts may be octal or hexadecimal and fewer than four, and which fails past 255 per part or past four parts",
+};
 use crate::violations::{defects, ViolationDef};
 
 /// The scheme name: one production, and the three ways a value is not it.
@@ -539,6 +549,75 @@ defects! {
         message: "",
         default_severity: Severity::Warn,
         spec: &[RFC_3986_3_2_3],
+    }
+
+    /// An `http` or `https` reference whose port RFC 3986 admits and a
+    /// browser's URL parser refuses: `https://a.example:65536/`.
+    ///
+    /// `port = *DIGIT` bounds nothing, and the URL Standard makes a URL's
+    /// port a 16-bit unsigned integer, so its parser fails on a wider one and
+    /// a redirect to it goes nowhere. The bound is from outside the
+    /// production, as `origin_port_invalid`'s is for the same number in an
+    /// origin.
+    ///
+    /// `warn`, with `origin_port_invalid`: no keyword binds the sender to the
+    /// width, and the reference the sender meant is followed by no browser.
+    ///
+    // cite(URL § 4.1): "A URL’s port is either null or a 16-bit unsigned integer that identifies a networking port."
+    URI_PORT_INVALID = {
+        id: "uri_port_invalid",
+        title: "A reference's port is past the sixteen bits a URL's port holds",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[URL_4_1],
+        strength: Strength::Unstated,
+    }
+
+    /// An `http` or `https` reference whose host RFC 3986 reads as a
+    /// registered name and a browser's URL parser refuses as an IPv4 address:
+    /// `https://256.1.1.1/`, `https://1.2.3.4.5/`.
+    ///
+    /// The URL Standard's host parser reads a host that ends in a number as an
+    /// IPv4 address, and fails on one whose parts are out of range or too
+    /// many, so a redirect to it goes nowhere. RFC 3986's `reg-name` generates
+    /// every one of them, which is why no grammar entry is drawn.
+    ///
+    /// `warn`, with `origin_port_invalid`: a bound the URL Standard sets
+    /// outside the production, stated by no keyword, and the reference is
+    /// followed by no browser.
+    ///
+    // cite(URL § 3.5): "If parts’s size is greater than 4, IPv4-too-many-parts validation error, return failure."
+    // cite(URL § 3.5): "If any but the last item in numbers is greater than 255, then return failure."
+    URI_HOST_INVALID = {
+        id: "uri_host_invalid",
+        title: "A reference's host ends in a number a browser's URL parser refuses as an IPv4 address",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[URL_3_5],
+        strength: Strength::Unstated,
+    }
+
+    /// An `http` or `https` reference whose host RFC 3986 reads as a
+    /// registered name and a browser's URL parser reads as an IPv4 address
+    /// written another way: `https://010.0.0.1/` is 8.0.0.1, `https://0x7f.1/`
+    /// is 127.0.0.1.
+    ///
+    /// The URL Standard's IPv4 number parser reads a leading `0` as octal and
+    /// `0x` as hexadecimal, and fewer than four parts as a shorter address, so
+    /// the two readers send the client to different places, and the one a
+    /// browser takes is an address the value does not spell.
+    ///
+    /// `warn`, with `origin_port_invalid`: the URL Standard's reading, outside
+    /// RFC 3986's production, and no keyword.
+    ///
+    // cite(URL § 3.5): "If parsing last as an IPv4 number does not return failure, then return true."
+    URI_HOST_AMBIGUOUS = {
+        id: "uri_host_ambiguous",
+        title: "A reference's host is read as a name by RFC 3986 and as another IPv4 address by a browser",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[URL_3_5],
+        strength: Strength::Unstated,
     }
 }
 

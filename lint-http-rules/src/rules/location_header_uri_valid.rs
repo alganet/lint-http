@@ -80,6 +80,9 @@ static DECLARED: &[&ViolationDef] = &[
     &URI_USERINFO_FORBIDDEN,
     &FIELD_LINE_DUPLICATED,
     &LOCATION_EMPTY,
+    &crate::violations::uri::URI_PORT_INVALID,
+    &crate::violations::uri::URI_HOST_INVALID,
+    &crate::violations::uri::URI_HOST_AMBIGUOUS,
 ];
 
 /// The specification references this rule declares, each named so a finding
@@ -144,6 +147,8 @@ impl RuleMeta for LocationHeaderUriValid {
             RFC_3986_3_2_2,
             RFC_3986_3_2_3,
             RFC_3986_3_5,
+            crate::violations::origin::URL_4_1,
+            crate::violations::uri::URL_3_5,
         ]
     }
 
@@ -212,6 +217,21 @@ impl RuleMeta for LocationHeaderUriValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("an `https` reference may not carry a userinfo, and a redirect to one may hide where it leads"),
                 snippet: "HTTP/1.1 302 Found\nLocation: https://www.example.com@attacker.example/login",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("a port past sixteen bits, which a browser's URL parser refuses"),
+                snippet: "HTTP/1.1 302 Found\nLocation: https://www.example.com:65536/",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("a host ending in a number no IPv4 parser accepts"),
+                snippet: "HTTP/1.1 302 Found\nLocation: https://256.1.1.1/",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("an octal IPv4 part, which a browser reads as 8.0.0.1"),
+                snippet: "HTTP/1.1 302 Found\nLocation: https://010.0.0.1/",
             },
         ]
     }
@@ -449,7 +469,44 @@ impl Rule for LocationHeaderUriValid {
                 ));
             }
 
-            None
+            // A well-formed authority a browser reads otherwise: the URL
+            // Standard bounds a port to sixteen bits and reads a host that
+            // ends in a number as an IPv4 address, where RFC 3986 reads a
+            // registered name, so the redirect a browser follows goes nowhere
+            // or to an address the value does not spell.
+            // cite(URL § 4.1): "A URL’s port is either null or a 16-bit unsigned integer that identifies a networking port."
+            // cite(URL § 3.5): "If any but the last item in numbers is greater than 255, then return failure."
+            use crate::helpers::authority::UrlAuthorityReading;
+            let shown = crate::helpers::shown::shown_in_finding(value);
+            match crate::helpers::authority::url_standard_reading(value)? {
+                UrlAuthorityReading::PortTooWide(port) => Some(ctx.report_with(
+                    &crate::violations::uri::URI_PORT_INVALID,
+                    format!(
+                        "Location value '{shown}' names port {port}, which RFC 3986 admits and a \
+                         browser's URL parser refuses, since a URL's port is a 16-bit unsigned \
+                         integer: the redirect goes nowhere"
+                    ),
+                )),
+                UrlAuthorityReading::HostRefused(host) => Some(ctx.report_with(
+                    &crate::violations::uri::URI_HOST_INVALID,
+                    format!(
+                        "Location value '{shown}' has the host '{}', which ends in a number, so a \
+                         browser's URL parser reads it as an IPv4 address and refuses it, where \
+                         RFC 3986 reads a registered name: the redirect goes nowhere",
+                        crate::helpers::shown::shown_in_finding(host)
+                    ),
+                )),
+                UrlAuthorityReading::HostReadAs { host, address } => Some(ctx.report_with(
+                    &crate::violations::uri::URI_HOST_AMBIGUOUS,
+                    format!(
+                        "Location value '{shown}' has the host '{}', which RFC 3986 reads as a \
+                         registered name and a browser's URL parser reads as the IPv4 address \
+                         {address}, so the redirect goes to an address the value does not spell: \
+                         write {address}",
+                        crate::helpers::shown::shown_in_finding(host)
+                    ),
+                )),
+            }
         };
         // The repetition is one finding, and each distinct line is still a
         // reference its sender wrote.
@@ -1011,6 +1068,55 @@ mod tests {
             }
             // Each of these is a reference the rule has nothing to say about.
             None => assert!(v.is_none(), "{}: {v:?}", String::from_utf8_lossy(value)),
+        }
+    }
+
+    /// A well-formed authority a browser's URL parser refuses or reads as
+    /// another address, on an `http` or `https` reference or a network-path
+    /// one; under another scheme the host is opaque to it, and a dotted quad
+    /// written as itself is no difference.
+    #[rstest]
+    #[case("https://a.example:65536/", Some("uri_port_invalid"), "port 65536")]
+    #[case("https://a.example:065536/", Some("uri_port_invalid"), "port 065536")]
+    #[case("https://256.1.1.1/", Some("uri_host_invalid"), "'256.1.1.1'")]
+    #[case("http://1.2.3.4.5/", Some("uri_host_invalid"), "'1.2.3.4.5'")]
+    #[case("https://a.256/", Some("uri_host_invalid"), "'a.256'")]
+    #[case(
+        "https://010.0.0.1/x",
+        Some("uri_host_ambiguous"),
+        "IPv4 address 8.0.0.1"
+    )]
+    #[case(
+        "https://0x7f.1/",
+        Some("uri_host_ambiguous"),
+        "IPv4 address 127.0.0.1"
+    )]
+    #[case("//127.1/", Some("uri_host_ambiguous"), "IPv4 address 127.0.0.1")]
+    #[case("https://a.example:443/", None, "")]
+    #[case("https://192.0.2.1/", None, "")]
+    #[case("https://a.example/", None, "")]
+    #[case("https://a1/", None, "")]
+    #[case("ftp://256.1.1.1/", None, "")]
+    #[case("/relative", None, "")]
+    fn a_browser_reads_the_authority_its_own_way(
+        #[case] loc: &str,
+        #[case] expected: Option<&str>,
+        #[case] said: &str,
+    ) {
+        let tx =
+            crate::test_helpers::make_test_transaction_with_response(302, &[("location", loc)]);
+        let found = crate::test_helpers::run_rule_all(
+            &LocationHeaderUriValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "location_header_uri_valid",
+            ]),
+        );
+        let ids: Vec<&str> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, Vec::from_iter(expected), "{loc}: {found:?}");
+        if expected.is_some() {
+            assert!(found[0].message.contains(said), "{}", found[0].message);
         }
     }
 }

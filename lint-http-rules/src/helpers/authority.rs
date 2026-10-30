@@ -574,6 +574,128 @@ pub fn split_host_and_port(value: &str) -> (&str, Option<&str>) {
     }
 }
 
+/// What a browser's URL parser makes of an `http` or `https` reference's
+/// host and port where RFC 3986 admits both.
+#[derive(Debug, PartialEq)]
+pub enum UrlAuthorityReading<'a> {
+    /// A port past the sixteen bits a URL's port holds.
+    PortTooWide(&'a str),
+    /// A host ending in a number that the IPv4 parser refuses.
+    HostRefused(&'a str),
+    /// A host the IPv4 parser reads as an address it does not spell.
+    HostReadAs { host: &'a str, address: String },
+}
+
+/// The URL Standard's reading of a reference's authority, where it differs
+/// from what the reference spells: `None` for a reference under another
+/// scheme, with no authority, whose host is an IP literal or does not end in
+/// a number, or whose address is written as the dotted quad it is. A
+/// network-path reference takes the target URI's scheme, and is read too.
+// cite(URL § 4.1): "A URL’s port is either null or a 16-bit unsigned integer that identifies a networking port."
+// cite(URL § 3.5): "If last is not the empty string and contains only ASCII digits, then return true."
+pub fn url_standard_reading(reference: &str) -> Option<UrlAuthorityReading<'_>> {
+    if let Some(scheme) = super::scheme::scheme_prefix(reference) {
+        if !scheme.eq_ignore_ascii_case("http") && !scheme.eq_ignore_ascii_case("https") {
+            return None;
+        }
+    }
+    let (_, host_and_port) = split_userinfo(authority_component(reference)?);
+    let (host, port) = split_host_and_port(host_and_port);
+    if let Some(port) = port.filter(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())) {
+        if port_number(port).is_none() {
+            return Some(UrlAuthorityReading::PortTooWide(port));
+        }
+    }
+    if host.is_empty() || host.starts_with('[') || !ends_in_a_number(host) {
+        return None;
+    }
+    match ipv4_address(host) {
+        None => Some(UrlAuthorityReading::HostRefused(host)),
+        Some(address) => {
+            let dotted = std::net::Ipv4Addr::from(address).to_string();
+            (dotted != host).then_some(UrlAuthorityReading::HostReadAs {
+                host,
+                address: dotted,
+            })
+        }
+    }
+}
+
+/// The URL Standard's ends-in-a-number checker: whether the last label, a
+/// trailing empty one set aside, is decimal digits or a `0x` number.
+fn ends_in_a_number(host: &str) -> bool {
+    let mut parts: Vec<&str> = host.split('.').collect();
+    if parts.len() > 1 && parts.last() == Some(&"") {
+        parts.pop();
+    }
+    let last = parts.last().copied().unwrap_or_default();
+    (!last.is_empty() && last.bytes().all(|b| b.is_ascii_digit()))
+        || hex_digits(last).is_some_and(|digits| digits.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// The URL Standard's IPv4 parser over a host that ends in a number: the
+/// address, or `None` where it returns failure.
+// cite(URL § 3.5): "If parts’s size is greater than 4, IPv4-too-many-parts validation error, return failure."
+// cite(URL § 3.5): "If any but the last item in numbers is greater than 255, then return failure."
+fn ipv4_address(host: &str) -> Option<u32> {
+    let mut parts: Vec<&str> = host.split('.').collect();
+    if parts.len() > 1 && parts.last() == Some(&"") {
+        parts.pop();
+    }
+    if parts.len() > 4 {
+        return None;
+    }
+    let numbers: Vec<u128> = parts
+        .iter()
+        .map(|p| ipv4_number(p))
+        .collect::<Option<_>>()?;
+    let (last, init) = numbers.split_last()?;
+    if init.iter().any(|n| *n > 255) {
+        return None;
+    }
+    let width = 256u128.pow(5 - numbers.len() as u32);
+    if *last >= width {
+        return None;
+    }
+    let mut address = *last;
+    for (counter, n) in init.iter().enumerate() {
+        address += n * 256u128.pow(3 - counter as u32);
+    }
+    u32::try_from(address).ok()
+}
+
+/// What follows a `0x` or `0X` prefix, or `None` where there is none; the
+/// prefix is two ASCII octets, so the rest starts on a character boundary.
+fn hex_digits(input: &str) -> Option<&str> {
+    input
+        .strip_prefix("0x")
+        .or_else(|| input.strip_prefix("0X"))
+}
+
+/// The URL Standard's IPv4 number parser: `0x` is hexadecimal, a leading `0`
+/// octal, anything else decimal. A number too wide for the arithmetic is
+/// returned as the widest one, which every bound above refuses.
+// cite(URL § 3.5): "If input contains at least two code points and the first two code points are either "0X" or "0x", then:"
+fn ipv4_number(input: &str) -> Option<u128> {
+    if input.is_empty() {
+        return None;
+    }
+    let (digits, radix) = if let Some(digits) = hex_digits(input) {
+        (digits, 16)
+    } else if input.len() >= 2 && input.starts_with('0') {
+        (&input[1..], 8)
+    } else {
+        (input, 10)
+    };
+    if digits.is_empty() {
+        return Some(0);
+    }
+    if !digits.chars().all(|c| c.is_digit(radix)) {
+        return None;
+    }
+    Some(u128::from_str_radix(digits, radix).unwrap_or(u128::MAX))
+}
+
 /// The port a run of digits designates, or `None` when it designates none.
 ///
 /// **This is not `port`'s grammar and must never be confused for it.**
