@@ -15,7 +15,7 @@ The rule reads what § 4.2's two checks do with an Item that parsed, and reports
 - a value that is not a Token (`"load"`), or a Token other than `load` and `retry` (`Load`: Tokens keep their case);
 - a `retry` with no `allowed-origin`, which the retry check refuses outright;
 - an `allowed-origin` that is neither a String nor the Token `*`;
-- an `allowed-origin` String that is not the request's origin as its `Origin` field states it, or the String `"*"`, which matches no origin (the wildcard is the Token `*`).
+- an `allowed-origin` String that is the String `"*"`, which matches no origin (the wildcard is the Token `*`), or that is not the request origin's serialization, asked only of a request whose `Sec-Fetch-Storage-Access` is `inactive`, the one the retry check runs for; an `Origin` writing a default port out or a capital is compared as it serializes.
 
 Whether the line parses as an Item at all is `structured_headers_valid`'s finding, as is the field written on two lines.
 
