@@ -494,6 +494,15 @@ fn with_causes(error: &(dyn std::error::Error + 'static)) -> String {
 /// request-side mirror of [`filter_response_headers`]. That holds on the
 /// WebSocket path too, which adds back only the two fields its upgrade travels
 /// in, from [`upgrade_fields`].
+///
+/// **No `Via` is added, deliberately, against § 7.6.3's MUST.** This proxy
+/// exists to show the traffic a client and an origin exchange without it, and
+/// a `Via` changes what the origin sends back: nginx's default
+/// `gzip_proxied off` stops compressing any request that carries one, and a
+/// CDN may route or cache it differently, so the response linted would be one
+/// the client never receives unproxied. The findings `via_header_syntax` and
+/// its siblings make are about the `Via` the traffic itself carries.
+// cite(RFC 9110 § 7.6.3): "A proxy MUST send an appropriate Via header field, as described below, in each message that it forwards."
 pub(super) fn upstream_request_builder(
     method: &Method,
     uri: &Uri,
