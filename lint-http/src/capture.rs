@@ -593,6 +593,17 @@ pub async fn load_session_records<P: AsRef<std::path::Path>>(
 
     while let Some(line) = lines.next_line().await? {
         line_num += 1;
+        // A file saved by a tool that writes UTF-8 with a byte order mark
+        // opens with U+FEFF, which `trim` keeps since it is no whitespace, and
+        // the first record failed to parse at its first column. The mark is a
+        // file's and not a record's, so it is read past at the file's start.
+        // cite(RFC 8259 § 8.1): "In the interests of interoperability, implementations that parse JSON texts MAY ignore the presence of a byte order mark rather than treating it as an error."
+        let line = if line_num == 1 && offset == 0 {
+            line.strip_prefix('\u{feff}')
+                .map_or(line.as_str(), |rest| rest)
+        } else {
+            line.as_str()
+        };
         let trimmed = line.trim();
         if trimmed.is_empty() {
             tracing::debug!(line = line_num, "skipping empty/whitespace capture line");
@@ -834,6 +845,30 @@ mod tests {
             }
             other => panic!("expected a transaction, got {other:?}"),
         }
+
+        fs::remove_file(&tmp).await?;
+        Ok(())
+    }
+
+    /// A file that opens with a UTF-8 byte order mark yields its first record;
+    /// the mark later in the file is not a file's start and stays unreadable.
+    #[tokio::test]
+    async fn a_byte_order_mark_at_the_files_start_is_read_past() -> anyhow::Result<()> {
+        let mut temp = crate::temp_files::TempFiles::new();
+        let tmp = temp.path("lint_capture_bom", "jsonl");
+
+        use crate::test_helpers::make_test_transaction_with_response;
+        let tx = make_test_transaction_with_response(200, &[("content-type", "text/plain")]);
+        let line = tx_line(&tx);
+        fs::write(&tmp, format!("\u{feff}{line}\n{line}\n\u{feff}{line}\n")).await?;
+
+        let load = load_capture_records_from(&tmp, 0).await?;
+        assert_eq!(
+            load.records.len(),
+            2,
+            "the mark opening the file is read past"
+        );
+        assert_eq!(load.unread, 1, "a mark inside the file is no file's start");
 
         fs::remove_file(&tmp).await?;
         Ok(())
