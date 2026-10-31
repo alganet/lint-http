@@ -65,7 +65,7 @@ impl RuleMeta for AccessControlAllowOriginValid {
     }
 
     fn description(&self) -> &'static str {
-        "This rule checks that the `Access-Control-Allow-Origin` response header is syntactically valid: it must be a single value and that value must be either `*`, `null`, or a valid serialized-origin (scheme://host[:port]).\n\nThe field has no list form, so a comma-separated value is not a broken list — it is a value the CORS check's byte comparison matches against no origin at all, which is what a bare host such as `example.com` is too. Both are reported as the same defect, and the message names the shape that arrived.\n\nA line written with nothing on it is reported separately: that sender meant to state an origin and stated none. Repeated field lines are the field-order defect twenty other fields report.\n\n**A spelling no user agent serializes.** A value that is a serialized origin by the grammar and that RFC 6454's serializer writes another way -- a capital in the scheme or the host, or a default port written out (`https://A.EXAMPLE`, `https://a.example:443`) -- equals no request's origin, since the CORS check compares the field with the request origin's serialization byte for byte. It is `access_control_allow_origin_conflicting`, naming the origin it spells and how to write it; beside an `Origin` that serializes to that origin it is `origin_matching_for_cors`'s question, which names the origin that asked and declines where the check does not read the response."
+        "This rule checks that the `Access-Control-Allow-Origin` response header is syntactically valid: it must be a single value and that value must be either `*`, `null`, or a valid serialized-origin (scheme://host[:port]).\n\nThe field has no list form, so a comma-separated value is not a broken list — it is a value the CORS check's byte comparison matches against no origin at all, which is what a bare host such as `example.com` is too. Both are reported as the same defect, and the message names the shape that arrived.\n\nA line written with nothing on it is reported separately: that sender meant to state an origin and stated none. Repeated field lines are the field-order defect twenty other fields report.\n\n**A spelling no user agent serializes.** A value that is a serialized origin by the grammar and that RFC 6454's serializer writes another way -- a capital in the scheme or the host, or a default port written out (`https://A.EXAMPLE`, `https://a.example:443`) -- equals no request's origin, since the CORS check compares the field with the request origin's serialization byte for byte. It is `access_control_allow_origin_conflicting`, naming the origin it spells and how to write it; beside an `Origin` that serializes to that origin it is `origin_matching_for_cors`'s question, which names the origin that asked and declines where the check does not read the response. A `*` inside the host (`https://*.example.com`) serializes to itself and is the same entry, saying it matches only an origin whose host is literally `*.example.com`: the wildcard is the entire value or nothing."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -345,7 +345,31 @@ impl Rule for AccessControlAllowOriginValid {
             // cite(RFC 6454 § 4): "Let uri-host be the host component of the URI, converted to lower case (using the i;ascii-casemap collation defined in [RFC4790])."
             let serialized = crate::helpers::origin::ascii_serialized_origin(&member)?;
             if serialized == member {
-                return None;
+                // A `*` inside the host survives serializing, so the value
+                // equals only the serialization of an origin whose host is
+                // literally that: a pattern matches no origin it was written
+                // for, which the grammar's refusal above says of one without a
+                // scheme and nothing said of one with it.
+                let host = serialized.split_once("://").map_or("", |(_, h)| h);
+                if !host.contains('*') {
+                    return None;
+                }
+                let host = host
+                    .rsplit_once(':')
+                    .filter(|(_, port)| port.bytes().all(|b| b.is_ascii_digit()))
+                    .map_or(host, |(h, _)| h);
+                return Some(ctx.report_with(
+                    &ACCESS_CONTROL_ALLOW_ORIGIN_CONFLICTING,
+                    format!(
+                        "Access-Control-Allow-Origin '{}' writes the wildcard `*` inside its host, \
+                         and the CORS check compares the whole value with `*` and then with the \
+                         requesting origin's serialization byte for byte, so it matches only an \
+                         origin whose host is literally '{}' and no pattern of origins: answer each \
+                         origin with its own serialization, or write `*` alone",
+                        crate::helpers::shown::shown_in_finding(&member),
+                        crate::helpers::shown::shown_in_finding(host),
+                    ),
+                ));
             }
             let asked =
                 crate::helpers::headers::field_lines_as_written(&tx.request.headers, "origin")
@@ -768,6 +792,48 @@ mod tests {
         );
         let v = v.expect("a finding");
         assert!(v.message.contains("invalid origin"), "{}", v.message);
+    }
+
+    /// A `*` inside the host serializes to itself, so it is no respelling,
+    /// and it equals only an origin whose host is literally that, whoever
+    /// asked.
+    #[rstest]
+    #[case("https://*.example.com", None)]
+    #[case("https://*.example.com:8443", Some("https://a.example.com:8443"))]
+    fn a_wildcard_inside_the_host_matches_no_pattern(
+        #[case] value: &str,
+        #[case] origin: Option<&str>,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("access-control-allow-origin", value)],
+        );
+        if let Some(origin) = origin {
+            tx.request.headers.insert("origin", origin.parse().unwrap());
+            tx.request
+                .headers
+                .insert("sec-fetch-mode", "cors".parse().unwrap());
+        }
+        let found = crate::test_helpers::run_rule(
+            &AccessControlAllowOriginValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "access_control_allow_origin_valid",
+            ]),
+        )
+        .expect("a finding");
+        assert_eq!(found.violation, "access_control_allow_origin_conflicting");
+        assert_eq!(
+            found.message,
+            format!(
+                "Access-Control-Allow-Origin '{value}' writes the wildcard `*` inside its host, and \
+                 the CORS check compares the whole value with `*` and then with the requesting \
+                 origin's serialization byte for byte, so it matches only an origin whose host is \
+                 literally '*.example.com' and no pattern of origins: answer each origin with its \
+                 own serialization, or write `*` alone"
+            )
+        );
     }
 
     /// A value the serializer writes another way equals no request's

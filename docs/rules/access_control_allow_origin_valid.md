@@ -14,11 +14,11 @@ The field has no list form, so a comma-separated value is not a broken list — 
 
 A line written with nothing on it is reported separately: that sender meant to state an origin and stated none. Repeated field lines are the field-order defect twenty other fields report.
 
-**A spelling no user agent serializes.** A value that is a serialized origin by the grammar and that RFC 6454's serializer writes another way -- a capital in the scheme or the host, or a default port written out (`https://A.EXAMPLE`, `https://a.example:443`) -- equals no request's origin, since the CORS check compares the field with the request origin's serialization byte for byte. It is `access_control_allow_origin_conflicting`, naming the origin it spells and how to write it; beside an `Origin` that serializes to that origin it is `origin_matching_for_cors`'s question, which names the origin that asked and declines where the check does not read the response.
+**A spelling no user agent serializes.** A value that is a serialized origin by the grammar and that RFC 6454's serializer writes another way -- a capital in the scheme or the host, or a default port written out (`https://A.EXAMPLE`, `https://a.example:443`) -- equals no request's origin, since the CORS check compares the field with the request origin's serialization byte for byte. It is `access_control_allow_origin_conflicting`, naming the origin it spells and how to write it; beside an `Origin` that serializes to that origin it is `origin_matching_for_cors`'s question, which names the origin that asked and declines where the check does not read the response. A `*` inside the host (`https://*.example.com`) serializes to itself and is the same entry, saying it matches only an origin whose host is literally `*.example.com`: the wildcard is the entire value or nothing.
 
 ## Violations
 
-- [access_control_allow_origin_conflicting](../violations/access_control_allow_origin_conflicting.md) — Access-Control-Allow-Origin names the origin that asked in a spelling the CORS check does not match
+- [access_control_allow_origin_conflicting](../violations/access_control_allow_origin_conflicting.md) — Access-Control-Allow-Origin is an origin no requesting origin's serialization equals
 - [access_control_allow_origin_empty](../violations/access_control_allow_origin_empty.md) — Access-Control-Allow-Origin is written with no value on it
 - [access_control_allow_origin_malformed](../violations/access_control_allow_origin_malformed.md) — Access-Control-Allow-Origin states a value that is none of `*`, `null` and a serialized origin
 - [field_line_duplicated](../violations/field_line_duplicated.md) — A field is written on more lines than its definition allows
