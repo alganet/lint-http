@@ -175,6 +175,16 @@ defects! {
     /// and so is the level: the value names an origin, so the server meant to
     /// share with one, and the check shares with none.
     ///
+    /// **And a `*` inside the host, which is no respelling.** A value such as
+    /// `https://*.example.com` derives from `serialized-origin` (`*` is a
+    /// sub-delim a `reg-name` may hold) and serializes to itself, so it equals
+    /// only the serialization of an origin whose host is literally
+    /// `*.example.com`: the wildcard is the entire value or nothing. The same
+    /// field rule reports it under this entry, saying what it matches; the
+    /// claim is this entry's, a value no requesting origin's serialization
+    /// equals, and so is the level, since the sender meant to share with
+    /// origins and the check shares with none.
+    ///
     /// `warn`, below the two entries above: the value is well formed and no
     /// sentence obliges a server to share with the origin that asked. It is
     /// above `info` because the deployment is wrong about itself: the value
@@ -186,7 +196,7 @@ defects! {
     // cite(Fetch § 4.10): "If the result of byte-serializing a request origin with request is not origin, then return failure."
     ACCESS_CONTROL_ALLOW_ORIGIN_CONFLICTING = {
         id: "access_control_allow_origin_conflicting",
-        title: "Access-Control-Allow-Origin names the origin that asked in a spelling the CORS check does not match",
+        title: "Access-Control-Allow-Origin is an origin no requesting origin's serialization equals",
         message: "",
         default_severity: Severity::Warn,
         spec: &[FETCH_4_10],

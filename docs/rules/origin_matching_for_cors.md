@@ -37,7 +37,7 @@ This check applies to server responses.
 
 ## Violations
 
-- [access_control_allow_origin_conflicting](../violations/access_control_allow_origin_conflicting.md) — Access-Control-Allow-Origin names the origin that asked in a spelling the CORS check does not match
+- [access_control_allow_origin_conflicting](../violations/access_control_allow_origin_conflicting.md) — Access-Control-Allow-Origin is an origin no requesting origin's serialization equals
 - [origin_malformed](../violations/origin_malformed.md) — An Origin derives from neither null nor a serialized origin
 - [origin_path_forbidden](../violations/origin_path_forbidden.md) — An Origin names a path the production has no component for
 - [origin_port_invalid](../violations/origin_port_invalid.md) — A serialized origin names a port no URL has
