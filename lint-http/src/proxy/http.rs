@@ -76,8 +76,17 @@ where
         }
     }
 
+    // The proxy's own two paths are answered only for a request addressed to
+    // the proxy, which arrives in origin-form. A request in absolute-form is
+    // one the client asked the proxy to forward, and `GET
+    // http://example.com/_lint_http/cert` was answered with this CA instead of
+    // example.com's resource. Through the proxy to itself still works: the
+    // forwarded request arrives here in origin-form.
+    // cite(RFC 9112 § 3.2.2): "When making a request to a proxy, other than a CONNECT or server-wide OPTIONS request (as detailed below), a client MUST send the target URI in "absolute-form" as the request-target."
+    let own = req.uri().authority().is_none() && req.method() == Method::GET;
+
     // Serve CA certificate
-    if req.uri().path() == "/_lint_http/cert" && req.method() == Method::GET {
+    if own && req.uri().path() == "/_lint_http/cert" {
         if let Some(ca) = &shared.ca {
             let pem = ca.get_ca_cert_pem();
             return Ok(Response::builder()
@@ -98,7 +107,7 @@ where
 
     // Live capture stream (SSE). Gated by general.live_stream_enabled; returns
     // 404 when disabled, mirroring the cert endpoint's gating shape.
-    if req.uri().path() == "/_lint_http/stream" && req.method() == Method::GET {
+    if own && req.uri().path() == "/_lint_http/stream" {
         return Ok(super::stream::stream_response(&shared));
     }
 
@@ -1058,7 +1067,7 @@ mod tests {
 
         let req = Request::builder()
             .method("GET")
-            .uri("http://localhost/_lint_http/cert")
+            .uri("/_lint_http/cert")
             .body(Full::new(Bytes::new()).boxed())?;
 
         let conn_metadata = StdArc::new(crate::connection::ConnectionMetadata::new(
@@ -1370,6 +1379,35 @@ mod tests {
         Ok(())
     }
 
+    /// A request in absolute-form is one to forward, whatever its path: the
+    /// proxy's own paths on another host are that host's.
+    #[tokio::test]
+    async fn an_own_path_on_another_host_is_forwarded() -> anyhow::Result<()> {
+        let cfg = StdArc::new(crate::config::Config::default());
+        let mut temp = crate::temp_files::TempFiles::new();
+        let (shared, tmp, _cw) = make_shared_with_cfg(cfg, None, &mut temp).await?;
+        for path in ["/_lint_http/cert", "/_lint_http/stream"] {
+            // Port 1 refuses at once, so forwarding fails fast and visibly.
+            let req = Request::builder()
+                .method("GET")
+                .uri(format!("http://127.0.0.1:1{path}"))
+                .body(Full::new(Bytes::new()).boxed())?;
+            let conn_metadata = StdArc::new(crate::connection::ConnectionMetadata::new(
+                "127.0.0.1:12345".parse()?,
+            ));
+            let resp = handle_request(
+                req,
+                shared.clone(),
+                conn_metadata,
+                hyper::http::uri::Scheme::HTTP,
+            )
+            .await?;
+            assert_eq!(resp.status().as_u16(), 502, "{path} was not forwarded");
+        }
+        let _ = fs::remove_file(&tmp).await;
+        Ok(())
+    }
+
     #[tokio::test]
     async fn handle_request_ca_cert_endpoint_without_tls_returns_404() -> anyhow::Result<()> {
         let cfg = StdArc::new(crate::config::Config::default()); // TLS disabled by default
@@ -1378,7 +1416,7 @@ mod tests {
 
         let req = Request::builder()
             .method("GET")
-            .uri("http://localhost/_lint_http/cert")
+            .uri("/_lint_http/cert")
             .body(Full::new(Bytes::new()).boxed())?;
 
         let conn_metadata = StdArc::new(crate::connection::ConnectionMetadata::new(

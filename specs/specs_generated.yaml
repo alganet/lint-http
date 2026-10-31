@@ -17452,7 +17452,7 @@ sources:
     - file: lint-http-rules/src/helpers/request_target.rs
       line: 57
     - file: lint-http/src/proxy/http.rs
-      line: 188
+      line: 197
   - label: transfer-coding names
     section: § 7
     snippet: All transfer-coding names are case-insensitive and ought to be registered within the HTTP Transfer Coding registry, as defined in Section 7.3.
@@ -17530,9 +17530,9 @@ sources:
     - file: lint-http-rules/src/rules/host_header.rs
       line: 233
     - file: lint-http/src/proxy/http.rs
-      line: 208
+      line: 217
     - file: lint-http/src/proxy/http.rs
-      line: 393
+      line: 402
   - label: request-target forms
     section: § 3.2
     snippet: request-target = origin-form / absolute-form / authority-form / asterisk-form
@@ -17556,7 +17556,7 @@ sources:
     - file: lint-http-rules/src/helpers/request_target.rs
       line: 132
     - file: lint-http/src/proxy/http.rs
-      line: 187
+      line: 196
   - label: the scheme comes from the connection
     section: § 3.3
     snippet: Otherwise, if the request is received over a secured connection, the target URI's scheme is "https"; if not, the scheme is "http".
@@ -17582,9 +17582,9 @@ sources:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 570
     - file: lint-http/src/proxy/http.rs
-      line: 186
+      line: 195
     - file: lint-http/src/proxy/http.rs
-      line: 318
+      line: 327
   - label: lint-http-rules/src/helpers/response_content.rs
     section: § 6.3
     snippet: Any 2xx (Successful) response to a CONNECT request implies that the connection will become a tunnel immediately after the empty line that concludes the header fields.
@@ -17644,7 +17644,7 @@ sources:
     snippet: When a client wishes to request OPTIONS for the server as a whole
     cited_by:
     - file: lint-http/src/proxy/http.rs
-      line: 394
+      line: 403
   - label: lint-http/src/proxy/websocket/handshake.rs
     section: § 3.2.1
     snippet: If the target URI's path component is empty, the client MUST send "/" as the path within the origin-form of request-target.
@@ -17787,6 +17787,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 525
+    - file: lint-http/src/proxy/http.rs
+      line: 85
   - label: absolute-form
     section: § 3.2.2
     snippet: absolute-form  = absolute-URI
@@ -17832,7 +17834,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 478
     - file: lint-http/src/proxy/http.rs
-      line: 223
+      line: 232
   - label: request_target_form_valid (12)
     section: § 3.2.4
     snippet: When a client wishes to request OPTIONS for the server as a whole, as opposed to a specific named resource of that server, the client MUST send only "*" (%x2A) as the request-target.
@@ -18049,7 +18051,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 345
     - file: lint-http/src/proxy/http.rs
-      line: 355
+      line: 364
   - label: host_and_authority_consistent (2)
     section: § 8.3.1
     snippet: A server SHOULD treat a request as malformed if it contains a Host header field that identifies an entity that differs from the entity in the ":authority" pseudo-header field.
