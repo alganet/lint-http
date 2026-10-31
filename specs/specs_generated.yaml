@@ -13290,7 +13290,7 @@ sources:
     - file: lint-http-rules/src/rules/content_type_valid.rs
       line: 293
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
-      line: 313
+      line: 328
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
       line: 178
     - file: lint-http-rules/src/rules/multipart_content_type_and_body_consistent.rs
