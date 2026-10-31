@@ -721,6 +721,32 @@ fn rules_list(
     }
 }
 
+/// The compression format whose magic number opens the file, if one does:
+/// the four a capture is likely to be archived in.
+async fn compressed_format(path: &str) -> anyhow::Result<Option<&'static str>> {
+    use tokio::io::AsyncReadExt;
+    const MAGIC: &[(&[u8], &str)] = &[
+        (&[0x1f, 0x8b], "gzip"),
+        (&[0x28, 0xb5, 0x2f, 0xfd], "zstd"),
+        (&[0xfd, b'7', b'z', b'X', b'Z', 0x00], "xz"),
+        (b"BZh", "bzip2"),
+    ];
+    let mut head = [0u8; 6];
+    let mut file = tokio::fs::File::open(path).await?;
+    let mut read = 0;
+    while read < head.len() {
+        let n = file.read(&mut head[read..]).await?;
+        if n == 0 {
+            break;
+        }
+        read += n;
+    }
+    Ok(MAGIC
+        .iter()
+        .find(|(magic, _)| head[..read].starts_with(magic))
+        .map(|(_, name)| *name))
+}
+
 /// Lint a recorded capture file by replaying its records through the rule
 /// engine, printing violations to stdout. Returns the number of violations found
 /// so the caller can map it to an exit code.
@@ -758,6 +784,17 @@ async fn lint_app(
     // green on a typo'd path.
     if !tokio::fs::try_exists(captures_path).await.unwrap_or(false) {
         anyhow::bail!("capture file not found: {captures_path}");
+    }
+    if tokio::fs::metadata(captures_path).await?.is_dir() {
+        anyhow::bail!("capture path is a directory, not a capture file: {captures_path}");
+    }
+    // A capture archived compressed is a file of binary lines, each refused
+    // in its turn with an octet no line of text holds; what is wrong is the
+    // whole file, so it is said once, with what to do.
+    if let Some(format) = compressed_format(captures_path).await? {
+        anyhow::bail!(
+            "capture file {captures_path} is {format}-compressed: decompress it and lint the JSON Lines file it holds"
+        );
     }
     let load = capture::load_capture_records_from(captures_path, 0).await?;
     // A file that yielded nothing and refused everything is not a capture, and
@@ -3774,6 +3811,32 @@ enabled = false
 
         fs::remove_file(&cfg).await?;
         fs::remove_file(&caps).await?;
+        Ok(())
+    }
+
+    /// A directory, and a capture archived compressed, are refused once by
+    /// what they are, rather than read as lines.
+    #[tokio::test]
+    async fn a_directory_or_a_compressed_file_is_named_as_what_it_is() -> anyhow::Result<()> {
+        let mut temp = crate::temp_files::TempFiles::new();
+        let cfg = write_cache_control_config(&mut temp).await?;
+        let dir = temp.path("lint_caps_dir", "d");
+        tokio::fs::create_dir_all(&dir).await?;
+        let gz = temp.path("lint_caps_gz", "jsonl.gz");
+        tokio::fs::write(&gz, [0x1f, 0x8b, 0x08, 0x00, 0xff, 0x00, 0x0a]).await?;
+        for (path, said) in [(&dir, "is a directory"), (&gz, "is gzip-compressed")] {
+            let message = lint_app(
+                Some(cfg.to_str().unwrap()),
+                path.to_str().unwrap(),
+                &plain_global(),
+                None,
+            )
+            .await
+            .expect_err("not a capture file")
+            .to_string();
+            assert!(message.contains(said), "{message}");
+        }
+        tokio::fs::remove_dir(&dir).await?;
         Ok(())
     }
 
