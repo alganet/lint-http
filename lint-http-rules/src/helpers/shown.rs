@@ -62,6 +62,19 @@ pub fn describe_octet(b: u8) -> String {
 /// deliberate -- naming the offending octet is [`describe_octet`]'s job, and the
 /// findings that turn on one call it.
 ///
+/// **A run of those octets that spells a UTF-8 character is shown as that
+/// character.** A value read one `char` per octet holds the two octets of a
+/// UTF-8 `é` as `Ã©`, which is neither what the sender wrote nor what an
+/// operator can grep for: `nosniff` followed by UTF-8 `é` read as
+/// `'nosniffÃ©'`. So where every `char` of `s` is at most U+00FF, the value is
+/// re-read as the octets it stands for, and each well-formed UTF-8 sequence
+/// among them is shown as its character; an octet in none, such as a lone
+/// %xE9, stays the one `char` it was. A value holding any wider `char` was
+/// decoded by its reader already and is shown as it is. What this cannot tell
+/// apart is decoded text made only of characters below U+0100 that happen to
+/// spell UTF-8 (the two letters `Ã©` meant as written), which is shown as the
+/// one character instead.
+///
 /// **Both quotes are shown as written, and they are the two characters
 /// `escape_debug` gets wrong here.** That function renders a Rust *literal*,
 /// where a quote has to be escaped because it would otherwise end the literal —
@@ -108,6 +121,52 @@ pub fn describe_octet(b: u8) -> String {
 /// string, and the run form applies it to the front of each run, which is what
 /// the single-quote split did before this and is unchanged by widening it to
 /// two.
+pub fn shown_in_finding(s: &str) -> String {
+    let utf8 = utf8_runs_decoded(s);
+    let s: &str = &utf8;
+    let shown_as_written = |c: char| c == '"' || c == '\'';
+    let mut out = String::with_capacity(s.len());
+    let mut run = 0;
+    for (i, c) in s.char_indices() {
+        if shown_as_written(c) {
+            out.push_str(&s[run..i].escape_debug().to_string());
+            out.push(c);
+            run = i + c.len_utf8();
+        }
+    }
+    out.push_str(&s[run..].escape_debug().to_string());
+    out
+}
+
+/// `s` with each well-formed UTF-8 sequence among the octets it stands for
+/// shown as its character, where `s` is one `char` per octet (nothing above
+/// U+00FF) and holds an octet above %x7F; `s` itself otherwise.
+fn utf8_runs_decoded(s: &str) -> std::borrow::Cow<'_, str> {
+    if s.is_ascii() || s.chars().any(|c| u32::from(c) > 0xFF) {
+        return std::borrow::Cow::Borrowed(s);
+    }
+    // Every `char` is below U+0100, so the cast is the octet it stands for.
+    let octets: Vec<u8> = s.chars().map(|c| c as u8).collect();
+    let mut out = String::with_capacity(s.len());
+    let mut rest = &octets[..];
+    while !rest.is_empty() {
+        match std::str::from_utf8(rest) {
+            Ok(valid) => {
+                out.push_str(valid);
+                break;
+            }
+            Err(e) => {
+                let (valid, after) = rest.split_at(e.valid_up_to());
+                out.push_str(std::str::from_utf8(valid).unwrap_or_default());
+                let bad = e.error_len().unwrap_or(after.len());
+                out.extend(after[..bad].iter().copied().map(char::from));
+                rest = &after[bad..];
+            }
+        }
+    }
+    std::borrow::Cow::Owned(out)
+}
+
 /// Whether a character printed in a finding is one its reader cannot see:
 /// what [`str::escape_debug`] would escape, less the three it escapes for a
 /// Rust literal's sake ([`shown_in_finding`] says why the quotes are shown as
@@ -141,21 +200,6 @@ pub fn unseen_escaped(message: String) -> String {
             out.push(c);
         }
     }
-    out
-}
-
-pub fn shown_in_finding(s: &str) -> String {
-    let shown_as_written = |c: char| c == '"' || c == '\'';
-    let mut out = String::with_capacity(s.len());
-    let mut run = 0;
-    for (i, c) in s.char_indices() {
-        if shown_as_written(c) {
-            out.push_str(&s[run..i].escape_debug().to_string());
-            out.push(c);
-            run = i + c.len_utf8();
-        }
-    }
-    out.push_str(&s[run..].escape_debug().to_string());
     out
 }
 
@@ -360,6 +404,30 @@ mod tests {
     )]
     #[case("it's", "it's")]
     fn a_quote_the_sender_wrote_is_shown_as_the_sender_wrote_it(
+        #[case] wire: &str,
+        #[case] shown: &str,
+    ) {
+        assert_eq!(shown_in_finding(wire), shown);
+    }
+
+    /// A value read one `char` per octet shows each UTF-8 sequence among its
+    /// octets as the character, and every octet outside one as it was; a value
+    /// holding a `char` wider than an octet was decoded by its reader and is
+    /// left alone.
+    #[rstest]
+    // `nosniff` then UTF-8 `é`, read one char per octet.
+    #[case("nosniff\u{c3}\u{a9}", "nosniffé")]
+    #[case("caf\u{c3}\u{a9}; v=\"\u{e2}\u{82}\u{ac}\"", "café; v=\"€\"")]
+    // A lone %xE9 is no UTF-8 sequence and stays one char.
+    #[case("caf\u{e9}", "caf\u{e9}")]
+    // A sequence cut short at the end, and one broken in the middle.
+    #[case("a\u{e2}\u{82}", "a\u{e2}\\u{82}")]
+    #[case("\u{c3}x\u{c3}\u{a9}", "\u{c3}xé")]
+    // A UTF-8 sequence for a character `escape_debug` escapes is escaped as it.
+    #[case("a\u{e2}\u{80}\u{8b}b", "a\\u{200b}b")]
+    // Decoded already: a char above U+00FF anywhere leaves the value as it is.
+    #[case("\u{c3}\u{a9}€", "\u{c3}\u{a9}€")]
+    fn a_utf8_run_among_the_octets_is_shown_as_its_character(
         #[case] wire: &str,
         #[case] shown: &str,
     ) {
