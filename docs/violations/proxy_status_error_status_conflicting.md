@@ -18,7 +18,7 @@ A **`SHOULD`** binding the sender of the message — advice the specification gi
 
 ## Specifications
 
-- [RFC 9209 §2](https://www.rfc-editor.org/rfc/rfc9209.html#section-2): The Proxy-Status HTTP Response Header Field — a List whose members each identify an intermediary, an identifier that MUST be a String or Token, and the parameters error, next-hop, next-protocol, received-status and details with the type of each
+- [RFC 9209 §2](https://www.rfc-editor.org/rfc/rfc9209.html#section-2): The Proxy-Status HTTP Response Header Field — a List whose members each identify an intermediary, an identifier that MUST be a String or Token, the parameters error, next-hop, next-protocol, received-status and details with the type of each, and the parameters each proxy error type defines in §2.3
 
 ## Configuration
 

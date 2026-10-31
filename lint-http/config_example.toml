@@ -3407,7 +3407,7 @@ severity = "error"
 severity = "error"
 
 [violations.proxy_status_parameter_invalid]
-# A Proxy-Status error, next-hop or details is written in another type
+# A Proxy-Status parameter defined with no keyword is written in another type
 severity = "warn"
 
 [violations.proxy_status_received_status_invalid]
