@@ -148,7 +148,10 @@ fn is_ascii_whitespace(c: char) -> bool {
 /// trailing whitespace already removed. The production is the authoring
 /// conformance requirement for the `meta` pragma, which § 7.8 makes this field's
 /// too — two forms, and everything else is a finding.
-fn refresh_value_error(s: &str) -> Option<(&'static ViolationDef, String)> {
+fn refresh_value_error(
+    s: &str,
+    subresource: Option<&str>,
+) -> Option<(&'static ViolationDef, String)> {
     // cite(HTML Semantics § 4.2.5.3): "For meta elements with an http-equiv attribute in the Refresh state, the content attribute must have a value consisting either of:"
     // cite(HTML Semantics § 4.2.5.3): "just a valid non-negative integer, or"
     // cite(HTML Semantics § 4.2.5.3): "a valid non-negative integer, followed by a U+003B SEMICOLON character (;), followed by one or more ASCII whitespace, followed by a substring that is an ASCII case-insensitive match for the string "URL", followed by a U+003D EQUALS SIGN character (=), followed by a valid URL string"
@@ -185,12 +188,19 @@ fn refresh_value_error(s: &str) -> Option<(&'static ViolationDef, String)> {
                 ),
             ));
         }
-        let browser = match refresh_delay(s) {
-            Some(delay) => format!(
+        // On the answer to a subresource request no browser runs the steps.
+        let browser = match (subresource, refresh_delay(s)) {
+            (Some(dest), _) => format!(
+                "it answers a subresource request (Sec-Fetch-Dest: {dest}), which becomes no \
+                 Document, so no browser reads the header here"
+            ),
+            (None, Some(delay)) => format!(
                 "a browser's refresh steps read the leading digits and still refresh, after \
                  {delay} seconds"
             ),
-            None => "a browser's refresh steps stop at it, so the page never refreshes".to_string(),
+            (None, None) => {
+                "a browser's refresh steps stop at it, so the page never refreshes".to_string()
+            }
         };
         return Some((
             &REFRESH_VALUE_MALFORMED,
@@ -486,7 +496,7 @@ impl Rule for RefreshHeaderSyntax {
             // nothing, and the finding says so in place of what it would do.
             // cite(Fetch § 2.2.5): "A subresource request is a request whose destination is "audio", "audioworklet", "font", "image", "json", "manifest", "paintworklet", "script", "style", "text", "track", "video", "xslt", or the empty string."
             let subresource = crate::helpers::fetch_destination::subresource(&tx.request.headers);
-            refresh_value_error(value).map(|(def, why)| {
+            refresh_value_error(value, subresource.as_deref()).map(|(def, why)| {
                 let why = match &subresource {
                     Some(dest) if std::ptr::eq(def, &REFRESH_URL_EMPTY) => format!(
                         "`URL=` names the empty URL, which refreshes the document that reads it, \
@@ -648,6 +658,35 @@ mod tests {
         let v = judge(&tx).expect("a finding");
         assert_eq!(v.violation, "refresh_url_empty");
         assert!(v.message.contains(said), "{}", v.message);
+    }
+
+    /// A delay that is no integer: on a subresource answer no browser runs
+    /// the refresh steps, so the sentence says that instead of what they do.
+    #[rstest]
+    #[case(
+        Some("image"),
+        "(Sec-Fetch-Dest: image), which becomes no Document, so no browser reads the header here"
+    )]
+    #[case(None, "the page never refreshes")]
+    fn a_bad_delay_on_a_subresource_answer_is_read_by_no_browser(
+        #[case] dest: Option<&str>,
+        #[case] said: &str,
+    ) {
+        let mut tx = make_tx_with_refresh(&[b"-1"]);
+        if let Some(dest) = dest {
+            tx.request.headers.insert(
+                "sec-fetch-dest",
+                hyper::header::HeaderValue::from_str(dest).unwrap(),
+            );
+        }
+        let v = judge(&tx).expect("a finding");
+        assert_eq!(v.violation, "refresh_value_malformed");
+        assert!(v.message.contains(said), "{}", v.message);
+        assert!(
+            !v.message.contains("refresh steps") || dest.is_none(),
+            "{}",
+            v.message
+        );
     }
 
     fn judge(tx: &crate::http_transaction::HttpTransaction) -> Option<Violation> {
