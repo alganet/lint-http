@@ -31,6 +31,28 @@ impl ResolvesServerCert for AlwaysResolves {
     }
 }
 
+/// Whether `host` is the passthrough entry `entry` or a name under it.
+///
+/// Compared label by label and without regard to case, as a URI's host is:
+/// a plain `ends_with` tunnelled `notexample.com` for an entry of
+/// `example.com`, uninspected and unasked, and missed `Example.COM`. A
+/// leading `.` or `*.` on the entry, and a trailing root `.` on either, are
+/// read past.
+// cite(RFC 9110 § 4.2.3): "The scheme and host are case-insensitive and normally provided in lowercase; all other components are compared in a case-sensitive manner."
+fn passthrough_matches(host: &str, entry: &str) -> bool {
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    let entry = entry.to_ascii_lowercase();
+    let entry = entry
+        .trim_start_matches("*.")
+        .trim_start_matches('.')
+        .trim_end_matches('.');
+    !entry.is_empty()
+        && (host == entry
+            || host
+                .strip_suffix(entry)
+                .is_some_and(|head| head.ends_with('.')))
+}
+
 pub(super) async fn handle_connect(
     client_conn: Upgraded,
     uri: Uri,
@@ -45,7 +67,7 @@ pub(super) async fn handle_connect(
         .tls
         .passthrough_domains
         .iter()
-        .any(|d| host.ends_with(d))
+        .any(|d| passthrough_matches(host, d))
     {
         info!(%host, "tunneling connection (passthrough)");
         if let Err(e) = tunnel(client_conn, host, uri.port_u16().unwrap_or(443)).await {
@@ -148,6 +170,33 @@ mod tests {
     use rstest::rstest;
     use std::sync::Arc as StdArc;
     use tokio::fs;
+
+    /// An entry matches its own host and every name under it, label by label
+    /// and without regard to case, and nothing that merely ends in its text.
+    #[rstest]
+    #[case("example.com", "example.com", true)]
+    #[case("www.example.com", "example.com", true)]
+    #[case("WWW.Example.COM", "example.com", true)]
+    #[case("www.example.com", "Example.COM", true)]
+    #[case("www.example.com.", "example.com", true)]
+    #[case("www.example.com", "*.example.com", true)]
+    #[case("www.example.com", ".example.com", true)]
+    #[case("notexample.com", "example.com", false)]
+    #[case("example.com.evil", "example.com", false)]
+    #[case("110.0.0.1", "10.0.0.1", false)]
+    #[case("127.0.0.1", "127.0.0.1", true)]
+    #[case("example.com", "", false)]
+    fn a_passthrough_entry_matches_its_host_and_the_names_under_it(
+        #[case] host: &str,
+        #[case] entry: &str,
+        #[case] matches: bool,
+    ) {
+        assert_eq!(
+            passthrough_matches(host, entry),
+            matches,
+            "{host} / {entry}"
+        );
+    }
 
     #[rstest]
     #[case(false, false, 405u16)]

@@ -177,7 +177,10 @@ suppress_headers = []             # request headers removed before forwarding
   it: keep it private.** `run` and `use` ignore these and generate a CA in a
   temporary directory they delete.
 - **passthrough_domains**: hosts whose TLS is never intercepted, tunnelled
-  opaque instead (`["bank.example"]`).
+  opaque instead (`["bank.example"]`). An entry covers its host and every name
+  under it (`www.bank.example`), compared label by label and without regard to
+  case, so `bank.example` does not cover `notbank.example`. An entry written as
+  a URL is refused.
 - **suppress_headers**: request header names removed before the request is
   forwarded upstream (`["Authorization"]` keeps a credential off the wire while
   testing). The rules still see the header the client sent; suppression changes
