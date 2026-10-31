@@ -4239,7 +4239,7 @@ sources:
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
       line: 397
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 280
+      line: 278
     - file: lint-http-rules/src/violations/uri.rs
       line: 330
     - file: lint-http-rules/src/violations/uri.rs
@@ -4271,7 +4271,7 @@ sources:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 319
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 248
+      line: 246
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 805
     - file: lint-http-rules/src/violations/uri.rs
@@ -4333,7 +4333,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 1043
     - file: lint-http-rules/src/helpers/percent_encoding.rs
-      line: 154
+      line: 162
   - label: lint-http-rules/src/helpers/authority.rs (13)
     section: § 6.2.3
     snippet: Normalization should not remove delimiters when their associated component is empty unless licensed to do so by the scheme specification.
@@ -4369,7 +4369,7 @@ sources:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 396
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 250
+      line: 248
     - file: lint-http-rules/src/violations/uri.rs
       line: 158
   - label: lint-http-rules/src/helpers/percent_encoding.rs
@@ -4383,13 +4383,13 @@ sources:
     snippet: If two URIs differ only in the case of hexadecimal digits used in percent-encoded octets, they are equivalent.
     cited_by:
     - file: lint-http-rules/src/helpers/percent_encoding.rs
-      line: 93
+      line: 101
   - label: lint-http-rules/src/helpers/percent_encoding.rs (3)
     section: § 2.1
     snippet: The uppercase hexadecimal digits 'A' through 'F' are equivalent to the lowercase digits 'a' through 'f', respectively.
     cited_by:
     - file: lint-http-rules/src/helpers/percent_encoding.rs
-      line: 92
+      line: 100
   - label: lint-http-rules/src/helpers/percent_encoding.rs (4)
     section: § 2.1
     snippet: pct-encoded = "%" HEXDIG HEXDIG
@@ -4415,7 +4415,7 @@ sources:
     snippet: URIs that differ in the replacement of an unreserved character with its corresponding percent-encoded US-ASCII octet are equivalent
     cited_by:
     - file: lint-http-rules/src/helpers/percent_encoding.rs
-      line: 152
+      line: 160
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
       line: 88
   - label: lint-http-rules/src/helpers/percent_encoding.rs (6)
@@ -4423,23 +4423,31 @@ sources:
     snippet: unreserved  = ALPHA / DIGIT / "-" / "." / "_" / "~"
     cited_by:
     - file: lint-http-rules/src/helpers/percent_encoding.rs
-      line: 151
+      line: 159
     - file: lint-http-rules/src/helpers/uri.rs
       line: 241
   - label: lint-http-rules/src/helpers/percent_encoding.rs (7)
     section: § 2.4
+    snippet: Because the percent ("%") character serves as the indicator for percent-encoded octets, it must be percent-encoded as "%25" for that octet to be used as data within a URI.
+    cited_by:
+    - file: lint-http-rules/src/helpers/percent_encoding.rs
+      line: 53
+    - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
+      line: 206
+  - label: lint-http-rules/src/helpers/percent_encoding.rs (8)
+    section: § 2.4
     snippet: When a URI is dereferenced, the components and subcomponents significant to the scheme-specific dereferencing process (if any) must be parsed and separated before the percent-encoded octets within those components can be safely decoded, as otherwise the data may be mistaken for component delimiters.
     cited_by:
     - file: lint-http-rules/src/helpers/percent_encoding.rs
-      line: 155
+      line: 163
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
       line: 208
-  - label: lint-http-rules/src/helpers/percent_encoding.rs (8)
+  - label: lint-http-rules/src/helpers/percent_encoding.rs (9)
     section: § 6.2.2.2
     snippet: These URIs should be normalized by decoding any percent-encoded octet that corresponds to an unreserved character, as described in Section 2.3.
     cited_by:
     - file: lint-http-rules/src/helpers/percent_encoding.rs
-      line: 153
+      line: 161
   - label: lint-http-rules/src/helpers/reference.rs
     section: § 2.3
     snippet: percent-encoded octets in the ranges of ALPHA (%41-%5A and %61-%7A), DIGIT (%30-%39), hyphen (%2D), period (%2E), underscore (%5F), or tilde (%7E) should not be created by URI producers and, when found in a URI, should be decoded to their corresponding unreserved characters by URI normalizers
@@ -4559,7 +4567,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
       line: 632
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 246
+      line: 244
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
       line: 64
     - file: lint-http-rules/src/violations/well_known.rs
@@ -4581,7 +4589,7 @@ sources:
     - file: lint-http-rules/src/helpers/uri.rs
       line: 49
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 249
+      line: 247
   - label: lint-http-rules/src/helpers/uri.rs (2)
     section: § 2.2
     snippet: A component's ABNF syntax rule will not use the reserved or gen-delims rule names directly; instead, each syntax rule lists the characters allowed within that component (i.e., not delimiting it), and any of those characters that are also in the reserved set are "reserved" for use as subcomponent delimiters within the component.
@@ -4619,7 +4627,7 @@ sources:
     - file: lint-http-rules/src/rules/oauth2_code_flow.rs
       line: 354
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 247
+      line: 245
   - label: lint-http-rules/src/helpers/uri.rs (4)
     section: § 3.5
     snippet: A fragment identifier component is indicated by the presence of a number sign ("#") character and terminated by the end of the URI.
@@ -4707,20 +4715,14 @@ sources:
     snippet: The ABNF notation defines its terminal values to be non-negative integers (codepoints) based on the US-ASCII coded character set [ASCII].
     cited_by:
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 251
+      line: 249
   - label: request_uri_percent_encoding_valid (2)
     section: § 2
     snippet: the integer values used by the ABNF must be mapped back to their corresponding characters via US-ASCII in order to complete the syntax rules.
     cited_by:
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 252
+      line: 250
   - label: request_uri_percent_encoding_valid (3)
-    section: § 2.4
-    snippet: Because the percent ("%") character serves as the indicator for percent-encoded octets, it must be percent-encoded as "%25" for that octet to be used as data within a URI.
-    cited_by:
-    - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 206
-  - label: request_uri_percent_encoding_valid (4)
     section: § 2.4
     snippet: Once produced, a URI is always in its percent-encoded form.
     cited_by:
@@ -4837,7 +4839,7 @@ sources:
     - file: lint-http-rules/src/helpers/forwarded_node.rs
       line: 377
     - file: lint-http-rules/src/helpers/percent_encoding.rs
-      line: 91
+      line: 99
     - file: lint-http-rules/src/helpers/validator.rs
       line: 183
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
@@ -17494,7 +17496,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 90
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
-      line: 281
+      line: 279
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
       line: 290
   - label: lint-http-rules/src/helpers/request_target.rs (2)

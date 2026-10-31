@@ -450,7 +450,9 @@ mod tests {
     #[case("exa[mple.com", "Host field value 'exa[mple.com' is not a host and port: 'exa[mple.com' holds a bracket, which appears in no host form but an IP literal")]
     #[case(
         "%zz.example.com",
-        "Host field value '%zz.example.com' is not a host and port: Invalid percent-encoding '%zz'"
+        "Host field value '%zz.example.com' is not a host and port: Invalid percent-encoding '%zz': a \
+         '%' opens a triplet of itself and two hexadecimal digits, so one meant as data is written \
+         '%25'"
     )]
     #[case(
         "[::1",
