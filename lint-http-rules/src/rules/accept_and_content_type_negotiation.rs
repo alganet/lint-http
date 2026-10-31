@@ -411,8 +411,19 @@ impl Rule for AcceptAndContentTypeNegotiation {
                 .iter()
                 .any(|(rank, refuses)| Some(*rank) == best && !refuses);
             if !matched {
+                // Two ways to be unacceptable, and the sentence says which: no
+                // range names the type, or the most specific one that does
+                // gives it the weight 0 ("not acceptable").
+                // cite(RFC 9110 § 12.4.2): "The weight is normalized to a real number in the range 0 through 1, where 0.001 is the least preferred and 1 is the most preferred; a value of 0 means "not acceptable"."
+                let why = if applicable.is_empty() {
+                    "which names no media range the type falls in"
+                } else {
+                    "whose most specific media range for the type gives it the weight 0, \
+                     \"not acceptable\""
+                };
+                // cite(RFC 9110 § 12.4.1): "If a content negotiation header field is present in a request and none of the available representations for the response can be considered acceptable according to it, the origin server can either honor the header field by sending a 406 (Not Acceptable) response or disregard the header field by treating the response as if it is not subject to content negotiation for that request header field."
                 return Some(ctx.report_with(&ACCEPT_IGNORED, format!(
-                        "Response Content-Type '{}' does not match request Accept header '{}', consider returning 406 Not Acceptable",
+                        "Response Content-Type '{}' answers request Accept '{}', {why}; RFC 9110 \u{a7}12.4.1 lets an origin either honour the field with a 406 or disregard it, and this one disregarded it, so a client that cannot use the type is left to discard it: consider returning 406 Not Acceptable",
                         crate::helpers::shown::shown_in_finding(content_type), crate::helpers::shown::shown_in_finding(accept)
                     )));
             }
@@ -436,6 +447,29 @@ mod tests {
     /// directive that was not honoured, and here the specification names not
     /// honouring as one of two permitted answers — which is the whole reason
     /// the entry defaults to `info` and a `406` is never reported.
+    /// The sentence says which way the type is unacceptable: no range names
+    /// it, or the most specific range naming it weighs it 0, where `*/*`
+    /// beside it does match and "does not match" was not true.
+    #[rstest]
+    #[case("application/json", "names no media range the type falls in")]
+    #[case("text/html;q=0, */*", "gives it the weight 0")]
+    fn an_unacceptable_type_says_why(#[case] accept: &str, #[case] why: &str) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.request.headers = crate::test_helpers::make_headers_from_pairs(&[("accept", accept)]);
+        tx.response.as_mut().expect("a response").headers =
+            crate::test_helpers::make_headers_from_pairs(&[("content-type", "text/html")]);
+        let found = crate::test_helpers::run_rule(
+            &AcceptAndContentTypeNegotiation,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "accept_and_content_type_negotiation",
+            ]),
+        )
+        .expect("a finding");
+        assert!(found.message.contains(why), "{}", found.message);
+    }
+
     #[test]
     fn a_preference_the_response_did_not_honour_names_the_field() {
         let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);

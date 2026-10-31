@@ -9765,6 +9765,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 179
+    - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
+      line: 424
     - file: lint-http-rules/src/violations/accept.rs
       line: 68
   - label: accept_and_content_type_negotiation (4)
@@ -9781,6 +9783,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
       line: 351
+    - file: lint-http-rules/src/rules/accept_and_content_type_negotiation.rs
+      line: 417
   - label: accept_and_content_type_negotiation (6)
     section: § 12.5.1
     snippet: 'Accept = #( media-range [ weight ] )'
