@@ -487,7 +487,7 @@ knowing:
   (a `502` for an origin it could not reach, a `413`, a `503`): `response` then
   holds the status the client was told and an empty field section, and no rule
   reads it as the origin's.
-- `request_body` and `response_body` appear, base64-encoded, only when
+- `request.body` and `response.body` appear, base64-encoded, only when
   `general.captures_include_body` is set. `body_length` is the number of octets
   read either way, and `request_body_over_limit` / `response_body_over_limit`
   say when the captured copy is a truncated prefix of them.
