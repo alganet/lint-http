@@ -432,10 +432,20 @@ impl DateAndTimeHeadersConsistent {
             .iter()
             .filter_map(|line| match Timestamp::of(line) {
                 Timestamp::At(sunset, text) if sunset <= now.at() - skew => {
-                    Some(ctx.by_server().report_with(&SUNSET_INVALID, format!(
-                        "Sunset header '{}' is before or equal to {}; Sunset should indicate a future shutdown date",
-                        text, now.describe()
-                    )))
+                    // What a client makes of the value is § 3's own reading
+                    // of a past timestamp, which is the consequence to name.
+                    // cite(RFC 8594 § 3): "It is safest to consider timestamps in the past mean the present time, meaning that the resource is expected to become unavailable at any time."
+                    Some(ctx.by_server().report_with(
+                        &SUNSET_INVALID,
+                        format!(
+                            "Sunset header '{}' is not after {}, and RFC 8594 \u{a7}3 has a \
+                         timestamp in the past read as the present: a client is told the \
+                         resource may become unavailable at any time; name the shutdown still \
+                         to come, or drop the field if the resource stays",
+                            text,
+                            now.describe()
+                        ),
+                    ))
                 }
                 Timestamp::At(..) | Timestamp::Absent | Timestamp::Unparseable(_) => None,
             })
@@ -1356,6 +1366,11 @@ mod tests {
             assert!(
                 v.message.contains("observed"),
                 "a comparison against the capture's clock says so: {}",
+                v.message
+            );
+            assert!(
+                v.message.contains("may become unavailable at any time"),
+                "the sentence says what a client reads a past Sunset as: {}",
                 v.message
             );
         }
