@@ -16,7 +16,7 @@ Reads each member of a `Cache-Status` field against the types RFC 9211 gives it.
 
 **Why it matters though the field parses.** Each of those values is a legal List member, so the field is read; RFC 9651 §2.2 then has a recipient ignore the entire field when a constraint its definition sets is violated, and RFC 9211 defines no other handling, so every cache's report in the field is lost.
 
-**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. A parameter no definition names is an extension and is not judged, and neither is which `fwd` reason is written: §2.2 lists reasons without closing the set. 
+**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. A parameter no definition names is an extension and is not judged, and neither is which `fwd` reason is written: §2.2 lists reasons without closing the set. Nor is a `fwd-status`, `stored` or `collapsed` on a member with no `fwd`: §2.3, §2.5 and §2.6 each say the parameter "is only meaningful when fwd is present", which tells a reader what to make of it and asks nothing of the cache that wrote it. 
 
 **A `hit` beside a `fwd`.** §2.1 calls the two exclusive: a true `hit` says the request was not forwarded, and `fwd` says it went forward and why. A member carrying both is reported at `warn`, as a contradiction for the cache's operator to resolve, since the sentence's "should" is lowercase and states no requirement. A `hit=?0` beside a `fwd` agrees with it, and where a key is written twice the last value, the one RFC 9651 §4.2.3.2 keeps, is read.
 

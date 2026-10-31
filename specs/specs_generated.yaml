@@ -18925,7 +18925,7 @@ sources:
     snippet: Each List member identifies the cache that inserted it, and this identifier MUST be a String or Token.
     cited_by:
     - file: lint-http-rules/src/rules/cache_status_valid.rs
-      line: 245
+      line: 247
     - file: lint-http-rules/src/violations/cache_status.rs
       line: 51
   - label: cache_status_valid (2)
@@ -18933,7 +18933,7 @@ sources:
     snippet: Its value is a List.
     cited_by:
     - file: lint-http-rules/src/rules/cache_status_valid.rs
-      line: 222
+      line: 224
   - label: cache_status_valid (3)
     section: § 2.1
     snippet: The value of "hit" is a Boolean that, when true, indicates that the request was satisfied by the cache; that is, it was not forwarded, and the response was obtained from the cache.
@@ -18941,7 +18941,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_status_valid.rs
       line: 45
     - file: lint-http-rules/src/rules/cache_status_valid.rs
-      line: 264
+      line: 266
     - file: lint-http-rules/src/violations/cache_status.rs
       line: 106
   - label: cache_status_valid (4)
@@ -18968,23 +18968,35 @@ sources:
       line: 48
   - label: cache_status_valid (7)
     section: § 2.5
+    snippet: The stored parameter is only meaningful when fwd is present.
+    cited_by:
+    - file: lint-http-rules/src/rules/cache_status_valid.rs
+      line: 155
+  - label: cache_status_valid (8)
+    section: § 2.5
     snippet: The value of "stored" is a Boolean that indicates whether the cache stored the response (see [HTTP-CACHING], Section 3); a true value indicates that it did.
     cited_by:
     - file: lint-http-rules/src/rules/cache_status_valid.rs
       line: 49
-  - label: cache_status_valid (8)
+  - label: cache_status_valid (9)
+    section: § 2.6
+    snippet: The collapsed parameter is only meaningful when fwd is present.
+    cited_by:
+    - file: lint-http-rules/src/rules/cache_status_valid.rs
+      line: 156
+  - label: cache_status_valid (10)
     section: § 2.6
     snippet: The value of "collapsed" is a Boolean that indicates whether this request was collapsed together with one or more other forward requests (see [HTTP-CACHING], Section 4).
     cited_by:
     - file: lint-http-rules/src/rules/cache_status_valid.rs
       line: 50
-  - label: cache_status_valid (9)
+  - label: cache_status_valid (11)
     section: § 2.7
     snippet: The value of "key" is a String that conveys a representation of the cache key (see [HTTP-CACHING], Section 2) used for the response.
     cited_by:
     - file: lint-http-rules/src/rules/cache_status_valid.rs
       line: 51
-  - label: cache_status_valid (10)
+  - label: cache_status_valid (12)
     section: § 2.8
     snippet: The value of "detail" is either a String or a Token that allows implementations to convey additional information not captured in other parameters, such as implementation-specific states or other caching-related metrics.
     cited_by:
@@ -19838,7 +19850,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
       line: 105
     - file: lint-http-rules/src/rules/cache_status_valid.rs
-      line: 216
+      line: 218
     - file: lint-http-rules/src/rules/cdn_cache_control_valid.rs
       line: 185
     - file: lint-http-rules/src/rules/digest_header_syntax.rs
@@ -19892,7 +19904,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
       line: 113
     - file: lint-http-rules/src/rules/cache_status_valid.rs
-      line: 224
+      line: 226
     - file: lint-http-rules/src/rules/link_template_valid.rs
       line: 175
     - file: lint-http-rules/src/rules/sec_ch_ua_valid.rs
@@ -20076,7 +20088,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 1116
     - file: lint-http-rules/src/rules/cache_status_valid.rs
-      line: 265
+      line: 267
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
       line: 214
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
