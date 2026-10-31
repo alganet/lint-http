@@ -467,8 +467,20 @@ impl Rule for RangeAndContentRangeConsistent {
                     // The rule used to require the field of every 416.
                     // cite(RFC 9110 § 15.5.17): "A server that generates a 416 response to a byte-range request SHOULD generate a Content-Range header field specifying the current length of the selected representation (Section 14.4)."
                     // cite(RFC 9110 § 14.4): "A server generating a 416 (Range Not Satisfiable) response to a byte-range request SHOULD send a Content-Range header field with an unsatisfied-range value, as in the following example:"
-                    if requested.as_ref().is_some_and(|(unit, _)| unit == "bytes") {
-                        return Some(ctx.report_with(&CONTENT_RANGE_MISSING, "416 Range Not Satisfiable response to a byte-range request should include a Content-Range header (bytes */<complete-length>)".into()));
+                    // The finding names the range set it answers, and what the
+                    // client is left without: told that no range fits, and not
+                    // the length every range it may ask next is measured against.
+                    if let Some((_, set)) = requested.as_ref().filter(|(unit, _)| unit == "bytes") {
+                        return Some(ctx.report_with(
+                            &CONTENT_RANGE_MISSING,
+                            format!(
+                                "416 Range Not Satisfiable answers Range 'bytes={}' with no Content-Range, so \
+                                 the client is told that none of its ranges is satisfiable and not how long the \
+                                 representation now is; \u{a7}15.5.17 has the server name the current length: \
+                                 send Content-Range: bytes */<length>",
+                                crate::helpers::shown::shown_in_finding(set)
+                            ),
+                        ));
                     }
                     return None;
                 }
@@ -1101,10 +1113,13 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &cfg_with_units(&["bytes"]),
         );
-        assert!(v3
-            .unwrap()
-            .message
-            .contains("should include a Content-Range"));
+        assert_eq!(
+            v3.unwrap().message,
+            "416 Range Not Satisfiable answers Range 'bytes=0-499' with no Content-Range, so the \
+             client is told that none of its ranges is satisfiable and not how long the \
+             representation now is; \u{a7}15.5.17 has the server name the current length: send \
+             Content-Range: bytes */<length>"
+        );
     }
 
     /// The SHOULD that asks for a Content-Range on a 416 is stated for a

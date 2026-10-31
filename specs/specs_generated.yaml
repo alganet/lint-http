@@ -10324,7 +10324,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 178
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 589
+      line: 601
   - label: accept_ranges_on_partial_content (2)
     section: § 14.2
     snippet: An origin server MUST ignore a Range header field that contains a range unit it does not understand.
@@ -10332,7 +10332,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 246
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 623
+      line: 635
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
       line: 375
     - file: lint-http-rules/src/violations/accept_ranges.rs
@@ -10608,7 +10608,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 123
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 665
+      line: 677
   - label: cached_validators_reused (5)
     section: § 15.4.5
     snippet: The 304 (Not Modified) status code indicates that a conditional GET or HEAD request has been received and would have resulted in a 200 (OK) response if it were not for the fact that the condition evaluated to false.
@@ -10808,7 +10808,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
       line: 322
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 753
+      line: 765
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
       line: 322
   - label: If-Range grammar
@@ -12200,7 +12200,7 @@ sources:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 454
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 681
+      line: 693
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
       line: 275
     - file: lint-http-rules/src/rules/status_code_semantics.rs
@@ -13178,7 +13178,7 @@ sources:
     - file: lint-http-rules/src/rules/etag_syntax.rs
       line: 147
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 757
+      line: 769
     - file: lint-http-rules/src/rules/trailer_fields_valid.rs
       line: 800
   - label: lint-http-rules/src/helpers/headers.rs
@@ -14244,7 +14244,7 @@ sources:
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
       line: 172
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 755
+      line: 767
   - label: lint-http-rules/src/helpers/validator.rs (4)
     section: § 8.8.3.2
     snippet: two entity tags are equivalent if their opaque-tags match character-by-character, regardless of either or both being tagged as "weak".
@@ -14828,13 +14828,13 @@ sources:
     snippet: If the HTTP-date validator provided exactly matches the Last-Modified field value for the selected representation, the condition is true.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 756
+      line: 768
   - label: range_and_content_range_consistent (2)
     section: § 13.1.5
     snippet: If the entity-tag validator provided exactly matches the ETag field value for the selected representation using the strong comparison function (Section 8.8.3.2), the condition is true.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 754
+      line: 766
   - label: range_and_content_range_consistent (3)
     section: § 14.1.2
     snippet: If the representation data has a content coding applied, each byte range is calculated with respect to the encoded sequence of bytes, not the sequence of underlying bytes that would be obtained after decoding.
@@ -14852,13 +14852,13 @@ sources:
     snippet: a suffix-range with a non-zero suffix-length.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 543
+      line: 555
   - label: range_and_content_range_consistent (6)
     section: § 14.2
     snippet: For this specification, GET is the only method for which range handling is defined.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 590
+      line: 602
   - label: range_and_content_range_consistent (7)
     section: § 14.4
     snippet: 'A server generating a 416 (Range Not Satisfiable) response to a byte-range request SHOULD send a Content-Range header field with an unsatisfied-range value, as in the following example:'
@@ -14882,13 +14882,13 @@ sources:
     snippet: The complete-length in a 416 response indicates the current length of the selected representation.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 488
+      line: 500
   - label: range_and_content_range_consistent (11)
     section: § 14.5
     snippet: Some origin servers support PUT of a partial representation when the user agent sends a Content-Range header field (Section 14.4) in the request, though such support is inconsistent and depends on private agreements with user agents.
     cited_by:
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
-      line: 714
+      line: 726
   - label: range_and_content_range_consistent (12)
     section: § 15.3.7.2
     snippet: Within the header area of each body part in the multipart content, the server MUST generate a Content-Range header field corresponding to the range being enclosed in that body part.
