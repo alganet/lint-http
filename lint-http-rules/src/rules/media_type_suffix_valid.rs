@@ -290,11 +290,26 @@ impl Rule for MediaTypeSuffixValid {
                     // is not consulted — the operator's array stands in for it.
                     // cite(RFC 6838 § 4.2.8): ""+suffix" constructs for as-yet unregistered structured syntaxes SHOULD NOT be used, given the possibility of conflicts with future suffix definitions."
                     // cite(RFC 6838 § 4.2.8): "By the same token, media types MUST NOT be given names incorporating suffixes for structured syntaxes they do not actually employ."
+                    //
+                    // The sentence names the section, since a request and its
+                    // answer may both carry the type, and the two reasons the
+                    // paragraph gives a sender: a later registration may define
+                    // the name as another syntax, and the suffix is a claim about
+                    // the content's structure.
                     if !config.allowed.contains(&suffix) {
+                        let side = match party {
+                            crate::lint::Party::Client => "Request",
+                            _ => "Response",
+                        };
                         return Some(ctx.by(party).report_with(&MEDIA_TYPE_SUFFIX_UNREGISTERED, format!(
-                                        "Unrecognized structured syntax suffix '+{}' in media type '{}/{}' (header '{}')",
-                                        suffix, parsed.type_, parsed.subtype, hdr_name
-                                    )));
+                            "{side} {hdr_name} names '{}/{}', whose structured syntax suffix '+{}' this \
+                             rule's `allowed` list, shipped as IANA's Structured Syntax Suffix registry, \
+                             does not hold: RFC 6838 \u{a7}4.2.8 asks that a suffix for an as-yet \
+                             unregistered syntax not be used, since a later registration may define it as \
+                             another syntax; drop the suffix, or write the registered one of the syntax the \
+                             content is written in",
+                            parsed.type_, parsed.subtype, suffix
+                        )));
                     }
                 }
                 None
@@ -840,7 +855,15 @@ mod tests {
         assert!(v.is_some());
         let v = v.unwrap();
         assert_eq!(v.violation, "media_type_suffix_unregistered");
-        assert!(v.message.contains("+unknown"));
+        assert_eq!(
+            v.message,
+            "Response Content-Type names 'application/vnd.example+unknown', whose structured syntax \
+             suffix '+unknown' this rule's `allowed` list, shipped as IANA's Structured Syntax \
+             Suffix registry, does not hold: RFC 6838 \u{a7}4.2.8 asks that a suffix for an \
+             as-yet unregistered syntax not be used, since a later registration may define it as \
+             another syntax; drop the suffix, or write the registered one of the syntax the content \
+             is written in"
+        );
     }
 
     #[rstest]
@@ -858,7 +881,9 @@ mod tests {
             &make_cfg(),
         );
         assert!(v.is_some());
-        assert!(v.unwrap().message.contains("+nope"));
+        assert!(v.unwrap().message.starts_with(
+            "Request Accept names 'application/bar+nope', whose structured syntax suffix '+nope'"
+        ));
     }
 
     #[rstest]
