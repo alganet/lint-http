@@ -334,6 +334,30 @@ defects! {
         strength: Strength::Grammar,
     }
 
+    /// A link member carrying a `rev` parameter: `<…>; rel=next; rev=prev`.
+    ///
+    /// **`_obsolete`, for what § 3.3 says of it**: the parameter that names a
+    /// relationship in the reverse direction is deprecated by the document
+    /// defining it, because it often confuses authors and readers, and a
+    /// separate relation type is in most cases preferable. Its value keeps
+    /// `rel`'s grammar (the section prints one ABNF for both), so a value that
+    /// fails it is [`LINK_RELATION_TYPE_MALFORMED`] as well, judged by the same
+    /// reader.
+    ///
+    /// `info`, with `accept_charset_obsolete` and for its reason: no keyword,
+    /// nothing a recipient is told to do with the parameter, and the link it
+    /// rides in still has its `rel`. What the finding buys is that the sender learns the parameter
+    /// says what a forward relation type says more plainly.
+    ///
+    // cite(RFC 8288 § 3.3): "rev is deprecated by this specification because it often confuses authors and readers; in most cases, using a separate relation type is preferable."
+    LINK_REV_OBSOLETE = {
+        id: "link_rev_obsolete",
+        title: "A Link member carries the rev parameter its specification deprecates",
+        message: "",
+        default_severity: Severity::Info,
+        spec: &[RFC_8288_3_3],
+    }
+
     /// A member whose target is not between angle brackets: `http://x>`, or
     /// `<http://x` with nothing closing it.
     ///

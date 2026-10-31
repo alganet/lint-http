@@ -8,7 +8,7 @@ SPDX-License-Identifier: ISC
 
 ## Description
 
-Parses the `Link` field of a request and of a response — every field line of one section joined into the single list they are — against the grammar RFC 8288 §3 writes for it: `Link = #link-value`, `link-value = "<" URI-Reference ">" *( OWS ";" OWS link-param )` and `link-param = token BWS [ "=" BWS ( token / quoted-string ) ]`. On top of the grammar it reports the three requirements the document states about a member: that `rel` is present, that `rel` and the four attributes §3.4.1 bounds appear at most once, and that each relation type derives from one of the two productions §3.3 offers. Two of §3.4.1's per-attribute value grammars are measured after unquoting, through the imports §1.1 makes by name: `hreflang` against RFC 5646's `Language-Tag` and `type` against RFC 6838 §4.2's `type-name "/" subtype-name`.
+Parses the `Link` field of a request and of a response — every field line of one section joined into the single list they are — against the grammar RFC 8288 §3 writes for it: `Link = #link-value`, `link-value = "<" URI-Reference ">" *( OWS ";" OWS link-param )` and `link-param = token BWS [ "=" BWS ( token / quoted-string ) ]`. On top of the grammar it reports the three requirements the document states about a member: that `rel` is present, that `rel` and the four attributes §3.4.1 bounds appear at most once, and that each relation type derives from one of the two productions §3.3 offers. A `rev` parameter is `link_rev_obsolete`, which §3.3 deprecates, and its value is read against the same grammar, since the section prints one ABNF for `rel` and `rev`. Two of §3.4.1's per-attribute value grammars are measured after unquoting, through the imports §1.1 makes by name: `hreflang` against RFC 5646's `Language-Tag` and `type` against RFC 6838 §4.2's `type-name "/" subtype-name`.
 
 **A `type` value is measured against `restricted-name`, not `token`, and it has no parameters.** §3.4.1's ABNF for the value ends at the subtype-name, so `type="text/html;charset=utf-8"` derives from nothing — the `;` is an octet `restricted-name-chars` does not admit, not the start of a parameters group — and `restricted-name` opens on a letter or digit, so `type="*/*"` is a finding here where `Accept`'s own grammar makes the same characters a media range. The hint itself binds nothing: the document says in as many words that it does not override `Content-Type`, and this rule reads the value's grammar, never the response it points at.
 
@@ -62,6 +62,7 @@ Parses the `Link` field of a request and of a response — every field line of o
 - [link_rel_malformed](../violations/link_rel_malformed.md) — Link rel value opens or closes on a space
 - [link_rel_missing](../violations/link_rel_missing.md) — Link member carries no rel parameter
 - [link_relation_type_malformed](../violations/link_relation_type_malformed.md) — Link names a relation type that is neither registered-shaped nor a URI
+- [link_rev_obsolete](../violations/link_rev_obsolete.md) — A Link member carries the rev parameter its specification deprecates
 - [link_target_delimiter_missing](../violations/link_target_delimiter_missing.md) — Link member's target is not inside angle brackets
 - [link_type_malformed](../violations/link_type_malformed.md) — Link type attribute does not derive from type-name "/" subtype-name
 - [list_member_empty](../violations/list_member_empty.md) — List holds an empty element
@@ -174,6 +175,13 @@ Link: </a,b>; rel=next, </c>; rel=prev
 POST /uploads HTTP/1.1
 Host: example.com
 Link: <https://example.com/types/photo>; rel="type"
+```
+
+### ❌ Bad rev is deprecated
+
+```http
+HTTP/1.1 200 OK
+Link: <https://example.com/1>; rel=next; rev=prev
 ```
 
 ### ❌ Bad (no angle brackets around the target)
