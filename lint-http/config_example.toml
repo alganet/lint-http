@@ -2815,6 +2815,10 @@ severity = "error"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.link_rev_obsolete]
+# A Link member carries the rev parameter its specification deprecates
+severity = "info"
+
 [violations.link_target_delimiter_missing]
 # Link member's target is not inside angle brackets
 # GRAMMAR obliges the sender, so this defaults to error.

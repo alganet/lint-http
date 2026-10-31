@@ -24,8 +24,8 @@ use crate::violations::link::{
     HTML_SEMANTICS_4_2_4_4, LINK_ATTRIBUTE_DUPLICATED, LINK_MEMBER_MALFORMED, LINK_PARAM_EMPTY,
     LINK_PARAM_VALUE_EMPTY, LINK_PRELOAD_AS_INVALID, LINK_PRELOAD_AS_MISSING,
     LINK_RELATION_TYPE_MALFORMED, LINK_REL_DUPLICATED, LINK_REL_EMPTY, LINK_REL_MALFORMED,
-    LINK_REL_MISSING, LINK_TARGET_DELIMITER_MISSING, LINK_TYPE_MALFORMED, RFC_8288_3, RFC_8288_3_3,
-    RFC_8288_3_4_1,
+    LINK_REL_MISSING, LINK_REV_OBSOLETE, LINK_TARGET_DELIMITER_MISSING, LINK_TYPE_MALFORMED,
+    RFC_8288_3, RFC_8288_3_3, RFC_8288_3_4_1,
 };
 use crate::violations::list::{LIST_MEMBER_EMPTY, RFC_9110_5_6_1_1};
 use crate::violations::quoted_pair::QUOTED_PAIR_MALFORMED;
@@ -110,6 +110,7 @@ static DECLARED: &[&ViolationDef] = &[
     &LINK_REL_EMPTY,
     &LINK_REL_MALFORMED,
     &LINK_RELATION_TYPE_MALFORMED,
+    &LINK_REV_OBSOLETE,
     &LINK_REL_DUPLICATED,
     &LINK_ATTRIBUTE_DUPLICATED,
     &LINK_TYPE_MALFORMED,
@@ -349,6 +350,8 @@ impl RuleMeta for LinkHeaderValid {
          top of the grammar it reports the three requirements the document states about a member: \
          that `rel` is present, that `rel` and the four attributes §3.4.1 bounds appear at most \
          once, and that each relation type derives from one of the two productions §3.3 offers. \
+         A `rev` parameter is `link_rev_obsolete`, which §3.3 deprecates, and its value is read \
+         against the same grammar, since the section prints one ABNF for `rel` and `rev`. \
          Two of §3.4.1's per-attribute value grammars are measured after unquoting, through the \
          imports §1.1 makes by name: `hreflang` against RFC 5646's `Language-Tag` and `type` \
          against RFC 6838 §4.2's `type-name \"/\" subtype-name`.\
@@ -558,6 +561,11 @@ impl RuleMeta for LinkHeaderValid {
                 compliance: Compliance::Compliant,
                 label: Some("Request"),
                 snippet: "POST /uploads HTTP/1.1\nHost: example.com\nLink: <https://example.com/types/photo>; rel=\"type\"",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("rev is deprecated"),
+                snippet: "HTTP/1.1 200 OK\nLink: <https://example.com/1>; rel=next; rev=prev",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -1449,6 +1457,31 @@ fn link_value_defects(member: &str, is_response: bool) -> Vec<Defect> {
                     rel_types = Some(types.into_iter().map(str::to_owned).collect());
                 }
             }
+            // Deprecated, and its value written in `rel`'s grammar: § 3.3 prints
+            // one ABNF for both, so each relation type it names is read by the
+            // same reader, and every occurrence is judged as `rel`'s are.
+            // cite(RFC 8288 § 3.3): "The ABNF for the rel and rev parameters' values is:"
+            "rev" => {
+                let written = match parsed.value.as_deref() {
+                    Some(value) => format!("rev='{}'", shown_in_finding(value)),
+                    None => "rev with no value".to_string(),
+                };
+                out.push(Defect::named(
+                    &LINK_REV_OBSOLETE,
+                    format!(
+                        "writes {written}, a parameter RFC 8288 \u{a7}3.3 deprecates because it often \
+                         confuses authors and readers: name the relationship from this link's context \
+                         under rel, with a separate relation type where none says it"
+                    ),
+                ));
+                out.extend(
+                    parsed
+                        .value
+                        .as_deref()
+                        .map(|v| relation_type_defects(v).1)
+                        .unwrap_or_default(),
+                );
+            }
             // Kept for the preload check after the loop. The first occurrence
             // is the one judged: HTML's header extraction defers to RFC 8288's
             // own parsing algorithm, whose Appendix B.3 deduplicates only
@@ -1716,6 +1749,14 @@ fn validate_rel_value(value: &str) -> (Vec<&str>, Vec<Defect>) {
     // the first, which is the same masking the members and the parameters above
     // it carried. Every message here already names the type it is about, so the
     // findings do not read as one sentence written twice.
+    relation_type_defects(value)
+}
+
+/// The relation types a `1*SP`-separated value names, and the defect of each
+/// that derives from neither alternative: the walk `rel` and `rev` share, since
+/// § 3.3 prints one ABNF for both values.
+// cite(RFC 8288 § 3.3): "The ABNF for the rel and rev parameters' values is:"
+fn relation_type_defects(value: &str) -> (Vec<&str>, Vec<Defect>) {
     let types: Vec<&str> = value.split(' ').filter(|t| !t.is_empty()).collect();
     let defects = types
         .iter()
@@ -2709,6 +2750,45 @@ mod tests {
             "{:?}",
             found.iter().map(|d| &d.message).collect::<Vec<_>>()
         );
+    }
+
+    /// `rev` is deprecated and its value keeps `rel`'s grammar: each draws its
+    /// own finding, and the member's `rel` is judged as before.
+    #[rstest]
+    #[case(b"<https://example.com/2>; rel=next; rev=prev", vec!["link_rev_obsolete"])]
+    #[case(
+        b"<https://example.com/2>; rel=next; rev=Bad",
+        vec!["link_rev_obsolete", "link_relation_type_malformed"]
+    )]
+    #[case(b"<https://example.com/2>; rel=next", vec![])]
+    fn a_rev_parameter_is_deprecated_and_read_for_its_grammar(
+        #[case] value: &[u8],
+        #[case] want: Vec<&str>,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().unwrap().headers.insert(
+            "link",
+            hyper::header::HeaderValue::from_bytes(value).unwrap(),
+        );
+        let found = crate::test_helpers::run_rule_all(
+            &LinkHeaderValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["link_header_valid"]),
+        );
+        let ids: Vec<&str> = found.iter().map(|v| v.violation.as_ref()).collect();
+        assert_eq!(ids, want, "{found:?}");
+        if let Some(v) = found.first() {
+            assert!(
+                v.message.ends_with(
+                    "a parameter RFC 8288 \u{a7}3.3 deprecates because it often confuses authors \
+                     and readers: name the relationship from this link's context under rel, with a \
+                     separate relation type where none says it"
+                ),
+                "{}",
+                v.message
+            );
+        }
     }
 
     /// `rel` carries `relation-type *( 1*SP relation-type )`, so a member

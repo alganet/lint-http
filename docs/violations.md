@@ -382,6 +382,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [link_rel_malformed](violations/link_rel_malformed.md) — Link rel value opens or closes on a space
 - [link_rel_missing](violations/link_rel_missing.md) — Link member carries no rel parameter
 - [link_relation_type_malformed](violations/link_relation_type_malformed.md) — Link names a relation type that is neither registered-shaped nor a URI
+- [link_rev_obsolete](violations/link_rev_obsolete.md) — A Link member carries the rev parameter its specification deprecates
 - [link_target_delimiter_missing](violations/link_target_delimiter_missing.md) — Link member's target is not inside angle brackets
 - [link_template_member_invalid](violations/link_template_member_invalid.md) — A Link-Template member is not a String
 - [link_template_parameter_invalid](violations/link_template_parameter_invalid.md) — A Link-Template parameter is written in a type RFC 9652 refuses it
