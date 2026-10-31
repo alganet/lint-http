@@ -59,7 +59,7 @@ impl RuleMeta for AccessControlAllowCredentialsWhenOrigin {
     }
 
     fn description(&self) -> &'static str {
-        "This rule reads the Cross-Origin Resource Sharing (CORS) response headers that decide whether a response may be shared with credentials, and asks two things.\n\n**The value.** `Access-Control-Allow-Credentials` carries one value and the CORS check compares it as bytes: `true` returns success and every other value falls through to the algorithm's failure. So `TRUE`, `false`, `1` or anything else is a header that is present and shares nothing, and is reported as that. The comparison here used to be case-insensitive, which told an operator that `TRUE` had enabled credentialed sharing.\n\n**The pairing.** A value of `true` beside an `Access-Control-Allow-Origin` of `*` turns nothing on. No sentence forbids the pair, and the wildcard still shares with a request that carries no credentials, for which the CORS check never reads this field. A credentialed request must match the byte-serialized origin instead, which `*` never is. A server sending both is advertising a sharing it will never get, and the repair depends on what it wanted: the requesting origin in place of `*` to share with credentials, or no credentials line to share without them. The pairing is asked only of a response the CORS check may read: every request it reads carries `Origin`, and a server that echoes the requesting origin when one is sent commonly answers `*` when none is. Carrying `Origin` is not enough, because Fetch appends it to every request whose method is neither `GET` nor `HEAD`: a same-origin `POST`, a form posted from another origin (`Sec-Fetch-Mode: navigate`) and a beacon (`no-cors`) carry it, and no CORS check reads their responses.\n\nThe origin header is only compared with `*` here, as the CORS check compares it: the whole value, its lines joined. A list holding a `*` member, or `*` written on two lines, is not the wildcard and shares with no request, credentialed or not; what its value may be is `access_control_allow_origin_valid`'s finding.\n\n**The wildcard in a list.** A `true` beside an origin that is not `*` shares with credentialed requests, and for exactly those a `*` in `Access-Control-Allow-Headers`, `Access-Control-Allow-Methods` or `Access-Control-Expose-Headers` is no wildcard: Fetch counts it as one only for a request without credentials, so it matches a name `*` and nothing else. Each field is asked of the response it is read from: the two `Allow` fields of the ok answer to a preflight, `Expose-Headers` of every other response a CORS check may read."
+        "This rule reads the Cross-Origin Resource Sharing (CORS) response headers that decide whether a response may be shared with credentials, and asks two things.\n\n**The value.** `Access-Control-Allow-Credentials` carries one value and the CORS check compares it as bytes: `true` returns success and every other value falls through to the algorithm's failure. So `TRUE`, `false`, `1` or anything else is a header that is present and shares nothing, and is reported as that. The comparison here used to be case-insensitive, which told an operator that `TRUE` had enabled credentialed sharing. Without an `Access-Control-Allow-Origin` the check fails before it reads this field, so such a value is a dead line and is reported as one; `true` or `false` alone is left to the field that is missing.\n\n**The pairing.** A value of `true` beside an `Access-Control-Allow-Origin` of `*` turns nothing on. No sentence forbids the pair, and the wildcard still shares with a request that carries no credentials, for which the CORS check never reads this field. A credentialed request must match the byte-serialized origin instead, which `*` never is. A server sending both is advertising a sharing it will never get, and the repair depends on what it wanted: the requesting origin in place of `*` to share with credentials, or no credentials line to share without them. The pairing is asked only of a response the CORS check may read: every request it reads carries `Origin`, and a server that echoes the requesting origin when one is sent commonly answers `*` when none is. Carrying `Origin` is not enough, because Fetch appends it to every request whose method is neither `GET` nor `HEAD`: a same-origin `POST`, a form posted from another origin (`Sec-Fetch-Mode: navigate`) and a beacon (`no-cors`) carry it, and no CORS check reads their responses.\n\nThe origin header is only compared with `*` here, as the CORS check compares it: the whole value, its lines joined. A list holding a `*` member, or `*` written on two lines, is not the wildcard and shares with no request, credentialed or not; what its value may be is `access_control_allow_origin_valid`'s finding.\n\n**The wildcard in a list.** A `true` beside an origin that is not `*` shares with credentialed requests, and for exactly those a `*` in `Access-Control-Allow-Headers`, `Access-Control-Allow-Methods` or `Access-Control-Expose-Headers` is no wildcard: Fetch counts it as one only for a request without credentials, so it matches a name `*` and nothing else. Each field is asked of the response it is read from: the two `Allow` fields of the ok answer to a preflight, `Expose-Headers` of every other response a CORS check may read."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -141,14 +141,17 @@ impl Rule for AccessControlAllowCredentialsWhenOrigin {
 
             let headers = &resp.headers;
 
-            // If there is no Access-Control-Allow-Origin header, nothing to check
+            // With no Access-Control-Allow-Origin the CORS check fails at its
+            // first comparison and never gets to this field. Only a value the
+            // production does not generate is still read then: the line is dead
+            // whatever it says, and its sender wrote it to share and missed the
+            // one value that does. `true` and `false` alone are each what they
+            // say, and are left to the field that is missing.
+            // cite(Fetch § 4.10, label: the origin is read first): "If origin is null, then return failure."
             let acao_count = headers
                 .get_all("access-control-allow-origin")
                 .iter()
                 .count();
-            if acao_count == 0 {
-                return None;
-            }
 
             // The only question asked of Access-Control-Allow-Origin here is
             // whether it is `*`, so the lines are read as the octets the sender
@@ -211,6 +214,9 @@ impl Rule for AccessControlAllowCredentialsWhenOrigin {
             // omitting the field would also have given them. Nothing downstream
             // differs and the repair is to delete the line, so it is reported
             // as the redundancy it is and not as a header that failed.
+            if acao_count == 0 && (acc_val == "false" || acc_val == "true") {
+                return None;
+            }
             if acc_val == "false" {
                 return Some(ctx.report(&ACCESS_CONTROL_ALLOW_CREDENTIALS_REDUNDANT));
             }
@@ -234,10 +240,16 @@ impl Rule for AccessControlAllowCredentialsWhenOrigin {
                 } else {
                     format!("'{}'", crate::helpers::shown::shown_in_finding(acc_val))
                 };
+                let cost = if acao_count == 0 {
+                    "; with no Access-Control-Allow-Origin beside it the CORS check fails before \
+                     reading this field, so the line shares nothing whatever it says"
+                } else {
+                    ": the CORS check shares nothing with credentials for any other value"
+                };
                 return Some(ctx.report_with(
                     &ACCESS_CONTROL_ALLOW_CREDENTIALS_INVALID,
                     format!(
-                        "Access-Control-Allow-Credentials is {written}, which is not the byte sequence `true`: the CORS check shares nothing with credentials for any other value"
+                        "Access-Control-Allow-Credentials is {written}, which is not the byte sequence `true`{cost}"
                     ),
                 ));
             }
@@ -713,6 +725,46 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
         assert!(v.is_none());
+    }
+
+    /// With no `Access-Control-Allow-Origin` the CORS check fails before it
+    /// reads this field, so a value outside the production is a dead line and
+    /// says so; `true` and `false` alone are each what they say.
+    #[rstest]
+    #[case("TRUE", true)]
+    #[case("yes", true)]
+    #[case("true", false)]
+    #[case("false", false)]
+    fn a_value_without_an_origin_line_is_dead(#[case] value: &str, #[case] reported: bool) {
+        let tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("access-control-allow-credentials", value)],
+        );
+        let found = crate::test_helpers::run_rule_all(
+            &AccessControlAllowCredentialsWhenOrigin,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "access_control_allow_credentials_when_origin",
+            ]),
+        );
+        if reported {
+            assert_eq!(found.len(), 1, "{found:?}");
+            assert_eq!(
+                found[0].violation,
+                "access_control_allow_credentials_invalid"
+            );
+            assert_eq!(
+                found[0].message,
+                format!(
+                    "Access-Control-Allow-Credentials is '{value}', which is not the byte sequence \
+                     `true`; with no Access-Control-Allow-Origin beside it the CORS check fails \
+                     before reading this field, so the line shares nothing whatever it says"
+                )
+            );
+        } else {
+            assert!(found.is_empty(), "{found:?}");
+        }
     }
 
     #[test]
