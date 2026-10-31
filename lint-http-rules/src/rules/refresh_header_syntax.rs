@@ -185,11 +185,18 @@ fn refresh_value_error(s: &str) -> Option<(&'static ViolationDef, String)> {
                 ),
             ));
         }
+        let browser = match refresh_delay(s) {
+            Some(delay) => format!(
+                "a browser's refresh steps read the leading digits and still refresh, after \
+                 {delay} seconds"
+            ),
+            None => "a browser's refresh steps stop at it, so the page never refreshes".to_string(),
+        };
         return Some((
             &REFRESH_VALUE_MALFORMED,
             format!(
                 "'{time}' is not a valid non-negative integer; the value is a delay in seconds, \
-                 optionally followed by `; URL=<url>`"
+                 optionally followed by `; URL=<url>`, and {browser}"
             ),
         ));
     }
@@ -255,6 +262,30 @@ fn refresh_value_error(s: &str) -> Option<(&'static ViolationDef, String)> {
     // not a malformed absolute URL.
     find_invalid_url_unit(&url)
         .map(|why| (&REFRESH_URL_MALFORMED, format!("the URL {url:?} {why}")))
+}
+
+/// The delay a browser refreshes after, as the digits it collects, or `None`
+/// where the shared declarative refresh steps return before refreshing.
+///
+/// The steps collect the leading digits and then ignore any digits and dots
+/// after them, so `5.5` refreshes after 5 seconds and `.5` after 0; a value
+/// opening with anything else, `-1`, or whose number runs on into a character
+/// other than `;`, `,` or whitespace, `5x`, refreshes nothing.
+// cite(HTML Semantics § 4.2.5.3): "If the code point in input pointed to by position is not U+002E (.), then return."
+// cite(HTML Semantics § 4.2.5.3): "Collect a sequence of code points that are ASCII digits and U+002E FULL STOP characters (.) from input given position. Ignore any collected characters."
+// cite(HTML Semantics § 4.2.5.3): "If the code point in input pointed to by position is not U+003B (;), U+002C (,), or ASCII whitespace, then return."
+fn refresh_delay(input: &str) -> Option<&str> {
+    let rest = input.trim_start_matches(is_ascii_whitespace);
+    let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    let (time, rest) = rest.split_at(digits);
+    if time.is_empty() && !rest.starts_with('.') {
+        return None;
+    }
+    let rest = rest.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.');
+    if !rest.is_empty() && !rest.starts_with([';', ',']) && !rest.starts_with(is_ascii_whitespace) {
+        return None;
+    }
+    Some(if time.is_empty() { "0" } else { time })
 }
 
 /// The URL a recipient navigates to, or `None` when the value names none.
@@ -673,6 +704,13 @@ mod tests {
         "the delay '0' is followed by ' https://example.test/'"
     )]
     #[case(b"5.5", "'5.5' is not a valid non-negative integer")]
+    // What a browser does with the delay it was given: the refresh steps
+    // collect the leading digits and ignore the digits and dots after them,
+    // and return on anything else.
+    #[case(b"5.5", "still refresh, after 5 seconds")]
+    #[case(b".5", "still refresh, after 0 seconds")]
+    #[case(b"-1", "the page never refreshes")]
+    #[case(b"5x", "the page never refreshes")]
     // The second form is missing entirely, so the `;` delimits nothing.
     #[case(b"5;", "followed by nothing")]
     #[case(b"5;   ", "followed by nothing")]
