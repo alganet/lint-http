@@ -161,7 +161,18 @@ pub(super) async fn exchange(
         Err(e) => {
             error!("upstream error for {}: {}", uri, e);
             let duration = started.elapsed().as_millis() as u64;
-            record_exchange_error(shared, &facts, 502, duration, body_done.await.ok()).await;
+            record_error_transaction(
+                shared,
+                &facts,
+                ErrorFacts {
+                    status: 502,
+                    duration_ms: duration,
+                    req_body: body_done.await.ok(),
+                    upstream_unparseable: e.unparseable.clone(),
+                    ..Default::default()
+                },
+            )
+            .await;
             return error_response(502, format!("upstream error: {}", e));
         }
     };
@@ -260,7 +271,7 @@ async fn forward_upstream(
     uri: &Uri,
     req: Request<ClientBody>,
     facts: &RequestFacts,
-) -> Result<hyper::Response<ResponseBody>, String> {
+) -> Result<hyper::Response<ResponseBody>, UpstreamError> {
     // No H3 client configured is the ordinary H1/H2 path and says nothing; the
     // other reasons an origin is skipped are the policy's to log.
     let Some(h3) = shared.upstream.h3.as_ref() else {
@@ -293,7 +304,7 @@ async fn recover_from_h3(
     authority: &str,
     facts: &RequestFacts,
     failure: H3Failure,
-) -> Result<hyper::Response<ResponseBody>, String> {
+) -> Result<hyper::Response<ResponseBody>, UpstreamError> {
     let recovery = h3_policy::recover(&facts.method, failure);
     if recovery.mark_unreachable {
         h3.policy().record_failure(authority);
@@ -307,7 +318,7 @@ async fn recover_from_h3(
             warn!(%authority, error = %error, "{note}");
             forward_via_hyper(shared, *request, &facts.headers).await
         }
-        H3Action::Fail(error) => Err(error),
+        H3Action::Fail(error) => Err(error.into()),
     }
 }
 
@@ -381,7 +392,7 @@ async fn forward_via_hyper(
     shared: &Arc<Shared>,
     mut req: Request<ClientBody>,
     client_headers: &HeaderMap,
-) -> Result<hyper::Response<ResponseBody>, String> {
+) -> Result<hyper::Response<ResponseBody>, UpstreamError> {
     if let Some(codings) = transfer_codings_not_undone(client_headers) {
         req.headers_mut()
             .insert(hyper::header::TRANSFER_ENCODING, codings);
@@ -424,7 +435,10 @@ async fn forward_via_hyper(
     };
     response
         .map(|r| r.map(|b| b.map_err(|e| -> BoxError { e.into() }).boxed_unsync()))
-        .map_err(|e| with_causes(&e))
+        .map_err(|e| UpstreamError {
+            message: with_causes(&e),
+            unparseable: unparseable_answer(&e),
+        })
 }
 
 /// An empty request body in the client's body type.
@@ -737,6 +751,54 @@ pub(super) fn into_response(proxied: ProxiedResponse) -> hyper::Response<Respons
 /// Record an error transaction from inside [`exchange`] (build / upstream
 /// failure), with whatever the tee had read of the request body when the
 /// request was dropped.
+/// Why an upstream exchange failed, for the client's 502 and for the record.
+#[derive(Debug)]
+pub(super) struct UpstreamError {
+    message: String,
+    /// The parser's reason when the origin answered with a message no parser
+    /// here reads: see [`unparseable_answer`].
+    unparseable: Option<String>,
+}
+
+impl std::fmt::Display for UpstreamError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+/// A failure that is no answer the origin sent: the HTTP/3 leg's, which
+/// arrives as its message alone.
+impl From<String> for UpstreamError {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            unparseable: None,
+        }
+    }
+}
+
+/// The parser's reason, when an upstream failure is an answer the origin did
+/// send and no parser here reads; `None` for one that never arrived (a refused
+/// connection, a reset, a timeout).
+///
+/// hyper calls the first a parse error, and keeps it a kind of its own: an
+/// invalid status line, an invalid or conflicting `Content-Length`, a field
+/// section over its limit.
+// cite(RFC 9112 § 6.3): "If it is in a response message received by a proxy, the proxy MUST close the connection to the server, discard the received response, and send a 502 (Bad Gateway) response to the client."
+fn unparseable_answer(error: &hyper_util::client::legacy::Error) -> Option<String> {
+    let mut cause: Option<&(dyn std::error::Error + 'static)> = std::error::Error::source(error);
+    while let Some(c) = cause {
+        if let Some(h) = c
+            .downcast_ref::<hyper::Error>()
+            .filter(|h| h.is_parse() || h.is_parse_status() || h.is_parse_too_large())
+        {
+            return Some(h.to_string());
+        }
+        cause = c.source();
+    }
+    None
+}
+
 async fn record_exchange_error(
     shared: &Arc<Shared>,
     facts: &RequestFacts,
@@ -777,6 +839,9 @@ async fn record_exchange_error(
 #[derive(Default)]
 pub(super) struct ErrorFacts {
     pub status: u16,
+    /// The parser's reason when the origin answered with a message nothing
+    /// here reads: see [`unparseable_answer`].
+    pub upstream_unparseable: Option<String>,
     pub duration_ms: u64,
     pub req_body: Option<CapturedBody>,
     pub request_body_over_limit: bool,
@@ -816,6 +881,7 @@ pub(super) async fn record_error_transaction(
         err.duration_ms,
     );
     tx.upstream_never_answered = true;
+    tx.upstream_unparseable = err.upstream_unparseable;
     tx.request_body_over_limit = err.request_body_over_limit;
     if let Some(c) = err.req_body {
         tx.request.body_length = Some(c.total);
@@ -1010,6 +1076,48 @@ mod tests {
     /// An origin that closes the first connection after reading the request,
     /// and answers on the next, is answered for a bodyless GET: the proxy
     /// sends it again once. A POST is not sent twice.
+    /// An answer the origin sent and no parser here reads carries the
+    /// parser's reason; a connection refused before any answer carries none.
+    #[tokio::test]
+    async fn an_unparseable_answer_is_told_from_no_answer() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            while let Ok((mut sock, _)) = listener.accept().await {
+                let mut buf = [0u8; 4096];
+                let _ = sock.read(&mut buf).await;
+                let _ = sock
+                    .write_all(
+                        b"HTTP/1.1 200 OK\r\ncontent-length: 5\r\ncontent-length: 6\r\n\r\nhello!",
+                    )
+                    .await;
+            }
+        });
+        let mut temp = crate::temp_files::TempFiles::new();
+        let (shared, _tmp, _cw) = crate::proxy::test_support::make_shared_with_cfg(
+            Arc::new(crate::config::Config::default()),
+            None,
+            &mut temp,
+        )
+        .await
+        .unwrap();
+        for (uri, unparseable) in [
+            (format!("http://{addr}/"), true),
+            ("http://127.0.0.1:1/".to_string(), false),
+        ] {
+            let req = Request::builder()
+                .method("GET")
+                .uri(&uri)
+                .body(boxed_empty())
+                .unwrap();
+            let error = forward_via_hyper(&shared, req, &HeaderMap::new())
+                .await
+                .expect_err("neither is a response this proxy can forward");
+            assert_eq!(error.unparseable.is_some(), unparseable, "{uri}: {error}");
+        }
+    }
+
     #[rstest::rstest]
     #[case::get_is_retried("GET", true)]
     #[case::post_is_not("POST", false)]

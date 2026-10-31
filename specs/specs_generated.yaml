@@ -410,7 +410,7 @@ sources:
     snippet: This specification depends on the Infra Standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1378
+      line: 1379
   - label: options_method_capabilities
     section: § 3.3.3
     snippet: 'An HTTP response to a CORS-preflight request can include the following headers:'
@@ -754,7 +754,7 @@ sources:
     snippet: This specification depends on Infra.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1377
+      line: 1378
 - label: HTML Links
   url: https://html.spec.whatwg.org/multipage/links.html
   type: text/html
@@ -1216,7 +1216,7 @@ sources:
     snippet: This specification depends on the Infra Standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1380
+      line: 1381
 - label: URL
   url: https://url.spec.whatwg.org/
   type: text/html
@@ -1290,7 +1290,7 @@ sources:
     snippet: This specification depends on Infra.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1379
+      line: 1380
   - label: refresh
     section: § 4.3
     snippet: A path-relative-URL string must be zero or more URL-path-segment strings, separated from each other by U+002F (/), and not start with U+002F (/).
@@ -1368,13 +1368,13 @@ sources:
     snippet: All of the above is applicable to both this standard and any document that uses this standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1376
+      line: 1377
   - label: mod (2)
     section: § 2.1
     snippet: These keywords have equivalent meaning when written in lowercase and cannot appear in non-normative content.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1375
+      line: 1376
   - label: refresh_header_syntax
     section: § 4.5
     snippet: To isomorphic decode a byte sequence input, return a string whose code point length is equal to input’s length and whose code points have the same values as the values of input’s bytes, in the same order.
@@ -1414,7 +1414,7 @@ sources:
     snippet: This specification depends on the Infra Standard.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1381
+      line: 1382
 - label: CSP3
   url: https://www.w3.org/TR/CSP3/
   type: text/html
@@ -1823,7 +1823,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1382
+      line: 1383
 - label: WebVTT
   url: https://www.w3.org/TR/webvtt1/
   type: text/html
@@ -1838,7 +1838,7 @@ sources:
     snippet: For readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1391
+      line: 1392
 - label: Clear-Site-Data
   url: https://www.w3.org/TR/clear-site-data/
   type: text/html
@@ -1884,7 +1884,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1383
+      line: 1384
 - label: Secure Contexts
   url: https://www.w3.org/TR/secure-contexts/
   type: text/html
@@ -1947,7 +1947,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1384
+      line: 1385
   - label: sec_fetch_dest_value_valid
     section: § 2.1
     snippet: If r’s destination is the empty string, set header’s value to the string "empty"
@@ -2047,7 +2047,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1385
+      line: 1386
   - label: timing_allow_origin_valid
     snippet: Timing-Allow-Origin = 1#( origin-or-null / wildcard )
     cited_by:
@@ -2093,7 +2093,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1386
+      line: 1387
   - label: metric-name grammar
     section: § 2
     snippet: '*( OWS ";" OWS server-timing-param ) metric-name = token'
@@ -2270,7 +2270,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1388
+      line: 1389
   - label: permissions_policy
     section: § 5.2
     snippet: Member Values may have a Parameter named "report-to", whose value must be a Token.
@@ -2431,7 +2431,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1387
+      line: 1388
   - label: referer_uri_valid
     section: § 10.1
     snippet: The referrer policies "origin", "origin-when-cross-origin" and "unsafe-url" might leak the origin and the URL of a secure site respectively via insecure transport.
@@ -2738,7 +2738,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1389
+      line: 1390
   - label: structured_headers_valid
     section: § 3.2
     snippet: for its origin by sending an empty Accept-CH header in a response
@@ -2835,7 +2835,7 @@ sources:
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1390
+      line: 1391
   - label: sec_fetch_storage_access_value_valid
     section: § 4.1
     snippet: In order to support forward-compatibility with as-yet-unknown semantics, servers SHOULD ignore this header if it contains an invalid value.
@@ -4889,19 +4889,19 @@ sources:
     snippet: The equal sign separates the name from the definition of the rule.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1567
+      line: 1568
   - label: mod (2)
     section: § 3.3
     snippet: 'ABNF permits this incremental definition through the construct:'
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1568
+      line: 1569
   - label: mod (3)
     section: § 3.6
     snippet: The operator "*" preceding an element indicates repetition.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1598
+      line: 1599
   - label: problem_details_structure_valid
     section: § B.1
     snippet: ALPHA          =  %x41-5A / %x61-7A   ; A-Z / a-z
@@ -8972,19 +8972,19 @@ sources:
     snippet: The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all capitals, as shown here.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1535
+      line: 1536
   - label: mod (2)
     section: § 2
     snippet: The words have the meanings specified herein only when they are in all capitals.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1337
+      line: 1338
   - label: mod (3)
     section: § 2
     snippet: When these words are not capitalized, they have their normal English meanings and are not affected by this document.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1338
+      line: 1339
 - label: RFC 8187
   url: https://www.rfc-editor.org/rfc/rfc8187.html
   fragments:
@@ -12142,7 +12142,7 @@ sources:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 493
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1555
+      line: 1556
     - file: lint-http-rules/src/violations/request_target.rs
       line: 336
     - file: lint-http-rules/src/violations/request_target.rs
@@ -12802,7 +12802,7 @@ sources:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 254
     - file: lint-http/src/proxy/exchange.rs
-      line: 510
+      line: 524
   - label: lint-http-rules/src/helpers/comment.rs
     section: § 5.6.4
     snippet: The backslash octet ("\") can be used as a single-octet quoting mechanism within quoted-string and comment constructs.
@@ -13218,7 +13218,7 @@ sources:
     - file: lint-http-rules/src/rules/trailer_header_valid.rs
       line: 144
     - file: lint-http/src/proxy/exchange.rs
-      line: 679
+      line: 693
     - file: lint-http/src/proxy/hop_by_hop.rs
       line: 102
     - file: lint-http/src/proxy/hop_by_hop.rs
@@ -14428,31 +14428,31 @@ sources:
     snippet: The 101 (Switching Protocols) status code indicates that the server understands and is willing to comply with the client's request, via the Upgrade header field
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 602
+      line: 616
   - label: lint-http/src/proxy/exchange.rs (2)
     section: § 9.2.2
     snippet: A client SHOULD NOT automatically retry a failed automatic retry.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 403
+      line: 414
   - label: lint-http/src/proxy/exchange.rs (3)
     section: § 9.2.2
     snippet: A client SHOULD NOT automatically retry a request with a non-idempotent method unless it has some means to know that the request semantics are actually idempotent, regardless of the method, or some means to detect that the original request was never applied.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 402
+      line: 413
   - label: lint-http/src/proxy/exchange.rs (4)
     section: § 9.2.2
     snippet: A proxy MUST NOT automatically retry non-idempotent requests.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 399
+      line: 410
   - label: lint-http/src/proxy/exchange.rs (5)
     section: § 9.2.2
     snippet: Idempotent methods are distinguished because the request can be repeated automatically if a communication failure occurs before the client is able to read the server's response.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 396
+      line: 407
   - label: lint-http/src/proxy/hop_by_hop.rs
     section: § 11.7.2
     snippet: Unlike Authorization, the Proxy-Authorization header field applies only to the next inbound proxy that demanded authentication using the Proxy-Authenticate header field.
@@ -14598,7 +14598,7 @@ sources:
     - file: lint-http-rules/src/rules/max_forwards_numeric.rs
       line: 219
     - file: lint-http/src/proxy/exchange.rs
-      line: 511
+      line: 525
   - label: max_forwards_numeric (3)
     section: § 7.6.2
     snippet: If the received value is zero (0), the intermediary MUST NOT forward the request; instead, the intermediary MUST respond as the final recipient.
@@ -15992,7 +15992,7 @@ sources:
     - file: lint-http-rules/src/violations/upgrade.rs
       line: 139
     - file: lint-http/src/proxy/exchange.rs
-      line: 680
+      line: 694
   - label: upgrade_and_connection_consistent
     section: § 7.6.1
     snippet: In contrast, a connection-specific field received without a corresponding connection option usually indicates that the field has been improperly forwarded by an intermediary and ought to be ignored by the recipient.
@@ -17356,7 +17356,7 @@ sources:
     - file: lint-http-rules/src/violations/host.rs
       line: 191
     - file: lint-http/src/proxy/exchange.rs
-      line: 564
+      line: 578
   - label: host_and_authority_consistent (2)
     section: § 3.2.2
     snippet: When an origin server receives a request with an absolute-form of request-target, the origin server MUST ignore the received Host header field (if any) and instead use the host information of the request-target.
@@ -17472,7 +17472,7 @@ sources:
     - file: lint-http-rules/src/violations/transfer_coding.rs
       line: 115
     - file: lint-http/src/proxy/exchange.rs
-      line: 650
+      line: 664
   - label: lint-http-rules/src/helpers/content_coding.rs
     section: § 7
     snippet: This differs from a content coding in that the transfer coding is a property of the message rather than a property of the representation that is being transferred.
@@ -17618,27 +17618,27 @@ sources:
     snippet: A proxy that forwards such a request MUST generate a new Host field value based on the received request-target rather than forward the received Host field value.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 563
+      line: 577
   - label: lint-http/src/proxy/exchange.rs (2)
     section: § 3.2.2
     snippet: When a proxy receives a request with an absolute-form of request-target, the proxy MUST ignore the received Host header field (if any) and instead replace it with the host information of the request-target.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 562
+      line: 576
   - label: lint-http/src/proxy/exchange.rs (3)
     section: § 6.1
     snippet: Any recipient along the request/response chain MAY decode the received transfer coding(s) or apply additional transfer coding(s) to the message body, assuming that corresponding changes are made to the Transfer-Encoding field value.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 379
+      line: 390
     - file: lint-http/src/proxy/exchange.rs
-      line: 626
+      line: 640
   - label: lint-http/src/proxy/exchange.rs (4)
     section: § 6.3
     snippet: An intermediary that chooses to forward the message MUST first remove the received Content-Length field and process the Transfer-Encoding (as described below) prior to forwarding the message downstream.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 627
+      line: 641
   - label: lint-http/src/proxy/http.rs
     section: § 3.2.4
     snippet: When a client wishes to request OPTIONS for the server as a whole
@@ -17853,6 +17853,16 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 222
+  - label: response_parseable
+    section: § 6.3
+    snippet: If it is in a response message received by a proxy, the proxy MUST close the connection to the server, discard the received response, and send a 502 (Bad Gateway) response to the client.
+    cited_by:
+    - file: lint-http-rules/src/rules/response_parseable.rs
+      line: 61
+    - file: lint-http-rules/src/violations/response.rs
+      line: 39
+    - file: lint-http/src/proxy/exchange.rs
+      line: 787
   - label: status_code_valid_range
     section: § 4
     snippet: A client SHOULD ignore the reason-phrase content because it is not a reliable channel for information
@@ -17938,7 +17948,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 619
     - file: lint-http/src/proxy/exchange.rs
-      line: 649
+      line: 663
   - label: transfer_coding_registered (3)
     section: § 7.1
     snippet: The chunked coding does not define any parameters.

@@ -864,6 +864,9 @@ enabled = true
 [rules.response_body_length_accuracy]
 enabled = true
 
+[rules.response_parseable]
+enabled = true
+
 [rules.retired_field_names]
 enabled = true
 # RFC 9110 §16.3.1 lists the registry's statuses and attaches no requirement to
@@ -3602,6 +3605,10 @@ severity = "error"
 
 [violations.request_target_whitespace_forbidden]
 # A request-target carries whitespace
+severity = "error"
+
+[violations.response_malformed]
+# The origin answered with a response no HTTP parser here reads
 severity = "error"
 
 [violations.retry_after_malformed]

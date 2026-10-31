@@ -186,7 +186,9 @@ pub struct HttpTransaction {
     /// True when the `response` on this record was written by **this proxy**
     /// rather than by the origin: a 502 for an upstream that could not be
     /// reached, a 413 for a request body over the limit, a 503 at connection
-    /// capacity. The upstream produced nothing at all.
+    /// capacity. The upstream produced nothing this proxy could read: nothing
+    /// at all, or an answer its parser refused, whose reason
+    /// `upstream_unparseable` keeps.
     ///
     /// **The record keeps the response anyway, and the flag is why that is
     /// safe.** What the client was told is a fact worth recording, and
@@ -202,6 +204,21 @@ pub struct HttpTransaction {
     /// [`Rule::needs_response`]: https://docs.rs/lint-http-rules
     #[serde(default)]
     pub upstream_never_answered: bool,
+
+    /// Why the origin's answer could not be read, when it answered with a
+    /// message no HTTP parser here accepts: `invalid content-length parsed`
+    /// for two differing `Content-Length` lines, an unparseable status line, a
+    /// field section past the parser's limit.
+    ///
+    /// **Set only beside `upstream_never_answered`, and it narrows that
+    /// flag's sentence.** The response half is still this proxy's own 502, as
+    /// RFC 9112 § 6.3 has a proxy send one in place of a response whose
+    /// framing it cannot trust, so no rule reads it as the origin's. But the
+    /// origin did speak, and what it said is a defect of its own; without
+    /// this the record read as an origin that never answered, and the defect
+    /// drew nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upstream_unparseable: Option<String>,
 
     /// True when the captured request body is incomplete: either it was rejected
     /// for exceeding `max_body_bytes`, or (when streaming) `request_body` holds
@@ -251,6 +268,7 @@ impl HttpTransaction {
             sequence_number: None,
             was_upgraded: false,
             upstream_never_answered: false,
+            upstream_unparseable: None,
             request_body_over_limit: false,
             response_body_over_limit: false,
             upgrade_protocol: None,
