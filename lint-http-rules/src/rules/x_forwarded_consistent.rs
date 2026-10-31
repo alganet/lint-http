@@ -594,7 +594,11 @@ mod tests {
     )]
     #[case(
         "%zz.example.com",
-        Some("X-Forwarded-Host is not a Host field value: Invalid percent-encoding '%zz'")
+        Some(
+            "X-Forwarded-Host is not a Host field value: Invalid percent-encoding '%zz': a '%' \
+             opens a triplet of itself and two hexadecimal digits, so one meant as data is \
+             written '%25'"
+        )
     )]
     #[case(
         "[::1",

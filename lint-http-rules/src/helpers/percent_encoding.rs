@@ -46,16 +46,24 @@ pub enum PercentEncodingDefect<'a> {
 }
 
 impl PercentEncodingDefect<'_> {
-    /// The finding fragment.
+    /// The finding fragment, with the one repair that holds in every component
+    /// a caller embeds it in: a `%` that was meant as data is itself encoded.
+    /// Whether the sender meant a triplet or the character, the value as written
+    /// is neither, and only the second reading has a spelling to offer.
+    // cite(RFC 3986 § 2.4): "Because the percent ("%") character serves as the indicator for percent-encoded octets, it must be percent-encoded as "%25" for that octet to be used as data within a URI."
     pub fn message(self) -> String {
         match self {
-            Self::Incomplete => {
-                "Percent-encoding incomplete: '%' must be followed by two hex digits".to_string()
-            }
-            Self::NotHexDigits(seq) => format!("Invalid percent-encoding '{}'", seq),
+            Self::Incomplete => format!(
+                "Percent-encoding incomplete: '%' must be followed by two hex digits; {AS_DATA}"
+            ),
+            Self::NotHexDigits(seq) => format!("Invalid percent-encoding '{seq}': {AS_DATA}"),
         }
     }
 }
+
+/// The repair both defects share.
+const AS_DATA: &str = "a '%' opens a triplet of itself and two hexadecimal digits, so one \
+     meant as data is written '%25'";
 
 /// Check percent-encoding runs inside a string. Returns `Some(msg)` describing the
 /// first problem found, or `None` if all percent-encodings look well-formed.
@@ -231,7 +239,12 @@ mod tests {
         assert!(check_percent_encoding("/path%20ok").is_none());
         assert_eq!(
             check_percent_encoding("/incomplete%2"),
-            Some("Percent-encoding incomplete: '%' must be followed by two hex digits".into())
+            Some(
+                "Percent-encoding incomplete: '%' must be followed by two hex digits; a '%' opens \
+                 a triplet of itself and two hexadecimal digits, so one meant as data is written \
+                 '%25'"
+                    .into()
+            )
         );
         let m = check_percent_encoding("/bad%2G").unwrap();
         assert!(m.contains("Invalid percent-encoding") && m.contains("%2G"));

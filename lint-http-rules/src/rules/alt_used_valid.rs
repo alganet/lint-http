@@ -329,7 +329,9 @@ mod tests {
     )]
     #[case(
         "%zz.example.net",
-        "Alt-Used field value '%zz.example.net' is not a host and port: Invalid percent-encoding '%zz'"
+        "Alt-Used field value '%zz.example.net' is not a host and port: Invalid percent-encoding '%zz': \
+         a '%' opens a triplet of itself and two hexadecimal digits, so one meant as data is \
+         written '%25'"
     )]
     #[case(
         "[2001:db8::1",
