@@ -20,9 +20,9 @@ sources:
     snippet: Return the values of all headers in list whose name is a byte-case-insensitive match for name, separated from each other by 0x2C 0x20
     cited_by:
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 168
+      line: 171
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 195
+      line: 198
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 457
   - label: the value the production generates
@@ -30,23 +30,29 @@ sources:
     snippet: Access-Control-Allow-Credentials = %s"true" ; case-sensitive
     cited_by:
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 223
+      line: 229
     - file: lint-http-rules/src/violations/access_control_allow_credentials.rs
       line: 101
     - file: lint-http-rules/src/violations/access_control_allow_credentials.rs
       line: 131
+  - label: the origin is read first
+    section: § 4.10
+    snippet: If origin is null, then return failure.
+    cited_by:
+    - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
+      line: 150
   - label: CORS check reads the field
     section: § 4.10
     snippet: Let credentials be the result of getting `Access-Control-Allow-Credentials` from response’s header list.
     cited_by:
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 224
+      line: 230
   - label: the preflight's status
     section: § 4.8
     snippet: 'If a CORS check for request and response returns success and response’s status is an ok status, then:'
     cited_by:
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 310
+      line: 322
     - file: lint-http-rules/src/rules/json_content_valid.rs
       line: 50
   - label: access_control_allow_origin_valid
@@ -270,7 +276,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 1280
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 311
+      line: 323
     - file: lint-http-rules/src/rules/json_content_valid.rs
       line: 49
   - label: lint-http-rules/src/helpers/cookie.rs (2)
@@ -338,7 +344,7 @@ sources:
     - file: lint-http-rules/src/helpers/origin.rs
       line: 339
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 169
+      line: 172
     - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
       line: 218
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
