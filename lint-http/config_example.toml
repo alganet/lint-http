@@ -4078,6 +4078,10 @@ severity = "error"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.timing_allow_origin_conflicting]
+# A Timing-Allow-Origin member is an origin no request origin's serialization equals
+severity = "warn"
+
 [violations.token68_body_empty]
 # token68 is padding with no body
 # GRAMMAR obliges the sender, so this defaults to error.

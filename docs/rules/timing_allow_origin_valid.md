@@ -19,6 +19,8 @@ line; an empty line beside a full one is a list of no origins, and the comma
 between them is the recipient's), and every member that is not a serialized
 origin.
 
+**A member that is an origin and that no request origin's serialization equals** is `timing_allow_origin_conflicting`. Fetch's TAO check compares each member with `*` and then with the requesting origin's serialization, byte for byte, and serializing lowercases the scheme and host and leaves a default port out: `HTTPS://A.EXAMPLE` and `https://a.example:443` name `https://a.example` and never equal it, and `https://*.example.com` equals only an origin whose host is literally `*.example.com`. A document on the origin the member meant gets an opaque entry, its timing attributes zero.
+
 ## Violations
 
 - [list_member_empty](../violations/list_member_empty.md) — List holds an empty element
@@ -26,6 +28,7 @@ origin.
 - [origin_malformed](../violations/origin_malformed.md) — An Origin derives from neither null nor a serialized origin
 - [origin_path_forbidden](../violations/origin_path_forbidden.md) — An Origin names a path the production has no component for
 - [origin_port_invalid](../violations/origin_port_invalid.md) — A serialized origin names a port no URL has
+- [timing_allow_origin_conflicting](../violations/timing_allow_origin_conflicting.md) — A Timing-Allow-Origin member is an origin no request origin's serialization equals
 - [uri_character_forbidden](../violations/uri_character_forbidden.md) — Value holds a character no URI is written with
 - [uri_scheme_character_forbidden](../violations/uri_scheme_character_forbidden.md) — URI scheme holds a character outside letters, digits, '+', '-' and '.'
 - [uri_scheme_empty](../violations/uri_scheme_empty.md) — URI scheme is empty
@@ -41,6 +44,8 @@ origin.
 - [RFC 9110 §5.6.1.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.1.2): The values a `1#element` production does not generate — the empty value among them — beside the recipient's instruction to ignore empty elements
 - [RFC 3986 §3.1](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.1): Scheme — `scheme = ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )`, the name before the first colon
 - [RFC 3986 §2](https://www.rfc-editor.org/rfc/rfc3986.html#section-2): Characters — the limited set a URI is composed from, every other octet being percent-encoded before the reference is formed
+- [Fetch §4.11](https://fetch.spec.whatwg.org/#concept-tao-check): TAO check — success when the field's values contain `*` or the result of serializing the request origin
+- [Resource Timing §3.5.1](https://www.w3.org/TR/resource-timing/#sec-cross-origin-resources): a cross-origin resource failing the timing allow check is an opaque entry, its timing attributes zero
 
 ## Configuration
 
@@ -80,6 +85,13 @@ Timing-Allow-Origin: https:///foo
 ```http
 HTTP/1.1 200 OK
 Timing-Allow-Origin: NULL
+```
+
+### ❌ Bad the check compares the serialization, which is lowercase
+
+```http
+HTTP/1.1 200 OK
+Timing-Allow-Origin: https://Example.com
 ```
 
 ### ❌ Bad a port is a 16-bit integer
