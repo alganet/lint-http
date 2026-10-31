@@ -409,6 +409,19 @@ impl Config {
         }
         let cfg: Self = toml::from_str(s)?;
 
+        // A passthrough entry is a host name: one written as a URL or a path
+        // matches no host, so the traffic it meant to tunnel is intercepted.
+        if let Some(entry) = cfg
+            .tls
+            .passthrough_domains
+            .iter()
+            .find(|d| d.contains("://") || d.contains('/'))
+        {
+            anyhow::bail!(
+                "[tls] passthrough_domains entry '{entry}' is not a host name: write the host alone, as in \"example.com\""
+            );
+        }
+
         // h3_listen requires TLS to be enabled
         if cfg.general.h3_listen.is_some() && !cfg.tls.enabled {
             anyhow::bail!("h3_listen requires [tls] enabled = true");
@@ -435,6 +448,17 @@ impl Config {
 mod tests {
     use super::*;
     use tokio::fs;
+
+    /// A passthrough entry written as a URL is refused by name.
+    #[test]
+    fn a_passthrough_entry_written_as_a_url_is_refused() {
+        let err =
+            Config::from_toml_str("[tls]\npassthrough_domains = [\"https://bank.example/\"]\n")
+                .expect_err("a URL is no host")
+                .to_string();
+        assert!(err.contains("'https://bank.example/'"), "{err}");
+        assert!(Config::from_toml_str("[tls]\npassthrough_domains = [\"bank.example\"]\n").is_ok());
+    }
 
     /// A config that cannot be read or parsed is named in the failure.
     #[tokio::test]

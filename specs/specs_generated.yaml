@@ -12701,6 +12701,8 @@ sources:
       line: 235
     - file: lint-http-rules/src/helpers/authority.rs
       line: 1001
+    - file: lint-http/src/proxy/connect.rs
+      line: 41
   - label: lint-http-rules/src/helpers/authority.rs (9)
     section: § 4.2.3
     snippet: Two HTTP URIs that are equivalent after normalization (using any method) can be assumed to identify the same resource, and any HTTP component MAY perform normalization.
