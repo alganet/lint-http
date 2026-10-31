@@ -199,7 +199,12 @@ pub enum ContentRangeDefect<'a> {
     },
     /// `last-pos` below `first-pos`. The first of § 14.4's two invalidity
     /// conditions, and what makes `last - first` safe for a caller.
-    FirstPosAfterLastPos,
+    FirstPosAfterLastPos {
+        /// The `first-pos` given.
+        first: u128,
+        /// The `last-pos` below it.
+        last: u128,
+    },
     /// `complete-length` at or below `last-pos`. The second condition:
     /// positions are zero-based and inclusive, so a `last-pos` of 499 needs a
     /// length of 500 to be the last unit rather than one past the end.
@@ -210,6 +215,11 @@ pub enum ContentRangeDefect<'a> {
         last: u128,
     },
 }
+
+/// What a recipient of a Content-Range that § 14.4 calls invalid does with
+/// the content, said once for both conditions.
+const UNRECOMBINED: &str = "a recipient of an invalid Content-Range does not recombine \
+     the content with a stored representation (\u{a7}14.4)";
 
 impl ContentRangeDefect<'_> {
     /// The finding fragment. Callers name the field and quote the value around
@@ -257,10 +267,16 @@ impl ContentRangeDefect<'_> {
                 value,
                 value.len()
             ),
-            Self::FirstPosAfterLastPos => "first-pos greater than last-pos".to_string(),
+            // Both are § 14.4's invalidity, and the sentence that defines it
+            // says what a recipient does with one: the content stays apart.
+            // cite(RFC 9110 § 14.4): "The recipient of an invalid Content-Range MUST NOT attempt to recombine the received content with a stored representation."
+            Self::FirstPosAfterLastPos { first, last } => format!(
+                "last-pos {last} is below first-pos {first}, so the range runs backwards and \
+                 encloses no octet; {UNRECOMBINED}"
+            ),
             Self::CompleteLengthNotAfterLastPos { length, last } => format!(
-                "complete-length {} is not greater than last-pos {}",
-                length, last
+                "complete-length {length} is not greater than last-pos {last}, so the range \
+                 ends past the representation it is said to be cut from; {UNRECOMBINED}"
             ),
         }
     }
@@ -410,7 +426,10 @@ pub fn parse_content_range(s: &str) -> Result<ContentRange, ContentRangeDefect<'
     //
     // cite(RFC 9110 § 14.4): "A Content-Range field value is invalid if it contains a range-resp that has a last-pos value less than its first-pos value, or a complete-length value less than or equal to its last-pos value."
     if first_v > last_v {
-        return Err(ContentRangeDefect::FirstPosAfterLastPos);
+        return Err(ContentRangeDefect::FirstPosAfterLastPos {
+            first: first_v,
+            last: last_v,
+        });
     }
 
     let instance_length = if right == "*" {
@@ -606,7 +625,7 @@ mod tests {
         // two that are prose rather than grammar.
         assert_eq!(
             parse_content_range("items 1-0/3"),
-            Err(ContentRangeDefect::FirstPosAfterLastPos)
+            Err(ContentRangeDefect::FirstPosAfterLastPos { first: 1, last: 0 })
         );
         assert_eq!(
             parse_content_range("items 0-5/3"),
@@ -656,7 +675,7 @@ mod tests {
     fn malformed_values() {
         assert_eq!(
             parse_content_range("bytes 5-3/10"),
-            Err(ContentRangeDefect::FirstPosAfterLastPos)
+            Err(ContentRangeDefect::FirstPosAfterLastPos { first: 5, last: 3 })
         );
         assert_eq!(
             parse_content_range("bytes 5- /10"),
@@ -785,12 +804,38 @@ mod tests {
     #[rstest::rstest]
     #[case("items x-1/3", "invalid first-pos: 'x'")]
     #[case("bytes 0-x/3", "invalid last-pos: 'x'")]
-    #[case("bytes 2-1/3", "first-pos greater than last-pos")]
+    #[case("bytes 2-1/3", "last-pos 1 is below first-pos 2")]
     #[case("bytes 0-5/3", "complete-length 3 is not greater than last-pos 5")]
     fn a_numeral_is_named_as_the_grammar_names_it(#[case] value: &str, #[case] says: &str) {
         let defect = parse_content_range(value).expect_err(value);
         let message = defect.message();
         assert!(message.contains(says), "{value}: {message}");
         assert!(!message.contains("byte-pos"), "{value}: {message}");
+    }
+
+    /// § 14.4's two invalidity conditions are said with what the sentence
+    /// defining them has a recipient do: keep the content apart.
+    #[rstest::rstest]
+    #[case(
+        "bytes 4884-4883/4884",
+        "last-pos 4883 is below first-pos 4884, so the range runs backwards and encloses no octet"
+    )]
+    #[case(
+        "bytes 0-5/3",
+        "complete-length 3 is not greater than last-pos 5, so the range ends past the \
+         representation it is said to be cut from"
+    )]
+    fn an_invalid_value_says_the_content_is_not_recombined(
+        #[case] value: &str,
+        #[case] says: &str,
+    ) {
+        let message = parse_content_range(value).expect_err(value).message();
+        assert_eq!(
+            message,
+            format!(
+                "{says}; a recipient of an invalid Content-Range does not recombine the \
+                 content with a stored representation (\u{a7}14.4)"
+            )
+        );
     }
 }
