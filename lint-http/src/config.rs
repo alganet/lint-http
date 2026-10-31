@@ -381,8 +381,15 @@ impl Config {
     /// layer (`rules::validate_rules`) and is invoked by the caller after
     /// load.
     pub async fn load_from_path<P: AsRef<std::path::Path>>(path: P) -> anyhow::Result<Self> {
-        let s = tokio::fs::read_to_string(path.as_ref()).await?;
-        Self::from_toml_str(&s)
+        // The path goes into every failure: a mistyped `--config` used to say
+        // only "No such file or directory (os error 2)", and a parse error
+        // named a line in no file. The cause stays in the one message, so a
+        // caller reading it whole still reads what went wrong.
+        let shown = path.as_ref().display();
+        let s = tokio::fs::read_to_string(path.as_ref())
+            .await
+            .map_err(|e| anyhow::anyhow!("cannot read config file {shown}: {e}"))?;
+        Self::from_toml_str(&s).map_err(|e| anyhow::anyhow!("config file {shown}: {e:#}"))
     }
 
     /// Parse and check a configuration already in hand.
@@ -428,6 +435,26 @@ impl Config {
 mod tests {
     use super::*;
     use tokio::fs;
+
+    /// A config that cannot be read or parsed is named in the failure.
+    #[tokio::test]
+    async fn a_config_that_fails_names_its_path() {
+        let missing = Config::load_from_path("no/such/lint-http.toml")
+            .await
+            .expect_err("a missing file");
+        assert!(
+            missing.to_string().contains("no/such/lint-http.toml"),
+            "{missing}"
+        );
+        let mut temp = crate::temp_files::TempFiles::new();
+        let bad = temp.path("lint_bad_config", "toml");
+        fs::write(&bad, "not = [toml\n").await.expect("written");
+        let parse = Config::load_from_path(&bad).await.expect_err("malformed");
+        assert!(
+            parse.to_string().contains(&bad.display().to_string()),
+            "{parse}"
+        );
+    }
 
     /// A key neither transport section defines, and a section the file may
     /// not hold, are refused by name rather than read as absent.
