@@ -329,7 +329,7 @@ impl ProxySession {
 pub enum ChildOutcome {
     /// The child exited on its own.
     Exited(std::process::ExitStatus),
-    /// Ctrl-C ended the wait.
+    /// Ctrl-C, or a SIGTERM or SIGHUP, ended the wait.
     Interrupted,
 }
 
@@ -348,10 +348,16 @@ pub async fn await_child(
         // A child that could not be started is still an error: the caller asked
         // for something to run and nothing did.
         status = child => status.map(ChildOutcome::Exited),
-        _ = tokio::signal::ctrl_c() => {
-            // The child received the same signal from the terminal; give it a
+        how = crate::proxy::stop_signal() => {
+            // Ctrl-C reached the child too, from the terminal; give it a
             // moment to end on its own before tearing the proxy down under it.
-            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            // A SIGTERM or SIGHUP was sent to this process alone, and the
+            // child is killed when its future drops (`kill_on_drop`); a
+            // child's own children are its to stop, as under any wrapper
+            // that signals one process.
+            if how == "ctrl-c" {
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            }
             Ok(ChildOutcome::Interrupted)
         }
     }

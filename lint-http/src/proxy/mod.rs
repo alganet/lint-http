@@ -187,20 +187,53 @@ impl TcpSource {
     }
 }
 
+/// Resolves when the process is asked to stop, naming how: Ctrl-C, or on
+/// Unix a SIGTERM or SIGHUP.
+///
+/// Ctrl-C alone was raced, and SIGTERM is what `docker stop`, systemd, CI
+/// runners and `timeout` send: on it the process died where it stood, so
+/// `proxy-start` skipped its drain and `run` left its session directory, the
+/// CA key in it, behind. A signal that cannot be installed is one that never
+/// arrives, as it would be without this.
+pub(crate) async fn stop_signal() -> &'static str {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{signal, SignalKind};
+        let wait = |kind| async move {
+            match signal(kind) {
+                Ok(mut s) => {
+                    s.recv().await;
+                }
+                Err(_) => std::future::pending::<()>().await,
+            }
+        };
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => "ctrl-c",
+            _ = wait(SignalKind::terminate()) => "SIGTERM",
+            _ = wait(SignalKind::hangup()) => "SIGHUP",
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = tokio::signal::ctrl_c().await;
+        "ctrl-c"
+    }
+}
+
 pub async fn run_proxy(
     listen: impl Into<ListenOn>,
     captures: CaptureWriter,
     cfg: Arc<Config>,
 ) -> anyhow::Result<()> {
-    // Translate Ctrl-C into a cancellation the accept loop and handlers observe.
+    // Translate a stop signal into a cancellation the accept loop and
+    // handlers observe.
     let shutdown = CancellationToken::new();
     {
         let shutdown = shutdown.clone();
         tokio::spawn(async move {
-            if tokio::signal::ctrl_c().await.is_ok() {
-                info!("ctrl-c received, shutting down");
-                shutdown.cancel();
-            }
+            let how = stop_signal().await;
+            info!("{how} received, shutting down");
+            shutdown.cancel();
         });
     }
     run_proxy_inner(listen.into(), captures, cfg, None, shutdown).await
