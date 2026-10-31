@@ -354,7 +354,7 @@ pub fn content_range_defect(defect: ContentRangeDefect<'_>) -> &'static Violatio
         }
         ContentRangeDefect::NotDigits { .. } => &CONTENT_RANGE_NUMERAL_MALFORMED,
         ContentRangeDefect::TooLarge { .. } => &CONTENT_RANGE_NUMERAL_INVALID,
-        ContentRangeDefect::FirstPosAfterLastPos => &CONTENT_RANGE_POSITIONS_CONFLICTING,
+        ContentRangeDefect::FirstPosAfterLastPos { .. } => &CONTENT_RANGE_POSITIONS_CONFLICTING,
         ContentRangeDefect::CompleteLengthNotAfterLastPos { .. } => {
             &CONTENT_RANGE_COMPLETE_LENGTH_CONFLICTING
         }
@@ -416,7 +416,7 @@ mod tests {
                 "content_range_numeral_invalid",
             ),
             (
-                ContentRangeDefect::FirstPosAfterLastPos,
+                ContentRangeDefect::FirstPosAfterLastPos { first: 2, last: 1 },
                 "content_range_positions_conflicting",
             ),
             (
