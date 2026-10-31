@@ -16,7 +16,13 @@ use serde::Deserialize;
 
 pub use lint_http_core::config::Config as LintConfig;
 
+/// `deny_unknown_fields` on this and [`TlsConfig`]: a key either section does
+/// not define is a misspelling of one it does, and read as absent it took the
+/// default without a word, so `captures_include_bdy = true` captured no bodies
+/// and `[tls] enabeld = true` intercepted nothing, while a misspelled rule or
+/// violation id was refused with a suggestion.
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GeneralConfig {
     /// Listen address, e.g. 127.0.0.1:3000
     #[serde(default = "default_listen")]
@@ -301,6 +307,7 @@ impl Default for GeneralConfig {
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
 pub struct TlsConfig {
     #[serde(default = "default_tls_enabled")]
     pub enabled: bool,
@@ -362,6 +369,10 @@ impl std::ops::DerefMut for Config {
 /// changes is only that there is now a config when the user supplied none.
 pub const DEFAULT_CONFIG_TOML: &str = include_str!("../config_example.toml");
 
+/// The top-level tables a configuration may hold: the two transport sections
+/// this crate reads and the two the rule layer reads.
+const SECTIONS: &[&str] = &["general", "tls", "rules", "violations"];
+
 impl Config {
     /// Load configuration from a TOML file.
     ///
@@ -380,6 +391,15 @@ impl Config {
     /// through the same invariants a file does, rather than being trusted for
     /// having been compiled in.
     pub fn from_toml_str(s: &str) -> anyhow::Result<Self> {
+        // The rule layer is flattened in, so `deny_unknown_fields` cannot sit
+        // on this struct, and a misspelled section (`[genral]`) was read as
+        // an absent one; the four section names are checked here instead.
+        let table: toml::Table = toml::from_str(s)?;
+        if let Some(name) = table.keys().find(|k| !SECTIONS.contains(&k.as_str())) {
+            anyhow::bail!(
+                "Configuration has a section '[{name}]' this program does not read: the sections are [general], [tls], [rules] and [violations]"
+            );
+        }
         let cfg: Self = toml::from_str(s)?;
 
         // h3_listen requires TLS to be enabled
@@ -408,6 +428,24 @@ impl Config {
 mod tests {
     use super::*;
     use tokio::fs;
+
+    /// A key neither transport section defines, and a section the file may
+    /// not hold, are refused by name rather than read as absent.
+    #[test]
+    fn a_misspelled_key_or_section_is_refused() {
+        for (toml, named) in [
+            (
+                "[general]\ncaptures_include_bdy = true\n",
+                "captures_include_bdy",
+            ),
+            ("[tls]\nenabeld = true\n", "enabeld"),
+            ("[genral]\ncaptures = \"x\"\n", "[genral]"),
+        ] {
+            let err = Config::from_toml_str(toml).expect_err(toml).to_string();
+            assert!(err.contains(named), "{toml}: {err}");
+        }
+        assert!(Config::from_toml_str(DEFAULT_CONFIG_TOML).is_ok());
+    }
 
     #[test]
     fn h3_listen_defaults_to_none() {
