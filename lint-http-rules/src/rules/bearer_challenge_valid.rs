@@ -31,7 +31,7 @@ const CODES: &[(&str, u16, &str)] = &[
     (
         "invalid_token",
         401,
-        "the client may obtain a new access token and retry",
+        "it may obtain a new access token and retry",
     ),
     (
         "insufficient_scope",
@@ -576,6 +576,43 @@ mod tests {
             conflicting,
             "{status} {code}: {v:?}"
         );
+    }
+
+    /// What a client reads the owed status as, written as one clause after
+    /// "which tells the client".
+    #[rstest]
+    #[case(
+        400,
+        "insufficient_scope",
+        "tells the client a new token of the same scope will not help"
+    )]
+    #[case(
+        403,
+        "invalid_token",
+        "tells the client it may obtain a new access token and retry"
+    )]
+    #[case(
+        401,
+        "invalid_request",
+        "tells the client the request itself is malformed"
+    )]
+    fn the_owed_status_says_what_it_tells_the_client(
+        #[case] status: u16,
+        #[case] code: &str,
+        #[case] said: &str,
+    ) {
+        let v = judge(
+            status,
+            "www-authenticate",
+            &format!("Bearer realm=\"r\", error=\"{code}\""),
+            &[TOKEN],
+            None,
+        );
+        let found = v
+            .iter()
+            .find(|v| v.violation == "bearer_error_status_conflicting")
+            .expect("a status finding");
+        assert!(found.message.contains(said), "{}", found.message);
     }
 
     /// § 3.1: no error information for a request that presented no token,
