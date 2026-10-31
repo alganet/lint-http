@@ -414,11 +414,11 @@ mod tests {
         )
         .expect("neither alternative admits an obs-text octet");
         assert_eq!(v.violation, "retry_after_malformed");
-        // The two octets U+00A0 is written as, both still in the sentence: %xC2
-        // reads as a printable `obs-text` character and %xA0 is escaped, and
-        // before the trim was `OWS` the second of them was gone from the value
-        // and from the message with it.
-        assert!(v.message.contains("'120\u{c2}\\u{a0}'"), "{}", v.message);
+        // The two octets U+00A0 is written as, both still in the sentence,
+        // shown as the one character they spell and escaped because it cannot
+        // be seen; before the trim was `OWS` the second of them was gone from
+        // the value and from the message with it.
+        assert!(v.message.contains("'120\\u{a0}'"), "{}", v.message);
     }
 
     /// `Retry-After` on both sides of the same padding, since the value's ends

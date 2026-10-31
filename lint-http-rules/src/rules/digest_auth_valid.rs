@@ -791,9 +791,9 @@ mod tests {
 
     /// `username*` is the parameter that carries what a `quoted-string` cannot,
     /// and the value is read one `char` per octet, so the sentence meets
-    /// `obs-text` here more than anywhere. %x82 is a C1 control: printed as
-    /// itself it is invisible, and the octet the ext-value refuses is named as
-    /// the octet (%xE2), not as the first byte of its UTF-8 spelling.
+    /// `obs-text` here more than anywhere. The three octets of a UTF-8 `€`
+    /// are shown as the `€` they spell, and the octet the ext-value refuses is
+    /// still named as the octet (%xE2), not as the character it begins.
     #[test]
     fn username_star_octets_are_shown_and_named_as_octets() {
         let mut tx = crate::test_helpers::make_test_transaction();
@@ -813,9 +813,7 @@ mod tests {
         .expect("a finding");
         assert_eq!(finding.violation, "ext_value_malformed");
         assert!(
-            finding
-                .message
-                .contains("username*='UTF-8''\u{e2}\\u{82}\u{ac}'")
+            finding.message.contains("username*='UTF-8''€'")
                 && finding
                     .message
                     .ends_with("invalid character 0xE2 in ext-value"),
