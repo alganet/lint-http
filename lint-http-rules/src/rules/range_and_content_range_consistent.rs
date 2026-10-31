@@ -468,14 +468,18 @@ impl Rule for RangeAndContentRangeConsistent {
                     // cite(RFC 9110 § 15.5.17): "A server that generates a 416 response to a byte-range request SHOULD generate a Content-Range header field specifying the current length of the selected representation (Section 14.4)."
                     // cite(RFC 9110 § 14.4): "A server generating a 416 (Range Not Satisfiable) response to a byte-range request SHOULD send a Content-Range header field with an unsatisfied-range value, as in the following example:"
                     // The finding names the range set it answers, and what the
-                    // client is left without: told that no range fits, and not
-                    // the length every range it may ask next is measured against.
+                    // client is left without: told that its set was refused, and
+                    // not the length every range it may ask next is measured
+                    // against. Refused, and not "unsatisfiable": § 15.5.17 gives a
+                    // 416 two reasons, and the other is a set of too many small or
+                    // overlapping ranges, which a satisfiable set may be.
+                    // cite(RFC 9110 § 15.5.17): "The 416 (Range Not Satisfiable) status code indicates that the set of ranges in the request's Range header field (Section 14.2) has been rejected either because none of the requested ranges are satisfiable or because the client has requested an excessive number of small or overlapping ranges (a potential denial of service attack)."
                     if let Some((_, set)) = requested.as_ref().filter(|(unit, _)| unit == "bytes") {
                         return Some(ctx.report_with(
                             &CONTENT_RANGE_MISSING,
                             format!(
                                 "416 Range Not Satisfiable answers Range 'bytes={}' with no Content-Range, so \
-                                 the client is told that none of its ranges is satisfiable and not how long the \
+                                 the client is told that its range set was refused and not how long the \
                                  representation now is; \u{a7}15.5.17 has the server name the current length: \
                                  send Content-Range: bytes */<length>",
                                 crate::helpers::shown::shown_in_finding(set)
@@ -1116,7 +1120,7 @@ mod tests {
         assert_eq!(
             v3.unwrap().message,
             "416 Range Not Satisfiable answers Range 'bytes=0-499' with no Content-Range, so the \
-             client is told that none of its ranges is satisfiable and not how long the \
+             client is told that its range set was refused and not how long the \
              representation now is; \u{a7}15.5.17 has the server name the current length: send \
              Content-Range: bytes */<length>"
         );
