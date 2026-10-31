@@ -585,24 +585,43 @@ pub async fn load_session_records<P: AsRef<std::path::Path>>(
         // the right answer — this session's records are gone either way.
         file.seek(std::io::SeekFrom::Start(offset)).await?;
     }
-    let reader = tokio::io::BufReader::new(file);
-    let mut lines = reader.lines();
+    let mut reader = tokio::io::BufReader::new(file);
     let mut records = Vec::new();
     let mut unread = 0;
     let mut line_num = 0;
+    let mut octets = Vec::new();
 
-    while let Some(line) = lines.next_line().await? {
+    // Lines are read as octets and decoded one at a time: decoding the stream
+    // as a whole stopped the read at the first line that was not UTF-8, so one
+    // such line among good ones lost every record and named no line.
+    loop {
+        octets.clear();
+        if reader.read_until(b'\n', &mut octets).await? == 0 {
+            break;
+        }
         line_num += 1;
+        let line = match std::str::from_utf8(&octets) {
+            Ok(line) => line,
+            Err(e) => {
+                unread += 1;
+                tracing::warn!(
+                    line = line_num,
+                    "failed to parse capture record, skipping: octet 0x{:02X} at index {} is not UTF-8",
+                    octets[e.valid_up_to()],
+                    e.valid_up_to()
+                );
+                continue;
+            }
+        };
         // A file saved by a tool that writes UTF-8 with a byte order mark
         // opens with U+FEFF, which `trim` keeps since it is no whitespace, and
         // the first record failed to parse at its first column. The mark is a
         // file's and not a record's, so it is read past at the file's start.
         // cite(RFC 8259 § 8.1): "In the interests of interoperability, implementations that parse JSON texts MAY ignore the presence of a byte order mark rather than treating it as an error."
         let line = if line_num == 1 && offset == 0 {
-            line.strip_prefix('\u{feff}')
-                .map_or(line.as_str(), |rest| rest)
+            line.strip_prefix('\u{feff}').unwrap_or(line)
         } else {
-            line.as_str()
+            line
         };
         let trimmed = line.trim();
         if trimmed.is_empty() {
@@ -869,6 +888,34 @@ mod tests {
             "the mark opening the file is read past"
         );
         assert_eq!(load.unread, 1, "a mark inside the file is no file's start");
+
+        fs::remove_file(&tmp).await?;
+        Ok(())
+    }
+
+    /// A line that is not UTF-8 is one unread record, and the lines around it
+    /// are read; a CRLF line ending reads as LF did.
+    #[tokio::test]
+    async fn a_line_that_is_not_utf8_is_unread_and_the_rest_are_read() -> anyhow::Result<()> {
+        let mut temp = crate::temp_files::TempFiles::new();
+        let tmp = temp.path("lint_capture_not_utf8", "jsonl");
+
+        use crate::test_helpers::make_test_transaction_with_response;
+        let tx = make_test_transaction_with_response(200, &[("content-type", "text/plain")]);
+        let line = tx_line(&tx);
+        let mut file = Vec::new();
+        file.extend_from_slice(line.as_bytes());
+        file.extend_from_slice(b"\r\n{\"broken\": \"caf\xe9\"}\n");
+        file.extend_from_slice(line.as_bytes());
+        file.extend_from_slice(b"\r\n");
+        fs::write(&tmp, file).await?;
+
+        let load = load_capture_records_from(&tmp, 0).await?;
+        assert_eq!(load.records.len(), 2, "the lines around it are read");
+        assert_eq!(
+            load.unread, 1,
+            "the line that is not UTF-8 is one unread record"
+        );
 
         fs::remove_file(&tmp).await?;
         Ok(())
