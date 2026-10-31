@@ -44,7 +44,7 @@ async fn write_private_key(path: &Path, pem: &str) -> Result<()> {
             .mode(0o600)
             .open(path)
             .await
-            .context("failed to create CA key file")?;
+            .with_context(|| format!("failed to create CA key file {}", path.display()))?;
         // Narrowed on the open handle, *before* the key bytes exist, and
         // through the descriptor rather than the path. Both matter: setting the
         // mode after the write leaves the key readable at whatever an existing
@@ -86,14 +86,38 @@ pub struct CertificateAuthority {
 }
 
 impl CertificateAuthority {
-    /// Loads the CA from the specified paths, or generates a new one if they don't exist.
+    /// Loads the CA from the specified paths, or generates a new one when
+    /// neither file exists.
+    ///
+    /// **One file without the other is refused, and nothing is written.** It
+    /// used to be answered by generating, which overwrote the certificate that
+    /// was there: a mistyped `ca_key_path` beside a CA a user had installed
+    /// into a trust store replaced it with an authority nobody trusts, and the
+    /// certificate that matched the key on disk was gone.
     pub async fn load_or_generate(cert_path: &Path, key_path: &Path) -> Result<Arc<Self>> {
-        if cert_path.exists() && key_path.exists() {
-            info!("Loading existing CA from {:?}", cert_path);
-            Self::load(cert_path, key_path).await
-        } else {
-            info!("Generating new CA at {:?}", cert_path);
-            Self::generate_and_save(cert_path, key_path).await
+        match (cert_path.exists(), key_path.exists()) {
+            (true, true) => {
+                info!("Loading existing CA from {:?}", cert_path);
+                Self::load(cert_path, key_path).await
+            }
+            (false, false) => {
+                info!("Generating new CA at {:?}", cert_path);
+                Self::generate_and_save(cert_path, key_path).await
+            }
+            (true, false) => anyhow::bail!(
+                "CA certificate {} exists and its key {} does not; \
+                 not generating a new CA over it: point ca_key_path at the key, \
+                 or remove the certificate to have a new CA made",
+                cert_path.display(),
+                key_path.display()
+            ),
+            (false, true) => anyhow::bail!(
+                "CA key {} exists and its certificate {} does not; \
+                 not generating a new CA over it: point ca_cert_path at the certificate, \
+                 or remove the key to have a new CA made",
+                key_path.display(),
+                cert_path.display()
+            ),
         }
     }
 
@@ -108,13 +132,17 @@ impl CertificateAuthority {
     pub async fn load(cert_path: &Path, key_path: &Path) -> Result<Arc<Self>> {
         let cert_pem = fs::read_to_string(cert_path)
             .await
-            .context("failed to read CA cert")?;
+            .with_context(|| format!("failed to read CA certificate {}", cert_path.display()))?;
         let key_pem = fs::read_to_string(key_path)
             .await
-            .context("failed to read CA key")?;
+            .with_context(|| format!("failed to read CA key {}", key_path.display()))?;
 
-        let key_pair =
-            KeyPair::from_pem(&key_pem).context("failed to parse CA key pair from PEM")?;
+        let key_pair = KeyPair::from_pem(&key_pem).with_context(|| {
+            format!(
+                "failed to parse CA key {} as a PEM key pair",
+                key_path.display()
+            )
+        })?;
 
         Self::new(cert_pem, key_pair)
     }
@@ -152,10 +180,14 @@ impl CertificateAuthority {
         let key_pem = key_pair.serialize_pem();
 
         if let Some(parent) = cert_path.parent() {
-            fs::create_dir_all(parent).await?;
+            fs::create_dir_all(parent)
+                .await
+                .with_context(|| format!("cannot create the CA directory {}", parent.display()))?;
         }
 
-        fs::write(cert_path, &cert_pem).await?;
+        fs::write(cert_path, &cert_pem)
+            .await
+            .with_context(|| format!("cannot write the CA certificate {}", cert_path.display()))?;
         write_private_key(key_path, &key_pem).await?;
 
         Self::new(cert_pem, key_pair)
@@ -364,6 +396,36 @@ mod tests {
         assert!(pem.contains("END CERTIFICATE"));
 
         // Cleanup
+        let _ = tokio::fs::remove_file(&cert_path).await;
+        let _ = tokio::fs::remove_file(&key_path).await;
+        Ok(())
+    }
+
+    /// A certificate whose key path names nothing is refused and left as it
+    /// was, and so is a key without its certificate.
+    #[tokio::test]
+    async fn one_half_present_is_refused_and_left_alone() -> Result<()> {
+        let mut temp = crate::temp_files::TempFiles::new();
+        let cert_path = temp.path("half_ca", "crt");
+        let key_path = temp.path("half_ca", "key");
+        let ca = CertificateAuthority::load_or_generate(&cert_path, &key_path).await?;
+        let before = ca.get_ca_cert_pem();
+
+        let typo = temp.path("half_ca_typo", "kye");
+        let err = CertificateAuthority::load_or_generate(&cert_path, &typo)
+            .await
+            .err()
+            .expect("a certificate without its key");
+        assert!(err.to_string().contains("not generating a new CA"), "{err}");
+        assert_eq!(tokio::fs::read_to_string(&cert_path).await?, before);
+        assert!(!typo.exists(), "no key was written at the mistyped path");
+
+        let other = temp.path("half_ca_other", "crt");
+        assert!(CertificateAuthority::load_or_generate(&other, &key_path)
+            .await
+            .is_err());
+        assert!(!other.exists(), "no certificate was written beside the key");
+
         let _ = tokio::fs::remove_file(&cert_path).await;
         let _ = tokio::fs::remove_file(&key_path).await;
         Ok(())
