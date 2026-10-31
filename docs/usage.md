@@ -489,6 +489,10 @@ knowing:
   (a `502` for an origin it could not reach, a `413`, a `503`): `response` then
   holds the status the client was told and an empty field section, and no rule
   reads it as the origin's.
+- `upstream_unparseable` appears beside it when the origin did answer, with a
+  message the proxy's parser refused (two differing `Content-Length` lines, an
+  unparseable status line): it holds the parser's reason, and
+  `response_malformed` reports it against the origin.
 - `request.body` and `response.body` appear, base64-encoded, only when
   `general.captures_include_body` is set. `body_length` is the number of octets
   read either way, and `request_body_over_limit` / `response_body_over_limit`

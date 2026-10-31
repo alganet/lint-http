@@ -281,14 +281,19 @@ impl PreparedEngine {
             // not write can be answerable by the origin, so there is no true
             // `Party::Server` finding here to lose. The request half is the
             // client's and is kept.
+            //
+            // One server finding survives, and it is not about the 502: an
+            // origin that answered with a message no parser here reads did
+            // write something, and `response_malformed` reads the parser's
+            // reason off the record, never the proxy's reply that stands in
+            // for it.
             if origin_answered {
                 out.extend(found);
             } else {
-                out.extend(
-                    found
-                        .into_iter()
-                        .filter(|v| v.party != Some(crate::lint::Party::Server)),
-                );
+                out.extend(found.into_iter().filter(|v| {
+                    v.party != Some(crate::lint::Party::Server)
+                        || v.violation == crate::violations::response::RESPONSE_MALFORMED.id
+                }));
             }
         }
 
@@ -477,6 +482,33 @@ mod tests {
                 .iter()
                 .any(|v| v.violation == "user_agent_missing"),
             "the request is still the client's, and is still read",
+        );
+    }
+
+    /// The one server finding a proxy-authored record keeps: an origin that
+    /// answered with a message no parser here reads, reported from the
+    /// parser's reason. The proxy's own 502 is still nobody's, so the `Date`
+    /// it lacks is still not the origin's.
+    #[test]
+    fn an_unparseable_answer_is_the_origins_and_the_502_is_still_not() {
+        let cfg = make_test_config_with_enabled_rules(&[
+            "date_and_time_headers_consistent",
+            "response_parseable",
+        ]);
+        let engine = PreparedEngine::new(&cfg).unwrap();
+        let state = crate::state::StateStore::new(300, 10);
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(502, &[]);
+        tx.upstream_never_answered = true;
+        tx.upstream_unparseable = Some("invalid content-length parsed".to_string());
+        let found = engine.lint_transaction(&tx, &state);
+        assert!(
+            found.iter().any(|v| v.violation == "response_malformed"
+                && v.party == Some(crate::lint::Party::Server)),
+            "{found:?}"
+        );
+        assert!(
+            !found.iter().any(|v| v.violation == "date_missing"),
+            "{found:?}"
         );
     }
 

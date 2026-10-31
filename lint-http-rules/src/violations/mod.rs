@@ -141,6 +141,7 @@ pub mod refresh;
 pub mod report_to;
 pub mod reporting_endpoints;
 pub mod request_target;
+pub mod response;
 pub mod retry_after;
 pub mod sec_ch_ua;
 pub mod sec_fetch;
@@ -2308,6 +2309,7 @@ mod tests {
         "problem_details_member_invalid",
         "referer_empty",
         "refresh_url_empty",
+        "response_malformed",
         "status_301_ambiguous",
         "status_302_ambiguous",
         "status_401_ignored",

@@ -551,6 +551,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [request_target_malformed](violations/request_target_malformed.md) — A request-target derives from none of the four forms
 - [request_target_path_missing](violations/request_target_path_missing.md) — A request that owes a path names none
 - [request_target_whitespace_forbidden](violations/request_target_whitespace_forbidden.md) — A request-target carries whitespace
+- [response_malformed](violations/response_malformed.md) — The origin answered with a response no HTTP parser here reads
 - [retry_after_malformed](violations/retry_after_malformed.md) — A Retry-After is neither a date nor a delay
 - [retry_after_redundant](violations/retry_after_redundant.md) — Retry-After is sent on a status no document pairs it with
 - [sec_ch_ua_form_factors_order_invalid](violations/sec_ch_ua_form_factors_order_invalid.md) — Sec-CH-UA-Form-Factors values are not in lexical order

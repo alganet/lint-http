@@ -1,0 +1,109 @@
+// SPDX-FileCopyrightText: 2026 Alexandre Gomes Gaigalas <alganet@gmail.com>
+//
+// SPDX-License-Identifier: ISC
+
+use crate::helpers::shown::{shown_elided, shown_in_finding};
+use crate::lint::Violation;
+use crate::rules::{Rule, RuleMeta};
+use crate::violations::content_length::RFC_9112_6_3;
+use crate::violations::response::RESPONSE_MALFORMED;
+use crate::violations::ViolationDef;
+
+/// One entry: the origin's answer that no parser here read.
+static DECLARED: &[&ViolationDef] = &[&RESPONSE_MALFORMED];
+
+/// An origin's answer the proxy's parser refused, read off the record that
+/// stands in for it.
+pub struct ResponseParseable;
+
+impl RuleMeta for ResponseParseable {
+    fn id(&self) -> &'static str {
+        "response_parseable"
+    }
+
+    fn config_example(&self) -> &'static str {
+        "enabled = true\n"
+    }
+
+    fn title(&self) -> Option<&'static str> {
+        Some("The Origin's Response Parses")
+    }
+
+    fn description(&self) -> &'static str {
+        "Reports an origin's answer that no HTTP parser here reads: two differing `Content-Length` lines, a `Content-Length` that is no number, an unparseable status line, a field section over the parser's limit.\n\n**Every other rule reads a message that parsed, so none of them can see this one.** RFC 9112 §6.3 has a proxy that receives a response whose framing it cannot trust close the connection, discard the response and send a 502 in its place, and this proxy does: the record of the exchange holds that 502, marked as the proxy's own, and the parser's reason for refusing the origin's answer. This rule reads the reason. A failure that is no answer at all — a refused connection, a reset before any octet, a timeout — carries no reason and is not reported.\n\n**Live traffic only.** A capture written by something other than this proxy holds whatever its writer parsed, and a record of an unparseable answer exists only where this proxy refused one."
+    }
+
+    fn specifications(&self) -> &'static [crate::rules::SpecRef] {
+        &[RFC_9112_6_3]
+    }
+
+    fn violations(&self) -> &'static [&'static ViolationDef] {
+        DECLARED
+    }
+
+    /// The origin, whose answer it was.
+    fn party(&self) -> crate::rules::RuleParty {
+        crate::rules::RuleParty::Presumed(crate::lint::Party::Server)
+    }
+
+    fn examples(&self) -> &'static [crate::rules::Example] {
+        &[]
+    }
+}
+
+impl Rule for ResponseParseable {
+    fn findings(
+        &self,
+        tx: &crate::http_transaction::HttpTransaction,
+        _history: &crate::transaction_history::TransactionHistory,
+        ctx: &crate::rules::RuleContext<'_>,
+    ) -> Vec<Violation> {
+        // cite(RFC 9112 § 6.3): "If it is in a response message received by a proxy, the proxy MUST close the connection to the server, discard the received response, and send a 502 (Bad Gateway) response to the client."
+        let Some(reason) = tx.upstream_unparseable.as_deref() else {
+            return Vec::new();
+        };
+        vec![ctx.report_with(
+            &RESPONSE_MALFORMED,
+            format!(
+                "The origin answered {} {} with a response no HTTP parser here reads ({}), so RFC 9112 \u{a7}6.3 has a proxy discard it and answer 502 in its place, as this one did: a client behind a proxy never receives what the origin sent",
+                tx.request.method,
+                shown_elided(&tx.request.uri),
+                shown_in_finding(reason)
+            ),
+        )]
+    }
+}
+
+/// Registers this rule into the engine's auto-collected catalogue.
+#[linkme::distributed_slice(crate::rules::REGISTERED_RULES)]
+static REGISTRATION: &dyn crate::rules::Rule = &ResponseParseable;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rstest::rstest;
+
+    /// The reason a parser gave is reported as the origin's; a record with
+    /// none — an origin that never answered, or one whose answer parsed — is
+    /// not.
+    #[rstest]
+    #[case(Some("invalid content-length parsed"), true)]
+    #[case(Some("invalid HTTP status-code parsed"), true)]
+    #[case(None, false)]
+    fn the_parsers_reason_is_reported(#[case] reason: Option<&str>, #[case] reported: bool) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(502, &[]);
+        tx.upstream_never_answered = true;
+        tx.upstream_unparseable = reason.map(str::to_string);
+        let found = crate::test_helpers::run_rule_all(
+            &ResponseParseable,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_shipped_config(&ResponseParseable),
+        );
+        assert_eq!(found.len(), usize::from(reported), "{reason:?}");
+        if let (Some(reason), Some(v)) = (reason, found.first()) {
+            assert_eq!(v.violation, "response_malformed");
+            assert!(v.message.contains(reason), "{}", v.message);
+        }
+    }
+}
