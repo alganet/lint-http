@@ -560,7 +560,12 @@ async fn load_and_prepare(
         std::sync::Arc::make_mut(&mut cfg).general.captures = path.to_string();
     }
 
-    let addr: SocketAddr = cfg.general.listen.parse()?;
+    let addr: SocketAddr = cfg.general.listen.parse().map_err(|e| {
+        anyhow::anyhow!(
+            "[general] listen = '{}' is not an address and port: {e}",
+            cfg.general.listen
+        )
+    })?;
     let capture_writer = capture::CaptureWriter::new(
         cfg.general.captures.clone(),
         cfg.general.captures_include_body,
@@ -3683,6 +3688,40 @@ enabled = false
 
     // Enables `cache_control_present` (fires on a 200 response without a
     // Cache-Control header).
+    /// A listen address that does not parse, and a capture file that cannot
+    /// be opened, are named in the failure rather than left as the bare cause.
+    #[tokio::test]
+    async fn the_proxy_names_the_address_or_path_it_could_not_use() -> anyhow::Result<()> {
+        let mut temp = crate::temp_files::TempFiles::new();
+        let bad_listen = temp.path("lint_bad_listen", "toml");
+        tokio::fs::write(
+            &bad_listen,
+            "[general]\nlisten = \"not-an-address\"\n[rules.cache_control_present]\nenabled = true\n",
+        )
+        .await?;
+        let message = load_and_prepare(Some(bad_listen.to_str().unwrap()), None)
+            .await
+            .err()
+            .expect("an address that does not parse")
+            .to_string();
+        assert!(message.contains("listen = 'not-an-address'"), "{message}");
+
+        let cfg = write_cache_control_config(&mut temp).await?;
+        let message = load_and_prepare(
+            Some(cfg.to_str().unwrap()),
+            Some("/nonexistent-dir/x/captures.jsonl"),
+        )
+        .await
+        .err()
+        .expect("a capture file in no directory")
+        .to_string();
+        assert!(
+            message.contains("cannot open capture file /nonexistent-dir/x/captures.jsonl"),
+            "{message}"
+        );
+        Ok(())
+    }
+
     async fn write_cache_control_config(
         temp: &mut crate::temp_files::TempFiles,
     ) -> anyhow::Result<std::path::PathBuf> {
