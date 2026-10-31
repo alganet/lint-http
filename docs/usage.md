@@ -310,9 +310,11 @@ protocol rules. Protocol events are re-linted from the event too, in file
 order through one store keyed by connection, which rebuilds the run of frames
 each connection had on the wire.
 
-**A replay is not a live pass.** Bodies are not written to a capture, so the
-rules that read one cannot fire here; where the two disagree, the live pass
-`run` and `use` report from is canonical.
+**A replay is not a live pass.** Bodies are written to a capture only when
+`general.captures_include_body` is set, and then only their first
+`captures_max_body_bytes`; without them the rules that read one cannot fire
+here, and with a truncated one they read what was kept. Where the two
+disagree, the live pass `run` and `use` report from is canonical.
 
 The exit code is the signal for CI:
 
