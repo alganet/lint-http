@@ -9173,7 +9173,7 @@ sources:
     snippet: In the interests of interoperability, implementations that parse JSON texts MAY ignore the presence of a byte order mark rather than treating it as an error.
     cited_by:
     - file: lint-http/src/capture.rs
-      line: 600
+      line: 620
 - label: RFC 8288
   url: https://www.rfc-editor.org/rfc/rfc8288.html
   fragments:
