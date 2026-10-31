@@ -655,6 +655,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [te_connection_option_missing](violations/te_connection_option_missing.md) — TE is sent without a TE connection option beside it
 - [te_member_forbidden](violations/te_member_forbidden.md) — A request's TE holds a member other than trailers
 - [te_trailers_parameter_forbidden](violations/te_trailers_parameter_forbidden.md) — TE hangs a parameter or a weight off the trailers keyword
+- [timing_allow_origin_conflicting](violations/timing_allow_origin_conflicting.md) — A Timing-Allow-Origin member is an origin no request origin's serialization equals
 - [token68_body_empty](violations/token68_body_empty.md) — token68 is padding with no body
 - [token68_character_forbidden](violations/token68_character_forbidden.md) — token68 holds a character outside its alphabet
 - [token68_padding_malformed](violations/token68_padding_malformed.md) — token68 padding holds something other than '='

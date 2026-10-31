@@ -155,6 +155,7 @@ pub mod status;
 pub mod strict_transport_security;
 pub mod structured_fields;
 pub mod te;
+pub mod timing_allow_origin;
 pub mod token;
 pub mod token68;
 pub mod trailer;

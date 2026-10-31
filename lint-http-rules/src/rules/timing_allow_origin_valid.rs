@@ -11,6 +11,9 @@ use crate::violations::origin::{
     origin_defect, FETCH_3_2, ORIGIN_MALFORMED, ORIGIN_PATH_FORBIDDEN, ORIGIN_PORT_INVALID,
     RFC_6454_7_1, URL_4_1,
 };
+use crate::violations::timing_allow_origin::{
+    FETCH_4_11, RESOURCE_TIMING_3_5_1, TIMING_ALLOW_ORIGIN_CONFLICTING,
+};
 use crate::violations::uri::{
     RFC_3986_2, RFC_3986_3_1, URI_CHARACTER_FORBIDDEN, URI_SCHEME_CHARACTER_FORBIDDEN,
     URI_SCHEME_EMPTY, URI_SCHEME_LEADING_LETTER_MISSING,
@@ -53,6 +56,7 @@ static DECLARED: &[&ViolationDef] = &[
     &URI_SCHEME_LEADING_LETTER_MISSING,
     &URI_SCHEME_CHARACTER_FORBIDDEN,
     &URI_CHARACTER_FORBIDDEN,
+    &TIMING_ALLOW_ORIGIN_CONFLICTING,
 ];
 /// The specification references this rule declares, each named so a finding
 /// site can cite the one it enforces. `specifications()` below is built from
@@ -79,7 +83,7 @@ impl RuleMeta for TimingAllowOriginValid {
     }
 
     fn description(&self) -> &'static str {
-        "Validate the `Timing-Allow-Origin` response header values. The header's value\nmust be `*` (wildcard), the lowercase literal `null` (the grammar's `%s\"null\"`\nis case-sensitive), or one or more serialized origins (`scheme://host[:port]`).\nMultiple header fields are allowed and their values are combined using HTTP\nlist semantics, so the rule reads the combined value as one list. It reports a\nvalue naming no member at all (an empty value, or nothing but commas), an\nempty list element anywhere in it (a leading, doubled or trailing comma on any\nline; an empty line beside a full one is a list of no origins, and the comma\nbetween them is the recipient's), and every member that is not a serialized\norigin."
+        "Validate the `Timing-Allow-Origin` response header values. The header's value\nmust be `*` (wildcard), the lowercase literal `null` (the grammar's `%s\"null\"`\nis case-sensitive), or one or more serialized origins (`scheme://host[:port]`).\nMultiple header fields are allowed and their values are combined using HTTP\nlist semantics, so the rule reads the combined value as one list. It reports a\nvalue naming no member at all (an empty value, or nothing but commas), an\nempty list element anywhere in it (a leading, doubled or trailing comma on any\nline; an empty line beside a full one is a list of no origins, and the comma\nbetween them is the recipient's), and every member that is not a serialized\norigin.\n\n**A member that is an origin and that no request origin's serialization equals** is `timing_allow_origin_conflicting`. Fetch's TAO check compares each member with `*` and then with the requesting origin's serialization, byte for byte, and serializing lowercases the scheme and host and leaves a default port out: `HTTPS://A.EXAMPLE` and `https://a.example:443` name `https://a.example` and never equal it, and `https://*.example.com` equals only an origin whose host is literally `*.example.com`. A document on the origin the member meant gets an opaque entry, its timing attributes zero."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -92,6 +96,8 @@ impl RuleMeta for TimingAllowOriginValid {
             RFC_9110_5_6_1_2,
             RFC_3986_3_1,
             RFC_3986_2,
+            FETCH_4_11,
+            RESOURCE_TIMING_3_5_1,
         ]
     }
 
@@ -130,6 +136,11 @@ impl RuleMeta for TimingAllowOriginValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("`null` is case-sensitive"),
                 snippet: "HTTP/1.1 200 OK\nTiming-Allow-Origin: NULL",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("the check compares the serialization, which is lowercase"),
+                snippet: "HTTP/1.1 200 OK\nTiming-Allow-Origin: https://Example.com",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -260,6 +271,19 @@ impl Rule for TimingAllowOriginValid {
                         )
                     };
                     out.push(ctx.report_with(origin_defect(defect), message));
+                    continue;
+                }
+
+                // A member that is an origin by the grammar is still measured
+                // against the check, which compares strings: the values must
+                // contain the request origin's serialization, and serializing
+                // lowercases the scheme and host and leaves a default port out.
+                // A `*` inside the host survives serializing, and so equals only
+                // an origin whose host is literally that.
+                // cite(Fetch § 4.11): "If values contains the result of serializing a request origin with request, then return success."
+                // cite(Resource Timing § 3.5.1): "If the timing allow check algorithm fails for a cross-origin resource, the entry will be an opaque entry."
+                if let Some(message) = unmatched_member(m) {
+                    out.push(ctx.report_with(&TIMING_ALLOW_ORIGIN_CONFLICTING, message));
                 }
             }
 
@@ -301,6 +325,36 @@ impl Rule for TimingAllowOriginValid {
         };
         findings()
     }
+}
+
+/// The sentence for a member that is a serialized origin no request origin's
+/// serialization equals, or `None` for one some origin's does.
+fn unmatched_member(member: &str) -> Option<String> {
+    let serialized = crate::helpers::origin::ascii_serialized_origin(member)?;
+    let shown = crate::helpers::shown::shown_in_finding(member);
+    if serialized != member {
+        return Some(format!(
+            "Timing-Allow-Origin member '{shown}' names the origin '{}' in a spelling no user agent \
+             serializes an origin in, and the TAO check compares each member with the requesting \
+             origin's serialization byte for byte, so a document on that origin gets an opaque \
+             entry, its timing attributes zero; write '{}'",
+            crate::helpers::shown::shown_in_finding(&serialized),
+            crate::helpers::shown::shown_in_finding(&serialized),
+        ));
+    }
+    let host = serialized.split_once("://")?.1;
+    if host.contains('*') {
+        return Some(format!(
+            "Timing-Allow-Origin member '{shown}' writes the wildcard `*` inside its host, and the \
+             TAO check compares each member with `*` and then with the requesting origin's \
+             serialization byte for byte, so it matches only an origin whose host is literally \
+             '{}' and no pattern of origins: list each origin, or write `*` alone",
+            crate::helpers::shown::shown_in_finding(host.rsplit_once(':').map_or(host, |(h, p)| {
+                if p.bytes().all(|b| b.is_ascii_digit()) { h } else { host }
+            })),
+        ));
+    }
+    None
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -543,6 +597,70 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
         );
         assert!(v.is_none());
+    }
+
+    /// A member that is an origin by the grammar and that no request
+    /// origin's serialization equals is reported once, with the spelling to
+    /// write or, for a `*` in the host, what it does match.
+    #[rstest]
+    #[case(
+        "HTTPS://A.EXAMPLE",
+        "Timing-Allow-Origin member 'HTTPS://A.EXAMPLE' names the origin 'https://a.example' in a \
+         spelling no user agent serializes an origin in, and the TAO check compares each member \
+         with the requesting origin's serialization byte for byte, so a document on that origin \
+         gets an opaque entry, its timing attributes zero; write 'https://a.example'"
+    )]
+    #[case(
+        "https://b.example, http://a.example:80",
+        "Timing-Allow-Origin member 'http://a.example:80' names the origin 'http://a.example' in a \
+         spelling no user agent serializes an origin in, and the TAO check compares each member \
+         with the requesting origin's serialization byte for byte, so a document on that origin \
+         gets an opaque entry, its timing attributes zero; write 'http://a.example'"
+    )]
+    #[case(
+        "https://*.example.com:8443",
+        "Timing-Allow-Origin member 'https://*.example.com:8443' writes the wildcard `*` inside \
+         its host, and the TAO check compares each member with `*` and then with the requesting \
+         origin's serialization byte for byte, so it matches only an origin whose host is \
+         literally '*.example.com' and no pattern of origins: list each origin, or write `*` alone"
+    )]
+    fn a_member_no_serialization_equals_is_reported(#[case] value: &str, #[case] says: &str) {
+        let rule = TimingAllowOriginValid;
+        let tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("timing-allow-origin", value)],
+        );
+        let found = crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        );
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].violation, "timing_allow_origin_conflicting");
+        assert_eq!(found[0].message, says);
+    }
+
+    /// The serialization itself, a port that is not the default, `null` and
+    /// the whole-member wildcard each equal what the check compares them with.
+    #[rstest]
+    #[case("https://a.example")]
+    #[case("https://a.example:8443")]
+    #[case("http://[::1]:8080")]
+    #[case("null, *")]
+    fn a_member_some_serialization_equals_is_not(#[case] value: &str) {
+        let rule = TimingAllowOriginValid;
+        let tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("timing-allow-origin", value)],
+        );
+        let found = crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        );
+        assert!(found.is_empty(), "{found:?}");
     }
 
     #[test]
