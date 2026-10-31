@@ -26,6 +26,10 @@ nothing but a `[rules]` table.
 
 The file has four sections: `[general]` (the proxy), `[tls]` (interception),
 `[rules]` (which analyses run) and `[violations]` (how each defect reports).
+Any other section, and a key `[general]` or `[tls]` does not define, is refused
+by name rather than read as absent, as a misspelled rule or violation id is: a
+misspelled `captures_include_body` would otherwise take its default without a
+word.
 
 ## `[general]`
 
