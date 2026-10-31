@@ -4195,7 +4195,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 383
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 704
+      line: 745
     - file: lint-http-rules/src/violations/uri.rs
       line: 310
   - label: the closing bracket ends the literal
@@ -4293,7 +4293,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 376
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 784
+      line: 825
     - file: lint-http-rules/src/violations/uri.rs
       line: 545
   - label: lint-http-rules/src/helpers/authority.rs (10)
@@ -12468,7 +12468,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 330
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 735
+      line: 776
     - file: lint-http-rules/src/violations/list.rs
       line: 119
   - label: lint-http-rules/src/helpers/auth.rs (16)
@@ -12777,6 +12777,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/comment.rs
       line: 25
+    - file: lint-http-rules/src/rules/via_header_syntax.rs
+      line: 518
     - file: lint-http-rules/src/violations/comment.rs
       line: 71
   - label: lint-http-rules/src/helpers/comment.rs (4)
@@ -13734,7 +13736,7 @@ sources:
     - file: lint-http-rules/src/helpers/product.rs
       line: 361
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 666
+      line: 707
     - file: lint-http-rules/src/violations/product.rs
       line: 105
   - label: lint-http-rules/src/helpers/product.rs (6)
@@ -13744,7 +13746,7 @@ sources:
     - file: lint-http-rules/src/helpers/product.rs
       line: 360
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 665
+      line: 706
     - file: lint-http-rules/src/violations/product.rs
       line: 104
   - label: lint-http-rules/src/helpers/product.rs (7)
@@ -16044,7 +16046,7 @@ sources:
     snippet: port = <port, see [URI], Section 3.2.3>
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 783
+      line: 824
   - label: via_header_syntax (2)
     section: § 5.6.3
     snippet: OWS = *( SP / HTAB )
@@ -16056,25 +16058,27 @@ sources:
     snippet: A sender MAY generate comments to identify the software of each recipient, analogous to the User-Agent and Server header fields.
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 817
+      line: 517
+    - file: lint-http-rules/src/rules/via_header_syntax.rs
+      line: 858
   - label: via_header_syntax (4)
     section: § 7.6.3
     snippet: For brevity, the protocol-name is omitted when the received protocol is HTTP.
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 596
+      line: 637
   - label: via_header_syntax (5)
     section: § 7.6.3
     snippet: However, comments in Via are optional, and a recipient MAY remove them prior to forwarding the message.
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 818
+      line: 859
   - label: via_header_syntax (6)
     section: § 7.6.3
     snippet: However, if the real host is considered to be sensitive information, a sender MAY replace it with a pseudonym.
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 696
+      line: 737
   - label: via_header_syntax (7)
     section: § 7.6.3
     snippet: The "Via" header field indicates the presence of intermediate protocols and recipients between the user agent and the server (on requests) or between the origin server and the client (on responses)
@@ -16086,7 +16090,7 @@ sources:
     snippet: The received-by portion is normally the host and optional port number of a recipient server or client that subsequently forwarded the message.
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 695
+      line: 736
   - label: via_header_syntax (9)
     section: § 7.6.3
     snippet: 'Via = #( received-protocol RWS received-by [ RWS comment ] )'
@@ -16094,9 +16098,9 @@ sources:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
       line: 399
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 584
+      line: 625
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 748
+      line: 789
     - file: lint-http-rules/src/violations/via.rs
       line: 111
     - file: lint-http-rules/src/violations/via.rs
@@ -16108,9 +16112,9 @@ sources:
     snippet: received-by = pseudonym [ ":" port ] pseudonym = token
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 536
+      line: 577
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 693
+      line: 734
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 810
   - label: via_header_syntax (11)
@@ -16118,21 +16122,21 @@ sources:
     snippet: received-protocol = [ protocol-name "/" ] protocol-version
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 593
+      line: 634
   - label: via_header_syntax (12)
     section: § 7.8
     snippet: protocol-name = token
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 594
+      line: 635
   - label: via_header_syntax (13)
     section: § 7.8
     snippet: protocol-version = token
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 535
+      line: 576
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 595
+      line: 636
     - file: lint-http-rules/src/violations/via.rs
       line: 112
   - label: via_header_syntax (14)
@@ -16140,7 +16144,7 @@ sources:
     snippet: For simplicity, we have removed uri-host from the received-by production because it can be encompassed by the existing grammar for pseudonym.
     cited_by:
     - file: lint-http-rules/src/rules/via_header_syntax.rs
-      line: 694
+      line: 735
     - file: lint-http-rules/src/violations/via.rs
       line: 182
   - label: warning_header_syntax

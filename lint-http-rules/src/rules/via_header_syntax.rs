@@ -480,9 +480,10 @@ fn validate_via(value: &[u8]) -> Vec<Defect> {
                             member_as_written(v, i)
                         ),
                         false => format!(
-                            "member {n} '{}' has '{}' after its received-by, where the member ends",
+                            "member {n} '{}' has '{}' after its received-by, where the member ends{}",
                             member_as_written(v, start),
-                            member_as_written(v, i)
+                            member_as_written(v, i),
+                            trailing_repair(v, start, i)
                         ),
                     },
                 )
@@ -506,6 +507,46 @@ fn validate_via(value: &[u8]) -> Vec<Defect> {
 /// back to a hop needs the hop rather than its ordinal. The member ends at the
 /// separator or at the end of the value, which is as much as a member that
 /// stopped early has.
+/// The repairs for text after a member's `received-by`, by the readings the
+/// value allows: a comment written without its parentheses, which RFC 9110
+/// § 7.6.3 has a sender use to name the recipient's software, where every
+/// character is one a comment holds unescaped; and, where the text holds
+/// whitespace and so could be a `received-protocol RWS received-by` of its
+/// own, the next member with its comma missing. Empty when neither reading
+/// derives.
+// cite(RFC 9110 § 7.6.3): "A sender MAY generate comments to identify the software of each recipient, analogous to the User-Agent and Server header fields."
+// cite(RFC 9110 § 5.6.5): "ctext          = HTAB / SP / %x21-27 / %x2A-5B / %x5D-7E / obs-text"
+fn trailing_repair(v: &[u8], start: usize, rest: usize) -> String {
+    let end = v[rest..]
+        .iter()
+        .position(|&b| b == b',')
+        .map_or(v.len(), |p| rest + p);
+    let text = &v[rest..end];
+    let text = &text[..text.len()
+        - text
+            .iter()
+            .rev()
+            .take_while(|b| **b == b' ' || **b == b'\t')
+            .count()];
+    let ctext =
+        |b: u8| matches!(b, b'\t' | b' ' | 0x21..=0x27 | 0x2A..=0x5B | 0x5D..=0x7E | 0x80..);
+    let mut out = String::new();
+    if text.iter().all(|&b| ctext(b)) {
+        let head = String::from_utf8_lossy(&v[start..rest]);
+        out.push_str(&format!(
+            "; if it identifies the software of that recipient, it is a comment, which goes in \
+             parentheses: '{} ({})'",
+            crate::helpers::shown::shown_in_finding(crate::helpers::headers::trim_ows(&head)),
+            crate::helpers::shown::shown_in_finding(&String::from_utf8_lossy(text))
+        ));
+    }
+    if text.iter().any(|&b| b == b' ' || b == b'\t') {
+        out.push_str(if out.is_empty() { "; " } else { ", and " });
+        out.push_str("if it opens the next member, a comma goes before it");
+    }
+    out
+}
+
 fn member_as_written(v: &[u8], start: usize) -> String {
     let end = v[start..]
         .iter()
@@ -1033,7 +1074,28 @@ mod tests {
     )]
     #[case(
         "1.1 exa mple",
-        "member 1 '1.1 exa mple' has 'mple' after its received-by, where the member ends"
+        "member 1 '1.1 exa mple' has 'mple' after its received-by, where the member ends; if it \
+         identifies the software of that recipient, it is a comment, which goes in parentheses: \
+         '1.1 exa (mple)'"
+    )]
+    #[case(
+        "1.1 ID-7203207600205735 uproxy-2",
+        "member 1 '1.1 ID-7203207600205735 uproxy-2' has 'uproxy-2' after its received-by, where \
+         the member ends; if it identifies the software of that recipient, it is a comment, which \
+         goes in parentheses: '1.1 ID-7203207600205735 (uproxy-2)'"
+    )]
+    // Text that could be a member of its own is offered the comma too.
+    #[case(
+        "1.1 a 1.0 b",
+        "member 1 '1.1 a 1.0 b' has '1.0 b' after its received-by, where the member ends; if it \
+         identifies the software of that recipient, it is a comment, which goes in parentheses: \
+         '1.1 a (1.0 b)', and if it opens the next member, a comma goes before it"
+    )]
+    // A ')' is no ctext, so only the comma is offered.
+    #[case(
+        "1.1 a 1.0 b)",
+        "member 1 '1.1 a 1.0 b)' has '1.0 b)' after its received-by, where the member ends; if it \
+         opens the next member, a comma goes before it"
     )]
     #[case(
         "1.1 fred (a) (b)",
