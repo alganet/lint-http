@@ -176,7 +176,9 @@ impl TcpSource {
     /// Bind the address, or adopt the listener already bound to it.
     async fn into_listener(self) -> anyhow::Result<tokio::net::TcpListener> {
         Ok(match self {
-            Self::Addr(addr) => tokio::net::TcpListener::bind(addr).await?,
+            Self::Addr(addr) => tokio::net::TcpListener::bind(addr)
+                .await
+                .map_err(|e| anyhow::anyhow!("cannot listen on {addr}: {e}"))?,
             Self::Bound(tcp) => {
                 tcp.set_nonblocking(true)?;
                 tokio::net::TcpListener::from_std(tcp)?
@@ -383,7 +385,9 @@ fn prepare_h3(
         .unwrap_or_else(|| "localhost".to_string());
     let bind = match listen_h3 {
         Some(socket) => H3Bind::Bound(socket),
-        None => H3Bind::Addr(h3_listen.parse()?),
+        None => H3Bind::Addr(h3_listen.parse().map_err(|e| {
+            anyhow::anyhow!("[general] h3_listen = '{h3_listen}' is not an address and port: {e}")
+        })?),
     };
     let (endpoint, params) = init_h3_endpoint(bind, &server_name, &ca)?;
     Ok((Some(endpoint), Some(params)))

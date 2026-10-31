@@ -147,11 +147,13 @@ impl CaptureWriter {
     ) -> anyhow::Result<Self> {
         // Open before spawning so path errors (e.g. a directory) surface here
         // to the caller rather than only inside the background task.
+        let path: PathBuf = path.into();
         let file = OpenOptions::new()
             .create(true)
             .append(true)
-            .open(path.into())
-            .await?;
+            .open(&path)
+            .await
+            .map_err(|e| anyhow::anyhow!("cannot open capture file {}: {e}", path.display()))?;
         let (tx, rx) = mpsc::channel(CAPTURE_CHANNEL_CAPACITY);
         let (events, _) = broadcast::channel(LIVE_STREAM_CHANNEL_CAPACITY);
         let join = tokio::spawn(writer_task(file, rx, events.clone(), include_body));
