@@ -334,7 +334,8 @@ torn file; one out of one is a report of nothing. Why each line was skipped goes
 to stderr, one `WARN` per record with the line number and the reason. The common
 reason for a file this tool did not write is a control octet in a field value,
 which no field-value grammar admits; such a record is refused whole rather than
-read without the field.
+read without the field. A UTF-8 byte order mark opening the file, which some
+editors and shells write, is read past rather than costing the first record.
 
 **A file that yielded no records at all is an error**, not a report of nothing:
 a capture written by a broken producer, or a path pointing at some other JSONL,
