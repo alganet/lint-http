@@ -286,6 +286,12 @@ transaction to anyone who can reach the port.
 Findings are written onto each capture record as it is linted. Read them back
 with `lint-captures`, or watch them on the stream.
 
+The proxy does not announce itself: it adds no `Via` to what it forwards, though
+RFC 9110 §7.6.3 asks a proxy to. A `Via` changes what an origin sends back (a
+default nginx stops compressing for it), and the point is to lint the exchange
+the client would have had without the proxy. It does drop the hop-by-hop fields
+§7.6.1 names, and replaces `Host` with the target's authority.
+
 ## `lint-captures`: lint a recording
 
 ```bash
