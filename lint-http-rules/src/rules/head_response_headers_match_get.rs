@@ -305,9 +305,16 @@ fn content_length_finding(
         _ => "neither response carries a validator tying the two to one representation"
             .to_string(),
     };
+    // The two readings the entry declines to choose between are what an
+    // operator has to choose between, and the one thing that would let a client
+    // choose too is a tag that changes whenever the octets do.
     Some((
         &METHOD_HEAD_CONTENT_LENGTH_AMBIGUOUS,
-        format!("{}, and {}", message, why),
+        format!(
+            "{message}, and {why}. Either the representation changed between the two requests or \
+             the HEAD states a length the GET does not send, and a strong ETag on both would tell \
+             a client which"
+        ),
     ))
 }
 
@@ -1215,9 +1222,13 @@ mod tests {
         let found = v.expect("a finding");
         assert_eq!(found.violation, "method_head_content_length_ambiguous");
         assert_eq!(found.severity, crate::lint::Severity::Warn);
-        assert!(found
-            .message
-            .contains("neither response carries a validator"));
+        assert_eq!(
+            found.message,
+            "Content-Length in HEAD (1004024) differs from GET (1004101), and neither response \
+             carries a validator tying the two to one representation. Either the representation \
+             changed between the two requests or the HEAD states a length the GET does not send, \
+             and a strong ETag on both would tell a client which"
+        );
     }
 
     /// A zero standing against content a `GET` delivered needs no stable
