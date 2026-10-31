@@ -278,7 +278,7 @@ curl -x http://localhost:3000 --cacert lint-http-ca.crt https://example.com
 curl -N http://localhost:3000/_lint_http/stream
 ```
 
-The two `/_lint_http/` paths are answered by the proxy itself. The stream is a
+The two `/_lint_http/` paths are answered by the proxy itself, for a request addressed to it; the same paths on any other host, requested through the proxy, are forwarded to that host like any other. The stream is a
 Server-Sent Events feed of each transaction as it commits, in the same JSON
 shape as a capture line; it is off by default because it shows every proxied
 transaction to anyone who can reach the port.
