@@ -289,8 +289,11 @@ with `lint-captures`, or watch them on the stream.
 The proxy does not announce itself: it adds no `Via` to what it forwards, though
 RFC 9110 §7.6.3 asks a proxy to. A `Via` changes what an origin sends back (a
 default nginx stops compressing for it), and the point is to lint the exchange
-the client would have had without the proxy. It does drop the hop-by-hop fields
-§7.6.1 names, and replaces `Host` with the target's authority.
+the client would have had without the proxy. For the same reason it forwards
+`Max-Forwards` as received rather than decrementing it (§7.6.2), so a `TRACE`
+with `Max-Forwards: 0` reaches the origin instead of being answered here. It does
+drop the hop-by-hop fields §7.6.1 names, and replaces `Host` with the target's
+authority.
 
 ## `lint-captures`: lint a recording
 

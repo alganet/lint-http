@@ -502,7 +502,13 @@ fn with_causes(error: &(dyn std::error::Error + 'static)) -> String {
 /// CDN may route or cache it differently, so the response linted would be one
 /// the client never receives unproxied. The findings `via_header_syntax` and
 /// its siblings make are about the `Via` the traffic itself carries.
+///
+/// **`Max-Forwards` is forwarded as received, for the same reason.** § 7.6.2
+/// has an intermediary decrement it on a `TRACE` or `OPTIONS` and answer
+/// itself at zero, and a user sending `TRACE` with `Max-Forwards: 0` through
+/// this proxy is asking about the origin, which would then never be asked.
 // cite(RFC 9110 § 7.6.3): "A proxy MUST send an appropriate Via header field, as described below, in each message that it forwards."
+// cite(RFC 9110 § 7.6.2): "Each intermediary that receives a TRACE or OPTIONS request containing a Max-Forwards header field MUST check and update its value prior to forwarding the request."
 pub(super) fn upstream_request_builder(
     method: &Method,
     uri: &Uri,
