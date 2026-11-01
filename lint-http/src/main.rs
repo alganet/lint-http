@@ -815,6 +815,7 @@ async fn lint_app(
         );
     }
     let records_read = load.records.len();
+    let refused_handshakes = RefusedHandshakes::of(&load.records);
     let report = lint_records(&cfg, load.records, min_severity, global.about())?;
     let total = report.total();
     let summary = Summary {
@@ -825,6 +826,7 @@ async fn lint_app(
         unattributed: report.unattributed,
         records_read,
         records_unread: load.unread,
+        refused_handshakes,
         fail_on,
         ..Summary::counted(
             &report.findings,
@@ -2285,6 +2287,7 @@ fn render_lint_report(
             struct Document<'a> {
                 records_read: usize,
                 records_unread: usize,
+                tls_handshakes_refused: usize,
                 hidden: Hidden,
                 unattributed: usize,
                 findings: &'a [FindingsBlock],
@@ -2306,6 +2309,7 @@ fn render_lint_report(
                 serde_json::to_string_pretty(&Document {
                     records_read: summary.records_read,
                     records_unread: summary.records_unread,
+                    tls_handshakes_refused: summary.refused_handshakes.count,
                     hidden: Hidden {
                         below_min_severity: summary.hidden_severity,
                         other_party: summary.hidden_party,
@@ -2359,6 +2363,34 @@ fn render_findings(findings: &[FindingsBlock], opts: RenderOpts) -> anyhow::Resu
         out.push_str(&render_findings_block(block, opts)?);
     }
     Ok(out)
+}
+
+/// The TLS handshakes a client refused on intercepted tunnels, counted off
+/// the records a report was built from.
+#[derive(Debug, Default, PartialEq)]
+struct RefusedHandshakes {
+    count: usize,
+    reasons: Vec<String>,
+}
+
+impl RefusedHandshakes {
+    fn of(records: &[capture::CaptureRecord]) -> Self {
+        let mut refused = Self::default();
+        for record in records {
+            if let capture::CaptureRecord::ProtocolEvent(e) = record {
+                if let lint_http::protocol_event::ProtocolEventKind::TlsHandshakeRefused {
+                    reason,
+                } = &e.event.kind
+                {
+                    refused.count += 1;
+                    if !refused.reasons.contains(reason) {
+                        refused.reasons.push(reason.clone());
+                    }
+                }
+            }
+        }
+        refused
+    }
 }
 
 /// What a report's closing lines say.
@@ -2417,6 +2449,14 @@ struct Summary {
     /// every line was unreadable and a capture with nothing wrong in it printed
     /// the same sentence.
     records_unread: usize,
+    /// Intercepted tunnels whose TLS handshake the client refused, with each
+    /// distinct reason it gave, in the order first seen.
+    ///
+    /// Its own line for the reason `records_unread` has one: what it counts is
+    /// traffic the report never saw. A client that does not trust this proxy's
+    /// CA sends nothing through it, and the run it was in reported nothing —
+    /// the one `CONNECT` it left is clean — with the cause in the log alone.
+    refused_handshakes: RefusedHandshakes,
     /// The gate this report will be read by, when one was asked for.
     fail_on: Option<lint::Severity>,
 }
@@ -2445,6 +2485,7 @@ impl Default for Summary {
             unattributed: 0,
             records_read: 0,
             records_unread: 0,
+            refused_handshakes: RefusedHandshakes::default(),
             fail_on: None,
         }
     }
@@ -2689,6 +2730,25 @@ fn render_summary(summary: &Summary, opts: RenderOpts) -> String {
         );
     }
 
+    // What never reached the report because the client would not talk TLS to
+    // this proxy: beside `unread:`, since both are traffic the findings above
+    // are not about. The reasons are the client's own, which usually say which
+    // certificate it would not accept.
+    if summary.refused_handshakes.count > 0 {
+        let _ = writeln!(
+            out,
+            "{}",
+            styles.paint(
+                styles.dim(),
+                &format!(
+                    "tls: {} whose handshake the client refused ({})",
+                    plural(summary.refused_handshakes.count, "intercepted tunnel"),
+                    summary.refused_handshakes.reasons.join("; ")
+                )
+            )
+        );
+    }
+
     // What the report is showing but could not measure — its own line, and not
     // a clause of `hidden:`, because these findings are on the screen. The
     // number is a fact about how much of the catalogue has been read for the
@@ -2804,6 +2864,7 @@ fn report_session(
     summary.unattributed = report.unattributed;
     summary.records_read = records.len();
     summary.records_unread = unread;
+    summary.refused_handshakes = RefusedHandshakes::of(records);
     summary.fail_on = style.fail_on;
 
     match global.format() {
@@ -5738,6 +5799,64 @@ enabled = false
         let doc: serde_json::Value = serde_json::from_str(&clean)?;
         assert_eq!(doc["hidden"]["below_min_severity"], 0);
         assert_eq!(doc["unattributed"], 0);
+        Ok(())
+    }
+
+    /// A client that would not finish the TLS handshake sent nothing through
+    /// the proxy, so the report is of nothing; the line says why, once per
+    /// reason, and the JSON document counts it, zero included.
+    #[test]
+    fn a_report_says_which_tunnels_the_client_refused() -> anyhow::Result<()> {
+        let refused = |reason: &str| {
+            capture::CaptureRecord::ProtocolEvent(Box::new(
+                lint_http::protocol_event::ProtocolEventRecord {
+                    event: lint_http::protocol_event::ProtocolEvent {
+                        timestamp: chrono::Utc::now(),
+                        connection_id: uuid::Uuid::new_v4(),
+                        kind: lint_http::protocol_event::ProtocolEventKind::TlsHandshakeRefused {
+                            reason: reason.to_string(),
+                        },
+                    },
+                    violations: vec![],
+                },
+            ))
+        };
+        let records = vec![
+            refused("received fatal alert: UnknownCA"),
+            refused("received fatal alert: UnknownCA"),
+            refused("received fatal alert: BadCertificate"),
+        ];
+        let findings = sample_findings();
+        let summary = Summary {
+            refused_handshakes: RefusedHandshakes::of(&records),
+            ..Summary::counted(&findings, 3, 0, 0)
+        };
+        let out = render_lint_report(&findings, &summary, OutputFormat::Text, RenderOpts::plain())?;
+        assert!(
+            out.contains(
+                "tls: 3 intercepted tunnels whose handshake the client refused \
+                 (received fatal alert: UnknownCA; received fatal alert: BadCertificate)"
+            ),
+            "{out}"
+        );
+        let doc: serde_json::Value = serde_json::from_str(&render_lint_report(
+            &findings,
+            &summary,
+            OutputFormat::Json,
+            RenderOpts::plain(),
+        )?)?;
+        assert_eq!(doc["tls_handshakes_refused"], 3);
+
+        let clean = Summary::counted(&findings, 3, 0, 0);
+        let out = render_lint_report(&findings, &clean, OutputFormat::Text, RenderOpts::plain())?;
+        assert!(!out.contains("tls:"), "{out}");
+        let doc: serde_json::Value = serde_json::from_str(&render_lint_report(
+            &findings,
+            &clean,
+            OutputFormat::Json,
+            RenderOpts::plain(),
+        )?)?;
+        assert_eq!(doc["tls_handshakes_refused"], 0);
         Ok(())
     }
 

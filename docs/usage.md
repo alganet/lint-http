@@ -351,6 +351,21 @@ which no field-value grammar admits; such a record is refused whole rather than
 read without the field. A UTF-8 byte order mark opening the file, which some
 editors and shells write, is read past rather than costing the first record.
 
+A client that does not trust the proxy's CA sends nothing through it: the
+`CONNECT` is answered before the TLS handshake begins, the handshake fails, and
+the run reports nothing. The refusal is recorded on the tunnel, and the report
+says so with the client's own reason, which usually names the certificate it
+would not accept:
+
+```
+✔  no findings in 1 transaction
+tls: 1 intercepted tunnel whose handshake the client refused (received fatal alert: UnknownCA)
+```
+
+Give the client the CA (`--cacert`, or the browser's trust store) and run
+again. A connection the client closed before the handshake ended, without a
+TLS alert, is no refusal and is not counted.
+
 **A file that yielded no records at all is an error**, not a report of nothing:
 a capture written by a broken producer, or a path pointing at some other JSONL,
 would otherwise pass a CI gate green. A file with no lines at all is still a
@@ -365,6 +380,7 @@ under `--format json`, so one reader serves all three:
 {
   "records_read": 2,
   "records_unread": 0,
+  "tls_handshakes_refused": 0,
   "hidden": {
     "below_min_severity": 0,
     "other_party": 0,
@@ -398,7 +414,8 @@ under `--format json`, so one reader serves all three:
 ```
 
 `records_read` and `records_unread` are there because a reader cannot recover
-them from the array: an unreadable line leaves nothing behind to count. `hidden`
+them from the array: an unreadable line leaves nothing behind to count.
+`tls_handshakes_refused` is the text report's `tls:` line as a count. `hidden`
 is the same count for the findings a flag kept out of it, one per cause
 (`--min-severity`, `--about`, and the host scope `--all-hosts` lifts), and
 `unattributed` the findings shown under `--about` because no rule has said whose

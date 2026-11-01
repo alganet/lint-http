@@ -53,6 +53,30 @@ fn passthrough_matches(host: &str, entry: &str) -> bool {
                 .is_some_and(|head| head.ends_with('.')))
 }
 
+/// Record a TLS handshake the client ended on an intercepted tunnel.
+///
+/// The `CONNECT` was answered `200` before the handshake began, so without
+/// this a client that does not trust this proxy's CA left one clean `CONNECT`
+/// record and a report of nothing, with the reason in the log alone. Only an
+/// error the TLS layer raised is recorded: a reset or a close before the
+/// handshake finished is no answer from the client's TLS, and stays in the log.
+fn record_refused_handshake(shared: &Shared, connection_id: uuid::Uuid, error: &std::io::Error) {
+    let Some(tls) = error
+        .get_ref()
+        .and_then(|inner| inner.downcast_ref::<rustls::Error>())
+    else {
+        return;
+    };
+    let event = crate::protocol_event::ProtocolEvent {
+        timestamp: chrono::Utc::now(),
+        connection_id,
+        kind: crate::protocol_event::ProtocolEventKind::TlsHandshakeRefused {
+            reason: tls.to_string(),
+        },
+    };
+    shared.protocol_event_pipeline().commit_observed(&event);
+}
+
 pub(super) async fn handle_connect(
     client_conn: Upgraded,
     uri: Uri,
@@ -96,7 +120,13 @@ pub(super) async fn handle_connect(
     // Wrap the hyper `Upgraded` (which implements hyper's `Read`/`Write`) with
     // `TokioIo` so it implements tokio's `AsyncRead`/`AsyncWrite` required by
     // `tokio_rustls::TlsAcceptor::accept`.
-    let stream = acceptor.accept(TokioIo::new(client_conn)).await?;
+    let stream = match acceptor.accept(TokioIo::new(client_conn)).await {
+        Ok(stream) => stream,
+        Err(e) => {
+            record_refused_handshake(&shared, conn_metadata.id, &e);
+            return Err(e.into());
+        }
+    };
 
     let shutdown = shared.shutdown.clone();
     let connection_id = conn_metadata.id;
@@ -265,6 +295,47 @@ mod tests {
         assert_eq!(resp.status().as_u16(), expected_status);
 
         let _ = fs::remove_file(&tmp_path).await;
+        Ok(())
+    }
+
+    /// A handshake the client's TLS refused is recorded on the tunnel's
+    /// connection; one that merely stopped (an early close) is not, since
+    /// nothing said no.
+    #[tokio::test]
+    async fn only_a_tls_refusal_is_recorded() -> anyhow::Result<()> {
+        let mut temp = crate::temp_files::TempFiles::new();
+        let (shared, tmp, cw) = make_shared_with_cfg(
+            StdArc::new(crate::config::Config::default()),
+            None,
+            &mut temp,
+        )
+        .await?;
+        let connection_id = uuid::Uuid::new_v4();
+        let refused = std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            rustls::Error::AlertReceived(rustls::AlertDescription::UnknownCA),
+        );
+        let closed = std::io::Error::from(std::io::ErrorKind::UnexpectedEof);
+        record_refused_handshake(&shared, connection_id, &refused);
+        record_refused_handshake(&shared, connection_id, &closed);
+
+        cw.flush().await?;
+        let reasons: Vec<String> = crate::capture::load_capture_records(&tmp)
+            .await?
+            .into_iter()
+            .filter_map(|r| match r {
+                crate::capture::CaptureRecord::ProtocolEvent(e) => match e.event.kind {
+                    crate::protocol_event::ProtocolEventKind::TlsHandshakeRefused { reason } => {
+                        Some(reason)
+                    }
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect();
+        assert_eq!(reasons, vec!["received fatal alert: UnknownCA".to_string()]);
+
+        let _ = fs::remove_file(&tmp).await;
         Ok(())
     }
 
