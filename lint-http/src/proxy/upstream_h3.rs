@@ -44,8 +44,6 @@ use hyper::body::{Body, Frame};
 use hyper::http::uri::{PathAndQuery, Scheme};
 use hyper::{Request, Response, Uri, Version};
 use parking_lot::Mutex;
-use rustls::pki_types::pem::PemObject;
-use rustls::pki_types::CertificateDer;
 use tracing::warn;
 use uuid::Uuid;
 
@@ -144,13 +142,7 @@ impl H3UpstreamClient {
         // top; rustls freezes the root set into the verifier at build time.
         let mut roots = roots.clone();
         for path in &cfg.general.h3_upstream_extra_ca_certs {
-            let certs: Vec<CertificateDer> = CertificateDer::pem_file_iter(path)
-                .map_err(|e| anyhow::anyhow!("h3_upstream_extra_ca_certs {path}: {e}"))?
-                .collect::<Result<_, _>>()
-                .map_err(|e| anyhow::anyhow!("h3_upstream_extra_ca_certs {path}: {e}"))?;
-            for cert in certs {
-                roots.add(cert).ok();
-            }
+            super::upstream::add_pem_roots(&mut roots, "h3_upstream_extra_ca_certs", path)?;
         }
 
         let mut tls = rustls::ClientConfig::builder()
@@ -755,6 +747,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::proxy::test_support::test_certs;
 
     fn test_client(negative_ttl_seconds: u64) -> H3UpstreamClient {
         let mut cfg = Config::default();
@@ -861,36 +854,6 @@ mod tests {
             local.is_ipv4(),
             "configured v4 bind should win, got {local}"
         );
-    }
-
-    /// Mint a CA + a leaf cert valid for 127.0.0.1, returning (ca_pem, leaf DER,
-    /// leaf key DER) for an in-process origin the proxy can trust.
-    fn test_certs() -> (
-        String,
-        rustls::pki_types::CertificateDer<'static>,
-        rustls::pki_types::PrivateKeyDer<'static>,
-    ) {
-        use rcgen::{
-            BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair, SanType,
-            PKCS_ECDSA_P256_SHA256,
-        };
-        let mut ca_params = CertificateParams::new(Vec::new()).unwrap();
-        ca_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
-        let ca_key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).unwrap();
-        let ca_pem = ca_params.self_signed(&ca_key).unwrap().pem();
-
-        let mut leaf = CertificateParams::new(Vec::new()).unwrap();
-        leaf.subject_alt_names = vec![SanType::IpAddress(std::net::IpAddr::V4(
-            std::net::Ipv4Addr::new(127, 0, 0, 1),
-        ))];
-        let leaf_key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).unwrap();
-        let issuer = Issuer::new(ca_params, ca_key);
-        let leaf_cert = leaf.signed_by(&leaf_key, &issuer).unwrap();
-        (
-            ca_pem,
-            leaf_cert.der().clone(),
-            rustls::pki_types::PrivatePkcs8KeyDer::from(leaf_key.serialize_der()).into(),
-        )
     }
 
     /// A minimal in-process HTTP/3 origin that answers 200 for one request. Its

@@ -130,3 +130,32 @@ pub(super) async fn read_captures_after_stream(
     }
     anyhow::bail!("capture not written within timeout")
 }
+
+/// Mint a CA + a leaf cert valid for 127.0.0.1, returning (ca_pem, leaf DER,
+/// leaf key DER) for an in-process origin the proxy can trust.
+pub(super) fn test_certs() -> (
+    String,
+    rustls::pki_types::CertificateDer<'static>,
+    rustls::pki_types::PrivateKeyDer<'static>,
+) {
+    use rcgen::{
+        BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair, SanType, PKCS_ECDSA_P256_SHA256,
+    };
+    let mut ca_params = CertificateParams::new(Vec::new()).unwrap();
+    ca_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+    let ca_key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).unwrap();
+    let ca_pem = ca_params.self_signed(&ca_key).unwrap().pem();
+
+    let mut leaf = CertificateParams::new(Vec::new()).unwrap();
+    leaf.subject_alt_names = vec![SanType::IpAddress(std::net::IpAddr::V4(
+        std::net::Ipv4Addr::new(127, 0, 0, 1),
+    ))];
+    let leaf_key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).unwrap();
+    let issuer = Issuer::new(ca_params, ca_key);
+    let leaf_cert = leaf.signed_by(&leaf_key, &issuer).unwrap();
+    (
+        ca_pem,
+        leaf_cert.der().clone(),
+        rustls::pki_types::PrivatePkcs8KeyDer::from(leaf_key.serialize_der()).into(),
+    )
+}

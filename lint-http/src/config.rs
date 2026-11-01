@@ -87,6 +87,13 @@ pub struct GeneralConfig {
     #[serde(default = "default_shutdown_timeout_seconds")]
     pub shutdown_timeout_seconds: u64,
 
+    /// Extra CA certificate PEM files to trust for origin certificates on
+    /// every outbound path (HTTP/1.1, HTTP/2, WebSocket and HTTP/3), in
+    /// addition to the platform trust store. For origins behind a private CA.
+    /// Empty by default.
+    #[serde(default)]
+    pub upstream_extra_ca_certs: Vec<String>,
+
     /// Optional HTTP/3 (QUIC) listen address, e.g. "127.0.0.1:3443".
     /// When set, a QUIC/HTTP3 endpoint is started alongside the TCP listener.
     /// Requires TLS to be enabled.
@@ -296,6 +303,7 @@ impl Default for GeneralConfig {
             h3_upstream_trust_alt_svc: default_h3_upstream_trust_alt_svc(),
             h3_upstream_bind: None,
             h3_upstream_extra_ca_certs: Vec::new(),
+            upstream_extra_ca_certs: Vec::new(),
             h3_upstream_connect_timeout_ms: default_h3_upstream_connect_timeout_ms(),
             h3_upstream_response_timeout_ms: default_h3_upstream_response_timeout_ms(),
             h3_upstream_negative_ttl_seconds: default_h3_upstream_negative_ttl_seconds(),

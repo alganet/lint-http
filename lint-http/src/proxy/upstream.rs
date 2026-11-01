@@ -47,6 +47,26 @@ pub(crate) struct Upstream {
     pub(super) h3: Option<H3UpstreamClient>,
 }
 
+/// Add the CA certificates in the PEM file at `path` to `roots`, naming the
+/// configuration key in any error so a bad path is traced to the line that
+/// gave it.
+pub(super) fn add_pem_roots(
+    roots: &mut rustls::RootCertStore,
+    key: &str,
+    path: &str,
+) -> anyhow::Result<()> {
+    use rustls::pki_types::pem::PemObject;
+    let certs: Vec<rustls::pki_types::CertificateDer> =
+        rustls::pki_types::CertificateDer::pem_file_iter(path)
+            .map_err(|e| anyhow::anyhow!("{key} {path}: {e}"))?
+            .collect::<Result<_, _>>()
+            .map_err(|e| anyhow::anyhow!("{key} {path}: {e}"))?;
+    for cert in certs {
+        roots.add(cert).ok();
+    }
+    Ok(())
+}
+
 impl Upstream {
     /// Load the platform trust store once and build every outbound shape from it:
     /// the H1/H2 forwarding client, the bare WebSocket-upgrade config, and — when
@@ -59,6 +79,13 @@ impl Upstream {
         let mut roots = rustls::RootCertStore::empty();
         for cert in loaded.certs {
             roots.add(cert).ok();
+        }
+        // Private CAs join the platform store here, before anything is built
+        // from it, so every outbound path trusts the same origins: they were
+        // the HTTP/3 client's alone, and an origin behind one validated over
+        // HTTP/3 and failed on the HTTP/1.1 or HTTP/2 fallback.
+        for path in &cfg.general.upstream_extra_ca_certs {
+            add_pem_roots(&mut roots, "upstream_extra_ca_certs", path)?;
         }
         if roots.is_empty() {
             anyhow::bail!("no native root certificates could be loaded");
@@ -96,5 +123,92 @@ impl Upstream {
             tls_config,
             h3,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::proxy::test_support::{test_certs, TempFiles};
+    use http_body_util::BodyExt;
+
+    /// A TLS origin speaking HTTP/2 and HTTP/1.1, answering every request 200.
+    async fn spawn_tls_origin(
+        leaf: rustls::pki_types::CertificateDer<'static>,
+        key: rustls::pki_types::PrivateKeyDer<'static>,
+    ) -> std::net::SocketAddr {
+        let mut tls = rustls::ServerConfig::builder()
+            .with_no_client_auth()
+            .with_single_cert(vec![leaf], key)
+            .unwrap();
+        tls.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
+        let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(tls));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            while let Ok((sock, _)) = listener.accept().await {
+                let acceptor = acceptor.clone();
+                tokio::spawn(async move {
+                    let Ok(stream) = acceptor.accept(sock).await else {
+                        return;
+                    };
+                    let service = hyper::service::service_fn(|_req| async {
+                        Ok::<_, std::convert::Infallible>(hyper::Response::new(
+                            http_body_util::Full::new(bytes::Bytes::from_static(b"ok")),
+                        ))
+                    });
+                    let _ = hyper_util::server::conn::auto::Builder::new(TokioExecutor::new())
+                        .serve_connection(hyper_util::rt::TokioIo::new(stream), service)
+                        .await;
+                });
+            }
+        });
+        addr
+    }
+
+    fn get(addr: std::net::SocketAddr) -> hyper::Request<ClientBody> {
+        hyper::Request::get(format!("https://{addr}/"))
+            .body(
+                http_body_util::Empty::new()
+                    .map_err(|e| match e {})
+                    .boxed_unsync(),
+            )
+            .unwrap()
+    }
+
+    /// An origin behind a private CA is reached over HTTP/2 once the CA is
+    /// configured, and refused without it: the CA was the HTTP/3 client's
+    /// alone, so this path failed where that one validated.
+    #[tokio::test]
+    async fn a_configured_private_ca_is_trusted_off_http3() {
+        let (ca_pem, leaf, key) = test_certs();
+        let mut temp = TempFiles::new();
+        let ca_path = temp.path("lint_upstream_private_ca", "pem");
+        tokio::fs::write(&ca_path, ca_pem.as_bytes()).await.unwrap();
+        let addr = spawn_tls_origin(leaf, key).await;
+
+        let untrusting = Upstream::new(&Config::default()).unwrap();
+        assert!(untrusting.client.request(get(addr)).await.is_err());
+
+        let mut cfg = Config::default();
+        cfg.general.upstream_extra_ca_certs = vec![ca_path.to_string_lossy().to_string()];
+        let trusting = Upstream::new(&cfg).unwrap();
+        let resp = trusting.client.request(get(addr)).await.unwrap();
+        assert_eq!(resp.status(), 200);
+        assert_eq!(resp.version(), hyper::Version::HTTP_2);
+    }
+
+    /// A path that holds no certificate is refused at startup, naming the
+    /// key that gave it.
+    #[test]
+    fn an_unreadable_ca_file_names_its_key() {
+        let mut cfg = Config::default();
+        cfg.general.upstream_extra_ca_certs = vec!["/nonexistent/ca.pem".to_string()];
+        let err = Upstream::new(&cfg).err().expect("refused");
+        assert!(
+            err.to_string()
+                .starts_with("upstream_extra_ca_certs /nonexistent/ca.pem:"),
+            "{err}"
+        );
     }
 }
