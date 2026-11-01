@@ -30,7 +30,7 @@ impl RuleMeta for ResponseParseable {
     }
 
     fn description(&self) -> &'static str {
-        "Reports an origin's answer that no HTTP parser here reads: two differing `Content-Length` lines, a `Content-Length` that is no number, an unparseable status line.\n\n**Every other rule reads a message that parsed, so none of them can see this one.** RFC 9112 §6.3 has a proxy that receives a response whose framing it cannot trust close the connection, discard the response and send a 502 in its place, and this proxy does: the record of the exchange holds that 502, marked as the proxy's own, and the parser's reason for refusing the origin's answer. This rule reads the reason. A failure that is no answer at all — a refused connection, a reset before any octet, a timeout — carries no reason and is not reported, and neither does an answer refused only for its size, since no HTTP document bounds a field section and that limit is the proxy's.\n\n**Live traffic only.** A capture written by something other than this proxy holds whatever its writer parsed, and a record of an unparseable answer exists only where this proxy refused one."
+        "Reports an origin's answer that no HTTP parser here reads: two differing `Content-Length` lines, a `Content-Length` that is no number, an unparseable status line; or a chunked body whose framing breaks part-way, a chunk-size line or chunk end no grammar derives, after the head was already forwarded.\n\n**Every other rule reads a message that parsed, so none of them can see this one.** RFC 9112 §6.3 has a proxy that receives a response whose framing it cannot trust close the connection, discard the response and send a 502 in its place, and this proxy does: the record of the exchange holds that 502, marked as the proxy's own, and the parser's reason for refusing the origin's answer. This rule reads the reason. A failure that is no answer at all — a refused connection, a reset before any octet, a timeout — carries no reason and is not reported, and neither does an answer refused only for its size, since no HTTP document bounds a field section and that limit is the proxy's.\n\n**Live traffic only.** A capture written by something other than this proxy holds whatever its writer parsed, and a record of an unparseable answer exists only where this proxy refused one."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -58,6 +58,26 @@ impl Rule for ResponseParseable {
         _history: &crate::transaction_history::TransactionHistory,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Vec<Violation> {
+        // A chunked body the origin's framing broke part-way: the head was
+        // forwarded, so there was no 502 to send, and the client received the
+        // body cut short where the decoder stopped.
+        // cite(RFC 9112 § 7.1): "chunked-body   = *chunk last-chunk trailer-section CRLF"
+        if let Some(reason) = tx.response_body_malformed.as_deref() {
+            let arrived = tx
+                .response
+                .as_ref()
+                .and_then(|r| r.body_length)
+                .unwrap_or(0);
+            return vec![ctx.report_with(
+                &RESPONSE_MALFORMED,
+                format!(
+                    "The origin's chunked body for {} {} breaks its framing after {arrived} octets ({}): no recipient reads past that point, so the client received the body cut short, as from a connection that dropped",
+                    tx.request.method,
+                    shown_elided(&tx.request.uri),
+                    shown_in_finding(reason)
+                ),
+            )];
+        }
         // cite(RFC 9112 § 6.3): "If it is in a response message received by a proxy, the proxy MUST close the connection to the server, discard the received response, and send a 502 (Bad Gateway) response to the client."
         let Some(reason) = tx.upstream_unparseable.as_deref() else {
             return Vec::new();
@@ -104,6 +124,36 @@ mod tests {
         if let (Some(reason), Some(v)) = (reason, found.first()) {
             assert_eq!(v.violation, "response_malformed");
             assert!(v.message.contains(reason), "{}", v.message);
+        }
+    }
+
+    /// A chunked body whose framing broke is the origin's, on a response it
+    /// did send; an interruption with no decoder reason is not reported.
+    #[rstest]
+    #[case(Some("Invalid chunk size line: Invalid Size"), true)]
+    #[case(None, false)]
+    fn a_body_whose_framing_broke_is_reported(
+        #[case] reason: Option<&str>,
+        #[case] reported: bool,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("transfer-encoding", "chunked")],
+        );
+        if let Some(r) = tx.response.as_mut() {
+            r.body_length = Some(5);
+            r.body_interrupted = true;
+        }
+        tx.response_body_malformed = reason.map(str::to_string);
+        let found = crate::test_helpers::run_rule_all(
+            &ResponseParseable,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_shipped_config(&ResponseParseable),
+        );
+        assert_eq!(found.len(), usize::from(reported), "{reason:?}");
+        if let Some(v) = found.first() {
+            assert!(v.message.contains("after 5 octets"), "{}", v.message);
         }
     }
 }

@@ -46,6 +46,34 @@ pub(super) struct CapturedBody {
     pub complete: bool,
     /// Trailers, if the body carried any.
     pub trailers: Option<HeaderMap>,
+    /// Why the reading stopped, when the sender's framing is what stopped it:
+    /// a chunk-size line no grammar derives, a chunk not closed by CRLF. See
+    /// [`malformed_framing`]. A reading that stopped for any other reason --
+    /// the peer went away, the connection reset -- leaves this `None`.
+    pub malformed: Option<String>,
+}
+
+/// The decoder's reason, when a body stream failed on the sender's framing.
+///
+/// hyper's HTTP/1.1 body decoder reports a chunk it cannot parse as an
+/// `InvalidInput` I/O error ("Invalid chunk size line", "Invalid chunk body
+/// CR"), an early end as `UnexpectedEof`, and its own limits (a chunk size
+/// past `u64`, trailers or extensions over its caps) as `InvalidData`. Only
+/// the first is the sender's grammar; the others are a reading that stopped,
+/// or this proxy's limit.
+// cite(RFC 9112 § 7.1): "chunked-body   = *chunk last-chunk trailer-section CRLF"
+fn malformed_framing(error: &(dyn std::error::Error + 'static)) -> Option<String> {
+    let mut cause: Option<&(dyn std::error::Error + 'static)> = Some(error);
+    while let Some(c) = cause {
+        if let Some(io) = c
+            .downcast_ref::<std::io::Error>()
+            .filter(|io| io.kind() == std::io::ErrorKind::InvalidInput)
+        {
+            return Some(io.to_string());
+        }
+        cause = c.source();
+    }
+    None
 }
 
 impl CapturedBody {
@@ -58,6 +86,7 @@ impl CapturedBody {
             truncated: false,
             complete: true,
             trailers: None,
+            malformed: None,
         }
     }
 }
@@ -103,7 +132,7 @@ impl TeeBody {
     /// octets the body had -- and a reader comparing that count against a
     /// declared `Content-Length` was told the sender's framing was wrong when
     /// the only thing that had gone wrong was the reading.
-    fn finalize(&mut self, complete: bool) {
+    fn finalize(&mut self, complete: bool, malformed: Option<String>) {
         if let Some(done) = self.done.take() {
             let prefix = std::mem::take(&mut self.prefix).freeze();
             let truncated = self.total > prefix.len() as u64;
@@ -113,6 +142,7 @@ impl TeeBody {
                 truncated,
                 complete,
                 trailers: self.trailers.take(),
+                malformed,
             });
         }
     }
@@ -146,13 +176,14 @@ impl Body for TeeBody {
             // The stream failed part-way. Whatever `total` holds is the octets
             // that arrived before it did, and the body's real length is unknown.
             Poll::Ready(Some(Err(e))) => {
-                this.finalize(false);
+                let malformed = malformed_framing(&*e);
+                this.finalize(false, malformed);
                 Poll::Ready(Some(Err(e)))
             }
             // End of stream: every octet the body had has been counted, and this
             // is the only exit that can say so.
             Poll::Ready(None) => {
-                this.finalize(true);
+                this.finalize(true, None);
                 Poll::Ready(None)
             }
             Poll::Pending => Poll::Pending,
@@ -186,12 +217,31 @@ impl Drop for TeeBody {
         // is true exactly when there are no more frames to come, which is the
         // question, and false for the reading that genuinely stopped early.
         let complete = self.inner.is_end_stream();
-        self.finalize(complete);
+        self.finalize(complete, None);
     }
 }
 
 #[cfg(test)]
 mod tests {
+    /// The sender's framing is told from a reading that stopped and from this
+    /// proxy's own limits, by the kind hyper's decoder gives each.
+    #[rstest::rstest]
+    #[case(std::io::ErrorKind::InvalidInput, true)]
+    #[case(std::io::ErrorKind::UnexpectedEof, false)]
+    #[case(std::io::ErrorKind::InvalidData, false)]
+    #[case(std::io::ErrorKind::ConnectionReset, false)]
+    fn only_the_senders_framing_is_malformed(
+        #[case] kind: std::io::ErrorKind,
+        #[case] malformed: bool,
+    ) {
+        let error = std::io::Error::new(kind, "decoder said so");
+        assert_eq!(
+            super::malformed_framing(&error).is_some(),
+            malformed,
+            "{kind:?}"
+        );
+    }
+
     use super::*;
     use http_body_util::Full;
 
