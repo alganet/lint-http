@@ -30,7 +30,7 @@ impl RuleMeta for ResponseParseable {
     }
 
     fn description(&self) -> &'static str {
-        "Reports an origin's answer that no HTTP parser here reads: two differing `Content-Length` lines, a `Content-Length` that is no number, an unparseable status line; or a chunked body whose framing breaks part-way, a chunk-size line or chunk end no grammar derives, after the head was already forwarded.\n\n**Every other rule reads a message that parsed, so none of them can see this one.** RFC 9112 §6.3 has a proxy that receives a response whose framing it cannot trust close the connection, discard the response and send a 502 in its place, and this proxy does: the record of the exchange holds that 502, marked as the proxy's own, and the parser's reason for refusing the origin's answer. This rule reads the reason. A failure that is no answer at all — a refused connection, a reset before any octet, a timeout — carries no reason and is not reported, and neither does an answer refused only for its size, since no HTTP document bounds a field section and that limit is the proxy's.\n\n**Live traffic only.** A capture written by something other than this proxy holds whatever its writer parsed, and a record of an unparseable answer exists only where this proxy refused one."
+        "Reports an origin's answer that no HTTP parser here reads: two differing `Content-Length` lines, a `Content-Length` that is no number, an unparseable status line; an HTTP/2 header block the h2 client rejects as malformed, such as one carrying a connection-specific field; or a chunked body whose framing breaks part-way, a chunk-size line or chunk end no grammar derives, after the head was already forwarded.\n\n**Every other rule reads a message that parsed, so none of them can see this one.** RFC 9112 §6.3 has a proxy that receives a response whose framing it cannot trust close the connection, discard the response and send a 502 in its place, and this proxy does: the record of the exchange holds that 502, marked as the proxy's own, and the parser's reason for refusing the origin's answer. RFC 9113 §8.1.1 asks the same of an HTTP/2 intermediary. This rule reads the reason. A failure that is no answer at all — a refused connection, a reset before any octet, a timeout — carries no reason and is not reported, and neither does an answer refused only for its size, since no HTTP document bounds a field section and that limit is the proxy's.\n\n**Live traffic only.** A capture written by something other than this proxy holds whatever its writer parsed, and a record of an unparseable answer exists only where this proxy refused one."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -96,7 +96,7 @@ impl Rule for ResponseParseable {
         vec![ctx.report_with(
             &RESPONSE_MALFORMED,
             format!(
-                "The origin answered {} {} with a response no HTTP parser here reads ({}), so RFC 9112 \u{a7}6.3 has a proxy discard it and answer 502 in its place, as this one did: a client behind a proxy never receives what the origin sent",
+                "The origin answered {} {} with a response no HTTP parser here reads ({}), so a proxy discards it and answers 502 in its place, as this one did: a client behind a proxy never receives what the origin sent",
                 tx.request.method,
                 shown_elided(&tx.request.uri),
                 shown_in_finding(reason)
@@ -120,6 +120,12 @@ mod tests {
     #[rstest]
     #[case(Some("invalid content-length parsed"), true)]
     #[case(Some("invalid HTTP status-code parsed"), true)]
+    #[case(
+        Some(
+            "an HTTP/2 response the client side rejects as malformed (stream error PROTOCOL_ERROR)"
+        ),
+        true
+    )]
     #[case(None, false)]
     fn the_parsers_reason_is_reported(#[case] reason: Option<&str>, #[case] reported: bool) {
         let mut tx = crate::test_helpers::make_test_transaction_with_response(502, &[]);
