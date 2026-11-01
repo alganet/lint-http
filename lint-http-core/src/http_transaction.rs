@@ -207,8 +207,9 @@ pub struct HttpTransaction {
 
     /// Why the origin's answer could not be read, when it answered with a
     /// message no HTTP parser here accepts: `invalid content-length parsed`
-    /// for two differing `Content-Length` lines, an unparseable status line, a
-    /// field section past the parser's limit.
+    /// for two differing `Content-Length` lines, an unparseable status line.
+    /// Never a refusal for size, which is this proxy's limit and no defect of
+    /// the origin's.
     ///
     /// **Set only beside `upstream_never_answered`, and it narrows that
     /// flag's sentence.** The response half is still this proxy's own 502, as

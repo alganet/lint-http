@@ -17860,9 +17860,9 @@ sources:
     - file: lint-http-rules/src/rules/response_parseable.rs
       line: 61
     - file: lint-http-rules/src/violations/response.rs
-      line: 39
+      line: 40
     - file: lint-http/src/proxy/exchange.rs
-      line: 787
+      line: 789
   - label: status_code_valid_range
     section: § 4
     snippet: A client SHOULD ignore the reason-phrase content because it is not a reliable channel for information

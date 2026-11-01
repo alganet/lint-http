@@ -19,8 +19,9 @@ use crate::violations::defects;
 defects! {
     /// The origin answered with a message no HTTP parser here reads: two
     /// differing `Content-Length` lines, a `Content-Length` that is no
-    /// number, an unparseable status line, a field section over the
-    /// parser's limit.
+    /// number, an unparseable status line. A message refused only for its
+    /// size is not this entry: no HTTP document bounds a field section, so
+    /// that limit is the proxy's.
     ///
     /// **The finding is the origin's, and it is invisible everywhere else.**
     /// A recipient that cannot trust a response's framing cannot tell where

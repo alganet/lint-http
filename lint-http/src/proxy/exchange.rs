@@ -782,15 +782,17 @@ impl From<String> for UpstreamError {
 /// connection, a reset, a timeout).
 ///
 /// hyper calls the first a parse error, and keeps it a kind of its own: an
-/// invalid status line, an invalid or conflicting `Content-Length`, a field
-/// section over its limit.
+/// invalid status line, an invalid or conflicting `Content-Length`. A message
+/// over the parser's own size limit is a parse error too, and is not the
+/// origin's: no HTTP document bounds a field section, so a refusal for size is
+/// this proxy's limit and is left out.
 // cite(RFC 9112 § 6.3): "If it is in a response message received by a proxy, the proxy MUST close the connection to the server, discard the received response, and send a 502 (Bad Gateway) response to the client."
 fn unparseable_answer(error: &hyper_util::client::legacy::Error) -> Option<String> {
     let mut cause: Option<&(dyn std::error::Error + 'static)> = std::error::Error::source(error);
     while let Some(c) = cause {
         if let Some(h) = c
             .downcast_ref::<hyper::Error>()
-            .filter(|h| h.is_parse() || h.is_parse_status() || h.is_parse_too_large())
+            .filter(|h| (h.is_parse() || h.is_parse_status()) && !h.is_parse_too_large())
         {
             return Some(h.to_string());
         }
@@ -1076,6 +1078,44 @@ mod tests {
     /// An origin that closes the first connection after reading the request,
     /// and answers on the next, is answered for a bodyless GET: the proxy
     /// sends it again once. A POST is not sent twice.
+    /// A legal response with more field lines than hyper's default allows is
+    /// forwarded, not refused: no HTTP document bounds the count.
+    #[tokio::test]
+    async fn a_response_with_many_field_lines_is_forwarded() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            while let Ok((mut sock, _)) = listener.accept().await {
+                let mut buf = [0u8; 4096];
+                let _ = sock.read(&mut buf).await;
+                let mut head = b"HTTP/1.1 200 OK\r\n".to_vec();
+                for i in 0..150 {
+                    head.extend_from_slice(format!("set-cookie: c{i}=v\r\n").as_bytes());
+                }
+                head.extend_from_slice(b"content-length: 2\r\n\r\nok");
+                let _ = sock.write_all(&head).await;
+            }
+        });
+        let mut temp = crate::temp_files::TempFiles::new();
+        let (shared, _tmp, _cw) = crate::proxy::test_support::make_shared_with_cfg(
+            Arc::new(crate::config::Config::default()),
+            None,
+            &mut temp,
+        )
+        .await
+        .unwrap();
+        let req = Request::builder()
+            .method("GET")
+            .uri(format!("http://{addr}/"))
+            .body(boxed_empty())
+            .unwrap();
+        let response = forward_via_hyper(&shared, req, &HeaderMap::new())
+            .await
+            .expect("a legal response is forwarded");
+        assert_eq!(response.headers().get_all("set-cookie").iter().count(), 150);
+    }
+
     /// An answer the origin sent and no parser here reads carries the
     /// parser's reason; a connection refused before any answer carries none.
     #[tokio::test]
