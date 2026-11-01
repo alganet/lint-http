@@ -848,11 +848,22 @@ fn unparseable_answer(error: &hyper_util::client::legacy::Error) -> Option<Strin
         // (`MAX_FIELD_SECTION_OCTETS`); a section past it is still read as
         // malformed, since the error does not say which it was.
         // cite(RFC 9113 § 8.1.1): "Malformed requests or responses that are detected MUST be treated as a stream error (Section 5.4.2) of type PROTOCOL_ERROR."
+        // A field name with an uppercase letter is refused while the header
+        // block is decoded, which h2 makes a connection error: every stream
+        // on that connection ends with it, so the reason says the connection.
+        // The size limits h2 enforces raise other reasons (ENHANCE_YOUR_CALM,
+        // COMPRESSION_ERROR), so PROTOCOL_ERROR raised here is always the
+        // origin's frames.
+        // cite(RFC 9113 § 8.2.1): "A field name MUST NOT contain characters in the ranges 0x00-0x20, 0x41-0x5a, or 0x7f-0xff (all ranges inclusive)."
         if let Some(h) = c.downcast_ref::<h2::Error>() {
-            return (h.is_reset()
-                && h.is_library()
-                && h.reason() == Some(h2::Reason::PROTOCOL_ERROR))
-            .then(|| "an HTTP/2 response the client side rejects as malformed (stream error PROTOCOL_ERROR)".to_string());
+            if !h.is_library() || h.reason() != Some(h2::Reason::PROTOCOL_ERROR) {
+                return None;
+            }
+            return Some(match h.is_reset() {
+                true => "an HTTP/2 response the client side rejects as malformed (stream error PROTOCOL_ERROR)",
+                false => "HTTP/2 frames from the origin the client side rejects, closing the connection that carried this request (connection error PROTOCOL_ERROR)",
+            }
+            .to_string());
         }
         cause = c.source();
     }
@@ -1465,6 +1476,16 @@ mod tests {
         h2_frame(1, 0x5, id, &block)
     })]
     #[case::origin_resets(false, |id| h2_frame(3, 0, id, &1u32.to_be_bytes()))]
+    #[case::uppercase_name(true, |id| {
+        let mut block = vec![0x88];
+        block.extend(hpack_literal(b"X-Up", b"1"));
+        h2_frame(1, 0x5, id, &block)
+    })]
+    #[case::origin_goes_away(false, |_| {
+        let mut payload = 0u32.to_be_bytes().to_vec();
+        payload.extend(1u32.to_be_bytes()); // PROTOCOL_ERROR, the origin's own
+        h2_frame(7, 0, 0, &payload)
+    })]
     #[case::large_but_legal(false, |id| {
         // One 3900-octet field added to the dynamic table, then named again
         // by its index: a section over 16 KiB in a frame of 4 KiB.

@@ -18241,6 +18241,12 @@ sources:
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
       line: 850
+  - label: lint-http/src/proxy/exchange.rs (2)
+    section: § 8.2.1
+    snippet: A field name MUST NOT contain characters in the ranges 0x00-0x20, 0x41-0x5a, or 0x7f-0xff (all ranges inclusive).
+    cited_by:
+    - file: lint-http/src/proxy/exchange.rs
+      line: 857
   - label: lint-http/src/proxy/hop_by_hop.rs
     section: § 8.3.2
     snippet: HTTP/2 responses implicitly have a protocol version of "2.0".
