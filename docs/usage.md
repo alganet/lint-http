@@ -306,7 +306,11 @@ capture keeps the request as the client sent it. Inside an intercepted tunnel,
 a request naming another host or port than the `CONNECT` did is answered `421
 (Misdirected Request)` rather than forwarded there: the proxy holds a
 certificate for the tunnel's host alone, and the client's own connection would
-have reached that host.
+have reached that host. An origin's answer coded beneath `chunked` (`gzip,
+chunked`) is relayed with its `Transfer-Encoding` to an HTTP/1.1 client. A
+client on HTTP/1.0, HTTP/2 or HTTP/3 cannot be told of the coding, and the
+proxy does not decode it, so it gets a `502`. The capture keeps the origin's
+message whole.
 
 ## `lint-captures`: lint a recording
 

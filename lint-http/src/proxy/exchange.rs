@@ -231,6 +231,14 @@ pub(super) async fn exchange(
         }
     }
 
+    let refused = codings_this_client_cannot_be_told(&upstream_headers, &facts, status).map(|codings| {
+        format!(
+            "upstream answered with the transfer coding {} applied, which an {} connection cannot carry",
+            String::from_utf8_lossy(codings.as_bytes()),
+            facts.version
+        )
+    });
+
     // Status, headers, and upgrade info are known immediately. The body streams
     // to the client unbuffered while `TeeBody` copies a bounded prefix and sums
     // the real total; the transaction is committed once the stream ends.
@@ -286,6 +294,17 @@ pub(super) async fn exchange(
         body_done,
         done_rx,
     );
+
+    if let Some(message) = refused {
+        warn!(%uri, "{message}");
+        // The origin's message is still read whole, so its record is the
+        // message it sent and not one cut short by the refusal.
+        shared.commits.spawn(async move {
+            let mut drained = resp_body;
+            while let Some(Ok(_)) = drained.frame().await {}
+        });
+        return error_response(502, message);
+    }
 
     ProxiedResponse {
         status,
@@ -737,6 +756,31 @@ fn reframed_response_headers(
         }
     }
     out
+}
+
+/// The codings beneath `chunked` on an answer whose content this client's
+/// connection cannot be told of, or `None` when the answer can be relayed.
+///
+/// Only an HTTP/1.1 connection carries `Transfer-Encoding`. To an HTTP/1.0
+/// client the proxy is a server that may not send the field, and an HTTP/2 or
+/// HTTP/3 connection drops it with the other connection-specific fields. Either
+/// way the octets still coded would reach the client as the representation its
+/// `Content-Type` names. The proxy does not decode them, so it refuses the
+/// answer with a 502 where it cannot relay it. An answer with no content (to a
+/// HEAD, or a 1xx, 204 or 304) loses only the field, and is relayed.
+// cite(RFC 9112 § 6.1): "A server MUST NOT send a response containing Transfer-Encoding unless the corresponding request indicates HTTP/1.1 (or later minor revisions)."
+// cite(RFC 9113 § 8.2.2): "An intermediary transforming an HTTP/1.x message to HTTP/2 MUST remove connection-specific header fields as discussed in Section 7.6.1 of [HTTP], or their messages will be treated by other HTTP/2 endpoints as malformed (Section 8.1.1)."
+fn codings_this_client_cannot_be_told(
+    upstream: &HeaderMap,
+    facts: &RequestFacts,
+    status: u16,
+) -> Option<hyper::header::HeaderValue> {
+    let no_content =
+        facts.method == Method::HEAD || (100..200).contains(&status) || matches!(status, 204 | 304);
+    if facts.version == "HTTP/1.1" || no_content {
+        return None;
+    }
+    transfer_codings_not_undone(upstream)
 }
 
 /// Every member of a message's `Transfer-Encoding` but `chunked`, in the order
@@ -1886,5 +1930,81 @@ mod tests {
             "{head:?}"
         );
         assert_eq!(head.matches("chunked").count(), 1, "{head:?}");
+    }
+
+    /// An origin's gzip beneath chunked is relayed to an HTTP/1.1 client, which
+    /// is told of it, and refused with a 502 for a client whose connection
+    /// cannot carry the field. The record keeps the origin's whole message
+    /// either way. A HEAD has no content to mislabel and is relayed.
+    #[rstest::rstest]
+    #[case::http_1_1("GET", "HTTP/1.1", 200)]
+    #[case::http_1_0("GET", "HTTP/1.0", 502)]
+    #[case::http_2("GET", "HTTP/2.0", 502)]
+    #[case::http_3("GET", "HTTP/3.0", 502)]
+    #[case::head_over_http_2("HEAD", "HTTP/2.0", 200)]
+    #[tokio::test]
+    async fn a_coding_the_client_cannot_be_told_of_is_refused(
+        #[case] method: &str,
+        #[case] version: &str,
+        #[case] answered: u16,
+    ) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let head_only = method == "HEAD";
+        tokio::spawn(async move {
+            while let Ok((mut sock, _)) = listener.accept().await {
+                let mut buf = [0u8; 4096];
+                let _ = sock.read(&mut buf).await;
+                let mut answer = b"HTTP/1.1 200 OK\r\ncontent-type: text/plain\r\ntransfer-encoding: gzip, chunked\r\n\r\n".to_vec();
+                if !head_only {
+                    answer.extend_from_slice(b"4\r\n\x1f\x8b\x08\x00\r\n0\r\n\r\n");
+                }
+                let _ = sock.write_all(&answer).await;
+            }
+        });
+        let mut temp = crate::temp_files::TempFiles::new();
+        let (shared, tmp, cw) = crate::proxy::test_support::make_shared_with_cfg(
+            Arc::new(crate::config::Config::default()),
+            None,
+            &mut temp,
+        )
+        .await
+        .unwrap();
+        let (body, body_done) = tee_body::tee(boxed_empty(), 1024);
+        let mut facts = test_facts();
+        facts.method = method.parse().unwrap();
+        facts.version = version.to_string();
+        facts.uri_str = format!("http://{addr}/coded");
+        let req = ProxiedRequest {
+            facts,
+            uri: format!("http://{addr}/coded").parse().unwrap(),
+            body,
+            body_done,
+        };
+        let out = exchange(req, &shared, Instant::now()).await;
+        assert_eq!(out.status, answered);
+        let _ = out.body.collect().await;
+
+        let mut recorded = Vec::new();
+        for _ in 0..50 {
+            cw.flush().await.unwrap();
+            recorded = crate::capture::load_capture_records(&tmp).await.unwrap();
+            if !recorded.is_empty() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        let [crate::capture::CaptureRecord::HttpTransaction(tx)] = recorded.as_slice() else {
+            panic!("one transaction, got {}", recorded.len());
+        };
+        let response = tx.response.as_ref().expect("the origin's answer");
+        assert_eq!(response.status, 200);
+        assert_eq!(
+            response.headers.get("transfer-encoding").unwrap(),
+            "gzip, chunked"
+        );
+        assert!(!response.body_interrupted);
+        assert_eq!(response.body_length, Some(if head_only { 0 } else { 4 }));
     }
 }
