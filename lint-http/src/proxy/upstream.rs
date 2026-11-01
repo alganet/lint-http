@@ -24,6 +24,10 @@ use crate::config::Config;
 use super::upstream_h3::H3UpstreamClient;
 use super::ClientBody;
 
+/// The most field lines an upstream HTTP/1.1 response may carry before the
+/// parser refuses it.
+const UPSTREAM_MAX_FIELD_LINES: usize = 1000;
+
 /// Outbound connection resources, constructed once from a single trust-store
 /// load and shared across every outbound path.
 ///
@@ -78,7 +82,14 @@ impl Upstream {
             .enable_http1()
             .enable_http2()
             .build();
-        let client = LegacyClient::builder(TokioExecutor::new()).build(https);
+        // hyper's parser refuses a response with more than 100 field lines,
+        // and an origin setting many cookies writes more than that in a legal
+        // message: the client got this proxy's 502 in place of the origin's
+        // answer. No HTTP document bounds the count, browsers set none, and
+        // the field section stays bounded in size by the parser's buffer.
+        let client = LegacyClient::builder(TokioExecutor::new())
+            .http1_max_headers(UPSTREAM_MAX_FIELD_LINES)
+            .build(https);
 
         Ok(Self {
             client,
