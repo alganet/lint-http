@@ -1114,6 +1114,9 @@ enabled = true
 [rules.quic_transport_parameters_valid]
 enabled = true
 
+[rules.request_head_parseable]
+enabled = true
+
 [rules.websocket_frame_masking]
 enabled = true
 
@@ -3560,6 +3563,10 @@ severity = "error"
 [violations.reporting_endpoints_url_forbidden]
 # A Reporting-Endpoints endpoint names a URL that is not potentially trustworthy
 # MUST obliges the sender, so this defaults to error.
+severity = "error"
+
+[violations.request_head_malformed]
+# The client sent a request head no HTTP/1.1 parser reads
 severity = "error"
 
 [violations.request_malformed]

@@ -541,6 +541,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [report_to_obsolete](violations/report_to_obsolete.md) — A response declares its endpoint groups in a field that has been replaced
 - [reporting_endpoints_member_invalid](violations/reporting_endpoints_member_invalid.md) — A Reporting-Endpoints member is not a String
 - [reporting_endpoints_url_forbidden](violations/reporting_endpoints_url_forbidden.md) — A Reporting-Endpoints endpoint names a URL that is not potentially trustworthy
+- [request_head_malformed](violations/request_head_malformed.md) — The client sent a request head no HTTP/1.1 parser reads
 - [request_malformed](violations/request_malformed.md) — The client's request body breaks its chunked framing
 - [request_target_access_token_forbidden](violations/request_target_access_token_forbidden.md) — A request target carries an access token in its query
 - [request_target_asterisk_forbidden](violations/request_target_asterisk_forbidden.md) — The asterisk target is sent with a method other than OPTIONS

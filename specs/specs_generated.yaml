@@ -17733,6 +17733,14 @@ sources:
       line: 127
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 168
+  - label: request_head_parseable
+    section: § 2.2
+    snippet: When a server listening only for HTTP request messages, or processing what appears from the start-line to be an HTTP request message, receives a sequence of octets that does not match the HTTP-message grammar aside from the robustness exceptions listed above, the server SHOULD respond with a 400 (Bad Request) response and close the connection.
+    cited_by:
+    - file: lint-http-rules/src/rules/request_head_parseable.rs
+      line: 64
+    - file: lint-http-rules/src/violations/request.rs
+      line: 61
   - label: request_parseable
     section: § 7.1
     snippet: chunked-body   = *chunk last-chunk trailer-section CRLF
@@ -17742,7 +17750,7 @@ sources:
     - file: lint-http-rules/src/rules/response_parseable.rs
       line: 64
     - file: lint-http-rules/src/violations/request.rs
-      line: 26
+      line: 35
     - file: lint-http/src/proxy/tee_body.rs
       line: 64
   - label: request_target_form_valid

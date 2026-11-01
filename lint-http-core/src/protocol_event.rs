@@ -115,6 +115,7 @@ impl ProtocolEventKind {
             Self::QuicFlowControlUpdate { .. } => "quic flow control update",
             Self::QuicConnectionMigration { .. } => "quic connection migration",
             Self::QuicVersionNegotiation { .. } => "quic version negotiation",
+            Self::RequestUnparseable { .. } => "unparseable request",
         }
     }
 }
@@ -253,6 +254,16 @@ pub enum ProtocolEventKind {
     QuicVersionNegotiation {
         client_version: u32,
         server_versions: Vec<u32>,
+    },
+
+    // ── HTTP/1.1 ───────────────────────────────────────────────────────
+    /// A request head the client sent and no HTTP/1.1 parser here reads: an
+    /// invalid method, a field line with whitespace before its colon, two
+    /// differing `Content-Length` lines. hyper's server answers it with a 400
+    /// before any request exists to record, so this is the one trace of it.
+    RequestUnparseable {
+        /// The parser's reason, as hyper gives it.
+        reason: String,
     },
 }
 

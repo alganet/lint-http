@@ -2310,6 +2310,7 @@ mod tests {
         "problem_details_member_invalid",
         "referer_empty",
         "refresh_url_empty",
+        "request_head_malformed",
         "response_malformed",
         "status_301_ambiguous",
         "status_302_ambiguous",
