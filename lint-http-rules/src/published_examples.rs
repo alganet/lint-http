@@ -1138,6 +1138,7 @@ const WITHOUT_EXAMPLE: &[&str] = &[
     "referer_empty",
     "refresh_url_empty",
     "refresh_url_malformed",
+    "request_malformed",
     "request_target_malformed",
     "response_malformed",
     "sec_websocket_accept_missing",

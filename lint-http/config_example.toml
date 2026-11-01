@@ -846,6 +846,9 @@ registered_methods = [
 [rules.request_origin_header_present_for_cors]
 enabled = true
 
+[rules.request_parseable]
+enabled = true
+
 [rules.request_target_form_valid]
 enabled = true
 
@@ -3557,6 +3560,11 @@ severity = "error"
 [violations.reporting_endpoints_url_forbidden]
 # A Reporting-Endpoints endpoint names a URL that is not potentially trustworthy
 # MUST obliges the sender, so this defaults to error.
+severity = "error"
+
+[violations.request_malformed]
+# The client's request body breaks its chunked framing
+# GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
 [violations.request_target_access_token_forbidden]
