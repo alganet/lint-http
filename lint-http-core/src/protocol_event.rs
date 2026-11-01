@@ -116,6 +116,7 @@ impl ProtocolEventKind {
             Self::QuicConnectionMigration { .. } => "quic connection migration",
             Self::QuicVersionNegotiation { .. } => "quic version negotiation",
             Self::RequestUnparseable { .. } => "unparseable request",
+            Self::TlsHandshakeRefused { .. } => "refused TLS handshake",
         }
     }
 }
@@ -263,6 +264,17 @@ pub enum ProtocolEventKind {
     /// before any request exists to record, so this is the one trace of it.
     RequestUnparseable {
         /// The parser's reason, as hyper gives it.
+        reason: String,
+    },
+
+    // ── TLS ────────────────────────────────────────────────────────────
+    /// An intercepted tunnel whose TLS handshake the client ended, most often
+    /// with an alert because it does not trust the certificate this proxy
+    /// presented. No request crosses such a tunnel, so the `CONNECT` that
+    /// opened it is the only other trace, and it was answered `200` before the
+    /// handshake began.
+    TlsHandshakeRefused {
+        /// The TLS library's reason, as rustls gives it.
         reason: String,
     },
 }
