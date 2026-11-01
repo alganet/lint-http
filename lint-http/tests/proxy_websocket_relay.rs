@@ -202,27 +202,64 @@ async fn websocket_upgrade_through_proxy_captures_session() -> anyhow::Result<()
     Ok(())
 }
 
+/// The echo server above behind TLS for `localhost` ([`common::localhost_tls`]),
+/// so a tunnel opened to it reaches it; returns its port and the CA path.
+async fn start_tls_ws_echo_server(temp: &mut TempFiles) -> anyhow::Result<(u16, String)> {
+    let (mut tls, ca_path) = common::localhost_tls(temp).await?;
+    tls.alpn_protocols = vec![b"http/1.1".to_vec()];
+    let acceptor = tokio_rustls::TlsAcceptor::from(std::sync::Arc::new(tls));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let port = listener.local_addr()?.port();
+    tokio::spawn(async move {
+        while let Ok((sock, _)) = listener.accept().await {
+            let acceptor = acceptor.clone();
+            tokio::spawn(async move {
+                let Ok(stream) = acceptor.accept(sock).await else {
+                    return;
+                };
+                let Ok(mut ws) = tokio_tungstenite::accept_async(stream).await else {
+                    return;
+                };
+                while let Some(Ok(msg)) = ws.next().await {
+                    if msg.is_close() {
+                        let _ = ws.close(None).await;
+                        break;
+                    }
+                    if ws.send(msg).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    Ok((port, ca_path))
+}
+
 /// The wss:// composition, previously untested end to end: CONNECT to the
 /// proxy, TLS-MITM inside the tunnel with the proxy's own CA, then a
-/// WebSocket upgrade and echo over the TLS client leg. The origin leg stays
-/// plain TCP (the inner request names an absolute http:// target), so the
-/// test needs no origin-side trust store.
+/// WebSocket upgrade and echo over the TLS client leg. The origin is the
+/// server the tunnel was opened to, over TLS, trusted through
+/// `upstream_extra_ca_certs`: a request inside a tunnel naming another server
+/// is answered 421, not forwarded there.
 #[tokio::test]
 async fn websocket_upgrade_through_connect_mitm_tunnel() -> anyhow::Result<()> {
     use rustls::pki_types::pem::PemObject;
 
-    let ws_addr = start_ws_echo_server().await;
-
     let mut temp = TempFiles::new();
-    let cfg = tls_config(&mut temp);
+    let (ws_port, origin_ca) = start_tls_ws_echo_server(&mut temp).await?;
+    let mut cfg = tls_config(&mut temp);
+    cfg.general.upstream_extra_ca_certs = vec![origin_ca];
     let cert_path = common::ca_cert_path(&cfg);
 
     let (handle, proxy_addr, captures_path) = start_run_proxy_and_wait(cfg, &mut temp).await?;
 
     // CONNECT to the proxy; the authority names the MITM certificate's domain.
     let mut tcp = tokio::net::TcpStream::connect(proxy_addr).await?;
-    tcp.write_all(b"CONNECT wsecho.test:443 HTTP/1.1\r\nHost: wsecho.test:443\r\n\r\n")
-        .await?;
+    tcp.write_all(
+        format!("CONNECT localhost:{ws_port} HTTP/1.1\r\nHost: localhost:{ws_port}\r\n\r\n")
+            .as_bytes(),
+    )
+    .await?;
     let mut buf = Vec::new();
     let mut tmp = [0u8; 1024];
     loop {
@@ -252,7 +289,7 @@ async fn websocket_upgrade_through_connect_mitm_tunnel() -> anyhow::Result<()> {
         .with_no_client_auth();
     client_cfg.alpn_protocols = vec![b"http/1.1".to_vec()];
     let connector = tokio_rustls::TlsConnector::from(std::sync::Arc::new(client_cfg));
-    let server_name = rustls::pki_types::ServerName::try_from("wsecho.test".to_string())?;
+    let server_name = rustls::pki_types::ServerName::try_from("localhost".to_string())?;
     let mut tls = connector.connect(server_name, tcp).await?;
 
     // The WebSocket handshake through the tunnel.
@@ -261,14 +298,14 @@ async fn websocket_upgrade_through_connect_mitm_tunnel() -> anyhow::Result<()> {
         uuid::Uuid::new_v4().as_bytes(),
     );
     let req = format!(
-        "GET http://127.0.0.1:{port}/ws HTTP/1.1\r\n\
-         Host: 127.0.0.1:{port}\r\n\
+        "GET /ws HTTP/1.1\r\n\
+         Host: localhost:{port}\r\n\
          Connection: Upgrade\r\n\
          Upgrade: websocket\r\n\
          Sec-WebSocket-Version: 13\r\n\
          Sec-WebSocket-Key: {ws_key}\r\n\
          \r\n",
-        port = ws_addr.port(),
+        port = ws_port,
     );
     tls.write_all(req.as_bytes()).await?;
 

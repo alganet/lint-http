@@ -123,6 +123,7 @@ pub(super) async fn handle_inner_request<B>(
     shared: Arc<Shared>,
     conn_metadata: Arc<crate::connection::ConnectionMetadata>,
     scheme: hyper::http::uri::Scheme,
+    tunnel: Option<hyper::http::uri::Authority>,
 ) -> Result<Response<ResponseBody>, Infallible>
 where
     B: hyper::body::Body<Data = Bytes> + Send + 'static,
@@ -136,7 +137,19 @@ where
                 Response::new(boxed_full(Bytes::from("Nested CONNECT not supported")))
             }));
     }
-    handle_http_logic(req, shared, conn_metadata, scheme).await
+    handle_http_logic_in(req, shared, conn_metadata, scheme, tunnel.as_ref()).await
+}
+
+/// Whether `uri` names a server other than the one a tunnel was opened to:
+/// another host, without regard to case, or another port, 443 standing for
+/// none on either side.
+fn outside_tunnel(uri: &Uri, tunnel: &hyper::http::uri::Authority) -> bool {
+    let Some(target) = uri.authority() else {
+        return false;
+    };
+    let port = |p: Option<u16>| p.unwrap_or(443);
+    let host = |h: &str| h.trim_end_matches('.').to_ascii_lowercase();
+    host(target.host()) != host(tunnel.host()) || port(target.port_u16()) != port(tunnel.port_u16())
 }
 
 /// The request facts for a CONNECT.
@@ -350,10 +363,26 @@ fn names_this_listener(uri: &Uri, local: Option<std::net::SocketAddr>) -> bool {
 }
 
 async fn handle_http_logic<B>(
+    req: Request<B>,
+    shared: Arc<Shared>,
+    conn_metadata: Arc<crate::connection::ConnectionMetadata>,
+    scheme: hyper::http::uri::Scheme,
+) -> Result<Response<ResponseBody>, Infallible>
+where
+    B: hyper::body::Body<Data = Bytes> + Send + 'static,
+    B::Error: Into<Box<dyn std::error::Error + Send + Sync>>,
+{
+    handle_http_logic_in(req, shared, conn_metadata, scheme, None).await
+}
+
+/// [`handle_http_logic`] for a request that arrived inside an intercepted
+/// tunnel, which knows the authority the tunnel was opened to.
+async fn handle_http_logic_in<B>(
     mut req: Request<B>,
     shared: Arc<Shared>,
     conn_metadata: Arc<crate::connection::ConnectionMetadata>,
     scheme: hyper::http::uri::Scheme,
+    tunnel: Option<&hyper::http::uri::Authority>,
 ) -> Result<Response<ResponseBody>, Infallible>
 where
     B: hyper::body::Body<Data = Bytes> + Send + 'static,
@@ -485,6 +514,42 @@ where
         return Ok(error_resp(
             404,
             "this request names the proxy itself, which serves only /_lint_http/cert and /_lint_http/stream; send it the URL of the origin to forward to",
+        ));
+    }
+
+    // Inside an intercepted tunnel, a target naming another server than the
+    // one the tunnel was opened to was forwarded to that server: `CONNECT
+    // a:443` then `Host: b` reached b, where without this proxy the client's
+    // connection reaches a, and a decides what to do with a Host it does not
+    // serve. This proxy holds a certificate for the tunnel's host alone, so it
+    // answers as a server unable to answer for that target does.
+    //
+    // Inside the tunnel this proxy terminates TLS under the origin's name, so
+    // it stands as a gateway for that origin, and the connection context the
+    // target fails to match is the tunnel's host. § 15.5.20's last sentence
+    // is about the forwarding role, where a 421 would speak for a connection
+    // to the origin the proxy does not hold; it is declined here for that
+    // reason.
+    // cite(RFC 9110 § 15.5.20): "The 421 (Misdirected Request) status code indicates that the request was directed at a server that is unable or unwilling to produce an authoritative response for the target URI."
+    // cite(RFC 9110 § 15.5.20): "An origin server (or gateway acting on behalf of the origin server) sends 421 to reject a target URI that does not match an origin for which the server has been configured (Section 4.3.1) or does not match the connection context over which the request was received (Section 7.4)."
+    // cite(RFC 9110 § 15.5.20): "A proxy MUST NOT generate a 421 response."
+    if let Some(tunnel) = tunnel.filter(|t| outside_tunnel(&uri, t)) {
+        record_error_transaction(
+            &shared,
+            &facts,
+            ErrorFacts {
+                status: 421,
+                duration_ms: started.elapsed().as_millis() as u64,
+                ..Default::default()
+            },
+        )
+        .await;
+        return Ok(error_resp(
+            421,
+            &format!(
+                "this request names {}, and the tunnel it came through was opened to {tunnel}",
+                uri.authority().map(|a| a.as_str()).unwrap_or_default()
+            ),
         ));
     }
 
@@ -817,6 +882,61 @@ mod tests {
         // what the row is for.
         drop(mock);
         let _ = fs::remove_file(&tmp).await;
+        Ok(())
+    }
+
+    /// A target is outside its tunnel when it names another host or port;
+    /// case, a trailing root dot and an omitted 443 are not differences.
+    #[rstest::rstest]
+    #[case::same("https://a.test/", "a.test:443", false)]
+    #[case::case_and_dot("https://A.Test./x", "a.test:443", false)]
+    #[case::explicit_port("https://a.test:8443/", "a.test:8443", false)]
+    #[case::other_host("https://b.test/", "a.test:443", true)]
+    #[case::other_port("https://a.test:444/", "a.test:443", true)]
+    #[case::no_authority("/", "a.test:443", false)]
+    fn a_target_outside_its_tunnel_is_told(
+        #[case] uri: &str,
+        #[case] tunnel: &str,
+        #[case] outside: bool,
+    ) {
+        let uri: Uri = uri.parse().unwrap();
+        assert_eq!(outside_tunnel(&uri, &tunnel.parse().unwrap()), outside);
+    }
+
+    /// Inside a tunnel opened to one server, a request whose `Host` names
+    /// another was forwarded there; it is answered 421 and recorded, and
+    /// nothing is forwarded (the named port refuses, so a forward would be a
+    /// 502).
+    #[tokio::test]
+    async fn a_request_naming_another_server_than_its_tunnel_is_misdirected() -> anyhow::Result<()>
+    {
+        let cfg = StdArc::new(crate::config::Config::default());
+        let mut temp = crate::temp_files::TempFiles::new();
+        let (shared, tmp, cw) = make_shared_with_cfg(cfg, None, &mut temp).await?;
+        let (_held, port) = crate::test_helpers::refusing_port()?;
+        let req = Request::builder()
+            .uri("/")
+            .header("host", format!("127.0.0.1:{port}"))
+            .body(Full::new(Bytes::new()))?;
+        let conn_metadata = StdArc::new(crate::connection::ConnectionMetadata::new(
+            "127.0.0.1:12345".parse()?,
+        ));
+        let resp = handle_inner_request(
+            req,
+            shared,
+            conn_metadata,
+            hyper::http::uri::Scheme::HTTPS,
+            Some("a.test:443".parse()?),
+        )
+        .await?;
+        assert_eq!(resp.status().as_u16(), 421);
+        cw.flush().await?;
+        let records = crate::capture::load_capture_records(&tmp).await?;
+        let [crate::capture::CaptureRecord::HttpTransaction(tx)] = records.as_slice() else {
+            panic!("one transaction");
+        };
+        assert_eq!(tx.response.as_ref().map(|r| r.status), Some(421));
+        assert!(tx.upstream_never_answered);
         Ok(())
     }
 

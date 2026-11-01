@@ -302,7 +302,11 @@ carry a `Date` of their own. It does
 drop the hop-by-hop fields §7.6.1 names, replaces `Host` with the target's
 authority, and joins the `cookie` crumbs an HTTP/2 or HTTP/3 client split into
 one field, as RFC 9113 §8.2.3 requires before an HTTP/1.1 connection. The
-capture keeps the request as the client sent it.
+capture keeps the request as the client sent it. Inside an intercepted tunnel,
+a request naming another host or port than the `CONNECT` did is answered `421
+(Misdirected Request)` rather than forwarded there: the proxy holds a
+certificate for the tunnel's host alone, and the client's own connection would
+have reached that host.
 
 ## `lint-captures`: lint a recording
 

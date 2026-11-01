@@ -142,3 +142,34 @@ pub async fn start_run_proxy_and_wait(
 
     Ok((handle, addr, p))
 }
+
+/// A TLS server config for `localhost`, signed by a CA of its own, whose
+/// certificate is written to `temp`: the path is what a proxy config's
+/// `upstream_extra_ca_certs` takes. No ALPN is set; the caller sets the one
+/// its origin speaks.
+///
+/// A request inside an intercepted tunnel goes to the server the tunnel was
+/// opened to, so an origin a test reaches through one has to be that server,
+/// over TLS.
+#[allow(dead_code)]
+pub async fn localhost_tls(temp: &mut TempFiles) -> anyhow::Result<(rustls::ServerConfig, String)> {
+    use rcgen::{
+        BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair, PKCS_ECDSA_P256_SHA256,
+    };
+    let mut ca_params = CertificateParams::new(Vec::new())?;
+    ca_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+    let ca_key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256)?;
+    let ca_pem = ca_params.self_signed(&ca_key)?.pem();
+    let leaf_key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256)?;
+    let leaf = CertificateParams::new(vec!["localhost".to_string()])?
+        .signed_by(&leaf_key, &Issuer::new(ca_params, ca_key))?;
+    let ca_path = temp.path("origin_ca", "pem");
+    tokio::fs::write(&ca_path, ca_pem.as_bytes()).await?;
+    let tls = rustls::ServerConfig::builder()
+        .with_no_client_auth()
+        .with_single_cert(
+            vec![leaf.der().clone()],
+            rustls::pki_types::PrivatePkcs8KeyDer::from(leaf_key.serialize_der()).into(),
+        )?;
+    Ok((tls, ca_path.to_string_lossy().to_string()))
+}
