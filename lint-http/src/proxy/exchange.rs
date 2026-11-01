@@ -163,7 +163,13 @@ pub(super) async fn exchange(
             }
         };
 
-    let resp = forward_upstream(shared, &uri, upstream_req, &facts).await;
+    let awaiting = AwaitingOrigin {
+        shared: shared.clone(),
+        started,
+        pending: Some((facts, body_done)),
+    };
+    let resp = forward_upstream(shared, &uri, upstream_req, awaiting.facts()).await;
+    let (facts, body_done) = awaiting.answered();
     let resp = match resp {
         Ok(r) => r,
         Err(e) => {
@@ -903,6 +909,61 @@ pub(super) struct ErrorFacts {
     pub req_body: Option<CapturedBody>,
     pub request_body_over_limit: bool,
     pub response_body_over_limit: bool,
+    /// The client went away before any answer, so no response was sent to
+    /// anyone and the record has none: see [`AwaitingOrigin`].
+    pub abandoned: bool,
+}
+
+/// The wait for the origin's answer, recorded if the client goes first.
+///
+/// hyper drops a request's future when its client closes the connection, and
+/// the record was written only once the origin answered or failed: a client
+/// that gave up on an origin that never answered (a timeout, a closed tab)
+/// left nothing, and the run reported nothing about that request, its own
+/// findings included. Dropped while still holding the request, this records
+/// it with no response and `upstream_never_answered`, so the rules about the
+/// request still run and none about a response does.
+struct AwaitingOrigin {
+    shared: Arc<Shared>,
+    started: Instant,
+    pending: Option<(RequestFacts, oneshot::Receiver<CapturedBody>)>,
+}
+
+impl AwaitingOrigin {
+    fn facts(&self) -> &RequestFacts {
+        &self.pending.as_ref().expect("held until answered").0
+    }
+
+    /// The origin answered or failed: the exchange records it from here.
+    fn answered(mut self) -> (RequestFacts, oneshot::Receiver<CapturedBody>) {
+        self.pending.take().expect("held until answered")
+    }
+}
+
+impl Drop for AwaitingOrigin {
+    fn drop(&mut self) {
+        let Some((facts, body_done)) = self.pending.take() else {
+            return;
+        };
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        let shared = self.shared.clone();
+        let duration_ms = self.started.elapsed().as_millis() as u64;
+        runtime.spawn(async move {
+            record_error_transaction(
+                &shared,
+                &facts,
+                ErrorFacts {
+                    duration_ms,
+                    req_body: body_done.await.ok(),
+                    abandoned: true,
+                    ..Default::default()
+                },
+            )
+            .await;
+        });
+    }
 }
 
 /// Build a minimal `HttpTransaction` (request + response status only) and route
@@ -938,6 +999,9 @@ pub(super) async fn record_error_transaction(
         err.duration_ms,
     );
     tx.upstream_never_answered = true;
+    if err.abandoned {
+        tx.response = None;
+    }
     tx.upstream_unparseable = err.upstream_unparseable;
     tx.request_body_over_limit = err.request_body_over_limit;
     if let Some(c) = err.req_body {
@@ -1268,6 +1332,62 @@ mod tests {
                 .expect_err("neither is a response this proxy can forward");
             assert_eq!(error.unparseable.is_some(), unparseable, "{uri}: {error}");
         }
+    }
+
+    /// A client that gives up while the origin has not answered used to leave
+    /// no record; the exchange is recorded with no response, and the request's
+    /// own facts are kept.
+    #[tokio::test]
+    async fn a_request_the_client_abandoned_is_recorded_without_a_response() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        // Accept and hold the connection, answering nothing.
+        tokio::spawn(async move {
+            let mut held = Vec::new();
+            while let Ok((sock, _)) = listener.accept().await {
+                held.push(sock);
+            }
+        });
+        let mut temp = crate::temp_files::TempFiles::new();
+        let (shared, tmp, cw) = crate::proxy::test_support::make_shared_with_cfg(
+            Arc::new(crate::config::Config::default()),
+            None,
+            &mut temp,
+        )
+        .await
+        .unwrap();
+        let (body, body_done) = tee_body::tee(boxed_empty(), 1024);
+        let mut facts = test_facts();
+        facts.uri_str = format!("http://{addr}/hang");
+        let req = ProxiedRequest {
+            facts,
+            uri: format!("http://{addr}/hang").parse().unwrap(),
+            body,
+            body_done,
+        };
+        let abandoned = tokio::time::timeout(
+            std::time::Duration::from_millis(200),
+            exchange(req, &shared, Instant::now()),
+        )
+        .await;
+        assert!(abandoned.is_err(), "the origin answered nothing");
+
+        let mut recorded = Vec::new();
+        for _ in 0..50 {
+            cw.flush().await.unwrap();
+            recorded = crate::capture::load_capture_records(&tmp).await.unwrap();
+            if !recorded.is_empty() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        let [crate::capture::CaptureRecord::HttpTransaction(tx)] = recorded.as_slice() else {
+            panic!("one transaction, got {}", recorded.len());
+        };
+        assert!(tx.response.is_none());
+        assert!(tx.upstream_never_answered);
+        assert_eq!(tx.request.uri, format!("http://{addr}/hang"));
+        assert_eq!(tx.request.headers.get("x-req").unwrap(), "1");
     }
 
     /// A TLS origin speaking HTTP/2 from raw frames, answering each request's
