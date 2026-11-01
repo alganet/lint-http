@@ -592,6 +592,39 @@ async fn seed_state_from_captures(cfg: &Config, state: &crate::state::StateStore
     }
 }
 
+/// Record a request head the client sent and hyper's server refused to parse,
+/// which it has already answered with a 400: there is no request to make a
+/// transaction of, so the refusal is a protocol event on the connection, and
+/// the only trace of the client's defect.
+///
+/// A parse error that is a size refusal is left out, as on the upstream side:
+/// no HTTP document bounds a field section, so that limit is this proxy's. An
+/// error that is no parse error (a reset, an I/O failure) is no request at
+/// all.
+pub(super) fn record_unparseable_request(
+    shared: &Shared,
+    connection_id: uuid::Uuid,
+    error: &(dyn std::error::Error + 'static),
+) {
+    let mut cause: Option<&(dyn std::error::Error + 'static)> = Some(error);
+    while let Some(c) = cause {
+        if let Some(h) = c.downcast_ref::<hyper::Error>() {
+            if (h.is_parse() || h.is_parse_status()) && !h.is_parse_too_large() {
+                let event = crate::protocol_event::ProtocolEvent {
+                    timestamp: chrono::Utc::now(),
+                    connection_id,
+                    kind: crate::protocol_event::ProtocolEventKind::RequestUnparseable {
+                        reason: h.to_string(),
+                    },
+                };
+                shared.protocol_event_pipeline().commit_observed(&event);
+            }
+            return;
+        }
+        cause = c.source();
+    }
+}
+
 /// Serve a single accepted TCP connection until it closes or `shutdown` fires.
 ///
 /// Extracted from the accept loop so `run_proxy_inner` stays within the
@@ -605,6 +638,8 @@ async fn serve_connection(
     shutdown: CancellationToken,
 ) {
     let conn_metadata = Arc::new(crate::connection::ConnectionMetadata::new(remote_addr));
+    let connection_id = conn_metadata.id;
+    let events = shared.clone();
     let service = service_fn(move |req: Request<Incoming>| {
         let shared = shared.clone();
         let conn_metadata = conn_metadata.clone();
@@ -628,6 +663,7 @@ async fn serve_connection(
         res = conn.as_mut() => {
             if let Err(e) = res {
                 error!(%e, "connection error");
+                record_unparseable_request(&events, connection_id, &*e);
             }
         }
         _ = shutdown.cancelled() => {

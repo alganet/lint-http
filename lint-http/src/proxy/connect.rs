@@ -99,6 +99,8 @@ pub(super) async fn handle_connect(
     let stream = acceptor.accept(TokioIo::new(client_conn)).await?;
 
     let shutdown = shared.shutdown.clone();
+    let connection_id = conn_metadata.id;
+    let events = shared.clone();
     let service = service_fn(move |req: Request<Incoming>| {
         let shared = shared.clone();
         let conn_metadata = conn_metadata.clone();
@@ -121,6 +123,7 @@ pub(super) async fn handle_connect(
         res = conn.as_mut() => {
             if let Err(e) = res {
                 error!("TLS connection error: {}", e);
+                super::record_unparseable_request(&events, connection_id, &*e);
             }
         }
         _ = shutdown.cancelled() => {
