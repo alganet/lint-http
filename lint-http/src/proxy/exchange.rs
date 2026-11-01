@@ -837,6 +837,10 @@ fn unparseable_answer(error: &hyper_util::client::legacy::Error) -> Option<Strin
         // with PROTOCOL_ERROR when the origin's header block is malformed (a
         // connection-specific field, a pseudo-header out of place). A reset
         // the origin sent carries its own reason and is no answer of its.
+        // h2 resets a field section over its size limit with the same
+        // error, so that limit is set far above any HTTP/1.1 head
+        // (`MAX_FIELD_SECTION_OCTETS`); a section past it is still read as
+        // malformed, since the error does not say which it was.
         // cite(RFC 9113 § 8.1.1): "Malformed requests or responses that are detected MUST be treated as a stream error (Section 5.4.2) of type PROTOCOL_ERROR."
         if let Some(h) = c.downcast_ref::<h2::Error>() {
             return (h.is_reset()
@@ -1341,6 +1345,18 @@ mod tests {
         h2_frame(1, 0x5, id, &block)
     })]
     #[case::origin_resets(false, |id| h2_frame(3, 0, id, &1u32.to_be_bytes()))]
+    #[case::large_but_legal(false, |id| {
+        // One 3900-octet field added to the dynamic table, then named again
+        // by its index: a section over 16 KiB in a frame of 4 KiB.
+        let mut block = vec![0x88, 0x40, 5];
+        block.extend(b"x-big");
+        block.extend([0x7f, 0xad, 0x1d]); // 127 + 3757 = 3884
+        block.extend(std::iter::repeat_n(b'a', 3884));
+        block.extend([0xbe; 5]);
+        let mut frames = h2_frame(1, 0x4, id, &block);
+        frames.extend(h2_frame(0, 0x1, id, b""));
+        frames
+    })]
     #[tokio::test]
     async fn a_malformed_http2_answer_is_told_from_a_reset(
         #[case] malformed: bool,
@@ -1361,10 +1377,10 @@ mod tests {
             .uri(format!("https://{addr}/"))
             .body(boxed_empty())
             .unwrap();
-        let error = forward_via_hyper(&shared, req, &HeaderMap::new())
-            .await
-            .expect_err("neither is a response this proxy can forward");
-        assert_eq!(error.unparseable.is_some(), malformed, "{error}");
+        match forward_via_hyper(&shared, req, &HeaderMap::new()).await {
+            Ok(resp) => assert!(!malformed, "forwarded {}", resp.status()),
+            Err(error) => assert_eq!(error.unparseable.is_some(), malformed, "{error}"),
+        }
     }
 
     #[rstest::rstest]

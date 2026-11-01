@@ -11453,7 +11453,7 @@ sources:
     - file: lint-http-rules/src/violations/date.rs
       line: 55
     - file: lint-http/src/proxy/mod.rs
-      line: 89
+      line: 92
   - label: date_and_time_headers_consistent (2)
     section: § 8.8.2.1
     snippet: An origin server with a clock (as defined in Section 5.6.7) MUST NOT generate a Last-Modified date that is later than the server's time of message origination (Date, Section 6.6.1).
@@ -18240,13 +18240,19 @@ sources:
     snippet: Malformed requests or responses that are detected MUST be treated as a stream error (Section 5.4.2) of type PROTOCOL_ERROR.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 840
+      line: 844
   - label: lint-http/src/proxy/hop_by_hop.rs
     section: § 8.3.2
     snippet: HTTP/2 responses implicitly have a protocol version of "2.0".
     cited_by:
     - file: lint-http/src/proxy/hop_by_hop.rs
       line: 73
+  - label: lint-http/src/proxy/upstream.rs
+    section: § 6.5.2
+    snippet: The value is based on the uncompressed size of field lines, including the length of the name and value in units of octets plus an overhead of 32 octets for each field line.
+    cited_by:
+    - file: lint-http/src/proxy/upstream.rs
+      line: 40
   - label: no_body_for_1xx_204_304
     section: § 8.2.2
     snippet: An endpoint MUST NOT generate an HTTP/2 message containing connection-specific header fields.

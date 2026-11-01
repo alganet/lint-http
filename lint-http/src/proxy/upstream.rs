@@ -30,6 +30,16 @@ use super::ClientBody;
 /// other.
 pub(super) const MAX_FIELD_LINES: usize = 1000;
 
+/// The largest HTTP/2 field section either side reads, in RFC 9113's octets
+/// (each field's name and value plus 32). hyper's default is 16 KiB, and h2
+/// answers a larger section with a PROTOCOL_ERROR reset of its own, the same
+/// error a malformed one draws: an origin's legal but large section was
+/// reported as `response_malformed`, and a client's was refused unrecorded.
+/// One MiB is above the most an HTTP/1.1 head can fill in hyper's read buffer,
+/// so a section either version reads, the other reads too.
+// cite(RFC 9113 § 6.5.2): "The value is based on the uncompressed size of field lines, including the length of the name and value in units of octets plus an overhead of 32 octets for each field line."
+pub(super) const MAX_FIELD_SECTION_OCTETS: u32 = 1 << 20;
+
 /// Outbound connection resources, constructed once from a single trust-store
 /// load and shared across every outbound path.
 ///
@@ -118,6 +128,7 @@ impl Upstream {
         // the field section stays bounded in size by the parser's buffer.
         let client = LegacyClient::builder(TokioExecutor::new())
             .http1_max_headers(MAX_FIELD_LINES)
+            .http2_max_header_list_size(MAX_FIELD_SECTION_OCTETS)
             .build(https);
 
         Ok(Self {

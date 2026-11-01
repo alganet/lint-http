@@ -79,7 +79,10 @@ pub(super) fn client_side_builder() -> AutoConnBuilder<TokioExecutor> {
         .http1()
         .auto_date_header(false)
         .max_headers(upstream::MAX_FIELD_LINES);
-    builder.http2().auto_date_header(false);
+    builder
+        .http2()
+        .auto_date_header(false)
+        .max_header_list_size(upstream::MAX_FIELD_SECTION_OCTETS);
     builder
 }
 
