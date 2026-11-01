@@ -19,7 +19,9 @@ use crate::violations::defects;
 defects! {
     /// The origin answered with a message no HTTP parser here reads: two
     /// differing `Content-Length` lines, a `Content-Length` that is no
-    /// number, an unparseable status line. A message refused only for its
+    /// number, an unparseable status line; or a chunked body whose framing
+    /// breaks after the head was forwarded, which reaches the client cut short
+    /// with no 502 to say so. A message refused only for its
     /// size is not this entry: no HTTP document bounds a field section, so
     /// that limit is the proxy's.
     ///

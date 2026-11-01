@@ -379,6 +379,7 @@ fn spawn_commit(
         tx.request.trailers = req_cap.trailers;
         tx.request_body = Some(req_cap.prefix);
         tx.request_body_over_limit = req_cap.truncated;
+        tx.response_body_malformed = resp_cap.malformed;
         tx.response_body = Some(resp_cap.prefix);
         tx.response_body_over_limit = resp_cap.truncated;
 
