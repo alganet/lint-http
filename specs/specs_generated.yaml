@@ -13229,7 +13229,7 @@ sources:
     - file: lint-http-rules/src/rules/trailer_header_valid.rs
       line: 144
     - file: lint-http/src/proxy/exchange.rs
-      line: 718
+      line: 725
     - file: lint-http/src/proxy/hop_by_hop.rs
       line: 102
     - file: lint-http/src/proxy/hop_by_hop.rs
@@ -16003,7 +16003,7 @@ sources:
     - file: lint-http-rules/src/violations/upgrade.rs
       line: 139
     - file: lint-http/src/proxy/exchange.rs
-      line: 719
+      line: 726
   - label: upgrade_and_connection_consistent
     section: § 7.6.1
     snippet: In contrast, a connection-specific field received without a corresponding connection option usually indicates that the field has been improperly forwarded by an intermediary and ought to be ignored by the recipient.
@@ -17483,7 +17483,7 @@ sources:
     - file: lint-http-rules/src/violations/transfer_coding.rs
       line: 115
     - file: lint-http/src/proxy/exchange.rs
-      line: 689
+      line: 696
   - label: lint-http-rules/src/helpers/content_coding.rs
     section: § 7
     snippet: This differs from a content coding in that the transfer coding is a property of the message rather than a property of the representation that is being transferred.
@@ -17643,13 +17643,13 @@ sources:
     - file: lint-http/src/proxy/exchange.rs
       line: 415
     - file: lint-http/src/proxy/exchange.rs
-      line: 665
+      line: 669
   - label: lint-http/src/proxy/exchange.rs (4)
     section: § 6.3
     snippet: An intermediary that chooses to forward the message MUST first remove the received Content-Length field and process the Transfer-Encoding (as described below) prior to forwarding the message downstream.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 666
+      line: 670
   - label: lint-http/src/proxy/http.rs
     section: § 3.2.4
     snippet: When a client wishes to request OPTIONS for the server as a whole
@@ -17893,7 +17893,7 @@ sources:
     - file: lint-http-rules/src/violations/response.rs
       line: 42
     - file: lint-http/src/proxy/exchange.rs
-      line: 819
+      line: 826
   - label: status_code_valid_range
     section: § 4
     snippet: A client SHOULD ignore the reason-phrase content because it is not a reliable channel for information
@@ -17979,7 +17979,7 @@ sources:
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 619
     - file: lint-http/src/proxy/exchange.rs
-      line: 688
+      line: 695
   - label: transfer_coding_registered (3)
     section: § 7.1
     snippet: The chunked coding does not define any parameters.
@@ -18240,7 +18240,7 @@ sources:
     snippet: Malformed requests or responses that are detected MUST be treated as a stream error (Section 5.4.2) of type PROTOCOL_ERROR.
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
-      line: 833
+      line: 840
   - label: lint-http/src/proxy/hop_by_hop.rs
     section: § 8.3.2
     snippet: HTTP/2 responses implicitly have a protocol version of "2.0".

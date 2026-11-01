@@ -653,8 +653,12 @@ pub(super) fn filter_response_headers(headers: &HeaderMap, status: u16) -> Heade
 /// the upstream connection undoes is `chunked`, which is framing: a `gzip`
 /// beneath it is still on the octets relayed. Dropping the field left the client
 /// holding a gzip member as the representation its `Content-Type` named. So the
-/// codings nobody undid are forwarded, and the client connection frames them:
-/// over HTTP/1.1 it appends `chunked` itself. A connection of any other version
+/// codings nobody undid are forwarded, framed by the `chunked` the HTTP/1.1
+/// client connection applies. That `chunked` is written into the value here
+/// rather than left to the connection: hyper's server appends it when the
+/// value lacks it, and then appends it again to every field line after
+/// `Transfer-Encoding` that it writes itself, so the client read
+/// `connection: close, chunked`. A connection of any other version
 /// cannot carry the field at all -- HTTP/1.0 predates it, and HTTP/2 and 3
 /// forbid it as connection-specific -- and there it is not added.
 ///
@@ -674,8 +678,11 @@ fn reframed_response_headers(
     }
     out.remove(hyper::header::CONTENT_LENGTH);
     if client_version == "HTTP/1.1" {
-        if let Some(codings) = transfer_codings_not_undone(upstream) {
-            out.insert(hyper::header::TRANSFER_ENCODING, codings);
+        if let Some(framed) = transfer_codings_not_undone(upstream).and_then(|codings| {
+            hyper::header::HeaderValue::from_bytes(&[codings.as_bytes(), b", chunked"].concat())
+                .ok()
+        }) {
+            out.insert(hyper::header::TRANSFER_ENCODING, framed);
         }
     }
     out
@@ -1523,10 +1530,10 @@ mod tests {
     #[rstest::rstest]
     #[case::no_transfer_coding(&[("content-length", "2")], "HTTP/1.1", None, Some("2"))]
     #[case::chunked(&[("transfer-encoding", "chunked")], "HTTP/1.1", None, None)]
-    #[case::gzip_under_chunked(&[("transfer-encoding", "gzip, chunked")], "HTTP/1.1", Some("gzip"), None)]
-    #[case::two_lines(&[("transfer-encoding", "deflate"), ("transfer-encoding", "Chunked")], "HTTP/1.1", Some("deflate"), None)]
-    #[case::parameters_kept(&[("transfer-encoding", "x-custom;a=1, chunked")], "HTTP/1.1", Some("x-custom;a=1"), None)]
-    #[case::length_beside(&[("content-length", "9"), ("transfer-encoding", "gzip, chunked")], "HTTP/1.1", Some("gzip"), None)]
+    #[case::gzip_under_chunked(&[("transfer-encoding", "gzip, chunked")], "HTTP/1.1", Some("gzip, chunked"), None)]
+    #[case::two_lines(&[("transfer-encoding", "deflate"), ("transfer-encoding", "Chunked")], "HTTP/1.1", Some("deflate, chunked"), None)]
+    #[case::parameters_kept(&[("transfer-encoding", "x-custom;a=1, chunked")], "HTTP/1.1", Some("x-custom;a=1, chunked"), None)]
+    #[case::length_beside(&[("content-length", "9"), ("transfer-encoding", "gzip, chunked")], "HTTP/1.1", Some("gzip, chunked"), None)]
     #[case::http_1_0_client(&[("transfer-encoding", "gzip, chunked")], "HTTP/1.0", None, None)]
     #[case::http_2_client(&[("transfer-encoding", "gzip, chunked")], "HTTP/2.0", None, None)]
     #[case::http_3_client(&[("content-length", "9"), ("transfer-encoding", "gzip, chunked")], "HTTP/3.0", None, None)]
@@ -1551,5 +1558,44 @@ mod tests {
         let get = |name| out.get(name).map(|v| v.to_str().expect("ascii"));
         assert_eq!(get("transfer-encoding"), transfer_encoding);
         assert_eq!(get("content-length"), content_length);
+    }
+
+    /// What the client reads: the forwarded codings framed once by `chunked`,
+    /// and no `chunked` on any other field line. hyper's server, handed a
+    /// `Transfer-Encoding` lacking it, wrote `connection: close, chunked`.
+    #[tokio::test]
+    async fn a_forwarded_transfer_coding_is_framed_once_on_the_wire() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let mut origin = HeaderMap::new();
+        origin.insert("transfer-encoding", "gzip, chunked".parse().unwrap());
+        origin.insert("content-type", "text/plain".parse().unwrap());
+        let headers =
+            reframed_response_headers(filter_response_headers(&origin, 200), &origin, "HTTP/1.1");
+        let (mut client, server) = tokio::io::duplex(4096);
+        let service = hyper::service::service_fn(move |_req| {
+            let mut resp = hyper::Response::new(http_body_util::Full::new(
+                bytes::Bytes::from_static(b"\x1f\x8b"),
+            ));
+            *resp.headers_mut() = headers.clone();
+            async move { Ok::<_, std::convert::Infallible>(resp) }
+        });
+        tokio::spawn(async move {
+            let _ = super::super::client_side_builder()
+                .serve_connection(hyper_util::rt::TokioIo::new(server), service)
+                .await;
+        });
+        client
+            .write_all(b"GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+            .await
+            .unwrap();
+        let mut read = Vec::new();
+        client.read_to_end(&mut read).await.unwrap();
+        let text = String::from_utf8_lossy(&read).to_ascii_lowercase();
+        let head = text.split("\r\n\r\n").next().unwrap_or_default();
+        assert!(
+            head.contains("\r\ntransfer-encoding: gzip, chunked\r\n"),
+            "{head:?}"
+        );
+        assert_eq!(head.matches("chunked").count(), 1, "{head:?}");
     }
 }
