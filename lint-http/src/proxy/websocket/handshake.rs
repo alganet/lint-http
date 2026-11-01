@@ -133,7 +133,7 @@ pub(in crate::proxy) async fn handle_websocket_upgrade(
             Ok(s) => s,
             Err(e) => {
                 error!("websocket upstream connect error: {}", e);
-                record_handshake_failure(&shared, &facts, &body_bytes, started).await;
+                record_handshake_failure(&shared, &facts, &body_bytes, started, None).await;
                 return Ok(upstream_error_response(&e));
             }
         };
@@ -143,7 +143,8 @@ pub(in crate::proxy) async fn handle_websocket_upgrade(
         Ok(r) => r,
         Err(e) => {
             error!("websocket upstream request error: {}", e);
-            record_handshake_failure(&shared, &facts, &body_bytes, started).await;
+            let unparseable = crate::proxy::exchange::unparseable_answer(&e);
+            record_handshake_failure(&shared, &facts, &body_bytes, started, unparseable).await;
             return Ok(upstream_error_response(&e));
         }
     };
@@ -285,12 +286,14 @@ async fn record_handshake_failure(
     facts: &RequestFacts,
     body_bytes: &Bytes,
     started: Instant,
+    upstream_unparseable: Option<String>,
 ) {
     record_error_transaction(
         shared,
         facts,
         ErrorFacts {
             status: 502,
+            upstream_unparseable,
             duration_ms: started.elapsed().as_millis() as u64,
             req_body: Some(CapturedBody::whole(body_bytes.clone())),
             ..Default::default()
@@ -364,7 +367,12 @@ async fn handshake_and_drive<T>(
 where
     T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
 {
-    let (sender, conn) = hyper::client::conn::http1::handshake(TokioIo::new(io)).await?;
+    // The same field-line bound as the pooled client: hyper's default of 100
+    // refused an origin's longer answer to the upgrade as malformed.
+    let (sender, conn) = hyper::client::conn::http1::Builder::new()
+        .max_headers(crate::proxy::upstream::MAX_FIELD_LINES)
+        .handshake(TokioIo::new(io))
+        .await?;
     tokio::spawn(async move {
         if let Err(e) = conn.with_upgrades().await {
             debug!(error = %e, "websocket upstream connection driver ended with error");
@@ -434,6 +442,58 @@ mod tests {
             connect_upstream_for_upgrade(&uri, &hyper::http::uri::Scheme::HTTP, &test_tls_config())
                 .await;
         assert!(result.is_err());
+    }
+
+    /// An origin answering the upgrade with a message no parser reads drew a
+    /// 502 with no reason, as A587's case did on the pooled path: the record
+    /// now carries the parser's reason, so `response_malformed` can read it.
+    #[tokio::test]
+    async fn an_unparseable_answer_to_an_upgrade_carries_its_reason() -> anyhow::Result<()> {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let port = listener.local_addr()?.port();
+        tokio::spawn(async move {
+            if let Ok((mut sock, _)) = listener.accept().await {
+                let mut buf = [0u8; 4096];
+                let _ = sock.read(&mut buf).await;
+                let _ = sock
+                    .write_all(
+                        b"HTTP/1.1 200 OK\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\nab",
+                    )
+                    .await;
+            }
+        });
+        let cfg = StdArc::new(crate::config::Config::default());
+        let mut temp = crate::temp_files::TempFiles::new();
+        let (shared, tmp, cw) = make_shared_with_cfg(cfg, None, &mut temp).await?;
+        let uri: Uri = format!("http://127.0.0.1:{}/ws", port).parse()?;
+        let fake_on_upgrade = hyper::upgrade::on(
+            Request::builder()
+                .method("GET")
+                .uri("http://fake/")
+                .body(Full::new(Bytes::new()).boxed())
+                .unwrap(),
+        );
+        let resp = handle_websocket_upgrade(
+            WsUpgradeRequest {
+                facts: test_facts(&uri, hyper::HeaderMap::new()),
+                uri: uri.clone(),
+                fallback_scheme: hyper::http::uri::Scheme::HTTP,
+                body: Bytes::new(),
+                trailers: None,
+                client_on_upgrade: fake_on_upgrade,
+            },
+            shared,
+            Instant::now(),
+        )
+        .await?;
+        assert_eq!(resp.status().as_u16(), 502);
+
+        cw.flush().await?;
+        let content = tokio::fs::read_to_string(&tmp).await?;
+        let v: serde_json::Value = serde_json::from_str(content.lines().next().unwrap())?;
+        assert!(v["upstream_unparseable"].is_string(), "{v}");
+        Ok(())
     }
 
     #[tokio::test]
