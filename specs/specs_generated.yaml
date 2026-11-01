@@ -12066,7 +12066,7 @@ sources:
     - file: lint-http-rules/src/violations/status.rs
       line: 1561
     - file: lint-http/src/proxy/upstream_h3.rs
-      line: 464
+      line: 456
   - label: lint-http-core/src/http_version.rs
     section: § 2.5
     snippet: HTTP's version number consists of two decimal digits separated by a "." (period or decimal point).

@@ -47,6 +47,7 @@ max_body_bytes = 67108864          # the one body still buffered whole: a WebSoc
 max_connections = 1024             # simultaneous live TCP connections
 shutdown_timeout_seconds = 30      # seconds to drain in-flight handlers on Ctrl-C
 live_stream_enabled = false        # serve the live SSE feed at /_lint_http/stream
+upstream_extra_ca_certs = []       # extra CA PEM files to trust for origins
 ```
 
 - **listen**: the address and port the proxy binds. Loopback by default; the
@@ -88,6 +89,10 @@ live_stream_enabled = false        # serve the live SSE feed at /_lint_http/stre
   line. It shows every proxied transaction to anyone who can reach the port,
   so it is off by default and the endpoint answers `404`. Reachable over
   HTTP/1.1 and HTTP/2, not HTTP/3.
+- **upstream_extra_ca_certs**: PEM files of private CAs trusted for origin
+  certificates, on top of the platform trust store, on every outbound path:
+  HTTP/1.1, HTTP/2, WebSocket and HTTP/3. A file that cannot be read stops the
+  proxy at startup, naming this key.
 
 ### HTTP/3 listener
 
@@ -140,8 +145,10 @@ h3_upstream_pool_max = 256                        # pooled connections, one per 
   dual-stack, so origins of either family are reachable. A host without IPv6
   falls back to `0.0.0.0:0`; pinning an IPv4 address here makes IPv6-only
   origins fall back to HTTP/1.1 or HTTP/2.
-- **h3_upstream_extra_ca_certs**: private CAs trusted for origin certificates,
-  layered on the system roots.
+- **h3_upstream_extra_ca_certs**: private CAs trusted for origin certificates
+  over HTTP/3 only, layered on the system roots. An origin behind one fails
+  when the proxy falls back to HTTP/1.1 or HTTP/2, so prefer
+  `upstream_extra_ca_certs`, which every path reads.
 - **h3_upstream_connect_timeout_ms** and **h3_upstream_response_timeout_ms**:
   the first bounds QUIC connect and handshake, the second bounds origin think
   time and is deliberately far more generous. An idempotent, bodyless request
