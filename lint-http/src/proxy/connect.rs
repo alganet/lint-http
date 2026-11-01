@@ -131,13 +131,23 @@ pub(super) async fn handle_connect(
     let shutdown = shared.shutdown.clone();
     let connection_id = conn_metadata.id;
     let events = shared.clone();
+    // What the client asked to reach: an inner request naming another server
+    // is not forwarded there.
+    let tunnel = uri.authority().cloned();
     let service = service_fn(move |req: Request<Incoming>| {
         let shared = shared.clone();
         let conn_metadata = conn_metadata.clone();
+        let tunnel = tunnel.clone();
         let fut: ServiceFuture = Box::pin(async move {
-            handle_inner_request(req, shared, conn_metadata, hyper::http::uri::Scheme::HTTPS)
-                .await
-                .map(super::dated_if_own)
+            handle_inner_request(
+                req,
+                shared,
+                conn_metadata,
+                hyper::http::uri::Scheme::HTTPS,
+                tunnel,
+            )
+            .await
+            .map(super::dated_if_own)
         });
         fut
     });
@@ -280,6 +290,7 @@ mod tests {
                 shared.clone(),
                 conn_metadata,
                 hyper::http::uri::Scheme::HTTP,
+                None,
             )
             .await?
         } else {

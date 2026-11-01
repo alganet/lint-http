@@ -151,58 +151,82 @@ async fn perform_connect_and_tls_with_alpn(
     Ok(neg)
 }
 
+/// A TLS origin for `localhost` ([`common::localhost_tls`]), answering every
+/// request `200 ok` and counting them.
+async fn spawn_tls_origin(
+    temp: &mut TempFiles,
+) -> anyhow::Result<(u16, String, std::sync::Arc<std::sync::atomic::AtomicUsize>)> {
+    let (mut tls, ca_path) = common::localhost_tls(temp).await?;
+    tls.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
+    let acceptor = tokio_rustls::TlsAcceptor::from(std::sync::Arc::new(tls));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let port = listener.local_addr()?.port();
+    let hits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counted = hits.clone();
+    tokio::spawn(async move {
+        while let Ok((sock, _)) = listener.accept().await {
+            let acceptor = acceptor.clone();
+            let counted = counted.clone();
+            tokio::spawn(async move {
+                let Ok(stream) = acceptor.accept(sock).await else {
+                    return;
+                };
+                let service = hyper::service::service_fn(move |_req| {
+                    counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    async {
+                        Ok::<_, std::convert::Infallible>(hyper::Response::new(
+                            http_body_util::Full::new(bytes::Bytes::from_static(b"ok")),
+                        ))
+                    }
+                });
+                let _ = hyper_util::server::conn::auto::Builder::new(
+                    hyper_util::rt::TokioExecutor::new(),
+                )
+                .serve_connection(hyper_util::rt::TokioIo::new(stream), service)
+                .await;
+            });
+        }
+    });
+    Ok((port, ca_path, hits))
+}
+
+/// Wait for the origin to have seen a request, up to half a second.
+async fn hits_after(hits: &std::sync::atomic::AtomicUsize) -> usize {
+    for _ in 0..10 {
+        let n = hits.load(std::sync::atomic::Ordering::SeqCst);
+        if n > 0 {
+            return n;
+        }
+        sleep(Duration::from_millis(50)).await;
+    }
+    hits.load(std::sync::atomic::Ordering::SeqCst)
+}
+
 #[tokio::test]
 async fn connect_tls_full_forwarding() -> anyhow::Result<()> {
-    // 1) Start upstream mock
-    let mock = MockServer::start().await;
-    Mock::given(wiremock::matchers::method("GET"))
-        .and(wiremock::matchers::path("/"))
-        .respond_with(ResponseTemplate::new(200).set_body_string("ok"))
-        .mount(&mock)
-        .await;
-
     // 2) Build config with TLS enabled and temp CA paths
     let mut temp = TempFiles::new();
-    let cfg = tls_config(&mut temp);
+    let (port, origin_ca, hits) = spawn_tls_origin(&mut temp).await?;
+    let mut cfg = tls_config(&mut temp);
+    cfg.general.upstream_extra_ca_certs = vec![origin_ca];
     let cert_path = common::ca_cert_path(&cfg);
 
     // 3) Start proxy and wait
     let (handle, addr, _cap_path) = start_run_proxy_and_wait(cfg.clone(), &mut temp).await?;
 
     // 4) Perform CONNECT + TLS + inner request
-    let host = "example.com";
-    let inner = format!(
-        "GET http://127.0.0.1:{}/ HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n\r\n",
-        mock.address().port(),
-        mock.address().port()
-    );
+    let host = "localhost";
+    let inner = format!("GET / HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n");
 
-    let (_neg, resp_opt) = perform_connect_and_tls_with_alpn_opt(
-        addr,
-        host,
-        mock.address().port(),
-        &cert_path,
-        None,
-        Some(&inner),
-    )
-    .await?;
+    let (_neg, resp_opt) =
+        perform_connect_and_tls_with_alpn_opt(addr, host, port, &cert_path, None, Some(&inner))
+            .await?;
     let resp_bytes = resp_opt.ok_or_else(|| anyhow::anyhow!("no response bytes"))?;
     let resp_str = String::from_utf8_lossy(&resp_bytes);
     assert!(resp_str.contains("200"));
 
-    // 5) Verify upstream mock saw request
-    let mut attempts = 0u32;
-    let reqs = loop {
-        attempts += 1;
-        let r = mock.received_requests().await.expect("received requests");
-        if !r.is_empty() || attempts > 10 {
-            break r;
-        }
-        sleep(Duration::from_millis(50)).await;
-    };
-    assert!(!reqs.is_empty());
-    assert_eq!(reqs[0].method.as_str(), "GET");
-    assert_eq!(reqs[0].url.path(), "/");
+    // 5) Verify the origin the tunnel was opened to saw the request
+    assert!(hits_after(&hits).await > 0);
 
     // 6) Cleanup
     handle.abort();
@@ -215,34 +239,24 @@ async fn connect_tls_full_forwarding() -> anyhow::Result<()> {
 
 #[tokio::test]
 async fn connect_tls_alpn_client_selects_http1() -> anyhow::Result<()> {
-    // 1) Start upstream mock
-    let mock = MockServer::start().await;
-    Mock::given(wiremock::matchers::method("GET"))
-        .and(wiremock::matchers::path("/"))
-        .respond_with(ResponseTemplate::new(200).set_body_string("ok"))
-        .mount(&mock)
-        .await;
-
     // 2) Build config with TLS enabled and temp CA paths
     let mut temp = TempFiles::new();
-    let cfg = tls_config(&mut temp);
+    let (port, origin_ca, hits) = spawn_tls_origin(&mut temp).await?;
+    let mut cfg = tls_config(&mut temp);
+    cfg.general.upstream_extra_ca_certs = vec![origin_ca];
     let cert_path = common::ca_cert_path(&cfg);
 
     // 3) Start proxy and wait
     let (handle, addr, _cap_path) = start_run_proxy_and_wait(cfg.clone(), &mut temp).await?;
 
     // 4) Perform CONNECT + TLS + inner request, advertising http/1.1
-    let host = "example.com";
-    let inner = format!(
-        "GET http://127.0.0.1:{}/ HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n\r\n",
-        mock.address().port(),
-        mock.address().port()
-    );
+    let host = "localhost";
+    let inner = format!("GET / HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n");
 
     let negotiated = perform_connect_and_tls_with_alpn(
         addr,
         host,
-        mock.address().port(),
+        port,
         &cert_path,
         &["http/1.1"],
         Some(&inner),
@@ -251,19 +265,8 @@ async fn connect_tls_alpn_client_selects_http1() -> anyhow::Result<()> {
 
     assert_eq!(negotiated.as_deref(), Some("http/1.1"));
 
-    // 5) Verify upstream mock saw request
-    let mut attempts = 0u32;
-    let reqs = loop {
-        attempts += 1;
-        let r = mock.received_requests().await.expect("received requests");
-        if !r.is_empty() || attempts > 10 {
-            break r;
-        }
-        sleep(Duration::from_millis(50)).await;
-    };
-    assert!(!reqs.is_empty());
-    assert_eq!(reqs[0].method.as_str(), "GET");
-    assert_eq!(reqs[0].url.path(), "/");
+    // 5) Verify the origin the tunnel was opened to saw the request
+    assert!(hits_after(&hits).await > 0);
 
     // 6) Cleanup
     handle.abort();
