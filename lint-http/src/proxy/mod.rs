@@ -72,7 +72,13 @@ pub(super) struct OriginAnswer;
 /// response in front of them carried a `Date`: this proxy's.
 pub(super) fn client_side_builder() -> AutoConnBuilder<TokioExecutor> {
     let mut builder = AutoConnBuilder::new(TokioExecutor::new());
-    builder.http1().auto_date_header(false);
+    // hyper's server answers a request of more than 100 field lines with its
+    // own 431, before any request exists to record, so the run reported
+    // nothing; the origin, which never saw it, might well have accepted it.
+    builder
+        .http1()
+        .auto_date_header(false)
+        .max_headers(upstream::MAX_FIELD_LINES);
     builder.http2().auto_date_header(false);
     builder
 }
@@ -701,6 +707,31 @@ mod tests {
     use std::sync::Arc as StdArc;
     use tokio::fs;
 
+    /// A request of 150 field lines reaches the service: hyper's default of
+    /// 100 answered it with a 431 of its own and left no record.
+    #[tokio::test]
+    async fn a_request_with_many_field_lines_is_served() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let (mut client, server) = tokio::io::duplex(1 << 16);
+        let service = service_fn(|_req: Request<Incoming>| async {
+            Ok::<_, Infallible>(Response::new(boxed_full(Bytes::new())))
+        });
+        tokio::spawn(async move {
+            let _ = client_side_builder()
+                .serve_connection(hyper_util::rt::TokioIo::new(server), service)
+                .await;
+        });
+        let mut head = String::from("GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n");
+        for n in 0..150 {
+            head.push_str(&format!("x-field-{n}: {n}\r\n"));
+        }
+        head.push_str("\r\n");
+        client.write_all(head.as_bytes()).await.unwrap();
+        let mut read = Vec::new();
+        client.read_to_end(&mut read).await.unwrap();
+        let status = String::from_utf8_lossy(&read);
+        assert!(status.starts_with("HTTP/1.1 200"), "{status}");
+    }
     #[tokio::test]
     async fn run_proxy_bind_fails_when_port_taken() -> anyhow::Result<()> {
         // Bind a socket first to reserve the port

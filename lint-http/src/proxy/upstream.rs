@@ -24,9 +24,11 @@ use crate::config::Config;
 use super::upstream_h3::H3UpstreamClient;
 use super::ClientBody;
 
-/// The most field lines an upstream HTTP/1.1 response may carry before the
-/// parser refuses it.
-const UPSTREAM_MAX_FIELD_LINES: usize = 1000;
+/// The most field lines an HTTP/1.1 message may carry before the parser
+/// refuses it: an origin's response here, and a client's request on the
+/// listening side, so the proxy refuses neither peer what it accepts from the
+/// other.
+pub(super) const MAX_FIELD_LINES: usize = 1000;
 
 /// Outbound connection resources, constructed once from a single trust-store
 /// load and shared across every outbound path.
@@ -115,7 +117,7 @@ impl Upstream {
         // answer. No HTTP document bounds the count, browsers set none, and
         // the field section stays bounded in size by the parser's buffer.
         let client = LegacyClient::builder(TokioExecutor::new())
-            .http1_max_headers(UPSTREAM_MAX_FIELD_LINES)
+            .http1_max_headers(MAX_FIELD_LINES)
             .build(https);
 
         Ok(Self {
