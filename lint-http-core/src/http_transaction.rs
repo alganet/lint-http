@@ -229,6 +229,12 @@ pub struct HttpTransaction {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub response_body_malformed: Option<String>,
 
+    /// The request's counterpart of `response_body_malformed`: the decoder's
+    /// reason when the client's chunked body broke its framing, which the
+    /// origin then received cut short.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_body_malformed: Option<String>,
+
     /// True when the captured request body is incomplete: either it was rejected
     /// for exceeding `max_body_bytes`, or (when streaming) `request_body` holds
     /// only a truncated prefix of `captures_max_body_bytes`. Rules that need the
@@ -279,6 +285,7 @@ impl HttpTransaction {
             upstream_never_answered: false,
             upstream_unparseable: None,
             response_body_malformed: None,
+            request_body_malformed: None,
             request_body_over_limit: false,
             response_body_over_limit: false,
             upgrade_protocol: None,

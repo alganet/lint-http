@@ -169,19 +169,31 @@ pub(super) async fn exchange(
         Err(e) => {
             error!("upstream error for {}: {}", uri, e);
             let duration = started.elapsed().as_millis() as u64;
+            let req_body = body_done.await.ok();
+            // A client whose chunked body broke its framing made the forward
+            // fail, and the fault is its own: a 400, as a server answers a
+            // request whose framing it cannot read, and not a 502 that blames
+            // an origin which received the request cut short.
+            let client_fault = req_body.as_ref().and_then(|c| c.malformed.clone());
+            let status = if client_fault.is_some() { 400 } else { 502 };
             record_error_transaction(
                 shared,
                 &facts,
                 ErrorFacts {
-                    status: 502,
+                    status,
                     duration_ms: duration,
-                    req_body: body_done.await.ok(),
-                    upstream_unparseable: e.unparseable.clone(),
+                    req_body,
+                    upstream_unparseable: e.unparseable.clone().filter(|_| client_fault.is_none()),
                     ..Default::default()
                 },
             )
             .await;
-            return error_response(502, format!("upstream error: {}", e));
+            return match client_fault {
+                Some(reason) => {
+                    error_response(400, format!("request body framing invalid: {reason}"))
+                }
+                None => error_response(502, format!("upstream error: {}", e)),
+            };
         }
     };
 
@@ -380,6 +392,7 @@ fn spawn_commit(
         tx.request_body = Some(req_cap.prefix);
         tx.request_body_over_limit = req_cap.truncated;
         tx.response_body_malformed = resp_cap.malformed;
+        tx.request_body_malformed = req_cap.malformed;
         tx.response_body = Some(resp_cap.prefix);
         tx.response_body_over_limit = resp_cap.truncated;
 
@@ -911,6 +924,7 @@ pub(super) async fn record_error_transaction(
         tx.request.trailers = c.trailers;
         tx.request_body = Some(c.prefix);
         tx.request_body_over_limit |= c.truncated;
+        tx.request_body_malformed = c.malformed;
     }
     tx.response_body_over_limit = err.response_body_over_limit;
     // Lint, record to state, and capture — error exchanges are real traffic.

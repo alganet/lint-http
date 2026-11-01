@@ -140,6 +140,7 @@ pub mod referrer_policy;
 pub mod refresh;
 pub mod report_to;
 pub mod reporting_endpoints;
+pub mod request;
 pub mod request_target;
 pub mod response;
 pub mod retry_after;
