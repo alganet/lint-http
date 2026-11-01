@@ -637,7 +637,11 @@ async fn serve_connection(
     builder: AutoConnBuilder<TokioExecutor>,
     shutdown: CancellationToken,
 ) {
-    let conn_metadata = Arc::new(crate::connection::ConnectionMetadata::new(remote_addr));
+    let mut conn_metadata = crate::connection::ConnectionMetadata::new(remote_addr);
+    if let Ok(local) = stream.local_addr() {
+        conn_metadata = conn_metadata.with_local_addr(local);
+    }
+    let conn_metadata = Arc::new(conn_metadata);
     let connection_id = conn_metadata.id;
     let events = shared.clone();
     let service = service_fn(move |req: Request<Incoming>| {

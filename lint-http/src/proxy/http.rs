@@ -83,7 +83,11 @@ where
     // example.com's resource. Through the proxy to itself still works: the
     // forwarded request arrives here in origin-form.
     // cite(RFC 9112 § 3.2.2): "When making a request to a proxy, other than a CONNECT or server-wide OPTIONS request (as detailed below), a client MUST send the target URI in "absolute-form" as the request-target."
-    let own = req.uri().authority().is_none() && req.method() == Method::GET;
+    // A request in absolute-form naming the listener it arrived on is
+    // addressed to the proxy as well, and would otherwise be forwarded to it.
+    let own = (req.uri().authority().is_none()
+        || names_this_listener(req.uri(), conn_metadata.local_addr))
+        && req.method() == Method::GET;
 
     // Serve CA certificate
     if own && req.uri().path() == "/_lint_http/cert" {
@@ -308,6 +312,43 @@ pub(crate) fn recorded_absolute_target(uri: &Uri) -> String {
     }
 }
 
+/// Whether `uri`'s authority is the listener at `local`: the same port (the
+/// scheme's default when none is written), and a host that is that address, or
+/// a loopback name or address when the listener is on loopback.
+///
+/// A loopback address other than the listener's, on the same port, is taken
+/// to be this listener: a proxy bound to the wildcard is reached at any of
+/// them. A name that resolves to this host by some other route is not caught:
+/// only what can be told without a lookup is.
+// cite(RFC 6761 § 6.3): "Users may assume that IPv4 and IPv6 address queries for localhost names will always resolve to the respective IP loopback address."
+fn names_this_listener(uri: &Uri, local: Option<std::net::SocketAddr>) -> bool {
+    let (Some(local), Some(authority)) = (local, uri.authority()) else {
+        return false;
+    };
+    let default_port = if uri.scheme() == Some(&hyper::http::uri::Scheme::HTTPS) {
+        443
+    } else {
+        80
+    };
+    if authority.port_u16().unwrap_or(default_port) != local.port() {
+        return false;
+    }
+    let host = authority
+        .host()
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .trim_end_matches('.')
+        .to_ascii_lowercase();
+    let local_ip = local.ip().to_canonical();
+    match host.parse::<std::net::IpAddr>() {
+        Ok(ip) => {
+            let ip = ip.to_canonical();
+            ip == local_ip || (ip.is_loopback() && local_ip.is_loopback())
+        }
+        Err(_) => (host == "localhost" || host.ends_with(".localhost")) && local_ip.is_loopback(),
+    }
+}
+
 async fn handle_http_logic<B>(
     mut req: Request<B>,
     shared: Arc<Shared>,
@@ -423,6 +464,29 @@ where
         .await;
         return Ok(error_resp(status, why));
     };
+
+    // A target naming the listener this request arrived on is this proxy, and
+    // forwarding it reaches the proxy again. One `GET http://127.0.0.1:3000/`
+    // sent to a proxy on that address did: each hop opened another connection
+    // to itself until `max_connections` were all held by the one request, and
+    // every client waited until shutdown. It is answered here, as the origin
+    // of its own authority, which has no resource but the two above.
+    if names_this_listener(&uri, conn_metadata.local_addr) {
+        record_error_transaction(
+            &shared,
+            &facts,
+            ErrorFacts {
+                status: 404,
+                duration_ms: started.elapsed().as_millis() as u64,
+                ..Default::default()
+            },
+        )
+        .await;
+        return Ok(error_resp(
+            404,
+            "this request names the proxy itself, which serves only /_lint_http/cert and /_lint_http/stream; send it the URL of the origin to forward to",
+        ));
+    }
 
     // Extract the client OnUpgrade before consuming the request body; for
     // WebSocket upgrades we need it to reach the upgraded client IO later.
@@ -752,6 +816,90 @@ mod tests {
         // `expect(0)` is checked when the mock server drops; naming it here says
         // what the row is for.
         drop(mock);
+        let _ = fs::remove_file(&tmp).await;
+        Ok(())
+    }
+
+    /// A target names the listener when it is that address and port, or a
+    /// loopback name or address on its port while the listener is loopback.
+    #[rstest::rstest]
+    #[case::the_listener("http://127.0.0.1:3000/", "127.0.0.1:3000", true)]
+    #[case::localhost("http://localhost:3000/x", "127.0.0.1:3000", true)]
+    #[case::localhost_upper_dot("http://LocalHost.:3000/", "127.0.0.1:3000", true)]
+    #[case::under_localhost("http://app.localhost:3000/", "127.0.0.1:3000", true)]
+    #[case::v6_loopback("http://[::1]:3000/", "127.0.0.1:3000", true)]
+    #[case::default_port("http://localhost/", "127.0.0.1:80", true)]
+    #[case::https_default_port("https://localhost/", "127.0.0.1:443", true)]
+    #[case::mapped_v4("http://127.0.0.1:3000/", "[::ffff:127.0.0.1]:3000", true)]
+    #[case::lan_address("http://192.168.1.5:3000/", "192.168.1.5:3000", true)]
+    #[case::other_port("http://127.0.0.1:3001/", "127.0.0.1:3000", false)]
+    #[case::default_port_differs("http://localhost/", "127.0.0.1:3000", false)]
+    #[case::origin_name("http://example.com:3000/", "127.0.0.1:3000", false)]
+    #[case::localhost_off_loopback("http://localhost:3000/", "192.168.1.5:3000", false)]
+    #[case::other_lan_address("http://192.168.1.6:3000/", "192.168.1.5:3000", false)]
+    #[case::origin_form("/", "127.0.0.1:3000", false)]
+    fn a_target_naming_the_listener_is_told(
+        #[case] uri: &str,
+        #[case] local: &str,
+        #[case] expected: bool,
+    ) {
+        let uri: Uri = uri.parse().unwrap();
+        assert_eq!(
+            names_this_listener(&uri, Some(local.parse().unwrap())),
+            expected
+        );
+        assert!(!names_this_listener(&uri, None));
+    }
+
+    /// One request naming the proxy used to be forwarded to the proxy, which
+    /// forwarded it again until every connection slot was held; it is answered
+    /// here and nothing is forwarded, while the proxy's own path is still
+    /// served when asked for by its absolute URL.
+    #[tokio::test]
+    async fn a_request_naming_the_proxy_is_answered_not_forwarded() -> anyhow::Result<()> {
+        let cfg = StdArc::new(crate::config::Config::default());
+        let mut temp = crate::temp_files::TempFiles::new();
+        let (shared, tmp, cw) = make_shared_with_cfg(cfg, None, &mut temp).await?;
+        // Nothing listens here: a forward would come back 502, not 404.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0")?;
+        let local = listener.local_addr()?;
+        drop(listener);
+        let conn_metadata = StdArc::new(
+            crate::connection::ConnectionMetadata::new("127.0.0.1:12345".parse()?)
+                .with_local_addr(local),
+        );
+
+        let req = Request::builder()
+            .uri(format!("http://localhost:{}/anything", local.port()))
+            .body(Full::new(Bytes::new()))?;
+        let resp = handle_request(
+            req,
+            shared.clone(),
+            conn_metadata.clone(),
+            hyper::http::uri::Scheme::HTTP,
+        )
+        .await?;
+        assert_eq!(resp.status().as_u16(), 404);
+
+        let req = Request::builder()
+            .uri(format!(
+                "http://127.0.0.1:{}/_lint_http/stream",
+                local.port()
+            ))
+            .body(Full::new(Bytes::new()))?;
+        let resp =
+            handle_request(req, shared, conn_metadata, hyper::http::uri::Scheme::HTTP).await?;
+        // The live stream is off by default, and says so with its own 404,
+        // which is no error transaction.
+        assert_eq!(resp.status().as_u16(), 404);
+
+        cw.flush().await?;
+        let records = crate::capture::load_capture_records(&tmp).await?;
+        assert_eq!(records.len(), 1, "only the refused forward is recorded");
+        let crate::capture::CaptureRecord::HttpTransaction(tx) = &records[0] else {
+            panic!("a transaction");
+        };
+        assert!(tx.upstream_never_answered);
         let _ = fs::remove_file(&tmp).await;
         Ok(())
     }
