@@ -17761,7 +17761,7 @@ sources:
     - file: lint-http-rules/src/violations/request.rs
       line: 35
     - file: lint-http/src/proxy/tee_body.rs
-      line: 64
+      line: 70
   - label: request_target_form_valid
     section: § 3.2
     snippet: A recipient SHOULD NOT attempt to autocorrect and then process the request without a redirect, since the invalid request-line might be deliberately crafted to bypass security filters along the request chain.
@@ -18295,6 +18295,8 @@ sources:
       line: 165
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 264
+    - file: lint-http/src/proxy/tee_body.rs
+      line: 71
   - label: request_target
     section: § 8.3.1
     snippet: All HTTP/2 requests MUST include exactly one valid value for the ":method", ":scheme", and ":path" pseudo-header fields, unless they are CONNECT requests (Section 8.5).

@@ -30,7 +30,7 @@ impl RuleMeta for RequestParseable {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a client's chunked request body whose framing breaks part-way: a chunk-size line or chunk end no grammar derives. The field section parsed and was forwarded; the body then stopped deriving from RFC 9112 §7.1's `chunked-body`, and every recipient stops reading at that octet, so the origin would receive the request cut short. This proxy answers such a request with a 400 instead, and keeps the decoder's reason on the record, which is what this rule reads.\n\n**A body that stopped for any other reason is not reported**: a client that went away, a connection reset, a body over this proxy's limits. Each leaves the request body marked as interrupted, with no reason, and none is the client's grammar.\n\n**Live traffic only**, as `response_parseable` is: a record of a broken request body exists only where this proxy read one."
+        "Reports a client's request body whose framing breaks part-way: a chunk-size line or chunk end no grammar derives, or HTTP/2 DATA summing to other than the `content-length` (RFC 9113 §8.1.1). The field section parsed and was forwarded; the body then stopped deriving from RFC 9112 §7.1's `chunked-body`, and every recipient stops reading at that octet, so the origin would receive the request cut short. This proxy answers such a request with a 400 instead, and keeps the decoder's reason on the record, which is what this rule reads.\n\n**A body that stopped for any other reason is not reported**: a client that went away, a connection reset, a body over this proxy's limits. Each leaves the request body marked as interrupted, with no reason, and none is the client's grammar.\n\n**Live traffic only**, as `response_parseable` is: a record of a broken request body exists only where this proxy read one."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -65,7 +65,7 @@ impl Rule for RequestParseable {
         vec![ctx.report_with(
             &REQUEST_MALFORMED,
             format!(
-                "The client's chunked body for {} {} breaks its framing after {} octets ({}): no recipient reads past that point, so the origin would receive the request cut short; this proxy answered 400 instead",
+                "The client's body for {} {} breaks its framing after {} octets ({}): no recipient reads past that point, so the origin would receive the request cut short; this proxy answered 400 instead",
                 tx.request.method,
                 shown_elided(&tx.request.uri),
                 tx.request.body_length.unwrap_or(0),
