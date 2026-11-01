@@ -830,8 +830,8 @@ impl From<String> for UpstreamError {
 /// origin's: no HTTP document bounds a field section, so a refusal for size is
 /// this proxy's limit and is left out.
 // cite(RFC 9112 § 6.3): "If it is in a response message received by a proxy, the proxy MUST close the connection to the server, discard the received response, and send a 502 (Bad Gateway) response to the client."
-fn unparseable_answer(error: &hyper_util::client::legacy::Error) -> Option<String> {
-    let mut cause: Option<&(dyn std::error::Error + 'static)> = std::error::Error::source(error);
+pub(super) fn unparseable_answer(error: &(dyn std::error::Error + 'static)) -> Option<String> {
+    let mut cause: Option<&(dyn std::error::Error + 'static)> = Some(error);
     while let Some(c) = cause {
         if let Some(h) = c
             .downcast_ref::<hyper::Error>()
