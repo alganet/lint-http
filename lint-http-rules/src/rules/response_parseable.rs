@@ -62,7 +62,18 @@ impl Rule for ResponseParseable {
         // forwarded, so there was no 502 to send, and the client received the
         // body cut short where the decoder stopped.
         // cite(RFC 9112 § 7.1): "chunked-body   = *chunk last-chunk trailer-section CRLF"
-        if let Some(reason) = tx.response_body_malformed.as_deref() {
+        //
+        // Only where the exchange gives the response a body at all: a reason
+        // beside a response to `HEAD`, a `1xx`, `204`, `205` or `304`, or a
+        // `2xx` to `CONNECT` is about octets no message of that shape holds.
+        let has_body = tx.response.as_ref().is_some_and(|r| {
+            crate::helpers::response_content::response_content(
+                &tx.request.method,
+                r.status,
+                &r.headers,
+            ) != crate::helpers::response_content::ResponseContent::Absent
+        });
+        if let Some(reason) = tx.response_body_malformed.as_deref().filter(|_| has_body) {
             let arrived = tx
                 .response
                 .as_ref()
@@ -128,18 +139,25 @@ mod tests {
     }
 
     /// A chunked body whose framing broke is the origin's, on a response it
-    /// did send; an interruption with no decoder reason is not reported.
+    /// did send; an interruption with no decoder reason is not reported, and
+    /// neither is a reason beside a response that holds no body at all.
     #[rstest]
-    #[case(Some("Invalid chunk size line: Invalid Size"), true)]
-    #[case(None, false)]
+    #[case("GET", 200, Some("Invalid chunk size line: Invalid Size"), true)]
+    #[case("GET", 200, None, false)]
+    #[case("GET", 204, Some("Invalid chunk size line: Invalid Size"), false)]
+    #[case("GET", 304, Some("Invalid chunk size line: Invalid Size"), false)]
+    #[case("HEAD", 200, Some("Invalid chunk size line: Invalid Size"), false)]
     fn a_body_whose_framing_broke_is_reported(
+        #[case] method: &str,
+        #[case] status: u16,
         #[case] reason: Option<&str>,
         #[case] reported: bool,
     ) {
         let mut tx = crate::test_helpers::make_test_transaction_with_response(
-            200,
+            status,
             &[("transfer-encoding", "chunked")],
         );
+        tx.request.method = method.to_string();
         if let Some(r) = tx.response.as_mut() {
             r.body_length = Some(5);
             r.body_interrupted = true;
@@ -151,7 +169,11 @@ mod tests {
             &crate::transaction_history::TransactionHistory::empty(),
             &crate::test_helpers::make_shipped_config(&ResponseParseable),
         );
-        assert_eq!(found.len(), usize::from(reported), "{reason:?}");
+        assert_eq!(
+            found.len(),
+            usize::from(reported),
+            "{method} {status} {reason:?}"
+        );
         if let Some(v) = found.first() {
             assert!(v.message.contains("after 5 octets"), "{}", v.message);
         }
