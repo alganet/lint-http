@@ -265,6 +265,10 @@ pub enum ProtocolEventKind {
     RequestUnparseable {
         /// The parser's reason, as hyper gives it.
         reason: String,
+        /// The request came over HTTP/2, whose refusal is a connection error
+        /// (GOAWAY with PROTOCOL_ERROR) rather than a 400.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        over_http2: bool,
     },
 
     // ── TLS ────────────────────────────────────────────────────────────

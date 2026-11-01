@@ -17747,7 +17747,7 @@ sources:
     snippet: When a server listening only for HTTP request messages, or processing what appears from the start-line to be an HTTP request message, receives a sequence of octets that does not match the HTTP-message grammar aside from the robustness exceptions listed above, the server SHOULD respond with a 400 (Bad Request) response and close the connection.
     cited_by:
     - file: lint-http-rules/src/rules/request_head_parseable.rs
-      line: 64
+      line: 68
     - file: lint-http-rules/src/violations/request.rs
       line: 61
   - label: request_parseable
@@ -18247,6 +18247,8 @@ sources:
     cited_by:
     - file: lint-http/src/proxy/exchange.rs
       line: 857
+    - file: lint-http/src/proxy/mod.rs
+      line: 638
   - label: lint-http/src/proxy/hop_by_hop.rs
     section: § 8.3.2
     snippet: HTTP/2 responses implicitly have a protocol version of "2.0".

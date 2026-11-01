@@ -615,23 +615,48 @@ pub(super) fn record_unparseable_request(
     connection_id: uuid::Uuid,
     error: &(dyn std::error::Error + 'static),
 ) {
+    let Some((reason, over_http2)) = unparseable_request(error) else {
+        return;
+    };
+    let event = crate::protocol_event::ProtocolEvent {
+        timestamp: chrono::Utc::now(),
+        connection_id,
+        kind: crate::protocol_event::ProtocolEventKind::RequestUnparseable { reason, over_http2 },
+    };
+    shared.protocol_event_pipeline().commit_observed(&event);
+}
+
+/// The reason a connection's error is a request the client sent and nothing
+/// here parses, and whether it came over HTTP/2.
+///
+/// Over HTTP/2 h2 refuses an uppercase field name while decoding the block,
+/// as a connection error with PROTOCOL_ERROR; hyper carries that h2 error as
+/// the source of its own, so the whole chain is walked. h2's size limits raise
+/// other reasons, so PROTOCOL_ERROR raised here is the client's frames. A
+/// malformed request h2 refuses with a *stream* reset never reaches hyper and
+/// cannot be recorded here.
+// cite(RFC 9113 § 8.2.1): "A field name MUST NOT contain characters in the ranges 0x00-0x20, 0x41-0x5a, or 0x7f-0xff (all ranges inclusive)."
+fn unparseable_request(error: &(dyn std::error::Error + 'static)) -> Option<(String, bool)> {
     let mut cause: Option<&(dyn std::error::Error + 'static)> = Some(error);
     while let Some(c) = cause {
-        if let Some(h) = c.downcast_ref::<hyper::Error>() {
-            if (h.is_parse() || h.is_parse_status()) && !h.is_parse_too_large() {
-                let event = crate::protocol_event::ProtocolEvent {
-                    timestamp: chrono::Utc::now(),
-                    connection_id,
-                    kind: crate::protocol_event::ProtocolEventKind::RequestUnparseable {
-                        reason: h.to_string(),
-                    },
-                };
-                shared.protocol_event_pipeline().commit_observed(&event);
-            }
-            return;
+        if let Some(h) = c
+            .downcast_ref::<hyper::Error>()
+            .filter(|h| (h.is_parse() || h.is_parse_status()) && !h.is_parse_too_large())
+        {
+            return Some((h.to_string(), false));
+        }
+        if let Some(h) = c.downcast_ref::<h2::Error>() {
+            return (h.is_library() && h.reason() == Some(h2::Reason::PROTOCOL_ERROR)).then(|| {
+                (
+                    "HTTP/2 frames the server side rejects (connection error PROTOCOL_ERROR)"
+                        .to_string(),
+                    true,
+                )
+            });
         }
         cause = c.source();
     }
+    None
 }
 
 /// Serve a single accepted TCP connection until it closes or `shutdown` fires.
@@ -709,6 +734,68 @@ mod tests {
     use super::*;
     use std::sync::Arc as StdArc;
     use tokio::fs;
+
+    /// An HTTP/2 request whose field name has an uppercase letter is refused
+    /// by h2 as a connection error, which left only a log line; it is now the
+    /// same protocol event an unparseable HTTP/1.1 head is, marked HTTP/2.
+    #[tokio::test]
+    async fn an_http2_request_h2_refuses_is_recorded() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let mut temp = super::test_support::TempFiles::new();
+        let (shared, tmp, cw) =
+            make_shared_with_cfg(Arc::new(crate::config::Config::default()), None, &mut temp)
+                .await
+                .unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let served = tokio::spawn(async move {
+            let (stream, remote) = listener.accept().await.unwrap();
+            serve_connection(
+                stream,
+                remote,
+                shared,
+                client_side_builder(),
+                CancellationToken::new(),
+            )
+            .await;
+        });
+        let frame = |kind: u8, flags: u8, id: u32, payload: &[u8]| {
+            let mut f = (payload.len() as u32).to_be_bytes()[1..].to_vec();
+            f.extend([kind, flags]);
+            f.extend(id.to_be_bytes());
+            f.extend(payload);
+            f
+        };
+        // GET, http, /, then `X-Up: 1` as a literal with a new name.
+        let mut block = vec![0x82, 0x86, 0x84, 0x00, 4];
+        block.extend(b"X-Up");
+        block.extend([1, b'1']);
+        let mut wire = b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n".to_vec();
+        wire.extend(frame(4, 0, 0, &[]));
+        wire.extend(frame(1, 0x5, 1, &block));
+        let mut client = tokio::net::TcpStream::connect(addr).await.unwrap();
+        client.write_all(&wire).await.unwrap();
+        let mut sink = Vec::new();
+        let _ = client.read_to_end(&mut sink).await;
+        served.await.unwrap();
+
+        cw.flush().await.unwrap();
+        let records = crate::capture::load_capture_records(&tmp).await.unwrap();
+        let refused: Vec<_> = records
+            .iter()
+            .filter_map(|r| match r {
+                crate::capture::CaptureRecord::ProtocolEvent(e) => match &e.event.kind {
+                    crate::protocol_event::ProtocolEventKind::RequestUnparseable {
+                        over_http2,
+                        ..
+                    } => Some(*over_http2),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect();
+        assert_eq!(refused, vec![true]);
+    }
 
     /// A request of 150 field lines reaches the service: hyper's default of
     /// 100 answered it with a 431 of its own and left no record.
