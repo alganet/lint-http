@@ -1397,20 +1397,20 @@ mod tests {
     /// `gzip` transfer coding is still on the octets relayed. They were relayed
     /// with the field gone, and the client read a gzip member as the plain text
     /// its `Content-Type` named. The codings nobody undid are forwarded now,
-    /// and the client connection frames them with its own `chunked`. A
+    /// framed by the client connection's own `chunked`. A
     /// `Content-Length` beside a `Transfer-Encoding` goes whichever codings
     /// it names, since the transfer coding framed the message.
     #[rstest::rstest]
     #[case::gzip_under_chunked(
         "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nTransfer-Encoding: gzip, chunked\r\n\r\n",
         b"4\r\n\x1f\x8b\x08\x00\r\n0\r\n\r\n",
-        Some("gzip"),
+        Some("gzip, chunked"),
         b"\x1f\x8b\x08\x00"
     )]
     #[case::gzip_to_the_close(
         "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nTransfer-Encoding: gzip\r\nConnection: close\r\n\r\n",
         b"\x1f\x8b\x08\x00",
-        Some("gzip"),
+        Some("gzip, chunked"),
         b"\x1f\x8b\x08\x00"
     )]
     #[case::chunked_beside_a_length(
