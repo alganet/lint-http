@@ -23,6 +23,9 @@ pub struct ConnectionMetadata {
     pub id: Uuid,
     pub remote_addr: SocketAddr,
     pub transport: TransportProtocol,
+    /// The address the client reached this proxy at, when the listener knows
+    /// it: what a request naming the proxy itself is compared against.
+    pub local_addr: Option<SocketAddr>,
     request_counter: AtomicU32,
 }
 
@@ -32,8 +35,15 @@ impl ConnectionMetadata {
             id: Uuid::new_v4(),
             remote_addr,
             transport: TransportProtocol::Tcp,
+            local_addr: None,
             request_counter: AtomicU32::new(0),
         }
+    }
+
+    /// The same metadata, knowing the address the client reached.
+    pub fn with_local_addr(mut self, local_addr: SocketAddr) -> Self {
+        self.local_addr = Some(local_addr);
+        self
     }
 
     pub fn new_quic(remote_addr: SocketAddr) -> Self {
@@ -41,6 +51,7 @@ impl ConnectionMetadata {
             id: Uuid::new_v4(),
             remote_addr,
             transport: TransportProtocol::Quic,
+            local_addr: None,
             request_counter: AtomicU32::new(0),
         }
     }

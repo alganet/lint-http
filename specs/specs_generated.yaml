@@ -7472,6 +7472,15 @@ sources:
       line: 140
     - file: lint-http-rules/src/violations/request_target.rs
       line: 422
+- label: RFC 6761
+  url: https://www.rfc-editor.org/rfc/rfc6761.html
+  fragments:
+  - label: lint-http/src/proxy/http.rs
+    section: § 6.3
+    snippet: Users may assume that IPv4 and IPv6 address queries for localhost names will always resolve to the respective IP loopback address.
+    cited_by:
+    - file: lint-http/src/proxy/http.rs
+      line: 323
 - label: RFC 6797
   url: https://www.rfc-editor.org/rfc/rfc6797.html
   fragments:
@@ -17454,7 +17463,7 @@ sources:
     - file: lint-http-rules/src/helpers/request_target.rs
       line: 57
     - file: lint-http/src/proxy/http.rs
-      line: 197
+      line: 201
   - label: transfer-coding names
     section: § 7
     snippet: All transfer-coding names are case-insensitive and ought to be registered within the HTTP Transfer Coding registry, as defined in Section 7.3.
@@ -17532,9 +17541,9 @@ sources:
     - file: lint-http-rules/src/rules/host_header.rs
       line: 233
     - file: lint-http/src/proxy/http.rs
-      line: 217
+      line: 221
     - file: lint-http/src/proxy/http.rs
-      line: 402
+      line: 443
   - label: request-target forms
     section: § 3.2
     snippet: request-target = origin-form / absolute-form / authority-form / asterisk-form
@@ -17558,7 +17567,7 @@ sources:
     - file: lint-http-rules/src/helpers/request_target.rs
       line: 132
     - file: lint-http/src/proxy/http.rs
-      line: 196
+      line: 200
   - label: the scheme comes from the connection
     section: § 3.3
     snippet: Otherwise, if the request is received over a secured connection, the target URI's scheme is "https"; if not, the scheme is "http".
@@ -17584,9 +17593,9 @@ sources:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 570
     - file: lint-http/src/proxy/http.rs
-      line: 195
+      line: 199
     - file: lint-http/src/proxy/http.rs
-      line: 327
+      line: 368
   - label: lint-http-rules/src/helpers/response_content.rs
     section: § 6.3
     snippet: Any 2xx (Successful) response to a CONNECT request implies that the connection will become a tunnel immediately after the empty line that concludes the header fields.
@@ -17646,7 +17655,7 @@ sources:
     snippet: When a client wishes to request OPTIONS for the server as a whole
     cited_by:
     - file: lint-http/src/proxy/http.rs
-      line: 403
+      line: 444
   - label: lint-http/src/proxy/websocket/handshake.rs
     section: § 3.2.1
     snippet: If the target URI's path component is empty, the client MUST send "/" as the path within the origin-form of request-target.
@@ -17856,7 +17865,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 478
     - file: lint-http/src/proxy/http.rs
-      line: 232
+      line: 236
   - label: request_target_form_valid (12)
     section: § 3.2.4
     snippet: When a client wishes to request OPTIONS for the server as a whole, as opposed to a specific named resource of that server, the client MUST send only "*" (%x2A) as the request-target.
@@ -18083,7 +18092,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_form_valid.rs
       line: 345
     - file: lint-http/src/proxy/http.rs
-      line: 364
+      line: 405
   - label: host_and_authority_consistent (2)
     section: § 8.3.1
     snippet: A server SHOULD treat a request as malformed if it contains a Host header field that identifies an entity that differs from the entity in the ":authority" pseudo-header field.
