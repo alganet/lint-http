@@ -826,6 +826,17 @@ fn unparseable_answer(error: &hyper_util::client::legacy::Error) -> Option<Strin
         {
             return Some(h.to_string());
         }
+        // HTTP/2 has no parse error: the h2 client resets the stream itself
+        // with PROTOCOL_ERROR when the origin's header block is malformed (a
+        // connection-specific field, a pseudo-header out of place). A reset
+        // the origin sent carries its own reason and is no answer of its.
+        // cite(RFC 9113 § 8.1.1): "Malformed requests or responses that are detected MUST be treated as a stream error (Section 5.4.2) of type PROTOCOL_ERROR."
+        if let Some(h) = c.downcast_ref::<h2::Error>() {
+            return (h.is_reset()
+                && h.is_library()
+                && h.reason() == Some(h2::Reason::PROTOCOL_ERROR))
+            .then(|| "an HTTP/2 response the client side rejects as malformed (stream error PROTOCOL_ERROR)".to_string());
+        }
         cause = c.source();
     }
     None
@@ -1246,6 +1257,107 @@ mod tests {
                 .expect_err("neither is a response this proxy can forward");
             assert_eq!(error.unparseable.is_some(), unparseable, "{uri}: {error}");
         }
+    }
+
+    /// A TLS origin speaking HTTP/2 from raw frames, answering each request's
+    /// HEADERS with `answer(stream_id)`.
+    async fn spawn_raw_h2_origin(answer: fn(u32) -> Vec<u8>) -> (std::net::SocketAddr, String) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let (ca_pem, leaf, key) = crate::proxy::test_support::test_certs();
+        let mut tls = rustls::ServerConfig::builder()
+            .with_no_client_auth()
+            .with_single_cert(vec![leaf], key)
+            .unwrap();
+        tls.alpn_protocols = vec![b"h2".to_vec()];
+        let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(tls));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            while let Ok((sock, _)) = listener.accept().await {
+                let Ok(mut stream) = acceptor.accept(sock).await else {
+                    continue;
+                };
+                tokio::spawn(async move {
+                    let mut preface = [0u8; 24];
+                    if stream.read_exact(&mut preface).await.is_err() {
+                        return;
+                    }
+                    let _ = stream.write_all(&h2_frame(4, 0, 0, &[])).await;
+                    let mut head = [0u8; 9];
+                    while stream.read_exact(&mut head).await.is_ok() {
+                        let len = u32::from_be_bytes([0, head[0], head[1], head[2]]) as usize;
+                        let mut payload = vec![0u8; len];
+                        if stream.read_exact(&mut payload).await.is_err() {
+                            return;
+                        }
+                        let id =
+                            u32::from_be_bytes([head[5], head[6], head[7], head[8]]) & 0x7fff_ffff;
+                        let reply = match (head[3], head[4] & 1) {
+                            (4, 0) => h2_frame(4, 1, 0, &[]),
+                            (1, _) => answer(id),
+                            _ => continue,
+                        };
+                        if stream.write_all(&reply).await.is_err() {
+                            return;
+                        }
+                    }
+                });
+            }
+        });
+        (addr, ca_pem)
+    }
+
+    fn h2_frame(kind: u8, flags: u8, stream: u32, payload: &[u8]) -> Vec<u8> {
+        let mut frame = (payload.len() as u32).to_be_bytes()[1..].to_vec();
+        frame.extend([kind, flags]);
+        frame.extend(stream.to_be_bytes());
+        frame.extend(payload);
+        frame
+    }
+
+    /// A literal header field, not indexed, with a new name and no Huffman.
+    fn hpack_literal(name: &[u8], value: &[u8]) -> Vec<u8> {
+        let mut field = vec![0, name.len() as u8];
+        field.extend(name);
+        field.push(value.len() as u8);
+        field.extend(value);
+        field
+    }
+
+    /// HTTP/2 has no parse error, so a malformed header block was a 502 with
+    /// no reason, blamed on nobody: the h2 client's own PROTOCOL_ERROR reset is
+    /// the origin's malformed answer, and a reset the origin sent is not.
+    #[rstest::rstest]
+    #[case::connection_field(true, |id| {
+        let mut block = vec![0x88]; // :status 200
+        block.extend(hpack_literal(b"connection", b"close"));
+        h2_frame(1, 0x5, id, &block)
+    })]
+    #[case::origin_resets(false, |id| h2_frame(3, 0, id, &1u32.to_be_bytes()))]
+    #[tokio::test]
+    async fn a_malformed_http2_answer_is_told_from_a_reset(
+        #[case] malformed: bool,
+        #[case] answer: fn(u32) -> Vec<u8>,
+    ) {
+        let (addr, ca_pem) = spawn_raw_h2_origin(answer).await;
+        let mut temp = crate::temp_files::TempFiles::new();
+        let ca_path = temp.path("lint_h2_malformed_ca", "pem");
+        tokio::fs::write(&ca_path, ca_pem.as_bytes()).await.unwrap();
+        let mut cfg = crate::config::Config::default();
+        cfg.general.upstream_extra_ca_certs = vec![ca_path.to_string_lossy().to_string()];
+        let (shared, _tmp, _cw) =
+            crate::proxy::test_support::make_shared_with_cfg(Arc::new(cfg), None, &mut temp)
+                .await
+                .unwrap();
+        let req = Request::builder()
+            .method("GET")
+            .uri(format!("https://{addr}/"))
+            .body(boxed_empty())
+            .unwrap();
+        let error = forward_via_hyper(&shared, req, &HeaderMap::new())
+            .await
+            .expect_err("neither is a response this proxy can forward");
+        assert_eq!(error.unparseable.is_some(), malformed, "{error}");
     }
 
     #[rstest::rstest]

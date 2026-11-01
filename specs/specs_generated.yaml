@@ -18235,6 +18235,12 @@ sources:
       line: 49
     - file: lint-http-rules/src/rules/upgrade_and_connection_consistent.rs
       line: 79
+  - label: lint-http/src/proxy/exchange.rs
+    section: § 8.1.1
+    snippet: Malformed requests or responses that are detected MUST be treated as a stream error (Section 5.4.2) of type PROTOCOL_ERROR.
+    cited_by:
+    - file: lint-http/src/proxy/exchange.rs
+      line: 833
   - label: lint-http/src/proxy/hop_by_hop.rs
     section: § 8.3.2
     snippet: HTTP/2 responses implicitly have a protocol version of "2.0".

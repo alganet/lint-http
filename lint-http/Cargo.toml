@@ -32,6 +32,7 @@ lint-http-rules = { workspace = true }
 tokio = { workspace = true, features = ["full"] }
 tokio-util = { workspace = true }
 hyper = { workspace = true, features = ["full"] }
+h2 = { workspace = true }
 clap = { workspace = true }
 anstyle = { workspace = true }
 serde = { workspace = true }
