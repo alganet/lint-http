@@ -201,6 +201,10 @@ pub struct HttpTransaction {
     /// for dispatch: see [`Rule::needs_response`] and the dispatch site in
     /// `engine.rs`.
     ///
+    /// **One record has no response at all:** the client went away before the
+    /// origin answered (a timeout, a closed tab), so nobody was told anything.
+    /// The flag is set there too, and `response` is `None`.
+    ///
     /// [`Rule::needs_response`]: https://docs.rs/lint-http-rules
     #[serde(default)]
     pub upstream_never_answered: bool,

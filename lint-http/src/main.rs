@@ -2041,9 +2041,12 @@ fn render_findings_block(block: &FindingsBlock, opts: RenderOpts) -> anyhow::Res
             // from here. Said on the header rather than on each finding: it is
             // a fact about the record, and the findings that would have been
             // wrong because of it were not made at all.
-            let whose = match f.answered_by_this_proxy {
-                true => " (this proxy's own reply)",
-                false => "",
+            // With no status at all nobody replied: the client went away
+            // before the origin answered.
+            let whose = match (f.answered_by_this_proxy, f.status) {
+                (true, Some(_)) => " (this proxy's own reply)",
+                (true, None) => " (no reply: the client left before the origin answered)",
+                (false, _) => "",
             };
             // And which record it is, last and dimmed: the request line says
             // what was asked, and the id says which of the file's lines asked
@@ -4740,6 +4743,22 @@ enabled = false
         assert!(
             out.contains("-> 502 (this proxy's own reply)"),
             "block header should name whose reply it is: {out}"
+        );
+
+        // A record with no status had no reply from anyone.
+        let left = FindingsBlock::HttpTransaction(TransactionFindings {
+            id: Uuid::nil(),
+            method: "GET".to_string(),
+            uri: "http://hanging.test/".to_string(),
+            origin: None,
+            status: None,
+            answered_by_this_proxy: true,
+            violations: vec![sample_violation()],
+        });
+        let out = render_findings_block(&left, opts)?;
+        assert!(
+            out.contains("-> - (no reply: the client left before the origin answered)"),
+            "{out}"
         );
 
         // And an origin's status carries no such note.

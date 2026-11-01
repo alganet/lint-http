@@ -426,7 +426,8 @@ is the same count for the findings a flag kept out of it, one per cause
 they are, which is what the text report's closing lines say. Each
 entry in `findings` is tagged by `kind`: an `http_transaction` carries `id`,
 the record's own as its capture line has it, then `method`, `uri`, `status`
-(`null` when the transaction got no response) and `answered_by_this_proxy` when
+(`null` when the transaction got no response, as when the client gave up
+before the origin answered) and `answered_by_this_proxy` when
 it did not reach an origin. The `id` is what tells apart two records that read
 alike on the request line, a URL fetched twice and answered `200` both times,
 and it is the id a `websocket_session`'s `transaction_id` names. A
