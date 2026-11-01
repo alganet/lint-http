@@ -152,16 +152,22 @@ pub(super) async fn exchange(
         body_done,
     } = req;
 
-    let upstream_req =
-        match build_upstream_request(&facts.method, &uri, &facts.headers, body, shared) {
-            Ok(r) => r,
-            Err(e) => {
-                error!("failed to build upstream request: {}", e);
-                let duration = started.elapsed().as_millis() as u64;
-                record_exchange_error(shared, &facts, 500, duration, body_done.await.ok()).await;
-                return error_response(500, format!("request build error: {}", e));
-            }
-        };
+    let upstream_req = match build_upstream_request(
+        &facts.method,
+        &uri,
+        &facts.headers,
+        &facts.version,
+        body,
+        shared,
+    ) {
+        Ok(r) => r,
+        Err(e) => {
+            error!("failed to build upstream request: {}", e);
+            let duration = started.elapsed().as_millis() as u64;
+            record_exchange_error(shared, &facts, 500, duration, body_done.await.ok()).await;
+            return error_response(500, format!("request build error: {}", e));
+        }
+    };
 
     let awaiting = AwaitingOrigin {
         shared: shared.clone(),
@@ -554,15 +560,31 @@ fn with_causes(error: &(dyn std::error::Error + 'static)) -> String {
 /// this proxy is asking about the origin, which would then never be asked.
 // cite(RFC 9110 § 7.6.3): "A proxy MUST send an appropriate Via header field, as described below, in each message that it forwards."
 // cite(RFC 9110 § 7.6.2): "Each intermediary that receives a TRACE or OPTIONS request containing a Max-Forwards header field MUST check and update its value prior to forwarding the request."
+///
+/// **A request that came over HTTP/2 or HTTP/3 has its `cookie` fields joined
+/// into one.** Both let a client split the field into crumbs, and Chrome does,
+/// and both require the crumbs joined with `"; "` before the message enters an
+/// HTTP/1.1 connection: forwarded as they arrived, an HTTP/1.1 origin got one
+/// `Cookie` line per crumb, and one reading only the first lost the rest. One
+/// field is as valid to an HTTP/2 origin, so the join does not wait to learn
+/// which version the origin speaks. Over HTTP/1.1 a client is allowed one
+/// `Cookie` line, and a second is its own defect, forwarded as written.
+// cite(RFC 9113 § 8.2.3): "If there are multiple Cookie header fields after decompression, these MUST be concatenated into a single octet string using the two-octet delimiter of 0x3b, 0x20 (the ASCII string "; ") before being passed into a non-HTTP/2 context, such as an HTTP/1.1 connection, or a generic HTTP server application."
+// cite(RFC 9114 § 4.2.1): "If a decompressed field section contains multiple cookie field lines, these MUST be concatenated into a single byte string using the two-byte delimiter of "; " (ASCII 0x3b, 0x20) before being passed into a context other than HTTP/2 or HTTP/3, such as an HTTP/1.1 connection, or a generic HTTP server application."
 pub(super) fn upstream_request_builder(
     method: &Method,
     uri: &Uri,
     headers: &HeaderMap,
+    client_version: &str,
     shared: &Arc<Shared>,
 ) -> hyper::http::request::Builder {
     let mut builder = Request::builder().method(method).uri(uri);
     let generated_host = forwarded_host(uri);
     let mut host_written = false;
+    let joined_cookie = matches!(client_version, "HTTP/2.0" | "HTTP/3.0")
+        .then(|| joined_cookie(headers))
+        .flatten();
+    let mut cookie_written = false;
     let connection_hop_headers = parse_connection_tokens(headers);
     for (name, value) in headers.iter() {
         // `HeaderName::as_str()` is already lowercase, so it can be matched
@@ -580,6 +602,15 @@ pub(super) fn upstream_request_builder(
         {
             continue;
         }
+        if let Some(joined) = joined_cookie
+            .as_ref()
+            .filter(|_| name == hyper::header::COOKIE)
+        {
+            if !std::mem::replace(&mut cookie_written, true) {
+                builder = builder.header(name, joined.clone());
+            }
+            continue;
+        }
         if name == hyper::header::HOST {
             if let Some(host) = &generated_host {
                 if !std::mem::replace(&mut host_written, true) {
@@ -591,6 +622,19 @@ pub(super) fn upstream_request_builder(
         builder = builder.header(name, value);
     }
     builder
+}
+
+/// The `cookie` fields joined with `"; "`, when there is more than one.
+fn joined_cookie(headers: &HeaderMap) -> Option<hyper::header::HeaderValue> {
+    let crumbs: Vec<&[u8]> = headers
+        .get_all(hyper::header::COOKIE)
+        .iter()
+        .map(|v| v.as_bytes())
+        .collect();
+    if crumbs.len() < 2 {
+        return None;
+    }
+    hyper::header::HeaderValue::from_bytes(&crumbs.join(&b"; "[..])).ok()
 }
 
 /// The `Host` a forwarded request carries in place of the one the client wrote:
@@ -619,10 +663,11 @@ pub(super) fn build_upstream_request(
     method: &Method,
     uri: &Uri,
     headers: &HeaderMap,
+    client_version: &str,
     body: ClientBody,
     shared: &Arc<Shared>,
 ) -> Result<Request<ClientBody>, hyper::http::Error> {
-    upstream_request_builder(method, uri, headers, shared).body(body)
+    upstream_request_builder(method, uri, headers, client_version, shared).body(body)
 }
 
 /// Filter response headers before returning them to the client: hop-by-hop
@@ -1680,6 +1725,40 @@ mod tests {
         );
     }
 
+    /// Cookie crumbs an HTTP/2 or HTTP/3 client split are joined into one
+    /// field before the request is forwarded; an HTTP/1.1 client's second
+    /// `Cookie` line is its own and is forwarded as written.
+    #[rstest::rstest]
+    #[case::http2("HTTP/2.0", &["a=1; b=2"])]
+    #[case::http3("HTTP/3.0", &["a=1; b=2"])]
+    #[case::http1("HTTP/1.1", &["a=1", "b=2"])]
+    #[tokio::test]
+    async fn split_cookies_are_joined_for_the_origin(
+        #[case] version: &str,
+        #[case] forwarded: &[&str],
+    ) -> anyhow::Result<()> {
+        let cfg = Arc::new(crate::config::Config::default());
+        let mut temp = crate::temp_files::TempFiles::new();
+        let (shared, _tmp, _cw) =
+            crate::proxy::test_support::make_shared_with_cfg(cfg, None, &mut temp).await?;
+        let mut headers = HeaderMap::new();
+        headers.append("cookie", "a=1".parse()?);
+        headers.append("x-between", "1".parse()?);
+        headers.append("cookie", "b=2".parse()?);
+        let uri: Uri = "http://example.com/".parse()?;
+        let req =
+            upstream_request_builder(&Method::GET, &uri, &headers, version, &shared).body(())?;
+        let got: Vec<&str> = req
+            .headers()
+            .get_all("cookie")
+            .iter()
+            .map(|v| v.to_str().unwrap())
+            .collect();
+        assert_eq!(got, forwarded);
+        assert_eq!(req.headers().get("x-between").unwrap(), "1");
+        Ok(())
+    }
+
     /// A client's `Host` naming another authority than its absolute-form target
     /// does not reach the origin: the forwarded request carries one `Host`, the
     /// target's, and a request that sent none is left for the client connection.
@@ -1695,14 +1774,16 @@ mod tests {
         headers.append("host", "other.example".parse()?);
         headers.append("host", "third.example".parse()?);
         headers.insert("x-app", "1".parse()?);
-        let req = upstream_request_builder(&Method::GET, &uri, &headers, &shared).body(())?;
+        let req =
+            upstream_request_builder(&Method::GET, &uri, &headers, "HTTP/1.1", &shared).body(())?;
         let hosts: Vec<_> = req.headers().get_all("host").iter().collect();
         assert_eq!(hosts, ["example.com:8080"]);
         assert_eq!(req.headers().get("x-app").unwrap(), "1");
 
         let mut headers = HeaderMap::new();
         headers.insert("x-app", "1".parse()?);
-        let req = upstream_request_builder(&Method::GET, &uri, &headers, &shared).body(())?;
+        let req =
+            upstream_request_builder(&Method::GET, &uri, &headers, "HTTP/1.1", &shared).body(())?;
         assert!(req.headers().get("host").is_none());
 
         let _ = tokio::fs::remove_file(&tmp).await;

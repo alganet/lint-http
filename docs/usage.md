@@ -299,8 +299,10 @@ with `Max-Forwards: 0` reaches the origin instead of being answered here. A
 forwarded response keeps the origin's reason phrase and gains no `Date` the
 origin did not send; the proxy's own replies (an error, its CA certificate)
 carry a `Date` of their own. It does
-drop the hop-by-hop fields §7.6.1 names, and replaces `Host` with the target's
-authority.
+drop the hop-by-hop fields §7.6.1 names, replaces `Host` with the target's
+authority, and joins the `cookie` crumbs an HTTP/2 or HTTP/3 client split into
+one field, as RFC 9113 §8.2.3 requires before an HTTP/1.1 connection. The
+capture keeps the request as the client sent it.
 
 ## `lint-captures`: lint a recording
 

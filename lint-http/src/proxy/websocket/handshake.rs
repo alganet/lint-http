@@ -97,7 +97,8 @@ pub(in crate::proxy) async fn handle_websocket_upgrade(
     // has no business silencing its negotiation.
     let upstream_req = match origin_form(&uri).and_then(|target| {
         let mut builder =
-            upstream_request_builder(&facts.method, &uri, &facts.headers, &shared).uri(target);
+            upstream_request_builder(&facts.method, &uri, &facts.headers, &facts.version, &shared)
+                .uri(target);
         for (name, value) in crate::proxy::exchange::upgrade_fields(&facts.headers) {
             builder = builder.header(name, value);
         }
