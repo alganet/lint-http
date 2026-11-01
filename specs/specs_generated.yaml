@@ -17860,7 +17860,7 @@ sources:
     snippet: If it is in a response message received by a proxy, the proxy MUST close the connection to the server, discard the received response, and send a 502 (Bad Gateway) response to the client.
     cited_by:
     - file: lint-http-rules/src/rules/response_parseable.rs
-      line: 81
+      line: 92
     - file: lint-http-rules/src/violations/response.rs
       line: 42
     - file: lint-http/src/proxy/exchange.rs
