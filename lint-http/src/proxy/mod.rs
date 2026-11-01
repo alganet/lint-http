@@ -62,6 +62,39 @@ pub(super) fn boxed_full(body: Bytes) -> ResponseBody {
 pub(super) type ServiceFuture =
     Pin<Box<dyn Future<Output = Result<Response<ResponseBody>, Infallible>> + Send>>;
 
+/// Marks a response as the origin's, written to the client as received.
+#[derive(Clone, Copy)]
+pub(super) struct OriginAnswer;
+
+/// A server connection builder for the client side: hyper's automatic `Date`
+/// turned off, since a `Date` it adds to a forwarded response is one the
+/// origin did not send. A user saw `date_missing` reported while the
+/// response in front of them carried a `Date`: this proxy's.
+pub(super) fn client_side_builder() -> AutoConnBuilder<TokioExecutor> {
+    let mut builder = AutoConnBuilder::new(TokioExecutor::new());
+    builder.http1().auto_date_header(false);
+    builder.http2().auto_date_header(false);
+    builder
+}
+
+/// A `Date` on a response this proxy wrote itself (an error reply, its CA
+/// certificate, a tunnel's 200), which it answers as an origin would; a
+/// forwarded response is left exactly as the origin sent it.
+// cite(RFC 9110 § 6.6.1): "An origin server with a clock (as defined in Section 5.6.7) MUST generate a Date header field in all 2xx (Successful), 3xx (Redirection), and 4xx (Client Error) responses, and MAY generate a Date header field in 1xx (Informational) and 5xx (Server Error) responses."
+pub(super) fn dated_if_own(mut response: Response<ResponseBody>) -> Response<ResponseBody> {
+    if response.extensions().get::<OriginAnswer>().is_none()
+        && !response.headers().contains_key(hyper::header::DATE)
+    {
+        let now = chrono::Utc::now()
+            .format("%a, %d %b %Y %H:%M:%S GMT")
+            .to_string();
+        if let Ok(value) = hyper::header::HeaderValue::from_str(&now) {
+            response.headers_mut().insert(hyper::header::DATE, value);
+        }
+    }
+    response
+}
+
 /// Boxed error for the upstream request body — `Full<Bytes>` for buffered
 /// bodies (WebSocket, H3) or a streaming `TeeBody` for H1/H2 requests.
 pub(super) type BoxError = Box<dyn std::error::Error + Send + Sync>;
@@ -486,7 +519,7 @@ async fn accept_until_shutdown(
     shutdown: &CancellationToken,
     accept_limit: Option<usize>,
 ) -> anyhow::Result<()> {
-    let server_builder = AutoConnBuilder::new(TokioExecutor::new());
+    let server_builder = client_side_builder();
     let mut remaining = accept_limit;
 
     while remaining != Some(0) {
@@ -583,6 +616,7 @@ async fn serve_connection(
                 hyper::http::uri::Scheme::HTTP,
             )
             .await
+            .map(dated_if_own)
         });
         fut
     });
@@ -608,6 +642,20 @@ async fn serve_connection(
 
 #[cfg(test)]
 mod tests {
+
+    /// This proxy's own reply gets a `Date`, as an origin's would; a
+    /// forwarded response is sent exactly as the origin wrote it, with no
+    /// `Date` it did not send.
+    #[test]
+    fn only_the_proxys_own_reply_is_dated() {
+        let own = dated_if_own(Response::new(super::boxed_full(bytes::Bytes::new())));
+        assert!(own.headers().contains_key(hyper::header::DATE));
+        let mut forwarded = Response::new(super::boxed_full(bytes::Bytes::new()));
+        forwarded.extensions_mut().insert(OriginAnswer);
+        assert!(!dated_if_own(forwarded)
+            .headers()
+            .contains_key(hyper::header::DATE));
+    }
     use super::test_support::make_shared_with_cfg;
     use super::*;
     use std::sync::Arc as StdArc;
