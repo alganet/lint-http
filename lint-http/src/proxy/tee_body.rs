@@ -61,7 +61,14 @@ pub(super) struct CapturedBody {
 /// past `u64`, trailers or extensions over its caps) as `InvalidData`. Only
 /// the first is the sender's grammar; the others are a reading that stopped,
 /// or this proxy's limit.
+///
+/// HTTP/2 has no such decoder error: h2 resets the stream itself with
+/// PROTOCOL_ERROR when the sender's frames are malformed, as DATA summing to
+/// other than its `content-length` is, and a reset the sender sent is no
+/// framing of its. The response side's classifier reads the same error the
+/// same way and says why no size limit hides behind it.
 // cite(RFC 9112 § 7.1): "chunked-body   = *chunk last-chunk trailer-section CRLF"
+// cite(RFC 9113 § 8.1.1): "A request or response is also malformed if the value of a content-length header field does not equal the sum of the DATA frame payload lengths that form the content, unless the message is defined as having no content."
 fn malformed_framing(error: &(dyn std::error::Error + 'static)) -> Option<String> {
     let mut cause: Option<&(dyn std::error::Error + 'static)> = Some(error);
     while let Some(c) = cause {
@@ -70,6 +77,11 @@ fn malformed_framing(error: &(dyn std::error::Error + 'static)) -> Option<String
             .filter(|io| io.kind() == std::io::ErrorKind::InvalidInput)
         {
             return Some(io.to_string());
+        }
+        if let Some(h) = c.downcast_ref::<h2::Error>() {
+            return (h.is_library() && h.reason() == Some(h2::Reason::PROTOCOL_ERROR)).then(|| {
+                "HTTP/2 frames the receiving side rejects as malformed (PROTOCOL_ERROR)".to_string()
+            });
         }
         cause = c.source();
     }

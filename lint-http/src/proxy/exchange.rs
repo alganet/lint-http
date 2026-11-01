@@ -1466,6 +1466,57 @@ mod tests {
         field
     }
 
+    /// DATA summing to other than the `content-length` is a malformed HTTP/2
+    /// message found after the head was forwarded: it was recorded as a
+    /// connection that dropped, and is now the origin's broken framing.
+    #[tokio::test]
+    async fn an_http2_body_disagreeing_with_its_length_is_the_origins_framing() {
+        let (addr, ca_pem) = spawn_raw_h2_origin(|id| {
+            let mut block = vec![0x88];
+            block.extend(hpack_literal(b"content-type", b"text/plain"));
+            block.extend(hpack_literal(b"content-length", b"5"));
+            let mut frames = h2_frame(1, 0x4, id, &block);
+            frames.extend(h2_frame(0, 0x1, id, b"ok"));
+            frames
+        })
+        .await;
+        let mut temp = crate::temp_files::TempFiles::new();
+        let ca_path = temp.path("lint_h2_length_ca", "pem");
+        tokio::fs::write(&ca_path, ca_pem.as_bytes()).await.unwrap();
+        let mut cfg = crate::config::Config::default();
+        cfg.general.upstream_extra_ca_certs = vec![ca_path.to_string_lossy().to_string()];
+        let (shared, tmp, cw) =
+            crate::proxy::test_support::make_shared_with_cfg(Arc::new(cfg), None, &mut temp)
+                .await
+                .unwrap();
+        let (body, body_done) = tee_body::tee(boxed_empty(), 1024);
+        let mut facts = test_facts();
+        facts.uri_str = format!("https://{addr}/");
+        let req = ProxiedRequest {
+            facts,
+            uri: format!("https://{addr}/").parse().unwrap(),
+            body,
+            body_done,
+        };
+        let resp = into_response(exchange(req, &shared, Instant::now()).await);
+        assert_eq!(resp.status(), 200);
+        assert!(resp.into_body().collect().await.is_err());
+
+        let mut recorded = Vec::new();
+        for _ in 0..50 {
+            cw.flush().await.unwrap();
+            recorded = crate::capture::load_capture_records(&tmp).await.unwrap();
+            if !recorded.is_empty() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        let [crate::capture::CaptureRecord::HttpTransaction(tx)] = recorded.as_slice() else {
+            panic!("one transaction, got {}", recorded.len());
+        };
+        assert!(tx.response_body_malformed.is_some(), "{tx:?}");
+    }
+
     /// HTTP/2 has no parse error, so a malformed header block was a 502 with
     /// no reason, blamed on nobody: the h2 client's own PROTOCOL_ERROR reset is
     /// the origin's malformed answer, and a reset the origin sent is not.
