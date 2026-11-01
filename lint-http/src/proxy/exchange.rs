@@ -71,6 +71,11 @@ pub(super) struct ProxiedResponse {
     pub status: u16,
     pub headers: HeaderMap,
     pub body: ResponseBody,
+    /// The origin's reason phrase, when it was not the canonical one: hyper
+    /// writes a status's canonical phrase otherwise, and a literal `<none>`
+    /// for a status it has none for, so `599 Whatever` reached the client as
+    /// `599 <none>`. The phrase is the origin's to choose.
+    pub reason: Option<hyper::ext::ReasonPhrase>,
 }
 
 /// The response-side facts of a completed upstream exchange, ready for
@@ -179,6 +184,7 @@ pub(super) async fn exchange(
 
     let status = resp.status().as_u16();
     let upstream_headers = resp.headers().clone();
+    let reason = resp.extensions().get::<hyper::ext::ReasonPhrase>().cloned();
     let resp_ver = format_http_version(resp.version());
 
     // Feed any `Alt-Svc` advertisement (seen on whichever leg served this
@@ -258,6 +264,7 @@ pub(super) async fn exchange(
         status,
         headers: out_headers,
         body: resp_body,
+        reason,
     }
 }
 
@@ -727,6 +734,7 @@ pub(super) fn error_response(status: u16, body: String) -> ProxiedResponse {
         status,
         headers,
         body: boxed_full(Bytes::from(body)),
+        reason: None,
     }
 }
 
@@ -738,6 +746,9 @@ pub(super) fn into_response(proxied: ProxiedResponse) -> hyper::Response<Respons
     for (name, value) in proxied.headers.iter() {
         resp_builder = resp_builder.header(name, value);
     }
+    if let Some(reason) = proxied.reason {
+        resp_builder = resp_builder.extension(reason);
+    }
     // The streaming body can't be cloned, so fall back to a fresh error
     // response if building fails (it shouldn't: status + filtered headers are
     // valid). The fallback's own build cannot fail the same way -- its status
@@ -748,9 +759,6 @@ pub(super) fn into_response(proxied: ProxiedResponse) -> hyper::Response<Respons
     })
 }
 
-/// Record an error transaction from inside [`exchange`] (build / upstream
-/// failure), with whatever the tee had read of the request body when the
-/// request was dropped.
 /// Why an upstream exchange failed, for the client's 502 and for the record.
 #[derive(Debug)]
 pub(super) struct UpstreamError {
@@ -801,6 +809,9 @@ fn unparseable_answer(error: &hyper_util::client::legacy::Error) -> Option<Strin
     None
 }
 
+/// Record an error transaction from inside [`exchange`] (build / upstream
+/// failure), with whatever the tee had read of the request body when the
+/// request was dropped.
 async fn record_exchange_error(
     shared: &Arc<Shared>,
     facts: &RequestFacts,
@@ -1078,6 +1089,61 @@ mod tests {
     /// An origin that closes the first connection after reading the request,
     /// and answers on the next, is answered for a bodyless GET: the proxy
     /// sends it again once. A POST is not sent twice.
+    /// The origin's own reason phrase reaches the client: hyper keeps a
+    /// non-canonical one as an extension, and the response written to the
+    /// client carries it.
+    #[tokio::test]
+    async fn the_origins_reason_phrase_is_kept() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            while let Ok((mut sock, _)) = listener.accept().await {
+                let mut buf = [0u8; 4096];
+                let _ = sock.read(&mut buf).await;
+                let _ = sock
+                    .write_all(b"HTTP/1.1 599 Whatever\r\ncontent-length: 2\r\n\r\nok")
+                    .await;
+            }
+        });
+        let mut temp = crate::temp_files::TempFiles::new();
+        let (shared, _tmp, _cw) = crate::proxy::test_support::make_shared_with_cfg(
+            Arc::new(crate::config::Config::default()),
+            None,
+            &mut temp,
+        )
+        .await
+        .unwrap();
+        let req = Request::builder()
+            .method("GET")
+            .uri(format!("http://{addr}/"))
+            .body(boxed_empty())
+            .unwrap();
+        let upstream = forward_via_hyper(&shared, req, &HeaderMap::new())
+            .await
+            .expect("a response");
+        let reason = upstream
+            .extensions()
+            .get::<hyper::ext::ReasonPhrase>()
+            .cloned();
+        assert_eq!(
+            reason.as_ref().map(|r| r.as_bytes()),
+            Some(&b"Whatever"[..])
+        );
+        let out = into_response(ProxiedResponse {
+            status: 599,
+            headers: HeaderMap::new(),
+            body: boxed_full(Bytes::new()),
+            reason,
+        });
+        assert_eq!(
+            out.extensions()
+                .get::<hyper::ext::ReasonPhrase>()
+                .map(|r| r.as_bytes()),
+            Some(&b"Whatever"[..])
+        );
+    }
+
     /// A legal response with more field lines than hyper's default allows is
     /// forwarded, not refused: no HTTP document bounds the count.
     #[tokio::test]
