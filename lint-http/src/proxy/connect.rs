@@ -7,7 +7,7 @@
 use hyper::body::Incoming;
 use hyper::upgrade::Upgraded;
 use hyper::{service::service_fn, Request, Uri};
-use hyper_util::rt::{TokioExecutor, TokioIo};
+use hyper_util::rt::TokioIo;
 use rustls::server::{ClientHello, ResolvesServerCert};
 use rustls::sign::CertifiedKey;
 use std::sync::Arc;
@@ -103,7 +103,9 @@ pub(super) async fn handle_connect(
         let shared = shared.clone();
         let conn_metadata = conn_metadata.clone();
         let fut: ServiceFuture = Box::pin(async move {
-            handle_inner_request(req, shared, conn_metadata, hyper::http::uri::Scheme::HTTPS).await
+            handle_inner_request(req, shared, conn_metadata, hyper::http::uri::Scheme::HTTPS)
+                .await
+                .map(super::dated_if_own)
         });
         fut
     });
@@ -112,8 +114,7 @@ pub(super) async fn handle_connect(
     // against the shutdown token exactly as the plain accept loop does — the
     // MITM leg was the one connection driver that outlived a graceful shutdown
     // until its client went away on its own.
-    let executor = TokioExecutor::new();
-    let builder = hyper_util::server::conn::auto::Builder::new(executor);
+    let builder = super::client_side_builder();
     let conn = builder.serve_connection_with_upgrades(TokioIo::new(stream), service);
     tokio::pin!(conn);
     tokio::select! {

@@ -76,6 +76,9 @@ pub(super) struct ProxiedResponse {
     /// for a status it has none for, so `599 Whatever` reached the client as
     /// `599 <none>`. The phrase is the origin's to choose.
     pub reason: Option<hyper::ext::ReasonPhrase>,
+    /// Whether the origin wrote this response, which is then sent as received;
+    /// `false` for this proxy's own reply, which gets its own `Date`.
+    pub from_origin: bool,
 }
 
 /// The response-side facts of a completed upstream exchange, ready for
@@ -265,6 +268,7 @@ pub(super) async fn exchange(
         headers: out_headers,
         body: resp_body,
         reason,
+        from_origin: true,
     }
 }
 
@@ -735,6 +739,7 @@ pub(super) fn error_response(status: u16, body: String) -> ProxiedResponse {
         headers,
         body: boxed_full(Bytes::from(body)),
         reason: None,
+        from_origin: false,
     }
 }
 
@@ -748,6 +753,9 @@ pub(super) fn into_response(proxied: ProxiedResponse) -> hyper::Response<Respons
     }
     if let Some(reason) = proxied.reason {
         resp_builder = resp_builder.extension(reason);
+    }
+    if proxied.from_origin {
+        resp_builder = resp_builder.extension(super::OriginAnswer);
     }
     // The streaming body can't be cloned, so fall back to a fresh error
     // response if building fails (it shouldn't: status + filtered headers are
@@ -1135,6 +1143,7 @@ mod tests {
             headers: HeaderMap::new(),
             body: boxed_full(Bytes::new()),
             reason,
+            from_origin: true,
         });
         assert_eq!(
             out.extensions()
