@@ -2354,6 +2354,15 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/uri_template.rs
       line: 74
+- label: RFC 6455 Erratum 3433
+  url: https://errata.rfc-editor.org/eid3433/
+  type: text/html
+  fragments:
+  - label: websocket_handshake_valid
+    snippet: The |Sec-WebSocket-Extensions| header field MAY appear multiple times in an HTTP response (which is logically the same as a single |Sec-WebSocket-Extensions| header field that contains all values).
+    cited_by:
+    - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
+      line: 396
 - label: XML 1.0
   url: https://www.w3.org/TR/xml/
   type: text/html
@@ -3973,7 +3982,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_websocket_version_advertised.rs
       line: 88
     - file: lint-http-rules/src/violations/sec_websocket_extensions.rs
-      line: 117
+      line: 118
     - file: lint-http-rules/src/violations/sec_websocket_version.rs
       line: 187
   - label: accept_patch_header_valid (2)
@@ -6504,7 +6513,7 @@ sources:
     - file: lint-http-core/src/protocol_event.rs
       line: 73
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 386
+      line: 385
     - file: lint-http/src/proxy/websocket/mod.rs
       line: 88
   - label: lint-http-rules/src/helpers/websocket.rs
@@ -6606,19 +6615,19 @@ sources:
     snippet: Extensions not listed by the client MUST NOT be listed.
     cited_by:
     - file: lint-http-rules/src/violations/sec_websocket_extensions.rs
-      line: 201
+      line: 202
   - label: extension repetition
     section: § 9.1
     snippet: extension = extension-token *( ";" extension-param )
     cited_by:
     - file: lint-http-rules/src/violations/sec_websocket_extensions.rs
-      line: 139
+      line: 140
   - label: extension-param alternation
     section: § 9.1
     snippet: extension-param = token [ "=" (token | quoted-string) ]
     cited_by:
     - file: lint-http-rules/src/violations/sec_websocket_extensions.rs
-      line: 168
+      line: 169
   - label: quoted-string parameter note
     section: § 9.1
     snippet: ;When using the quoted-string syntax variant, the value ;after quoted-string unescaping MUST conform to the ;'token' ABNF.
@@ -6638,7 +6647,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_websocket_extensions_syntax.rs
       line: 123
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 388
+      line: 387
   - label: sec_websocket_extensions_syntax (3)
     section: § 9.1
     snippet: If a value is received by either the client or the server during negotiation that does not conform to the ABNF below, the recipient of such malformed data MUST immediately _Fail the WebSocket Connection_.
@@ -6704,7 +6713,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_websocket_headers_consistent.rs
       line: 429
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 152
+      line: 151
     - file: lint-http-rules/src/violations/status.rs
       line: 666
   - label: Sec-WebSocket-Protocol-Client
@@ -6784,7 +6793,7 @@ sources:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 78
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 157
+      line: 156
   - label: singleton_fields_not_repeated (2)
     section: § 11.3.3
     snippet: The |Sec-WebSocket-Accept| header MUST NOT appear more than once in an HTTP response.
@@ -6798,7 +6807,7 @@ sources:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 86
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 466
+      line: 452
   - label: singleton_fields_not_repeated (4)
     section: § 11.3.5
     snippet: However, the |Sec-WebSocket-Version| header field MUST NOT appear more than once in an HTTP request.
@@ -6812,7 +6821,7 @@ sources:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 85
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 457
+      line: 443
   - label: websocket_frame
     section: § 5.1
     snippet: A server MUST NOT mask any frames that it sends to the client.
@@ -7010,145 +7019,137 @@ sources:
     - file: lint-http-rules/src/rules/websocket_frame_rsv_bits.rs
       line: 157
   - label: websocket_handshake_valid
-    section: § 11.3.2
-    snippet: However, the |Sec-WebSocket-Extensions| header field MUST NOT appear more than once in an HTTP response.
-    cited_by:
-    - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 396
-    - file: lint-http-rules/src/violations/sec_websocket_extensions.rs
-      line: 222
-  - label: websocket_handshake_valid (2)
     section: § 4.1
     snippet: If the response includes a |Sec-WebSocket-Extensions| header field and this header field indicates the use of an extension that was not present in the client's handshake (the server has indicated an extension not requested by the client), the client MUST _Fail the WebSocket Connection_.
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 385
-  - label: websocket_handshake_valid (3)
+      line: 384
+  - label: websocket_handshake_valid (2)
     section: § 4.1
     snippet: If the response includes a |Sec-WebSocket-Protocol| header field and this header field indicates the use of a subprotocol that was not present in the client's handshake (the server has indicated a subprotocol not requested by the client), the client MUST _Fail the WebSocket Connection_.
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 455
-  - label: websocket_handshake_valid (4)
+      line: 441
+  - label: websocket_handshake_valid (3)
     section: § 4.1
     snippet: If the response lacks a |Sec-WebSocket-Accept| header field or the |Sec-WebSocket-Accept| contains a value other than the base64-encoded SHA-1 of the concatenation of the |Sec-WebSocket-Key| (as a string, not base64-decoded) with the string "258EAFA5-E914-47DA-95CA-C5AB0DC85B11" but ignoring any leading and trailing whitespace, the client MUST _Fail the WebSocket Connection_.
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 316
-  - label: websocket_handshake_valid (5)
+      line: 315
+  - label: websocket_handshake_valid (4)
     section: § 4.1
     snippet: If the response lacks an |Upgrade| header field or the |Upgrade| header field contains a value that is not an ASCII case-insensitive match for the value "websocket", the client MUST _Fail the WebSocket Connection_.
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 271
-  - label: websocket_handshake_valid (6)
+      line: 270
+  - label: websocket_handshake_valid (5)
     section: § 4.1
     snippet: If the status code received from the server is not 101, the client handles the response per HTTP [RFC2616] procedures.
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 703
-  - label: websocket_handshake_valid (7)
+      line: 689
+  - label: websocket_handshake_valid (6)
     section: § 4.1
     snippet: In particular, the client might perform authentication if it receives a 401 status code; the server might redirect the client using a 3xx status code (but clients are not required to follow them), etc.  Otherwise, proceed as follows.
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 704
-  - label: websocket_handshake_valid (8)
+      line: 690
+  - label: websocket_handshake_valid (7)
     section: § 4.2.1
     snippet: A |Sec-WebSocket-Key| header field with a base64-encoded (see Section 4 of [RFC4648]) value that, when decoded, is 16 bytes in length.
+    cited_by:
+    - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
+      line: 153
+  - label: websocket_handshake_valid (8)
+    section: § 4.2.1
+    snippet: A |Sec-WebSocket-Version| header field, with a value of 13.
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
       line: 154
   - label: websocket_handshake_valid (9)
     section: § 4.2.1
-    snippet: A |Sec-WebSocket-Version| header field, with a value of 13.
-    cited_by:
-    - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 155
-  - label: websocket_handshake_valid (10)
-    section: § 4.2.1
     snippet: including but not limited to any violations of the ABNF grammar specified for the components of the handshake
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 153
-  - label: websocket_handshake_valid (11)
+      line: 152
+  - label: websocket_handshake_valid (10)
     section: § 4.2.2
     snippet: A Status-Line with a 101 response code as per RFC 2616 [RFC2616].
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 710
-  - label: websocket_handshake_valid (12)
+      line: 696
+  - label: websocket_handshake_valid (11)
     section: § 4.2.2
     snippet: A |Sec-WebSocket-Accept| header field.  The value of this header field is constructed by concatenating /key/, defined above in step 4 in Section 4.2.2, with the string "258EAFA5-E914-47DA-95CA-C5AB0DC85B11", taking the SHA-1 hash of this concatenated value to obtain a 20-byte value and base64-encoding (see Section 4 of [RFC4648]) this 20-byte hash.
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 317
+      line: 316
     - file: lint-http-rules/src/violations/sec_websocket_accept.rs
       line: 54
     - file: lint-http-rules/src/violations/sec_websocket_accept.rs
       line: 85
-  - label: websocket_handshake_valid (13)
+  - label: websocket_handshake_valid (12)
     section: § 4.2.2
     snippet: An |Upgrade| header field with value "websocket" as per RFC 2616 [RFC2616].
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 272
+      line: 271
     - file: lint-http-rules/src/violations/upgrade.rs
       line: 210
-  - label: websocket_handshake_valid (14)
+  - label: websocket_handshake_valid (13)
     section: § 4.2.2
     snippet: If the requested service is not available, the server MUST send an appropriate HTTP error code (such as 404 Not Found) and abort the WebSocket handshake.
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 709
-  - label: websocket_handshake_valid (15)
+      line: 695
+  - label: websocket_handshake_valid (14)
     section: § 4.2.2
     snippet: If the server chooses to accept the incoming connection, it MUST reply with a valid HTTP response indicating the following.
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 705
-  - label: websocket_handshake_valid (16)
+      line: 691
+  - label: websocket_handshake_valid (15)
     section: § 4.2.2
     snippet: If the server does not wish to accept this connection, it MUST return an appropriate HTTP error code (e.g., 403 Forbidden) and abort the WebSocket handshake described in this section.
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 708
-  - label: websocket_handshake_valid (17)
+      line: 694
+  - label: websocket_handshake_valid (16)
     section: § 4.2.2
     snippet: If this version does not match a version understood by the server, the server MUST abort the WebSocket handshake described in this section and instead send an appropriate HTTP error code (such as 426 Upgrade Required) and a |Sec-WebSocket-Version| header field indicating the version(s) the server is capable of understanding.
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 156
-  - label: websocket_handshake_valid (18)
+      line: 155
+  - label: websocket_handshake_valid (17)
     section: § 4.2.2
     snippet: The server MAY redirect the client using a 3xx status code [RFC2616].
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 707
-  - label: websocket_handshake_valid (19)
+      line: 693
+  - label: websocket_handshake_valid (18)
     section: § 4.2.2
     snippet: The server can perform additional client authentication, for example, by returning a 401 status code with the corresponding |WWW-Authenticate| header field as described in [RFC2616].
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 706
-  - label: websocket_handshake_valid (20)
+      line: 692
+  - label: websocket_handshake_valid (19)
     section: § 4.2.2
     snippet: if the server does not wish to agree to one of the suggested subprotocols, it MUST NOT send back a |Sec-WebSocket-Protocol| header field in its response
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 456
+      line: 442
   - label: extension
     section: § 4.3
     snippet: extension = extension-token *( ";" extension-param )
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 540
-  - label: websocket_handshake_valid (21)
+      line: 526
+  - label: websocket_handshake_valid (20)
     section: § 9.1
     snippet: any extension parameters, and what constitutes a valid response by a server to a requested set of parameters by a client, will be defined by each such extension.
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 387
+      line: 386
 - label: RFC 6570
   url: https://www.rfc-editor.org/rfc/rfc6570.html
   fragments:
@@ -15680,7 +15681,7 @@ sources:
     - file: lint-http-rules/src/rules/status_101_switching_protocols.rs
       line: 291
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 230
+      line: 229
   - label: status_101_switching_protocols (3)
     section: § 7.8
     snippet: This allows a connection to be upgraded to protocols with the same semantics as HTTP without the latency cost of an additional round trip.
@@ -16064,7 +16065,7 @@ sources:
     - file: lint-http-rules/src/rules/upgrade_header_syntax.rs
       line: 343
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 228
+      line: 227
   - label: protocol grammar
     section: § 7.8
     snippet: protocol = protocol-name ["/" protocol-version] protocol-name = token protocol-version = token
@@ -16254,7 +16255,7 @@ sources:
     snippet: A server MAY choose to ignore the order of preference indicated by the client and select the new protocol(s) based on other factors, such as the nature of the request or the current load on the server.
     cited_by:
     - file: lint-http-rules/src/rules/websocket_handshake_valid.rs
-      line: 229
+      line: 228
 - label: RFC 9111
   url: https://www.rfc-editor.org/rfc/rfc9111.html
   fragments:

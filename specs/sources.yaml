@@ -216,6 +216,14 @@ sources:
     # copies it to the expansion. The RFC's own text is unchanged, so a reader
     # transcribing § 2.1 refuses `'{var}'`; this is where the correction lives.
 
+  - label: RFC 6455 Erratum 3433
+    url: https://errata.rfc-editor.org/eid3433/
+    type: text/html
+    # A Verified erratum replacing § 11.3.2's "MUST NOT appear more than once
+    # in an HTTP response" with its opposite: § 4.2.2 already lets a server list
+    # its extensions over several lines, so the registration contradicted the
+    # handshake it registers a field for.
+
   - label: XML 1.0
     url: https://www.w3.org/TR/xml/
     type: text/html
