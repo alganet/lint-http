@@ -218,6 +218,9 @@ enabled = true
 [rules.basic_auth_base64_valid]
 enabled = true
 
+[rules.basic_challenge_valid]
+enabled = true
+
 [rules.bearer_challenge_valid]
 enabled = true
 
@@ -1431,6 +1434,15 @@ severity = "error"
 
 [violations.base64_quantum_malformed]
 # Value is not a whole number of base64 groups
+severity = "error"
+
+[violations.basic_challenge_charset_invalid]
+# A Basic challenge's charset is a value RFC 7617 does not allow
+severity = "warn"
+
+[violations.basic_challenge_realm_missing]
+# A Basic challenge carries no realm
+# MUST obliges the sender, so this defaults to error.
 severity = "error"
 
 [violations.basic_credentials_control_character_forbidden]

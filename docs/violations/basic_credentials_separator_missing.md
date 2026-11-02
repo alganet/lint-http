@@ -18,7 +18,7 @@ _Written where it is reported: this defect's message names the value that caused
 
 ## Specifications
 
-- [RFC 7617 §2](https://www.rfc-editor.org/rfc/rfc7617.html#section-2): The 'Basic' Authentication Scheme — `user-pass = userid ":" password`, base64-encoded, with control characters forbidden in either half
+- [RFC 7617 §2](https://www.rfc-editor.org/rfc/rfc7617.html#section-2): The 'Basic' Authentication Scheme — a challenge's REQUIRED realm, and `user-pass = userid ":" password`, base64-encoded, with control characters forbidden in either half
 
 ## Configuration
 

@@ -18,7 +18,7 @@ A **`MUST`** binding the sender of the message, so a finding here reports at `er
 
 ## Specifications
 
-- [RFC 7617 §2](https://www.rfc-editor.org/rfc/rfc7617.html#section-2): The 'Basic' Authentication Scheme — `user-pass = userid ":" password`, base64-encoded, with control characters forbidden in either half
+- [RFC 7617 §2](https://www.rfc-editor.org/rfc/rfc7617.html#section-2): The 'Basic' Authentication Scheme — a challenge's REQUIRED realm, and `user-pass = userid ":" password`, base64-encoded, with control characters forbidden in either half
 
 ## Configuration
 
