@@ -58,7 +58,7 @@
 //! ceremony.
 
 use crate::helpers::headers::trim_ows;
-use crate::helpers::list::split_commas_respecting_quotes;
+use crate::helpers::list::{split_commas_respecting_quotes, split_top_level_as_written};
 use base64::Engine;
 
 /// One field carrying an authentication production, in the two spellings a
@@ -253,7 +253,7 @@ pub fn split_and_group_challenges(s: &str) -> (Vec<String>, Vec<AuthDefect<'_>>)
     if trim_ows(s).is_empty() {
         return (Vec::new(), Vec::new());
     }
-    let members: Vec<&str> = split_commas_respecting_quotes(s);
+    let members: Vec<&str> = split_top_level_as_written(s, b",");
     let mut challenges: Vec<String> = Vec::new();
     let mut defects: Vec<AuthDefect<'_>> = Vec::new();
     // **A scheme written alone took no parameters**, and the next member is no
@@ -266,8 +266,17 @@ pub fn split_and_group_challenges(s: &str) -> (Vec<String>, Vec<AuthDefect<'_>>)
     // has been reported against it: one comma, one repair, however many
     // parameters follow it. The members after it are set aside unread, as a
     // parameter before any scheme is: there is no challenge to read them in.
+    //
+    // **Unless a space follows the scheme before the comma.** `Basic ,
+    // realm="x"` is the scheme, its `1*SP`, and a `#auth-param` whose first
+    // member is empty, which § 5.6.1.2's recipient derives and every browser
+    // reads as `Basic`'s realm. The parameter is the scheme's, and the comma
+    // is the empty member the sender must not generate. Reading the space as
+    // the comma's `OWS` told the operator the realm belonged to no challenge.
     // cite(RFC 9110 § 11.3): "challenge   = auth-scheme [ 1*SP ( token68 / #auth-param ) ]"
+    // cite(RFC 9110 § 5.6.1.2): "#element => [ element ] *( OWS "," OWS [ element ] )"
     let mut scheme_alone: Option<&str> = None;
+    let mut scheme_spaced = false;
     let mut stray_reported = false;
 
     for m in members {
@@ -275,7 +284,11 @@ pub fn split_and_group_challenges(s: &str) -> (Vec<String>, Vec<AuthDefect<'_>>)
         // remove, and it removes exactly that — the `str::trim` this replaced
         // also took %xA0 and %x85 off a member's ends, which are `obs-text` and
         // are two of the octets the `auth-scheme` check below exists to name.
-        let mm = m;
+        // The member is split as written so that the space after a scheme
+        // written alone can still be asked about.
+        let mm = trim_ows(m);
+        let lead = m.len() - m.trim_start_matches([' ', '\t']).len();
+        let spaced = m[lead + mm.len()..].starts_with(' ');
         if mm.is_empty() {
             if !defects.contains(&AuthDefect::EmptyMember) {
                 defects.push(AuthDefect::EmptyMember);
@@ -318,7 +331,16 @@ pub fn split_and_group_challenges(s: &str) -> (Vec<String>, Vec<AuthDefect<'_>>)
         if is_new {
             challenges.push(mm.to_string());
             scheme_alone = (!mm.contains(is_sp_or_htab)).then_some(mm);
+            scheme_spaced = spaced;
             stray_reported = false;
+        } else if let (Some(scheme), true) = (scheme_alone, scheme_spaced) {
+            if !defects.contains(&AuthDefect::EmptyMember) {
+                defects.push(AuthDefect::EmptyMember);
+            }
+            if let Some(last) = challenges.last_mut() {
+                *last = format!("{scheme} {mm}");
+            }
+            scheme_alone = None;
         } else if let Some(scheme) = scheme_alone {
             if !stray_reported {
                 stray_reported = true;
@@ -2057,6 +2079,30 @@ mod tests {
             }],
             "one comma is one finding, however many parameters follow it"
         );
+    }
+
+    /// A space after the scheme opens its parameter list, so the comma after
+    /// it is an empty member of that list and the parameters are the
+    /// scheme's: every browser in greenbytes' `simplebasiccomma` test reads
+    /// `Basic , realm="foo"` as `Basic`'s realm. A tab is no `1*SP`, and
+    /// leaves the scheme alone.
+    #[rstest]
+    #[case("Basic , realm=\"x\", charset=\"UTF-8\"", &["Basic realm=\"x\", charset=\"UTF-8\""], AuthDefect::EmptyMember)]
+    #[case("Basic  ,realm=\"x\"", &["Basic realm=\"x\""], AuthDefect::EmptyMember)]
+    #[case("Basic , , realm=\"x\"", &["Basic realm=\"x\""], AuthDefect::EmptyMember)]
+    #[case(
+        "Basic\t, realm=\"x\"",
+        &["Basic"],
+        AuthDefect::ParameterAfterSchemeAlone { scheme: "Basic", parameter: "realm=\"x\"" }
+    )]
+    fn a_space_after_a_scheme_opens_its_parameters(
+        #[case] value: &str,
+        #[case] challenges: &[&str],
+        #[case] defect: AuthDefect<'static>,
+    ) {
+        let (got, defects) = split_and_group_challenges(value);
+        assert_eq!(got, challenges, "{value:?}");
+        assert_eq!(defects, [defect], "{value:?}");
     }
 
     #[test]

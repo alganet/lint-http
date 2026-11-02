@@ -82,6 +82,13 @@ defects! {
     /// own account. It may sit between two challenges that are each well
     /// formed, which is why the sentence it cites is the list's.
     ///
+    /// **It is also the comma after a scheme's space**, `Basic , realm="x"`:
+    /// the space is the scheme's `1*SP`, so the `#auth-param` after it opens
+    /// with an empty member, and the realm is `Basic`'s. That value drew
+    /// [`CHALLENGE_SCHEME_MISSING`], whose sentence says the parameter
+    /// belongs to no challenge, while every browser in greenbytes'
+    /// `simplebasiccomma` test gave `Basic` the realm.
+    ///
     /// A value with nothing in it is not one: `#challenge` is `[ 1#challenge
     /// ]`, and that is the list with no members, on a 401 the status entry's
     /// finding.
@@ -101,7 +108,9 @@ defects! {
     /// list has not had an `auth-scheme` yet, or the challenge before it is a
     /// scheme written alone, `Basic, realm="x"`. A scheme followed by a comma
     /// took no `1*SP`, so it took no parameters, and the member after the
-    /// comma is one of `#challenge` whose scheme is missing.
+    /// comma is one of `#challenge` whose scheme is missing. A scheme followed
+    /// by a space and then the comma did take it, and is
+    /// [`CHALLENGE_MEMBER_EMPTY`]'s.
     ///
     /// **Not [`AUTH_SCHEME_CHARACTER_FORBIDDEN`] on `Basic,`**, which is what
     /// the second shape drew while the grouping joined the parameter onto the
