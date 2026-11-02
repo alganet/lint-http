@@ -530,6 +530,11 @@ knowing:
   message the proxy's parser refused (two differing `Content-Length` lines, an
   unparseable status line): it holds the parser's reason, and
   `response_malformed` reports it against the origin.
+- `withheld_from_client` appears when the proxy answered the client `502` in
+  place of the origin's response, with the reason (a transfer coding the
+  client's connection cannot be told of). `response` is still the origin's,
+  and is linted as such; a later exchange reads this one as the `502` the
+  client was handed, so a cookie or validator it carried counts as never sent.
 - `request.body` and `response.body` appear, base64-encoded, only when
   `general.captures_include_body` is set. `body_length` is the number of octets
   read either way, and `request_body_over_limit` / `response_body_over_limit`

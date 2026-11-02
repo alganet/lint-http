@@ -267,7 +267,7 @@ pub(super) async fn exchange(
     // `ETag` now, and may send them on a request that completes first. The
     // exchange is held in flight under the id its record will carry, so a
     // reading of what the client may have been handed sees it until then.
-    let in_flight = assemble_transaction(
+    let mut in_flight = assemble_transaction(
         &facts,
         ResponseFacts {
             status: response.status,
@@ -279,6 +279,7 @@ pub(super) async fn exchange(
         },
         started.elapsed().as_millis() as u64,
     );
+    in_flight.withheld_from_client = refused.clone();
     shared.state.begin_in_flight(&in_flight);
 
     // Commit once both body halves have finished streaming — the request body
@@ -289,7 +290,7 @@ pub(super) async fn exchange(
         shared.clone(),
         facts,
         started,
-        in_flight.id,
+        in_flight,
         response,
         body_done,
         done_rx,
@@ -384,7 +385,7 @@ fn spawn_commit(
     shared: Arc<Shared>,
     facts: RequestFacts,
     started: Instant,
-    id: uuid::Uuid,
+    in_flight: crate::http_transaction::HttpTransaction,
     response: ResponseFacts,
     body_done: oneshot::Receiver<CapturedBody>,
     done_rx: oneshot::Receiver<CapturedBody>,
@@ -402,7 +403,7 @@ fn spawn_commit(
                 sequence_number = facts.sequence_number,
                 "dropped transaction: body capture never resolved"
             );
-            shared.state.abandon_in_flight(id);
+            shared.state.abandon_in_flight(in_flight.id);
             return;
         };
         let mut tx = assemble_transaction(
@@ -416,7 +417,8 @@ fn spawn_commit(
             started.elapsed().as_millis() as u64,
         );
         // The record of the exchange held in flight since its header section.
-        tx.id = id;
+        tx.id = in_flight.id;
+        tx.withheld_from_client = in_flight.withheld_from_client;
         tx.request.body_length = Some(req_cap.total);
         tx.request.body_interrupted = !req_cap.complete;
         tx.request.trailers = req_cap.trailers;
@@ -2068,5 +2070,6 @@ mod tests {
         );
         assert!(!response.body_interrupted);
         assert_eq!(response.body_length, Some(if head_only { 0 } else { 4 }));
+        assert_eq!(tx.withheld_from_client.is_some(), answered == 502);
     }
 }
