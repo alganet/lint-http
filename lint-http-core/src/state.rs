@@ -129,7 +129,8 @@ impl StateStore {
         let deque = inner.store.entry(key.clone()).or_default();
         // One deep clone into an `Arc`; every later read clones only the
         // `Arc` (a refcount bump) instead of the whole transaction.
-        deque.push_front(Arc::new(tx.clone()));
+        // A later exchange reads what the client was handed.
+        deque.push_front(Arc::new(tx.as_the_client_received_it().into_owned()));
         if deque.len() > self.max_history {
             deque.pop_back();
         }
@@ -165,7 +166,7 @@ impl StateStore {
         self.inner
             .write()
             .in_flight
-            .insert(tx.id, Arc::new(tx.clone()));
+            .insert(tx.id, Arc::new(tx.as_the_client_received_it().into_owned()));
     }
 
     /// Stop holding the exchange `id` in flight without recording it: its
@@ -921,6 +922,41 @@ mod tests {
         assert_eq!(history[0].response.as_ref().unwrap().status, 204);
         assert_eq!(history[1].response.as_ref().unwrap().status, 203);
         assert_eq!(history[2].response.as_ref().unwrap().status, 202);
+    }
+
+    /// An answer the proxy withheld is in the history as the 502 the client
+    /// was handed, both while in flight and once recorded: its `Set-Cookie`
+    /// was never sent to the client. One it relayed is kept as it is.
+    #[rstest]
+    #[case::withheld(Some("a coding the client cannot be told of"), 502, false)]
+    #[case::relayed(None, 200, true)]
+    fn the_history_holds_what_the_client_was_handed(
+        #[case] withheld: Option<&str>,
+        #[case] status: u16,
+        #[case] cookie_kept: bool,
+    ) {
+        let store = StateStore::new(300, 10);
+        let client = make_client();
+        let resource = "http://example.com/coded";
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("set-cookie", "sid=2")],
+        );
+        tx.client = client.clone();
+        tx.request.uri = resource.to_string();
+        tx.withheld_from_client = withheld.map(str::to_string);
+
+        store.begin_in_flight(&tx);
+        let held = store.in_flight();
+        store.record_transaction(&tx);
+        let history = store.get_history(&client, resource);
+        for seen in [&held[0], &history[0]] {
+            let resp = seen.response.as_ref().expect("a response");
+            assert_eq!(resp.status, status);
+            assert_eq!(resp.headers.contains_key("set-cookie"), cookie_kept);
+        }
+        // The record itself is the origin's, for the rules judging it.
+        assert_eq!(tx.response.as_ref().unwrap().status, 200);
     }
 
     #[test]

@@ -257,6 +257,19 @@ pub struct HttpTransaction {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub upgrade_protocol: Option<String>,
 
+    /// Why this proxy answered the client `502` in place of `response`, when
+    /// it did: the origin's answer is one the client's connection cannot be
+    /// told of, such as a transfer coding beneath `chunked` on a hop that
+    /// cannot carry `Transfer-Encoding`.
+    ///
+    /// **`response` stays the origin's message**, since the linting is about
+    /// it, and the record is judged as such. What the client was handed is
+    /// the 502, so a later exchange reads this one as
+    /// [`Self::as_the_client_received_it`] gives it: a client that kept its
+    /// old cookie was never sent the new one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub withheld_from_client: Option<String>,
+
     pub violations: Vec<Violation>,
 }
 
@@ -293,8 +306,30 @@ impl HttpTransaction {
             request_body_over_limit: false,
             response_body_over_limit: false,
             upgrade_protocol: None,
+            withheld_from_client: None,
             violations: Vec::new(),
         }
+    }
+
+    /// This exchange as a later one reads it in the history: the response the
+    /// client was handed. That is the recorded one unless this proxy
+    /// [withheld it](Self::withheld_from_client), and then it is the proxy's
+    /// own `502`, marked as the proxy's, carrying none of the origin's fields.
+    pub fn as_the_client_received_it(&self) -> std::borrow::Cow<'_, Self> {
+        if self.withheld_from_client.is_none() {
+            return std::borrow::Cow::Borrowed(self);
+        }
+        let mut handed = self.clone();
+        handed.upstream_never_answered = true;
+        handed.response_body = None;
+        if let Some(resp) = handed.response.as_mut() {
+            resp.status = 502;
+            resp.headers = HeaderMap::new();
+            resp.body_length = None;
+            resp.body_interrupted = false;
+            resp.trailers = None;
+        }
+        std::borrow::Cow::Owned(handed)
     }
 
     /// When this request left.
