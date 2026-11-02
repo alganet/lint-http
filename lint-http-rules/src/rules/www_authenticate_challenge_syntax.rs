@@ -1213,6 +1213,7 @@ mod tests {
     #[case("Basic realm=\"a\", , Bearer error=", &["challenge_member_empty", "auth_param_value_empty"])]
     #[case("realm=\"x\", Basic charset=", &["challenge_scheme_missing", "auth_param_value_empty"])]
     #[case("Basic, realm=\"x\", Bearer charset=", &["challenge_scheme_missing", "auth_param_value_empty"])]
+    #[case("Basic , realm=\"x\", Bearer charset=", &["challenge_member_empty", "auth_param_value_empty"])]
     #[case("Basic realm=\"a\", , , Bearer", &["challenge_member_empty"])]
     #[case("Basic realm=\"a\", charset=\"UTF-8\", Bearer realm=\"b\"", &[])]
     fn every_defect_in_a_challenge_list_is_reported(
