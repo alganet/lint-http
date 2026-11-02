@@ -953,9 +953,10 @@ fn structured_digest_defect(value: &str) -> Vec<Defect> {
 
         // The `:`-delimited base64 form, whose grammar the structured-fields
         // helper owns (hand-rolling it here was a second transcription of the
-        // same rule).
+        // same rule). Asked only as far as the alphabet: an "=" before the end
+        // fails § 4.2.7's decoding, and the decode below says where.
         // cite(RFC 9530 § 2): "value is a Byte Sequence (Section 3.3.5 of [STRUCTURED-FIELDS]) that conveys an encoded version of the byte output produced by the digest calculation."
-        if !crate::helpers::structured_fields::is_byte_sequence(&encoded) {
+        if crate::helpers::structured_fields::byte_sequence_content(&encoded).is_none() {
             out.push(Defect::named(
                 &DIGEST_VALUE_MALFORMED,
                 format!(
@@ -1413,6 +1414,13 @@ mod tests {
     #[case::legacy_bad_base64("digest", "sha-256=!!!", "base64_character_forbidden")]
     #[case::structured_bad_base64("content-digest", "sha-256=:YWJ:", "base64_quantum_malformed")]
     #[case::structured_pad_bits("content-digest", "sha-256=:YWJ=:", "base64_pad_bits_invalid")]
+    // An "=" before the end is no Byte Sequence, and the decode says which
+    // quantum it broke rather than the gate saying only that.
+    #[case::structured_padding_inside(
+        "content-digest",
+        "sha-256=:YW=Jj+/8:",
+        "base64_quantum_malformed"
+    )]
     #[case::want_weight_not_an_integer(
         "want-content-digest",
         "sha-256=1.5",

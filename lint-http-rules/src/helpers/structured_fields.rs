@@ -241,28 +241,47 @@ pub(crate) fn is_quoted_string(s: &str) -> bool {
     false
 }
 
-pub(crate) fn is_byte_sequence(s: &str) -> bool {
+/// The `b64_content` between a Byte Sequence's colons, if the text gets past
+/// § 4.2.7's delimiters and its alphabet; `None` otherwise.
+///
+/// The steps before the decoding, apart, for a caller that decodes the content
+/// itself and names how the decoding failed: a digest's value says which
+/// quantum is malformed, where [`is_byte_sequence`] can only say it is no Byte
+/// Sequence.
+pub(crate) fn byte_sequence_content(s: &str) -> Option<&str> {
     let bytes = s.as_bytes();
     // cite(RFC 9651 § 4.2.7): "If the first character of input_string is not ":", fail parsing."
     // cite(RFC 9651 § 4.2.7): "If there is not a ":" character before the end of input_string, fail parsing."
     if bytes.len() < 2 || bytes[0] != b':' || bytes[bytes.len() - 1] != b':' {
-        return false;
+        return None;
     }
     let inner = &s[1..s.len() - 1];
     // Nothing above requires `inner` to be non-empty, and nothing below rejects it
     // for being empty: `::` is a Byte Sequence carrying zero bytes.
     //
-    // This is the one place where Appendix C's ABNF and the algorithm genuinely
-    // disagree, and the algorithm wins by the appendix's own instruction. The ABNF
-    // is `base64 = *( ALPHA / DIGIT / "+" / "/" ) *"="`, which admits "=" only as a
-    // suffix; the sentence cited below admits it anywhere in the content, and that
-    // is what this accepts. Padding is the caller's problem either way -- § 4.2.7
-    // has parsers synthesize it rather than demand it.
-    //
     // cite(RFC 9651 § 4.2.7): "If b64_content contains a character not included in ALPHA, DIGIT, "+", "/", and "=", fail parsing."
     inner
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '/' || c == '=')
+        .then_some(inner)
+}
+
+pub(crate) fn is_byte_sequence(s: &str) -> bool {
+    let Some(inner) = byte_sequence_content(s) else {
+        return false;
+    };
+    // The alphabet is not the last step. The next one decodes, and a decoding
+    // that fails fails the parse; RFC 4648's "=" pads the end of the encoding
+    // and nothing else, so `=aGVsbG8=` and `a=GVsbG8=` decode in no
+    // implementation. This used to stop at the alphabet, reading the sentence
+    // above as admitting "=" anywhere. What § 4.2.7 asks parsers to tolerate is
+    // the padding's *amount* -- absent, or a decoder that cannot refuse the
+    // wrong count -- so a run of "=" at the end is accepted however long, which
+    // is Appendix C's `*( ALPHA / DIGIT / "+" / "/" ) *"="` exactly.
+    //
+    // cite(RFC 9651 § 4.2.7): "Let binary_content be the result of base64-decoding [RFC4648] b64_content, synthesizing padding if necessary (note the requirements about recipient behavior below). If base64 decoding fails, parsing fails."
+    // cite(RFC 4648 § 4): "When fewer than 24 input bits are available in an input group, bits with value zero are added (on the right) to form an integral number of 6-bit groups. Padding at the end of the data is performed using the '=' character."
+    !inner.trim_end_matches('=').contains('=')
 }
 
 /// Validate an SF `key` -- a parameter key or a Dictionary member key.
@@ -883,6 +902,20 @@ pub(crate) fn parse_inner_list(head: &str) -> Option<SfDefect> {
             return Some(defect.within(message));
         }
     }
+    // The members derive, and the splitter that cut them trimmed SP and HTAB
+    // from each, which is the top-level structure's OWS and not this one's:
+    // inside an Inner List only SP is discarded, and a tab after a member is a
+    // character that is neither SP nor ")". `(1\t 42)` read as `(1 42)`.
+    // cite(RFC 9651 § 4.2.1.2): "If the first character of input_string is not SP or ")", fail parsing."
+    if find_char_outside_quotes(inner, '\t').is_some() {
+        return Some(SfDefect::at(
+            SfDefectKind::ValueMalformed,
+            format!(
+                "a tab inside the inner list '{}', where only spaces separate its members",
+                crate::helpers::shown::shown_in_finding(head)
+            ),
+        ));
+    }
     None
 }
 
@@ -1302,6 +1335,24 @@ mod tests {
         }
     }
 
+    /// Only SP separates the members of an Inner List. The first row is the
+    /// httpwg suite's "wrong whitespace list of lists", which read as `(1 42)`.
+    #[rstest]
+    #[case::beside_the_space("(1\t 42)", true)]
+    #[case::alone("(1\t42)", true)]
+    #[case::leading("(\t1)", true)]
+    #[case::before_the_close("(1\t)", true)]
+    #[case::spaces("(1  42)", false)]
+    fn a_tab_inside_an_inner_list_fails_it(#[case] head: &str, #[case] fails: bool) {
+        let found = parse_inner_list(head);
+        assert_eq!(
+            found.is_some(),
+            fails,
+            "{head:?}: {:?}",
+            found.map(|d| d.message)
+        );
+    }
+
     /// An Item's bare item is the text before its first `;` outside a String,
     /// as written: a trailing %xA0, read as U+00A0, is an octet the sender put
     /// in the value, and `str::trim` would have handed back the value without
@@ -1490,6 +1541,12 @@ mod tests {
     #[case(":", false)]
     #[case(":YWJj", false)]
     #[case(":YW Jj:", false)]
+    // The httpwg suite's two must_fail paddings, and two of its can_fail ones,
+    // which § 4.2.7 has a parser tolerate.
+    #[case::padding_at_beginning(":=aGVsbG8=:", false)]
+    #[case::padding_in_middle(":a=GVsbG8=:", false)]
+    #[case::unpadded(":aGVsbG8:", true)]
+    #[case::extra_padding(":aGVsbG8==:", true)]
     fn byte_sequence(#[case] input: &str, #[case] valid: bool) {
         assert_eq!(is_byte_sequence(input), valid, "{input:?}");
     }
