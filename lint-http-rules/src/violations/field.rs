@@ -91,6 +91,15 @@ pub const RFC_9113_8_2_2: SpecRef = SpecRef {
            sentence of the two that closes the list of names",
 };
 
+/// Field Validity: the characters HTTP/2 refuses in a field name and a field
+/// value, among them whitespace at either end of a value.
+pub const RFC_9113_8_2_1: SpecRef = SpecRef {
+    spec: "RFC 9113",
+    section: Some("8.2.1"),
+    url: "https://www.rfc-editor.org/rfc/rfc9113.html#section-8.2.1",
+    note: "Field Validity — a field value MUST NOT start or end with SP or HTAB, and a message that does is malformed",
+};
+
 /// The other half, and the reason the pair exists: HTTP/3 states the same
 /// requirement in its own document, enumerating nothing.
 pub const RFC_9114_4_2: SpecRef = SpecRef {
@@ -191,6 +200,32 @@ defects! {
         message: "",
         default_severity: Severity::Error,
         spec: &[RFC_9113_8_2_2, RFC_9114_4_2],
+        strength: Strength::Must,
+    }
+
+    /// A field value carried over HTTP/2 that starts or ends with SP or HTAB.
+    ///
+    /// **Only HTTP/2 writes this down.** HTTP/1.1 prints `OWS` around a field
+    /// value and its parser removes it, so whitespace there is framing and
+    /// never reaches a value; HTTP/2 carries the value's octets as they were
+    /// encoded, and § 8.2.1 refuses the two characters at its ends outright.
+    /// HTTP/3 has no such sentence of its own (RFC 9114 § 4.1.2 speaks of
+    /// "invalid characters"), so a value read over HTTP/3 is not asked.
+    ///
+    /// `error`, and `Must`: the message is malformed, and § 8.1.1 has an
+    /// intermediary that detects one refuse to forward it, so a strict hop
+    /// between the sender and its peer resets the stream. A recipient that
+    /// trims instead reads the value the sender meant, which is why the repair
+    /// is only to stop writing the whitespace.
+    ///
+    // cite(RFC 9113 § 8.2.1): "A field value MUST NOT start or end with an ASCII whitespace character (ASCII SP or HTAB, 0x20 or 0x09)."
+    // cite(RFC 9113 § 8.1.1): "Intermediaries that process HTTP requests or responses (i.e., any intermediary not acting as a tunnel) MUST NOT forward a malformed request or response."
+    FIELD_VALUE_WHITESPACE_FORBIDDEN = {
+        id: "field_value_whitespace_forbidden",
+        title: "An HTTP/2 field value starts or ends with whitespace",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_9113_8_2_1],
         strength: Strength::Must,
     }
 

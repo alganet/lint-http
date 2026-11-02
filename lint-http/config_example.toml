@@ -565,6 +565,9 @@ enabled = true
 [rules.host_header]
 enabled = true
 
+[rules.http2_field_values_valid]
+enabled = true
+
 [rules.http2_pseudo_headers_valid]
 enabled = true
 
@@ -2534,6 +2537,11 @@ severity = "info"
 [violations.field_response_context_misdirected]
 # A response context field is written in a request
 severity = "info"
+
+[violations.field_value_whitespace_forbidden]
+# An HTTP/2 field value starts or ends with whitespace
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
 
 [violations.forwarded_element_whitespace_forbidden]
 # Forwarded element holds whitespace its grammar does not admit

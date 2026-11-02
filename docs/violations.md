@@ -322,6 +322,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [field_obsolete](violations/field_obsolete.md) — A field the registry has retired is present
 - [field_request_context_misdirected](violations/field_request_context_misdirected.md) — A request context field is written in a response
 - [field_response_context_misdirected](violations/field_response_context_misdirected.md) — A response context field is written in a request
+- [field_value_whitespace_forbidden](violations/field_value_whitespace_forbidden.md) — An HTTP/2 field value starts or ends with whitespace
 - [forwarded_element_whitespace_forbidden](violations/forwarded_element_whitespace_forbidden.md) — Forwarded element holds whitespace its grammar does not admit
 - [forwarded_pair_equals_missing](violations/forwarded_pair_equals_missing.md) — Forwarded pair is written without its '='
 - [forwarded_pair_value_empty](violations/forwarded_pair_value_empty.md) — Forwarded pair is written with no value after its '='
