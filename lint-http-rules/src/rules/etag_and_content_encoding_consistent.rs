@@ -398,6 +398,19 @@ mod tests {
         assert_eq!(found.len(), 1, "{found:?}");
     }
 
+    /// **The scope this rule is wired to, asserted rather than assumed.** The
+    /// tests here hand the rule its history, and the engine builds that
+    /// history from the query: scoped to one client, the gzip body one client
+    /// was sent and the identity body another was sent under the same strong
+    /// tag were never compared, and that is the pair § 8.8.1 names.
+    #[test]
+    fn a_strong_tag_is_compared_across_every_client() {
+        assert_eq!(
+            crate::rules::query_type_for("etag_and_content_encoding_consistent"),
+            Some(crate::queries::QueryType::ByResourceAll),
+        );
+    }
+
     /// No history, nothing to compare.
     #[test]
     fn a_first_response_has_nothing_to_conflict_with() {

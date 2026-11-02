@@ -1377,6 +1377,15 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
         QueryType::ByResourceAll,
     ),
     (&vary_consistent::VaryConsistent, QueryType::ByResourceAll),
+    // A strong tag is the origin's claim about the resource, unique across
+    // every representation it serves, whoever asked: the gzip body one client
+    // accepted and the identity body another did not are the pair § 8.8.1
+    // names, and one client, sending one Accept-Encoding, rarely sees both.
+    // cite(RFC 9110 § 8.8.1): "A strong validator is unique across all versions of all representations associated with a particular resource over time."
+    (
+        &etag_and_content_encoding_consistent::EtagAndContentEncodingConsistent,
+        QueryType::ByResourceAll,
+    ),
     // A write's precondition is evaluated against the state any client's
     // write left, and its heuristic half against what this client was sent;
     // see `conditional_request_handling`'s `LastSeen`.
@@ -1439,10 +1448,6 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
         QueryType::ByResource,
     ),
     (&s_max_age_enforced::SMaxAgeEnforced, QueryType::ByResource),
-    (
-        &etag_and_content_encoding_consistent::EtagAndContentEncodingConsistent,
-        QueryType::ByResource,
-    ),
     (
         &vary_and_cors_consistent::VaryAndCorsConsistent,
         QueryType::ByResource,
