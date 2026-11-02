@@ -580,6 +580,15 @@ fn with_causes(error: &(dyn std::error::Error + 'static)) -> String {
 // cite(RFC 9110 § 7.6.3): "A proxy MUST send an appropriate Via header field, as described below, in each message that it forwards."
 // cite(RFC 9110 § 7.6.2): "Each intermediary that receives a TRACE or OPTIONS request containing a Max-Forwards header field MUST check and update its value prior to forwarding the request."
 ///
+/// **An HTTP/1.0 request goes upstream as HTTP/1.0, for the same reason,
+/// against § 2.3's MUST.** Sent as HTTP/1.1, it let the origin answer with
+/// what only an HTTP/1.1 client may be sent (a transfer coding, a persistent
+/// connection), and the record paired that answer with the client's
+/// HTTP/1.0 request, so the origin was reported for sending it. The origin
+/// now answers the version the client spoke. An HTTP/2 origin is sent an
+/// HTTP/2 request whatever the client spoke.
+// cite(RFC 9112 § 2.3): "Intermediaries that process HTTP messages (i.e., all intermediaries other than those acting as tunnels) MUST send their own HTTP-version in forwarded messages, unless it is purposefully downgraded as a workaround for an upstream issue."
+///
 /// **A request that came over HTTP/2 or HTTP/3 has its `cookie` fields joined
 /// into one.** Both let a client split the field into crumbs, and Chrome does,
 /// and both require the crumbs joined with `"; "` before the message enters an
@@ -598,6 +607,9 @@ pub(super) fn upstream_request_builder(
     shared: &Arc<Shared>,
 ) -> hyper::http::request::Builder {
     let mut builder = Request::builder().method(method).uri(uri);
+    if client_version == "HTTP/1.0" {
+        builder = builder.version(hyper::Version::HTTP_10);
+    }
     let generated_host = forwarded_host(uri);
     let mut host_written = false;
     let joined_cookie = matches!(client_version, "HTTP/2.0" | "HTTP/3.0")
@@ -1930,6 +1942,56 @@ mod tests {
             "{head:?}"
         );
         assert_eq!(head.matches("chunked").count(), 1, "{head:?}");
+    }
+
+    /// The origin is asked in the version an HTTP/1.x client spoke: an HTTP/1.0
+    /// request sent on as HTTP/1.1 drew an answer only an HTTP/1.1 client may be
+    /// sent.
+    #[rstest::rstest]
+    #[case::http_1_0("HTTP/1.0", "GET /line HTTP/1.0")]
+    #[case::http_1_1("HTTP/1.1", "GET /line HTTP/1.1")]
+    #[tokio::test]
+    async fn the_origin_is_asked_in_the_clients_http_1_version(
+        #[case] version: &str,
+        #[case] line: &str,
+    ) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            while let Ok((mut sock, _)) = listener.accept().await {
+                let mut buf = [0u8; 4096];
+                let n = sock.read(&mut buf).await.unwrap_or(0);
+                let head = String::from_utf8_lossy(&buf[..n]);
+                let first = head.lines().next().unwrap_or_default().to_string();
+                let answer = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{first}",
+                    first.len()
+                );
+                let _ = sock.write_all(answer.as_bytes()).await;
+            }
+        });
+        let mut temp = crate::temp_files::TempFiles::new();
+        let (shared, _tmp, _cw) = crate::proxy::test_support::make_shared_with_cfg(
+            Arc::new(crate::config::Config::default()),
+            None,
+            &mut temp,
+        )
+        .await
+        .unwrap();
+        let (body, body_done) = tee_body::tee(boxed_empty(), 1024);
+        let mut facts = test_facts();
+        facts.version = version.to_string();
+        facts.uri_str = format!("http://{addr}/line");
+        let req = ProxiedRequest {
+            facts,
+            uri: format!("http://{addr}/line").parse().unwrap(),
+            body,
+            body_done,
+        };
+        let out = exchange(req, &shared, Instant::now()).await;
+        let echoed = out.body.collect().await.unwrap().to_bytes();
+        assert_eq!(String::from_utf8_lossy(&echoed), line);
     }
 
     /// An origin's gzip beneath chunked is relayed to an HTTP/1.1 client, which

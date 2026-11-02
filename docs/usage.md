@@ -295,7 +295,9 @@ RFC 9110 §7.6.3 asks a proxy to. A `Via` changes what an origin sends back (a
 default nginx stops compressing for it), and the point is to lint the exchange
 the client would have had without the proxy. For the same reason it forwards
 `Max-Forwards` as received rather than decrementing it (§7.6.2), so a `TRACE`
-with `Max-Forwards: 0` reaches the origin instead of being answered here. A
+with `Max-Forwards: 0` reaches the origin instead of being answered here, and
+an HTTP/1.0 request goes upstream as HTTP/1.0 rather than in the proxy's own
+version (RFC 9112 §2.3), so the origin answers the client it would have had. A
 forwarded response keeps the origin's reason phrase and gains no `Date` the
 origin did not send; the proxy's own replies (an error, its CA certificate)
 carry a `Date` of their own. It does
