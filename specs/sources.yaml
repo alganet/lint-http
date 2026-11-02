@@ -208,6 +208,14 @@ sources:
     # Status section. That is what makes the field citable to its own
     # specification rather than to a third party describing it.
 
+  - label: RFC 6570 Erratum 6937
+    url: https://errata.rfc-editor.org/eid6937/
+    type: text/html
+    # A Verified erratum (2022-05-06) correcting § 2.1's `literals`, which left
+    # the apostrophe out although it is a sub-delim a URI carries and § 3.1
+    # copies it to the expansion. The RFC's own text is unchanged, so a reader
+    # transcribing § 2.1 refuses `'{var}'`; this is where the correction lives.
+
   - label: XML 1.0
     url: https://www.w3.org/TR/xml/
     type: text/html

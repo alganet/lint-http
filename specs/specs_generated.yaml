@@ -2345,6 +2345,15 @@ sources:
       line: 121
     - file: lint-http-rules/src/violations/p3p.rs
       line: 81
+- label: RFC 6570 Erratum 6937
+  url: https://errata.rfc-editor.org/eid6937/
+  type: text/html
+  fragments:
+  - label: lint-http-rules/src/helpers/uri_template.rs
+    snippet: literals = %x21 / %x23-24 / %x26-3B / %x3D / %x3F-5B
+    cited_by:
+    - file: lint-http-rules/src/helpers/uri_template.rs
+      line: 74
 - label: XML 1.0
   url: https://www.w3.org/TR/xml/
   type: text/html
@@ -7148,7 +7157,7 @@ sources:
     snippet: ucschar        =  %xA0-D7FF / %xF900-FDCF / %xFDF0-FFEF
     cited_by:
     - file: lint-http-rules/src/helpers/uri_template.rs
-      line: 68
+      line: 73
   - label: lint-http-rules/src/helpers/uri_template.rs (2)
     section: § 2
     snippet: URI-Template  = *( literals / expression )
@@ -7156,41 +7165,35 @@ sources:
     - file: lint-http-rules/src/helpers/uri_template.rs
       line: 16
   - label: lint-http-rules/src/helpers/uri_template.rs (3)
-    section: § 2.1
-    snippet: literals      =  %x21 / %x23-24 / %x26 / %x28-3B / %x3D / %x3F-5B
-    cited_by:
-    - file: lint-http-rules/src/helpers/uri_template.rs
-      line: 17
-  - label: lint-http-rules/src/helpers/uri_template.rs (4)
     section: § 2.2
     snippet: The operator characters equals ("="), comma (","), exclamation ("!"), at sign ("@"), and pipe ("|") are reserved for future extensions.
     cited_by:
     - file: lint-http-rules/src/helpers/uri_template.rs
-      line: 88
-  - label: lint-http-rules/src/helpers/uri_template.rs (5)
+      line: 94
+  - label: lint-http-rules/src/helpers/uri_template.rs (4)
     section: § 2.2
     snippet: expression    =  "{" [ operator ] variable-list "}"
     cited_by:
     - file: lint-http-rules/src/helpers/uri_template.rs
-      line: 87
-  - label: lint-http-rules/src/helpers/uri_template.rs (6)
+      line: 93
+  - label: lint-http-rules/src/helpers/uri_template.rs (5)
     section: § 2.3
     snippet: variable-list =  varspec *( "," varspec )
     cited_by:
     - file: lint-http-rules/src/helpers/uri_template.rs
-      line: 89
-  - label: lint-http-rules/src/helpers/uri_template.rs (7)
+      line: 95
+  - label: lint-http-rules/src/helpers/uri_template.rs (6)
     section: § 2.3
     snippet: varname       =  varchar *( ["."] varchar )
     cited_by:
     - file: lint-http-rules/src/helpers/uri_template.rs
-      line: 110
-  - label: lint-http-rules/src/helpers/uri_template.rs (8)
+      line: 116
+  - label: lint-http-rules/src/helpers/uri_template.rs (7)
     section: § 2.4.1
     snippet: max-length    =  %x31-39 0*3DIGIT   ; positive integer < 10000
     cited_by:
     - file: lint-http-rules/src/helpers/uri_template.rs
-      line: 111
+      line: 117
 - label: RFC 6585
   url: https://www.rfc-editor.org/rfc/rfc6585.html
   fragments:
