@@ -995,6 +995,7 @@ fn gated_block(
                         uri: tx.request.uri.clone(),
                         status: tx.response.as_ref().map(|r| r.status),
                         answered_by_this_proxy: tx.upstream_never_answered,
+                        withheld_from_client: tx.withheld_from_client.clone(),
                         violations,
                     })
                 }),
@@ -1204,6 +1205,7 @@ fn lint_records(
                     id: tx.id,
                     status: tx.response.as_ref().map(|r| r.status),
                     answered_by_this_proxy: tx.upstream_never_answered,
+                    withheld_from_client: tx.withheld_from_client,
                     origin: lint_http::helpers::request_target::TargetOrigin::of(
                         &tx.request.uri,
                         &tx.request.headers,
@@ -1397,6 +1399,11 @@ struct TransactionFindings {
     /// report saying the same thing to the person.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     answered_by_this_proxy: bool,
+    /// Why this proxy answered the client `502` in place of the origin's
+    /// status, which the block still reads: the findings are about the
+    /// origin's message, and the header says the client never got it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    withheld_from_client: Option<String>,
     violations: Vec<lint::Violation>,
 }
 
@@ -2044,9 +2051,17 @@ fn render_findings_block(block: &FindingsBlock, opts: RenderOpts) -> anyhow::Res
             // With no status at all nobody replied: the client went away
             // before the origin answered.
             let whose = match (f.answered_by_this_proxy, f.status) {
-                (true, Some(_)) => " (this proxy's own reply)",
-                (true, None) => " (no reply: the client left before the origin answered)",
-                (false, _) => "",
+                (true, Some(_)) => " (this proxy's own reply)".to_string(),
+                (true, None) => {
+                    " (no reply: the client left before the origin answered)".to_string()
+                }
+                // The status is the origin's, and the findings are about its
+                // message; the client was handed something else.
+                (false, _) => f
+                    .withheld_from_client
+                    .as_ref()
+                    .map(|reason| format!(" (this proxy answered the client 502: {reason})"))
+                    .unwrap_or_default(),
             };
             // And which record it is, last and dimmed: the request line says
             // what was asked, and the id says which of the file's lines asked
@@ -2065,7 +2080,7 @@ fn render_findings_block(block: &FindingsBlock, opts: RenderOpts) -> anyhow::Res
                 opts.styles.paint(opts.styles.name(), &f.method),
                 f.uri,
                 opts.styles.paint(opts.styles.status(f.status), &status),
-                opts.styles.paint(opts.styles.dim(), whose),
+                opts.styles.paint(opts.styles.dim(), &whose),
                 if apart { "\n  " } else { "  " },
                 opts.styles.paint(opts.styles.dim(), &record),
             )?;
@@ -4695,6 +4710,7 @@ enabled = false
             origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
+            withheld_from_client: None,
             violations: vec![sample_violation()],
         })]
     }
@@ -4711,6 +4727,7 @@ enabled = false
                     origin: None,
                     status: Some(200),
                     answered_by_this_proxy: false,
+                    withheld_from_client: None,
                     violations: vec![sample_violation()],
                 })
             })
@@ -4737,6 +4754,7 @@ enabled = false
             origin: None,
             status: Some(502),
             answered_by_this_proxy: true,
+            withheld_from_client: None,
             violations: vec![sample_violation()],
         });
         let out = render_findings_block(&mine, opts)?;
@@ -4753,11 +4771,31 @@ enabled = false
             origin: None,
             status: None,
             answered_by_this_proxy: true,
+            withheld_from_client: None,
             violations: vec![sample_violation()],
         });
         let out = render_findings_block(&left, opts)?;
         assert!(
             out.contains("-> - (no reply: the client left before the origin answered)"),
+            "{out}"
+        );
+
+        // An origin's status the client never got says what it got instead.
+        let withheld = FindingsBlock::HttpTransaction(TransactionFindings {
+            id: Uuid::nil(),
+            method: "GET".to_string(),
+            uri: "https://coded.test/".to_string(),
+            origin: None,
+            status: Some(200),
+            answered_by_this_proxy: false,
+            withheld_from_client: Some("a coding it cannot be told of".to_string()),
+            violations: vec![sample_violation()],
+        });
+        let out = render_findings_block(&withheld, opts)?;
+        assert!(
+            out.contains(
+                "-> 200 (this proxy answered the client 502: a coding it cannot be told of)"
+            ),
             "{out}"
         );
 
@@ -4790,6 +4828,7 @@ enabled = false
             origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
+            withheld_from_client: None,
             violations: vec![v],
         })];
         let out = render_findings(&findings, RenderOpts::plain())?;
@@ -4884,6 +4923,7 @@ enabled = false
                 origin: lint_http::helpers::request_target::TargetOrigin::of(uri, &headers),
                 status: Some(200),
                 answered_by_this_proxy: false,
+                withheld_from_client: None,
                 violations: vec![sample_violation()],
             })
         };
@@ -4926,6 +4966,7 @@ enabled = false
             origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
+            withheld_from_client: None,
             violations: vec![sample_violation(), other],
         })];
         let groups = group_findings(&findings, RenderOpts::plain());
@@ -4952,6 +4993,7 @@ enabled = false
             origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
+            withheld_from_client: None,
             violations,
         })]
     }
@@ -5055,6 +5097,7 @@ enabled = false
             origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
+            withheld_from_client: None,
             violations: vec![sample_violation(), loud],
         })];
         let groups = group_findings(&findings, RenderOpts::plain());
@@ -5175,6 +5218,7 @@ enabled = false
             origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
+            withheld_from_client: None,
             violations: vec![v],
         })];
         let out = render_findings(
@@ -5245,6 +5289,7 @@ enabled = false
             origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
+            withheld_from_client: None,
             violations: vec![v],
         })];
         let out = render_findings(
@@ -5297,6 +5342,7 @@ enabled = false
             origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
+            withheld_from_client: None,
             violations: vec![v],
         })];
         let out = render_findings(
@@ -5503,6 +5549,7 @@ enabled = false
             origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
+            withheld_from_client: None,
             violations: vec![v, sample_violation()],
         })];
         let summary = Summary {
@@ -5532,6 +5579,7 @@ enabled = false
                 origin: None,
                 status: Some(200),
                 answered_by_this_proxy: false,
+                withheld_from_client: None,
                 violations: vec![sample_violation()],
             }),
             FindingsBlock::HttpTransaction(TransactionFindings {
@@ -5541,6 +5589,7 @@ enabled = false
                 origin: None,
                 status: Some(200),
                 answered_by_this_proxy: false,
+                withheld_from_client: None,
                 violations: vec![sample_violation()],
             }),
         ];
@@ -5656,6 +5705,7 @@ enabled = false
             origin: None,
             status: None,
             answered_by_this_proxy: false,
+            withheld_from_client: None,
             violations: vec![sample_violation()],
         })];
         let out = render_lint_report(
@@ -5684,6 +5734,7 @@ enabled = false
             origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
+            withheld_from_client: None,
             violations: vec![v, sample_violation()],
         })];
         let out = render_lint_report(
@@ -5716,6 +5767,7 @@ enabled = false
             origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
+            withheld_from_client: None,
             violations: vec![v, sample_violation()],
         })];
         let out = render_lint_report(
@@ -6328,6 +6380,7 @@ enabled = false
             origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
+            withheld_from_client: None,
             violations: vec![sample_violation()],
         });
         let theirs = FindingsBlock::HttpTransaction(TransactionFindings {
@@ -6337,6 +6390,7 @@ enabled = false
             origin: None,
             status: Some(200),
             answered_by_this_proxy: false,
+            withheld_from_client: None,
             violations: vec![sample_violation(), sample_violation()],
         });
         let scope = HostScope {
