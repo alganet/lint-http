@@ -98,7 +98,6 @@ static DECLARED: &[&ViolationDef] = &[
     &SEC_WEBSOCKET_ACCEPT_CONFLICTING,
     &SEC_WEBSOCKET_ACCEPT_MISSING,
     &SEC_WEBSOCKET_EXTENSIONS_UNSOLICITED,
-    &crate::violations::sec_websocket_extensions::SEC_WEBSOCKET_EXTENSIONS_DUPLICATED,
     &SEC_WEBSOCKET_PROTOCOL_EMPTY,
     &SEC_WEBSOCKET_PROTOCOL_UNSOLICITED,
     &STATUS_101_FORBIDDEN,
@@ -390,24 +389,11 @@ impl WebsocketHandshakeValid {
         req_headers: &hyper::HeaderMap,
         resp_headers: &hyper::HeaderMap,
     ) -> Option<Defect> {
-        // The field is a list and § 5.3 would admit its lines, but § 11.3.2
-        // has it appear once in a response: two lines are two statements of
-        // the extensions in use.
-        // cite(RFC 6455 § 11.3.2): "However, the |Sec-WebSocket-Extensions| header field MUST NOT appear more than once in an HTTP response."
-        let lines = resp_headers
-            .get_all("sec-websocket-extensions")
-            .iter()
-            .count();
-        if lines > 1 {
-            return Some(Defect::named(
-                &crate::violations::sec_websocket_extensions::SEC_WEBSOCKET_EXTENSIONS_DUPLICATED,
-                format!(
-                    "it writes Sec-WebSocket-Extensions on {lines} field lines; the field \
-                     may repeat in a request and must not in a response, where it states the \
-                     extensions in use once"
-                ),
-            ));
-        }
+        // The field is a list, and its lines are one list in a response as in
+        // a request: § 11.3.2 had it appear once in a response, and Verified
+        // erratum 3433 has it repeat there, "logically the same as a single"
+        // field holding every value. Two lines used to be reported at error.
+        // cite(RFC 6455 Erratum 3433): "The |Sec-WebSocket-Extensions| header field MAY appear multiple times in an HTTP response (which is logically the same as a single |Sec-WebSocket-Extensions| header field that contains all values)."
         let raw = combined_field_value_as_written(resp_headers, "sec-websocket-extensions")?;
         let offered_raw = combined_field_value_as_written(req_headers, "sec-websocket-extensions")
             .unwrap_or_default();
@@ -645,8 +631,8 @@ impl RuleMeta for WebsocketHandshakeValid {
                 snippet: "GET /chat HTTP/1.1\nHost: server.example.com\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\nSec-WebSocket-Version: 13\n\nHTTP/1.1 401 Unauthorized\nWWW-Authenticate: Basic realm=\"chat\"",
             },
             Example {
-                compliance: Compliance::NonCompliant,
-                label: Some("(the server lists its extensions on two lines, which §11.3.2 forbids in a response)"),
+                compliance: Compliance::Compliant,
+                label: Some("(the server lists its extensions on two lines, one list as in a request, by RFC 6455's Verified erratum 3433 to §11.3.2)"),
                 snippet: "GET /chat HTTP/1.1\nHost: server.example.com\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\nSec-WebSocket-Version: 13\nSec-WebSocket-Extensions: permessage-deflate, x-webkit-deflate-frame\n\nHTTP/1.1 101 Switching Protocols\nUpgrade: websocket\nConnection: Upgrade\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\nSec-WebSocket-Extensions: permessage-deflate\nSec-WebSocket-Extensions: x-webkit-deflate-frame",
             },
             Example {
@@ -1380,29 +1366,24 @@ mod tests {
         assert!(!v.message.contains("not the nonce"), "{}", v.message);
     }
 
-    /// § 11.3.2: the field may repeat in a request and must not in a response,
-    /// though its grammar is a list in both; the request's two lines are fine.
-    #[test]
-    fn a_101_writing_its_extensions_on_two_lines_is_reported() {
+    /// The field repeats in a response as in a request, by RFC 6455's Verified
+    /// erratum 3433, and its lines are read as one list: both extensions were
+    /// offered, so neither line is reported, and one the request never offered
+    /// is still reported from either line.
+    #[rstest]
+    #[case::both_offered("x-webkit-deflate-frame", None)]
+    #[case::second_unsolicited("x-other", Some("sec_websocket_extensions_unsolicited"))]
+    fn a_101_writing_its_extensions_on_two_lines_is_one_list(
+        #[case] second: &str,
+        #[case] reported: Option<&str>,
+    ) {
         let mut req = handshake_request();
         req.push(("sec-websocket-extensions", "permessage-deflate"));
         req.push(("sec-websocket-extensions", "x-webkit-deflate-frame"));
         let mut resp = handshake_response();
         resp.push(("sec-websocket-extensions", "permessage-deflate"));
-        resp.push(("sec-websocket-extensions", "x-webkit-deflate-frame"));
-        let found = run(&make_ws_tx(req.clone(), 101, resp)).expect("a finding");
-        assert_eq!(found.violation, "sec_websocket_extensions_duplicated");
-        // The sentence continues the handshake's own, and does not name the
-        // 101 a second time.
-        assert!(
-            found
-                .message
-                .contains("handshake, but it writes Sec-WebSocket-Extensions on 2 field lines"),
-            "{}",
-            found.message
-        );
-        let mut one = handshake_response();
-        one.push(("sec-websocket-extensions", "permessage-deflate"));
-        assert!(run(&make_ws_tx(req, 101, one)).is_none());
+        resp.push(("sec-websocket-extensions", second));
+        let found = run(&make_ws_tx(req, 101, resp));
+        assert_eq!(found.map(|v| v.violation), reported.map(str::to_string));
     }
 }

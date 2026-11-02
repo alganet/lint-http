@@ -568,7 +568,6 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [sec_purpose_value_invalid](violations/sec_purpose_value_invalid.md) — Sec-Purpose is not a Token
 - [sec_websocket_accept_conflicting](violations/sec_websocket_accept_conflicting.md) — Sec-WebSocket-Accept is not the value the request's key derives
 - [sec_websocket_accept_missing](violations/sec_websocket_accept_missing.md) — A WebSocket handshake response carries no Sec-WebSocket-Accept
-- [sec_websocket_extensions_duplicated](violations/sec_websocket_extensions_duplicated.md) — A 101 writes Sec-WebSocket-Extensions on more than one line
 - [sec_websocket_extensions_empty](violations/sec_websocket_extensions_empty.md) — Sec-WebSocket-Extensions names no extension
 - [sec_websocket_extensions_parameter_missing](violations/sec_websocket_extensions_parameter_missing.md) — Sec-WebSocket-Extensions writes a ';' with no parameter after it
 - [sec_websocket_extensions_parameter_value_empty](violations/sec_websocket_extensions_parameter_value_empty.md) — Sec-WebSocket-Extensions writes a parameter '=' with no value after it
