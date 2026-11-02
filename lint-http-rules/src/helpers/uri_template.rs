@@ -14,7 +14,6 @@
 /// Why `template` is no `URI-Template`, as a sentence fragment naming the
 /// character or the expression, or `None` when it is one.
 // cite(RFC 6570 § 2): "URI-Template  = *( literals / expression )"
-// cite(RFC 6570 § 2.1): "literals      =  %x21 / %x23-24 / %x26 / %x28-3B / %x3D / %x3F-5B"
 pub fn uri_template_defect(template: &str) -> Option<String> {
     let mut rest = template;
     while let Some(c) = rest.chars().next() {
@@ -62,17 +61,24 @@ pub fn uri_template_defect(template: &str) -> Option<String> {
 }
 
 /// Whether `c` is a `literals` character other than `pct-encoded`: printable
-/// ASCII but space, `"`, `'`, `%`, `<`, `>`, `\`, `^`, `` ` ``, `{`, `|` and
-/// `}`, or one of the `ucschar` and `iprivate` ranges RFC 6570 § 1.5 takes
-/// from RFC 3987.
+/// ASCII but space, `"`, `%`, `<`, `>`, `\`, `^`, `` ` ``, `{`, `|` and `}`,
+/// or one of the `ucschar` and `iprivate` ranges RFC 6570 § 1.5 takes from
+/// RFC 3987.
+///
+/// **The apostrophe is a literal, by a verified erratum.** § 2.1 as published
+/// leaves `'` out, though it is a sub-delim any URI carries and § 3.1 copies
+/// such a character straight to the expansion; erratum 6937 joins it to the
+/// range around it. Read from the published text, `'{var}'` was reported as
+/// no URI Template.
 // cite(RFC 6570 § 1.5): "ucschar        =  %xA0-D7FF / %xF900-FDCF / %xFDF0-FFEF"
+// cite(RFC 6570 Erratum 6937): "literals = %x21 / %x23-24 / %x26-3B / %x3D / %x3F-5B"
 fn is_literal(c: char) -> bool {
     let n = u32::from(c);
     // Every plane from 1 to 13 but its last two code points, and plane 14
     // from E1000; then the private-use ranges.
     let plane_but_last_two = (n & 0xFFFF) <= 0xFFFD;
     match n {
-        0x21 | 0x23..=0x24 | 0x26 | 0x28..=0x3B | 0x3D => true,
+        0x21 | 0x23..=0x24 | 0x26..=0x3B | 0x3D => true,
         0x3F..=0x5B | 0x5D | 0x5F | 0x61..=0x7A | 0x7E => true,
         0xA0..=0xD7FF | 0xF900..=0xFDCF | 0xFDF0..=0xFFEF => true,
         0x10000..=0xDFFFF => plane_but_last_two,
@@ -190,6 +196,7 @@ mod tests {
     #[case("/{.x.}", Some("joins two name characters"))]
     #[case("/a b", Some("no literal"))]
     #[case("/a}b", Some("no literal"))]
+    #[case::apostrophe_by_erratum("'{var}'", None)]
     #[case("/100%", Some("pct-encoded triplet"))]
     #[case("/{x,}", Some("has no name"))]
     #[case("/{a-b,c-d}", Some("'a-b', which holds '-', where a variable name is letters, digits, '_' and pct-encoded octets, and names the variable 'c-d'"))]
