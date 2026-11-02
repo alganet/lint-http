@@ -63,12 +63,15 @@ A report going to a *terminal* is drawn for a person:
   printed, so a report in a file never loses the address of the sentence it
   enforces. `-v` prints it either way.
 
-Two labels appear on findings about the proxy's own presence. **`(this proxy's
+Three labels say where the proxy itself stands in a report. **`(this proxy's
 own reply)`** marks a transaction lint-http answered itself, such as the `200` to
 a `CONNECT`. **`(induced by this proxy)`** marks a finding that exists only
 because the traffic went through a proxy, such as a `Proxy-Connection` header a
-client sends to proxies alone. Both are still findings about what the client
-did; the label says why a capture taken without a proxy would not show them.
+client sends to proxies alone; it is still a finding about what the client did,
+and the label says why a capture taken without a proxy would not show it.
+**`(this proxy answered the client 502: …)`** follows an origin's status the
+client never got, with the reason the proxy refused to relay it; the findings
+below it are about the origin's message.
 
 `--group` collapses findings that read identically into one entry with a count
 and the targets it happened on. Nothing is dropped and the total is unchanged;
@@ -440,7 +443,8 @@ entry in `findings` is tagged by `kind`: an `http_transaction` carries `id`,
 the record's own as its capture line has it, then `method`, `uri`, `status`
 (`null` when the transaction got no response, as when the client gave up
 before the origin answered) and `answered_by_this_proxy` when
-it did not reach an origin. The `id` is what tells apart two records that read
+it did not reach an origin, or `withheld_from_client` with the reason when the
+origin answered and the proxy handed the client a `502` instead. The `id` is what tells apart two records that read
 alike on the request line, a URL fetched twice and answered `200` both times,
 and it is the id a `websocket_session`'s `transaction_id` names. A
 `websocket_session` carries `session_id`, `transaction_id` and `close_code`; a
