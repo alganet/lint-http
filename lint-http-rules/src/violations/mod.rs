@@ -48,6 +48,7 @@ pub mod auth_param;
 pub mod auth_scheme;
 pub mod authority;
 pub mod base64;
+pub mod basic_challenge;
 pub mod basic_credentials;
 pub mod bearer_challenge;
 pub mod boundary;

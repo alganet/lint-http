@@ -79,6 +79,8 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [base64_character_forbidden](violations/base64_character_forbidden.md) — Value holds an octet outside the base64 alphabet
 - [base64_pad_bits_invalid](violations/base64_pad_bits_invalid.md) — Final base64 symbol carries bits a conforming encoder zeroes
 - [base64_quantum_malformed](violations/base64_quantum_malformed.md) — Value is not a whole number of base64 groups
+- [basic_challenge_charset_invalid](violations/basic_challenge_charset_invalid.md) — A Basic challenge's charset is a value RFC 7617 does not allow
+- [basic_challenge_realm_missing](violations/basic_challenge_realm_missing.md) — A Basic challenge carries no realm
 - [basic_credentials_control_character_forbidden](violations/basic_credentials_control_character_forbidden.md) — Basic credentials hold a control character
 - [basic_credentials_separator_missing](violations/basic_credentials_separator_missing.md) — Basic credentials hold no ':' separator
 - [bearer_challenge_attribute_character_forbidden](violations/bearer_challenge_attribute_character_forbidden.md) — A Bearer challenge attribute holds a character outside the set its definition allows

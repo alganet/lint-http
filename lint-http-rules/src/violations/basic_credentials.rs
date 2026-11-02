@@ -32,13 +32,14 @@ use crate::violations::base64::decode_error_defect;
 use crate::violations::credentials::CREDENTIALS_MISSING;
 use crate::violations::{defects, ViolationDef};
 
-/// The scheme's own section: how the value is built, and the one restriction it
-/// places on what goes into it.
+/// The scheme's own section: the realm its challenge requires, how the
+/// credential's value is built, and the one restriction it places on what goes
+/// into it.
 pub const RFC_7617_2: SpecRef = SpecRef {
     spec: "RFC 7617",
     section: Some("2"),
     url: "https://www.rfc-editor.org/rfc/rfc7617.html#section-2",
-    note: "The 'Basic' Authentication Scheme — `user-pass = userid \":\" password`, base64-encoded, with control characters forbidden in either half",
+    note: "The 'Basic' Authentication Scheme — a challenge's REQUIRED realm, and `user-pass = userid \":\" password`, base64-encoded, with control characters forbidden in either half",
 };
 
 defects! {
