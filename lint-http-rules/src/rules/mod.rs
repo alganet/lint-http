@@ -1386,6 +1386,15 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
         &etag_and_content_encoding_consistent::EtagAndContentEncodingConsistent,
         QueryType::ByResourceAll,
     ),
+    // A grant that follows the request's Origin is the server's
+    // configuration, the same for every client, and the cache the finding
+    // warns of is one shared between clients: users on different sites asking
+    // for one resource is the case, and one client's history held only the
+    // pages that one user visited.
+    (
+        &vary_and_cors_consistent::VaryAndCorsConsistent,
+        QueryType::ByResourceAll,
+    ),
     // A write's precondition is evaluated against the state any client's
     // write left, and its heuristic half against what this client was sent;
     // see `conditional_request_handling`'s `LastSeen`.
@@ -1448,10 +1457,6 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
         QueryType::ByResource,
     ),
     (&s_max_age_enforced::SMaxAgeEnforced, QueryType::ByResource),
-    (
-        &vary_and_cors_consistent::VaryAndCorsConsistent,
-        QueryType::ByResource,
-    ),
 ];
 
 /// Lookup map from rule id to its required `QueryType`, built once from

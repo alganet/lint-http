@@ -32,7 +32,7 @@ impl RuleMeta for VaryAndCorsConsistent {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a cacheable response without `Origin` in its `Vary`, for a resource whose `Access-Control-Allow-Origin` has been seen to change with the request's `Origin`.\n\n**Fetch describes the failure step by step** in its background note on CORS and HTTP caches. A server that sends `Access-Control-Allow-Origin` only in answer to a CORS request sends a response without it to a navigation; the browser caches that, and answers the next CORS request for the resource from the cache, without the header, so the request fails. A server that echoes the `Origin` it was sent has the same problem between two origins: a cache hands the second origin the first one's grant. *\"If CORS protocol requirements are more complicated than setting `Access-Control-Allow-Origin` to * or a static origin, `Vary` is to be used.\"*\n\n**The evidence is two responses, never one.** A value equal to the request's `Origin` is also what a static single-origin configuration sends whenever that origin is the one asking, and Fetch says a static origin needs no `Vary`. What shows the value is computed is two responses for the resource that answer requests with different `Origin` values (one of them may send no `Origin`) and carry different `Access-Control-Allow-Origin` values (one of them may send none). Both must be `GET` answers of the same status that a cache could have stored (RFC 9111 §3), from the same client for the same target URI: a `404` without CORS headers beside a `200` with them is two states of the resource rather than a selection.\n\n**Every response of such a resource owes it**, the non-CORS ones included: the cached response Fetch's example goes wrong with is the one to a navigation. `Vary: *` satisfies it.\n\n**Not this rule's.** Whether `Access-Control-Allow-Origin` is well formed, or agrees with `Access-Control-Allow-Credentials`, belongs to the CORS header rules; a preflight (`OPTIONS`) response is not cached by HTTP caches at all."
+        "Reports a cacheable response without `Origin` in its `Vary`, for a resource whose `Access-Control-Allow-Origin` has been seen to change with the request's `Origin`.\n\n**Fetch describes the failure step by step** in its background note on CORS and HTTP caches. A server that sends `Access-Control-Allow-Origin` only in answer to a CORS request sends a response without it to a navigation; the browser caches that, and answers the next CORS request for the resource from the cache, without the header, so the request fails. A server that echoes the `Origin` it was sent has the same problem between two origins: a cache hands the second origin the first one's grant. *\"If CORS protocol requirements are more complicated than setting `Access-Control-Allow-Origin` to * or a static origin, `Vary` is to be used.\"*\n\n**The evidence is two responses, never one.** A value equal to the request's `Origin` is also what a static single-origin configuration sends whenever that origin is the one asking, and Fetch says a static origin needs no `Vary`. What shows the value is computed is two responses for the resource that answer requests with different `Origin` values (one of them may send no `Origin`) and carry different `Access-Control-Allow-Origin` values (one of them may send none). Both must be `GET` answers of the same status that a cache could have stored (RFC 9111 §3), for the same target URI from any client, since the cache Fetch's example goes wrong in may be the browser's own or one shared between users: a `404` without CORS headers beside a `200` with them is two states of the resource rather than a selection.\n\n**Every response of such a resource owes it**, the non-CORS ones included: the cached response Fetch's example goes wrong with is the one to a navigation. `Vary: *` satisfies it.\n\n**Not this rule's.** Whether `Access-Control-Allow-Origin` is well formed, or agrees with `Access-Control-Allow-Credentials`, belongs to the CORS header rules; a preflight (`OPTIONS`) response is not cached by HTTP caches at all."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -175,6 +175,18 @@ mod tests {
     use rstest::rstest;
 
     type Exchange<'a> = (&'a [(&'a str, &'a str)], u16, &'a [(&'a str, &'a str)]);
+
+    /// **The scope this rule is wired to, asserted rather than assumed.** The
+    /// earlier answer to another Origin is usually another user's, on another
+    /// site, through the shared cache the finding names; one client's history
+    /// held only what that one user fetched.
+    #[test]
+    fn a_grant_is_compared_across_every_client() {
+        assert_eq!(
+            crate::rules::query_type_for("vary_and_cors_consistent"),
+            Some(crate::queries::QueryType::ByResourceAll),
+        );
+    }
 
     /// A sequence of `GET`s for one resource, oldest first; the last is judged.
     fn judge(exchanges: &[Exchange<'_>]) -> Vec<Violation> {
