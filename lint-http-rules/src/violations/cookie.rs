@@ -1272,9 +1272,11 @@ defects! {
     /// name, and `extension-av` is the characters of an attribute nothing else
     /// names, which the draft that revises § 4.1.1 writes as `1*av-octet`. So
     /// the `;` promises an attribute the line never writes, and the line
-    /// derives from neither document's grammar. A space would not repair it,
-    /// which is why it is not
-    /// [`COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING`]'s finding.
+    /// derives from neither document's grammar. It is not
+    /// [`COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING`]'s finding: at the end of
+    /// the line no space can follow the `;`, since a field value ends without
+    /// whitespace, and between two `;` the space that would follow is the
+    /// segment the next paragraph reads, which is a different line.
     ///
     /// **A segment holding only whitespace is not this.** `a=b; ; Path=/`
     /// writes an `SP` where the attribute goes, and `av-octet` admits the
