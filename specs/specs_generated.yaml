@@ -13295,7 +13295,7 @@ sources:
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
       line: 288
     - file: lint-http-rules/src/rules/content_length_valid.rs
-      line: 127
+      line: 128
     - file: lint-http-rules/src/rules/content_type_valid.rs
       line: 252
     - file: lint-http-rules/src/rules/deprecation_header_syntax.rs
@@ -17537,7 +17537,7 @@ sources:
     - file: lint-http-rules/src/helpers/content_length.rs
       line: 86
     - file: lint-http-rules/src/rules/content_length_valid.rs
-      line: 161
+      line: 165
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 122
     - file: lint-http-rules/src/violations/content_length.rs

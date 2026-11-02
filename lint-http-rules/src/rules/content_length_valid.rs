@@ -118,6 +118,7 @@ impl Rule for ContentLengthValid {
             // Content-Length is worth reporting wherever it appears.
             // cite(RFC 9110 § 8.6): "The "Content-Length" header field indicates the associated representation's data length as a decimal non-negative integer number of octets."
             let check = |headers: &hyper::HeaderMap,
+                         version: &str,
                          party: crate::lint::Party|
              -> Option<Violation> {
                 match crate::helpers::content_length::validate_content_length(headers) {
@@ -158,8 +159,11 @@ impl Rule for ContentLengthValid {
                         // What a value that is no length costs. Over HTTP/1.x
                         // with no Transfer-Encoding to frame the message
                         // instead, § 6.3 makes it the end of the connection.
+                        // The version is the section's own: a proxy may have
+                        // received the request over HTTP/2 and the response
+                        // over HTTP/1.1.
                         // cite(RFC 9112 § 6.3): "If a message is received without Transfer-Encoding and with an invalid Content-Length header field, then the message framing is invalid and the recipient MUST treat it as an unrecoverable error, unless the field value can be successfully parsed as a comma-separated list (Section 5.6.1 of [HTTP]), all values in the list are valid, and all values in the list are the same (in which case, the message is processed with that single value used as the Content-Length field value)."
-                        let unframed = if crate::http_version::major(&tx.request.version) == Some(1)
+                        let unframed = if crate::http_version::major(version) == Some(1)
                             && !headers.contains_key("transfer-encoding")
                         {
                             "; with no Transfer-Encoding beside it, RFC 9112 \u{a7}6.3 has the recipient treat the framing as an unrecoverable error and close the connection"
@@ -211,11 +215,19 @@ impl Rule for ContentLengthValid {
             };
 
             // Request
-            out.extend(check(&tx.request.headers, crate::lint::Party::Client));
+            out.extend(check(
+                &tx.request.headers,
+                &tx.request.version,
+                crate::lint::Party::Client,
+            ));
 
             // Response
             if let Some(resp) = &tx.response {
-                out.extend(check(&resp.headers, crate::lint::Party::Server));
+                out.extend(check(
+                    &resp.headers,
+                    &resp.version,
+                    crate::lint::Party::Server,
+                ));
             }
         }
         out
@@ -404,6 +416,39 @@ mod tests {
             "{framed:?}"
         );
         Ok(())
+    }
+
+    /// The § 6.3 consequence follows the version the response itself arrived
+    /// on, not the request's: a proxy may take the request over HTTP/2 and the
+    /// response over HTTP/1.1, or the other way round.
+    #[rstest]
+    #[case::response_over_http_1_1("HTTP/2.0", "HTTP/1.1", true)]
+    #[case::response_over_http_2("HTTP/1.1", "HTTP/2.0", false)]
+    fn the_response_is_framed_by_its_own_version(
+        #[case] request_version: &str,
+        #[case] response_version: &str,
+        #[case] unrecoverable: bool,
+    ) {
+        let rule = ContentLengthValid;
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("content-length", "abc")],
+        );
+        tx.request.version = request_version.into();
+        tx.response.as_mut().expect("a response").version = response_version.into();
+        let v = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        )
+        .expect("a finding");
+        assert_eq!(
+            v.message.contains("unrecoverable"),
+            unrecoverable,
+            "{}",
+            v.message
+        );
     }
 
     /// Four ways to get the framing wrong, four ids, and three of them outrank
