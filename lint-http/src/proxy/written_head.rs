@@ -6,12 +6,14 @@
 //! connection's bytes beside hyper's own parser.
 //!
 //! hyper's server parser hands over a `Request` its framing has already
-//! decided, and one decision removes a field: a `Content-Length` beside a
-//! `Transfer-Encoding` is dropped before any service sees the request, as RFC
-//! 9112 § 6.3 has a recipient ignore it. Forwarding without it is right. A
-//! record without it is not: a client that sent both broke § 6.2's MUST NOT,
-//! the pair request smuggling is built from, and the record is the only place
-//! a rule can read that from.
+//! decided, and two of its decisions remove a field line before any service
+//! sees the request: a `Content-Length` beside a `Transfer-Encoding`, which
+//! RFC 9112 § 6.3 has a recipient ignore, and the second of two `Content-Length`
+//! lines that agree. Forwarding without them is right. A record without them
+//! is not: a client that sent both framings broke § 6.2's MUST NOT, the pair
+//! request smuggling is built from, one that wrote the length twice broke RFC
+//! 9110 § 5.3's singleton rule, and the record is the only place a rule can
+//! read either from.
 //!
 //! [`HeadTap`] sees every octet hyper reads and hands it to a [`Framer`] that
 //! only finds where each head starts and ends: it copies a head's field lines,
@@ -45,13 +47,28 @@ pub(super) struct WrittenHead {
 }
 
 impl WrittenHead {
-    /// The field lines this head carried under a name `parsed` has none of:
-    /// what the server-side parser removed before the request was handed over.
+    /// The field lines this head carried that `parsed` does not hold: what the
+    /// server-side parser removed before the request was handed over.
+    ///
+    /// Line by line, not name by name. The parser removes a `Content-Length`
+    /// beside `Transfer-Encoding`, and also keeps one of two `Content-Length`
+    /// lines that agree, dropping the second; a name `parsed` still holds can
+    /// have lost a line. Each written line is matched against one parsed line
+    /// of its name and value, and what is left over is what was removed.
     pub(super) fn removed_from(&self, parsed: &HeaderMap) -> HeaderMap {
+        let mut unmatched: Vec<(&HeaderName, &HeaderValue)> = parsed.iter().collect();
         let mut removed = HeaderMap::new();
         for (name, value) in &self.fields {
-            if !parsed.contains_key(name) {
-                removed.append(name.clone(), value.clone());
+            match unmatched
+                .iter()
+                .position(|(n, v)| *n == name && *v == value)
+            {
+                Some(at) => {
+                    unmatched.swap_remove(at);
+                }
+                None => {
+                    removed.append(name.clone(), value.clone());
+                }
             }
         }
         removed
@@ -454,6 +471,27 @@ POST /b HTTP/1.1\r\nHost: h\r\nTransfer-Encoding: chunked\r\nContent-Length: 3\r
         let removed = head.removed_from(&parsed);
         assert_eq!(removed.get_all("content-length").iter().count(), 2);
         assert_eq!(removed.len(), 2);
+    }
+
+    /// A second line the parser dropped under a name it kept is removed too:
+    /// two `Content-Length` lines that agree reach the request as one.
+    #[test]
+    fn a_dropped_repeat_is_removed_under_a_kept_name() {
+        let queued = WrittenHeads::default();
+        Framer::new(queued.clone()).feed(
+            b"POST /p HTTP/1.1\r\nHost: h\r\nContent-Length: 0\r\nContent-Length: 0\r\nX-A: 1\r\nX-A: 1\r\n\r\n",
+        );
+        let mut parsed = HeaderMap::new();
+        parsed.insert("host", HeaderValue::from_static("h"));
+        parsed.insert("content-length", HeaderValue::from_static("0"));
+        parsed.append("x-a", HeaderValue::from_static("1"));
+        parsed.append("x-a", HeaderValue::from_static("1"));
+        let head = queued
+            .take_for(&hyper::Method::POST, &"/p".parse().unwrap())
+            .expect("the head");
+        let removed = head.removed_from(&parsed);
+        assert_eq!(removed.len(), 1);
+        assert_eq!(removed.get("content-length").unwrap(), "0");
     }
 
     /// A queued head is credited only to the request it names.

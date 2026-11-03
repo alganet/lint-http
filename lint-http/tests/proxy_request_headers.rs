@@ -178,3 +178,74 @@ async fn a_length_beside_chunked_is_recorded_and_not_forwarded() -> anyhow::Resu
     handle.abort();
     Ok(())
 }
+
+/// Two `Content-Length` lines that agree reach the record as two, as their
+/// client wrote them: hyper's parser keeps the first and drops the second,
+/// and a record of one line could not show RFC 9110 § 5.3's sender writing a
+/// singleton field twice. The origin is sent the request as it was framed,
+/// with the length once.
+#[tokio::test]
+async fn a_repeated_length_is_recorded_twice() -> anyhow::Result<()> {
+    let mock = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/twice"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("ok"))
+        .mount(&mock)
+        .await;
+
+    let mut cfg = Config::default();
+    cfg.tls.enabled = false;
+    let mut temp = TempFiles::new();
+    let (handle, addr, cap_path) = start_run_proxy_and_wait(cfg, &mut temp).await?;
+
+    let mut client = TcpStream::connect(addr).await?;
+    let req = format!(
+        "POST http://127.0.0.1:{port}/twice HTTP/1.1\r\n\
+         Host: 127.0.0.1:{port}\r\n\
+         Content-Length: 2\r\n\
+         Content-Length: 2\r\n\
+         \r\n\
+         xy",
+        port = mock.address().port()
+    );
+    client.write_all(req.as_bytes()).await?;
+
+    let mut attempts = 0u32;
+    let lengths = loop {
+        attempts += 1;
+        let text = std::fs::read_to_string(&cap_path).unwrap_or_default();
+        let lengths: Option<Vec<String>> = text
+            .lines()
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .find(|r| {
+                r["request"]["uri"]
+                    .as_str()
+                    .is_some_and(|u| u.ends_with("/twice"))
+            })
+            .map(|r| {
+                r["request"]["headers"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|f| f[0] == "content-length")
+                    .filter_map(|f| f[1].as_str().map(str::to_string))
+                    .collect()
+            });
+        if lengths.is_some() || attempts > 80 {
+            break lengths.unwrap_or_default();
+        }
+        sleep(Duration::from_millis(50)).await;
+    };
+    assert_eq!(lengths, ["2", "2"]);
+
+    let forwarded = mock.received_requests().await.unwrap_or_default();
+    let post = forwarded
+        .iter()
+        .find(|r| r.url.path() == "/twice")
+        .expect("the POST reached the origin");
+    assert_eq!(post.headers.get_all("content-length").iter().count(), 1);
+    assert_eq!(post.body, b"xy");
+
+    handle.abort();
+    Ok(())
+}
