@@ -411,6 +411,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/response_tainting.rs
       line: 33
+  - label: media_type_charset_valid
+    section: § 3.5
+    snippet: 'If mimeType’s essence is not essence, then:'
+    cited_by:
+    - file: lint-http-rules/src/rules/media_type_charset_valid.rs
+      line: 173
   - label: mod
     section: § 2
     snippet: This specification depends on the Infra Standard.
@@ -1210,7 +1216,7 @@ sources:
     - file: lint-http-rules/src/rules/charset_registered.rs
       line: 296
     - file: lint-http-rules/src/rules/media_type_charset_valid.rs
-      line: 189
+      line: 204
   - label: lint-http-rules/src/registries/mod.rs (2)
     section: § 4.2
     snippet: Remove any leading and trailing ASCII whitespace from label.
@@ -14417,7 +14423,7 @@ sources:
     - file: lint-http-rules/src/registries/charsets.rs
       line: 14
     - file: lint-http-rules/src/rules/media_type_charset_valid.rs
-      line: 266
+      line: 281
     - file: lint-http-rules/src/violations/charset.rs
       line: 133
     - file: lint-http-rules/src/violations/charset.rs
@@ -14481,7 +14487,7 @@ sources:
     - file: lint-http-rules/src/rules/charset_registered.rs
       line: 404
     - file: lint-http-rules/src/rules/media_type_charset_valid.rs
-      line: 213
+      line: 228
   - label: lint-http-rules/src/registries/status_phrases.rs
     section: § 16.2
     snippet: The "Hypertext Transfer Protocol (HTTP) Status Code Registry", maintained by IANA at <https://www.iana.org/assignments/http-status-codes>, registers status code numbers.
@@ -19396,7 +19402,7 @@ sources:
     - file: lint-http-rules/src/rules/charset_present.rs
       line: 224
     - file: lint-http-rules/src/rules/media_type_charset_valid.rs
-      line: 197
+      line: 212
   - label: charset_present (3)
     section: § 4.2
     snippet: Else, the character encoding scheme is assumed to be UTF-8.
@@ -19434,7 +19440,7 @@ sources:
     snippet: Else, if a charset parameter is specified and its value is valid and supported by the implementation, the value determines the character encoding scheme.
     cited_by:
     - file: lint-http-rules/src/rules/media_type_charset_valid.rs
-      line: 196
+      line: 211
 - label: RFC 9421
   url: https://www.rfc-editor.org/rfc/rfc9421.html
   fragments:
