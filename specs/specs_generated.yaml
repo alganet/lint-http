@@ -15,16 +15,6 @@ sources:
     cited_by:
     - file: lint-http-rules/src/violations/access_control_allow_credentials.rs
       line: 192
-  - label: access_control_allow_credentials_when_origin
-    section: § 2.2.2
-    snippet: Return the values of all headers in list whose name is a byte-case-insensitive match for name, separated from each other by 0x2C 0x20
-    cited_by:
-    - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 171
-    - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 198
-    - file: lint-http-rules/src/rules/refresh_header_syntax.rs
-      line: 457
   - label: the value the production generates
     section: § 3.3.4
     snippet: Access-Control-Allow-Credentials = %s"true" ; case-sensitive
@@ -323,6 +313,18 @@ sources:
       line: 497
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
       line: 152
+  - label: lint-http-rules/src/helpers/headers.rs
+    section: § 2.2.2
+    snippet: Return the values of all headers in list whose name is a byte-case-insensitive match for name, separated from each other by 0x2C 0x20
+    cited_by:
+    - file: lint-http-rules/src/helpers/headers.rs
+      line: 100
+    - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
+      line: 171
+    - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
+      line: 198
+    - file: lint-http-rules/src/rules/refresh_header_syntax.rs
+      line: 457
   - label: lint-http-rules/src/helpers/origin.rs
     section: § 3.2
     snippet: The origin serialization defined here is more constrained than [RFC3986]’s grammar in two substantial ways.
@@ -832,7 +834,7 @@ sources:
     snippet: If xFrameOptions's size is greater than 1, and xFrameOptions contains any of "deny", "allowall", or "sameorigin", then return false.
     cited_by:
     - file: lint-http-rules/src/helpers/framing.rs
-      line: 87
+      line: 90
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
       line: 271
     - file: lint-http-rules/src/violations/x_frame_options.rs
@@ -842,19 +844,21 @@ sources:
     snippet: If xFrameOptions's size is greater than 1, then return true.
     cited_by:
     - file: lint-http-rules/src/helpers/framing.rs
-      line: 88
+      line: 91
   - label: lint-http-rules/src/helpers/framing.rs (5)
     section: § 7.7
     snippet: If xFrameOptions[0] is "deny", then return false.
     cited_by:
     - file: lint-http-rules/src/helpers/framing.rs
-      line: 89
+      line: 92
   - label: lint-http-rules/src/helpers/framing.rs (6)
     section: § 7.7
     snippet: Let rawXFrameOptions be the result of getting, decoding, and splitting `X-Frame-Options` from response's header list.
     cited_by:
     - file: lint-http-rules/src/helpers/framing.rs
       line: 25
+    - file: lint-http-rules/src/helpers/framing.rs
+      line: 78
   - label: lint-http-rules/src/helpers/framing.rs (7)
     section: § 7.7
     snippet: The same results are obtained whether the values are delivered in a single header whose value is comma-delimited, or in multiple headers.
@@ -868,7 +872,7 @@ sources:
     snippet: These are treated as if the header were omitted entirely.
     cited_by:
     - file: lint-http-rules/src/helpers/framing.rs
-      line: 90
+      line: 93
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs
       line: 273
   - label: refresh_header_syntax
@@ -1816,7 +1820,7 @@ sources:
     snippet: a comma-delimited series of serialized CSPs
     cited_by:
     - file: lint-http-rules/src/helpers/framing.rs
-      line: 139
+      line: 142
     - file: lint-http-rules/src/rules/content_security_policy_report_to_named.rs
       line: 142
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
@@ -1826,7 +1830,7 @@ sources:
     snippet: directive set contains a directive whose name is directive name
     cited_by:
     - file: lint-http-rules/src/helpers/framing.rs
-      line: 140
+      line: 143
     - file: lint-http-rules/src/rules/content_security_policy_report_to_named.rs
       line: 175
   - label: lint-http-rules/src/helpers/framing.rs (3)
@@ -1834,7 +1838,7 @@ sources:
     snippet: The frame-ancestors directive restricts the URLs which can embed the resource using frame, iframe, object, or embed.
     cited_by:
     - file: lint-http-rules/src/helpers/framing.rs
-      line: 127
+      line: 130
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
       line: 481
     - file: lint-http-rules/src/violations/content_security_policy.rs
@@ -4921,7 +4925,7 @@ sources:
     snippet: CTL            =  %x00-1F / %x7F
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 422
+      line: 443
   - label: lint-http-rules/src/helpers/mailbox.rs
     section: § B.1
     snippet: WSP            =  SP / HTAB ; white space
@@ -11981,9 +11985,9 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 1372
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 394
+      line: 415
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 421
+      line: 442
     - file: lint-http-rules/src/helpers/list.rs
       line: 36
     - file: lint-http-rules/src/helpers/list.rs
@@ -12549,7 +12553,7 @@ sources:
     - file: lint-http-rules/src/helpers/auth.rs
       line: 252
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 121
+      line: 142
     - file: lint-http-rules/src/rules/upgrade_header_syntax.rs
       line: 219
     - file: lint-http-rules/src/rules/via_header_syntax.rs
@@ -12605,7 +12609,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 219
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 119
+      line: 140
     - file: lint-http-rules/src/helpers/list.rs
       line: 87
     - file: lint-http-rules/src/helpers/list.rs
@@ -12855,11 +12859,11 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 147
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 118
+      line: 139
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 443
+      line: 464
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 489
+      line: 510
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 392
     - file: lint-http-rules/src/rules/conditional_etag_syntax.rs
@@ -13341,7 +13345,7 @@ sources:
     snippet: Fields are sent and received within the header and trailer sections of messages
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 322
+      line: 343
     - file: lint-http-rules/src/rules/extension_headers_registered.rs
       line: 99
     - file: lint-http-rules/src/rules/header_field_names_token_valid.rs
@@ -13351,7 +13355,7 @@ sources:
     snippet: A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma (",") and optional whitespace (OWS, defined in Section 5.6.3).  For consistency, use comma SP.
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 153
+      line: 174
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 221
     - file: lint-http-rules/src/rules/nel_policy_valid.rs
@@ -13367,13 +13371,13 @@ sources:
     snippet: Since it cannot be combined into a single field value, recipients ought to handle "Set-Cookie" as a special case while processing fields.
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 122
+      line: 143
   - label: lint-http-rules/src/helpers/headers.rs (4)
     section: § 5.3
     snippet: a sender MUST NOT generate multiple field lines with the same name in a message (whether in the headers or trailers) or append a field line when a field line of the same name already exists in the message, unless that field's definition allows multiple field line values to be recombined as a comma-separated list
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 490
+      line: 511
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 41
     - file: lint-http-rules/src/rules/alt_used_valid.rs
@@ -13425,9 +13429,9 @@ sources:
     snippet: A recipient SHOULD treat other allowed octets in field content (i.e., obs-text) as opaque data.
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 120
+      line: 141
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 208
+      line: 229
     - file: lint-http-rules/src/helpers/shown.rs
       line: 43
     - file: lint-http-rules/src/rules/charset_registered.rs
@@ -13455,7 +13459,7 @@ sources:
     snippet: Fields that only anticipate a single member as the field value are referred to as "singleton fields".
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 487
+      line: 508
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
       line: 287
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
@@ -13465,7 +13469,7 @@ sources:
     snippet: This is true for both list-based and singleton fields, since a singleton field might be erroneously sent with multiple members and detecting such errors improves interoperability.
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 488
+      line: 509
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 565
   - label: lint-http-rules/src/helpers/headers.rs (8)
@@ -13473,7 +13477,7 @@ sources:
     snippet: field-content  = field-vchar [ 1*( SP / HTAB / field-vchar ) field-vchar ]
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 209
+      line: 230
     - file: lint-http-rules/src/violations/cookie.rs
       line: 281
   - label: lint-http-rules/src/helpers/headers.rs (9)
@@ -13481,13 +13485,13 @@ sources:
     snippet: The OWS rule is used where zero or more linear whitespace octets might appear.
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 393
+      line: 414
   - label: the closing DQUOTE ends the production
     section: § 5.6.4
     snippet: quoted-string  = DQUOTE *( qdtext / quoted-pair ) DQUOTE
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 154
+      line: 175
     - file: lint-http-rules/src/helpers/list.rs
       line: 201
     - file: lint-http-rules/src/helpers/list.rs
@@ -13521,9 +13525,9 @@ sources:
     snippet: Fields (Section 5) that are located within a "trailer section" are referred to as "trailer fields"
     cited_by:
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 266
+      line: 287
     - file: lint-http-rules/src/helpers/headers.rs
-      line: 323
+      line: 344
     - file: lint-http-rules/src/rules/extension_headers_registered.rs
       line: 165
     - file: lint-http-rules/src/rules/header_field_names_token_valid.rs

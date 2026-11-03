@@ -72,8 +72,11 @@ impl FrameOptions {
 /// isomorphic; a value outside US-ASCII is then simply a value that is neither
 /// keyword, which is what the model makes of it too.
 pub fn frame_options(headers: &hyper::HeaderMap) -> Option<FrameOptions> {
-    let combined =
-        crate::helpers::headers::combined_field_value_as_written(headers, "x-frame-options")?;
+    // The model gets, decodes and splits the field, and Fetch's get keeps an
+    // empty line where § 5.3's combination drops it: `SAMEORIGIN` above an
+    // empty line is two values, which refuse every frame.
+    // cite(HTML Speculative Loading § 7.7): "Let rawXFrameOptions be the result of getting, decoding, and splitting `X-Frame-Options` from response's header list."
+    let combined = crate::helpers::headers::fetch_get_as_written(headers, "x-frame-options")?;
     let mut values: Vec<String> = Vec::new();
     for value in crate::helpers::list::split_commas_respecting_quotes(&combined) {
         if !values.iter().any(|seen| seen.eq_ignore_ascii_case(value)) {
