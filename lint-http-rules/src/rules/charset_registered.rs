@@ -316,10 +316,28 @@ impl Rule for CharsetRegistered {
                         Some(encoding) => ctx
                             .by(party)
                             .report_with(&CHARSET_LABEL_UNREGISTERED, labelled(&value, encoding)),
-                        None => ctx.by(party).report_with(
-                            &CHARSET_UNREGISTERED,
-                            unregistered(&value, &format!("the {which} Content-Type")),
-                        ),
+                        // A label the table gives the replacement encoding is
+                        // one a user agent knows and decodes nothing by, which
+                        // is the cost the operator needs: the whole content.
+                        // cite(Encoding § 14.1.1): "If replacement error returned is false, then set replacement error returned to true and return error."
+                        // cite(Encoding § 4.2): "If label is an ASCII case-insensitive match for any of the labels listed in the table below, then return the corresponding encoding; otherwise return failure."
+                        None => {
+                            let refused = if party == crate::lint::Party::Server
+                                && crate::registries::encoding_for_label(&value)
+                                    == Some("replacement")
+                            {
+                                "; the Encoding Standard maps it to the replacement encoding, so a user agent decodes none of the content, showing a single replacement character in its place"
+                            } else {
+                                ""
+                            };
+                            ctx.by(party).report_with(
+                                &CHARSET_UNREGISTERED,
+                                format!(
+                                    "{}{refused}",
+                                    unregistered(&value, &format!("the {which} Content-Type"))
+                                ),
+                            )
+                        }
                     });
                 }
                 None
@@ -985,6 +1003,39 @@ mod tests {
             assert!(violation.is_none());
         }
         Ok(())
+    }
+
+    /// A response labelled with a name the Encoding Standard gives the
+    /// replacement encoding says what that costs a user agent: the content.
+    /// The same label in a request, which a server reads, does not.
+    #[rstest]
+    #[case(false, true)]
+    #[case(true, false)]
+    fn a_replacement_label_names_its_cost(#[case] request: bool, #[case] said: bool) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        let headers = crate::test_helpers::make_headers_from_pairs(&[(
+            "content-type",
+            "text/plain; charset=replacement",
+        )]);
+        if request {
+            tx.request.headers = headers;
+        } else {
+            tx.response.as_mut().unwrap().headers = headers;
+        }
+        let got = crate::test_helpers::run_rule_all(
+            &CharsetRegistered,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_shipped_config(&CharsetRegistered),
+        );
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert_eq!(got[0].violation, "charset_unregistered");
+        assert_eq!(
+            got[0].message.contains("decodes none of the content"),
+            said,
+            "{}",
+            got[0].message
+        );
     }
 
     /// The `Content-Type` site asks the same registry: a registered name in

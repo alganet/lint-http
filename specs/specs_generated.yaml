@@ -1199,6 +1199,12 @@ sources:
   url: https://encoding.spec.whatwg.org/
   type: text/html
   fragments:
+  - label: charset_registered
+    section: § 14.1.1
+    snippet: If replacement error returned is false, then set replacement error returned to true and return error.
+    cited_by:
+    - file: lint-http-rules/src/rules/charset_registered.rs
+      line: 322
   - label: lint-http-rules/src/registries/encoding_labels.rs
     section: § 4.2
     snippet: The table below lists all encodings and their labels user agents must support.
@@ -1215,6 +1221,8 @@ sources:
       line: 106
     - file: lint-http-rules/src/rules/charset_registered.rs
       line: 296
+    - file: lint-http-rules/src/rules/charset_registered.rs
+      line: 323
     - file: lint-http-rules/src/rules/media_type_charset_valid.rs
       line: 204
   - label: lint-http-rules/src/registries/mod.rs (2)
@@ -10047,7 +10055,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 188
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 374
+      line: 392
   - label: accept_charset_valid (4)
     section: § 12.5.2
     snippet: Charset names are defined in Section 8.3.2.
@@ -10055,7 +10063,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 262
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 375
+      line: 393
   - label: accept_charset_valid (5)
     section: § 12.5.2
     snippet: The "Accept-Charset" header field can be sent by a user agent to indicate its preferences for charsets in textual response content.
@@ -10071,7 +10079,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_charset_valid.rs
       line: 242
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 395
+      line: 413
   - label: accept_encoding_and_content_encoding_consistent
     section: § 12.5.3
     snippet: 'Accept-Encoding = #( codings [ weight ] ) codings = content-coding / "identity" / "*"'
@@ -13423,7 +13431,7 @@ sources:
     - file: lint-http-rules/src/helpers/shown.rs
       line: 43
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 351
+      line: 369
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 355
     - file: lint-http-rules/src/rules/content_type_valid.rs
@@ -14485,7 +14493,7 @@ sources:
     - file: lint-http-rules/src/rules/charset_registered.rs
       line: 285
     - file: lint-http-rules/src/rules/charset_registered.rs
-      line: 404
+      line: 422
     - file: lint-http-rules/src/rules/media_type_charset_valid.rs
       line: 228
   - label: lint-http-rules/src/registries/status_phrases.rs
