@@ -237,7 +237,9 @@ impl Rule for XContentTypeOptionsPresent {
             // protects.
             // cite(Fetch § 3.6): "If values[0] is an ASCII case-insensitive match for "nosniff", then return true."
             if lines > 1 {
-                let combined = crate::helpers::headers::combined_field_value_as_written(
+                // Fetch's get, which keeps an empty line: one above `nosniff`
+                // is the first value, and protects nothing.
+                let combined = crate::helpers::headers::fetch_get_as_written(
                     &resp.headers,
                     "x-content-type-options",
                 )?;
@@ -449,9 +451,13 @@ mod tests {
     /// recombined `values[0]` is `sniff`, which does not opt in, and there are
     /// two field lines where the grammar allows one. A single-finding closure
     /// returning the first of them is only honest if there is exactly one, so
-    /// the count is asserted rather than left to `run_rule` to hide.
-    #[test]
-    fn two_disagreeing_lines_draw_the_repetition_and_nothing_else() {
+    /// the count is asserted rather than left to `run_rule` to hide. An empty
+    /// first line is a first value too: Fetch's get keeps it, where RFC 9110
+    /// § 5.3's combination would drop it and leave `nosniff` first.
+    #[rstest]
+    #[case("sniff")]
+    #[case("")]
+    fn two_disagreeing_lines_draw_the_repetition_and_nothing_else(#[case] first: &str) {
         let mut config = crate::config::Config::default();
         config.rules.insert(
             "x_content_type_options_present".into(),
@@ -472,7 +478,7 @@ mod tests {
             version: "HTTP/1.1".into(),
             headers: crate::test_helpers::make_headers_from_pairs(&[
                 ("content-type", "text/html"),
-                ("x-content-type-options", "sniff"),
+                ("x-content-type-options", first),
                 ("x-content-type-options", "nosniff"),
             ]),
             body_length: None,
@@ -489,11 +495,11 @@ mod tests {
         assert_eq!(found.len(), 1, "one field, one finding: {found:?}");
         assert_eq!(found[0].violation, "field_line_duplicated");
         // The one finding still says the protection is off: determine-nosniff
-        // reads `sniff` and stops.
+        // reads the first value and stops.
         assert!(
-            found[0]
-                .message
-                .contains("reads only the first value, 'sniff', which is not `nosniff`, so the protection is off"),
+            found[0].message.contains(&format!(
+                "reads only the first value, '{first}', which is not `nosniff`, so the protection is off"
+            )),
             "{}",
             found[0].message
         );
