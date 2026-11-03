@@ -19,6 +19,7 @@ mod tee_body;
 mod test_support;
 mod upstream;
 mod upstream_h3;
+mod upstream_tap;
 mod websocket;
 mod written_head;
 

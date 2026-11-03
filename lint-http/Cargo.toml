@@ -34,6 +34,7 @@ tokio-util = { workspace = true }
 hyper = { workspace = true, features = ["full"] }
 h2 = { workspace = true }
 httparse = { workspace = true }
+tower-service = { workspace = true }
 clap = { workspace = true }
 anstyle = { workspace = true }
 serde = { workspace = true }

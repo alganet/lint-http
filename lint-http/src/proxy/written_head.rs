@@ -121,6 +121,17 @@ impl WrittenHeads {
         req
     }
 
+    /// The method of the oldest head queued, taken off the queue: the request
+    /// the next response on an upstream connection answers.
+    pub(super) fn next_method(&self) -> Option<String> {
+        self.0.lock().ok()?.pop_front().map(|head| head.method)
+    }
+
+    /// Whether no written head is waiting for its response.
+    pub(super) fn is_empty(&self) -> bool {
+        self.0.lock().map_or(true, |heads| heads.is_empty())
+    }
+
     fn push(&self, head: WrittenHead) {
         if let Ok(mut heads) = self.0.lock() {
             heads.push_back(head);
@@ -162,6 +173,11 @@ impl Framer {
             pending: Vec::new(),
             heads,
         }
+    }
+
+    /// Whether the framer is still reading, rather than stopped for good.
+    pub(super) fn reading(&self) -> bool {
+        self.state != State::Off
     }
 
     /// Read the next octets the connection delivered.

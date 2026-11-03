@@ -217,6 +217,15 @@ pub(super) async fn exchange(
 
     let status = resp.status().as_u16();
     let upstream_headers = resp.headers().clone();
+    // Octets the origin wrote past the end of a response that ends at its
+    // header section, which hyper's client reads past and discards with the
+    // connection: they are the content a HEAD, 204 or 304 response may not
+    // carry, and the record counts them as the content that arrived.
+    // cite(RFC 9112 § 6.3): "Any response to a HEAD request and any response with a 1xx (Informational), 204 (No Content), or 304 (Not Modified) status code is always terminated by the first empty line after the header fields, regardless of the header fields present in the message, and thus cannot contain a message body or trailer section."
+    let past_end = resp
+        .extensions()
+        .get::<super::upstream_tap::PastEnd>()
+        .map_or(0, super::upstream_tap::PastEnd::latest);
     let reason = resp.extensions().get::<hyper::ext::ReasonPhrase>().cloned();
     let resp_ver = format_http_version(resp.version());
 
@@ -297,7 +306,12 @@ pub(super) async fn exchange(
         facts,
         started,
         in_flight,
-        response,
+        ResponseFacts {
+            // Until the tee resolves, the octets counted past the response's
+            // end are the only content known; the commit adds the body's.
+            body_length: Some(past_end),
+            ..response
+        },
         body_done,
         done_rx,
     );
@@ -415,7 +429,9 @@ fn spawn_commit(
         let mut tx = assemble_transaction(
             &facts,
             ResponseFacts {
-                body_length: Some(resp_cap.total),
+                // Plus any octets counted past the end of a response that ends
+                // at its header section, which `response` carries in.
+                body_length: Some(resp_cap.total + response.body_length.unwrap_or(0)),
                 body_interrupted: !resp_cap.complete,
                 trailers: resp_cap.trailers,
                 ..response
