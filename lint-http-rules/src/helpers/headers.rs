@@ -88,6 +88,27 @@ pub fn field_lines_as_written(headers: &HeaderMap, name: &str) -> Vec<String> {
         .collect()
 }
 
+/// The value Fetch's *get* hands a browser's algorithm for `name`: every field
+/// line, without the whitespace at its ends, joined by `, `, one `char` per
+/// octet; `None` where no line carries the field.
+///
+/// **Not [`combined_field_value_as_written`].** RFC 9110 § 5.3's combination
+/// leaves out a line of nothing, which as a `#list` is the list with no
+/// element; Fetch joins every line it holds, so `SAMEORIGIN` above an empty
+/// line is the two values `SAMEORIGIN` and nothing to an algorithm that then
+/// splits it. A reader modelling such an algorithm reads this.
+// cite(Fetch § 2.2.2): "Return the values of all headers in list whose name is a byte-case-insensitive match for name, separated from each other by 0x2C 0x20"
+pub fn fetch_get_as_written(headers: &HeaderMap, name: &str) -> Option<String> {
+    let lines = field_lines_as_written(headers, name);
+    (!lines.is_empty()).then(|| {
+        lines
+            .iter()
+            .map(|line| trim_ows(line))
+            .collect::<Vec<_>>()
+            .join(", ")
+    })
+}
+
 /// The combined field value for `name` in one field section, one `char` per octet.
 ///
 /// Three decisions. A list-based field is one list however many lines carry it, so
@@ -503,6 +524,25 @@ pub fn singleton_field_preamble(
 
 #[cfg(test)]
 mod tests {
+
+    /// Fetch's get joins every line, an empty one included, where § 5.3's
+    /// combination leaves the empty line out.
+    #[test]
+    fn fetch_get_keeps_an_empty_line() {
+        let mut h = HeaderMap::new();
+        h.append("x-frame-options", "SAMEORIGIN".parse().unwrap());
+        h.append("x-frame-options", "".parse().unwrap());
+        assert_eq!(
+            fetch_get_as_written(&h, "x-frame-options").as_deref(),
+            Some("SAMEORIGIN, ")
+        );
+        assert_eq!(
+            combined_field_value_as_written(&h, "x-frame-options").as_deref(),
+            Some("SAMEORIGIN")
+        );
+        assert_eq!(fetch_get_as_written(&h, "x-other"), None);
+    }
+
     use super::*;
     use hyper::header::HeaderValue;
 
