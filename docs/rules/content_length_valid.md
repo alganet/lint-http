@@ -13,7 +13,8 @@ This rule validates `Content-Length` header values for syntax and consistency:
 - Each `Content-Length` header value must be a non-negative decimal integer (no signs, no decimals).
 - A `Content-Length` header with an empty value or containing non-digit characters is invalid.
 - When multiple `Content-Length` header fields are present, their trimmed numeric values MUST be identical.
-- When they are identical, the second line is still one RFC 9110 §5.3 forbids the sender: `1*DIGIT` is no list. The message frames as one line would, which is why the length is not in question, and lines that disagree are reported as the disagreement instead.
+- When they are identical, the second line is still one RFC 9110 §5.3 forbids the sender: `1*DIGIT` is no list. The message frames as one line would, which is why the length is not in question, and lines that disagree are reported as the disagreement instead. Lines that agree as numbers but not as strings (`010` beside `10`) are said to be a length Fetch's extraction, which browsers follow, finds nothing in.
+- One line written as a list (`42, 42`, `42,`, `042, 42`) is reported as the comma `DIGIT` does not admit: RFC 9112 §6.3 has a recipient frame it by its one value, and RFC 9110 §8.6 lets a recipient reject it, so neither is the sender's licence; the finding says which of the two costs the spelling carries. A list on a second line is that line's finding alone.
 
 The field lines are read as the octets the sender wrote, so an octet outside US-ASCII is reported as the character `DIGIT` does not admit rather than as a verdict about the value's encoding — the whole production is ten visible US-ASCII characters, so there was never anything for the encoding to say first.
 

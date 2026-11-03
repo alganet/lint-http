@@ -50,7 +50,7 @@ impl RuleMeta for ContentLengthValid {
     }
 
     fn description(&self) -> &'static str {
-        "This rule validates `Content-Length` header values for syntax and consistency:\n\n- Each `Content-Length` header value must be a non-negative decimal integer (no signs, no decimals).\n- A `Content-Length` header with an empty value or containing non-digit characters is invalid.\n- When multiple `Content-Length` header fields are present, their trimmed numeric values MUST be identical.\n- When they are identical, the second line is still one RFC 9110 §5.3 forbids the sender: `1*DIGIT` is no list. The message frames as one line would, which is why the length is not in question, and lines that disagree are reported as the disagreement instead.\n\nThe field lines are read as the octets the sender wrote, so an octet outside US-ASCII is reported as the character `DIGIT` does not admit rather than as a verdict about the value's encoding — the whole production is ten visible US-ASCII characters, so there was never anything for the encoding to say first.\n\nImproper `Content-Length` values can lead to message framing errors or truncated bodies; the rule flags invalid or inconsistent values."
+        "This rule validates `Content-Length` header values for syntax and consistency:\n\n- Each `Content-Length` header value must be a non-negative decimal integer (no signs, no decimals).\n- A `Content-Length` header with an empty value or containing non-digit characters is invalid.\n- When multiple `Content-Length` header fields are present, their trimmed numeric values MUST be identical.\n- When they are identical, the second line is still one RFC 9110 §5.3 forbids the sender: `1*DIGIT` is no list. The message frames as one line would, which is why the length is not in question, and lines that disagree are reported as the disagreement instead. Lines that agree as numbers but not as strings (`010` beside `10`) are said to be a length Fetch's extraction, which browsers follow, finds nothing in.\n- One line written as a list (`42, 42`, `42,`, `042, 42`) is reported as the comma `DIGIT` does not admit: RFC 9112 §6.3 has a recipient frame it by its one value, and RFC 9110 §8.6 lets a recipient reject it, so neither is the sender's licence; the finding says which of the two costs the spelling carries. A list on a second line is that line's finding alone.\n\nThe field lines are read as the octets the sender wrote, so an octet outside US-ASCII is reported as the character `DIGIT` does not admit rather than as a verdict about the value's encoding — the whole production is ten visible US-ASCII characters, so there was never anything for the encoding to say first.\n\nImproper `Content-Length` values can lead to message framing errors or truncated bodies; the rule flags invalid or inconsistent values."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -131,7 +131,7 @@ impl Rule for ContentLengthValid {
                             headers,
                             "content-length",
                         );
-                        (lines.len() > 1).then(|| {
+                        let repeated = (lines.len() > 1).then(|| {
                             let written: Vec<String> = lines
                                 .iter()
                                 .map(|l| {
@@ -143,16 +143,38 @@ impl Rule for ContentLengthValid {
                                     )
                                 })
                                 .collect();
+                            // Agreeing as numbers is RFC 9112 § 6.3's test; Fetch's
+                            // is the string, so `030` beside `30` frames by 30 for
+                            // one reader and by nothing for a browser.
+                            let agree = if one_string_repeated(&lines) {
+                                "they agree, so the length is not in question"
+                            } else {
+                                "they agree as numbers but not as strings, so RFC 9112 \u{a7}6.3 frames the message by them and Fetch \u{a7}3.4's extraction, which browsers follow, finds no length in them"
+                            };
                             ctx.by(party).report_with(
                                 &FIELD_LINE_DUPLICATED,
                                 format!(
-                                    "Content-Length is written on {} field lines ({}); they agree, \
-                                     so the length is not in question, but the field is one \
-                                     `1*DIGIT` and no list, and a sender must not generate it twice",
+                                    "Content-Length is written on {} field lines ({}); {agree}, \
+                                     but the field is one `1*DIGIT` and no list, and a sender must \
+                                     not generate it twice",
                                     lines.len(),
                                     written.join(", ")
                                 ),
                             )
+                        });
+                        // One line written as a list frames the message as the
+                        // lines would, which is the helper's answer, and is no
+                        // more the sender's to write: `1*DIGIT` admits no comma,
+                        // and § 8.6's leave to read `42, 42` as one value is the
+                        // recipient's. Two lines are the finding above.
+                        repeated.or_else(|| {
+                            lines
+                                .first()
+                                .and_then(|line| written_as_a_list(line))
+                                .map(|message| {
+                                    ctx.by(party)
+                                        .report_with(&CONTENT_LENGTH_CHARACTER_FORBIDDEN, message)
+                                })
                         })
                     }
                     Err(e) => {
@@ -232,6 +254,43 @@ impl Rule for ContentLengthValid {
         }
         out
     }
+}
+
+/// What a single `Content-Length` line written as a list costs, said for the
+/// finding, or `None` for a line that is not one.
+///
+/// The cost turns on whether the members are one string repeated. RFC 9110
+/// § 8.6 lets a recipient reject even `42, 42` or read it as the one value, and
+/// Fetch's extraction, which browsers follow, takes `42, 42` and finds no
+/// length in `30,`, `,30` or `030, 30`, whose members differ as strings though
+/// RFC 9112 § 6.3's list reading frames each by 30.
+// cite(RFC 9110 § 8.6): "a recipient of a Content-Length header field value consisting of the same decimal value repeated as a comma-separated list (e.g, "Content-Length: 42, 42") MAY either reject the message as invalid or replace that invalid field value with a single instance of the decimal value"
+// cite(Fetch § 3.4): "Otherwise, if value is not candidateValue, return failure."
+fn written_as_a_list(line: &str) -> Option<String> {
+    let value = crate::helpers::headers::trim_ows(line);
+    if !value.contains(',') {
+        return None;
+    }
+    let cost = if one_string_repeated(std::slice::from_ref(&line)) {
+        "RFC 9110 \u{a7}8.6 lets a recipient reject the message as invalid or read it as the one value"
+    } else {
+        "its members are not one string repeated, so Fetch \u{a7}3.4's extraction, which browsers follow, finds no length in it, where RFC 9112 \u{a7}6.3's list reading frames it"
+    };
+    Some(format!(
+        "Content-Length '{}' is written as a list, and the field is one `1*DIGIT`: ',' is no DIGIT, and {cost}; write the length once",
+        crate::helpers::shown::shown_in_finding(value)
+    ))
+}
+
+/// Whether every member of every line is one non-empty string, as Fetch § 3.4
+/// compares them: split on the commas outside a quoted string, each piece
+/// trimmed, an empty one kept.
+fn one_string_repeated<S: AsRef<str>>(lines: &[S]) -> bool {
+    let mut members = lines
+        .iter()
+        .flat_map(|l| crate::helpers::list::split_top_level(l.as_ref(), b","));
+    let first = members.next().unwrap_or_default();
+    !first.is_empty() && members.all(|m| m == first)
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -316,15 +375,43 @@ mod tests {
         Ok(())
     }
 
+    /// The cost a sentence states follows the spelling: members that are one
+    /// string repeated are § 8.6's to reject or accept, and members that differ
+    /// as strings (an empty one, a leading zero) are a length Fetch § 3.4's
+    /// extraction finds nothing in, on one line or on two.
+    #[rstest]
+    #[case::list_same(vec!["10, 10"], "RFC 9110 \u{a7}8.6 lets a recipient reject")]
+    #[case::list_empty_member(vec!["10,"], "finds no length in it")]
+    #[case::list_spellings(vec!["010, 10"], "finds no length in it")]
+    #[case::lines_same(vec!["10", "10"], "they agree, so the length is not in question")]
+    #[case::lines_spellings(vec!["010", "10"], "not as strings")]
+    fn the_cost_follows_the_spelling(#[case] values: Vec<&str>, #[case] says: &str) {
+        let pairs: Vec<(&str, &str)> = values.iter().map(|v| ("content-length", *v)).collect();
+        let tx = crate::test_helpers::make_test_transaction_with_headers(&pairs);
+        let got = crate::test_helpers::run_rule_all(
+            &ContentLengthValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["content_length_valid"]),
+        );
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert!(got[0].message.contains(says), "{}", got[0].message);
+    }
+
     /// Lines that disagree are the disagreement; lines that agree frame the
     /// message as one does and are still a second line of a field that is no
-    /// list, which § 5.3 forbids the sender. One line holding `10, 10` is a
-    /// list § 6.3 has the recipient process, and is not a repeated line.
+    /// list, which § 5.3 forbids the sender. One line holding `10, 10` is not
+    /// a repeated line, and is still a list `1*DIGIT` does not derive: § 6.3
+    /// has the recipient process it, which is no licence for the sender. A
+    /// list beside a second line is the second line's finding alone.
     #[rstest]
     #[case::agree(vec!["10", " 10 "], &["field_line_duplicated"])]
     #[case::three_agree(vec!["10", "10", "10"], &["field_line_duplicated"])]
     #[case::disagree(vec!["10", "20"], &["content_length_members_conflicting"])]
-    #[case::one_line_list(vec!["10, 10"], &[])]
+    #[case::one_line_list(vec!["10, 10"], &["content_length_character_forbidden"])]
+    #[case::one_line_list_empty_member(vec!["10,"], &["content_length_character_forbidden"])]
+    #[case::list_beside_a_line(vec!["10", "10, 10"], &["field_line_duplicated"])]
+    #[case::agree_as_numbers_only(vec!["010", "10"], &["field_line_duplicated"])]
     #[case::one_line(vec!["10"], &[])]
     fn check_multiple_values(
         #[case] values: Vec<&str>,
