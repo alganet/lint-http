@@ -75,7 +75,7 @@ impl RuleMeta for MediaTypeCharsetValid {
     }
 
     fn description(&self) -> &'static str {
-        "Checks a `Content-Type`'s `charset` against what the media type's own definition says it may be, for the four types whose definitions say: the JavaScript types (RFC 9239), `text/html` (HTML §4.2.5.4), `text/event-stream` (HTML §17.7) and `text/vcard` (RFC 6350 §3.1).\n\n**Three of them fix the label.** HTML has a page's encoding declaration name `utf-8` and the page be UTF-8; HTML's definition of the event stream admits the parameter with the value `utf-8` alone; RFC 6350 calls any value but `UTF-8` invalid. So on those types any other name is reported, compared without regard to case, and that includes `utf8`: a label the Encoding Standard reads as UTF-8, which the finding says, and not the one these documents name.\n\n**The JavaScript types ask about the encoding.** RFC 9239 §4 asks a classic script to be UTF-8 and discourages every other scheme, and a user agent decodes a classic script by its label unless it opens with a byte order mark. So a name the Encoding Standard or the IANA registry knows as an encoding other than UTF-8 is reported, at `warn` on the SHOULD; `utf8`, and a name nobody knows, are §4.1's registry question and `charset_registered`'s finding. A module script is decoded as UTF-8 whatever its label says, and a header does not say which of the two a script is, so the finding names both. The finding is about the label and not the octets, which a header reader cannot see.\n\n**What is not here.** Whether a `text/*` type carries the parameter at all is `charset_present`'s question, and whether a name is registered is `charset_registered`'s. A value that is no `media-type`, and a `charset` parameter that is no `parameter-value`, are `content_type_valid`'s. `text/vtt` lists no parameter in its registration, which is a question about the parameter rather than its value. Every `Content-Type` line in the header section of each message is read, in both directions, and the first offending name in a section is reported, attributed to whoever wrote it."
+        "Checks a `Content-Type`'s `charset` against what the media type's own definition says it may be, for the four types whose definitions say: the JavaScript types (RFC 9239), `text/html` (HTML §4.2.5.4), `text/event-stream` (HTML §17.7) and `text/vcard` (RFC 6350 §3.1).\n\n**Three of them fix the label.** HTML has a page's encoding declaration name `utf-8` and the page be UTF-8; HTML's definition of the event stream admits the parameter with the value `utf-8` alone; RFC 6350 calls any value but `UTF-8` invalid. So on those types any other name is reported, compared without regard to case, and that includes `utf8`: a label the Encoding Standard reads as UTF-8, which the finding says, and not the one these documents name.\n\n**The JavaScript types ask about the encoding.** RFC 9239 §4 asks a classic script to be UTF-8 and discourages every other scheme, and a user agent decodes a classic script by its label unless it opens with a byte order mark. So a name the Encoding Standard or the IANA registry knows as an encoding other than UTF-8 is reported, at `warn` on the SHOULD; `utf8`, and a name nobody knows, are §4.1's registry question and `charset_registered`'s finding. A module script is decoded as UTF-8 whatever its label says, and a header does not say which of the two a script is, so the finding names both. The finding is about the label and not the octets, which a header reader cannot see.\n\n**What is not here.** Whether a `text/*` type carries the parameter at all is `charset_present`'s question, and whether a name is registered is `charset_registered`'s. A value that is no `media-type`, and a `charset` parameter that is no `parameter-value`, are `content_type_valid`'s. `text/vtt` lists no parameter in its registration, which is a question about the parameter rather than its value. Every `Content-Type` line in the header section of each message is read, in both directions, and the first offending name in a section is reported, attributed to whoever wrote it. Where a section carries several lines, which one a user agent decodes by is the recipient's (Fetch keeps the last media type and drops a charset an earlier line gave another), so the finding says what the label does to a user agent taking that line."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -164,25 +164,40 @@ fn section(
     headers: &hyper::HeaderMap,
     party: Party,
 ) -> Option<Violation> {
-    crate::helpers::headers::field_lines_as_written(headers, "content-type")
-        .into_iter()
-        .find_map(|line| {
-            // A value that is no `media-type` has no parameters to read, and
-            // saying so is `content_type_valid`'s finding.
-            let parsed = parse_media_type(&line).ok()?;
-            let fixed = Fixed::of(&parsed)?;
-            // An empty name is `charset_registered`'s: the parameter is there
-            // and names nothing, which is no encoding and no label.
-            charset_names(parsed.params?)
-                .into_iter()
-                .filter(|name| !name.is_empty())
-                .find_map(|name| judged(fixed, &line, &name))
-                .map(|(def, message)| ctx.by(party).report_with(def, message))
-        })
+    let lines = crate::helpers::headers::field_lines_as_written(headers, "content-type");
+    // Of several lines a user agent acts on one, and which is the recipient's:
+    // Fetch § 3.5 keeps the last essence and drops a charset an earlier line
+    // gave another, so `text/html;charset=gbk` then `text/plain` then
+    // `text/html` is decoded by no label. What a line's label does is then
+    // what it does to a user agent taking that line.
+    // cite(Fetch § 3.5): "If mimeType’s essence is not essence, then:"
+    let taking = if lines.len() > 1 {
+        " taking this line"
+    } else {
+        ""
+    };
+    lines.into_iter().find_map(|line| {
+        // A value that is no `media-type` has no parameters to read, and
+        // saying so is `content_type_valid`'s finding.
+        let parsed = parse_media_type(&line).ok()?;
+        let fixed = Fixed::of(&parsed)?;
+        // An empty name is `charset_registered`'s: the parameter is there
+        // and names nothing, which is no encoding and no label.
+        charset_names(parsed.params?)
+            .into_iter()
+            .filter(|name| !name.is_empty())
+            .find_map(|name| judged(fixed, &line, &name, taking))
+            .map(|(def, message)| ctx.by(party).report_with(def, message))
+    })
 }
 
 /// The finding a name draws on its type, if it draws one.
-fn judged(fixed: Fixed, line: &str, name: &str) -> Option<(&'static ViolationDef, String)> {
+fn judged(
+    fixed: Fixed,
+    line: &str,
+    name: &str,
+    taking: &str,
+) -> Option<(&'static ViolationDef, String)> {
     let value = crate::helpers::shown::shown_in_finding(crate::helpers::headers::trim_ows(line));
     // What a user agent decodes a label as, by the table every browser
     // implements.
@@ -196,11 +211,11 @@ fn judged(fixed: Fixed, line: &str, name: &str) -> Option<(&'static ViolationDef
             // cite(RFC 9239 § 4.2): "Else, if a charset parameter is specified and its value is valid and supported by the implementation, the value determines the character encoding scheme."
             // cite(RFC 9239 § 4.1): "The charset parameter is only used when processing a Script goal source; Module goal sources MUST always be processed as UTF-8."
             let decoded = match encoding {
-                Some("replacement") => "a user agent running it as a classic script decodes none of it, since the Encoding Standard maps the label to its replacement encoding".to_string(),
+                Some("replacement") => format!("a user agent{taking} running it as a classic script decodes none of it, since the Encoding Standard maps the label to its replacement encoding"),
                 Some(encoding) => format!(
-                    "a user agent running it as a classic script decodes it as {encoding} unless it opens with a byte order mark"
+                    "a user agent{taking} running it as a classic script decodes it as {encoding} unless it opens with a byte order mark"
                 ),
-                None => "a user agent that supports that encoding decodes a classic script by it".to_string(),
+                None => format!("a user agent{taking} that supports that encoding decodes a classic script by it"),
             };
             Some((
                 &JAVASCRIPT_CHARSET_FORBIDDEN,
@@ -225,10 +240,10 @@ fn judged(fixed: Fixed, line: &str, name: &str) -> Option<(&'static ViolationDef
                     let decoded = match encoding {
                         Some("UTF-8") | None => String::new(),
                         Some("replacement") => {
-                            ", and a user agent decodes none of it by this label".to_string()
+                            format!(", and a user agent{taking} decodes none of it by this label")
                         }
                         Some(encoding) => format!(
-                            ", and a user agent decodes the page as {encoding} by this label, ahead of anything the markup declares, unless it opens with a byte order mark"
+                            ", and a user agent{taking} decodes the page as {encoding} by this label, ahead of anything the markup declares, unless it opens with a byte order mark"
                         ),
                     };
                     (
@@ -304,6 +319,25 @@ mod tests {
         .into_iter()
         .map(|v| (v.violation.to_string(), v.party, v.message))
         .collect()
+    }
+
+    /// Of several lines, which one a user agent decodes by is the recipient's
+    /// (Fetch keeps the last essence and drops an earlier line's charset), so
+    /// the consequence is said of a user agent taking the reported line; with
+    /// one line it is said outright.
+    #[rstest]
+    #[case(&["text/html;charset=gbk", "text/plain", "text/html"], true)]
+    #[case(&["text/javascript;charset=iso-8859-1", "text/javascript"], true)]
+    #[case(&["text/html;charset=gbk"], false)]
+    fn several_lines_say_whose_decoding(#[case] values: &[&str], #[case] several: bool) {
+        let got = found(false, values);
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert_eq!(
+            got[0].2.contains("a user agent taking this line"),
+            several,
+            "{}",
+            got[0].2
+        );
     }
 
     /// Each document's entry, on the value it refuses, in either direction,
