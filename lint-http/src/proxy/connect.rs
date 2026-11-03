@@ -134,10 +134,15 @@ pub(super) async fn handle_connect(
     // What the client asked to reach: an inner request naming another server
     // is not forwarded there.
     let tunnel = uri.authority().cloned();
+    // What the client wrote in each HTTP/1.x head inside the tunnel, as the
+    // plain accept path keeps it.
+    let heads = super::written_head::WrittenHeads::default();
+    let written = heads.clone();
     let service = service_fn(move |req: Request<Incoming>| {
         let shared = shared.clone();
         let conn_metadata = conn_metadata.clone();
         let tunnel = tunnel.clone();
+        let req = written.credit(req);
         let fut: ServiceFuture = Box::pin(async move {
             handle_inner_request(
                 req,
@@ -157,6 +162,7 @@ pub(super) async fn handle_connect(
     // MITM leg was the one connection driver that outlived a graceful shutdown
     // until its client went away on its own.
     let builder = super::client_side_builder();
+    let stream = super::written_head::HeadTap::new(stream, heads);
     let conn = builder.serve_connection_with_upgrades(TokioIo::new(stream), service);
     tokio::pin!(conn);
     tokio::select! {

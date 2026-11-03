@@ -82,3 +82,99 @@ async fn request_side_hop_by_hop_headers_are_stripped() -> anyhow::Result<()> {
     handle.abort();
     Ok(())
 }
+
+/// A request framed by both `Transfer-Encoding: chunked` and `Content-Length`
+/// is forwarded chunked, with the length removed, and recorded with both, as
+/// its client wrote it: hyper's parser removes the length before the request
+/// is handed over, and a record without it could not show RFC 9112 § 6.2's
+/// "A sender MUST NOT send a Content-Length header field in any message that
+/// contains a Transfer-Encoding header field." A request before it on the same
+/// connection, with a body of its own, is recorded with its own fields alone;
+/// none can follow it, since § 6.3 has the server close the connection.
+#[tokio::test]
+async fn a_length_beside_chunked_is_recorded_and_not_forwarded() -> anyhow::Result<()> {
+    let mock = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/clte"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("ok"))
+        .mount(&mock)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/before"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("ok"))
+        .mount(&mock)
+        .await;
+
+    let mut cfg = Config::default();
+    cfg.tls.enabled = false;
+    let mut temp = TempFiles::new();
+    let (handle, addr, cap_path) = start_run_proxy_and_wait(cfg, &mut temp).await?;
+
+    let mut client = TcpStream::connect(addr).await?;
+    let req = format!(
+        "POST http://127.0.0.1:{port}/before HTTP/1.1\r\n\
+         Host: 127.0.0.1:{port}\r\n\
+         Content-Length: 2\r\n\
+         \r\n\
+         xyPOST http://127.0.0.1:{port}/clte HTTP/1.1\r\n\
+         Host: 127.0.0.1:{port}\r\n\
+         Transfer-Encoding: chunked\r\n\
+         Content-Length: 3\r\n\
+         \r\n\
+         3\r\nabc\r\n0\r\n\r\n",
+        port = mock.address().port()
+    );
+    client.write_all(req.as_bytes()).await?;
+
+    let mut attempts = 0u32;
+    let records = loop {
+        attempts += 1;
+        let text = std::fs::read_to_string(&cap_path).unwrap_or_default();
+        let records: Vec<serde_json::Value> = text
+            .lines()
+            .filter_map(|l| serde_json::from_str(l).ok())
+            .filter(|v: &serde_json::Value| v.get("request").is_some())
+            .collect();
+        if records.len() >= 2 || attempts > 80 {
+            break records;
+        }
+        sleep(Duration::from_millis(50)).await;
+    };
+    let names = |uri_end: &str| -> Vec<String> {
+        records
+            .iter()
+            .find(|r| {
+                r["request"]["uri"]
+                    .as_str()
+                    .is_some_and(|u| u.ends_with(uri_end))
+            })
+            .map(|r| {
+                r["request"]["headers"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|f| f[0].as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let clte = names("/clte");
+    assert!(clte.contains(&"transfer-encoding".to_string()), "{clte:?}");
+    assert!(clte.contains(&"content-length".to_string()), "{clte:?}");
+    let before = names("/before");
+    assert_eq!(before, ["host", "content-length"], "{records:?}");
+
+    let forwarded = mock.received_requests().await.unwrap_or_default();
+    let post = forwarded
+        .iter()
+        .find(|r| r.url.path() == "/clte")
+        .expect("the POST reached the origin");
+    assert!(
+        !post.headers.contains_key("content-length"),
+        "the length must not be forwarded beside chunked"
+    );
+    assert_eq!(post.body, b"abc");
+
+    handle.abort();
+    Ok(())
+}

@@ -412,6 +412,7 @@ async fn handle_h3_request(
             // the spelling corrected in two files instead of one.
             // cite(RFC 9114 § 4.3.1): "HTTP/3 requests implicitly have a protocol version of "3.0"."
             version: format_http_version(hyper::Version::HTTP_3),
+            unforwarded: hyper::HeaderMap::new(),
             client_id,
             connection_id: conn_metadata.id,
             sequence_number: stream_id as u32,

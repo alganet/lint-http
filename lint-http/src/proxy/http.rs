@@ -173,6 +173,7 @@ fn tunnel_facts<B>(
         uri_str: req.uri().to_string(),
         headers,
         version: format_http_version(req.version()),
+        unforwarded: super::written_head::removed_by_parser(req),
         client_id: crate::state::ClientIdentifier::new(conn_metadata.remote_addr.ip(), user_agent),
         connection_id: conn_metadata.id,
         // A tunnel takes a sequence number like any other request: it is one
@@ -454,6 +455,7 @@ where
         uri_str,
         headers: req_headers,
         version: req_version,
+        unforwarded: super::written_head::removed_by_parser(&req),
         client_id,
         connection_id: conn_metadata.id,
         sequence_number: conn_metadata.next_sequence_number(),
