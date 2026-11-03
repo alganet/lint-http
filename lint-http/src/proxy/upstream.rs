@@ -47,7 +47,10 @@ pub(super) const MAX_FIELD_SECTION_OCTETS: u32 = 1 << 20;
 /// holds it; the fields below stay `pub(super)` (used only within the proxy).
 pub(crate) struct Upstream {
     /// Forwarding client for H1/H2 (and H3-forwarded) requests.
-    pub(super) client: LegacyClient<hyper_rustls::HttpsConnector<HttpConnector>, ClientBody>,
+    pub(super) client: LegacyClient<
+        super::upstream_tap::TapConnector<hyper_rustls::HttpsConnector<HttpConnector>>,
+        ClientBody,
+    >,
     /// Base TLS config: native roots, no client auth, **no ALPN**. The forwarding
     /// client adds ALPN on top; the WebSocket upgrade path uses it bare. Shared
     /// so the trust store is loaded a single time.
@@ -129,7 +132,7 @@ impl Upstream {
         let client = LegacyClient::builder(TokioExecutor::new())
             .http1_max_headers(MAX_FIELD_LINES)
             .http2_max_header_list_size(MAX_FIELD_SECTION_OCTETS)
-            .build(https);
+            .build(super::upstream_tap::TapConnector(https));
 
         Ok(Self {
             client,

@@ -78,6 +78,9 @@ h2 = "0.4.16"
 # The request-head reader hyper's own HTTP/1 parser is built on. Already in the
 # tree through hyper, so the direct edge adds a declaration and not a crate.
 httparse = "1.10"
+# The connector trait hyper-util's client is generic over, for wrapping its
+# connector. Already in the tree through hyper-util.
+tower-service = "0.3"
 clap = { version = "4.6", features = ["derive"] }
 # Report styling. Already in the tree — clap builds on it — so the direct
 # edge adds a declaration and not a crate. `anstyle` is the vocabulary only
