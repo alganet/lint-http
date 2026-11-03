@@ -107,6 +107,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/cached_validators_reused.rs
       line: 142
+  - label: content_length_valid
+    section: § 3.4
+    snippet: Otherwise, if value is not candidateValue, return failure.
+    cited_by:
+    - file: lint-http-rules/src/rules/content_length_valid.rs
+      line: 268
   - label: content_type
     section: § 2.10
     snippet: 'If destination is script-like and one of the following is true, then return blocked:'
@@ -11196,6 +11202,12 @@ sources:
       line: 287
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
       line: 246
+  - label: content_length_valid (2)
+    section: § 8.6
+    snippet: 'a recipient of a Content-Length header field value consisting of the same decimal value repeated as a comma-separated list (e.g, "Content-Length: 42, 42") MAY either reject the message as invalid or replace that invalid field value with a single instance of the decimal value'
+    cited_by:
+    - file: lint-http-rules/src/rules/content_length_valid.rs
+      line: 267
   - label: content_location_and_uri_consistent
     section: § 4.1
     snippet: A "partial-URI" rule is defined for protocol elements that can contain a relative URI but not a fragment component.
@@ -17585,7 +17597,7 @@ sources:
     - file: lint-http-rules/src/helpers/content_length.rs
       line: 86
     - file: lint-http-rules/src/rules/content_length_valid.rs
-      line: 165
+      line: 187
     - file: lint-http-rules/src/rules/request_body_length_accuracy.rs
       line: 122
     - file: lint-http-rules/src/violations/content_length.rs
