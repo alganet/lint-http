@@ -43,6 +43,9 @@ pub(super) struct RequestFacts {
     pub headers: HeaderMap,
     /// Request version string ("HTTP/1.1", "HTTP/3.0", …).
     pub version: String,
+    /// Field lines the client wrote that the server-side parser removed before
+    /// the request was handed over: recorded beside `headers`, never forwarded.
+    pub unforwarded: HeaderMap,
     pub client_id: ClientIdentifier,
     pub connection_id: Uuid,
     pub sequence_number: u32,
@@ -112,6 +115,9 @@ pub(super) fn assemble_transaction(
         facts.uri_str.clone(),
     );
     tx.request.headers = facts.headers.clone();
+    for (name, value) in &facts.unforwarded {
+        tx.request.headers.append(name, value.clone());
+    }
     tx.request.version = facts.version.clone();
     tx.connection_id = Some(facts.connection_id);
     tx.sequence_number = Some(facts.sequence_number);
@@ -1184,6 +1190,7 @@ mod tests {
                 h
             },
             version: "HTTP/1.1".to_string(),
+            unforwarded: HeaderMap::new(),
             client_id: ClientIdentifier::new("127.0.0.1".parse().unwrap(), "test".to_string()),
             connection_id: Uuid::new_v4(),
             sequence_number: 7,

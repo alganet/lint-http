@@ -20,6 +20,7 @@ mod test_support;
 mod upstream;
 mod upstream_h3;
 mod websocket;
+mod written_head;
 
 use bytes::Bytes;
 use http_body_util::{BodyExt, Full};
@@ -678,9 +679,14 @@ async fn serve_connection(
     let conn_metadata = Arc::new(conn_metadata);
     let connection_id = conn_metadata.id;
     let events = shared.clone();
+    // What the client wrote in each HTTP/1.x head, for the fields hyper's
+    // parser removes before the service sees the request.
+    let heads = written_head::WrittenHeads::default();
+    let written = heads.clone();
     let service = service_fn(move |req: Request<Incoming>| {
         let shared = shared.clone();
         let conn_metadata = conn_metadata.clone();
+        let req = written.credit(req);
         let fut: ServiceFuture = Box::pin(async move {
             handle_request(
                 req,
@@ -694,7 +700,7 @@ async fn serve_connection(
         fut
     });
 
-    let io = TokioIo::new(stream);
+    let io = TokioIo::new(written_head::HeadTap::new(stream, heads));
     let conn = builder.serve_connection_with_upgrades(io, service);
     tokio::pin!(conn);
     tokio::select! {

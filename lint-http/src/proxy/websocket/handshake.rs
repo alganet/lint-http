@@ -407,6 +407,7 @@ mod tests {
             uri_str: uri.to_string(),
             headers,
             version: "HTTP/1.1".to_string(),
+            unforwarded: hyper::HeaderMap::new(),
             client_id: crate::state::ClientIdentifier::new(
                 "127.0.0.1".parse().unwrap(),
                 "test".to_string(),
