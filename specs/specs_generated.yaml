@@ -16333,6 +16333,12 @@ sources:
       line: 66
   - label: age_header_numeric (2)
     section: § 5.1
+    snippet: If the field value (after discarding additional members, as per above) is invalid (e.g., it contains something other than a non-negative integer), a cache SHOULD ignore the field.
+    cited_by:
+    - file: lint-http-rules/src/rules/age_header_numeric.rs
+      line: 162
+  - label: age_header_numeric (3)
+    section: § 5.1
     snippet: The Age field value is a non-negative integer, representing time in seconds
     cited_by:
     - file: lint-http-rules/src/rules/age_header_numeric.rs

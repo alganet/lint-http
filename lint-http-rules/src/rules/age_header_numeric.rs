@@ -106,8 +106,8 @@ impl Rule for AgeHeaderNumeric {
                 // Age is a singleton, so a well-formed message carries exactly one line. Every
                 // line present is still validated rather than only the first: this rule reports
                 // what the sender emitted, whereas the SHOULD below governs what a *cache* does
-                // when it meets a list-valued Age. The multiplicity itself is not flagged here —
-                // no such check exists yet, and adding one would be a behavior change.
+                // when it meets a list-valued Age, which is the cost each finding states. A
+                // second line is `singleton_fields_not_repeated`'s finding.
                 // cite(RFC 9111 § 5.1): "Although it is defined as a singleton header field, a cache encountering a message with a list-based Age field value SHOULD use the first member of the field value, discarding subsequent ones."
                 for val in resp.headers.get_all("age").iter() {
                     // One `char` per octet, and `OWS` rather than `str::trim`: the
@@ -141,9 +141,10 @@ impl Rule for AgeHeaderNumeric {
                             &DELTA_SECONDS_CHARACTER_FORBIDDEN,
                             format!(
                                 "Age value '{}' is invalid: {} is no `DIGIT`, so the value is not \
-                             the `delta-seconds` the field is",
+                             the `delta-seconds` the field is; {}",
                                 crate::helpers::shown::shown_in_finding(s),
                                 crate::helpers::shown::describe_char(c),
+                                what_a_cache_reads(s),
                             ),
                         ));
                     }
@@ -155,6 +156,24 @@ impl Rule for AgeHeaderNumeric {
     }
 }
 
+/// What a cache makes of an `Age` value that is not `delta-seconds`, said for
+/// the finding: the first member of a list, where that member is one, and
+/// otherwise nothing at all.
+// cite(RFC 9111 § 5.1): "If the field value (after discarding additional members, as per above) is invalid (e.g., it contains something other than a non-negative integer), a cache SHOULD ignore the field."
+fn what_a_cache_reads(value: &str) -> String {
+    let members = crate::helpers::list::split_top_level(value, b",");
+    let first = members.first().copied().unwrap_or("");
+    if value.contains(',') && !first.is_empty() && first.chars().all(|c| c.is_ascii_digit()) {
+        format!(
+            "a cache uses its first member, {first}, and discards the rest (RFC 9111 \u{a7}5.1)"
+        )
+    } else {
+        "a cache ignores the field (RFC 9111 \u{a7}5.1), so the age it computes leaves out any \
+         time this response spent in caches before it"
+            .to_string()
+    }
+}
+
 /// Registers this rule into the engine's auto-collected catalogue.
 #[linkme::distributed_slice(crate::rules::REGISTERED_RULES)]
 static REGISTRATION: &dyn crate::rules::Rule = &AgeHeaderNumeric;
@@ -163,6 +182,26 @@ static REGISTRATION: &dyn crate::rules::Rule = &AgeHeaderNumeric;
 mod tests {
     use super::*;
     use rstest::rstest;
+
+    /// What a cache makes of the value is the cost each finding states: a
+    /// list's first member where it is one, and otherwise nothing.
+    #[rstest]
+    #[case("7200, 0", "a cache uses its first member, 7200,")]
+    #[case("0, 7200", "a cache uses its first member, 0,")]
+    #[case("-1", "a cache ignores the field")]
+    #[case("7200;foo=bar", "a cache ignores the field")]
+    #[case("abc, 1", "a cache ignores the field")]
+    fn each_finding_says_what_a_cache_reads(#[case] value: &str, #[case] says: &str) {
+        let tx = crate::test_helpers::make_test_transaction_with_response(200, &[("age", value)]);
+        let found = crate::test_helpers::run_rule(
+            &AgeHeaderNumeric,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["age_header_numeric"]),
+        )
+        .expect("a finding");
+        assert!(found.message.contains(says), "{value:?}: {}", found.message);
+    }
 
     #[rstest]
     #[case(200, &[("age", "120")], false)]
