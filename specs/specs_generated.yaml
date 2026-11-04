@@ -11706,6 +11706,14 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/expect_header_valid.rs
       line: 656
+  - label: expires_date_syntax
+    section: § 5.6.7
+    snippet: Recipients of timestamp values are encouraged to be robust in parsing timestamps unless otherwise restricted by the field definition.
+    cited_by:
+    - file: lint-http-rules/src/rules/expires_date_syntax.rs
+      line: 340
+    - file: lint-http-rules/src/violations/http_date.rs
+      line: 309
   - label: extension_headers_registered
     section: § 16.3
     snippet: Most fields are designed with the expectation that a recipient can safely ignore (but forward downstream) any field not recognized
@@ -11916,12 +11924,6 @@ sources:
       line: 401
     - file: lint-http-rules/src/violations/authority.rs
       line: 293
-  - label: http_date
-    section: § 5.6.7
-    snippet: Recipients of timestamp values are encouraged to be robust in parsing timestamps unless otherwise restricted by the field definition.
-    cited_by:
-    - file: lint-http-rules/src/violations/http_date.rs
-      line: 309
   - label: keep_alive_header_valid
     section: § 7.6.1
     snippet: Keep-Alive (Section 19.7.1 of [RFC2068])
@@ -17179,6 +17181,8 @@ sources:
       line: 162
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
       line: 307
+    - file: lint-http-rules/src/rules/expires_date_syntax.rs
+      line: 339
     - file: lint-http-rules/src/violations/expires.rs
       line: 175
   - label: lint-http-rules/src/helpers/stored_response.rs (26)

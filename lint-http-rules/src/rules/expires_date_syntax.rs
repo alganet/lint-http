@@ -281,9 +281,9 @@ impl Rule for ExpiresDateSyntax {
                         )
                         } else {
                             format!(
-                            "Expires '{value}' derives from no HTTP-date, so every cache reads \
-                             the response as already expired (RFC 9111 §5.3)"
-                        )
+                                "Expires '{value}' derives from no HTTP-date, {}",
+                                what_an_unreadable_date_costs(value, resp, tx.timestamp)
+                            )
                         };
                     (&EXPIRES_MALFORMED, message)
                 }
@@ -322,6 +322,57 @@ fn what_a_wrong_weekday_costs(
              RFC 5322 § 3.3 reads the response as already expired"
         }
     }
+}
+
+/// What an `Expires` no format derives costs where nothing else in the
+/// response states a lifetime, the cost the finding states.
+///
+/// **§ 5.3 answers for a conforming cache, and caches differ from it.** Where
+/// the value still names an instant a lenient reader recovers (a wrong case, a
+/// `UTC` zone, the mail format's spellings), many deployed caches, browsers
+/// among them, read that instant and keep the response fresh until it; the
+/// published cache-tests results show the wrong-case weekday reused by eight
+/// of eleven implementations, and browsers read a date from spellings past any
+/// production (`02.01.18`, an RFC 850 date with a four-digit year). So "every
+/// cache reads it as already expired" is said only where the value names no
+/// month, or the instant recovered is past.
+// cite(RFC 9111 § 5.3): "A cache recipient MUST interpret invalid date formats, especially the value "0", as representing a time in the past (i.e., "already expired")."
+// cite(RFC 9110 § 5.6.7): "Recipients of timestamp values are encouraged to be robust in parsing timestamps unless otherwise restricted by the field definition."
+fn what_an_unreadable_date_costs(
+    value: &str,
+    resp: &crate::http_transaction::ResponseInfo,
+    received: chrono::DateTime<chrono::Utc>,
+) -> String {
+    let now = crate::http_date::header_timestamp(&resp.headers, "date").unwrap_or(received);
+    match crate::http_date::intended_timestamp(value) {
+        Some(at) if at <= now => "so every cache reads the response as already expired: one \
+             holding to RFC 9111 §5.3 refuses the value, and one that reads dates leniently gets \
+             a date already past"
+            .to_string(),
+        Some(at) => format!(
+            "so a cache holding to RFC 9111 §5.3 reads the response as already expired, while \
+             many caches, browsers among them, read dates leniently and keep it fresh until {}: \
+             which one a client meets decides whether the stored copy is reused, so write the \
+             date as an IMF-fixdate",
+            at.format("%a, %d %b %Y %H:%M:%S GMT")
+        ),
+        None if names_a_month(value) => "so a cache holding to RFC 9111 §5.3 reads the \
+             response as already expired, while browsers, whose date parsing is more lenient \
+             still, may read a date from it: which one a client meets decides whether the stored \
+             copy is reused, so write the date as an IMF-fixdate"
+            .to_string(),
+        None => "so every cache reads the response as already expired (RFC 9111 §5.3)".to_string(),
+    }
+}
+
+/// Whether `value` holds one of the twelve month names, in any case: the
+/// mark of a value written as a date, which a lenient parser may read.
+fn names_a_month(value: &str) -> bool {
+    const MONTHS: [&str; 12] = [
+        "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+    ];
+    let lower = value.to_ascii_lowercase();
+    MONTHS.iter().any(|m| lower.contains(m))
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -419,6 +470,42 @@ mod tests {
             &crate::test_helpers::make_test_config_with_enabled_rules(&["expires_date_syntax"]),
         )
         .expect("a finding")
+    }
+
+    /// Where no lifetime sits beside it, the cost follows what a lenient
+    /// reader still gets from the value: a future instant some caches keep
+    /// the response fresh until, a past one every cache reads as expired, a
+    /// value written as a date browsers may still read, and one naming no
+    /// date at all, which every cache reads as expired.
+    #[rstest]
+    #[case(
+        "THU, 18 Aug 2050 02:01:18 GMT",
+        "keep it fresh until Thu, 18 Aug 2050 02:01:18 GMT"
+    )]
+    #[case(
+        "Thu, 18 Aug 2050 02:01:18 UTC",
+        "keep it fresh until Thu, 18 Aug 2050 02:01:18 GMT"
+    )]
+    #[case(
+        "SAT, 18 Aug 1990 02:01:18 GMT",
+        "so every cache reads the response as already expired: one"
+    )]
+    #[case(
+        "Thu, 18 Aug 2050 02.01.18 GMT",
+        "whose date parsing is more lenient still"
+    )]
+    #[case("0", "so every cache reads the response as already expired (RFC 9111")]
+    fn without_a_lifetime_the_cost_follows_what_is_still_readable(
+        #[case] value: &str,
+        #[case] says: &str,
+    ) {
+        let finding = expires_beside(value, "public");
+        assert_eq!(finding.violation, "expires_malformed");
+        assert!(
+            finding.message.contains(says),
+            "{value:?}: {}",
+            finding.message
+        );
     }
 
     /// Who reads the field is the response's to say. Beside `max-age` a cache
