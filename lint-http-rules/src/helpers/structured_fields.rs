@@ -567,6 +567,32 @@ pub(crate) fn bare_item_type(s: &str) -> Option<&'static str> {
     }
 }
 
+/// How a policy field's sentence names a bare item that is none of the
+/// Tokens the field's processing acts on: a Token as a token, and any other
+/// type as the type it parsed as, since being that type and not a Token is
+/// why a browser ignores it. `"same-origin"` is a String holding the right
+/// word, which WPT's COOP and COEP parsing tests both require a browser to
+/// refuse; calling it a token named the one thing it is not.
+pub(crate) fn policy_item_named(item: &str) -> String {
+    let shown = crate::helpers::shown::shown_in_finding(item);
+    match bare_item_type(item) {
+        Some(kind) if kind != "Token" => {
+            // "Integer" and "Inner List" are the two type names a vowel opens.
+            let article = if kind.starts_with('I') { "an" } else { "a" };
+            format!("item '{shown}', {article} {kind} and not a Token,")
+        }
+        _ => format!("token '{shown}'"),
+    }
+}
+
+/// The word a String holds when it holds no escape, for a sentence that
+/// tells a sender to write that word as a Token instead.
+pub(crate) fn string_item_content(item: &str) -> Option<&str> {
+    (bare_item_type(item) == Some("String"))
+        .then(|| &item[1..item.len() - 1])
+        .filter(|inner| !inner.contains('\\'))
+}
+
 /// Validate an SF Boolean.
 // cite(RFC 9651 § 4.2.8): "If the first character of input_string is not "?", fail parsing."
 // cite(RFC 9651 § 4.2.8): "No value has matched; fail parsing."

@@ -347,11 +347,17 @@ impl Field {
         // literally carrying it *is* wrong.
         // cite(HTML § 7.1.3.1): "Per the processing model described below, user agents will ignore this header if it contains an invalid value."
         if !self.accepted.contains(&token) {
+            // A String holding an accepted word is one pair of quotes from
+            // the policy the sender meant.
+            let unquote = crate::helpers::structured_fields::string_item_content(token)
+                .filter(|inner| self.accepted.contains(inner))
+                .map(|inner| format!(": write '{inner}' unquoted, as a Token"))
+                .unwrap_or_default();
             return Some(ctx.report_with(
                 &CROSS_ORIGIN_OPENER_POLICY_INVALID,
                 format!(
-                    "{shown} token '{}' is none of the {} a browser acts on ({}, compared as written){}",
-                    crate::helpers::shown::shown_in_finding(token),
+                    "{shown} {} is none of the {} a browser acts on ({}, compared as written){}{unquote}",
+                    crate::helpers::structured_fields::policy_item_named(token),
                     ["", "one", "two", "three", "four"][self.accepted.len()],
                     self.accepted
                         .iter()
@@ -734,6 +740,43 @@ mod tests {
         .unwrap();
         assert!(v.message.contains("none of the four a browser acts on"));
         assert!(v.message.contains("'other'"));
+    }
+
+    /// A value that parses as another type is named as that type, since being
+    /// it and not a Token is why a browser ignores it (WPT's COOP parsing
+    /// tests refuse each), and a String holding an accepted word is told to
+    /// lose its quotes.
+    #[rstest::rstest]
+    #[case::token("Same-origin", "token 'Same-origin'", false)]
+    #[case::string("\"same-origin\"", "a String and not a Token", true)]
+    #[case::string_other("\"other\"", "a String and not a Token", false)]
+    #[case::byte_sequence(":c2FtZS1vcmlnaW4=:", "a Byte Sequence and not a Token", false)]
+    #[case::boolean("?1", "a Boolean and not a Token", false)]
+    #[case::integer("1", "an Integer", false)]
+    fn an_item_of_another_type_is_named_as_that_type(
+        #[case] value: &str,
+        #[case] expected: &str,
+        #[case] unquote: bool,
+    ) {
+        let rule = CrossOriginOpenerPolicyValid;
+        let tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("cross-origin-opener-policy", value)],
+        );
+        let v = crate::test_helpers::run_rule(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+        )
+        .expect("a finding");
+        assert!(v.message.contains(expected), "{}", v.message);
+        assert_eq!(
+            v.message.contains("unquoted, as a Token"),
+            unquote,
+            "{}",
+            v.message
+        );
     }
 
     #[test]
