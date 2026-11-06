@@ -747,6 +747,13 @@ fn check_param<'a>(metric: &str, param: &'a str, seen: &mut Vec<&'a str>) -> Opt
     // productions genuinely share `token` and `quoted-string`, and those are
     // borrowed below.
     let Some((raw_name, raw_value)) = param.split_once('=') else {
+        // Still the first instance of its name: § 2 considers only the first
+        // "even if the server-timing-param is incomplete or invalid", so in
+        // `db;dur;dur=53` the 53 is the repetition a user agent drops, and every
+        // engine surfaces that metric with a duration of 0. Leaving the bare name
+        // out of `seen` kept the dropped value from being reported at all.
+        let name = trim_ows(param);
+        seen.push(established_name(name).unwrap_or(name));
         return Some(Defect::named(
             &SERVER_TIMING_PARAM_EQUALS_MISSING,
             format!(
@@ -1092,6 +1099,31 @@ mod tests {
             "{:?}",
             found[1].message
         );
+    }
+
+    /// A parameter written without `=` is still the first instance of its name,
+    /// so a complete one after it is the repetition a user agent drops: every
+    /// engine surfaces `metric;dur;dur=123.4` with a duration of 0. Both
+    /// defects are reported; a lone bare name is the missing `=` alone.
+    #[rstest]
+    #[case::dur("metric;dur;dur=123.4", 2)]
+    #[case::desc("metric;desc;desc=description", 2)]
+    #[case::dur_in_another_case("metric;DUR;dur=1", 2)]
+    #[case::other_name("metric;x;x=1", 2)]
+    #[case::alone("metric;dur", 1)]
+    #[case::two_names("metric;dur;desc=x", 1)]
+    fn an_incomplete_parameter_is_the_first_instance(#[case] value: &str, #[case] count: usize) {
+        let found = all(value);
+        assert_eq!(found.len(), count, "{found:?}");
+        assert_eq!(found[0].violation, "server_timing_param_equals_missing");
+        if count == 2 {
+            assert_eq!(found[1].violation, "server_timing_param_duplicated");
+            assert!(
+                found[1].message.contains("silently discarded"),
+                "{:?}",
+                found[1].message
+            );
+        }
     }
 
     /// The other direction: a conforming metric with several parameters stays
