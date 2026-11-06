@@ -40,14 +40,14 @@ use crate::violations::token::{
 };
 use crate::violations::uri::{
     host_and_port as host_and_port_defect, scheme_name, PERCENT_ENCODING_DIGITS_MISSING,
-    PERCENT_ENCODING_MALFORMED, RFC_3986_2, RFC_3986_2_1, RFC_3986_3_1, RFC_3986_3_2_2,
-    RFC_3986_3_2_3, RFC_9110_4_2_1, RFC_9110_4_2_2, RFC_9110_4_2_4, URI_BRACKET_FORBIDDEN,
-    URI_CHARACTER_FORBIDDEN, URI_FRAGMENT_CHARACTER_FORBIDDEN, URI_HOST_BRACKET_FORBIDDEN,
-    URI_HOST_CHARACTER_FORBIDDEN, URI_HOST_CLOSING_BRACKET_MISSING, URI_HOST_EMPTY,
-    URI_HOST_IP_LITERAL_DELIMITER_MISSING, URI_HOST_IP_LITERAL_MALFORMED,
+    PERCENT_ENCODING_MALFORMED, RFC_3986_2, RFC_3986_2_1, RFC_3986_3_1, RFC_3986_3_2_1,
+    RFC_3986_3_2_2, RFC_3986_3_2_3, RFC_9110_4_2_1, RFC_9110_4_2_2, RFC_9110_4_2_4,
+    URI_BRACKET_FORBIDDEN, URI_CHARACTER_FORBIDDEN, URI_FRAGMENT_CHARACTER_FORBIDDEN,
+    URI_HOST_BRACKET_FORBIDDEN, URI_HOST_CHARACTER_FORBIDDEN, URI_HOST_CLOSING_BRACKET_MISSING,
+    URI_HOST_EMPTY, URI_HOST_IP_LITERAL_DELIMITER_MISSING, URI_HOST_IP_LITERAL_MALFORMED,
     URI_HOST_TRAILING_CHARACTER_FORBIDDEN, URI_PORT_CHARACTER_FORBIDDEN,
     URI_SCHEME_CHARACTER_FORBIDDEN, URI_SCHEME_EMPTY, URI_SCHEME_LEADING_LETTER_MISSING,
-    URI_USERINFO_FORBIDDEN,
+    URI_USERINFO_CHARACTER_FORBIDDEN, URI_USERINFO_FORBIDDEN,
 };
 use crate::violations::ViolationDef;
 
@@ -146,6 +146,7 @@ static DECLARED: &[&ViolationDef] = &[
     &URI_HOST_BRACKET_FORBIDDEN,
     &URI_HOST_CHARACTER_FORBIDDEN,
     &URI_PORT_CHARACTER_FORBIDDEN,
+    &URI_USERINFO_CHARACTER_FORBIDDEN,
     &URI_USERINFO_FORBIDDEN,
     &LANGUAGE_TAG_EMPTY,
     &LANGUAGE_TAG_WHITESPACE_OR_CONTROL_FORBIDDEN,
@@ -492,6 +493,7 @@ impl RuleMeta for LinkHeaderValid {
             RFC_3986_3_1,
             RFC_3986_3_5,
             RFC_3986_3_2_2,
+            RFC_3986_3_2_1,
             RFC_3986_3_2_3,
             RFC_9110_4_2_1,
             RFC_9110_4_2_2,
@@ -1072,7 +1074,10 @@ fn link_uri_reference_defect(what: &str, target: &str) -> Option<Defect> {
             host_and_port_defect(defect),
             format!(
                 "{what} '{}' does not carry a well-formed authority: {}",
-                shown_in_finding(target),
+                shown_in_finding(
+                    &crate::helpers::authority::reference_password_withheld(target)
+                        .unwrap_or_else(|| target.to_owned())
+                ),
                 defect.message()
             ),
         ));

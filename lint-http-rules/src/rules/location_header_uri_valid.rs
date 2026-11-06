@@ -11,14 +11,14 @@ use crate::violations::location::LOCATION_EMPTY;
 use crate::violations::request_target::RFC_3986_3_5;
 use crate::violations::uri::{
     host_and_port as host_and_port_defect, scheme_name, PERCENT_ENCODING_DIGITS_MISSING,
-    PERCENT_ENCODING_MALFORMED, RFC_3986_2, RFC_3986_2_1, RFC_3986_3_1, RFC_3986_3_2_2,
-    RFC_3986_3_2_3, RFC_9110_4_2_1, RFC_9110_4_2_2, RFC_9110_4_2_4, URI_BRACKET_FORBIDDEN,
-    URI_CHARACTER_FORBIDDEN, URI_FRAGMENT_CHARACTER_FORBIDDEN, URI_HOST_BRACKET_FORBIDDEN,
-    URI_HOST_CHARACTER_FORBIDDEN, URI_HOST_CLOSING_BRACKET_MISSING, URI_HOST_EMPTY,
-    URI_HOST_IP_LITERAL_DELIMITER_MISSING, URI_HOST_IP_LITERAL_MALFORMED,
+    PERCENT_ENCODING_MALFORMED, RFC_3986_2, RFC_3986_2_1, RFC_3986_3_1, RFC_3986_3_2_1,
+    RFC_3986_3_2_2, RFC_3986_3_2_3, RFC_9110_4_2_1, RFC_9110_4_2_2, RFC_9110_4_2_4,
+    URI_BRACKET_FORBIDDEN, URI_CHARACTER_FORBIDDEN, URI_FRAGMENT_CHARACTER_FORBIDDEN,
+    URI_HOST_BRACKET_FORBIDDEN, URI_HOST_CHARACTER_FORBIDDEN, URI_HOST_CLOSING_BRACKET_MISSING,
+    URI_HOST_EMPTY, URI_HOST_IP_LITERAL_DELIMITER_MISSING, URI_HOST_IP_LITERAL_MALFORMED,
     URI_HOST_TRAILING_CHARACTER_FORBIDDEN, URI_PORT_CHARACTER_FORBIDDEN,
     URI_SCHEME_CHARACTER_FORBIDDEN, URI_SCHEME_EMPTY, URI_SCHEME_LEADING_LETTER_MISSING,
-    URI_USERINFO_FORBIDDEN,
+    URI_USERINFO_CHARACTER_FORBIDDEN, URI_USERINFO_FORBIDDEN,
 };
 use crate::violations::ViolationDef;
 
@@ -77,6 +77,7 @@ static DECLARED: &[&ViolationDef] = &[
     &URI_HOST_BRACKET_FORBIDDEN,
     &URI_HOST_CHARACTER_FORBIDDEN,
     &URI_PORT_CHARACTER_FORBIDDEN,
+    &URI_USERINFO_CHARACTER_FORBIDDEN,
     &URI_USERINFO_FORBIDDEN,
     &FIELD_LINE_DUPLICATED,
     &LOCATION_EMPTY,
@@ -145,6 +146,7 @@ impl RuleMeta for LocationHeaderUriValid {
             RFC_9110_4_2_2,
             RFC_9110_4_2_4,
             RFC_3986_3_2_2,
+            RFC_3986_3_2_1,
             RFC_3986_3_2_3,
             RFC_3986_3_5,
             crate::violations::origin::URL_4_1,
@@ -182,6 +184,11 @@ impl RuleMeta for LocationHeaderUriValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(an https URI with no `//`: one parser reads no host, another reads `a.example/next`)"),
                 snippet: "HTTP/1.1 302 Found\nLocation: https:a.example/next",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(two `@` in the authority: a parser taking the first reads part of the userinfo as the host, and a browser takes the last)"),
+                snippet: "HTTP/1.1 302 Found\nLocation: ftp://user@mail@files.example/pub/",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -463,7 +470,10 @@ impl Rule for LocationHeaderUriValid {
                     host_and_port_defect(defect),
                     format!(
                         "Location value '{}' does not carry a well-formed authority: {}",
-                        crate::helpers::shown::shown_in_finding(value),
+                        crate::helpers::shown::shown_in_finding(
+                            &crate::helpers::authority::reference_password_withheld(value)
+                                .unwrap_or_else(|| value.to_owned())
+                        ),
                         defect.message()
                     ),
                 ));
@@ -668,6 +678,18 @@ mod tests {
     fn a_redirect_to_no_host_withholds_the_password() {
         let v = judge(&make_tx_with_locs(&[b"https://u:s3cret@/page"])).expect("a finding");
         assert_eq!(v.violation, "uri_host_empty");
+        assert!(!v.message.contains("s3cret"), "{}", v.message);
+    }
+
+    /// An authority with a second `@` is reported, under any scheme, and
+    /// neither the sentence nor the value it shows prints what follows the
+    /// userinfo's first colon.
+    #[rstest]
+    #[case::other_scheme(b"ftp://user:s3cret@mail@files.example/pub/")]
+    #[case::no_host(b"sc://te@s:s3cret@/")]
+    fn a_second_at_sign_is_reported_without_the_password(#[case] value: &[u8]) {
+        let v = judge(&make_tx_with_locs(&[value])).expect("a finding");
+        assert_eq!(v.violation, "uri_userinfo_character_forbidden");
         assert!(!v.message.contains("s3cret"), "{}", v.message);
     }
 
