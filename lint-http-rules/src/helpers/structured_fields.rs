@@ -1091,23 +1091,41 @@ fn whitespace_beside_equals(key: &str, value: &str) -> Option<SfDefect> {
 /// singleton sentence, and what the join costs a recipient. The lines recombine
 /// with a comma, an Item's parse stops before it, and § 4.2 fails a parse that
 /// leaves input behind, so a recipient discards the whole field, not one line.
+///
+/// **Unless the comma lands inside a String.** A line that leaves a String open
+/// and a later line that closes it join into one Item whose String holds the
+/// comma the join wrote: `require-corp; report-to="data:` and `"` are
+/// `require-corp; report-to="data:, "`, which parses, and WPT's
+/// Cross-Origin-Embedder-Policy parsing tests require a browser to enforce it.
+/// The sentence used to say every such field was discarded.
 // cite(RFC 9651 § 4.2): "If input_string is not empty, fail parsing."
 // cite(RFC 9651 § 4.2): "If parsing fails, either the entire field value MUST be ignored (i.e., treated as if the field were not present in the section), or alternatively the complete HTTP message MUST be treated as malformed."
+// cite(RFC 9651 § 4.2): "When generating input_bytes, parsers MUST combine all field lines in the same section (header or trailer) that case-insensitively match the field name into one comma-separated field-value"
 pub(crate) fn repeated_item_field_sentence(
     headers: &hyper::HeaderMap,
     field: &str,
     lines: usize,
 ) -> String {
+    let name = field.to_ascii_lowercase();
+    let joined = crate::helpers::headers::field_lines_as_written(headers, &name)
+        .iter()
+        .map(|line| trim_ows(line))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let cost = if parse_item(&joined).is_none() {
+        "Parsed as the Item the field is, the joined value is one Item only because a String \
+         left open on one line closes on a later one, so a recipient reads the comma the join \
+         wrote as part of that String, a value no single line states: write the one line"
+    } else {
+        "Parsed as the Item the field is, the joined value fails at its comma, so a \
+         recipient discards the whole field: write the one line"
+    };
     format!(
-        "{}. Parsed as the Item the field is, the joined value fails at its comma, so a \
-         recipient discards the whole field: write the one line",
+        "{}. {cost}",
         crate::helpers::headers::singleton_field_preamble(
             field,
             lines,
-            &crate::helpers::headers::joined_field_lines_shown(
-                headers,
-                &field.to_ascii_lowercase(),
-            ),
+            &crate::helpers::headers::joined_field_lines_shown(headers, &name),
             "the field is one Structured Field Item, not a List",
         )
     )
@@ -1633,5 +1651,29 @@ mod tests {
     #[case("", false)]
     fn bare_item(#[case] input: &str, #[case] valid: bool) {
         assert_eq!(is_bare_item(input), valid, "{input:?}");
+    }
+
+    /// What the join of an Item field's lines costs depends on where the
+    /// comma lands: outside a String the parse fails at it, and inside one
+    /// (a String opened on one line and closed on the next) the joined value
+    /// is an Item a recipient keeps, as WPT's COEP parsing tests require.
+    #[rstest]
+    #[case::two_items(&["require-corp", "require-corp"], "fails at its comma")]
+    #[case::empty_first(&["", "require-corp"], "fails at its comma")]
+    #[case::empty_last(&["require-corp", ""], "fails at its comma")]
+    #[case::string_split(&["require-corp; report-to=\"data:", "\""], "closes on a later one")]
+    #[case::string_split_bare(&["\"a", "b\""], "closes on a later one")]
+    #[case::string_opened_twice(&["\"a", "\"b"], "fails at its comma")]
+    fn the_join_cost_follows_the_comma(#[case] lines: &[&str], #[case] expected: &str) {
+        let mut headers = hyper::HeaderMap::new();
+        for line in lines {
+            headers.append(
+                "cross-origin-embedder-policy",
+                hyper::header::HeaderValue::from_str(line).expect("a field value"),
+            );
+        }
+        let sentence =
+            repeated_item_field_sentence(&headers, "Cross-Origin-Embedder-Policy", lines.len());
+        assert!(sentence.contains(expected), "{lines:?}: {sentence}");
     }
 }
