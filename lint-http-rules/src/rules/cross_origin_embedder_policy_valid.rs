@@ -387,8 +387,8 @@ impl Field {
         Some(ctx.report_with(
             &CROSS_ORIGIN_EMBEDDER_POLICY_INVALID,
             format!(
-                "{shown} token '{}' is none of the three embedder policy strings (compared as written){}",
-                crate::helpers::shown::shown_in_finding(token),
+                "{shown} {} is none of the three embedder policy strings (compared as written){}",
+                crate::helpers::structured_fields::policy_item_named(token),
                 consequence(&format!(
                     ", so {} (use 'require-corp' or 'credentialless')",
                     self.ignored
