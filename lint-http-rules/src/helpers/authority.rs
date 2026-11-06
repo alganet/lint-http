@@ -55,7 +55,9 @@ pub fn ip_address(host: &str) -> Option<std::net::IpAddr> {
 /// `userinfo` nor `reg-name` admits an at-sign, so an authority the grammar
 /// generates holds at most one. Taking the last leaves the host half — the one
 /// a caller goes on to measure — as short as the value allows, so a second
-/// at-sign is reported as part of the userinfo rather than as a host character.
+/// at-sign stays in the userinfo rather than reading as a host character.
+/// [`reference_host_defect`] is what reports it there; this comment used to
+/// say it was reported when nothing read the userinfo's characters at all.
 // cite(RFC 3986 § 3.2, label: authority grammar): "authority   = [ userinfo "@" ] host [ ":" port ]"
 // cite(RFC 3986 § 3.2.1): "userinfo    = *( unreserved / pct-encoded / sub-delims / ":" )"
 // cite(RFC 3986 § 3.2.1): "The user information, if present, is followed by a commercial at-sign ("@") that delimits it from the host."
@@ -858,7 +860,15 @@ pub fn validate_host_and_optional_port(value: &str) -> Result<(), HostAndPortDef
 // cite(RFC 3986 § 3.2): "authority   = [ userinfo "@" ] host [ ":" port ]"
 pub fn reference_host_defect(reference: &str) -> Option<HostAndPortDefect<'_>> {
     let authority = authority_component(reference)?;
-    let (_userinfo, host_and_port) = split_userinfo(authority);
+    let (userinfo, host_and_port) = split_userinfo(authority);
+    // `userinfo` admits no `@`, and `split_userinfo` leaves every `@` but the
+    // last in it. The other characters a userinfo refuses either end the
+    // authority (`/`, `?`, `#`) or are refused across the whole reference.
+    // cite(RFC 3986 § 3.2.1): "userinfo    = *( unreserved / pct-encoded / sub-delims / ":" )"
+    if userinfo.is_some_and(|u| u.contains('@')) {
+        let (host, _) = split_host_and_port(host_and_port);
+        return Some(HostAndPortDefect::UserinfoAtSign { host });
+    }
     validate_host_and_optional_port(host_and_port).err()
 }
 
@@ -892,6 +902,15 @@ pub enum HostAndPortDefect<'a> {
         /// The port it was found in.
         port: &'a str,
     },
+    /// An authority with more than one `@`, which `userinfo` does not admit.
+    /// Only [`reference_host_defect`] returns it: it is the one reader that
+    /// holds the userinfo. The userinfo itself is not carried, since what
+    /// follows its first colon may be a password a report must not print;
+    /// the host after the last `@` is.
+    UserinfoAtSign {
+        /// The host after the last `@`, where a browser's URL parser begins it.
+        host: &'a str,
+    },
 }
 
 impl HostAndPortDefect<'_> {
@@ -908,6 +927,20 @@ impl HostAndPortDefect<'_> {
             Self::PortCharacter { character, port } => {
                 format!("invalid character '{}' in port '{}'", character, port)
             }
+            Self::UserinfoAtSign { host } => format!(
+                "the authority holds more than one '@', and `userinfo` admits none, so where \
+                 the host begins is the parser's choice: one splitting at the first '@' reads \
+                 part of the userinfo as the host, and one splitting at the last, as a \
+                 browser's URL parser does, {}",
+                if host.is_empty() {
+                    "finds no host after it and refuses the reference".to_owned()
+                } else {
+                    format!(
+                        "reads the host '{}'",
+                        crate::helpers::shown::shown_in_finding(host)
+                    )
+                }
+            ),
         }
     }
 }
@@ -1513,6 +1546,40 @@ mod tests {
         #[case] expected: Option<UrlAuthorityReading<'_>>,
     ) {
         assert_eq!(url_standard_reading(reference), expected, "{reference}");
+    }
+
+    /// An authority with a second `@` is reported where the userinfo is read,
+    /// naming the host after the last `@` (where a browser's URL parser begins
+    /// it) and never the userinfo, which may hold a password. One `@`, or none,
+    /// is the host's question as before.
+    #[rstest::rstest]
+    #[case::two("sc://a@b@c/", Some("reads the host 'c'"))]
+    #[case::three("https://@test@test@example:800/", Some("reads the host 'example'"))]
+    #[case::no_host("sc://te@s:secret@/", Some("finds no host after it"))]
+    #[case::one("sc://a@c/", None)]
+    #[case::none("sc://c/", None)]
+    #[case::at_in_path("sc://c/a@b@d", None)]
+    fn a_second_at_sign_is_the_userinfos_defect(
+        #[case] reference: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let defect = reference_host_defect(reference);
+        match expected {
+            Some(fragment) => {
+                let defect = defect.expect("a defect");
+                assert!(
+                    matches!(defect, HostAndPortDefect::UserinfoAtSign { .. }),
+                    "{defect:?}"
+                );
+                let message = defect.message();
+                assert!(message.contains(fragment), "{message}");
+                assert!(!message.contains("secret"), "{message}");
+            }
+            None => assert!(
+                !matches!(defect, Some(HostAndPortDefect::UserinfoAtSign { .. })),
+                "{reference}: {defect:?}"
+            ),
+        }
     }
 
     /// A `%` not followed by two hex digits is kept as written, as the

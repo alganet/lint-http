@@ -4329,6 +4329,10 @@ severity = "error"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.uri_userinfo_character_forbidden]
+# An authority holds an '@' its userinfo does not admit
+severity = "warn"
+
 [violations.uri_userinfo_forbidden]
 # An http or https reference carries a userinfo
 # MUST obliges the sender, so this defaults to error.

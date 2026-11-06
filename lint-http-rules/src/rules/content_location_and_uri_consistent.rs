@@ -11,13 +11,14 @@ use crate::violations::content_location::{
 use crate::violations::field::{FIELD_LINE_DUPLICATED, RFC_9110_5_3};
 use crate::violations::uri::{
     host_and_port as host_and_port_defect, scheme_name, PERCENT_ENCODING_DIGITS_MISSING,
-    PERCENT_ENCODING_MALFORMED, RFC_3986_2, RFC_3986_2_1, RFC_3986_3_1, RFC_3986_3_2_2,
-    RFC_3986_3_2_3, RFC_9110_4_2_1, RFC_9110_4_2_2, RFC_9110_4_2_4, URI_BRACKET_FORBIDDEN,
-    URI_CHARACTER_FORBIDDEN, URI_HOST_BRACKET_FORBIDDEN, URI_HOST_CHARACTER_FORBIDDEN,
-    URI_HOST_CLOSING_BRACKET_MISSING, URI_HOST_EMPTY, URI_HOST_IP_LITERAL_DELIMITER_MISSING,
-    URI_HOST_IP_LITERAL_MALFORMED, URI_HOST_TRAILING_CHARACTER_FORBIDDEN,
-    URI_PORT_CHARACTER_FORBIDDEN, URI_SCHEME_CHARACTER_FORBIDDEN, URI_SCHEME_EMPTY,
-    URI_SCHEME_LEADING_LETTER_MISSING, URI_USERINFO_FORBIDDEN,
+    PERCENT_ENCODING_MALFORMED, RFC_3986_2, RFC_3986_2_1, RFC_3986_3_1, RFC_3986_3_2_1,
+    RFC_3986_3_2_2, RFC_3986_3_2_3, RFC_9110_4_2_1, RFC_9110_4_2_2, RFC_9110_4_2_4,
+    URI_BRACKET_FORBIDDEN, URI_CHARACTER_FORBIDDEN, URI_HOST_BRACKET_FORBIDDEN,
+    URI_HOST_CHARACTER_FORBIDDEN, URI_HOST_CLOSING_BRACKET_MISSING, URI_HOST_EMPTY,
+    URI_HOST_IP_LITERAL_DELIMITER_MISSING, URI_HOST_IP_LITERAL_MALFORMED,
+    URI_HOST_TRAILING_CHARACTER_FORBIDDEN, URI_PORT_CHARACTER_FORBIDDEN,
+    URI_SCHEME_CHARACTER_FORBIDDEN, URI_SCHEME_EMPTY, URI_SCHEME_LEADING_LETTER_MISSING,
+    URI_USERINFO_CHARACTER_FORBIDDEN, URI_USERINFO_FORBIDDEN,
 };
 use crate::violations::ViolationDef;
 
@@ -71,6 +72,7 @@ static DECLARED: &[&ViolationDef] = &[
     &URI_HOST_BRACKET_FORBIDDEN,
     &URI_HOST_CHARACTER_FORBIDDEN,
     &URI_PORT_CHARACTER_FORBIDDEN,
+    &URI_USERINFO_CHARACTER_FORBIDDEN,
     &URI_USERINFO_FORBIDDEN,
 ];
 
@@ -160,6 +162,7 @@ impl RuleMeta for ContentLocationAndUriConsistent {
             RFC_9110_4_2_2,
             RFC_9110_4_2_4,
             RFC_3986_3_2_2,
+            RFC_3986_3_2_1,
             RFC_3986_3_2_3,
         ]
     }
@@ -473,7 +476,10 @@ fn syntax_findings(
                     host_and_port_defect(defect),
                     format!(
                         "Content-Location value '{}' does not carry a well-formed authority: {}",
-                        crate::helpers::shown::shown_in_finding(s),
+                        crate::helpers::shown::shown_in_finding(
+                            &crate::helpers::authority::reference_password_withheld(s)
+                                .unwrap_or_else(|| s.to_owned())
+                        ),
                         defect.message()
                     ),
                 ));

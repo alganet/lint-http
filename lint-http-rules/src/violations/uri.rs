@@ -70,6 +70,13 @@ pub const RFC_3986_3_2_2: SpecRef = SpecRef {
 
 /// The port, and the whole of what its production says: digits, any number of
 /// them, none of them required.
+pub const RFC_3986_3_2_1: SpecRef = SpecRef {
+    spec: "RFC 3986",
+    section: Some("3.2.1"),
+    url: "https://www.rfc-editor.org/rfc/rfc3986.html#section-3.2.1",
+    note: "User Information — `userinfo = *( unreserved / pct-encoded / sub-delims / \":\" )`, followed by the one `@` that delimits it from the host",
+};
+
 pub const RFC_3986_3_2_3: SpecRef = SpecRef {
     spec: "RFC 3986",
     section: Some("3.2.3"),
@@ -551,6 +558,27 @@ defects! {
         spec: &[RFC_3986_3_2_3],
     }
 
+    /// An authority holding more than one `@`: `a@b@c`. `userinfo` admits no
+    /// at-sign and `reg-name` none either, so the grammar generates at most
+    /// one, and where the host begins is then each parser's own choice. A
+    /// browser's URL parser takes the last and percent-encodes the others into
+    /// the username (WPT's URL tests: `https://@test@test@example:800/` has
+    /// the host `example:800`); a parser taking the first reads part of the
+    /// userinfo as the host.
+    ///
+    /// `warn`, with `uri_port_character_forbidden`, for the same reason: it is
+    /// shared by fields whose documents take the URI grammar on different
+    /// terms.
+    ///
+    // cite(RFC 3986 § 3.2.1): "The user information, if present, is followed by a commercial at-sign ("@") that delimits it from the host."
+    URI_USERINFO_CHARACTER_FORBIDDEN = {
+        id: "uri_userinfo_character_forbidden",
+        title: "An authority holds an '@' its userinfo does not admit",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_3986_3_2_1],
+    }
+
     /// An `http` or `https` reference whose port RFC 3986 admits and a
     /// browser's URL parser refuses: `https://a.example:65536/`.
     ///
@@ -693,6 +721,7 @@ pub fn host_and_port(defect: HostAndPortDefect<'_>) -> &'static ViolationDef {
         HostAndPortDefect::Host(defect) => uri_host(defect),
         HostAndPortDefect::IpLiteralDelimiterMissing(_) => &URI_HOST_IP_LITERAL_DELIMITER_MISSING,
         HostAndPortDefect::PortCharacter { .. } => &URI_PORT_CHARACTER_FORBIDDEN,
+        HostAndPortDefect::UserinfoAtSign { .. } => &URI_USERINFO_CHARACTER_FORBIDDEN,
     }
 }
 
