@@ -166,7 +166,7 @@ impl Rule for DeprecationHeaderSyntax {
             // order § 4.2.3 parses them. A value that opens on its `;` has no
             // Date for them to follow, and is judged whole below.
             // cite(RFC 9651 § 2.3): "Fields that erroneously defined as another type (e.g., Integer) are assumed to be Items (i.e., they allow Parameters)."
-            let (s, parameters) = match crate::helpers::structured_fields::split_item(s) {
+            let (s, parameters) = match crate::helpers::structured_fields::split_item_as_parsed(s) {
                 ("", _) => (s, None),
                 item => item,
             };

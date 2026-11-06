@@ -964,6 +964,29 @@ pub(crate) fn parse_inner_list(head: &str) -> Option<SfDefect> {
 /// write — `str::trim` takes %xA0 read as U+00A0, which no Item prints.
 // cite(RFC 9651 § 2.3): "Fields that erroneously defined as another type (e.g., Integer) are assumed to be Items (i.e., they allow Parameters)."
 pub(crate) fn split_item(s: &str) -> (&str, Option<SfDefect>) {
+    split_item_raw(s)
+}
+
+/// [`split_item`] for a caller that judges the bare item and then the
+/// parameters, in § 4.2.3's order: a space or tab between the bare item and
+/// its `;` is not part of the bare item, which parsing has finished by then,
+/// but the parameters' defect, which `split_item` already returns. Judged on
+/// the untrimmed piece, `Origin-Agent-Cluster: ?1 ;a` was "'?1 ' is not a
+/// structured-field boolean" and `Sec-Fetch-Dest: document ;a` "' ' is no
+/// character an sf-token holds", where the boolean and the token parse and
+/// the space before the `;` is what does not. Sec-Fetch-User, which asks the
+/// parameters first, already said that.
+// cite(RFC 9651 § 4.2.3): "Let bare_item be the result of running Parsing a Bare Item (Section 4.2.3.1) with input_string."
+pub(crate) fn split_item_as_parsed(s: &str) -> (&str, Option<SfDefect>) {
+    match split_item_raw(s) {
+        (bare, Some(defect)) if bare.ends_with([' ', '\t']) => {
+            (bare.trim_end_matches([' ', '\t']), Some(defect))
+        }
+        item => item,
+    }
+}
+
+fn split_item_raw(s: &str) -> (&str, Option<SfDefect>) {
     match find_char_outside_quotes(s, ';') {
         None => (s, None),
         Some(at) => {
@@ -1677,6 +1700,32 @@ mod tests {
     #[case("", false)]
     fn bare_item(#[case] input: &str, #[case] valid: bool) {
         assert_eq!(is_bare_item(input), valid, "{input:?}");
+    }
+
+    /// A space or tab before an Item's `;` belongs to neither the bare item
+    /// nor anything § 4.2.3 parses: the bare item comes back without it, and
+    /// the defect is the parameters'. Without parameters, nothing changes.
+    #[rstest]
+    #[case::space("?1 ;a", "?1", true)]
+    #[case::tab("document\t;a", "document", true)]
+    #[case::both("@1688169599 \t;a=1", "@1688169599", true)]
+    #[case::none("?1;a", "?1", false)]
+    #[case::bare_only("?1", "?1", false)]
+    #[case::inside_string("\"a ;b\"", "\"a ;b\"", false)]
+    fn a_space_before_the_semicolon_is_the_parameters_defect(
+        #[case] value: &str,
+        #[case] bare: &str,
+        #[case] defect: bool,
+    ) {
+        let (got, parameters) = split_item_as_parsed(value);
+        assert_eq!(got, bare, "{value:?}");
+        assert_eq!(parameters.is_some(), defect, "{value:?}: {parameters:?}");
+        if defect {
+            assert!(
+                parameters.is_some_and(|d| d.message.contains("whitespace before the ';'")),
+                "{value:?}"
+            );
+        }
     }
 
     /// What the join of an Item field's lines costs depends on where the

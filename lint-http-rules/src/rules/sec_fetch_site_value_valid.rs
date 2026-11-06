@@ -183,10 +183,11 @@ impl Rule for SecFetchSiteValueValid {
             // token for them to follow, and the character check names that `;`.
             // cite(RFC 9651 § 2.3): "Fields that erroneously defined as another type (e.g., Integer) are assumed to be Items (i.e., they allow Parameters)."
             let written = val;
-            let (val, parameters) = match crate::helpers::structured_fields::split_item(val) {
-                ("", _) => (val, None),
-                item => item,
-            };
+            let (val, parameters) =
+                match crate::helpers::structured_fields::split_item_as_parsed(val) {
+                    ("", _) => (val, None),
+                    item => item,
+                };
 
             // The bare item is RFC 9651's `sf-token`, not RFC 9110's `token`: it
             // begins with ALPHA or `*` and admits `:` and `/` past that. Read with

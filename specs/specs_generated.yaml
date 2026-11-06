@@ -483,13 +483,13 @@ sources:
     snippet: 'A destination type is one of: the empty string, "audio", "audioworklet", "document", "embed", "font", "frame", "iframe", "image", "json", "manifest", "object", "paintworklet", "report", "script", "serviceworker", "sharedworker", "style", "text", "track", "video", "webidentity", "worker", or "xslt".'
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 241
+      line: 242
   - label: sec_fetch_mode_value_valid
     section: § 2.2.5
     snippet: A request has an associated mode, which is "same-origin", "cors", "no-cors", "navigate", "websocket", or "webtransport".
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
-      line: 228
+      line: 229
   - label: sec_purpose_valid
     section: § 3.8
     snippet: The `Sec-Purpose` header field is a structured header whose value must be a token.
@@ -756,7 +756,7 @@ sources:
     snippet: values that are not the structured header boolean true value (i.e., `?1`) will be ignored.
     cited_by:
     - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
-      line: 294
+      line: 295
     - file: lint-http-rules/src/violations/origin_agent_cluster.rs
       line: 135
 - label: HTML Infrastructure
@@ -894,7 +894,7 @@ sources:
     snippet: Let request be a new request whose URL is url, destination is "speculationrules", and mode is "cors".
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 252
+      line: 253
   - label: x_frame_options
     section: § 7.7
     snippet: In particular, HTTP Header Field X-Frame-Options specified an `ALLOW-FROM` variant of the header, but that is not to be implemented.
@@ -1964,7 +1964,7 @@ sources:
     - file: lint-http-rules/src/helpers/response_tainting.rs
       line: 51
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
-      line: 222
+      line: 223
     - file: lint-http-rules/src/violations/sec_fetch.rs
       line: 205
   - label: mod
@@ -1977,17 +1977,17 @@ sources:
     snippet: If r’s destination is the empty string, set header’s value to the string "empty"
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 244
+      line: 245
   - label: sec_fetch_dest_value_valid (2)
     section: § 2.1
     snippet: In order to support forward-compatibility with as-yet-unknown request types, servers SHOULD ignore this header if it contains an invalid value.
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 239
+      line: 240
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
-      line: 221
-    - file: lint-http-rules/src/rules/sec_fetch_site_value_valid.rs
       line: 222
+    - file: lint-http-rules/src/rules/sec_fetch_site_value_valid.rs
+      line: 223
     - file: lint-http-rules/src/violations/sec_fetch.rs
       line: 120
   - label: sec_fetch_dest_value_valid (3)
@@ -1997,23 +1997,23 @@ sources:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
       line: 181
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 209
+      line: 210
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
       line: 166
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
-      line: 194
+      line: 195
   - label: sec_fetch_dest_value_valid (4)
     section: § 2.1
     snippet: Otherwise, set header’s value to r’s destination.
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 251
+      line: 252
   - label: sec_fetch_dest_value_valid (5)
     section: § 2.1
     snippet: Valid Sec-Fetch-Dest values include the set of valid request destinations defined by [Fetch].
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 240
+      line: 241
     - file: lint-http-rules/src/violations/sec_fetch.rs
       line: 227
   - label: sec_fetch_mode_value_valid
@@ -2021,7 +2021,7 @@ sources:
     snippet: Set header’s value to r’s mode.
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
-      line: 227
+      line: 228
   - label: sec_fetch_site_value_valid
     section: § 2.3
     snippet: HTTP request header exposes the relationship between a request initiator’s origin and its target’s origin
@@ -2035,20 +2035,20 @@ sources:
     - file: lint-http-rules/src/rules/sec_fetch_site_value_valid.rs
       line: 167
     - file: lint-http-rules/src/rules/sec_fetch_site_value_valid.rs
-      line: 195
+      line: 196
   - label: sec_fetch_site_value_valid (3)
     section: § 2.3
     snippet: Valid Sec-Fetch-Site values include "cross-site", "same-origin", "same-site", and "none".
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_site_value_valid.rs
-      line: 223
+      line: 224
     - file: lint-http-rules/src/violations/sec_fetch.rs
       line: 186
   - label: sec_fetch_user_value_valid
     snippet: 'Sec-Fetch-User = sf-boolean Note: The header is delivered only for navigation requests, and only when its value is true.'
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_user_value_valid.rs
-      line: 200
+      line: 201
   - label: sec_fetch_user_value_valid (2)
     section: § 2.4
     snippet: HTTP request header exposes whether or not a navigation request was triggered by user activation.
@@ -2883,7 +2883,7 @@ sources:
     snippet: In order to support forward-compatibility with as-yet-unknown semantics, servers SHOULD ignore this header if it contains an invalid value.
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_storage_access_value_valid.rs
-      line: 228
+      line: 229
   - label: sec_fetch_storage_access_value_valid (2)
     section: § 4.1
     snippet: It is a Structured Field item which is a token.
@@ -2891,7 +2891,7 @@ sources:
     - file: lint-http-rules/src/rules/sec_fetch_storage_access_value_valid.rs
       line: 177
     - file: lint-http-rules/src/rules/sec_fetch_storage_access_value_valid.rs
-      line: 205
+      line: 206
   - label: sec_fetch_storage_access_value_valid (3)
     section: § 4.1
     snippet: The Sec-Fetch-Storage-Access HTTP request header exposes a request’s ability or inability to access cookies to a server.
@@ -2903,7 +2903,7 @@ sources:
     snippet: Valid Sec-Fetch-Storage-Access values include "none", "inactive", and "active".
     cited_by:
     - file: lint-http-rules/src/rules/sec_fetch_storage_access_value_valid.rs
-      line: 229
+      line: 230
     - file: lint-http-rules/src/violations/sec_fetch.rs
       line: 280
 - label: draft-ietf-httpbis-rfc6265bis
@@ -19937,7 +19937,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 965
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 991
+      line: 1014
     - file: lint-http-rules/src/rules/deprecation_header_syntax.rs
       line: 168
     - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
@@ -19967,7 +19967,7 @@ sources:
     snippet: The keys are unique within the scope of the Parameters they occur within, and the values are bare items (i.e., they themselves cannot be parameterized; see Section 3.3).
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 1228
+      line: 1251
   - label: lint-http-rules/src/helpers/structured_fields.rs (4)
     section: § 3.3.2
     snippet: Decimals are numbers with an integer and a fractional component.
@@ -19979,7 +19979,7 @@ sources:
     snippet: Strings are zero or more printable ASCII [RFC0020] characters (i.e., the range %x20 to %x7E).
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 1025
+      line: 1048
   - label: lint-http-rules/src/helpers/structured_fields.rs (6)
     section: § 3.3.4
     snippet: Tokens are short textual words that begin with an alphabetic character or "*", followed by zero to many token characters, which are the same as those allowed by the "token" ABNF rule defined in [HTTP] plus the ":" and "/" characters.
@@ -20027,15 +20027,15 @@ sources:
     snippet: If input_string is not empty, fail parsing.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 1127
+      line: 1150
   - label: lint-http-rules/src/helpers/structured_fields.rs (12)
     section: § 4.2
     snippet: If parsing fails, either the entire field value MUST be ignored (i.e., treated as if the field were not present in the section), or alternatively the complete HTTP message MUST be treated as malformed.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 992
+      line: 1015
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 1128
+      line: 1151
     - file: lint-http-rules/src/rules/critical_ch_valid.rs
       line: 140
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
@@ -20063,7 +20063,7 @@ sources:
     snippet: When generating input_bytes, parsers MUST combine all field lines in the same section (header or trailer) that case-insensitively match the field name into one comma-separated field-value
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 1129
+      line: 1152
   - label: lint-http-rules/src/helpers/structured_fields.rs (15)
     section: § 4.2
     snippet: When generating input_bytes, parsers MUST combine all field lines in the same section (header or trailer) that case-insensitively match the field name into one comma-separated field-value, as per Section 5.2 of [HTTP]; this assures that the entire field value is processed correctly.
@@ -20281,13 +20281,15 @@ sources:
     snippet: Let bare_item be the result of running Parsing a Bare Item (Section 4.2.3.1) with input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 1044
+      line: 979
+    - file: lint-http-rules/src/helpers/structured_fields.rs
+      line: 1067
   - label: lint-http-rules/src/helpers/structured_fields.rs (40)
     section: § 4.2.3
     snippet: Let parameters be the result of running Parsing Parameters (Section 4.2.3.2) with input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 1054
+      line: 1077
   - label: lint-http-rules/src/helpers/structured_fields.rs (41)
     section: § 4.2.3.1
     snippet: If the first character of input_string is a "-" or a DIGIT, return the result of running Parsing an Integer or Decimal (Section 4.2.4) with input_string.
@@ -20311,15 +20313,15 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 904
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 1064
+      line: 1087
   - label: lint-http-rules/src/helpers/structured_fields.rs (44)
     section: § 4.2.3.2
     snippet: If parameters already contains a key param_key (comparing character for character), overwrite its value with param_value.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 1007
+      line: 1030
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 1193
+      line: 1216
     - file: lint-http-rules/src/rules/cache_status_valid.rs
       line: 267
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
@@ -20327,15 +20329,15 @@ sources:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
       line: 232
     - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
-      line: 261
+      line: 262
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
       line: 396
     - file: lint-http-rules/src/rules/proxy_status_valid.rs
       line: 485
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
-      line: 269
+      line: 270
     - file: lint-http-rules/src/rules/sec_fetch_storage_access_value_valid.rs
-      line: 246
+      line: 247
     - file: lint-http-rules/src/violations/structured_fields.rs
       line: 206
   - label: lint-http-rules/src/helpers/structured_fields.rs (45)
@@ -20343,31 +20345,31 @@ sources:
     snippet: 'If the first character of input_string is "=":'
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 1100
+      line: 1123
   - label: lint-http-rules/src/helpers/structured_fields.rs (46)
     section: § 4.2.3.2
     snippet: If the first character of input_string is not ";", exit the loop.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 1063
+      line: 1086
   - label: lint-http-rules/src/helpers/structured_fields.rs (47)
     section: § 4.2.3.2
     snippet: Let param_key be the result of running Parsing a Key (Section 4.2.3.3) with input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 1245
+      line: 1268
   - label: lint-http-rules/src/helpers/structured_fields.rs (48)
     section: § 4.2.3.2
     snippet: Let param_value be Boolean true.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 1269
+      line: 1292
   - label: lint-http-rules/src/helpers/structured_fields.rs (49)
     section: § 4.2.3.2
     snippet: Let param_value be the result of running Parsing a Bare Item (Section 4.2.3.1) with input_string.
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
-      line: 1255
+      line: 1278
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 707
   - label: lint-http-rules/src/helpers/structured_fields.rs (50)
@@ -20513,7 +20515,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 597
     - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
-      line: 224
+      line: 225
   - label: lint-http-rules/src/helpers/structured_fields.rs (71)
     section: § 4.2.8
     snippet: No value has matched; fail parsing.
