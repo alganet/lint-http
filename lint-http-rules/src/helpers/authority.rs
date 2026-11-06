@@ -606,19 +606,53 @@ pub fn url_standard_reading(reference: &str) -> Option<UrlAuthorityReading<'_>> 
             return Some(UrlAuthorityReading::PortTooWide(port));
         }
     }
-    if host.is_empty() || host.starts_with('[') || !ends_in_a_number(host) {
+    if host.is_empty() || host.starts_with('[') {
         return None;
     }
-    match ipv4_address(host) {
+    // The host parser percent-decodes before it asks whether the host ends in
+    // a number, so `%30%78%63%30%2e%30%32%35%30.01` is `0xc0.0250.01`, which
+    // it reads as 192.168.0.1; read as written it was reported refused.
+    let domain = url_standard_domain(host)?;
+    if !ends_in_a_number(&domain) {
+        return None;
+    }
+    match ipv4_address(&domain) {
         None => Some(UrlAuthorityReading::HostRefused(host)),
         Some(address) => {
             let dotted = std::net::Ipv4Addr::from(address).to_string();
-            (dotted != host).then_some(UrlAuthorityReading::HostReadAs {
+            (dotted != domain).then_some(UrlAuthorityReading::HostReadAs {
                 host,
                 address: dotted,
             })
         }
     }
+}
+
+/// The domain the URL Standard's host parser reads before it asks whether
+/// the host ends in a number: the host percent-decoded, an `%` not followed
+/// by two hex digits kept as it is. `None` where a decoded octet is not
+/// ASCII, since that domain goes through IDNA's mapping, which this does not
+/// model, so nothing is said of it.
+// cite(URL § 3.5): "Let domain be the result of running UTF-8 decode without BOM on the percent-decoding of input."
+fn url_standard_domain(host: &str) -> Option<String> {
+    let bytes = host.as_bytes();
+    let mut out = String::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let decoded = (bytes[i] == b'%')
+            .then(|| bytes.get(i + 1..i + 3))
+            .flatten()
+            .filter(|hex| hex.iter().all(u8::is_ascii_hexdigit))
+            .and_then(|hex| std::str::from_utf8(hex).ok())
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        let (octet, width) = decoded.map_or((bytes[i], 1), |octet| (octet, 3));
+        if !octet.is_ascii() {
+            return None;
+        }
+        out.push(char::from(octet));
+        i += width;
+    }
+    Some(out)
 }
 
 /// The URL Standard's ends-in-a-number checker: whether the last label, a
@@ -1445,5 +1479,54 @@ mod tests {
         // which `*( ... )` generates.
         assert_eq!(split_userinfo("@example.com"), (Some(""), "example.com"));
         assert_eq!(split_userinfo(""), (None, ""));
+    }
+
+    /// The host parser percent-decodes before it asks whether a host ends in
+    /// a number, so a percent-encoded host is read as what it decodes to
+    /// (WPT's urltestdata: `%30%78%63%30%2e%30%32%35%30.01` is 192.168.0.1).
+    /// A decoded octet outside ASCII goes through IDNA, and nothing is said.
+    #[rstest::rstest]
+    #[case::decodes_to_an_address(
+        "http://%30%78%63%30%2e%30%32%35%30.01",
+        Some(UrlAuthorityReading::HostReadAs {
+            host: "%30%78%63%30%2e%30%32%35%30.01",
+            address: "192.168.0.1".into()
+        })
+    )]
+    #[case::decodes_to_a_refused_number(
+        "http://%32%35%36.1.1.1/",
+        Some(UrlAuthorityReading::HostRefused("%32%35%36.1.1.1"))
+    )]
+    #[case::decodes_to_the_dotted_quad("http://%31.%32.%33.%34/", None)]
+    #[case::decodes_to_a_name("http://%61.com/", None)]
+    #[case::outside_ascii("http://%C2%B9.2/", None)]
+    #[case::written_plainly("http://192.168.257/", Some(UrlAuthorityReading::HostReadAs {
+        host: "192.168.257",
+        address: "192.168.1.1".into()
+    }))]
+    #[case::refused_plainly(
+        "http://10000000000",
+        Some(UrlAuthorityReading::HostRefused("10000000000"))
+    )]
+    fn the_host_is_read_percent_decoded(
+        #[case] reference: &str,
+        #[case] expected: Option<UrlAuthorityReading<'_>>,
+    ) {
+        assert_eq!(url_standard_reading(reference), expected, "{reference}");
+    }
+
+    /// A `%` not followed by two hex digits is kept as written, as the
+    /// percent-decoding the host parser runs keeps it; `u8::from_str_radix`
+    /// alone would take `%+1` for an encoded octet.
+    #[rstest::rstest]
+    #[case("%+1", Some("%+1"))]
+    #[case("%4", Some("%4"))]
+    #[case("%41%2E", Some("A."))]
+    #[case("a%e9", None)]
+    fn a_percent_without_two_hex_digits_is_kept(
+        #[case] host: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        assert_eq!(url_standard_domain(host).as_deref(), expected, "{host}");
     }
 }
