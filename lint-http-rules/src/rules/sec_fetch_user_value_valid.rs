@@ -180,10 +180,11 @@ impl Rule for SecFetchUserValueValid {
             // value that opens on its `;` has no boolean for them to follow, and
             // the comparison below says so of the whole value.
             // cite(RFC 9651 § 2.3): "Fields that erroneously defined as another type (e.g., Integer) are assumed to be Items (i.e., they allow Parameters)."
-            let (val, parameters) = match crate::helpers::structured_fields::split_item(val) {
-                ("", _) => (val, None),
-                item => item,
-            };
+            let (val, parameters) =
+                match crate::helpers::structured_fields::split_item_as_parsed(val) {
+                    ("", _) => (val, None),
+                    item => item,
+                };
             if let Some(defect) = parameters {
                 return Some(ctx.report_with(
                     structured_field_defect(defect.kind),

@@ -211,10 +211,11 @@ impl Rule for OriginIsolatedHeaderValid {
             // opens on its `;` has no boolean for them to follow, and the check
             // below says so of the whole value.
             // cite(RFC 9651 § 2.3): "Fields that erroneously defined as another type (e.g., Integer) are assumed to be Items (i.e., they allow Parameters)."
-            let (val, parameters) = match crate::helpers::structured_fields::split_item(val) {
-                ("", _) => (val, None),
-                item => item,
-            };
+            let (val, parameters) =
+                match crate::helpers::structured_fields::split_item_as_parsed(val) {
+                    ("", _) => (val, None),
+                    item => item,
+                };
 
             // What is written is one thing; the question left is whether it is
             // a boolean. `?1` and `?0` are the only two strings that parse as
