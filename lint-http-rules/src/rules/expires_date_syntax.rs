@@ -239,6 +239,7 @@ impl Rule for ExpiresDateSyntax {
                         } else {
                             None
                         };
+                    let note = crate::http_date::departure_note(value);
                     let message =
                         if crate::helpers::stored_response::method_keeps_it_from_every_cache(
                             method,
@@ -246,42 +247,42 @@ impl Rule for ExpiresDateSyntax {
                         ) {
                             if method == "POST" {
                                 format!(
-                                    "Expires '{value}' derives from no HTTP-date; a cache stores a \
+                                    "Expires '{value}' derives from no HTTP-date{note}; a cache stores a \
                                      response to POST only beside a Content-Location naming its \
                                      target, and this one carries none, so no cache reads the \
                                      field (RFC 9110 §9.3.3)"
                                 )
                             } else {
                                 format!(
-                                    "Expires '{value}' derives from no HTTP-date; no cache stores \
+                                    "Expires '{value}' derives from no HTTP-date{note}; no cache stores \
                                      a response to {method}, so no cache reads the field \
                                      (RFC 9110 §9.2.3)"
                                 )
                             }
                         } else if crate::helpers::cache_control::has(&resp.headers, "max-age") {
                             format!(
-                            "Expires '{value}' derives from no HTTP-date; the response carries \
+                            "Expires '{value}' derives from no HTTP-date{note}; the response carries \
                              max-age, so a cache that implements Cache-Control ignores the field \
                              and one that does not reads the response as already expired \
                              (RFC 9111 §5.3)"
                         )
                         } else if let Some(side) = no_store {
                             format!(
-                                "Expires '{value}' derives from no HTTP-date; the {side} carries \
+                                "Expires '{value}' derives from no HTTP-date{note}; the {side} carries \
                              no-store, so a cache that implements Cache-Control does not store \
                              the response, and one that does not reads it as already expired \
                              (RFC 9111 §5.3)"
                             )
                         } else if crate::helpers::cache_control::has(&resp.headers, "s-maxage") {
                             format!(
-                            "Expires '{value}' derives from no HTTP-date; the response carries \
+                            "Expires '{value}' derives from no HTTP-date{note}; the response carries \
                              s-maxage, so a shared cache that implements Cache-Control ignores \
                              the field, and a private cache or one that does not implement \
                              Cache-Control reads the response as already expired (RFC 9111 §5.3)"
                         )
                         } else {
                             format!(
-                                "Expires '{value}' derives from no HTTP-date, {}",
+                                "Expires '{value}' derives from no HTTP-date{note}, {}",
                                 what_an_unreadable_date_costs(value, resp, tx.timestamp)
                             )
                         };

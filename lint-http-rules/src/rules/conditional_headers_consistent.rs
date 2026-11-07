@@ -383,7 +383,10 @@ fn if_range_value_defect(
             crate::http_date::HttpDateDefect::Empty
             | crate::http_date::HttpDateDefect::Unparsable
             | crate::http_date::HttpDateDefect::SurroundingWhitespace => {
-                format!("If-Range timestamp '{shown}' derives from no HTTP-date")
+                format!(
+                    "If-Range timestamp '{shown}' derives from no HTTP-date{}",
+                    crate::http_date::departure_note(trimmed)
+                )
             }
         },
     ))

@@ -255,8 +255,27 @@ impl Rule for RetryAfterDateOrDelay {
                         ));
                     }
                     Err(_) => {
+                        // Which alternative the value was reaching for decides
+                        // where it is measured: a value opening with a digit or
+                        // a sign against `delay-seconds`, anything else against
+                        // the date a sender owes.
+                        let why = match s.chars().next() {
+                            Some(c) if c.is_ascii_digit() || c == '-' || c == '+' => s
+                                .chars()
+                                .find(|c| !c.is_ascii_digit())
+                                .map(|c| {
+                                    format!(
+                                        ": it holds {}, and delay-seconds is `1*DIGIT`",
+                                        crate::helpers::shown::describe_char(c)
+                                    )
+                                })
+                                .unwrap_or_default(),
+                            _ => crate::http_date::imf_fixdate_departure(s)
+                                .map(|w| format!(": {w}"))
+                                .unwrap_or_default(),
+                        };
                         out.push(ctx.report_with(&RETRY_AFTER_MALFORMED, format!(
-                                "Retry-After value '{}' is invalid: must be a non-negative delay-seconds integer or an HTTP-date",
+                                "Retry-After value '{}' is neither a delay-seconds nor an HTTP-date{why}",
                                 crate::helpers::shown::shown_in_finding(s)
                             )));
                     }
@@ -325,6 +344,38 @@ mod tests {
     /// date entry said there would name a production the value never claimed;
     /// an empty line is a sender that wrote nothing, which is equally not a
     /// timestamp this field could have meant.
+    /// The sentence says where the value left the alternative it was
+    /// reaching for: `delay-seconds` for one opening with a digit or a sign,
+    /// the date a sender owes for anything else.
+    #[rstest]
+    #[case("-1", "it holds '-', and delay-seconds is `1*DIGIT`")]
+    #[case("1.5", "it holds '.', and delay-seconds is `1*DIGIT`")]
+    #[case("Thu, 1 Jan 2015 12:34:56 GMT", "the day '1' is one digit")]
+    #[case(
+        "Thu, 01 Jan 2015 12:34:56 UTC",
+        "its zone is 'UTC', where IMF-fixdate writes 'GMT'"
+    )]
+    fn the_sentence_names_where_the_value_left_its_alternative(
+        #[case] value: &str,
+        #[case] expected: &str,
+    ) {
+        let tx = crate::test_helpers::make_test_transaction_with_response(
+            503,
+            &[("retry-after", value)],
+        );
+        let v = crate::test_helpers::run_rule(
+            &RetryAfterDateOrDelay,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "retry_after_date_or_delay",
+            ]),
+        )
+        .expect("a finding");
+        assert_eq!(v.violation, "retry_after_malformed");
+        assert!(v.message.contains(expected), "{}", v.message);
+    }
+
     #[rstest]
     #[case("Sunday, 06-Nov-94 08:49:37 GMT", Some("http_date_obsolete"))]
     #[case("Sun Nov  6 08:49:37 1994", Some("http_date_obsolete"))]
@@ -520,7 +571,13 @@ mod tests {
         );
         assert!(v.is_some());
         let msg = v.unwrap().message;
-        assert!(msg.contains("invalid"));
+        assert!(
+            msg.contains(
+                "is neither a delay-seconds nor an HTTP-date: it opens with 'bad', where \
+                 IMF-fixdate opens with a day name"
+            ),
+            "{msg}"
+        );
         Ok(())
     }
 
@@ -559,8 +616,7 @@ mod tests {
         let v = v.expect("a finding");
         assert_eq!(
             v.message,
-            "Retry-After value '\u{ff}' is invalid: must be a non-negative delay-seconds \
-             integer or an HTTP-date"
+            "Retry-After value '\u{ff}' is neither a delay-seconds nor an HTTP-date"
         );
         Ok(())
     }

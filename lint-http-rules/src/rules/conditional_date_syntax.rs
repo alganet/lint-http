@@ -250,8 +250,9 @@ impl ConditionalDateSyntax {
                         ),
                         crate::http_date::HttpDateDefect::Unparsable
                         | crate::http_date::HttpDateDefect::SurroundingWhitespace => format!(
-                            "{shown} '{written}' derives from no HTTP-date, so the field names no \
+                            "{shown} '{written}' derives from no HTTP-date{}, so the field names no \
                              instant (RFC 9110 §5.6.7){}",
+                            crate::http_date::departure_note(value),
                             ignored_cost(
                                 lowercase,
                                 &tx.request.method,
