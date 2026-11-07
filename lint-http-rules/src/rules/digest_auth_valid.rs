@@ -479,9 +479,9 @@ fn parameter_defect(
                 return Some(ctx.report_with(
                     tag_defect(why),
                     format!(
-                        "Digest {shown} sends username*='{v_shown}', whose language '{}' \
-                         does not derive from Language-Tag: {}",
+                        "Digest {shown} sends username*='{v_shown}', whose language '{}' {}: {}",
                         crate::helpers::shown::shown_in_finding(language),
+                        why.verdict(),
                         why.message()
                     ),
                 ));

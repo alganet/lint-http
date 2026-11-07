@@ -1131,11 +1131,11 @@ fn ext_value_defects(param: &str, value: &str) -> Vec<Defect> {
                     out.push(Defect::named(
                         tag_defect(why),
                         format!(
-                            "writes {}='{}', whose language '{}' does not derive \
-                             from Language-Tag: {}",
+                            "writes {}='{}', whose language '{}' {}: {}",
                             param,
                             shown_in_finding(value),
                             shown_in_finding(language),
+                            why.verdict(),
                             why.message()
                         ),
                     ));
@@ -1531,8 +1531,9 @@ fn link_value_defects(member: &str, is_response: bool) -> Vec<Defect> {
                     out.push(Defect::named(
                         tag_defect(why),
                         format!(
-                            "writes hreflang='{}', which does not derive from Language-Tag: {}",
+                            "writes hreflang='{}', which {}: {}",
                             shown_in_finding(value),
+                            why.verdict(),
                             why.message()
                         ),
                     ));
@@ -2200,6 +2201,12 @@ mod tests {
     #[case(
         b"</a>; rel=alternate; hreflang=en_US",
         "member 1 writes hreflang='en_US', which does not derive from Language-Tag: invalid character '_' in language tag"
+    )]
+    // RFC 5646's own invalid example: the ABNF derives it, and § 2.2.5
+    // forbids the repeat, so the sentence says which of the two failed.
+    #[case(
+        b"</a>; rel=alternate; hreflang=de-DE-1901-1901",
+        "member 1 writes hreflang='de-DE-1901-1901', which derives from Language-Tag and is not a valid tag: variant subtag '1901' is written twice, and a tag may use each variant once"
     )]
     // A valueless hreflang reaches the validator as the empty string, the way
     // `rel` with no `=` does: the production is the value's whole grammar.
