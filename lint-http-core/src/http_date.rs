@@ -682,7 +682,7 @@ pub fn imf_fixdate_departure(s: &str) -> Option<String> {
             Some(d) => format!("its day name '{word}' is written in full, where IMF-fixdate writes '{d}'"),
             None if word.is_empty() => format!(
                 "it opens with '{}', where IMF-fixdate opens with a day name such as 'Thu'",
-                &s[..s.len().min(1)]
+                s.split(' ').next().unwrap_or(s)
             ),
             None => format!("it opens with '{word}', where IMF-fixdate opens with a day name such as 'Thu'"),
         });
@@ -926,6 +926,10 @@ mod tests {
     #[case("Thu, 01 Jan 1970 00:00:00", "it ends at the time")]
     #[case("Thu, 01 Jan 1970 00:00:00 +0000", "its zone is '+0000'")]
     #[case("tomorrow", "it opens with 'tomorrow'")]
+    #[case(
+        "10/09/2026 21:39:11",
+        "it opens with '10/09/2026', where IMF-fixdate opens with a day name"
+    )]
     fn the_departure_names_the_first_piece_that_does_not_fit(
         #[case] value: &str,
         #[case] expected: &str,
