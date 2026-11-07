@@ -337,9 +337,9 @@ fn ext_value_content_defect(
             return Some((
                 tag_defect(why),
                 format!(
-                    "{hdr_name} {param} names the language '{}', which does not derive from \
-                     Language-Tag: {}",
+                    "{hdr_name} {param} names the language '{}', which {}: {}",
                     crate::helpers::shown::shown_in_finding(language),
+                    why.verdict(),
                     why.message()
                 ),
             ));

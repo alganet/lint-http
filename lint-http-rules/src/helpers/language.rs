@@ -55,6 +55,17 @@ pub enum Repeat {
 }
 
 impl LanguageTagDefect<'_> {
+    /// What the tag is, said before [`message`](Self::message) by a caller
+    /// that names the production: every defect but one is a tag the ABNF does
+    /// not generate, and [`Repeated`](Self::Repeated) is one it does, which
+    /// RFC 5646 forbids in a sentence beside it.
+    pub fn verdict(self) -> &'static str {
+        match self {
+            Self::Repeated { .. } => "derives from Language-Tag and is not a valid tag",
+            _ => "does not derive from Language-Tag",
+        }
+    }
+
     /// The finding fragment. Callers embed this after naming the field the tag
     /// was read from, which is why it does not name one.
     pub fn message(self) -> String {
