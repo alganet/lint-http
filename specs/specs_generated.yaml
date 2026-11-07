@@ -7888,7 +7888,7 @@ sources:
     snippet: This specification uses the Augmented Backus-Naur Form (ABNF) notation of [RFC5234] with the list rule extension defined in Section 7 of [RFC7230].
     cited_by:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
-      line: 425
+      line: 433
     - file: lint-http-rules/src/violations/forwarded.rs
       line: 28
   - label: forwarded_header_valid (2)
@@ -7904,7 +7904,7 @@ sources:
     snippet: Forwarded   = 1#forwarded-element
     cited_by:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
-      line: 426
+      line: 434
   - label: forwarded_header_valid (3)
     section: § 4
     snippet: Note that as ":" and "[]" are not valid characters in "token", IPv6 addresses are written as "quoted-string".
@@ -7931,13 +7931,19 @@ sources:
       line: 138
   - label: forwarded_header_valid (7)
     section: § 5.3
+    snippet: The "host" parameter is used to forward the original value of the "Host" header field.
+    cited_by:
+    - file: lint-http-rules/src/rules/forwarded_header_valid.rs
+      line: 373
+  - label: forwarded_header_valid (8)
+    section: § 5.3
     snippet: The syntax for a "host" value, after potential quoted-string unescaping, MUST conform to the Host ABNF described in Section 5.4 of [RFC7230].
     cited_by:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 152
     - file: lint-http-rules/src/rules/x_forwarded_consistent.rs
       line: 179
-  - label: forwarded_header_valid (8)
+  - label: forwarded_header_valid (9)
     section: § 5.4
     snippet: The syntax of a "proto" value, after potential quoted-string unescaping, MUST conform to the URI scheme name as defined in Section 3.1 in [RFC3986] and registered with IANA according to [RFC4395].
     cited_by:
@@ -7945,34 +7951,34 @@ sources:
       line: 176
     - file: lint-http-rules/src/rules/x_forwarded_consistent.rs
       line: 161
-  - label: forwarded_header_valid (9)
+  - label: forwarded_header_valid (10)
     section: § 5.5
     snippet: All extension parameters SHOULD be registered in the "HTTP Forwarded Parameter" registry.
     cited_by:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
-      line: 388
-  - label: forwarded_header_valid (10)
+      line: 396
+  - label: forwarded_header_valid (11)
     section: § 6
     snippet: It is important to note that an IPv6 address and any nodename with node-port specified MUST be quoted, since ":" is not an allowed character in "token".
     cited_by:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 307
-  - label: forwarded_header_valid (11)
+  - label: forwarded_header_valid (12)
     section: § 7.1
     snippet: Note that an HTTP list allows white spaces to occur between the identifiers, and the list may be split over multiple header fields.
     cited_by:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 213
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
-      line: 584
-  - label: forwarded_header_valid (12)
+      line: 592
+  - label: forwarded_header_valid (13)
     section: § 9
     snippet: New parameters and their values MUST conform with the forwarded-pair as defined in ABNF in Section 4.
     cited_by:
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 366
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
-      line: 389
+      line: 397
   - label: lint-http-rules/src/helpers/forwarded_node.rs
     section: § 6
     snippet: To distinguish an "obfport" from a port, the "obfport" MUST have a leading underscore. Further, it MUST also consist of only "ALPHA", "DIGIT", and the characters ".", "_", and "-".
@@ -12339,7 +12345,7 @@ sources:
     - file: lint-http-rules/src/rules/content_transfer_encoding_valid.rs
       line: 144
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
-      line: 454
+      line: 462
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 697
     - file: lint-http-rules/src/rules/referrer_policy_valid.rs
@@ -12661,7 +12667,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
       line: 857
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
-      line: 427
+      line: 435
     - file: lint-http-rules/src/rules/language_tag_syntax.rs
       line: 253
     - file: lint-http-rules/src/rules/link_header_valid.rs
@@ -13583,7 +13589,7 @@ sources:
     - file: lint-http-rules/src/helpers/quoted_string.rs
       line: 422
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
-      line: 650
+      line: 658
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 904
     - file: lint-http-rules/src/violations/quoted_pair.rs
@@ -17462,6 +17468,14 @@ sources:
       line: 245
     - file: lint-http-rules/src/rules/response_body_length_accuracy.rs
       line: 282
+  - label: forwarded_header_valid
+    section: § 3.2
+    snippet: If the authority component is missing or undefined for the target URI, then a client MUST send a Host header field with an empty field value.
+    cited_by:
+    - file: lint-http-rules/src/rules/forwarded_header_valid.rs
+      line: 374
+    - file: lint-http-rules/src/rules/host_header.rs
+      line: 268
   - label: head_response_headers_match_get
     section: § 6.1
     snippet: This indication is not required, however, because any recipient on the response chain (including the origin server) can remove transfer codings when they are not needed.
@@ -17508,12 +17522,6 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/host_header.rs
       line: 217
-  - label: host_header (2)
-    section: § 3.2
-    snippet: If the authority component is missing or undefined for the target URI, then a client MUST send a Host header field with an empty field value.
-    cited_by:
-    - file: lint-http-rules/src/rules/host_header.rs
-      line: 268
   - label: authority-form
     section: § 3.2.3
     snippet: authority-form = uri-host ":" port

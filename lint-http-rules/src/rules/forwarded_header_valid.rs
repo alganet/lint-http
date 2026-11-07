@@ -360,11 +360,19 @@ impl ForwardedHeaderValid {
 
             // `""` derives from `value`, so its emptiness is a finding only
             // where § 5 measures the unescaped value against a production that
-            // is never empty: the four parameters it defines. An extension
-            // parameter is asked to be a `forwarded-pair` and nothing more, and
-            // that was measured above.
+            // is never empty: `node` for `for` and `by`, a scheme name for
+            // `proto`. An extension parameter is asked to be a `forwarded-pair`
+            // and nothing more, and that was measured above.
             // cite(RFC 7239 § 9): "New parameters and their values MUST conform with the forwarded-pair as defined in ABNF in Section 4."
-            let defined = matches!(name_lc.as_str(), "for" | "by" | "host" | "proto");
+            //
+            // **`host` is not among them.** Its production is the `Host`
+            // field's, whose `reg-name` is `*( … )`, and an empty `Host` is
+            // what a client is required to send for a target with no
+            // authority. `host=""` forwards that value as it arrived, so it
+            // goes to the `Host` reader below, which accepts it.
+            // cite(RFC 7239 § 5.3): "The "host" parameter is used to forward the original value of the "Host" header field."
+            // cite(RFC 9112 § 3.2): "If the authority component is missing or undefined for the target URI, then a client MUST send a Host header field with an empty field value."
+            let defined = matches!(name_lc.as_str(), "for" | "by" | "proto");
             if value.is_empty() && defined {
                 out.push(ctx.by_client().report_with(
                     &FORWARDED_PAIR_VALUE_EMPTY,
@@ -896,7 +904,8 @@ mod tests {
     }
 
     /// `""` is a `quoted-string`, so `value` derives it, and its emptiness is
-    /// a defect only for the four parameters § 5 measures after unescaping. An
+    /// a defect only for the three parameters § 5 measures after unescaping
+    /// against a production that is never empty (`host`'s may be). An
     /// extension parameter is asked to be a `forwarded-pair` (§ 9), and
     /// `ext=""` is one. The unquoted spelling derives from neither alternative
     /// of `value` and keeps the entry whatever the name.
@@ -905,6 +914,9 @@ mod tests {
     #[case(r#"for=192.0.2.1;by="""#, Some("forwarded_pair_value_empty"))]
     #[case(r#"for=192.0.2.1;proto="""#, Some("forwarded_pair_value_empty"))]
     #[case("for=192.0.2.1;ext=", Some("forwarded_pair_value_empty"))]
+    // An empty `Host` is a `Host` field value, so `host=""` forwards one.
+    #[case(r#"for=192.0.2.1;host="""#, None)]
+    #[case("for=192.0.2.1;host=", Some("forwarded_pair_value_empty"))]
     fn an_extension_parameter_may_be_an_empty_quoted_string(
         #[case] value: &str,
         #[case] expected: Option<&str>,
