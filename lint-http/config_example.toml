@@ -2771,6 +2771,11 @@ severity = "error"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.language_tag_subtag_duplicated]
+# Language tag repeats a variant or a singleton
+# MUST obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.language_tag_subtag_empty]
 # Language tag has an empty subtag
 # GRAMMAR obliges the sender, so this defaults to error.

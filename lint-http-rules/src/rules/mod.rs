@@ -4496,19 +4496,26 @@ enabled = "true"
     ///
     /// **137, and it is the tag's order.** `language_tag_malformed` is RFC
     /// 5646's positional grammar, read past the floor wherever a field carries
-    /// a `Language-Tag`, so it is declared by the two rules that read one,
-    /// `language_tag_syntax` for `Content-Language` and `link_header_valid` for
-    /// `hreflang`, as the floor's seven are.
+    /// a `Language-Tag`, so it is declared by the rules that read one,
+    /// `language_tag_syntax` for `Content-Language`, `link_header_valid` for
+    /// `hreflang`, and the two rules reading an RFC 8187 `ext-value`'s
+    /// language (`Content-Disposition`'s, a Digest `username*`), as the floor's
+    /// seven are.
     ///
     /// **138, and it is the userinfo's `@`.** `uri_userinfo_character_forbidden`
     /// is reported where an authority's userinfo is read, which is
     /// `reference_host_defect`, and its three callers -- `Location`,
     /// `Content-Location` and a `Link` target -- each declare it, as they
     /// declare `uri_port_character_forbidden` from the same reader.
+    ///
+    /// **139, and it is a subtag written twice.**
+    /// `language_tag_subtag_duplicated` is RFC 5646's two repeats, read by the
+    /// same positional reader as `language_tag_malformed` beside it, so it is
+    /// declared by every rule that calls that reader, the same four.
     #[test]
     fn no_violation_is_emitted_by_two_rules() {
         /// Read from what the assertion prints, never incremented.
-        const CEILING: usize = 138;
+        const CEILING: usize = 139;
 
         let mut declarers: std::collections::BTreeMap<&str, Vec<&str>> =
             std::collections::BTreeMap::new();

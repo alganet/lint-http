@@ -4,9 +4,10 @@
 
 /// The ways a language tag fails, named rather than described.
 ///
-/// Seven variants for the floor's seven branches, and an eighth,
-/// [`Misplaced`](Self::Misplaced), for the order only a tag is held to. The split
-/// matters because they are
+/// Seven variants for the floor's seven branches, an eighth,
+/// [`Misplaced`](Self::Misplaced), for the order only a tag is held to, and a
+/// ninth, [`Repeated`](Self::Repeated), for the two repeats RFC 5646 forbids
+/// beside its grammar. The split matters because they are
 /// not all the same strength. [`Empty`](Self::Empty),
 /// [`WhitespaceOrControl`](Self::WhitespaceOrControl) and
 /// [`BadCharacter`](Self::BadCharacter) are the character set. The hyphen and
@@ -37,6 +38,20 @@ pub enum LanguageTagDefect<'a> {
     /// where it is written, carrying the subtag and why: a one-letter primary
     /// language, a second region, a singleton with nothing after it.
     Misplaced { subtag: &'a str, why: &'static str },
+    /// A variant or a singleton written a second time, carrying the subtag
+    /// and which of the two it is. The ABNF repeats both freely; RFC 5646's
+    /// § 2.2.5 and § 2.2.6 each forbid the repeat in a sentence of their own,
+    /// and use these very tags as their examples.
+    Repeated { subtag: &'a str, kind: Repeat },
+}
+
+/// Which subtag a [`LanguageTagDefect::Repeated`] repeats.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Repeat {
+    /// `de-DE-1901-1901`.
+    Variant,
+    /// `en-a-bbb-a-ccc`: the second extension opened by the same singleton.
+    Singleton,
 }
 
 impl LanguageTagDefect<'_> {
@@ -71,6 +86,19 @@ impl LanguageTagDefect<'_> {
             Self::EmptySubtag => "empty subtag in language tag".to_string(),
             Self::SubtagTooLong(sub) => format!("subtag '{sub}' is too long (max 8 chars)"),
             Self::Misplaced { subtag, why } => format!("subtag '{subtag}' {why}"),
+            Self::Repeated {
+                subtag,
+                kind: Repeat::Variant,
+            } => format!(
+                "variant subtag '{subtag}' is written twice, and a tag may use each variant once"
+            ),
+            Self::Repeated {
+                subtag,
+                kind: Repeat::Singleton,
+            } => format!(
+                "singleton '{subtag}' opens a second extension, and a tag may use each \
+                 singleton once: write both extensions' subtags after the first '{subtag}'"
+            ),
         }
     }
 }
@@ -266,16 +294,39 @@ pub fn validate_language_tag_grammar(tag: &str) -> Result<(), LanguageTagDefect<
     {
         i += 1;
     }
-    while subtags.get(i).is_some_and(|s| {
+    // Each variant once, and each singleton once. Subtags compare without
+    // regard to case, so `1901` and a second `1901` are one variant however
+    // they are written.
+    // cite(RFC 5646 § 2.2.5): "The same variant subtag MUST NOT be used more than once within a language tag."
+    // cite(RFC 5646 § 2.2.6): "Each singleton subtag MUST appear at most one time in each tag (other than as a private use subtag)."
+    let repeated =
+        |seen: &[&str], subtag: &str| seen.iter().any(|s| s.eq_ignore_ascii_case(subtag));
+    let mut variants: Vec<&str> = Vec::new();
+    while let Some(variant) = subtags.get(i).copied().filter(|s| {
         alnum(s, 5..=8) || (s.len() == 4 && s.as_bytes()[0].is_ascii_digit() && alnum(s, 4..=4))
     }) {
+        if repeated(&variants, variant) {
+            return Err(LanguageTagDefect::Repeated {
+                subtag: variant,
+                kind: Repeat::Variant,
+            });
+        }
+        variants.push(variant);
         i += 1;
     }
+    let mut singletons: Vec<&str> = Vec::new();
     while let Some(singleton) = subtags
         .get(i)
         .copied()
         .filter(|s| s.len() == 1 && !s.eq_ignore_ascii_case("x"))
     {
+        if repeated(&singletons, singleton) {
+            return Err(LanguageTagDefect::Repeated {
+                subtag: singleton,
+                kind: Repeat::Singleton,
+            });
+        }
+        singletons.push(singleton);
         let start = i + 1;
         let mut end = start;
         while subtags.get(end).is_some_and(|s| alnum(s, 2..=8)) {
@@ -504,6 +555,32 @@ mod tests {
             (Ok(()), None) => {}
             (Err(LanguageTagDefect::Misplaced { subtag, .. }), Some(expected)) => {
                 assert_eq!(subtag, expected, "{tag}")
+            }
+            (other, _) => panic!("{tag}: {other:?}"),
+        }
+    }
+
+    /// RFC 5646's two repeats, each the RFC's own example, and the spellings
+    /// beside them that repeat nothing: two different variants, two different
+    /// singletons, and a singleton inside private use.
+    #[rstest]
+    #[case("de-DE-1901-1901", Some(("1901", Repeat::Variant)))]
+    #[case("de-1901-1996-1901", Some(("1901", Repeat::Variant)))]
+    #[case("sl-Rozaj-rozaj", Some(("rozaj", Repeat::Variant)))]
+    #[case("en-a-bbb-a-ccc", Some(("a", Repeat::Singleton)))]
+    #[case("en-a-bbb-A-ccc", Some(("A", Repeat::Singleton)))]
+    #[case("sl-rozaj-biske", None)]
+    #[case("en-a-bbb-b-ccc", None)]
+    #[case("en-a-bbb-x-a-a", None)]
+    #[case("x-a-a", None)]
+    fn a_variant_or_a_singleton_is_written_once(
+        #[case] tag: &str,
+        #[case] repeated: Option<(&str, Repeat)>,
+    ) {
+        match (validate_language_tag_grammar(tag), repeated) {
+            (Ok(()), None) => {}
+            (Err(LanguageTagDefect::Repeated { subtag, kind }), Some(expected)) => {
+                assert_eq!((subtag, kind), expected, "{tag}")
             }
             (other, _) => panic!("{tag}: {other:?}"),
         }

@@ -7,8 +7,8 @@ use crate::rules::{Rule, RuleMeta};
 use crate::violations::language::{
     tag_defect, LANGUAGE_TAG_CHARACTER_FORBIDDEN, LANGUAGE_TAG_EDGE_HYPHEN_FORBIDDEN,
     LANGUAGE_TAG_EMPTY, LANGUAGE_TAG_LEADING_LETTER_MISSING, LANGUAGE_TAG_MALFORMED,
-    LANGUAGE_TAG_SUBTAG_EMPTY, LANGUAGE_TAG_SUBTAG_LENGTH_INVALID,
-    LANGUAGE_TAG_WHITESPACE_OR_CONTROL_FORBIDDEN, RFC_5646_2_1,
+    LANGUAGE_TAG_SUBTAG_DUPLICATED, LANGUAGE_TAG_SUBTAG_EMPTY, LANGUAGE_TAG_SUBTAG_LENGTH_INVALID,
+    LANGUAGE_TAG_WHITESPACE_OR_CONTROL_FORBIDDEN, RFC_5646_2_1, RFC_5646_2_2_5, RFC_5646_2_2_6,
 };
 use crate::violations::list::{LIST_MEMBER_EMPTY, RFC_9110_5_6_1_1};
 use crate::violations::ViolationDef;
@@ -29,6 +29,7 @@ static DECLARED: &[&ViolationDef] = &[
     &LANGUAGE_TAG_LEADING_LETTER_MISSING,
     &LANGUAGE_TAG_SUBTAG_LENGTH_INVALID,
     &LANGUAGE_TAG_MALFORMED,
+    &LANGUAGE_TAG_SUBTAG_DUPLICATED,
 ];
 
 /// The specification references this rule declares, each named so a finding
@@ -82,6 +83,8 @@ impl RuleMeta for LanguageTagSyntax {
         &[
             RFC_9110_8_5_1,
             RFC_5646_2_1,
+            RFC_5646_2_2_5,
+            RFC_5646_2_2_6,
             RFC_4647_2_1,
             RFC_9110_8_5,
             RFC_9110_12_5_4,
@@ -145,6 +148,11 @@ impl RuleMeta for LanguageTagSyntax {
                 compliance: Compliance::NonCompliant,
                 label: Some("(a second region, which RFC 5646's langtag has no place for)"),
                 snippet: "Content-Language: en-US-GB",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(a variant used twice: RFC 5646's own example of a tag that is not valid)"),
+                snippet: "Content-Language: de-DE-1901-1901",
             },
         ]
     }
@@ -612,10 +620,14 @@ mod tests {
         use crate::rules::{Compliance, RuleMeta as _};
         let rule = LanguageTagSyntax;
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]);
-        let reasons: [(&str, &str); 5] = [
+        let reasons: [(&str, &str); 6] = [
             (
                 "Content-Language: en-US-GB",
                 "has no place where it is written",
+            ),
+            (
+                "Content-Language: de-DE-1901-1901",
+                "variant subtag '1901' is written twice",
             ),
             ("Accept-Language: en_US", "invalid character '_'"),
             ("Content-Language: en-TooLongSubtag123", "too long"),

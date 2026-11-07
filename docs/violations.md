@@ -370,6 +370,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [language_tag_empty](violations/language_tag_empty.md) — Language tag is empty
 - [language_tag_leading_letter_missing](violations/language_tag_leading_letter_missing.md) — Language tag's first subtag is not letters alone
 - [language_tag_malformed](violations/language_tag_malformed.md) — Language tag's subtags are in an order RFC 5646 does not write
+- [language_tag_subtag_duplicated](violations/language_tag_subtag_duplicated.md) — Language tag repeats a variant or a singleton
 - [language_tag_subtag_empty](violations/language_tag_subtag_empty.md) — Language tag has an empty subtag
 - [language_tag_subtag_length_invalid](violations/language_tag_subtag_length_invalid.md) — Language subtag is longer than eight characters
 - [language_tag_whitespace_or_control_forbidden](violations/language_tag_whitespace_or_control_forbidden.md) — Language tag holds whitespace or a control character
