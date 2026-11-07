@@ -10059,9 +10059,9 @@ sources:
     - file: lint-http-rules/src/rules/language_tag_syntax.rs
       line: 328
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 176
+      line: 177
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 382
+      line: 385
     - file: lint-http-rules/src/violations/qvalue.rs
       line: 133
     - file: lint-http-rules/src/violations/qvalue.rs
@@ -10257,7 +10257,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_header_media_type_syntax.rs
       line: 522
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 393
+      line: 396
   - label: accept_header_media_type_syntax (2)
     section: § 12.5.1
     snippet: Each media-range might be followed by optional applicable media type parameters (e.g., charset), followed by an optional "q" parameter for indicating a relative weight (Section 12.4.2).
@@ -11479,9 +11479,9 @@ sources:
     - file: lint-http-rules/src/rules/no_connection_specific_fields.rs
       line: 225
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 538
+      line: 536
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 636
+      line: 634
   - label: context_fields_direction (6)
     section: § 10.1.5
     snippet: The "User-Agent" header field contains information about the user agent originating the request
@@ -12909,7 +12909,7 @@ sources:
     - file: lint-http-rules/src/rules/status_code_semantics.rs
       line: 41
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 95
+      line: 96
   - label: lint-http-rules/src/helpers/cache_control.rs (2)
     section: § 5.6.1
     snippet: '#element => [ element ] *( OWS "," OWS [ element ] )'
@@ -13027,9 +13027,9 @@ sources:
     - file: lint-http-rules/src/helpers/content_coding.rs
       line: 68
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 175
+      line: 176
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 220
+      line: 223
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 428
     - file: lint-http-rules/src/violations/transfer_coding.rs
@@ -13673,7 +13673,7 @@ sources:
     - file: lint-http-rules/src/rules/status_426_upgrade_valid.rs
       line: 247
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 129
+      line: 130
     - file: lint-http-rules/src/rules/upgrade_header_syntax.rs
       line: 220
   - label: lint-http-rules/src/helpers/media_type.rs (3)
@@ -13851,9 +13851,9 @@ sources:
     - file: lint-http-rules/src/rules/no_connection_specific_fields.rs
       line: 276
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 151
+      line: 152
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 298
+      line: 301
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 451
   - label: lint-http-rules/src/helpers/product.rs
@@ -14881,11 +14881,9 @@ sources:
     - file: lint-http-rules/src/rules/no_connection_specific_fields.rs
       line: 275
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 197
+      line: 199
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 227
-    - file: lint-http-rules/src/violations/te.rs
-      line: 144
+      line: 230
   - label: options_method_capabilities
     section: § 10.2.1
     snippet: An origin server MUST generate an Allow header field in a 405 (Method Not Allowed) response and MAY do so in any other response.
@@ -15015,7 +15013,7 @@ sources:
     - file: lint-http-rules/src/rules/proxy_connection_discouraged.rs
       line: 131
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 263
+      line: 266
     - file: lint-http-rules/src/rules/upgrade_and_connection_consistent.rs
       line: 76
   - label: range_and_content_range_consistent
@@ -16021,23 +16019,25 @@ sources:
     snippet: A sender of TE MUST also send a "TE" connection option within the Connection header field (Section 7.6.1) to inform intermediaries not to forward this field.
     cited_by:
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 285
+      line: 288
     - file: lint-http-rules/src/violations/te.rs
-      line: 170
+      line: 197
   - label: te_header_valid (2)
     section: § 10.1.4
     snippet: The TE field value is a list of members, with each member (aside from "trailers") consisting of a transfer coding name token with an optional weight indicating the client's relative preference for that transfer coding (Section 12.4.2) and optional parameters for that transfer coding.
     cited_by:
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 96
+      line: 97
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 654
+    - file: lint-http-rules/src/violations/te.rs
+      line: 170
   - label: te_header_valid (3)
     section: § A
     snippet: TE = [ t-codings *( OWS "," OWS t-codings ) ]
     cited_by:
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 127
+      line: 128
   - label: trace_method_echo
     section: § 11.6.2
     snippet: Its value consists of credentials containing the authentication information of the user agent for the realm of the resource being requested.
@@ -18061,39 +18061,47 @@ sources:
     snippet: A client MUST NOT send the chunked transfer coding name in TE; chunked is always acceptable for HTTP/1.1 recipients.
     cited_by:
     - file: lint-http-rules/src/violations/te.rs
-      line: 118
+      line: 136
   - label: te_header_valid
+    section: § 12.3
+    snippet: 'Note: the coding name "trailers" is reserved because its use would conflict with the keyword "trailers" in the TE header field (Section 10.1.4 of [HTTP]).'
+    cited_by:
+    - file: lint-http-rules/src/rules/te_header_valid.rs
+      line: 200
+    - file: lint-http-rules/src/violations/te.rs
+      line: 171
+  - label: te_header_valid (2)
     section: § 7.3
     snippet: Future registrations of transfer codings SHOULD NOT define parameters called "q" (case-insensitively) in order to avoid ambiguities.
     cited_by:
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 364
-  - label: te_header_valid (2)
+      line: 367
+  - label: te_header_valid (3)
     section: § 7.3
     snippet: The TE header field (Section 10.1.4 of [HTTP]) uses a pseudo-parameter named "q" as the rank value when multiple transfer codings are acceptable.
     cited_by:
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 355
-  - label: te_header_valid (3)
+      line: 358
+  - label: te_header_valid (4)
     section: § 7.4
     snippet: If the TE field value is empty or if no TE field is present, the only acceptable transfer coding is chunked.
     cited_by:
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 128
+      line: 129
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 653
-  - label: te_header_valid (4)
+  - label: te_header_valid (5)
     section: § 7.4
     snippet: Since the TE header field only applies to the immediate connection, a sender of TE MUST also send a "TE" connection option within the Connection header field (Section 7.6.1 of [HTTP]) in order to prevent the TE header field from being forwarded by intermediaries that do not support its semantics.
     cited_by:
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 286
-  - label: te_header_valid (5)
+      line: 289
+  - label: te_header_valid (6)
     section: § 7.4
     snippet: When multiple transfer codings are acceptable, the client MAY rank the codings by preference using a case-insensitive "q" parameter (similar to the qvalues used in content negotiation fields; see Section 12.4.2 of [HTTP]).
     cited_by:
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 356
+      line: 359
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 497
   - label: transfer_coding
@@ -18434,7 +18442,7 @@ sources:
     - file: lint-http-rules/src/rules/status_426_upgrade_valid.rs
       line: 183
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 264
+      line: 267
     - file: lint-http-rules/src/rules/upgrade_and_connection_consistent.rs
       line: 78
     - file: lint-http-rules/src/violations/field.rs
@@ -18518,13 +18526,13 @@ sources:
     snippet: The only exception to this is the TE header field, which MAY be present in an HTTP/2 request; when it is, it MUST NOT contain any value other than "trailers".
     cited_by:
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 108
+      line: 109
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 265
+      line: 268
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 610
     - file: lint-http-rules/src/violations/te.rs
-      line: 96
+      line: 114
 - label: RFC 9114
   url: https://www.rfc-editor.org/rfc/rfc9114.html
   fragments:
@@ -18567,7 +18575,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 309
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 109
+      line: 110
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
       line: 611
     - file: lint-http-rules/src/rules/transfer_encoding_chunked_final.rs
@@ -18945,13 +18953,13 @@ sources:
     snippet: The only exception to this is the TE header field, which MAY be present in an HTTP/3 request header; when it is, it MUST NOT contain any value other than "trailers".
     cited_by:
     - file: lint-http-rules/src/violations/te.rs
-      line: 97
+      line: 115
   - label: te_header_valid
     section: § 4.2
     snippet: An endpoint MUST NOT generate an HTTP/3 field section containing connection-specific fields; any message containing connection-specific fields MUST be treated as malformed.
     cited_by:
     - file: lint-http-rules/src/rules/te_header_valid.rs
-      line: 266
+      line: 269
     - file: lint-http-rules/src/rules/upgrade_and_connection_consistent.rs
       line: 80
     - file: lint-http-rules/src/violations/field.rs

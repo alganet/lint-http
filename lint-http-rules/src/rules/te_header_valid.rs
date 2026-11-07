@@ -23,7 +23,8 @@ use crate::violations::qvalue::{
     QVALUE_MALFORMED, RFC_9110_12_4_2, WEIGHT_DUPLICATED, WEIGHT_EQUALS_WHITESPACE_FORBIDDEN,
 };
 use crate::violations::te::{
-    RFC_9110_10_1_4, RFC_9110_A, TE_CONNECTION_OPTION_MISSING, TE_TRAILERS_PARAMETER_FORBIDDEN,
+    RFC_9110_10_1_4, RFC_9110_A, RFC_9112_12_3, RFC_9112_7_3, TE_CONNECTION_OPTION_MISSING,
+    TE_TRAILERS_PARAMETER_FORBIDDEN,
 };
 use crate::violations::token::{
     RFC_9110_5_6_2, TOKEN_CHARACTER_FORBIDDEN, TOKEN_EMPTY, TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
@@ -189,16 +190,18 @@ impl TeHeaderValid {
 
             let primary = segments.first().copied().unwrap_or("");
 
-            // `t-codings` is an alternation and `"trailers"` is the whole of its
-            // first alternative: it takes no parameters, and no weight either, since
-            // the alternative admitting both is the other one. ABNF string literals
-            // are case-insensitive.
+            // `trailers` is a `token`, so the coding alternative alone would
+            // derive `trailers;q=0.5`. The name is reserved so that no coding
+            // can take it, which leaves the member the keyword, and the
+            // keyword is the one member the definition gives no weight and no
+            // parameter. ABNF string literals are case-insensitive.
             //
             // cite(RFC 9110 § A): "t-codings = "trailers" / ( transfer-coding [ weight ] )"
+            // cite(RFC 9112 § 12.3): "Note: the coding name "trailers" is reserved because its use would conflict with the keyword "trailers" in the TE header field (Section 10.1.4 of [HTTP])."
             if primary.eq_ignore_ascii_case("trailers") {
                 if let Some(extra) = segments.get(1) {
                     out.push(ctx.by_client().report_with(&TE_TRAILERS_PARAMETER_FORBIDDEN, format!(
-                        "TE member '{}' hangs '{}' off the 'trailers' keyword; the t-codings alternative that admits a parameter or a weight is the transfer-coding one",
+                        "TE member '{}' hangs '{}' off the 'trailers' keyword; no transfer coding may be named 'trailers', so the member is the keyword, which takes no parameter and no weight: write 'trailers' alone",
                         shown_in_finding(member),
                         shown_in_finding(extra)
                     )));
@@ -461,12 +464,6 @@ const RFC_9112_7_4: crate::rules::SpecRef = crate::rules::SpecRef {
     url: "https://www.rfc-editor.org/rfc/rfc9112.html#section-7.4",
     note: "HTTP/1.1's own account of the field: what an empty value means, the `q` rank, the `chunked` MUST NOT, and why the connection option is required",
 };
-const RFC_9112_7_3: crate::rules::SpecRef = crate::rules::SpecRef {
-    spec: "RFC 9112",
-    section: Some("7.3"),
-    url: "https://www.rfc-editor.org/rfc/rfc9112.html#section-7.3",
-    note: "`q` is a pseudo-parameter rather than a transfer-parameter, and its name is case-insensitive",
-};
 const RFC_9113_8_2_2: crate::rules::SpecRef = crate::rules::SpecRef {
     spec: "RFC 9113",
     section: Some("8.2.2"),
@@ -514,6 +511,7 @@ impl RuleMeta for TeHeaderValid {
             RFC_9110_7_6_1,
             RFC_9112_7_4,
             RFC_9112_7_3,
+            RFC_9112_12_3,
             RFC_9113_8_2_2,
             RFC_9114_4_2,
             RFC_9110_6_5_1,
@@ -744,6 +742,48 @@ mod tests {
         assert!(
             ids.contains(&"te_connection_option_missing"),
             "the connection option is asked even when a member was defective: {ids:?}"
+        );
+    }
+
+    /// The grammar alone derives a weighted `trailers` as a coding of that
+    /// name; the sentence names the reservation that makes it the keyword,
+    /// and the repair.
+    #[rstest::rstest]
+    #[case("trailers;q=0.5", "'q=0.5'")]
+    #[case("Trailers;a=1", "'a=1'")]
+    fn a_weighted_trailers_is_told_the_name_is_reserved(
+        #[case] value: &'static str,
+        #[case] extra: &str,
+    ) {
+        let rule = TeHeaderValid;
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&["te_header_valid"]);
+        let mut tx = crate::test_helpers::make_test_transaction();
+        tx.request.version = "HTTP/1.1".into();
+        tx.request
+            .headers
+            .insert("te", HeaderValue::from_static(value));
+        let found = crate::test_helpers::run_rule_all(
+            &rule,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg,
+        );
+        let finding = found
+            .iter()
+            .find(|v| v.violation == "te_trailers_parameter_forbidden")
+            .expect("a finding");
+        assert!(finding.message.contains(extra), "{}", finding.message);
+        assert!(
+            finding
+                .message
+                .contains("no transfer coding may be named 'trailers'"),
+            "{}",
+            finding.message
+        );
+        assert!(
+            finding.message.ends_with("write 'trailers' alone"),
+            "{}",
+            finding.message
         );
     }
 

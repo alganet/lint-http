@@ -61,13 +61,31 @@ pub const RFC_9110_10_1_4: SpecRef = SpecRef {
     note: "TE — what a member states, the grammar of its parameters, and the `TE` connection option a sender of the field MUST also send",
 };
 
+/// HTTP/1.1's transfer coding registry, which this field's weight is read
+/// against.
+pub const RFC_9112_7_3: SpecRef = SpecRef {
+    spec: "RFC 9112",
+    section: Some("7.3"),
+    url: "https://www.rfc-editor.org/rfc/rfc9112.html#section-7.3",
+    note: "`q` is a pseudo-parameter rather than a transfer-parameter, and its name is case-insensitive",
+};
+
+/// The registrations HTTP/1.1 made, among them the one name it reserved.
+pub const RFC_9112_12_3: SpecRef = SpecRef {
+    spec: "RFC 9112",
+    section: Some("12.3"),
+    url: "https://www.rfc-editor.org/rfc/rfc9112.html#section-12.3",
+    note:
+        "The coding name `trailers` is reserved, so a `TE` member spelled so is always the keyword",
+};
+
 /// The collected grammar, where `t-codings` is written out as the alternation
 /// the keyword occupies half of.
 pub const RFC_9110_A: SpecRef = SpecRef {
     spec: "RFC 9110",
     section: Some("A"),
     url: "https://www.rfc-editor.org/rfc/rfc9110.html#appendix-A",
-    note: "The collected grammar, where the list construct is expanded for a sender and `t-codings` is written out — the alternation that gives the `trailers` keyword neither a parameter nor a weight",
+    note: "The collected grammar, where the list construct is expanded for a sender and `t-codings` is written out as the `trailers` keyword or a transfer coding with an optional weight",
 };
 
 defects! {
@@ -125,30 +143,39 @@ defects! {
         strength: Strength::Must,
     }
 
-    /// A parameter or a weight written on the `trailers` keyword. The
-    /// alternation gives the keyword the whole of its first alternative, and
-    /// the alternative that admits either of those is the other one — so
-    /// `TE: trailers;q=0.5` derives from neither, however ordinary it looks.
+    /// A parameter or a weight written on the `trailers` keyword.
     ///
-    /// **The nearest thing to a real reading behind it**: a weight ranks
-    /// codings a client is willing to receive, and the keyword is not a coding.
-    /// There is nothing for a preference to be *between*, which is why the
-    /// grammar puts them in different alternatives rather than making the
-    /// weight optional everywhere.
+    /// **The ABNF alone derives `TE: trailers;q=0.5`**: `trailers` is a
+    /// `token`, so the `transfer-coding [ weight ]` alternative generates it
+    /// as a coding named `trailers` with a weight. What refuses it is two
+    /// sentences beside the grammar. The field's definition gives a weight
+    /// and parameters to every member *aside from* `trailers`, and the
+    /// coding registry reserves the name `trailers` so that no coding can
+    /// ever be called it. Read together, the member is the keyword (no
+    /// coding has that name) written in a form the keyword does not take.
+    ///
+    /// **`error`, argued, because neither sentence carries a keyword.** The
+    /// pair narrows the grammar exactly as a production would: the values
+    /// with a meaning are the ABNF's minus a coding named `trailers`, and
+    /// this one is outside them. A recipient asking whether the client keeps
+    /// trailer fields finds no `trailers` member, and one reading it as a
+    /// coding finds a name nothing can register. Either way the sender's
+    /// statement reaches no one.
     ///
     /// The entry is the field's because `t-codings` is: no other field writes
     /// this alternation, and the coding half of it answers to
     /// [`transfer_coding`](crate::violations::transfer_coding) as it does
     /// everywhere else.
     ///
-    // cite(RFC 9110 § A, label: t-codings): "t-codings = "trailers" / ( transfer-coding [ weight ] )"
+    // cite(RFC 9110 § 10.1.4): "The TE field value is a list of members, with each member (aside from "trailers") consisting of a transfer coding name token with an optional weight indicating the client's relative preference for that transfer coding (Section 12.4.2) and optional parameters for that transfer coding."
+    // cite(RFC 9112 § 12.3): "Note: the coding name "trailers" is reserved because its use would conflict with the keyword "trailers" in the TE header field (Section 10.1.4 of [HTTP])."
     TE_TRAILERS_PARAMETER_FORBIDDEN = {
         id: "te_trailers_parameter_forbidden",
         title: "TE hangs a parameter or a weight off the trailers keyword",
         message: "",
         default_severity: Severity::Error,
-        spec: &[RFC_9110_A],
-        strength: Strength::Grammar,
+        spec: &[RFC_9110_10_1_4, RFC_9112_12_3],
+        strength: Strength::Unstated,
     }
 
     /// A request carrying `TE` and no `TE` connection option in `Connection`.

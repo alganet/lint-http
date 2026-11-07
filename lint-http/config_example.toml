@@ -4116,7 +4116,6 @@ severity = "error"
 
 [violations.te_trailers_parameter_forbidden]
 # TE hangs a parameter or a weight off the trailers keyword
-# GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
 [violations.timing_allow_origin_conflicting]
