@@ -14437,7 +14437,13 @@ sources:
     snippet: The BWS rule is used where the grammar allows optional whitespace only for historical reasons.
     cited_by:
     - file: lint-http-rules/src/helpers/word.rs
-      line: 207
+      line: 228
+  - label: lint-http-rules/src/helpers/word.rs (2)
+    section: § 5.6.4
+    snippet: A string of text is parsed as a single value if it is quoted using double-quote marks.
+    cited_by:
+    - file: lint-http-rules/src/helpers/word.rs
+      line: 179
   - label: lint-http-rules/src/registries/auth_schemes.rs
     section: § 16.4.1
     snippet: The "Hypertext Transfer Protocol (HTTP) Authentication Scheme Registry" defines the namespace for the authentication schemes in challenges and credentials.
