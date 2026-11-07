@@ -335,14 +335,23 @@ impl ContentSecurityPolicyValid {
             // value or digest holds one: `'self'x` and `'self''unsafe-inline'`
             // are a whole quoted source with something after it, and what
             // follows is the defect rather than a quote that is not there.
-            if let Some(after) = opened[close + 1..].chars().next() {
+            //
+            // What it costs: a browser compares each expression whole with
+            // the keyword it asks for, so `'unsafe-inline'X` is not
+            // `'unsafe-inline'` and WPT's parsing tests require the inline
+            // script it meant to allow to be blocked. The whole of what
+            // follows is named, since the first character of `'unsafe-inline'`
+            // after `'self'` is only its quote.
+            // cite(CSP3 § 6.7.3.2): "If expression is an ASCII case-insensitive match for the keyword-source "'unsafe-inline'", set allow all inline to true."
+            let rest = &opened[close + 1..];
+            if !rest.is_empty() {
                 return Some(ctx.report_with(
                     &CONTENT_SECURITY_POLICY_SOURCE_TRAILING_CHARACTER_FORBIDDEN,
                     format!(
-                        "Single-quoted source expression '{}' in {shown} directive '{}' closes at its second quote, and {} follows it",
+                        "Single-quoted source expression '{}' in {shown} directive '{}' closes at its second quote, and '{}' follows it; a browser compares the whole expression with each keyword and source it knows, so it matches none of them and allows nothing it names",
                         source,
                         directive,
-                        crate::helpers::shown::describe_char(after)
+                        crate::helpers::shown::shown_in_finding(rest)
                     ),
                 ));
             }
@@ -1286,6 +1295,35 @@ mod tests {
         );
         let ids: Vec<_> = found.iter().map(|v| v.violation.as_str()).collect();
         assert_eq!(ids, [expected], "{policy:?}");
+    }
+
+    /// The finding names everything after the closing quote and what a
+    /// browser makes of it: the whole expression matches no keyword, so it
+    /// allows nothing (WPT's CSP parsing tests: `'unsafe-inline'X` blocks the
+    /// inline script it meant to allow).
+    #[rstest]
+    #[case::text("script-src 'unsafe-inline'X", "and 'X' follows it")]
+    #[case::second_keyword("script-src 'self''unsafe-inline'", "and ''unsafe-inline'' follows it")]
+    #[case::path("script-src 'self'/foo/", "and '/foo/' follows it")]
+    fn the_trailing_text_and_its_cost_are_named(#[case] policy: &str, #[case] expected: &str) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().unwrap().headers =
+            crate::test_helpers::make_headers_from_pairs(&[("content-security-policy", policy)]);
+        let v = crate::test_helpers::run_rule(
+            &ContentSecurityPolicyValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "content_security_policy_valid",
+            ]),
+        )
+        .expect("a finding");
+        assert!(v.message.contains(expected), "{}", v.message);
+        assert!(
+            v.message.contains("allows nothing it names"),
+            "{}",
+            v.message
+        );
     }
 
     /// A stray comma is an empty element of `1#serialized-policy`, which a
