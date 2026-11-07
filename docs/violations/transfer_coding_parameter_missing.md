@@ -18,7 +18,7 @@ _Written where it is reported: this defect's message names the value that caused
 
 ## Specifications
 
-- [RFC 9110 §A](https://www.rfc-editor.org/rfc/rfc9110.html#appendix-A): The collected grammar, where the list construct is expanded for a sender and `t-codings` is written out — the alternation that gives the `trailers` keyword neither a parameter nor a weight
+- [RFC 9110 §A](https://www.rfc-editor.org/rfc/rfc9110.html#appendix-A): The collected grammar, where the list construct is expanded for a sender and `t-codings` is written out as the `trailers` keyword or a transfer coding with an optional weight
 
 ## Configuration
 
