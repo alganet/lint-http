@@ -23,6 +23,7 @@ The `Strict-Transport-Security` response header signals HSTS policies. This rule
 - [strict_transport_security_directive_duplicated](../violations/strict_transport_security_directive_duplicated.md) — A directive is written more than once in one policy
 - [strict_transport_security_directive_empty](../violations/strict_transport_security_directive_empty.md) — The policy holds a separator with no directive
 - [strict_transport_security_directive_ignored](../violations/strict_transport_security_directive_ignored.md) — A directive no user agent recognises is ignored
+- [strict_transport_security_directive_value_empty](../violations/strict_transport_security_directive_value_empty.md) — A directive is written with an '=' and no value
 - [strict_transport_security_directive_value_forbidden](../violations/strict_transport_security_directive_value_forbidden.md) — A valueless directive is written with a value
 - [strict_transport_security_directive_value_missing](../violations/strict_transport_security_directive_value_missing.md) — A directive that requires a value carries none
 - [strict_transport_security_empty](../violations/strict_transport_security_empty.md) — The policy is written with nothing in it
@@ -116,6 +117,12 @@ Strict-Transport-Security: max-age=31536000; includeSub
 
 ```http
 Strict-Transport-Security: max-age=63072000; includeSubDomains=1
+```
+
+### ❌ Bad — an '=' and no value, which neither a token nor a quoted-string is, so the whole policy is ignored
+
+```http
+Strict-Transport-Security: max-age=31536000; report=
 ```
 
 ### ❌ Bad — a trailing `;` opens a directive the sender never wrote

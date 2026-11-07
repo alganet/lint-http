@@ -172,6 +172,31 @@ defects! {
         strength: Strength::Must,
     }
 
+    /// A directive written with an `=` and nothing after it: `foo=`, on a
+    /// directive no user agent recognises. `directive-value` is a `token` or
+    /// a `quoted-string`, and neither is empty, so the field is outside
+    /// § 6.1's syntax and a user agent ignores it whole: the policy beside
+    /// the empty value is lost with it. `foo=""` is a `quoted-string` with
+    /// an empty interior and derives.
+    ///
+    /// `max-age=` is not this entry: its value is `delta-seconds`, and the
+    /// empty one is that subject's `_empty`. A recognised valueless
+    /// directive written with an `=` is
+    /// [`STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_FORBIDDEN`].
+    ///
+    /// `error`, from the production: the value derives from neither of
+    /// `directive-value`'s alternatives.
+    ///
+    // cite(RFC 6797 § 6.1): "directive-value           = token | quoted-string"
+    STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_EMPTY = {
+        id: "strict_transport_security_directive_value_empty",
+        title: "A directive is written with an '=' and no value",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_6797_6_1],
+        strength: Strength::Grammar,
+    }
+
     /// A valueless directive carrying a value: `includeSubDomains=1`, or a
     /// `preload` with anything after an `=`. Asserting such a directive is the
     /// whole of its meaning, so a value suggests the sender expected it to mean
