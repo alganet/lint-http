@@ -7561,7 +7561,7 @@ sources:
     snippet: The OPTIONAL "includeSubDomains" directive is a valueless directive which, if present (i.e., it is "asserted"), signals the UA that the HSTS Policy applies to this HSTS Host as well as any subdomains of the host's domain name.
     cited_by:
     - file: lint-http-rules/src/violations/strict_transport_security.rs
-      line: 195
+      line: 220
   - label: strict_transport_security_redirect_present
     section: § 6.1.1
     snippet: The delta-seconds production is specified in [RFC2616].
@@ -7575,7 +7575,7 @@ sources:
     - file: lint-http-rules/src/rules/strict_transport_security_redirect_present.rs
       line: 191
     - file: lint-http-rules/src/violations/strict_transport_security.rs
-      line: 316
+      line: 341
   - label: strict_transport_security_redirect_present (3)
     section: § 8.1
     snippet: If a UA receives more than one STS header field in an HTTP response message over secure transport, then the UA MUST process only the first such header field.
@@ -7583,7 +7583,7 @@ sources:
     - file: lint-http-rules/src/rules/strict_transport_security_redirect_present.rs
       line: 75
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 288
+      line: 294
   - label: strict_transport_security_redirect_present (4)
     section: § 8.1.1
     snippet: If the substring matching the host production from the Request-URI (of the message to which the host responded) syntactically matches the IP-literal or IPv4address productions from Section 3.2.2 of [RFC3986], then the UA MUST NOT note this host as a Known HSTS Host.
@@ -7595,7 +7595,7 @@ sources:
     snippet: All directives MUST appear only once in an STS header field.
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 387
+      line: 393
     - file: lint-http-rules/src/violations/strict_transport_security.rs
       line: 149
   - label: strict_transport_security_valid (2)
@@ -7603,47 +7603,49 @@ sources:
     snippet: Directive names are case-insensitive.
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 388
+      line: 394
   - label: strict_transport_security_valid (3)
     section: § 6.1
     snippet: If an STS header field contains directive(s) not recognized by the UA, the UA MUST ignore the unrecognized directives, and if the STS header field otherwise satisfies the above requirements (1 through 4), the UA MUST process the recognized directives.
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 417
+      line: 423
     - file: lint-http-rules/src/violations/strict_transport_security.rs
-      line: 236
+      line: 261
   - label: strict_transport_security_valid (4)
     section: § 6.1
     snippet: UAs MUST ignore any STS header field containing directives, or other header field value data, that does not conform to the syntax defined in this specification.
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 653
+      line: 659
   - label: strict_transport_security_valid (5)
     section: § 6.1
     snippet: directive-name            = token
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 694
+      line: 700
   - label: strict_transport_security_valid (6)
     section: § 6.1
     snippet: directive-value           = token | quoted-string
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 723
+      line: 729
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 809
+      line: 815
+    - file: lint-http-rules/src/violations/strict_transport_security.rs
+      line: 190
   - label: strict_transport_security_valid (7)
     section: § 6.1
     snippet: quoted-string  = <quoted-string, defined in [RFC2616], Section 2.2>
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 492
+      line: 498
   - label: max-age carries a value
     section: § 6.1.1
     snippet: 'The syntax of the max-age directive''s REQUIRED value (after quoted-string unescaping, if necessary) is defined as:'
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 724
+      line: 730
     - file: lint-http-rules/src/violations/strict_transport_security.rs
       line: 165
   - label: strict_transport_security_valid (8)
@@ -7651,23 +7653,23 @@ sources:
     snippet: If an STS header field is included, the HSTS Host MUST include only one such header field.
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 287
+      line: 293
   - label: strict_transport_security_valid (9)
     section: § 7.2
     snippet: An HSTS Host MUST NOT include the STS header field in HTTP responses conveyed over non-secure transport.
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 543
+      line: 549
     - file: lint-http-rules/src/violations/strict_transport_security.rs
-      line: 276
+      line: 301
   - label: strict_transport_security_valid (10)
     section: § 8.1
     snippet: If an HTTP response is received over insecure transport, the UA MUST ignore any present STS header field(s).
     cited_by:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 544
+      line: 550
     - file: lint-http-rules/src/violations/strict_transport_security.rs
-      line: 277
+      line: 302
 - label: RFC 6838
   url: https://www.rfc-editor.org/rfc/rfc6838.html
   fragments:
@@ -13455,7 +13457,7 @@ sources:
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 562
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 289
+      line: 295
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
       line: 226
     - file: lint-http-rules/src/rules/x_frame_options_value_valid.rs

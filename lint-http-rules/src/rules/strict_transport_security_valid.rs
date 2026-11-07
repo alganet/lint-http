@@ -17,7 +17,7 @@ use crate::violations::quoted_string::{
 use crate::violations::strict_transport_security::{
     RFC_6797_6_1, RFC_6797_6_1_1, RFC_6797_6_1_2, RFC_6797_7_2,
     STRICT_TRANSPORT_SECURITY_DIRECTIVE_DUPLICATED, STRICT_TRANSPORT_SECURITY_DIRECTIVE_EMPTY,
-    STRICT_TRANSPORT_SECURITY_DIRECTIVE_IGNORED,
+    STRICT_TRANSPORT_SECURITY_DIRECTIVE_IGNORED, STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_EMPTY,
     STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_FORBIDDEN,
     STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_MISSING, STRICT_TRANSPORT_SECURITY_EMPTY,
     STRICT_TRANSPORT_SECURITY_FORBIDDEN, STRICT_TRANSPORT_SECURITY_MAX_AGE_MISSING,
@@ -72,6 +72,7 @@ static DECLARED: &[&ViolationDef] = &[
     &STRICT_TRANSPORT_SECURITY_DIRECTIVE_DUPLICATED,
     &STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_MISSING,
     &STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_FORBIDDEN,
+    &STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_EMPTY,
     &STRICT_TRANSPORT_SECURITY_DIRECTIVE_IGNORED,
     &STRICT_TRANSPORT_SECURITY_FORBIDDEN,
     &DELTA_SECONDS_EMPTY,
@@ -210,6 +211,11 @@ impl RuleMeta for StrictTransportSecurityValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("— `includeSubDomains` is valueless"),
                 snippet: "Strict-Transport-Security: max-age=63072000; includeSubDomains=1",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("— an '=' and no value, which neither a token nor a quoted-string is, so the whole policy is ignored"),
+                snippet: "Strict-Transport-Security: max-age=31536000; report=",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -809,6 +815,17 @@ fn directive_defect<'a>(
             // cite(RFC 6797 § 6.1): "directive-value           = token | quoted-string"
             if let Some(vpart) = kv.next() {
                 let vpart = crate::helpers::headers::trim_ows(vpart);
+                // An empty value holds no character a `tchar` scan could
+                // refuse, so it is asked first: neither alternative is empty.
+                if vpart.is_empty() {
+                    return Some((
+                        &STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_EMPTY,
+                        format!(
+                            "Strict-Transport-Security directive '{}' is written with '=' and no value, and a directive-value is a token or a quoted-string, neither of them empty{IGNORED_WHOLE}: write the name alone, or a value after the '='",
+                            crate::helpers::shown::shown_in_finding(name)
+                        ),
+                    ));
+                }
                 if vpart.starts_with('"') {
                     if let Err(defect) = crate::helpers::quoted_string::check_quoted_string(vpart) {
                         return Some((quoted_string_defect(defect), format!("Invalid quoted-string in Strict-Transport-Security directive value: {}{IGNORED_WHOLE}", defect.message(vpart))));
@@ -1187,6 +1204,41 @@ mod tests {
             .into_iter()
             .filter(|v| v.violation != "strict_transport_security_directive_ignored")
             .collect()
+    }
+
+    /// An `=` with nothing after it on a directive no user agent recognises:
+    /// neither alternative of `directive-value` is empty, so the field is
+    /// outside § 6.1's syntax and ignored whole (Chromium's parser refuses
+    /// `max-age=1; unknownDirective=` in its own tests), not processed with
+    /// the directive dropped. The empty quoted-string derives.
+    #[rstest]
+    #[case(
+        "max-age=1; unknownDirective=",
+        Some("strict_transport_security_directive_value_empty")
+    )]
+    #[case(
+        "max-age=1; foo = ",
+        Some("strict_transport_security_directive_value_empty")
+    )]
+    #[case("max-age=1; foo=\"\"", None)]
+    #[case("max-age=1; foo=bar", None)]
+    fn an_empty_directive_value_leaves_the_field_outside_the_syntax(
+        #[case] value: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let found = all_sts(value);
+        let ids: Vec<&str> = found.iter().map(|v| v.violation.as_str()).collect();
+        match expected {
+            Some(id) => {
+                assert_eq!(ids, vec![id], "{value}");
+                assert!(
+                    found[0].message.contains("notes no policy from this one"),
+                    "{}",
+                    found[0].message
+                );
+            }
+            None => assert!(syntax_findings(value).is_empty(), "{value}: {ids:?}"),
+        }
     }
 
     /// Every finding one `Strict-Transport-Security` value draws.
