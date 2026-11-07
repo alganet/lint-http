@@ -31,6 +31,7 @@ Check the language tags in `Content-Language` and the language ranges in `Accept
 - [language_tag_empty](../violations/language_tag_empty.md) — Language tag is empty
 - [language_tag_leading_letter_missing](../violations/language_tag_leading_letter_missing.md) — Language tag's first subtag is not letters alone
 - [language_tag_malformed](../violations/language_tag_malformed.md) — Language tag's subtags are in an order RFC 5646 does not write
+- [language_tag_subtag_duplicated](../violations/language_tag_subtag_duplicated.md) — Language tag repeats a variant or a singleton
 - [language_tag_subtag_empty](../violations/language_tag_subtag_empty.md) — Language tag has an empty subtag
 - [language_tag_subtag_length_invalid](../violations/language_tag_subtag_length_invalid.md) — Language subtag is longer than eight characters
 - [language_tag_whitespace_or_control_forbidden](../violations/language_tag_whitespace_or_control_forbidden.md) — Language tag holds whitespace or a control character
@@ -40,6 +41,8 @@ Check the language tags in `Content-Language` and the language ranges in `Accept
 
 - [RFC 9110 §8.5.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.5.1): Language Tags: the sentence that assigns a different production to each of the two fields — `language-range` for Accept-Language, `language-tag` for Content-Language
 - [RFC 5646 §2.1](https://www.rfc-editor.org/rfc/rfc5646.html#section-2.1): Syntax: the `Language-Tag` production, wherever a field or a parameter carries one. Its prose properties are enforced; its subtag ordering and length classes are not
+- [RFC 5646 §2.2.5](https://www.rfc-editor.org/rfc/rfc5646.html#section-2.2.5): Variant subtags: the same variant MUST NOT appear twice in a tag (`de-DE-1901-1901` is the RFC's own invalid example)
+- [RFC 5646 §2.2.6](https://www.rfc-editor.org/rfc/rfc5646.html#section-2.2.6): Extension subtags: each singleton MUST appear at most once outside private use (`en-a-bbb-a-ccc` is the RFC's own invalid example)
 - [RFC 4647 §2.1](https://www.rfc-editor.org/rfc/rfc4647.html#section-2.1): Basic Language Range: the production Accept-Language carries, including the `*` alternative and the statement that a range needs no well-formedness at all
 - [RFC 9110 §8.5](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.5): Content-Language: `#language-tag` — a list of tags, with no wildcard and no weight in it
 - [RFC 9110 §12.5.4](https://www.rfc-editor.org/rfc/rfc9110.html#section-12.5.4): Accept-Language: where the `language-range` production is pulled in by reference. The weight beside it is `accept_language_weight_valid`'s subject
@@ -96,4 +99,10 @@ Content-Language: *
 
 ```http
 Content-Language: en-US-GB
+```
+
+### ❌ Bad (a variant used twice: RFC 5646's own example of a tag that is not valid)
+
+```http
+Content-Language: de-DE-1901-1901
 ```

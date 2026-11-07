@@ -2,8 +2,9 @@
 //
 // SPDX-License-Identifier: ISC
 
-//! Language tag defects — the seven ways a tag or a range is not one, and the
-//! eighth, a tag whose subtags are out of the order only a tag is held to.
+//! Language tag defects — the seven ways a tag or a range is not one, the
+//! eighth, a tag whose subtags are out of the order only a tag is held to, and
+//! the ninth, a tag repeating a variant or a singleton.
 //!
 //! Two fields carry two different productions: `Content-Language` a
 //! `language-tag` and `Accept-Language` the broader `language-range`. One
@@ -38,6 +39,22 @@ pub const RFC_5646_2_1: SpecRef = SpecRef {
     section: Some("2.1"),
     url: "https://www.rfc-editor.org/rfc/rfc5646.html#section-2.1",
     note: "Syntax: the `Language-Tag` production, wherever a field or a parameter carries one. Its prose properties are enforced; its subtag ordering and length classes are not",
+};
+
+/// Variant subtags, and the one repeat a tag may not make of them.
+pub const RFC_5646_2_2_5: SpecRef = SpecRef {
+    spec: "RFC 5646",
+    section: Some("2.2.5"),
+    url: "https://www.rfc-editor.org/rfc/rfc5646.html#section-2.2.5",
+    note: "Variant subtags: the same variant MUST NOT appear twice in a tag (`de-DE-1901-1901` is the RFC's own invalid example)",
+};
+
+/// Extension subtags, and the singleton each one opens at most once.
+pub const RFC_5646_2_2_6: SpecRef = SpecRef {
+    spec: "RFC 5646",
+    section: Some("2.2.6"),
+    url: "https://www.rfc-editor.org/rfc/rfc5646.html#section-2.2.6",
+    note: "Extension subtags: each singleton MUST appear at most once outside private use (`en-a-bbb-a-ccc` is the RFC's own invalid example)",
 };
 
 defects! {
@@ -188,6 +205,32 @@ defects! {
         spec: &[RFC_5646_2_1],
         strength: Strength::Grammar,
     }
+    /// A variant or a singleton written twice in one tag: `de-DE-1901-1901`,
+    /// `en-a-bbb-a-ccc`. Both are the RFC's own examples of a tag that is not
+    /// valid.
+    ///
+    /// **The ABNF generates both**, since `*("-" variant)` and
+    /// `*("-" extension)` repeat freely; the two sentences that forbid the
+    /// repeat sit in the sections defining each subtag, and § 2.2.9 counts
+    /// them among what makes a well-formed tag valid. A singleton inside
+    /// private use is outside the sentence (`x-a-a` repeats nothing), so the
+    /// walk stops at `x`.
+    ///
+    /// Read only where a field carries a `Language-Tag`: RFC 4647's ranges
+    /// need no well-formedness, so `Accept-Language` is not asked.
+    ///
+    /// `error`, from the two MUST NOTs, which bind whoever writes the tag.
+    ///
+    // cite(RFC 5646 § 2.2.5): "The same variant subtag MUST NOT be used more than once within a language tag."
+    // cite(RFC 5646 § 2.2.6): "Each singleton subtag MUST appear at most one time in each tag (other than as a private use subtag)."
+    LANGUAGE_TAG_SUBTAG_DUPLICATED = {
+        id: "language_tag_subtag_duplicated",
+        title: "Language tag repeats a variant or a singleton",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_5646_2_2_5, RFC_5646_2_2_6],
+        strength: Strength::Must,
+    }
 }
 
 /// The defect a parsed [`LanguageTagDefect`] reports as.
@@ -201,6 +244,7 @@ pub fn tag_defect(defect: LanguageTagDefect<'_>) -> &'static ViolationDef {
         LanguageTagDefect::EmptySubtag => &LANGUAGE_TAG_SUBTAG_EMPTY,
         LanguageTagDefect::SubtagTooLong(_) => &LANGUAGE_TAG_SUBTAG_LENGTH_INVALID,
         LanguageTagDefect::Misplaced { .. } => &LANGUAGE_TAG_MALFORMED,
+        LanguageTagDefect::Repeated { .. } => &LANGUAGE_TAG_SUBTAG_DUPLICATED,
     }
 }
 
