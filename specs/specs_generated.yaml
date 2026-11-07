@@ -4361,7 +4361,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 785
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 1070
+      line: 1094
     - file: lint-http-rules/src/helpers/origin.rs
       line: 240
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
@@ -4405,7 +4405,7 @@ sources:
     snippet: For all URIs, the hexadecimal digits within a percent-encoding triplet (e.g., "%3a" versus "%3A") are case-insensitive and therefore should be normalized to use uppercase letters for the digits A-F.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 1110
+      line: 1134
     - file: lint-http-rules/src/helpers/percent_encoding.rs
       line: 162
   - label: lint-http-rules/src/helpers/authority.rs (13)
@@ -4413,7 +4413,7 @@ sources:
     snippet: Normalization should not remove delimiters when their associated component is empty unless licensed to do so by the scheme specification.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 1073
+      line: 1097
   - label: IPv4address grammar
     section: § 3.2.2
     snippet: IPv4address = dec-octet "." dec-octet "." dec-octet "." dec-octet
@@ -12757,7 +12757,7 @@ sources:
     snippet: If the port subcomponent is empty or not given, TCP port 80 (the reserved port for WWW services) is the default.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 1071
+      line: 1095
     - file: lint-http-rules/src/helpers/origin.rs
       line: 238
   - label: lint-http-rules/src/helpers/authority.rs (3)
@@ -12793,7 +12793,7 @@ sources:
     snippet: If the port subcomponent is empty or not given, TCP port 443 (the reserved port for HTTP over TLS) is the default.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 1072
+      line: 1096
     - file: lint-http-rules/src/helpers/origin.rs
       line: 239
   - label: lint-http-rules/src/helpers/authority.rs (6)
@@ -12801,13 +12801,13 @@ sources:
     snippet: 'Characters other than those in the "reserved" set are equivalent to their percent-encoded octets: the normal form is to not encode them (see Sections 2.1 and 2.2 of [URI]).'
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 1069
+      line: 1093
   - label: lint-http-rules/src/helpers/authority.rs (7)
     section: § 4.2.3
     snippet: If the port is equal to the default port for a scheme, the normal form is to omit the port subcomponent.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 1067
+      line: 1091
   - label: lint-http-rules/src/helpers/authority.rs (8)
     section: § 4.2.3
     snippet: The scheme and host are case-insensitive and normally provided in lowercase; all other components are compared in a case-sensitive manner.
@@ -12815,7 +12815,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 237
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 1068
+      line: 1092
     - file: lint-http/src/proxy/connect.rs
       line: 41
   - label: lint-http-rules/src/helpers/authority.rs (9)
@@ -12823,7 +12823,7 @@ sources:
     snippet: Two HTTP URIs that are equivalent after normalization (using any method) can be assumed to identify the same resource, and any HTTP component MAY perform normalization.
     cited_by:
     - file: lint-http-rules/src/helpers/authority.rs
-      line: 1066
+      line: 1090
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 616
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs

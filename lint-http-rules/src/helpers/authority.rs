@@ -858,7 +858,7 @@ pub fn validate_host_and_optional_port(value: &str) -> Result<(), HostAndPortDef
 /// [`empty_host_scheme`] is that question, asked separately by every caller
 /// that has it.
 // cite(RFC 3986 § 3.2): "authority   = [ userinfo "@" ] host [ ":" port ]"
-pub fn reference_host_defect(reference: &str) -> Option<HostAndPortDefect<'_>> {
+pub fn reference_host_defect(reference: &str) -> Option<ReferenceAuthorityDefect<'_>> {
     let authority = authority_component(reference)?;
     let (userinfo, host_and_port) = split_userinfo(authority);
     // `userinfo` admits no `@`, and `split_userinfo` leaves every `@` but the
@@ -867,9 +867,11 @@ pub fn reference_host_defect(reference: &str) -> Option<HostAndPortDefect<'_>> {
     // cite(RFC 3986 § 3.2.1): "userinfo    = *( unreserved / pct-encoded / sub-delims / ":" )"
     if userinfo.is_some_and(|u| u.contains('@')) {
         let (host, _) = split_host_and_port(host_and_port);
-        return Some(HostAndPortDefect::UserinfoAtSign { host });
+        return Some(ReferenceAuthorityDefect::UserinfoAtSign { host });
     }
-    validate_host_and_optional_port(host_and_port).err()
+    validate_host_and_optional_port(host_and_port)
+        .err()
+        .map(ReferenceAuthorityDefect::HostAndPort)
 }
 
 /// What a `uri-host [ ":" port ]` fails to be.
@@ -902,15 +904,28 @@ pub enum HostAndPortDefect<'a> {
         /// The port it was found in.
         port: &'a str,
     },
+}
+
+/// What a reference's authority fails to be: its userinfo, or the
+/// `uri-host [ ":" port ]` after it.
+///
+/// **A wrapper, and not a third variant of [`HostAndPortDefect`].** Only
+/// [`reference_host_defect`] holds the userinfo, so a userinfo variant there
+/// would be an arm every other caller of the host-and-port reader can never
+/// reach and its shared mapper would still answer with, which is the dead arm
+/// that enum's own comment refuses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReferenceAuthorityDefect<'a> {
     /// An authority with more than one `@`, which `userinfo` does not admit.
-    /// Only [`reference_host_defect`] returns it: it is the one reader that
-    /// holds the userinfo. The userinfo itself is not carried, since what
-    /// follows its first colon may be a password a report must not print;
-    /// the host after the last `@` is.
+    /// The userinfo itself is not carried, since what follows its first colon
+    /// may be a password a report must not print; the host after the last
+    /// `@` is.
     UserinfoAtSign {
         /// The host after the last `@`, where a browser's URL parser begins it.
         host: &'a str,
     },
+    /// The host and port after the userinfo.
+    HostAndPort(HostAndPortDefect<'a>),
 }
 
 impl HostAndPortDefect<'_> {
@@ -927,6 +942,15 @@ impl HostAndPortDefect<'_> {
             Self::PortCharacter { character, port } => {
                 format!("invalid character '{}' in port '{}'", character, port)
             }
+        }
+    }
+}
+
+impl ReferenceAuthorityDefect<'_> {
+    /// The finding fragment.
+    pub fn message(self) -> String {
+        match self {
+            Self::HostAndPort(defect) => defect.message(),
             Self::UserinfoAtSign { host } => format!(
                 "the authority holds more than one '@', and `userinfo` admits none, so where \
                  the host begins is the parser's choice: one splitting at the first '@' reads \
@@ -1568,7 +1592,7 @@ mod tests {
             Some(fragment) => {
                 let defect = defect.expect("a defect");
                 assert!(
-                    matches!(defect, HostAndPortDefect::UserinfoAtSign { .. }),
+                    matches!(defect, ReferenceAuthorityDefect::UserinfoAtSign { .. }),
                     "{defect:?}"
                 );
                 let message = defect.message();
@@ -1576,7 +1600,10 @@ mod tests {
                 assert!(!message.contains("secret"), "{message}");
             }
             None => assert!(
-                !matches!(defect, Some(HostAndPortDefect::UserinfoAtSign { .. })),
+                !matches!(
+                    defect,
+                    Some(ReferenceAuthorityDefect::UserinfoAtSign { .. })
+                ),
                 "{reference}: {defect:?}"
             ),
         }
