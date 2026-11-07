@@ -639,6 +639,144 @@ pub fn check_imf_fixdate(s: &str) -> Result<(), HttpDateDefect> {
     }
 }
 
+/// Where a value [`check_imf_fixdate`] calls [`HttpDateDefect::Unparsable`]
+/// leaves `IMF-fixdate`, said in the value's own characters: `the day '1' is
+/// one digit, where IMF-fixdate writes two`, `its zone is 'UTC', where
+/// IMF-fixdate writes 'GMT'`. `None` for a value that does not leave it, and
+/// for one holding a non-ASCII octet, which the caller already names.
+///
+/// **The format the sender owes, and not the three a recipient reads.** A
+/// value that is none of § 5.6.7's productions is measured against the one
+/// § 5.6.7 has a sender generate, so the place named is the first place the
+/// repair goes. The walk follows the production's fixed layout and stops at
+/// the first piece that does not fit.
+///
+/// cite(RFC 9110 § 5.6.7): "IMF-fixdate  = day-name "," SP date1 SP time-of-day SP GMT"
+pub fn imf_fixdate_departure(s: &str) -> Option<String> {
+    if !s.is_ascii() || s.is_empty() {
+        return None;
+    }
+    if s.trim() != s {
+        return Some("whitespace surrounds it, which the production does not write".into());
+    }
+    let digits = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
+    if digits(s.trim_start_matches(['-', '+'])) {
+        return Some(
+            "it is a number, where IMF-fixdate writes a date such as 'Thu, 01 Jan 1970 00:00:00 GMT'"
+                .into(),
+        );
+    }
+    let b = s.as_bytes();
+    if b.len() >= 10 && digits(&s[..4]) && b[4] == b'-' {
+        return Some(
+            "it is an ISO 8601 date, where IMF-fixdate writes 'Thu, 01 Jan 1970 00:00:00 GMT'"
+                .into(),
+        );
+    }
+    let word: String = s.chars().take_while(|c| c.is_ascii_alphabetic()).collect();
+    if !DAY_NAMES.contains(&word.as_str()) {
+        return Some(match DAY_NAMES.iter().find(|d| d.eq_ignore_ascii_case(&word))
+            .or_else(|| DAY_NAMES_LONG.iter().zip(DAY_NAMES.iter()).find(|(l, _)| l.eq_ignore_ascii_case(&word)).map(|(_, d)| d))
+        {
+            Some(d) if word.len() == 3 => format!("its day name '{word}' is written '{d}' in IMF-fixdate, which is case-sensitive"),
+            Some(d) => format!("its day name '{word}' is written in full, where IMF-fixdate writes '{d}'"),
+            None if word.is_empty() => format!(
+                "it opens with '{}', where IMF-fixdate opens with a day name such as 'Thu'",
+                &s[..s.len().min(1)]
+            ),
+            None => format!("it opens with '{word}', where IMF-fixdate opens with a day name such as 'Thu'"),
+        });
+    }
+    let rest = &s[3..];
+    let Some(rest) = rest.strip_prefix(", ") else {
+        return Some("the day name is not followed by ', ', as IMF-fixdate writes it".into());
+    };
+    let day: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    match day.len() {
+        2 => {}
+        1 => {
+            return Some(format!(
+                "the day '{day}' is one digit, where IMF-fixdate writes two ('0{day}')"
+            ))
+        }
+        _ => {
+            return Some(format!(
+                "'{}' stands where IMF-fixdate writes a two-digit day",
+                rest.split(' ').next().unwrap_or(rest)
+            ))
+        }
+    }
+    let rest = &rest[2..];
+    let Some(rest) = rest.strip_prefix(' ') else {
+        return Some(format!(
+            "the day is followed by '{}', where IMF-fixdate separates day, month and year with spaces",
+            &rest[..rest.len().min(1)]
+        ));
+    };
+    let month: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_alphabetic())
+        .collect();
+    if !MONTHS.contains(&month.as_str()) {
+        return Some(
+            match MONTHS.iter().find(|m| m.eq_ignore_ascii_case(&month)) {
+                Some(m) => format!(
+                    "its month '{month}' is written '{m}' in IMF-fixdate, which is case-sensitive"
+                ),
+                None => format!(
+                    "'{month}' stands where IMF-fixdate writes a three-letter month such as 'Jan'"
+                ),
+            },
+        );
+    }
+    let rest = &rest[3..];
+    let Some(rest) = rest.strip_prefix(' ') else {
+        return Some(format!(
+            "the month is followed by '{}', where IMF-fixdate separates day, month and year with spaces",
+            &rest[..rest.len().min(1)]
+        ));
+    };
+    let year: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    if year.len() != 4 {
+        return Some(format!(
+            "the year '{year}' is {} digits, where IMF-fixdate writes four",
+            year.len()
+        ));
+    }
+    let Some(rest) = rest[4..].strip_prefix(' ') else {
+        return Some("the year is not followed by a space and the time".into());
+    };
+    let time = rest.split(' ').next().unwrap_or(rest);
+    let t = time.as_bytes();
+    if !(t.len() == 8
+        && t[2] == b':'
+        && t[5] == b':'
+        && [0, 1, 3, 4, 6, 7].iter().all(|&i| t[i].is_ascii_digit()))
+    {
+        return Some(format!("the time '{time}' is not written HH:MM:SS"));
+    }
+    let zone = &rest[8..];
+    match zone.strip_prefix(' ') {
+        Some("GMT") => None,
+        Some(z) if z.starts_with("GMT") => {
+            Some(format!("'{}' follows 'GMT', where the date ends", &z[3..]))
+        }
+        Some(z) => Some(format!("its zone is '{z}', where IMF-fixdate writes 'GMT'")),
+        None if zone.is_empty() => {
+            Some("it ends at the time, where IMF-fixdate writes ' GMT' after it".into())
+        }
+        None => Some(format!(
+            "'{zone}' follows the time, where IMF-fixdate writes ' GMT'"
+        )),
+    }
+}
+
+/// [`imf_fixdate_departure`] as a parenthesis a sentence saying a value
+/// "derives from no HTTP-date" carries after those words, or nothing.
+pub fn departure_note(s: &str) -> String {
+    imf_fixdate_departure(s).map_or_else(String::new, |why| format!(" ({why})"))
+}
+
 /// What RFC 5322 § 3.3 refuses in a value laid out as one of § 5.6.7's three
 /// productions, said in the value's own numbers: `September 2026 has no day
 /// 31`, `hour 24 is past 23`, `year 1899 is before 1900`. `None` for a value in
@@ -749,6 +887,58 @@ pub fn check_rfc1123_date_before_1900(s: &str) -> Option<Result<(), HttpDateDefe
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The first place a value leaves `IMF-fixdate`, for the shapes the
+    /// counted wire writes (`UTC`, an ISO date, a trailing `; length=1`, a
+    /// one-digit day, `Expires: 0`) and the rest of the layout.
+    #[rstest::rstest]
+    #[case(
+        "Thu, 01 Jan 1970 00:00:00 UTC",
+        "its zone is 'UTC', where IMF-fixdate writes 'GMT'"
+    )]
+    #[case("2026-10-09T21:39:47", "it is an ISO 8601 date")]
+    #[case(
+        "Wed, 28 Oct 2026 21:48:31 GMT; length=1",
+        "'; length=1' follows 'GMT', where the date ends"
+    )]
+    #[case(
+        "Wed, 4 Jun 2008 06:06:06 GMT",
+        "the day '4' is one digit, where IMF-fixdate writes two ('04')"
+    )]
+    #[case("0", "it is a number")]
+    #[case("-1", "it is a number")]
+    #[case("Wed Aug 30 13:25:09 GMT 2023", "the day name is not followed by ', '")]
+    #[case("Thu, 01-Jan-70 00:00:01 GMT", "the day is followed by '-'")]
+    #[case(
+        "Thu, 01 Jan 70 00:00:01 GMT",
+        "the year '70' is 2 digits, where IMF-fixdate writes four"
+    )]
+    #[case("thu, 01 Jan 1970 00:00:00 GMT", "its day name 'thu' is written 'Thu'")]
+    #[case(
+        "Thursday, 01 Jan 1970 00:00:00 GMT",
+        "its day name 'Thursday' is written in full, where IMF-fixdate writes 'Thu'"
+    )]
+    #[case("Thu, 01 JAN 1970 00:00:00 GMT", "its month 'JAN' is written 'Jan'")]
+    #[case(
+        "Thu, 01 Jan 1970 0:00:00 GMT",
+        "the time '0:00:00' is not written HH:MM:SS"
+    )]
+    #[case("Thu, 01 Jan 1970 00:00:00", "it ends at the time")]
+    #[case("Thu, 01 Jan 1970 00:00:00 +0000", "its zone is '+0000'")]
+    #[case("tomorrow", "it opens with 'tomorrow'")]
+    fn the_departure_names_the_first_piece_that_does_not_fit(
+        #[case] value: &str,
+        #[case] expected: &str,
+    ) {
+        let found = imf_fixdate_departure(value).unwrap_or_default();
+        assert!(found.contains(expected), "{value}: {found}");
+    }
+
+    #[test]
+    fn an_imf_fixdate_departs_nowhere() {
+        assert_eq!(imf_fixdate_departure("Thu, 01 Jan 1970 00:00:00 GMT"), None);
+        assert_eq!(departure_note("Thu, 01 Jan 1970 00:00:00 GMT"), "");
+    }
     use chrono::Datelike;
 
     #[test]

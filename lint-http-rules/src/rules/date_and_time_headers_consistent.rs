@@ -260,13 +260,13 @@ impl DateAndTimeHeadersConsistent {
                         _ => {
                             let lines =
                                 crate::helpers::headers::field_lines_as_written(headers, "date");
+                            let written = crate::helpers::headers::trim_ows(
+                                lines.first().map_or("", |l| l.as_str()),
+                            );
                             format!(
-                                "Date '{}' is not an HTTP-date: IMF-fixdate is written like 'Sun, 06 Nov 1994 08:49:37 GMT'",
-                                crate::helpers::shown::shown_in_finding(
-                                    crate::helpers::headers::trim_ows(
-                                        lines.first().map_or("", |l| l.as_str())
-                                    )
-                                )
+                                "Date '{}' is not an HTTP-date{}: IMF-fixdate is written like 'Sun, 06 Nov 1994 08:49:37 GMT'",
+                                crate::helpers::shown::shown_in_finding(written),
+                                crate::http_date::departure_note(written)
                             )
                         }
                     },
@@ -404,7 +404,10 @@ impl DateAndTimeHeadersConsistent {
                                 )
                             ),
                             _ => format!(
-                                "Sunset header '{shown}' is not a valid HTTP-date (RFC 8594 §3)"
+                                "Sunset header '{shown}' is not a valid HTTP-date{} (RFC 8594 §3)",
+                                crate::http_date::departure_note(
+                                    &crate::helpers::headers::field_line_as_written(line)
+                                )
                             ),
                         },
                     ))
@@ -1057,10 +1060,8 @@ mod tests {
         if expect_violation {
             assert!(v.is_some());
             let m = v.unwrap().message;
-            assert!(
-                m.contains("is not an HTTP-date: IMF-fixdate is written like"),
-                "{m}"
-            );
+            assert!(m.contains("is not an HTTP-date ("), "{m}");
+            assert!(m.contains("): IMF-fixdate is written like"), "{m}");
         } else {
             assert!(v.is_none());
         }
@@ -1326,7 +1327,8 @@ mod tests {
         );
         assert!(v.is_some());
         let m = v.unwrap().message;
-        assert!(m.contains("is not an HTTP-date: IMF-fixdate is written like"));
+        assert!(m.contains("is not an HTTP-date ("), "{m}");
+        assert!(m.contains("): IMF-fixdate is written like"), "{m}");
         Ok(())
     }
 
