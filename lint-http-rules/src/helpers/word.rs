@@ -170,8 +170,29 @@ impl TokenBwsWordDefect {
             Self::Value(WordDefect::Empty) => {
                 "nothing after the \"=\", where the grammar has a word".to_string()
             }
+            // A `word` that is no token is a quoted-string, so a printable
+            // ASCII value holding no DQUOTE or backslash is one pair of quotes
+            // from the production; anything else needs escaping, or is an
+            // octet quoting would make grammatical without making it mean
+            // anything, and the sentence offers no repair for it. MDN prints
+            // `Prefer: timezone=America/Los_Angeles`.
+            // cite(RFC 9110 § 5.6.4): "A string of text is parsed as a single value if it is quoted using double-quote marks."
             Self::Value(WordDefect::NotToken(c)) => {
-                format!("value contains {}", describe_char(*c))
+                let quotable = written_value(member).filter(|v| {
+                    !v.is_empty()
+                        && v.chars().all(|ch| {
+                            ch == '\t' || (matches!(ch, ' '..='~') && !matches!(ch, '"' | '\\'))
+                        })
+                });
+                match (quotable, member.split_once('=')) {
+                    (Some(value), Some((name, _))) => format!(
+                        "value contains {}, which no token admits; a word that is no token is a quoted-string, so write {}=\"{}\"",
+                        describe_char(*c),
+                        crate::helpers::shown::shown_in_finding(trim_ows(name)),
+                        crate::helpers::shown::shown_in_finding(value)
+                    ),
+                    _ => format!("value contains {}", describe_char(*c)),
+                }
             }
             Self::Value(WordDefect::NotQuotedString(defect)) => {
                 defect.message(written_value(member).unwrap_or(""))
@@ -302,7 +323,14 @@ mod tests {
 
         let (d, m) = defect("foo=a b");
         assert_eq!(d, TokenBwsWordDefect::Value(WordDefect::NotToken(' ')));
-        assert_eq!(m, "value contains ' '");
+        assert_eq!(
+            m,
+            "value contains ' ', which no token admits; a word that is no token is a quoted-string, so write foo=\"a b\""
+        );
+
+        // A value quoting cannot repair as written keeps the bare sentence.
+        let (_, m) = defect("foo=a\"b");
+        assert_eq!(m, "value contains '\"'");
 
         // The quoted half needs the text it failed to unquote, and the message
         // is the `quoted-string` subject's rather than this one's — which is
