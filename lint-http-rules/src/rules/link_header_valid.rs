@@ -39,7 +39,7 @@ use crate::violations::token::{
     TOKEN_WHITESPACE_OR_CONTROL_FORBIDDEN,
 };
 use crate::violations::uri::{
-    host_and_port as host_and_port_defect, scheme_name, PERCENT_ENCODING_DIGITS_MISSING,
+    reference_authority as host_and_port_defect, scheme_name, PERCENT_ENCODING_DIGITS_MISSING,
     PERCENT_ENCODING_MALFORMED, RFC_3986_2, RFC_3986_2_1, RFC_3986_3_1, RFC_3986_3_2_1,
     RFC_3986_3_2_2, RFC_3986_3_2_3, RFC_9110_4_2_1, RFC_9110_4_2_2, RFC_9110_4_2_4,
     URI_BRACKET_FORBIDDEN, URI_CHARACTER_FORBIDDEN, URI_FRAGMENT_CHARACTER_FORBIDDEN,

@@ -27,7 +27,7 @@
 //! number too large for a socket is a different sentence and belongs to the
 //! rule that can name the transport.
 
-use crate::helpers::authority::{HostAndPortDefect, UriHostDefect};
+use crate::helpers::authority::{HostAndPortDefect, ReferenceAuthorityDefect, UriHostDefect};
 use crate::helpers::origin::OriginDefect;
 use crate::helpers::percent_encoding::PercentEncodingDefect;
 use crate::helpers::scheme::SchemeNameDefect;
@@ -721,7 +721,17 @@ pub fn host_and_port(defect: HostAndPortDefect<'_>) -> &'static ViolationDef {
         HostAndPortDefect::Host(defect) => uri_host(defect),
         HostAndPortDefect::IpLiteralDelimiterMissing(_) => &URI_HOST_IP_LITERAL_DELIMITER_MISSING,
         HostAndPortDefect::PortCharacter { .. } => &URI_PORT_CHARACTER_FORBIDDEN,
-        HostAndPortDefect::UserinfoAtSign { .. } => &URI_USERINFO_CHARACTER_FORBIDDEN,
+    }
+}
+
+/// The defect a reference's [`ReferenceAuthorityDefect`] reports as: the
+/// userinfo's own id, and [`host_and_port`]'s for the rest. Only the rules
+/// reading a whole reference's authority call it, so only they declare the
+/// userinfo's id.
+pub fn reference_authority(defect: ReferenceAuthorityDefect<'_>) -> &'static ViolationDef {
+    match defect {
+        ReferenceAuthorityDefect::UserinfoAtSign { .. } => &URI_USERINFO_CHARACTER_FORBIDDEN,
+        ReferenceAuthorityDefect::HostAndPort(defect) => host_and_port(defect),
     }
 }
 
