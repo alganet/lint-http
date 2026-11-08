@@ -13,6 +13,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [accept_ch_conflicting](violations/accept_ch_conflicting.md) — Accept-CH is sent on a response a user agent ignores it on
 - [accept_ch_member_ignored](violations/accept_ch_member_ignored.md) — An Accept-CH member names no client hint, and a user agent drops it
 - [accept_ch_member_invalid](violations/accept_ch_member_invalid.md) — An Accept-CH member is not a Token
+- [accept_ch_member_obsolete](violations/accept_ch_member_obsolete.md) — An Accept-CH member is a hint's legacy name, standardized under a Sec-CH- one
 - [accept_charset_obsolete](violations/accept_charset_obsolete.md) — A request carries a field this specification deprecates
 - [accept_encoding_empty](violations/accept_encoding_empty.md) — Request declines every content coding
 - [accept_encoding_missing](violations/accept_encoding_missing.md) — Request expresses no content-coding preference
