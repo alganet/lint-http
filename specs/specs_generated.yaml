@@ -11633,9 +11633,17 @@ sources:
     snippet: A "strong validator" is representation metadata that changes value whenever a change occurs to the representation data that would be observable in the content of a 200 (OK) response to GET.
     cited_by:
     - file: lint-http-rules/src/rules/etag_and_content_encoding_consistent.rs
-      line: 195
+      line: 204
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
       line: 68
+  - label: etag_and_content_encoding_consistent (2)
+    section: § 8.8.3
+    snippet: entity-tag = [ weak ] opaque-tag
+    cited_by:
+    - file: lint-http-rules/src/rules/etag_and_content_encoding_consistent.rs
+      line: 100
+    - file: lint-http-rules/src/rules/range_request_and_caching.rs
+      line: 321
   - label: etag_or_last_modified_present
     section: § 3.2
     snippet: This "selected representation" provides the data and metadata for evaluating conditional requests (Section 13)
@@ -14423,7 +14431,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_request_handling.rs
       line: 356
     - file: lint-http-rules/src/rules/etag_and_content_encoding_consistent.rs
-      line: 183
+      line: 192
     - file: lint-http-rules/src/rules/head_response_headers_match_get.rs
       line: 172
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
@@ -15302,12 +15310,6 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
       line: 351
-  - label: range_request_and_caching (9)
-    section: § 8.8.3
-    snippet: entity-tag = [ weak ] opaque-tag
-    cited_by:
-    - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 321
   - label: redirect_chain_valid
     section: § 10.2.2
     snippet: If the Location value provided in a 3xx (Redirection) response does not have a fragment component, a user agent MUST process the redirection as if the value inherits the fragment component of the URI reference used to generate the target URI (i.e., the redirection inherits the original reference's fragment, if any).

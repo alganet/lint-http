@@ -91,6 +91,13 @@ fn shown_codings(codings: &[String]) -> String {
 /// One field line, the first: `ETag` is a singleton, and a repeated one is
 /// `singleton_fields_not_repeated`'s. A `W/` tag is no claim of uniqueness, so
 /// it has nothing to conflict with.
+///
+/// **And a value that is no `entity-tag` claims nothing.** `"a"V=1` opens
+/// with a DQUOTE and is still no `opaque-tag`, so no comparison function
+/// reads it and no cache holds a representation under it: the claim of one
+/// representation per tag is never made, and the value's defect is the ETag
+/// grammar's, which `etag_syntax` reports.
+// cite(RFC 9110 § 8.8.3): "entity-tag = [ weak ] opaque-tag"
 fn strong_tag(tx: &crate::http_transaction::HttpTransaction) -> Option<String> {
     let resp = tx.response.as_ref()?;
     if tx.request.method != "GET" || resp.status != 200 {
@@ -98,7 +105,9 @@ fn strong_tag(tx: &crate::http_transaction::HttpTransaction) -> Option<String> {
     }
     let (etag, _) =
         crate::helpers::validator::extract_strong_validators_from_response(&resp.headers);
-    etag.filter(|tag| tag.starts_with('"'))
+    etag.filter(|tag| {
+        tag.starts_with('"') && crate::helpers::validator::check_entity_tag(tag).is_ok()
+    })
 }
 
 /// The two content lengths when `here` and `there` certainly carried different
@@ -333,6 +342,8 @@ mod tests {
     #[case::earlier_weak("W/\"123\"", "\"123\"")]
     #[case::now_weak("\"123\"", "W/\"123\"")]
     #[case::unquoted("123", "123")]
+    // sina's tag: it opens with a DQUOTE and is no `opaque-tag`.
+    #[case::trailing_text("\"6af06a99-5cb40\"V=5965C31", "\"6af06a99-5cb40\"V=5965C31")]
     fn only_one_strong_tag_can_conflict(#[case] earlier: &str, #[case] now: &str) {
         let found = get_pair(
             &[("etag", earlier)],
