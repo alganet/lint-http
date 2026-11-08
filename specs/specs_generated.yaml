@@ -16398,7 +16398,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 676
     - file: lint-http-rules/src/rules/caching_directive_interaction.rs
-      line: 243
+      line: 244
   - label: cache_coherence
     section: § 4
     snippet: When a stored response is used to satisfy a request without validation, a cache MUST generate an Age header field (Section 5.1), replacing any present in the response with a value equal to the stored response's current_age; see Section 4.2.3.
