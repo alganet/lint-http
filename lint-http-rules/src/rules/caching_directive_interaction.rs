@@ -224,6 +224,7 @@ impl Rule for CachingDirectiveInteraction {
                 if let Some(vals) = seen.get(key) {
                     // Collect numeric values (unquoted token form) and compare
                     let mut nums: Vec<String> = Vec::new();
+                    let mut written: Vec<String> = Vec::new();
                     for s in vals.iter().flatten() {
                         // `OWS` only: `str::trim` also took %xA0 and %x85, and
                         // `<%xA0>60` beside `60` read as one lifetime twice.
@@ -252,14 +253,27 @@ impl Rule for CachingDirectiveInteraction {
                             };
                         if !inner.is_empty() {
                             nums.push(inner.to_string());
+                            written.push(format!("{key}={s}"));
                         }
                     }
                     if nums.len() > 1 {
                         // if at least two are different, flag
                         let first = &nums[0];
+                        // Each directive answers for itself: a response whose
+                        // max-age and s-maxage both disagree with themselves
+                        // is two lifetimes to settle, not one.
                         if nums.iter().any(|x| x != first) {
-                            out.push(ctx.by(party).report_with(&CACHE_CONTROL_FRESHNESS_CONFLICTING, format!("Cache-Control contains multiple '{}' directives with differing values, and RFC 9111 \u{a7}4.2.1 leaves a cache free to use the first or to treat the response as stale", key)));
-                            break;
+                            out.push(ctx.by(party).report_with(
+                                &CACHE_CONTROL_FRESHNESS_CONFLICTING,
+                                format!(
+                                    "Cache-Control writes '{key}' {} times with differing values ({}), \
+                                     and RFC 9111 \u{a7}4.2.1 leaves a cache free to use the first, \
+                                     {}, or to treat the response as stale: keep the one lifetime meant",
+                                    written.len(),
+                                    crate::helpers::shown::shown_in_finding(&written.join(", ")),
+                                    crate::helpers::shown::shown_in_finding(&written[0]),
+                                ),
+                            ));
                         }
                     }
                 }
@@ -329,6 +343,44 @@ mod tests {
             "" => assert!(found.is_none(), "{cc:?}: {found:?}"),
             id => assert_eq!(found.expect("a finding").violation, id, "{cc:?}"),
         }
+    }
+
+    /// A lifetime written twice names both values and the one a cache may
+    /// keep, and `max-age` and `s-maxage` disagreeing with themselves are two
+    /// findings: the walk used to stop at the first.
+    #[test]
+    fn each_conflicting_lifetime_names_its_values() {
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[
+            "caching_directive_interaction",
+        ]);
+        let found = crate::test_helpers::run_rule_all(
+            &CachingDirectiveInteraction,
+            &make_req("max-age=3600, max-age=1800, s-maxage=60, s-maxage=120"),
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg,
+        );
+        let msgs: Vec<&str> = found
+            .iter()
+            .filter(|v| v.violation == "cache_control_freshness_conflicting")
+            .map(|v| v.message.as_str())
+            .collect();
+        assert_eq!(msgs.len(), 2, "{msgs:?}");
+        assert!(
+            msgs[0]
+                .contains("'max-age' 2 times with differing values (max-age=3600, max-age=1800)"),
+            "{}",
+            msgs[0]
+        );
+        assert!(
+            msgs[0].contains("use the first, max-age=3600, or"),
+            "{}",
+            msgs[0]
+        );
+        assert!(
+            msgs[1].contains("(s-maxage=60, s-maxage=120)"),
+            "{}",
+            msgs[1]
+        );
     }
 
     fn make_resp(cc: &str) -> crate::http_transaction::HttpTransaction {
