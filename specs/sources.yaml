@@ -443,6 +443,27 @@ sources:
   - label: MDN Origin
     url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Origin
 
+  - label: MDN Device-Memory
+    url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Device-Memory
+    # Four client hints sent under an unprefixed name before Client Hints
+    # Infrastructure § 7.1 listed only `Sec-CH-` tokens: Device-Memory, DPR,
+    # Viewport-Width, Width. Each page says the name "was standardized as" its
+    # prefixed one, which is now preferred, and still documents the opt-in by
+    # the old name, because Chromium still decodes it and sends the old header.
+    # No specification records that; these pages are where it is written.
+
+  - label: MDN Downlink
+    url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Downlink
+    # Downlink, ECT and RTT, the network hints: § 7.1 lists `Sec-CH-` forms of
+    # them, and no engine sends those. These pages document the opt-in by the
+    # unprefixed name, the only one that gets the hint sent.
+
+  - label: MDN DPR
+    url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/DPR
+
+  - label: MDN ECT
+    url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/ECT
+
   - label: MDN Expect-CT
     url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Expect-CT
     # RFC 9163 defines `Expect-CT` and is still in force, so unlike
@@ -466,11 +487,20 @@ sources:
     # `MDN X-XSS-Protection` is here: a field deployments still send and no
     # standards document defines.
 
+  - label: MDN RTT
+    url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/RTT
+
   - label: MDN Set-Cookie
     url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie
     # The rules cite .../Headers/Set-Cookie/SameSite, which no longer exists as a
     # page: it was folded into Set-Cookie. Not a move — a merge. A cite wanting
     # the SameSite text targets a section of this page.
+
+  - label: MDN Viewport-Width
+    url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Viewport-Width
+
+  - label: MDN Width
+    url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Width
 
   - label: MDN X-Content-Type-Options
     url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Content-Type-Options

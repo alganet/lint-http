@@ -1145,6 +1145,10 @@ severity = "warn"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.accept_ch_member_obsolete]
+# An Accept-CH member is a hint's legacy name, standardized under a Sec-CH- one
+severity = "info"
+
 [violations.accept_charset_obsolete]
 # A request carries a field this specification deprecates
 severity = "info"

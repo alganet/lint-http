@@ -40,6 +40,40 @@ pub const CLIENT_HINTS_7_1: SpecRef = SpecRef {
     note: "Client hints token: the byte-lowercase form of Save-Data or of a `Sec-CH-` hint name, the list this document and the UA Client Hints one extend, every member of it either `save-data` or prefixed",
 };
 
+/// The legacy hints, one page each: the name was standardized with the
+/// `Sec-CH-` prefix, which is preferred, and the old one is still documented
+/// as an opt-in, because Chromium still decodes it and sends the old header.
+pub const MDN_DPR: SpecRef = SpecRef {
+    spec: "MDN DPR",
+    section: None,
+    url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/DPR",
+    note: "DPR — a request header marked Deprecated and Non-standard, standardized as `Sec-CH-DPR`, the name now preferred; a server opts in to it with `Accept-CH: DPR`",
+};
+
+/// See [`MDN_DPR`].
+pub const MDN_DEVICE_MEMORY: SpecRef = SpecRef {
+    spec: "MDN Device-Memory",
+    section: None,
+    url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Device-Memory",
+    note: "Device-Memory — a request header marked Deprecated, standardized as `Sec-CH-Device-Memory`, the name now preferred; a server opts in to it with `Accept-CH: Device-Memory`",
+};
+
+/// See [`MDN_DPR`].
+pub const MDN_VIEWPORT_WIDTH: SpecRef = SpecRef {
+    spec: "MDN Viewport-Width",
+    section: None,
+    url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Viewport-Width",
+    note: "Viewport-Width — a request header marked Deprecated, standardized as `Sec-CH-Viewport-Width`, the name now preferred; a server opts in to it with `Accept-CH: Viewport-Width`",
+};
+
+/// See [`MDN_DPR`].
+pub const MDN_WIDTH: SpecRef = SpecRef {
+    spec: "MDN Width",
+    section: None,
+    url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Width",
+    note: "Width — a request header marked Deprecated, standardized as `Sec-CH-Width`, the name now preferred; a server opts in to it with `Accept-CH: Width`",
+};
+
 defects! {
     /// A member that is not a Token: `Accept-CH: "Sec-CH-UA-Model"`, a hint
     /// written as a String, or `(Sec-CH-UA)`, an Inner List.
@@ -61,16 +95,24 @@ defects! {
     }
 
     /// A Token member that is no client hints token by its shape: `ua`,
-    /// `platform`, `dpr`, `viewport-width`, the hint names of early drafts and
-    /// of the legacy unprefixed hints.
+    /// `platform`, `ua-model`, `viewport-height`, the hint names of early
+    /// drafts.
     ///
     /// **A user agent keeps only the members that are client hints tokens**,
     /// and every one of those is `save-data` or begins `sec-ch-`: § 7.1 lists
     /// them, and the documents that add hints (UA Client Hints adds
     /// `Sec-CH-UA-Form-Factors`) add `Sec-CH-` names. So a member of neither
-    /// shape is dropped whatever list a user agent holds, and the hint it
-    /// meant is not sent. A prefixed name no document defines is not read
-    /// here: whether it is a hint is a question about a list that grows.
+    /// shape is dropped, and the hint it meant is not sent. A prefixed name no
+    /// document defines is not read here: whether it is a hint is a question
+    /// about a list that grows.
+    ///
+    /// **The legacy unprefixed names are not this.** Chromium, the engine
+    /// that sends client hints, still decodes `dpr`, `width`,
+    /// `viewport-width` and `device-memory` and sends the old header for
+    /// each: those are [`ACCEPT_CH_MEMBER_OBSOLETE`]. And it decodes `rtt`,
+    /// `downlink` and `ect` and sends no prefixed form of them at all, so
+    /// those three are not reported: the unprefixed name is the one that gets
+    /// the hint sent.
     ///
     /// **`_ignored`**: the member is dropped and the field still opts in to
     /// every other hint it names.
@@ -87,6 +129,46 @@ defects! {
         message: "",
         default_severity: Severity::Warn,
         spec: &[CLIENT_HINTS_3_2, CLIENT_HINTS_7_1],
+        strength: Strength::Unstated,
+    }
+
+    /// A Token member that is the legacy name of a hint since standardized
+    /// under a `Sec-CH-` name: `dpr`, `width`, `viewport-width`,
+    /// `device-memory`.
+    ///
+    /// **The hint is still sent under the old name.** Chromium decodes each of
+    /// these members and sends the old header (`DPR: 2`) beside the one it
+    /// sends for the prefixed member, and MDN documents both opt-ins, marking
+    /// the old name deprecated and the new one preferred. What is left is
+    /// that § 7.1 lists only the prefixed token, so a user agent keeping only
+    /// client hints tokens drops the member, and the origin reads a header
+    /// the specification no longer names.
+    ///
+    /// **`rtt`, `downlink` and `ect` are not this.** § 7.1 lists prefixed
+    /// forms of them too, and no engine sends those: MDN documents the opt-in
+    /// by the unprefixed name, the one that gets the hint sent, so renaming
+    /// them would turn the hint off. They are not reported.
+    ///
+    /// **`_obsolete`**, as for the other names a document has replaced: the
+    /// member works where client hints are sent today.
+    ///
+    /// `info`, with those names: nothing is lost today, and the change is a
+    /// rename at both ends, the member and the request header the origin
+    /// reads. `Unstated`.
+    ///
+    // cite(MDN DPR): "The DPR header was standardized as Sec-CH-DPR and the new name is now preferred."
+    // cite(MDN Device-Memory): "The Device-Memory header was standardized as Sec-CH-Device-Memory and the new name is now preferred."
+    // cite(MDN Viewport-Width): "The Viewport-Width header was standardized as Sec-CH-Viewport-Width and the new name is now preferred."
+    // cite(MDN Width): "The Width header was standardized as Sec-CH-Width and the new name is now preferred."
+    // cite(MDN RTT): "A server first needs to opt in to receive the RTT header by sending the Accept-CH response header containing RTT."
+    // cite(MDN Downlink): "A server first needs to opt in to receive the Downlink header by sending the Accept-CH response header containing Downlink."
+    // cite(MDN ECT): "A server first needs to opt in to receive the ECT header by sending the Accept-CH response header containing ECT."
+    ACCEPT_CH_MEMBER_OBSOLETE = {
+        id: "accept_ch_member_obsolete",
+        title: "An Accept-CH member is a hint's legacy name, standardized under a Sec-CH- one",
+        message: "",
+        default_severity: Severity::Info,
+        spec: &[MDN_DPR, MDN_DEVICE_MEMORY, MDN_VIEWPORT_WIDTH, MDN_WIDTH, CLIENT_HINTS_7_1],
         strength: Strength::Unstated,
     }
 

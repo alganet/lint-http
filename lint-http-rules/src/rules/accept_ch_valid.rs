@@ -7,8 +7,9 @@ use crate::helpers::structured_fields::{bare_item_type, split_commas_outside_quo
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::accept_ch::{
-    ACCEPT_CH_CONFLICTING, ACCEPT_CH_MEMBER_IGNORED, ACCEPT_CH_MEMBER_INVALID, CLIENT_HINTS_3_2,
-    CLIENT_HINTS_7_1, RFC_8942_3_1,
+    ACCEPT_CH_CONFLICTING, ACCEPT_CH_MEMBER_IGNORED, ACCEPT_CH_MEMBER_INVALID,
+    ACCEPT_CH_MEMBER_OBSOLETE, CLIENT_HINTS_3_2, CLIENT_HINTS_7_1, MDN_DEVICE_MEMORY, MDN_DPR,
+    MDN_VIEWPORT_WIDTH, MDN_WIDTH, RFC_8942_3_1,
 };
 use crate::violations::ViolationDef;
 
@@ -18,6 +19,7 @@ static DECLARED: &[&ViolationDef] = &[
     &ACCEPT_CH_MEMBER_INVALID,
     &ACCEPT_CH_CONFLICTING,
     &ACCEPT_CH_MEMBER_IGNORED,
+    &ACCEPT_CH_MEMBER_OBSOLETE,
 ];
 
 /// An `Accept-CH` response header read for the members RFC 8942 § 3.1 gives
@@ -38,11 +40,19 @@ impl RuleMeta for AcceptChValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads each member of an `Accept-CH` response header for the type RFC 8942 §3.1 gives it: \"Its value MUST be an sf-list (Section 3.1 of [RFC8941]) whose members are Tokens\". A member of another type — a hint written as a String, an Inner List of hints, a number — is reported, with the Token to write, since a user agent matching the members against the hints it knows finds none there.\n\n**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. Whether a Token names a hint is read by its shape alone: Client Hints Infrastructure §3.2 keeps a member only if it is a client hints token, and every one of those is `save-data` or a `sec-ch-` name (§7.1, and the documents that add hints add prefixed ones), so a Token of neither shape — `dpr`, `ua-platform`, `platform` — is dropped whatever list a user agent holds, and is reported at `warn` with the prefixed name where the member reads as one. A prefixed name no document defines is not read: that is a question about a list that grows.\n\n**The transport.** §3.1: \"The opt-in MUST be ignored if delivered over non-secure transport\". An `Accept-CH` answering a request whose target is a plain `http` URL to a host other than the user agent's own machine is reported, since no hint it names will be sent; an origin-form target states no scheme and is not read for this, and `http://localhost` is a secure context browsers act on the field in.\n\n**Only a top-level navigation's answer is read by a browser.** Client Hints Infrastructure §3.2 updates the hint set from the response to a navigation and aborts unless the context is top-level, so on the answer to a request whose `Sec-Fetch-Dest` names a subresource, a frame (`iframe`, `frame`, `embed`, `object`) or a worker, nothing reads the field. A member's finding still stands there and says no browser reads the header, in place of what one would send; the transport is not asked, since the opt-in it costs is never read either."
+        "Reads each member of an `Accept-CH` response header for the type RFC 8942 §3.1 gives it: \"Its value MUST be an sf-list (Section 3.1 of [RFC8941]) whose members are Tokens\". A member of another type — a hint written as a String, an Inner List of hints, a number — is reported, with the Token to write, since a user agent matching the members against the hints it knows finds none there.\n\n**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. Whether a Token names a hint is read by its shape alone: Client Hints Infrastructure §3.2 keeps a member only if it is a client hints token, and every one of those is `save-data` or a `sec-ch-` name (§7.1, and the documents that add hints add prefixed ones), so a Token of neither shape — `ua-platform`, `platform` — is dropped, and is reported at `warn` with the prefixed name where the member reads as one. A prefixed name no document defines is not read: that is a question about a list that grows.\n\n**The legacy names a browser still sends.** Chromium, the engine that sends client hints, still decodes `dpr`, `width`, `viewport-width` and `device-memory` and sends the old header for each, and MDN marks each name deprecated, standardized under a `Sec-CH-` one that is now preferred: these are reported at `info` as obsolete, with the prefixed name. `rtt`, `downlink` and `ect` are not reported: no engine sends a prefixed form of the network hints, and MDN documents the opt-in by the unprefixed name, so renaming them would turn the hint off.\n\n**The transport.** §3.1: \"The opt-in MUST be ignored if delivered over non-secure transport\". An `Accept-CH` answering a request whose target is a plain `http` URL to a host other than the user agent's own machine is reported, since no hint it names will be sent; an origin-form target states no scheme and is not read for this, and `http://localhost` is a secure context browsers act on the field in.\n\n**Only a top-level navigation's answer is read by a browser.** Client Hints Infrastructure §3.2 updates the hint set from the response to a navigation and aborts unless the context is top-level, so on the answer to a request whose `Sec-Fetch-Dest` names a subresource, a frame (`iframe`, `frame`, `embed`, `object`) or a worker, nothing reads the field. A member's finding still stands there and says no browser reads the header, in place of what one would send; the transport is not asked, since the opt-in it costs is never read either."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
-        &[RFC_8942_3_1, CLIENT_HINTS_3_2, CLIENT_HINTS_7_1]
+        &[
+            RFC_8942_3_1,
+            CLIENT_HINTS_3_2,
+            CLIENT_HINTS_7_1,
+            MDN_DPR,
+            MDN_DEVICE_MEMORY,
+            MDN_VIEWPORT_WIDTH,
+            MDN_WIDTH,
+        ]
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -69,8 +79,18 @@ impl RuleMeta for AcceptChValid {
             },
             Example {
                 compliance: Compliance::NonCompliant,
-                label: Some("a legacy hint name, which is no client hints token"),
+                label: Some("an early draft's hint name, which is no client hints token"),
+                snippet: "HTTP/1.1 200 OK\nAccept-CH: Sec-CH-UA-Platform, UA-Model",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("a legacy hint name, standardized under a Sec-CH- one"),
                 snippet: "HTTP/1.1 200 OK\nAccept-CH: Sec-CH-UA-Platform, DPR",
+            },
+            Example {
+                compliance: Compliance::Compliant,
+                label: Some("a network hint, which no engine sends under a Sec-CH- name"),
+                snippet: "HTTP/1.1 200 OK\nAccept-CH: Sec-CH-UA-Platform, RTT, ECT",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -163,12 +183,41 @@ impl Rule for AcceptChValid {
             if kind == Some("Token") {
                 // Every client hints token is `save-data` or a `sec-ch-` name,
                 // in § 7.1's list and in the documents that add to it, so a
-                // Token of neither shape is one a user agent drops whatever
-                // list it holds. A prefixed name no document defines is left
-                // alone: that is a question about a list that grows.
+                // Token of neither shape is one a user agent drops, but for
+                // the legacy names Chromium still decodes, read first. A
+                // prefixed name no document defines is left alone: that is a
+                // question about a list that grows.
                 // cite(Client Hints Infrastructure § 3.2): "If hint is a client hints token add it to hintSet"
                 // cite(Client Hints Infrastructure § 7.1): "A client hints token is a byte-lowercase representation of one of Save-Data"
                 let name = bare.to_ascii_lowercase();
+                // The network hints: Chromium sends `RTT`, `Downlink` and
+                // `ECT` for these names and decodes no prefixed form, so the
+                // unprefixed name is the one that gets the hint sent.
+                // cite(MDN RTT): "A server first needs to opt in to receive the RTT header by sending the Accept-CH response header containing RTT."
+                if matches!(name.as_str(), "rtt" | "downlink" | "ect") {
+                    continue;
+                }
+                // cite(MDN DPR): "The DPR header was standardized as Sec-CH-DPR and the new name is now preferred."
+                if matches!(
+                    name.as_str(),
+                    "dpr" | "width" | "viewport-width" | "device-memory"
+                ) {
+                    let shown = shown_in_finding(bare);
+                    out.push(ctx.report_with(
+                        &ACCEPT_CH_MEMBER_OBSOLETE,
+                        format!(
+                            "Accept-CH names '{shown}', the legacy name of the hint standardized as \
+                             'sec-ch-{name}'{}: write 'sec-ch-{name}', and read the hint from the \
+                             Sec-CH-{} request header",
+                            consequence(&format!(
+                                ", which Chromium still sends as a '{shown}' request header, \
+                                 while a user agent keeping only client hints tokens drops the member"
+                            )),
+                            legacy_header_suffix(&name),
+                        ),
+                    ));
+                    continue;
+                }
                 if name != "save-data" && !name.starts_with("sec-ch-") {
                     out.push(ctx.report_with(
                         &ACCEPT_CH_MEMBER_IGNORED,
@@ -211,20 +260,25 @@ impl Rule for AcceptChValid {
     }
 }
 
+/// The request header a legacy hint is standardized as, after `Sec-CH-`,
+/// spelled as MDN spells it.
+fn legacy_header_suffix(name: &str) -> &'static str {
+    match name {
+        "dpr" => "DPR",
+        "width" => "Width",
+        "viewport-width" => "Viewport-Width",
+        _ => "Device-Memory",
+    }
+}
+
 /// The `Sec-CH-` name an unprefixed member reads as, when it reads as one:
-/// `dpr` is `sec-ch-dpr` and `ua-platform` is `sec-ch-ua-platform`. A bare
-/// `platform` could be `sec-ch-ua-platform` or a hint meant by another name,
-/// and is offered nothing.
+/// `viewport-height` is `sec-ch-viewport-height` and `ua-platform` is
+/// `sec-ch-ua-platform`. A bare `platform` could be `sec-ch-ua-platform` or a
+/// hint meant by another name, and is offered nothing. The legacy names a
+/// user agent still sends are read before this, and are not here.
 fn prefixed_hint(name: &str) -> Option<String> {
     const SUFFIXES: &[&str] = &[
-        "dpr",
-        "width",
-        "viewport-width",
         "viewport-height",
-        "device-memory",
-        "rtt",
-        "downlink",
-        "ect",
         "prefers-color-scheme",
         "prefers-reduced-motion",
         "ua",
@@ -268,7 +322,7 @@ mod tests {
     /// prefixed name where the member reads as one; `save-data` and every
     /// `sec-ch-` name are not, a name no document defines included.
     #[rstest]
-    #[case("DPR", Some("'sec-ch-dpr'"))]
+    #[case("Viewport-Height", Some("'sec-ch-viewport-height'"))]
     #[case("ua-platform", Some("'sec-ch-ua-platform'"))]
     #[case("platform", None)]
     fn an_unprefixed_member_is_dropped(#[case] member: &str, #[case] hint: Option<&str>) {
@@ -283,6 +337,44 @@ mod tests {
                 found[0].message
             ),
         }
+    }
+
+    /// A legacy name Chromium still sends the old header for is obsolete, not
+    /// dropped, and the finding names the prefixed member and request header.
+    #[rstest]
+    #[case("DPR", "'sec-ch-dpr'", "Sec-CH-DPR request header")]
+    #[case("width", "'sec-ch-width'", "Sec-CH-Width request header")]
+    #[case(
+        "Viewport-Width",
+        "'sec-ch-viewport-width'",
+        "Sec-CH-Viewport-Width request header"
+    )]
+    #[case(
+        "device-memory",
+        "'sec-ch-device-memory'",
+        "Sec-CH-Device-Memory request header"
+    )]
+    fn a_legacy_name_still_sent_is_obsolete(
+        #[case] member: &str,
+        #[case] token: &str,
+        #[case] header: &str,
+    ) {
+        let found = run(&format!("Sec-CH-UA, {member}"));
+        let ids: Vec<&str> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, ["accept_ch_member_obsolete"], "{found:?}");
+        let m = &found[0].message;
+        assert!(m.contains(token) && m.contains(header), "{m}");
+        assert!(m.contains(&format!("still sends as a '{member}'")), "{m}");
+    }
+
+    /// The network hints are sent under their unprefixed names and under no
+    /// other, so the name is the one to write.
+    #[rstest]
+    #[case("RTT")]
+    #[case("downlink")]
+    #[case("ECT")]
+    fn a_network_hint_is_not_read(#[case] member: &str) {
+        assert!(run(&format!("Sec-CH-UA, {member}")).is_empty(), "{member}");
     }
 
     #[rstest]
