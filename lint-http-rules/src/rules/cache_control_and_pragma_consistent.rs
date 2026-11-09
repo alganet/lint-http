@@ -195,7 +195,10 @@ impl Rule for CacheControlAndPragmaConsistent {
         // writing `Pragma: no-cache` already writes a `Cache-Control`, and
         // "use `Cache-Control` instead" told it to do what it does: there the
         // line can simply go, since every cache that implements the directives
-        // reads them and none is required to read this. Without one, the
+        // reads them and none is required to read this — unless the line says
+        // `no-cache` and `Cache-Control` grants a lifetime, where a browser
+        // acting on the `Pragma` and a cache reading only `Cache-Control`
+        // disagree, and the sentence names both repairs. Without one, the
         // policy the field was reaching for belongs in `Cache-Control`. Both
         // values are shown as written, trimmed of OWS only, so an obs-text
         // octet at either end is in the sentence the operator reads.
@@ -213,6 +216,14 @@ impl Rule for CacheControlAndPragmaConsistent {
                     &resp.headers,
                     "cache-control",
                 ) {
+                    Some(cc) if pragma_outlives_its_deprecation(&tx.request.headers, &resp.headers) => format!(
+                        "Response carries 'Pragma: {pragma}' beside 'Cache-Control: {}'; Pragma was defined for requests, its meaning in a response was never specified, and RFC 9111 § 5.4 deprecates it, but implementations still act on it: Chromium reads a response's Pragma: no-cache as Cache-Control: no-cache and revalidates this response on every use, while a cache reading only Cache-Control {} — write no-cache in Cache-Control if every use is to be revalidated, or delete the Pragma line if the lifetime is meant",
+                        crate::helpers::shown::shown_in_finding(crate::helpers::headers::trim_ows(&cc)),
+                        match crate::helpers::cache_control::delta_seconds(&resp.headers, "max-age") {
+                            Some(n) => format!("reuses it unvalidated for {n} seconds"),
+                            None => "may reuse it unvalidated for a heuristic lifetime".to_string(),
+                        }
+                    ),
                     Some(cc) => format!(
                         "Response carries 'Pragma: {pragma}' beside 'Cache-Control: {}'; Pragma was defined for requests, its meaning in a response was never specified, and RFC 9111 § 5.4 deprecates it, while every cache that implements Cache-Control reads the directives beside it — the Pragma line can be removed",
                         crate::helpers::shown::shown_in_finding(crate::helpers::headers::trim_ows(&cc))
@@ -227,6 +238,37 @@ impl Rule for CacheControlAndPragmaConsistent {
 
         out
     }
+}
+
+/// Whether removing a response's `Pragma` would change what a browser does:
+/// it says `no-cache`, and the `Cache-Control` beside it grants a lifetime
+/// above zero or leaves one to the heuristic, with neither `no-cache` nor
+/// a `no-store` that binds every cache (one beside `must-understand` binds
+/// only the caches that do not implement it, RFC 9111 § 5.2.2.3).
+///
+/// **The field's response meaning is the implementation's**, and Chromium's
+/// is `no-cache`, whatever `Cache-Control` grants (its freshness computation
+/// returns no lifetime for a response carrying `Pragma: no-cache`). So where
+/// `Cache-Control` already says `no-cache` or `no-store`, or `max-age=0`, the
+/// two agree and the line can go; where it grants a lifetime, a browser and a
+/// cache reading only `Cache-Control` disagree, and deleting the line is one
+/// of two repairs, not the only one. `immutable` is left out: Chromium lets it
+/// override the `Pragma` behind a feature flag, and which way that flag stands
+/// is not the message's to say.
+// cite(MDN Pragma): "The HTTP Pragma header is an implementation-specific header that may have various effects along the request-response chain."
+fn pragma_outlives_its_deprecation(request: &hyper::HeaderMap, headers: &hyper::HeaderMap) -> bool {
+    use crate::helpers::cache_control::{delta_seconds, has, has_unqualified};
+    use crate::helpers::stored_response::no_store_forbids_every_cache;
+    let says_no_cache = crate::helpers::headers::field_lines_as_written(headers, "pragma")
+        .iter()
+        .any(|line| {
+            crate::helpers::list::list_members(line).any(|m| m.eq_ignore_ascii_case("no-cache"))
+        });
+    says_no_cache
+        && !has_unqualified(headers, "no-cache")
+        && !no_store_forbids_every_cache(request, headers)
+        && !has(headers, "immutable")
+        && delta_seconds(headers, "max-age") != Some(0)
 }
 
 /// Whether a response's `Pragma` is the one RFC 6749 § 5.1 obliges an
@@ -594,6 +636,12 @@ mod tests {
     #[rstest]
     #[case(&[("pragma", "no-cache"), ("cache-control", "no-cache")], "beside 'Cache-Control: no-cache'", "can be removed")]
     #[case(&[("pragma", "no-cache")], "and no Cache-Control", "state the caching policy in Cache-Control")]
+    #[case(&[("pragma", "no-cache"), ("cache-control", "no-store")], "beside 'Cache-Control: no-store'", "can be removed")]
+    #[case(&[("pragma", "no-cache"), ("cache-control", "max-age=0, private")], "beside 'Cache-Control: max-age=0, private'", "can be removed")]
+    #[case(&[("pragma", "no-cache"), ("cache-control", "max-age=43200")], "beside 'Cache-Control: max-age=43200'", "reuses it unvalidated for 43200 seconds — write no-cache in Cache-Control if every use is to be revalidated, or delete the Pragma line if the lifetime is meant")]
+    #[case(&[("pragma", "no-cache"), ("cache-control", "private")], "beside 'Cache-Control: private'", "may reuse it unvalidated for a heuristic lifetime")]
+    #[case(&[("pragma", "no-cache"), ("cache-control", "no-cache=\"Set-Cookie\", max-age=60")], "beside 'Cache-Control: no-cache=\"Set-Cookie\", max-age=60'", "Chromium reads")]
+    #[case(&[("pragma", "no-cache"), ("cache-control", "max-age=60, immutable")], "beside 'Cache-Control: max-age=60, immutable'", "can be removed")]
     fn a_response_pragma_is_told_the_repair_its_cache_control_leaves(
         #[case] headers: &[(&str, &str)],
         #[case] beside: &str,

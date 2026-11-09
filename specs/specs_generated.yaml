@@ -3306,6 +3306,14 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
       line: 274
+- label: MDN Pragma
+  url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Pragma
+  fragments:
+  - label: cache_control_and_pragma_consistent
+    snippet: The HTTP Pragma header is an implementation-specific header that may have various effects along the request-response chain.
+    cited_by:
+    - file: lint-http-rules/src/rules/cache_control_and_pragma_consistent.rs
+      line: 258
 - label: MDN Device-Memory
   url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Device-Memory
   fragments:
