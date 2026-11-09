@@ -166,7 +166,7 @@ sources:
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
       line: 107
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
-      line: 366
+      line: 372
   - label: content_type_and_destination_consistent (8)
     section: § 3.6.1
     snippet: If destination is script-like and mimeType is failure or is not a JavaScript MIME type, then return blocked.
@@ -176,7 +176,7 @@ sources:
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
       line: 106
     - file: lint-http-rules/src/rules/x_content_type_options_present.rs
-      line: 365
+      line: 371
     - file: lint-http-rules/src/violations/content_type.rs
       line: 224
   - label: cors_response_header_syntax
@@ -791,6 +791,18 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1701
+  - label: x_content_type_options_present
+    section: § 4.6.8.23
+    snippet: If the document has been set to quirks mode, has the same origin as the URL of the external resource, and the Content-Type metadata of the external resource is not a supported style sheet type, the user agent must instead assume it to be text/css.
+    cited_by:
+    - file: lint-http-rules/src/rules/x_content_type_options_present.rs
+      line: 374
+  - label: x_content_type_options_present (2)
+    section: § 4.6.8.23
+    snippet: If the resource's Content-Type metadata is not text/css, then set success to false.
+    cited_by:
+    - file: lint-http-rules/src/rules/x_content_type_options_present.rs
+      line: 373
 - label: HTML Speculative Loading
   url: https://html.spec.whatwg.org/multipage/speculative-loading.html
   type: text/html
