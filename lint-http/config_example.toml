@@ -3227,10 +3227,6 @@ severity = "error"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
-[violations.origin_agent_cluster_invalid]
-# Origin-Agent-Cluster states the boolean's false value
-severity = "info"
-
 [violations.origin_agent_cluster_malformed]
 # Origin-Agent-Cluster carries something that is not a boolean
 # MUST obliges the sender, so this defaults to error.

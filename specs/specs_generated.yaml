@@ -750,15 +750,13 @@ sources:
     snippet: A Document delivered over a secure context can request that it be placed in an origin-keyed agent cluster, by using the `Origin-Agent-Cluster` HTTP response header.
     cited_by:
     - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
-      line: 151
+      line: 150
   - label: origin_isolated_header_valid (2)
     section: § 7.1.2
     snippet: values that are not the structured header boolean true value (i.e., `?1`) will be ignored.
     cited_by:
     - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
-      line: 295
-    - file: lint-http-rules/src/violations/origin_agent_cluster.rs
-      line: 135
+      line: 290
 - label: HTML Infrastructure
   url: https://html.spec.whatwg.org/multipage/infrastructure.html
   type: text/html
@@ -3306,6 +3304,14 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
       line: 274
+- label: MDN Origin-Agent-Cluster
+  url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Origin-Agent-Cluster
+  fragments:
+  - label: origin_isolated_header_valid
+    snippet: Requests a site-keyed agent cluster.
+    cited_by:
+    - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
+      line: 251
 - label: MDN Pragma
   url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Pragma
   fragments:
@@ -20113,7 +20119,7 @@ sources:
     - file: lint-http-rules/src/rules/deprecation_header_syntax.rs
       line: 168
     - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
-      line: 213
+      line: 212
     - file: lint-http-rules/src/rules/sec_fetch_dest_value_valid.rs
       line: 198
     - file: lint-http-rules/src/rules/sec_fetch_mode_value_valid.rs
@@ -20501,7 +20507,7 @@ sources:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
       line: 232
     - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
-      line: 262
+      line: 257
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
       line: 396
     - file: lint-http-rules/src/rules/proxy_status_valid.rs
@@ -20687,7 +20693,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 597
     - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
-      line: 225
+      line: 224
   - label: lint-http-rules/src/helpers/structured_fields.rs (71)
     section: § 4.2.8
     snippet: No value has matched; fail parsing.
