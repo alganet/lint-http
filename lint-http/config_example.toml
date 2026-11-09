@@ -1225,6 +1225,10 @@ severity = "error"
 # GRAMMAR obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.access_control_allow_origin_null_invalid]
+# Access-Control-Allow-Origin is null, which every opaque origin serializes to
+severity = "warn"
+
 [violations.access_control_wildcard_ignored]
 # A CORS `*` is written beside credentials, for which it is no wildcard
 severity = "warn"

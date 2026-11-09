@@ -68,6 +68,16 @@ pub const FETCH_3_3_3: SpecRef = SpecRef {
     note: "`Access-Control-Allow-Origin` carries one value: an echoed origin, `null`, or `*`",
 };
 
+/// MDN's page for the field, which says what Fetch leaves unsaid about the
+/// `null` alternative: every opaque origin serializes to it, and any page can
+/// make one.
+pub const MDN_ACCESS_CONTROL_ALLOW_ORIGIN: SpecRef = SpecRef {
+    spec: "MDN Access-Control-Allow-Origin",
+    section: None,
+    url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Origin",
+    note: "Access-Control-Allow-Origin — its `null` value should be avoided, since sandboxed documents and `data:` or `file:` resources all serialize their origin as `null`, and any origin can create such a document",
+};
+
 defects! {
     /// The header is written and no value is written on it: an empty line, or
     /// one made of nothing but the commas of a list that is not there.
@@ -200,6 +210,41 @@ defects! {
         message: "",
         default_severity: Severity::Warn,
         spec: &[FETCH_4_10],
+    }
+
+    /// The value is the literal `null`: `Access-Control-Allow-Origin: null`.
+    ///
+    /// **Grammatical, and the one alternative that names no single origin.**
+    /// Fetch admits it, and the CORS check compares it with the requesting
+    /// origin's serialization like any other value. But an opaque origin
+    /// serializes to `null`, and opaque origins are not one origin: every
+    /// sandboxed document, every `data:` document, is one, and any site can
+    /// create one. So a `null` written as a deny, answering a real origin,
+    /// refuses that origin and grants every opaque one, and a `null` echoing a
+    /// request's `Origin: null` grants whoever made the request, which is any
+    /// page that framed a sandboxed document. MDN states the consequence and
+    /// the advice: the value should not be used.
+    ///
+    /// **`_invalid`**: well formed, and unacceptable past the grammar.
+    ///
+    /// `warn`, and `Unstated`: the sentence is MDN's, not a keyword in Fetch.
+    /// Above `info` because the deployment is wrong about whom it shares with:
+    /// it names one origin, as it believes, and shares with every page able to
+    /// make an opaque one, with the user's credentials where
+    /// `Access-Control-Allow-Credentials: true` stands beside it. Below `error`
+    /// for the keyword's absence, the reading
+    /// [`ACCESS_CONTROL_ALLOW_ORIGIN_CONFLICTING`] takes for a value that
+    /// shares otherwise than its sender meant.
+    ///
+    // cite(MDN Access-Control-Allow-Origin): "It may seem safe to return Access-Control-Allow-Origin: "null"; however, the origin of resources that use a non-hierarchical scheme (such as data: or file:) and sandboxed documents is serialized as null."
+    // cite(MDN Access-Control-Allow-Origin): "Therefore, the null value for the Access-Control-Allow-Origin header should be avoided."
+    ACCESS_CONTROL_ALLOW_ORIGIN_NULL_INVALID = {
+        id: "access_control_allow_origin_null_invalid",
+        title: "Access-Control-Allow-Origin is null, which every opaque origin serializes to",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[MDN_ACCESS_CONTROL_ALLOW_ORIGIN, FETCH_4_10],
+        strength: Strength::Unstated,
     }
 }
 

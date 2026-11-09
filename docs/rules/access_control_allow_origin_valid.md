@@ -16,17 +16,20 @@ A line written with nothing on it is reported separately: that sender meant to s
 
 **A spelling no user agent serializes.** A value that is a serialized origin by the grammar and that RFC 6454's serializer writes another way -- a capital in the scheme or the host, or a default port written out (`https://A.EXAMPLE`, `https://a.example:443`) -- equals no request's origin, since the CORS check compares the field with the request origin's serialization byte for byte. It is `access_control_allow_origin_conflicting`, naming the origin it spells and how to write it; beside an `Origin` that serializes to that origin it is `origin_matching_for_cors`'s question, which names the origin that asked and declines where the check does not read the response. A `*` inside the host (`https://*.example.com`) serializes to itself and is the same entry, saying it matches only an origin whose host is literally `*.example.com`: the wildcard is the entire value or nothing.
 
+**`null`.** It is grammatical, and it names no single origin: every opaque origin, a sandboxed document's or a `data:` document's, serializes to it, and any site can create one. MDN says the value should be avoided. It is reported as `access_control_allow_origin_null_invalid`, saying whom the response is shared with: every such document where the value answers a real origin, whoever framed one where it echoes `Origin: null`, and with the user's cookies where `Access-Control-Allow-Credentials` is `true`.
+
 ## Violations
 
 - [access_control_allow_origin_conflicting](../violations/access_control_allow_origin_conflicting.md) — Access-Control-Allow-Origin is an origin no requesting origin's serialization equals
 - [access_control_allow_origin_empty](../violations/access_control_allow_origin_empty.md) — Access-Control-Allow-Origin is written with no value on it
 - [access_control_allow_origin_malformed](../violations/access_control_allow_origin_malformed.md) — Access-Control-Allow-Origin states a value that is none of `*`, `null` and a serialized origin
+- [access_control_allow_origin_null_invalid](../violations/access_control_allow_origin_null_invalid.md) — Access-Control-Allow-Origin is null, which every opaque origin serializes to
 - [field_line_duplicated](../violations/field_line_duplicated.md) — A field is written on more lines than its definition allows
 - [origin_port_invalid](../violations/origin_port_invalid.md) — A serialized origin names a port no URL has
 
 ## Specifications
 
-- [MDN Access-Control-Allow-Origin](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Origin): Access-Control-Allow-Origin
+- [MDN Access-Control-Allow-Origin](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Origin): Access-Control-Allow-Origin — its `null` value should be avoided, since sandboxed documents and `data:` or `file:` resources all serialize their origin as `null`, and any origin can create such a document
 - [Fetch §3.3.3](https://fetch.spec.whatwg.org/#http-access-control-allow-origin): `Access-Control-Allow-Origin` carries one value: an echoed origin, `null`, or `*`
 - [Fetch §3.3.4](https://fetch.spec.whatwg.org/#http-new-header-syntax): `Access-Control-Allow-Origin = origin-or-null / wildcard` — one value, no list form, and `null` case-sensitive through `origin-or-null`
 - [Fetch §3.2](https://fetch.spec.whatwg.org/#origin-header): Governing origin syntax: `serialized-origin` ends at its authority, so a path (not even a trailing slash), a query or a fragment all disqualify it; the host inside it is a `reg-name` or a bracketed `IP-literal`, so a character outside those productions or a malformed percent-encoding disqualifies it too; and `origin-or-null`'s `null` is case-sensitive
@@ -51,10 +54,14 @@ HTTP/1.1 200 OK
 Access-Control-Allow-Origin: *
 ```
 
+### ❌ Bad null, which every sandboxed or data: document's origin serializes to
+
 ```http
 HTTP/1.1 200 OK
 Access-Control-Allow-Origin: null
 ```
+
+### ✅ Good
 
 ```http
 HTTP/1.1 200 OK

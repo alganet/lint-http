@@ -32,6 +32,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [access_control_allow_origin_conflicting](violations/access_control_allow_origin_conflicting.md) — Access-Control-Allow-Origin is an origin no requesting origin's serialization equals
 - [access_control_allow_origin_empty](violations/access_control_allow_origin_empty.md) — Access-Control-Allow-Origin is written with no value on it
 - [access_control_allow_origin_malformed](violations/access_control_allow_origin_malformed.md) — Access-Control-Allow-Origin states a value that is none of `*`, `null` and a serialized origin
+- [access_control_allow_origin_null_invalid](violations/access_control_allow_origin_null_invalid.md) — Access-Control-Allow-Origin is null, which every opaque origin serializes to
 - [access_control_wildcard_ignored](violations/access_control_wildcard_ignored.md) — A CORS `*` is written beside credentials, for which it is no wildcard
 - [access_token_methods_conflicting](violations/access_token_methods_conflicting.md) — A request sends a bearer token both in Authorization and in its query
 - [access_token_response_private_missing](violations/access_token_response_private_missing.md) — A success answering an access_token in the query is not marked private

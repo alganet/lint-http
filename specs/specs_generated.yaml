@@ -50,7 +50,7 @@ sources:
     snippet: Indicates whether the response can be shared, via returning the literal value of the `Origin` request header (which can be `null`) or `*` in a response.
     cited_by:
     - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
-      line: 162
+      line: 158
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
       line: 248
   - label: access_control_allow_origin_valid (2)
@@ -58,21 +58,21 @@ sources:
     snippet: If the result of byte-serializing a request origin with request is not origin, then return failure.
     cited_by:
     - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
-      line: 167
+      line: 163
     - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
-      line: 324
+      line: 368
     - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
-      line: 344
+      line: 388
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
       line: 348
     - file: lint-http-rules/src/violations/access_control_allow_origin.rs
-      line: 196
+      line: 206
   - label: the CORS check gets the field
     section: § 4.10
     snippet: Let origin be the result of getting `Access-Control-Allow-Origin` from response’s header list.
     cited_by:
     - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
-      line: 166
+      line: 162
   - label: access_control_wildcard
     section: § 3.3.4
     snippet: For `Access-Control-Expose-Headers`, `Access-Control-Allow-Methods`, and `Access-Control-Allow-Headers` response headers, the value `*` counts as a wildcard for requests without credentials.
@@ -354,7 +354,7 @@ sources:
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
       line: 172
     - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
-      line: 218
+      line: 214
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
       line: 296
     - file: lint-http-rules/src/violations/access_control_allow_credentials.rs
@@ -461,9 +461,9 @@ sources:
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
       line: 311
     - file: lint-http-rules/src/violations/access_control_allow_origin.rs
-      line: 82
+      line: 92
     - file: lint-http-rules/src/violations/access_control_allow_origin.rs
-      line: 107
+      line: 117
   - label: request_origin_header_present_for_cors
     section: § 3.2
     snippet: It is used for all HTTP fetches whose request’s response tainting is "cors", as well as those where request’s method is neither `GET` nor `HEAD`.
@@ -3296,6 +3296,24 @@ sources:
     cited_by:
     - file: lint-http-rules/src/violations/report_to.rs
       line: 146
+- label: MDN Access-Control-Allow-Origin
+  url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Origin
+  fragments:
+  - label: access_control_allow_origin
+    snippet: 'It may seem safe to return Access-Control-Allow-Origin: "null"; however, the origin of resources that use a non-hierarchical scheme (such as data: or file:) and sandboxed documents is serialized as null.'
+    cited_by:
+    - file: lint-http-rules/src/violations/access_control_allow_origin.rs
+      line: 239
+  - label: access_control_allow_origin (2)
+    snippet: Therefore, the null value for the Access-Control-Allow-Origin header should be avoided.
+    cited_by:
+    - file: lint-http-rules/src/violations/access_control_allow_origin.rs
+      line: 240
+  - label: access_control_allow_origin_valid
+    snippet: 'Many browsers will grant such documents access to a response with an Access-Control-Allow-Origin: null header, and any origin can create a hostile document with a null origin.'
+    cited_by:
+    - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
+      line: 253
 - label: MDN Content-Type
   url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Type
   fragments:
@@ -6594,7 +6612,7 @@ sources:
     - file: lint-http-rules/src/helpers/origin.rs
       line: 237
     - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
-      line: 345
+      line: 389
   - label: lint-http-rules/src/helpers/origin.rs (2)
     section: § 4
     snippet: Let uri-scheme be the scheme component of the URI, converted to lowercase.
