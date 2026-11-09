@@ -431,6 +431,11 @@ sources:
   - label: MDN Content-Type
     url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Type
 
+  - label: MDN Pragma
+    url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Pragma
+    # The response direction is unspecified and implementation-specific, and
+    # Chromium's implementation reads Pragma: no-cache as no-cache.
+
   - label: MDN Cross-Origin-Embedder-Policy
     url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cross-Origin-Embedder-Policy
 
