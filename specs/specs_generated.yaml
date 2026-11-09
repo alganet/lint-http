@@ -773,6 +773,12 @@ sources:
   url: https://html.spec.whatwg.org/multipage/links.html
   type: text/html
   fragments:
+  - label: charset_present
+    section: § 4.6.8.23
+    snippet: Otherwise, return the document's character encoding.
+    cited_by:
+    - file: lint-http-rules/src/rules/charset_present.rs
+      line: 363
   - label: link_header_valid
     section: § 4.6.8.20
     snippet: A preload destination is "fetch", "font", "image", "script", "style", or "track".
@@ -956,7 +962,7 @@ sources:
     snippet: If an HTML document does not start with a BOM, and its encoding is not explicitly given by Content-Type metadata, and the document is not an iframe srcdoc document, then the encoding must be specified using a meta element with a charset attribute or a meta element with an http-equiv attribute in the Encoding declaration state.
     cited_by:
     - file: lint-http-rules/src/rules/charset_present.rs
-      line: 357
+      line: 361
   - label: link_header_valid
     section: § 4.2.4
     snippet: The as attribute specifies either a preload destination or a module preload destination for a preload request for the resource given by the href attribute. It is an enumerated attribute.
@@ -3687,6 +3693,16 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/problem_details_content_type.rs
       line: 294
+- label: CSS Syntax
+  url: https://www.w3.org/TR/css-syntax-3/
+  type: text/html
+  fragments:
+  - label: charset_present
+    section: § 3.2
+    snippet: Otherwise, if an environment encoding is provided by the referring document, return it.
+    cited_by:
+    - file: lint-http-rules/src/rules/charset_present.rs
+      line: 362
 - label: RFC 1035
   url: https://www.rfc-editor.org/rfc/rfc1035.html
   fragments:
@@ -5023,19 +5039,19 @@ sources:
     snippet: The equal sign separates the name from the definition of the rule.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1570
+      line: 1571
   - label: mod (2)
     section: § 3.3
     snippet: 'ABNF permits this incremental definition through the construct:'
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1571
+      line: 1572
   - label: mod (3)
     section: § 3.6
     snippet: The operator "*" preceding an element indicates repetition.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1601
+      line: 1602
   - label: problem_details_structure_valid
     section: § B.1
     snippet: ALPHA          =  %x41-5A / %x61-7A   ; A-Z / a-z
@@ -9153,7 +9169,7 @@ sources:
     snippet: The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all capitals, as shown here.
     cited_by:
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1538
+      line: 1539
   - label: mod (2)
     section: § 2
     snippet: The words have the meanings specified herein only when they are in all capitals.
@@ -12343,7 +12359,7 @@ sources:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 493
     - file: lint-http-rules/src/violations/mod.rs
-      line: 1558
+      line: 1559
     - file: lint-http-rules/src/violations/request_target.rs
       line: 336
     - file: lint-http-rules/src/violations/request_target.rs

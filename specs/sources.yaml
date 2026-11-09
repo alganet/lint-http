@@ -598,6 +598,13 @@ sources:
     # Transport-agnostic: it fixes the response object a server answers with,
     # and says nothing about HTTP.
 
+  - label: CSS Syntax
+    url: https://www.w3.org/TR/css-syntax-3/
+    type: text/html
+    # W3C Candidate Recommendation Draft. § 3.2 is how a browser decodes a
+    # stylesheet served with no charset: its byte order mark, an opening
+    # @charset, then the referring document's encoding, then UTF-8.
+
   # ── Not specifications ────────────────────────────────────────────────
   #
   # Cited by rules as background. They justify no normative sentence, so nothing
