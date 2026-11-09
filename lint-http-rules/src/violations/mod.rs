@@ -1400,6 +1400,7 @@ mod tests {
         "https://encoding.spec.whatwg.org/",
         "https://mimesniff.spec.whatwg.org/",
         "https://www.w3.org/TR/CSP3/",
+        "https://www.w3.org/TR/css-syntax-3/",
         "https://www.w3.org/TR/clear-site-data/",
         "https://www.w3.org/TR/fetch-metadata/",
         "https://www.w3.org/TR/resource-timing/",

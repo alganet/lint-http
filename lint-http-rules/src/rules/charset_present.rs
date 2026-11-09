@@ -351,11 +351,26 @@ const UTF8_ONLY_TEXT_ESSENCES: &[&str] = &["text/event-stream", "text/vcard", "t
 /// the three: a page that starts with no byte order mark and gets no `charset`
 /// here must carry a `<meta charset>`. A header reader sees only this one, so
 /// the sentence names the other two rather than implying the page declares
-/// nothing. For every other `text/*` type the sentence claims no more than the
-/// message shows: its fields do not say, and a recipient falls back on the
-/// content or on a default of its own.
+/// nothing. **A stylesheet's fallback is the page that links it**: CSS Syntax
+/// § 3.2 decodes one with no label here by its byte order mark, then an
+/// opening `@charset`, then the environment encoding, which HTML makes the
+/// linking document's, and only then UTF-8, so the sentence names that chain.
+/// For every other `text/*` type the sentence claims no more than the message
+/// shows: its fields do not say, and a recipient falls back on the content or
+/// on a default of its own.
 // cite(HTML Semantics § 4.2.5.4): "If an HTML document does not start with a BOM, and its encoding is not explicitly given by Content-Type metadata, and the document is not an iframe srcdoc document, then the encoding must be specified using a meta element with a charset attribute or a meta element with an http-equiv attribute in the Encoding declaration state."
+// cite(CSS Syntax § 3.2): "Otherwise, if an environment encoding is provided by the referring document, return it."
+// cite(HTML Links § 4.6.8.23): "Otherwise, return the document's character encoding."
 fn missing_sentence(value: &str, essence: &str) -> String {
+    if essence == "text/css" {
+        return format!(
+            "Content-Type '{value}' names no charset, so a browser decodes the stylesheet by its \
+             byte order mark, else by an opening `@charset`, else by the encoding of the page \
+             that links it, and only then as UTF-8: one with neither, linked from a page in \
+             another encoding, has its non-ASCII text misread; naming it here, as in \
+             `text/css; charset=utf-8` for a UTF-8 stylesheet, decides it whatever page links it"
+        );
+    }
     if essence == "text/html" {
         format!(
             "Content-Type '{value}' names no charset, so HTML requires the page itself to \
@@ -505,13 +520,15 @@ mod tests {
         true,
         Some("Content-Type 'text/html; p=\"a;b\"' names no charset, so HTML requires the page itself to declare its encoding, with a byte order mark or a `<meta charset>` element, which a reader of the header fields cannot see; naming it here, as in `text/html; charset=utf-8` for a UTF-8 page, declares it without relying on the markup")
     )]
-    // Every other text type is told only what the message shows: its fields do
-    // not say, and the recipient falls back on the content or a default. The
-    // HTML sentence is said of `text/html` in any case and of nothing else.
+    // A stylesheet is told the chain CSS Syntax decodes it by, the linking
+    // page's encoding among it. Every other text type is told only what the
+    // message shows: its fields do not say, and the recipient falls back on the
+    // content or a default. The HTML sentence is said of `text/html` in any
+    // case and of nothing else.
     #[case(
         "text/css",
         true,
-        Some("Content-Type 'text/css' names no charset, so nothing in the message says which character encoding its text is in, and a recipient decodes it by what the content declares, if anything, or by a default of its own")
+        Some("Content-Type 'text/css' names no charset, so a browser decodes the stylesheet by its byte order mark, else by an opening `@charset`, else by the encoding of the page that links it, and only then as UTF-8: one with neither, linked from a page in another encoding, has its non-ASCII text misread; naming it here, as in `text/css; charset=utf-8` for a UTF-8 stylesheet, decides it whatever page links it")
     )]
     #[case(
         "TEXT/HTML",
