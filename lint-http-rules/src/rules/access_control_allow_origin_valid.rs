@@ -6,7 +6,8 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::access_control_allow_origin::{
     ACCESS_CONTROL_ALLOW_ORIGIN_CONFLICTING, ACCESS_CONTROL_ALLOW_ORIGIN_EMPTY,
-    ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED, FETCH_3_3_3, FETCH_3_3_4, FETCH_4_10,
+    ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED, ACCESS_CONTROL_ALLOW_ORIGIN_NULL_INVALID, FETCH_3_3_3,
+    FETCH_3_3_4, FETCH_4_10, MDN_ACCESS_CONTROL_ALLOW_ORIGIN,
 };
 use crate::violations::field::{FIELD_LINE_DUPLICATED, RFC_9110_5_3};
 use crate::violations::origin::{ORIGIN_PORT_INVALID, URL_4_1};
@@ -22,6 +23,7 @@ static DECLARED: &[&ViolationDef] = &[
     &ACCESS_CONTROL_ALLOW_ORIGIN_CONFLICTING,
     &ACCESS_CONTROL_ALLOW_ORIGIN_EMPTY,
     &ACCESS_CONTROL_ALLOW_ORIGIN_MALFORMED,
+    &ACCESS_CONTROL_ALLOW_ORIGIN_NULL_INVALID,
     &FIELD_LINE_DUPLICATED,
     &ORIGIN_PORT_INVALID,
 ];
@@ -31,12 +33,6 @@ pub struct AccessControlAllowOriginValid;
 /// The specification references this rule declares, each named so a finding
 /// site can cite the one it enforces. `specifications()` below is built from
 /// exactly these, so the docs and the citations cannot name different text.
-const MDN_ACCESS_CONTROL_ALLOW_ORIGIN: crate::rules::SpecRef = crate::rules::SpecRef {
-    spec: "MDN Access-Control-Allow-Origin",
-    section: None,
-    url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Origin",
-    note: "Access-Control-Allow-Origin",
-};
 const FETCH_3_2: crate::rules::SpecRef = crate::rules::SpecRef {
     spec: "Fetch",
     section: Some("3.2"),
@@ -65,7 +61,7 @@ impl RuleMeta for AccessControlAllowOriginValid {
     }
 
     fn description(&self) -> &'static str {
-        "This rule checks that the `Access-Control-Allow-Origin` response header is syntactically valid: it must be a single value and that value must be either `*`, `null`, or a valid serialized-origin (scheme://host[:port]).\n\nThe field has no list form, so a comma-separated value is not a broken list — it is a value the CORS check's byte comparison matches against no origin at all, which is what a bare host such as `example.com` is too. Both are reported as the same defect, and the message names the shape that arrived.\n\nA line written with nothing on it is reported separately: that sender meant to state an origin and stated none. Repeated field lines are the field-order defect twenty other fields report.\n\n**A spelling no user agent serializes.** A value that is a serialized origin by the grammar and that RFC 6454's serializer writes another way -- a capital in the scheme or the host, or a default port written out (`https://A.EXAMPLE`, `https://a.example:443`) -- equals no request's origin, since the CORS check compares the field with the request origin's serialization byte for byte. It is `access_control_allow_origin_conflicting`, naming the origin it spells and how to write it; beside an `Origin` that serializes to that origin it is `origin_matching_for_cors`'s question, which names the origin that asked and declines where the check does not read the response. A `*` inside the host (`https://*.example.com`) serializes to itself and is the same entry, saying it matches only an origin whose host is literally `*.example.com`: the wildcard is the entire value or nothing."
+        "This rule checks that the `Access-Control-Allow-Origin` response header is syntactically valid: it must be a single value and that value must be either `*`, `null`, or a valid serialized-origin (scheme://host[:port]).\n\nThe field has no list form, so a comma-separated value is not a broken list — it is a value the CORS check's byte comparison matches against no origin at all, which is what a bare host such as `example.com` is too. Both are reported as the same defect, and the message names the shape that arrived.\n\nA line written with nothing on it is reported separately: that sender meant to state an origin and stated none. Repeated field lines are the field-order defect twenty other fields report.\n\n**A spelling no user agent serializes.** A value that is a serialized origin by the grammar and that RFC 6454's serializer writes another way -- a capital in the scheme or the host, or a default port written out (`https://A.EXAMPLE`, `https://a.example:443`) -- equals no request's origin, since the CORS check compares the field with the request origin's serialization byte for byte. It is `access_control_allow_origin_conflicting`, naming the origin it spells and how to write it; beside an `Origin` that serializes to that origin it is `origin_matching_for_cors`'s question, which names the origin that asked and declines where the check does not read the response. A `*` inside the host (`https://*.example.com`) serializes to itself and is the same entry, saying it matches only an origin whose host is literally `*.example.com`: the wildcard is the entire value or nothing.\n\n**`null`.** It is grammatical, and it names no single origin: every opaque origin, a sandboxed document's or a `data:` document's, serializes to it, and any site can create one. MDN says the value should be avoided. It is reported as `access_control_allow_origin_null_invalid`, saying whom the response is shared with: every such document where the value answers a real origin, whoever framed one where it echoes `Origin: null`, and with the user's cookies where `Access-Control-Allow-Credentials` is `true`."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -98,8 +94,8 @@ impl RuleMeta for AccessControlAllowOriginValid {
                 snippet: "HTTP/1.1 200 OK\nAccess-Control-Allow-Origin: *",
             },
             Example {
-                compliance: Compliance::Compliant,
-                label: None,
+                compliance: Compliance::NonCompliant,
+                label: Some("null, which every sandboxed or data: document's origin serializes to"),
                 snippet: "HTTP/1.1 200 OK\nAccess-Control-Allow-Origin: null",
             },
             Example {
@@ -247,8 +243,56 @@ impl Rule for AccessControlAllowOriginValid {
             }
 
             let member = members.into_iter().next().unwrap();
-            if member == "*" || member == "null" {
+            if member == "*" {
                 return None;
+            }
+            // `null` is the serialization of every opaque origin, and any page
+            // can make one, so the value never names one origin: written as a
+            // deny it grants them all, and echoing `Origin: null` it grants
+            // whoever framed a sandboxed document.
+            // cite(MDN Access-Control-Allow-Origin): "Many browsers will grant such documents access to a response with an Access-Control-Allow-Origin: null header, and any origin can create a hostile document with a null origin."
+            if member == "null" {
+                let credentialed = crate::helpers::headers::trim_ows(
+                    &crate::helpers::headers::field_lines_as_written(
+                        headers,
+                        "access-control-allow-credentials",
+                    )
+                    .join(", "),
+                ) == "true";
+                let asked =
+                    crate::helpers::headers::field_lines_as_written(&tx.request.headers, "origin")
+                        .into_iter()
+                        .next();
+                let asked = asked.as_deref().map(crate::helpers::headers::trim_ows);
+                let whom = match asked {
+                    Some("null") => "it echoes the request's Origin: null, which every sandboxed \
+                                     document and every data: document sends, and any site can \
+                                     frame one"
+                        .to_string(),
+                    Some(o) => format!(
+                        "it refuses the requesting origin '{}', and grants every sandboxed \
+                         document and every data: document, which all serialize their origin as \
+                         null and which any site can create",
+                        crate::helpers::shown::shown_in_finding(o)
+                    ),
+                    None => "every sandboxed document and every data: document serializes its \
+                             origin as null, and any site can create one"
+                        .to_string(),
+                };
+                let reach = if credentialed {
+                    "so the response, with the user's cookies, since \
+                     Access-Control-Allow-Credentials is 'true', is readable by any page"
+                } else {
+                    "so the response is readable by any page"
+                };
+                return Some(ctx.report_with(
+                    &ACCESS_CONTROL_ALLOW_ORIGIN_NULL_INVALID,
+                    format!(
+                        "Access-Control-Allow-Origin is 'null': {whom}, {reach}; MDN advises \
+                         against the value: name the origins to share with, and leave the field \
+                         out to share with none"
+                    ),
+                ));
             }
 
             // A port too wide for sixteen bits derives from the field's grammar
@@ -435,9 +479,46 @@ mod tests {
         assert!(v.is_none());
     }
 
+    /// `null` names every opaque origin, and the sentence says whom the
+    /// response is shared with: the echo, the deny, and the credentials.
+    #[rstest]
+    #[case(Some("null"), true, &["it echoes the request's Origin: null", "with the user's cookies"])]
+    #[case(Some("https://a.example"), false, &["it refuses the requesting origin 'https://a.example'", "so the response is readable by any page;"])]
+    #[case(None, false, &["serializes its origin as null", "leave the field out to share with none"])]
+    fn null_names_every_opaque_origin(
+        #[case] origin: Option<&str>,
+        #[case] credentials: bool,
+        #[case] said: &[&str],
+    ) {
+        let mut headers = vec![("access-control-allow-origin", "null")];
+        if credentials {
+            headers.push(("access-control-allow-credentials", "true"));
+        }
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &headers);
+        if let Some(o) = origin {
+            tx.request.headers.insert("origin", o.parse().unwrap());
+        }
+        let found = crate::test_helpers::run_rule_all(
+            &AccessControlAllowOriginValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "access_control_allow_origin_valid",
+            ]),
+        );
+        let ids: Vec<&str> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(
+            ids,
+            ["access_control_allow_origin_null_invalid"],
+            "{found:?}"
+        );
+        for s in said {
+            assert!(found[0].message.contains(s), "{s}: {}", found[0].message);
+        }
+    }
+
     #[rstest]
     #[case("*")]
-    #[case("null")]
     #[case("https://example.com")]
     #[case("  https://example.com  ")]
     // A port is a 16-bit unsigned integer and `0` is one of them — reserved at
