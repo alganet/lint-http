@@ -169,8 +169,9 @@ impl Rule for CacheControlPresent {
                     return Some(ctx.report_with(
                         &CACHE_CONTROL_MISSING,
                         format!(
-                            "Response {} carries neither Cache-Control nor Expires, so every cache that stores it may assign a heuristic freshness lifetime of its own",
-                            resp.status
+                            "Response {} carries neither Cache-Control nor Expires, so every cache that stores it may assign a heuristic freshness lifetime of its own{}",
+                            resp.status,
+                            heuristic_reach(&resp.headers).unwrap_or_default()
                         ),
                     ));
                 }
@@ -178,6 +179,45 @@ impl Rule for CacheControlPresent {
             None
         };
         Vec::from_iter(finding())
+    }
+}
+
+/// How long § 4.2.2's typical setting lets a cache reuse the response, where
+/// the message carries the field the heuristic is computed from: a tenth of
+/// the interval between `Last-Modified` and `Date`. **Only where both are
+/// readable and in order**: with no `Date` the interval runs to the time a
+/// cache received the message, which a reader of the message does not have,
+/// and a `Last-Modified` after `Date` is `last_modified_conflicting`'s finding,
+/// with no interval to take a fraction of. "Up to", since the sentence
+/// encourages a cache to stay at or under the fraction and sets no floor.
+// cite(RFC 9111 § 4.2.2): "If the response has a Last-Modified header field (Section 8.8.2 of [HTTP]), caches are encouraged to use a heuristic expiration value that is no more than some fraction of the interval since that time. A typical setting of this fraction might be 10%."
+fn heuristic_reach(headers: &hyper::HeaderMap) -> Option<String> {
+    let modified = crate::http_date::header_timestamp(headers, "last-modified")?;
+    let date = crate::http_date::header_timestamp(headers, "date")?;
+    let since = (date - modified).num_seconds();
+    (since >= 0).then(|| {
+        format!(
+            ": at RFC 9111 \u{a7}4.2.2's typical setting, a tenth of the {} between its Last-Modified and its Date, a cache reuses it without asking for up to {}",
+            spelled_span(since),
+            spelled_span(since / 10)
+        )
+    })
+}
+
+/// A span of seconds in the largest unit that keeps it at two or more:
+/// `5 seconds`, `about 3 hours`, `about 77 days`, `about 5 years`.
+fn spelled_span(seconds: i64) -> String {
+    const MINUTE: i64 = 60;
+    const HOUR: i64 = 60 * MINUTE;
+    const DAY: i64 = 24 * HOUR;
+    const YEAR: i64 = 365 * DAY;
+    match seconds {
+        s if s >= 2 * YEAR => format!("about {} years", s / YEAR),
+        s if s >= 2 * DAY => format!("about {} days", s / DAY),
+        s if s >= 2 * HOUR => format!("about {} hours", s / HOUR),
+        s if s >= 2 * MINUTE => format!("about {} minutes", s / MINUTE),
+        1 => "1 second".to_string(),
+        s => format!("{s} seconds"),
     }
 }
 
@@ -306,6 +346,72 @@ mod tests {
             assert!(violation.is_none());
         }
         Ok(())
+    }
+
+    /// Where `Last-Modified` and `Date` are both readable and in order, the
+    /// finding names the reuse § 4.2.2's typical tenth buys; otherwise it says
+    /// only that the lifetime is left to each cache.
+    #[rstest]
+    #[case(
+        Some("Sun, 23 Aug 2026 07:02:00 GMT"),
+        Some("Sun, 08 Nov 2026 12:27:55 GMT"),
+        Some("a tenth of the about 77 days between its Last-Modified and its Date, a cache reuses it without asking for up to about 7 days")
+    )]
+    #[case(
+        Some("Thu, 01 Jan 1970 00:00:00 GMT"),
+        Some("Sun, 08 Nov 2026 12:27:55 GMT"),
+        Some("a tenth of the about 56 years between its Last-Modified and its Date, a cache reuses it without asking for up to about 5 years")
+    )]
+    #[case(
+        Some("Sun, 08 Nov 2026 12:27:00 GMT"),
+        Some("Sun, 08 Nov 2026 12:27:55 GMT"),
+        Some("a tenth of the 55 seconds between its Last-Modified and its Date, a cache reuses it without asking for up to 5 seconds")
+    )]
+    #[case(Some("Sun, 08 Nov 2026 12:27:00 GMT"), None, None)]
+    #[case(None, Some("Sun, 08 Nov 2026 12:27:55 GMT"), None)]
+    #[case(
+        Some("Mon, 09 Nov 2026 12:27:00 GMT"),
+        Some("Sun, 08 Nov 2026 12:27:55 GMT"),
+        None
+    )]
+    #[case(Some("yesterday"), Some("Sun, 08 Nov 2026 12:27:55 GMT"), None)]
+    fn the_heuristic_reach_is_named_where_the_message_gives_it(
+        #[case] last_modified: Option<&str>,
+        #[case] date: Option<&str>,
+        #[case] said: Option<&str>,
+    ) {
+        let mut headers = Vec::new();
+        if let Some(v) = last_modified {
+            headers.push(("last-modified", v));
+        }
+        if let Some(v) = date {
+            headers.push(("date", v));
+        }
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &headers);
+        tx.response.as_mut().unwrap().headers.remove("date");
+        if let Some(v) = date {
+            tx.response
+                .as_mut()
+                .unwrap()
+                .headers
+                .insert("date", v.parse().unwrap());
+        }
+        let found = crate::test_helpers::run_rule(
+            &CacheControlPresent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[CacheControlPresent.id()]),
+        )
+        .expect("a finding");
+        let plain = "Response 200 carries neither Cache-Control nor Expires, so every cache that stores it may assign a heuristic freshness lifetime of its own";
+        match said {
+            Some(s) => assert!(
+                found.message.starts_with(plain) && found.message.contains(s),
+                "{}",
+                found.message
+            ),
+            None => assert_eq!(found.message, plain),
+        }
     }
 
     #[test]

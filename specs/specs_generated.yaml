@@ -16667,6 +16667,12 @@ sources:
       line: 154
   - label: cache_control_present (4)
     section: § 4.2.2
+    snippet: If the response has a Last-Modified header field (Section 8.8.2 of [HTTP]), caches are encouraged to use a heuristic expiration value that is no more than some fraction of the interval since that time. A typical setting of this fraction might be 10%.
+    cited_by:
+    - file: lint-http-rules/src/rules/cache_control_present.rs
+      line: 193
+  - label: cache_control_present (5)
+    section: § 4.2.2
     snippet: Since origin servers do not always provide explicit expiration times, a cache MAY assign a heuristic expiration time when an explicit time is not specified, employing algorithms that use other field values (such as the Last-Modified time) to estimate a plausible expiration time.
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_present.rs
