@@ -40,6 +40,15 @@ pub const CLIENT_HINTS_7_1: SpecRef = SpecRef {
     note: "Client hints token: the byte-lowercase form of Save-Data or of a `Sec-CH-` hint name, the list this document and the UA Client Hints one extend, every member of it either `save-data` or prefixed",
 };
 
+/// The hints a user agent sends by default: `Save-Data`, `Sec-CH-UA`,
+/// `Sec-CH-UA-Mobile` and `Sec-CH-UA-Platform`, with no opt-in.
+pub const CLIENT_HINTS_7_3: SpecRef = SpecRef {
+    spec: "Client Hints Infrastructure",
+    section: Some("7.3"),
+    url: "https://wicg.github.io/client-hints-infrastructure/#low-entropy-table",
+    note: "Low-entropy hint table: Save-Data, Sec-CH-UA, Sec-CH-UA-Mobile and Sec-CH-UA-Platform, the hints safe to send by default, which the request steps add to every hint set before the opted-in ones",
+};
+
 /// The legacy hints, one page each: the name was standardized with the
 /// `Sec-CH-` prefix, which is preferred, and the old one is still documented
 /// as an opt-in, because Chromium still decodes it and sends the old header.
@@ -94,7 +103,7 @@ defects! {
         strength: Strength::Must,
     }
 
-    /// A Token member that is no client hints token by its shape: `ua`,
+    /// A Token member that is no client hints token by its shape:
     /// `platform`, `ua-model`, `viewport-height`, the hint names of early
     /// drafts.
     ///
@@ -114,6 +123,11 @@ defects! {
     /// those three are not reported: the unprefixed name is the one that gets
     /// the hint sent.
     ///
+    /// **The early-draft names of the hints sent by default are not this
+    /// either**: `ua`, `ua-mobile` and `ua-platform` are dropped as well, but
+    /// the hint each reads as is sent with no opt-in, so nothing is lost:
+    /// those are [`ACCEPT_CH_MEMBER_REDUNDANT`].
+    ///
     /// **`_ignored`**: the member is dropped and the field still opts in to
     /// every other hint it names.
     ///
@@ -129,6 +143,37 @@ defects! {
         message: "",
         default_severity: Severity::Warn,
         spec: &[CLIENT_HINTS_3_2, CLIENT_HINTS_7_1],
+        strength: Strength::Unstated,
+    }
+
+    /// A Token member that is no client hints token by its shape and reads
+    /// as a hint a user agent sends by default: `ua`, `ua-mobile`,
+    /// `ua-platform`, the early-draft names of `Sec-CH-UA`,
+    /// `Sec-CH-UA-Mobile` and `Sec-CH-UA-Platform`.
+    ///
+    /// **The member is dropped, and nothing is lost by it.** A user agent
+    /// keeps only client hints tokens, as for [`ACCEPT_CH_MEMBER_IGNORED`],
+    /// but the hint the member reads as is in § 7.3's low-entropy table, which
+    /// the request steps add to every hint set before the opted-in ones: the
+    /// hint is sent without the opt-in, and writing the prefixed name would
+    /// change nothing either. A bare `mobile` or `platform` is not this: it
+    /// could name a hint under another name, and stays
+    /// [`ACCEPT_CH_MEMBER_IGNORED`].
+    ///
+    /// **`_redundant`**: the member does exactly what omitting it does.
+    ///
+    /// `info`: the field opts in to nothing it does not already get, and the
+    /// repair is to delete the member. `Unstated`, since the steps bind the
+    /// user agent.
+    ///
+    // cite(Client Hints Infrastructure § 5): "For each client hints token lowEntropyHint in the registry’s low entropy hint table, append lowEntropyHint to hintSet."
+    // cite(Client Hints Infrastructure § 3.2): "If hint is a client hints token add it to hintSet"
+    ACCEPT_CH_MEMBER_REDUNDANT = {
+        id: "accept_ch_member_redundant",
+        title: "An Accept-CH member names no client hint, and the hint it reads as is sent by default",
+        message: "",
+        default_severity: Severity::Info,
+        spec: &[CLIENT_HINTS_7_3, CLIENT_HINTS_3_2],
         strength: Strength::Unstated,
     }
 

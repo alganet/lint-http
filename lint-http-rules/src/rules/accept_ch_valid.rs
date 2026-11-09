@@ -8,8 +8,8 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::accept_ch::{
     ACCEPT_CH_CONFLICTING, ACCEPT_CH_MEMBER_IGNORED, ACCEPT_CH_MEMBER_INVALID,
-    ACCEPT_CH_MEMBER_OBSOLETE, CLIENT_HINTS_3_2, CLIENT_HINTS_7_1, MDN_DEVICE_MEMORY, MDN_DPR,
-    MDN_VIEWPORT_WIDTH, MDN_WIDTH, RFC_8942_3_1,
+    ACCEPT_CH_MEMBER_OBSOLETE, ACCEPT_CH_MEMBER_REDUNDANT, CLIENT_HINTS_3_2, CLIENT_HINTS_7_1,
+    CLIENT_HINTS_7_3, MDN_DEVICE_MEMORY, MDN_DPR, MDN_VIEWPORT_WIDTH, MDN_WIDTH, RFC_8942_3_1,
 };
 use crate::violations::ViolationDef;
 
@@ -20,6 +20,7 @@ static DECLARED: &[&ViolationDef] = &[
     &ACCEPT_CH_CONFLICTING,
     &ACCEPT_CH_MEMBER_IGNORED,
     &ACCEPT_CH_MEMBER_OBSOLETE,
+    &ACCEPT_CH_MEMBER_REDUNDANT,
 ];
 
 /// An `Accept-CH` response header read for the members RFC 8942 § 3.1 gives
@@ -40,7 +41,7 @@ impl RuleMeta for AcceptChValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads each member of an `Accept-CH` response header for the type RFC 8942 §3.1 gives it: \"Its value MUST be an sf-list (Section 3.1 of [RFC8941]) whose members are Tokens\". A member of another type — a hint written as a String, an Inner List of hints, a number — is reported, with the Token to write, since a user agent matching the members against the hints it knows finds none there.\n\n**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. Whether a Token names a hint is read by its shape alone: Client Hints Infrastructure §3.2 keeps a member only if it is a client hints token, and every one of those is `save-data` or a `sec-ch-` name (§7.1, and the documents that add hints add prefixed ones), so a Token of neither shape — `ua-platform`, `platform` — is dropped, and is reported at `warn` with the prefixed name where the member reads as one. A prefixed name no document defines is not read: that is a question about a list that grows.\n\n**The legacy names a browser still sends.** Chromium, the engine that sends client hints, still decodes `dpr`, `width`, `viewport-width` and `device-memory` and sends the old header for each, and MDN marks each name deprecated, standardized under a `Sec-CH-` one that is now preferred: these are reported at `info` as obsolete, with the prefixed name. `rtt`, `downlink` and `ect` are not reported: no engine sends a prefixed form of the network hints, and MDN documents the opt-in by the unprefixed name, so renaming them would turn the hint off.\n\n**The transport.** §3.1: \"The opt-in MUST be ignored if delivered over non-secure transport\". An `Accept-CH` answering a request whose target is a plain `http` URL to a host other than the user agent's own machine is reported, since no hint it names will be sent; an origin-form target states no scheme and is not read for this, and `http://localhost` is a secure context browsers act on the field in.\n\n**Only a top-level navigation's answer is read by a browser.** Client Hints Infrastructure §3.2 updates the hint set from the response to a navigation and aborts unless the context is top-level, so on the answer to a request whose `Sec-Fetch-Dest` names a subresource, a frame (`iframe`, `frame`, `embed`, `object`) or a worker, nothing reads the field. A member's finding still stands there and says no browser reads the header, in place of what one would send; the transport is not asked, since the opt-in it costs is never read either."
+        "Reads each member of an `Accept-CH` response header for the type RFC 8942 §3.1 gives it: \"Its value MUST be an sf-list (Section 3.1 of [RFC8941]) whose members are Tokens\". A member of another type — a hint written as a String, an Inner List of hints, a number — is reported, with the Token to write, since a user agent matching the members against the hints it knows finds none there.\n\n**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. Whether a Token names a hint is read by its shape alone: Client Hints Infrastructure §3.2 keeps a member only if it is a client hints token, and every one of those is `save-data` or a `sec-ch-` name (§7.1, and the documents that add hints add prefixed ones), so a Token of neither shape — `ua-model`, `platform` — is dropped, and is reported at `warn` with the prefixed name where the member reads as one. A prefixed name no document defines is not read: that is a question about a list that grows.\n\n**The hints sent by default.** `ua`, `ua-mobile` and `ua-platform` are dropped too, but each reads as a hint in §7.3's low-entropy table, which a user agent sends on every request with no opt-in: these are reported at `info` as redundant, with deleting the member as the repair.\n\n**The legacy names a browser still sends.** Chromium, the engine that sends client hints, still decodes `dpr`, `width`, `viewport-width` and `device-memory` and sends the old header for each, and MDN marks each name deprecated, standardized under a `Sec-CH-` one that is now preferred: these are reported at `info` as obsolete, with the prefixed name. `rtt`, `downlink` and `ect` are not reported: no engine sends a prefixed form of the network hints, and MDN documents the opt-in by the unprefixed name, so renaming them would turn the hint off.\n\n**The transport.** §3.1: \"The opt-in MUST be ignored if delivered over non-secure transport\". An `Accept-CH` answering a request whose target is a plain `http` URL to a host other than the user agent's own machine is reported, since no hint it names will be sent; an origin-form target states no scheme and is not read for this, and `http://localhost` is a secure context browsers act on the field in.\n\n**Only a top-level navigation's answer is read by a browser.** Client Hints Infrastructure §3.2 updates the hint set from the response to a navigation and aborts unless the context is top-level, so on the answer to a request whose `Sec-Fetch-Dest` names a subresource, a frame (`iframe`, `frame`, `embed`, `object`) or a worker, nothing reads the field. A member's finding still stands there and says no browser reads the header, in place of what one would send; the transport is not asked, since the opt-in it costs is never read either."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -48,6 +49,7 @@ impl RuleMeta for AcceptChValid {
             RFC_8942_3_1,
             CLIENT_HINTS_3_2,
             CLIENT_HINTS_7_1,
+            CLIENT_HINTS_7_3,
             MDN_DPR,
             MDN_DEVICE_MEMORY,
             MDN_VIEWPORT_WIDTH,
@@ -81,6 +83,11 @@ impl RuleMeta for AcceptChValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("an early draft's hint name, which is no client hints token"),
                 snippet: "HTTP/1.1 200 OK\nAccept-CH: Sec-CH-UA-Platform, UA-Model",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("an early draft's name for a hint a user agent sends by default"),
+                snippet: "HTTP/1.1 200 OK\nAccept-CH: Sec-CH-UA-Model, UA-Mobile",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -218,6 +225,23 @@ impl Rule for AcceptChValid {
                     ));
                     continue;
                 }
+                // The early-draft names of the low-entropy hints: the member is
+                // dropped, and the hint it reads as is sent without it.
+                // cite(Client Hints Infrastructure § 5): "For each client hints token lowEntropyHint in the registry’s low entropy hint table, append lowEntropyHint to hintSet."
+                if matches!(name.as_str(), "ua" | "ua-mobile" | "ua-platform") {
+                    out.push(ctx.report_with(
+                        &ACCEPT_CH_MEMBER_REDUNDANT,
+                        format!(
+                            "Accept-CH names '{}', which is no client hints token: every one is \
+                             Save-Data or a Sec-CH- name{}; the hint it reads as, 'sec-ch-{name}', \
+                             is in the low-entropy hint table and is sent on every request with no \
+                             opt-in, so the member asks for nothing: delete it",
+                            shown_in_finding(bare),
+                            consequence(", so a user agent drops the member"),
+                        ),
+                    ));
+                    continue;
+                }
                 if name != "save-data" && !name.starts_with("sec-ch-") {
                     out.push(ctx.report_with(
                         &ACCEPT_CH_MEMBER_IGNORED,
@@ -272,24 +296,22 @@ fn legacy_header_suffix(name: &str) -> &'static str {
 }
 
 /// The `Sec-CH-` name an unprefixed member reads as, when it reads as one:
-/// `viewport-height` is `sec-ch-viewport-height` and `ua-platform` is
-/// `sec-ch-ua-platform`. A bare `platform` could be `sec-ch-ua-platform` or a
+/// `viewport-height` is `sec-ch-viewport-height` and `ua-model` is
+/// `sec-ch-ua-model`. A bare `platform` could be `sec-ch-ua-platform` or a
 /// hint meant by another name, and is offered nothing. The legacy names a
-/// user agent still sends are read before this, and are not here.
+/// user agent still sends, and the names of the hints it sends by default,
+/// are read before this, and are not here.
 fn prefixed_hint(name: &str) -> Option<String> {
     const SUFFIXES: &[&str] = &[
         "viewport-height",
         "prefers-color-scheme",
         "prefers-reduced-motion",
-        "ua",
         "ua-arch",
         "ua-bitness",
         "ua-form-factors",
         "ua-full-version",
         "ua-full-version-list",
-        "ua-mobile",
         "ua-model",
-        "ua-platform",
         "ua-platform-version",
         "ua-wow64",
     ];
@@ -323,8 +345,9 @@ mod tests {
     /// `sec-ch-` name are not, a name no document defines included.
     #[rstest]
     #[case("Viewport-Height", Some("'sec-ch-viewport-height'"))]
-    #[case("ua-platform", Some("'sec-ch-ua-platform'"))]
+    #[case("ua-model", Some("'sec-ch-ua-model'"))]
     #[case("platform", None)]
+    #[case("mobile", None)]
     fn an_unprefixed_member_is_dropped(#[case] member: &str, #[case] hint: Option<&str>) {
         let found = run(&format!("Sec-CH-UA, {member}"));
         let ids: Vec<&str> = found.iter().map(|v| v.violation.as_str()).collect();
@@ -365,6 +388,24 @@ mod tests {
         let m = &found[0].message;
         assert!(m.contains(token) && m.contains(header), "{m}");
         assert!(m.contains(&format!("still sends as a '{member}'")), "{m}");
+    }
+
+    /// The early-draft name of a hint sent by default is dropped, and the
+    /// finding says the hint is sent all the same and the member can go.
+    #[rstest]
+    #[case("UA", "'sec-ch-ua'")]
+    #[case("ua-mobile", "'sec-ch-ua-mobile'")]
+    #[case("UA-Platform", "'sec-ch-ua-platform'")]
+    fn a_default_hint_s_draft_name_is_redundant(#[case] member: &str, #[case] hint: &str) {
+        let found = run(&format!("Sec-CH-UA-Model, {member}"));
+        let ids: Vec<&str> = found.iter().map(|v| v.violation.as_str()).collect();
+        assert_eq!(ids, ["accept_ch_member_redundant"], "{found:?}");
+        let m = &found[0].message;
+        assert!(
+            m.contains(&format!("'{member}'")) && m.contains(hint),
+            "{m}"
+        );
+        assert!(m.ends_with("delete it"), "{m}");
     }
 
     /// The network hints are sent under their unprefixed names and under no
@@ -468,6 +509,8 @@ mod tests {
     #[case(Some("iframe"), "https://example.com/", "\"Sec-CH-UA\"", &["accept_ch_member_invalid"], true)]
     #[case(Some("worker"), "https://example.com/", "Arch", &["accept_ch_member_ignored"], true)]
     #[case(Some("document"), "https://example.com/", "Arch", &["accept_ch_member_ignored"], false)]
+    #[case(Some("script"), "https://example.com/", "UA", &["accept_ch_member_redundant"], true)]
+    #[case(Some("document"), "https://example.com/", "UA", &["accept_ch_member_redundant"], false)]
     #[case(None, "https://example.com/", "Arch", &["accept_ch_member_ignored"], false)]
     #[case(Some("image"), "http://example.com/", "Sec-CH-UA", &[], true)]
     #[case(Some("document"), "http://example.com/", "Sec-CH-UA", &["accept_ch_conflicting"], false)]

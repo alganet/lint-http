@@ -1149,6 +1149,10 @@ severity = "error"
 # An Accept-CH member is a hint's legacy name, standardized under a Sec-CH- one
 severity = "info"
 
+[violations.accept_ch_member_redundant]
+# An Accept-CH member names no client hint, and the hint it reads as is sent by default
+severity = "info"
+
 [violations.accept_charset_obsolete]
 # A request carries a field this specification deprecates
 severity = "info"
