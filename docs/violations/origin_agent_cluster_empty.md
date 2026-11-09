@@ -10,7 +10,7 @@ Origin-Agent-Cluster is written with no boolean on it
 
 ## Message
 
-Origin-Agent-Cluster is written with no value, which a browser ignores as it ignores an absent header, so the field requests no origin-keyed agent cluster: write `?1`
+Origin-Agent-Cluster is written with no value, which a browser ignores as it ignores an absent header, so the field requests neither agent cluster: write `?1` for an origin-keyed one, or `?0` for a site-keyed one
 
 ## Obligation
 

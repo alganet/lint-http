@@ -8,7 +8,7 @@ SPDX-License-Identifier: ISC
 
 ## Description
 
-Checks the `Origin-Agent-Cluster` response header, whose value is one structured-field boolean. `?1` requests that documents from the origin be placed in an origin-keyed agent cluster. A value that is not a boolean at all — a comma-separated list, a bare token such as `unsafe-none`, or nothing — breaks the grammar and leaves a recipient with a field it cannot read. `?0` does not: it is the field's other value, well-formed, and it asks for what an absent header already gives, which the specification ignores and this rule reports as advice. The header must also appear on one field line only.
+Checks the `Origin-Agent-Cluster` response header, whose value is one structured-field boolean. `?1` requests that documents from the origin be placed in an origin-keyed agent cluster. A value that is not a boolean at all — a comma-separated list, a bare token such as `unsafe-none`, or nothing — breaks the grammar and leaves a recipient with a field it cannot read. `?0` does not: it is the field's other value, well-formed, and it is not reported. HTML ignores it, but a browser keying documents by origin when the header is absent, as Chromium does by default, reads it as a request for a site-keyed agent cluster, the one that lets `document.domain` relax the same-origin check. The header must also appear on one field line only.
 
 (The `Origin-Isolation` name used by the original proposal never shipped; the header that browsers actually honour is `Origin-Agent-Cluster`.)
 
@@ -16,7 +16,6 @@ Checks the `Origin-Agent-Cluster` response header, whose value is one structured
 
 - [field_line_duplicated](../violations/field_line_duplicated.md) — A field is written on more lines than its definition allows
 - [origin_agent_cluster_empty](../violations/origin_agent_cluster_empty.md) — Origin-Agent-Cluster is written with no boolean on it
-- [origin_agent_cluster_invalid](../violations/origin_agent_cluster_invalid.md) — Origin-Agent-Cluster states the boolean's false value
 - [origin_agent_cluster_malformed](../violations/origin_agent_cluster_malformed.md) — Origin-Agent-Cluster carries something that is not a boolean
 - [structured_field_inner_list_malformed](../violations/structured_field_inner_list_malformed.md) — Structured field Inner List has no closing parenthesis
 - [structured_field_key_malformed](../violations/structured_field_key_malformed.md) — Structured field key is not a key production
@@ -52,7 +51,7 @@ HTTP/1.1 200 OK
 Origin-Agent-Cluster: ?1
 ```
 
-### ❌ Bad (the boolean, written false)
+### ✅ Good (the boolean written false: a request for a site-keyed agent cluster)
 
 ```http
 HTTP/1.1 200 OK

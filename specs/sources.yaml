@@ -431,6 +431,11 @@ sources:
   - label: MDN Content-Type
     url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Type
 
+  - label: MDN Origin-Agent-Cluster
+    url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Origin-Agent-Cluster
+    # Documents ?0 as a request for a site-keyed agent cluster, meaningful in
+    # a browser that keys by origin by default, which HTML's sentence is not.
+
   - label: MDN Pragma
     url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Pragma
     # The response direction is unspecified and implementation-specific, and

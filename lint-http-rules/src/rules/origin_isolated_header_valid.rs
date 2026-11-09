@@ -6,8 +6,7 @@ use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::field::{FIELD_LINE_DUPLICATED, RFC_9110_5_3};
 use crate::violations::origin_agent_cluster::{
-    HTML_7_1_2, ORIGIN_AGENT_CLUSTER_EMPTY, ORIGIN_AGENT_CLUSTER_INVALID,
-    ORIGIN_AGENT_CLUSTER_MALFORMED,
+    HTML_7_1_2, ORIGIN_AGENT_CLUSTER_EMPTY, ORIGIN_AGENT_CLUSTER_MALFORMED,
 };
 use crate::violations::structured_fields::RFC_9651_4_2_1_2;
 use crate::violations::structured_fields::{
@@ -21,14 +20,12 @@ use crate::violations::structured_fields::{
 use crate::violations::ViolationDef;
 
 /// One entry every field has available — its own repetition, which § 5.3
-/// forbids a field with no list form — and the three the value itself can
-/// reach: nothing written, more than one thing written, and one thing written
-/// that is not the boolean the header exists to carry.
+/// forbids a field with no list form — and the two the value itself can
+/// reach: nothing written, and something written that is not one boolean.
 static DECLARED: &[&ViolationDef] = &[
     &FIELD_LINE_DUPLICATED,
     &ORIGIN_AGENT_CLUSTER_EMPTY,
     &ORIGIN_AGENT_CLUSTER_MALFORMED,
-    &ORIGIN_AGENT_CLUSTER_INVALID,
     &STRUCTURED_FIELD_MEMBER_EMPTY,
     &STRUCTURED_FIELD_KEY_MALFORMED,
     &STRUCTURED_FIELD_VALUE_MALFORMED,
@@ -74,7 +71,7 @@ impl RuleMeta for OriginIsolatedHeaderValid {
     }
 
     fn description(&self) -> &'static str {
-        "Checks the `Origin-Agent-Cluster` response header, whose value is one structured-field boolean. `?1` requests that documents from the origin be placed in an origin-keyed agent cluster. A value that is not a boolean at all — a comma-separated list, a bare token such as `unsafe-none`, or nothing — breaks the grammar and leaves a recipient with a field it cannot read. `?0` does not: it is the field's other value, well-formed, and it asks for what an absent header already gives, which the specification ignores and this rule reports as advice. The header must also appear on one field line only.\n\n(The `Origin-Isolation` name used by the original proposal never shipped; the header that browsers actually honour is `Origin-Agent-Cluster`.)"
+        "Checks the `Origin-Agent-Cluster` response header, whose value is one structured-field boolean. `?1` requests that documents from the origin be placed in an origin-keyed agent cluster. A value that is not a boolean at all — a comma-separated list, a bare token such as `unsafe-none`, or nothing — breaks the grammar and leaves a recipient with a field it cannot read. `?0` does not: it is the field's other value, well-formed, and it is not reported. HTML ignores it, but a browser keying documents by origin when the header is absent, as Chromium does by default, reads it as a request for a site-keyed agent cluster, the one that lets `document.domain` relax the same-origin check. The header must also appear on one field line only.\n\n(The `Origin-Isolation` name used by the original proposal never shipped; the header that browsers actually honour is `Origin-Agent-Cluster`.)"
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -107,8 +104,10 @@ impl RuleMeta for OriginIsolatedHeaderValid {
                 snippet: "HTTP/1.1 200 OK\nOrigin-Agent-Cluster: ?1",
             },
             Example {
-                compliance: Compliance::NonCompliant,
-                label: Some("(the boolean, written false)"),
+                compliance: Compliance::Compliant,
+                label: Some(
+                    "(the boolean written false: a request for a site-keyed agent cluster)",
+                ),
                 snippet: "HTTP/1.1 200 OK\nOrigin-Agent-Cluster: ?0",
             },
             Example {
@@ -244,17 +243,13 @@ impl Rule for OriginIsolatedHeaderValid {
                 ));
             }
 
-            // `?1` is the boolean's true value and the one thing this field
-            // exists to say. What is left is `?0` — the check above admits no
-            // third string — so the entry below is about that value alone and
-            // carries its own sentence. The specification ignores it; this rule
-            // reports it as advice, because a header was written and requests
-            // nothing that omitting it would not.
-            if val.eq("?1") {
-                return None;
-            }
-
-            Some(ctx.report(&ORIGIN_AGENT_CLUSTER_INVALID))
+            // `?1` and `?0` are the two strings the check above admits, and
+            // neither is reported. HTML ignores `?0`, but a browser that keys a
+            // document by origin when the header is absent, as Chromium does by
+            // default, reads it as the opt-out, a site-keyed agent cluster, so
+            // it requests what an absent header does not give there.
+            // cite(MDN Origin-Agent-Cluster): "Requests a site-keyed agent cluster."
+            None
         };
         // Beside the value's verdict and not instead of it: the value is
         // judged whatever its parameters say, and a parameter written twice
@@ -293,7 +288,7 @@ impl Rule for OriginIsolatedHeaderValid {
 /// whether the response is a navigation, and on any other there is no
 /// document for the field to place.
 // cite(HTML § 7.1.2): "values that are not the structured header boolean true value (i.e., `?1`) will be ignored."
-const IGNORED: &str = ", which a browser ignores as it ignores an absent header, so the field requests no origin-keyed agent cluster: write `?1`";
+const IGNORED: &str = ", which a browser ignores as it ignores an absent header, so the field requests neither agent cluster: write `?1` for an origin-keyed one, or `?0` for a site-keyed one";
 
 /// Registers this rule into the engine's auto-collected catalogue.
 #[linkme::distributed_slice(crate::rules::REGISTERED_RULES)]
@@ -343,7 +338,7 @@ mod tests {
     #[case(Some("?1;X=1"), true)]
     #[case(Some("?1;x=1, ?1"), true)]
     #[case(Some(";x=1"), true)]
-    #[case(Some("?0"), true)]
+    #[case(Some("?0"), false)]
     #[case(Some("1"), true)]
     #[case(Some("?1, ?1"), true)]
     #[case(Some(""), true)]
@@ -378,12 +373,11 @@ mod tests {
         }
     }
 
-    /// Four ways to write something other than the true boolean, and each
-    /// answers under the id its own defect belongs to — a line with nothing on
-    /// it, a line with two things on it, and a line with one thing that is no
-    /// boolean are all the grammar broken, while `?0` is the grammar kept and
-    /// the preference declined. `unsafe-none`, `1` and `true` are the values
-    /// that used to answer under `?0`'s id: they are not booleans, and RFC 9651
+    /// Three ways to write something other than a boolean, and each answers
+    /// under the id its own defect belongs to — a line with nothing on it, a
+    /// line with two things on it, and a line with one thing that is no
+    /// boolean are all the grammar broken. `unsafe-none`, `1` and `true` are
+    /// the values that used to answer under `?0`'s retired id: they are not booleans, and RFC 9651
     /// § 4.2.8 admits exactly the two strings that are. The commas-only value
     /// is the one worth pinning for its own reason: it holds octets and no
     /// member, which is the same reading `Content-Length` makes of `,,`.
@@ -396,7 +390,6 @@ mod tests {
             ("unsafe-none", "origin_agent_cluster_malformed"),
             ("1", "origin_agent_cluster_malformed"),
             ("true", "origin_agent_cluster_malformed"),
-            ("?0", "origin_agent_cluster_invalid"),
         ] {
             let tx = crate::test_helpers::make_test_transaction_with_response(
                 200,
@@ -412,12 +405,10 @@ mod tests {
             )
             .expect("a finding");
             assert_eq!(found.violation, id, "{value}");
-            // Every shape but the false boolean fails to parse, and a browser
-            // ignores it exactly as it ignores `?0`; only `?0`'s own sentence
-            // says that in other words, since it is well-formed.
-            assert_eq!(
+            // Every shape fails to parse, and a browser ignores it as it
+            // ignores an absent header.
+            assert!(
                 found.message.ends_with(IGNORED),
-                id != "origin_agent_cluster_invalid",
                 "{value}: {}",
                 found.message
             );
@@ -489,25 +480,23 @@ mod tests {
         Ok(())
     }
 
-    /// The finding quotes the value back even though the catalogue holds the
-    /// sentence: `?0` is the only value that can reach this entry, so naming it
-    /// costs nothing at the site and an operator still reads which value
-    /// arrived.
+    /// The false boolean is not reported: it is the opt-out a browser keying
+    /// documents by origin by default honours, not a no-op.
     #[test]
-    fn the_false_boolean_is_named_in_the_message() {
-        let rule = OriginIsolatedHeaderValid;
+    fn the_false_boolean_is_not_reported() {
         let tx = crate::test_helpers::make_test_transaction_with_response(
             200,
             &[("origin-agent-cluster", "?0")],
         );
-        let v = crate::test_helpers::run_rule(
-            &rule,
+        let found = crate::test_helpers::run_rule_all(
+            &OriginIsolatedHeaderValid,
             &tx,
             &crate::transaction_history::TransactionHistory::empty(),
-            &crate::test_helpers::make_test_config_with_enabled_rules(&[rule.id()]),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "origin_isolated_header_valid",
+            ]),
         );
-        assert!(v.is_some());
-        assert!(v.unwrap().message.contains("?0"));
+        assert!(found.is_empty(), "{found:?}");
     }
 
     #[test]
@@ -537,7 +526,7 @@ mod tests {
         let rule = OriginIsolatedHeaderValid;
         let tx = crate::test_helpers::make_test_transaction_with_response(
             200,
-            &[("origin-agent-cluster", "?0")],
+            &[("origin-agent-cluster", "unsafe-none")],
         );
         let v = crate::test_helpers::run_rule(
             &rule,

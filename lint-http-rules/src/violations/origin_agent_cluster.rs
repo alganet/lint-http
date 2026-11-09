@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: ISC
 
 //! `Origin-Agent-Cluster` defects — a response header whose whole value is one
-//! structured-field boolean, and the three ways a sender writes something else.
+//! structured-field boolean, and the ways a sender writes something that is
+//! not one.
 //!
 //! **The first subject here that exists for a single rule.** Every other one is
 //! shared: a production several fields write their values in, a field two
@@ -29,19 +30,20 @@
 //! value must be a boolean, which is an Item and not a List; and any value that
 //! is not the true value `?1` is ignored. The first is a grammar, so writing a
 //! list, writing nothing, or writing something a boolean's production does not
-//! admit breaks it. The second is not — `?0` is a perfectly well-formed
-//! boolean — which is why the entry for it is `_invalid` rather than
-//! `_malformed`, and why this crate reports something the specification is
-//! content to drop on the floor: a server that wrote `?0` meant to ask for
-//! something, and is not getting it.
+//! admit breaks it, and those are the entries here.
+//!
+//! **`?0` is not reported.** It is a well-formed boolean, and it is not the
+//! no-op HTML's sentence makes it: a browser keying documents by origin when
+//! the header is absent, as Chromium does by default, reads `?0` as a request
+//! for a site-keyed agent cluster, the one that lets `document.domain` relax
+//! the same-origin check, and MDN documents it as that request. An entry that
+//! said `?0` asks for what an absent header gives was retired for it.
 //!
 //! **`unsafe-none` is not that, and used to be filed as though it were.** The
 //! two entries divided the value by whether it was written once, so `?0` and
 //! `unsafe-none` arrived under one id and one sentence calling each of them
 //! invalid — while RFC 9651 § 4.2.8 admits exactly two strings and `?0` is one
-//! of them. The line falls between a boolean the sender wrote false and a value
-//! whose parse never reaches a boolean at all: the first is a preference the
-//! document declines to honour, the second is a field a recipient cannot read.
+//! of them.
 
 use crate::lint::{Severity, Strength};
 use crate::rules::SpecRef;
@@ -60,11 +62,9 @@ defects! {
     /// The header is written and no boolean is written on it: an empty value,
     /// or one made of nothing but the commas of a list.
     ///
-    /// Separated from the value that is merely not `?1` because the senders
-    /// differ and so does the fix. A `?0` is a server stating a preference this
-    /// crate disagrees with; an empty value is a server that meant to state one
-    /// and emitted nothing — a template that expanded to nothing, or a proxy
-    /// that dropped the value and kept the line.
+    /// An empty value is a server that meant to state a preference and emitted
+    /// nothing — a template that expanded to nothing, or a proxy that dropped
+    /// the value and kept the line.
     ///
     /// `error`, off the keyword: HTML binds the sender to a boolean, and a
     /// recipient handed none ignores the header, so the origin-keyed agent
@@ -76,7 +76,7 @@ defects! {
     ORIGIN_AGENT_CLUSTER_EMPTY = {
         id: "origin_agent_cluster_empty",
         title: "Origin-Agent-Cluster is written with no boolean on it",
-        message: "Origin-Agent-Cluster is written with no value, which a browser ignores as it ignores an absent header, so the field requests no origin-keyed agent cluster: write `?1`",
+        message: "Origin-Agent-Cluster is written with no value, which a browser ignores as it ignores an absent header, so the field requests neither agent cluster: write `?1` for an origin-keyed one, or `?0` for a site-keyed one",
         default_severity: Severity::Error,
         spec: &[HTML_7_1_2],
         strength: Strength::Must,
@@ -105,41 +105,6 @@ defects! {
         spec: &[HTML_7_1_2],
         strength: Strength::Must,
     }
-
-    /// One boolean, and it is the false one. `?1` is what requests an
-    /// origin-keyed agent cluster, so `?0` is a sender stating the other of the
-    /// field's two values — well-formed, and asking for what an absent header
-    /// already gives.
-    ///
-    /// **The document ignores it and this catalogue reports it**, which is a
-    /// deliberate step past what is quoted below, and the finding says so
-    /// rather than calling the value invalid. It is not invalid: § 4.2.8 of RFC
-    /// 9651 admits `?0` beside `?1`, and three hosts in a corpus of real
-    /// traffic send it — one of them on every response. What can be said is
-    /// narrower and is all this entry claims: a header was written and, having
-    /// been written, requests nothing that leaving it out would not.
-    ///
-    /// `info`, and not the `warn` this shipped as, for the same reason. A
-    /// severity is what a reader is asked to do about a finding, and there is
-    /// nothing to do here that is not a matter of taste — the message is
-    /// legible, the recipient's behaviour is exactly the specified one, and no
-    /// requirement in any document is unmet. The two entries above are
-    /// `error`: a field a recipient cannot read breaks the sentence that
-    /// binds its sender.
-    ///
-    /// The message is the catalogue's rather than the site's, which reverses
-    /// what this entry did before. The site formatted the value in because the
-    /// entry covered four of them; one boolean is left that can reach it, so
-    /// the sentence is known where the entry is written.
-    ///
-    // cite(HTML § 7.1.2): "values that are not the structured header boolean true value (i.e., `?1`) will be ignored."
-    ORIGIN_AGENT_CLUSTER_INVALID = {
-        id: "origin_agent_cluster_invalid",
-        title: "Origin-Agent-Cluster states the boolean's false value",
-        message: "Origin-Agent-Cluster is `?0`, the false value of the boolean it carries: well-formed, and requesting what an absent header already gives, since only `?1` asks for an origin-keyed agent cluster",
-        default_severity: Severity::Info,
-        spec: &[HTML_7_1_2],
-    }
 }
 
 #[cfg(test)]
@@ -151,11 +116,7 @@ mod tests {
     /// header that did.
     #[test]
     fn every_id_names_the_field_rather_than_the_rule_that_reads_it() {
-        for def in [
-            &ORIGIN_AGENT_CLUSTER_EMPTY,
-            &ORIGIN_AGENT_CLUSTER_MALFORMED,
-            &ORIGIN_AGENT_CLUSTER_INVALID,
-        ] {
+        for def in [&ORIGIN_AGENT_CLUSTER_EMPTY, &ORIGIN_AGENT_CLUSTER_MALFORMED] {
             assert!(
                 def.id.starts_with("origin_agent_cluster_"),
                 "{} is not spelled for the field",
@@ -172,26 +133,10 @@ mod tests {
     /// An entry leaves its message to the site exactly when the value that
     /// reaches it is not known here. `_malformed` is that one — a list or a
     /// token, and the operator's next question is which — while `_empty` has
-    /// nothing to quote back and `_invalid` has one boolean that can reach it.
+    /// nothing to quote back.
     #[test]
     fn an_entry_leaves_its_message_to_the_site_when_the_value_is_not_known_here() {
         assert!(!ORIGIN_AGENT_CLUSTER_EMPTY.message.is_empty());
         assert!(ORIGIN_AGENT_CLUSTER_MALFORMED.message.is_empty());
-        assert!(!ORIGIN_AGENT_CLUSTER_INVALID.message.is_empty());
-    }
-
-    /// The two entries about a field a recipient cannot read outrank the one
-    /// about a field it reads and is told to ignore.
-    #[test]
-    fn a_legible_value_is_advice_and_an_illegible_one_is_a_defect() {
-        assert_eq!(
-            ORIGIN_AGENT_CLUSTER_INVALID.default_severity,
-            Severity::Info
-        );
-        assert_eq!(ORIGIN_AGENT_CLUSTER_EMPTY.default_severity, Severity::Error);
-        assert_eq!(
-            ORIGIN_AGENT_CLUSTER_MALFORMED.default_severity,
-            Severity::Error
-        );
     }
 }
