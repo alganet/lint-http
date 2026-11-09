@@ -2763,25 +2763,35 @@ sources:
     snippet: If hint is a client hints token add it to hintSet
     cited_by:
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
-      line: 190
+      line: 197
     - file: lint-http-rules/src/violations/accept_ch.rs
-      line: 124
+      line: 138
+    - file: lint-http-rules/src/violations/accept_ch.rs
+      line: 170
   - label: accept_ch_valid (2)
     section: § 3.2
     snippet: If the top-level browsing context does not equal browsingContext, abort these steps.
     cited_by:
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
-      line: 144
+      line: 151
   - label: accept_ch_valid (3)
+    section: § 5
+    snippet: For each client hints token lowEntropyHint in the registry’s low entropy hint table, append lowEntropyHint to hintSet.
+    cited_by:
+    - file: lint-http-rules/src/rules/accept_ch_valid.rs
+      line: 230
+    - file: lint-http-rules/src/violations/accept_ch.rs
+      line: 169
+  - label: accept_ch_valid (4)
     section: § 7.1
     snippet: A client hints token is a byte-lowercase representation of one of Save-Data
     cited_by:
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
-      line: 191
+      line: 198
     - file: lint-http-rules/src/rules/critical_ch_valid.rs
       line: 183
     - file: lint-http-rules/src/violations/accept_ch.rs
-      line: 125
+      line: 139
   - label: critical_ch_valid
     section: § 3.3
     snippet: If the top-level browsing context does not equal browsingContext, abort these steps.
@@ -3285,7 +3295,7 @@ sources:
     snippet: The Device-Memory header was standardized as Sec-CH-Device-Memory and the new name is now preferred.
     cited_by:
     - file: lint-http-rules/src/violations/accept_ch.rs
-      line: 160
+      line: 205
 - label: MDN Downlink
   url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Downlink
   fragments:
@@ -3293,7 +3303,7 @@ sources:
     snippet: A server first needs to opt in to receive the Downlink header by sending the Accept-CH response header containing Downlink.
     cited_by:
     - file: lint-http-rules/src/violations/accept_ch.rs
-      line: 164
+      line: 209
 - label: MDN DPR
   url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/DPR
   fragments:
@@ -3301,9 +3311,9 @@ sources:
     snippet: The DPR header was standardized as Sec-CH-DPR and the new name is now preferred.
     cited_by:
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
-      line: 200
+      line: 207
     - file: lint-http-rules/src/violations/accept_ch.rs
-      line: 159
+      line: 204
 - label: MDN ECT
   url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/ECT
   fragments:
@@ -3311,7 +3321,7 @@ sources:
     snippet: A server first needs to opt in to receive the ECT header by sending the Accept-CH response header containing ECT.
     cited_by:
     - file: lint-http-rules/src/violations/accept_ch.rs
-      line: 165
+      line: 210
 - label: MDN Expect-CT
   url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Expect-CT
   fragments:
@@ -3365,9 +3375,9 @@ sources:
     snippet: A server first needs to opt in to receive the RTT header by sending the Accept-CH response header containing RTT.
     cited_by:
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
-      line: 196
+      line: 203
     - file: lint-http-rules/src/violations/accept_ch.rs
-      line: 163
+      line: 208
 - label: MDN Viewport-Width
   url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Viewport-Width
   fragments:
@@ -3375,7 +3385,7 @@ sources:
     snippet: The Viewport-Width header was standardized as Sec-CH-Viewport-Width and the new name is now preferred.
     cited_by:
     - file: lint-http-rules/src/violations/accept_ch.rs
-      line: 161
+      line: 206
 - label: MDN Width
   url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Width
   fragments:
@@ -3383,7 +3393,7 @@ sources:
     snippet: The Width header was standardized as Sec-CH-Width and the new name is now preferred.
     cited_by:
     - file: lint-http-rules/src/violations/accept_ch.rs
-      line: 162
+      line: 207
 - label: MDN X-XSS-Protection
   url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-XSS-Protection
   fragments:
@@ -9904,19 +9914,19 @@ sources:
     snippet: Its value MUST be an sf-list (Section 3.1 of [RFC8941]) whose members are Tokens (Section 3.3.4 of [RFC8941]).
     cited_by:
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
-      line: 168
+      line: 175
     - file: lint-http-rules/src/violations/accept_ch.rs
-      line: 87
+      line: 96
   - label: accept_ch_valid (2)
     section: § 3.1
     snippet: The opt-in MUST be ignored if delivered over non-secure transport (using a scheme different from HTTPS).
     cited_by:
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
-      line: 153
+      line: 160
     - file: lint-http-rules/src/rules/critical_ch_valid.rs
       line: 202
     - file: lint-http-rules/src/violations/accept_ch.rs
-      line: 195
+      line: 240
 - label: RFC 9000
   url: https://www.rfc-editor.org/rfc/rfc9000.html
   fragments:
@@ -20191,7 +20201,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 152
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
-      line: 125
+      line: 132
     - file: lint-http-rules/src/rules/cache_status_valid.rs
       line: 218
     - file: lint-http-rules/src/rules/cdn_cache_control_valid.rs
@@ -20245,7 +20255,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 803
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
-      line: 133
+      line: 140
     - file: lint-http-rules/src/rules/cache_status_valid.rs
       line: 226
     - file: lint-http-rules/src/rules/link_template_valid.rs

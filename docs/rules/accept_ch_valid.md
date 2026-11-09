@@ -10,7 +10,9 @@ SPDX-License-Identifier: ISC
 
 Reads each member of an `Accept-CH` response header for the type RFC 8942 §3.1 gives it: "Its value MUST be an sf-list (Section 3.1 of [RFC8941]) whose members are Tokens". A member of another type — a hint written as a String, an Inner List of hints, a number — is reported, with the Token to write, since a user agent matching the members against the hints it knows finds none there.
 
-**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. Whether a Token names a hint is read by its shape alone: Client Hints Infrastructure §3.2 keeps a member only if it is a client hints token, and every one of those is `save-data` or a `sec-ch-` name (§7.1, and the documents that add hints add prefixed ones), so a Token of neither shape — `ua-platform`, `platform` — is dropped, and is reported at `warn` with the prefixed name where the member reads as one. A prefixed name no document defines is not read: that is a question about a list that grows.
+**What this rule does not decide.** Whether the field parses as a List is `structured_headers_valid`'s finding, and a field that does not parse is not read here. Whether a Token names a hint is read by its shape alone: Client Hints Infrastructure §3.2 keeps a member only if it is a client hints token, and every one of those is `save-data` or a `sec-ch-` name (§7.1, and the documents that add hints add prefixed ones), so a Token of neither shape — `ua-model`, `platform` — is dropped, and is reported at `warn` with the prefixed name where the member reads as one. A prefixed name no document defines is not read: that is a question about a list that grows.
+
+**The hints sent by default.** `ua`, `ua-mobile` and `ua-platform` are dropped too, but each reads as a hint in §7.3's low-entropy table, which a user agent sends on every request with no opt-in: these are reported at `info` as redundant, with deleting the member as the repair.
 
 **The legacy names a browser still sends.** Chromium, the engine that sends client hints, still decodes `dpr`, `width`, `viewport-width` and `device-memory` and sends the old header for each, and MDN marks each name deprecated, standardized under a `Sec-CH-` one that is now preferred: these are reported at `info` as obsolete, with the prefixed name. `rtt`, `downlink` and `ect` are not reported: no engine sends a prefixed form of the network hints, and MDN documents the opt-in by the unprefixed name, so renaming them would turn the hint off.
 
@@ -24,12 +26,14 @@ Reads each member of an `Accept-CH` response header for the type RFC 8942 §3.1 
 - [accept_ch_member_ignored](../violations/accept_ch_member_ignored.md) — An Accept-CH member names no client hint, and a user agent drops it
 - [accept_ch_member_invalid](../violations/accept_ch_member_invalid.md) — An Accept-CH member is not a Token
 - [accept_ch_member_obsolete](../violations/accept_ch_member_obsolete.md) — An Accept-CH member is a hint's legacy name, standardized under a Sec-CH- one
+- [accept_ch_member_redundant](../violations/accept_ch_member_redundant.md) — An Accept-CH member names no client hint, and the hint it reads as is sent by default
 
 ## Specifications
 
 - [RFC 8942 §3.1](https://www.rfc-editor.org/rfc/rfc8942.html#section-3.1): The Accept-CH Response Header Field — its value MUST be an sf-list whose members are Tokens, each a hint the server opts in to receive
 - [Client Hints Infrastructure §3.2](https://wicg.github.io/client-hints-infrastructure/#accept-ch-cache-definition): Integration with HTML: the steps that read each Accept-CH member as a field-name and keep it only if it is a client hints token
 - [Client Hints Infrastructure §7.1](https://wicg.github.io/client-hints-infrastructure/#client-hints-token-definition): Client hints token: the byte-lowercase form of Save-Data or of a `Sec-CH-` hint name, the list this document and the UA Client Hints one extend, every member of it either `save-data` or prefixed
+- [Client Hints Infrastructure §7.3](https://wicg.github.io/client-hints-infrastructure/#low-entropy-table): Low-entropy hint table: Save-Data, Sec-CH-UA, Sec-CH-UA-Mobile and Sec-CH-UA-Platform, the hints safe to send by default, which the request steps add to every hint set before the opted-in ones
 - [MDN DPR](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/DPR): DPR — a request header marked Deprecated and Non-standard, standardized as `Sec-CH-DPR`, the name now preferred; a server opts in to it with `Accept-CH: DPR`
 - [MDN Device-Memory](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Device-Memory): Device-Memory — a request header marked Deprecated, standardized as `Sec-CH-Device-Memory`, the name now preferred; a server opts in to it with `Accept-CH: Device-Memory`
 - [MDN Viewport-Width](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Viewport-Width): Viewport-Width — a request header marked Deprecated, standardized as `Sec-CH-Viewport-Width`, the name now preferred; a server opts in to it with `Accept-CH: Viewport-Width`
@@ -63,6 +67,13 @@ Accept-CH: Sec-CH-UA-Platform, "Sec-CH-UA-Model"
 ```http
 HTTP/1.1 200 OK
 Accept-CH: Sec-CH-UA-Platform, UA-Model
+```
+
+### ❌ Bad an early draft's name for a hint a user agent sends by default
+
+```http
+HTTP/1.1 200 OK
+Accept-CH: Sec-CH-UA-Model, UA-Mobile
 ```
 
 ### ❌ Bad a legacy hint name, standardized under a Sec-CH- one
