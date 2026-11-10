@@ -14,11 +14,15 @@
 //! field at all.
 //!
 //! **So every entry below is advice, and the ranking is a claim about how far
-//! each one misleads rather than about what it breaks.** Two of them are
-//! `info`: a response that says nothing, and a response whose advice is
-//! incomplete. The third is `warn`, because there the field does not merely
-//! omit something — it states the opposite of what the same message did, and a
-//! client that reads it stops asking.
+//! each one misleads rather than about what it breaks.** A response whose
+//! advice is incomplete is `info`; one saying `none` is `warn`, because there
+//! the field does not merely omit something — it states the opposite of what
+//! the same message did, and a client that reads it stops asking.
+//!
+//! **A `206` with no field at all is not here.** Its `Content-Range` names the
+//! unit it was served in, so the client already holds what the field would
+//! have told it; the entry that reported it argued the opposite and was
+//! retired.
 //!
 //! The subject is the field and not the rule, and three rules read it: one
 //! judges the value on its own, one reads it beside the `206` that carries it,
@@ -50,30 +54,6 @@ pub const RFC_9110_14_2: SpecRef = SpecRef {
 };
 
 defects! {
-    /// A `206 (Partial Content)` carrying no `Accept-Ranges` at all.
-    ///
-    /// The response proves the server supports range requests for this
-    /// resource — it just served one — and says nothing about which units, to a
-    /// client whose next act is likely to be resuming the transfer. That is
-    /// exactly what the field is for, and the quoted sentence is the only place
-    /// the specification says so.
-    ///
-    /// **`info`, and nothing here is close to a requirement.** § 15.3.7 does
-    /// list the fields a 206 MUST generate — `Date`, `Cache-Control`, `ETag`,
-    /// `Expires`, `Content-Location`, `Vary` — and this field is not among
-    /// them. So the finding is a suggestion with a sentence behind it, which is
-    /// the weakest thing this catalogue holds an entry for and worth saying out
-    /// loud: an operator who wants advisory findings silenced silences this one.
-    ///
-    // cite(RFC 9110 § 14.3): "to indicate that it supports byte range requests for that target resource, thereby encouraging its use by the client for future partial requests on the same request path."
-    ACCEPT_RANGES_MISSING = {
-        id: "accept_ranges_missing",
-        title: "A partial response advertises no range units",
-        message: "",
-        default_severity: Severity::Info,
-        spec: &[RFC_9110_14_3],
-    }
-
     /// `none` written where the same message shows range requests working:
     /// beside a real unit in one field value, or in a `206` that has just
     /// fulfilled a range request.
@@ -87,8 +67,8 @@ defects! {
     /// it. Splitting them would give one defect two ids and one fix — delete
     /// `none` — two names.
     ///
-    /// `warn` and not `info` like its neighbours: the other two entries leave a
-    /// client under-informed, and this one sends it away. A client that reads
+    /// `warn` and not `info` like its neighbours: they leave a client
+    /// under-informed, and this one sends it away. A client that reads
     /// `none` and believes it stops making range requests on a path where they
     /// work.
     ///
@@ -167,19 +147,15 @@ mod tests {
     use super::*;
 
     /// The ranking is the subject's whole argument, so it is asserted rather
-    /// than left to three separate readings: saying the opposite of what the
-    /// message did outranks saying too little about it.
+    /// than left to separate readings: saying the opposite of what the message
+    /// did outranks saying too little about it.
     #[test]
     fn stating_the_opposite_outranks_saying_too_little() {
         assert!(
-            ACCEPT_RANGES_MISSING.default_severity
+            ACCEPT_RANGES_UNIT_MISSING.default_severity
                 < ACCEPT_RANGES_NONE_CONFLICTING.default_severity
         );
-        assert_eq!(
-            ACCEPT_RANGES_MISSING.default_severity,
-            ACCEPT_RANGES_UNIT_MISSING.default_severity
-        );
-        assert_eq!(ACCEPT_RANGES_MISSING.default_severity, Severity::Info);
+        assert_eq!(ACCEPT_RANGES_UNIT_MISSING.default_severity, Severity::Info);
         assert_eq!(ACCEPT_RANGES_IGNORED.default_severity, Severity::Info);
     }
 

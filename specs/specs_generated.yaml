@@ -5539,7 +5539,7 @@ sources:
     snippet: Such a response SHOULD include an Accept-Patch response header as described in Section 3.1 to notify the client what patch document media types are supported.
     cited_by:
     - file: lint-http-rules/src/violations/accept_patch.rs
-      line: 76
+      line: 72
   - label: accept_patch_header_valid
     section: § 1
     snippet: Furthermore, this document uses the ABNF syntax defined in Section 2.1 of [RFC2616].
@@ -5617,7 +5617,7 @@ sources:
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 76
     - file: lint-http-rules/src/violations/accept_patch.rs
-      line: 77
+      line: 73
   - label: patch_method_content_type_match
     section: § 3.1
     snippet: The presence of a specific patch document format in this header indicates that that specific format is allowed on the resource identified by the Request-URI.
@@ -5625,7 +5625,7 @@ sources:
     - file: lint-http-rules/src/rules/patch_method_content_type_match.rs
       line: 281
     - file: lint-http-rules/src/violations/accept_patch.rs
-      line: 104
+      line: 100
   - label: patch_partial_update
     section: § 2
     snippet: Note that entity-headers contained in the request apply only to the contained patch document and MUST NOT be applied to the resource being modified.
@@ -10518,82 +10518,76 @@ sources:
       line: 472
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 299
-  - label: accept_ranges_and_206_consistent
-    section: § 14
-    snippet: Range requests are an OPTIONAL feature of HTTP, designed so that recipients not implementing this feature (or not supporting it for the target resource) can respond as if it is a normal GET request without impacting interoperability.
+  - label: what advertising a unit is for
+    section: § 14.3
+    snippet: to indicate that it supports byte range requests for that target resource, thereby encouraging its use by the client for future partial requests on the same request path.
     cited_by:
-    - file: lint-http-rules/src/rules/accept_ranges_and_206_consistent.rs
-      line: 156
-    - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
-      line: 204
-    - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
-      line: 179
-    - file: lint-http-rules/src/rules/range_header_syntax.rs
-      line: 182
-  - label: accept_ranges_and_206_consistent (2)
+    - file: lint-http-rules/src/violations/accept_ranges.rs
+      line: 100
+  - label: accept_ranges_and_206_consistent
     section: § 14.2
     snippet: If all of the preconditions are true, the server supports the Range header field for the target resource, the received Range field-value contains a valid ranges-specifier with a range-unit supported for that target resource, and that ranges-specifier is satisfiable with respect to the selected representation, the server SHOULD send a 206 (Partial Content) response with content containing one or more partial representations that correspond to the satisfiable range-spec(s) requested.
     cited_by:
     - file: lint-http-rules/src/rules/accept_ranges_and_206_consistent.rs
-      line: 202
-  - label: accept_ranges_and_206_consistent (3)
+      line: 189
+  - label: accept_ranges_and_206_consistent (2)
     section: § 14.3
     snippet: A client MAY generate range requests regardless of having received an Accept-Ranges field.  The information only provides advice for the sake of improving performance and reducing unnecessary network transfers.
     cited_by:
     - file: lint-http-rules/src/rules/accept_ranges_and_206_consistent.rs
-      line: 157
+      line: 145
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 205
-  - label: accept_ranges_and_206_consistent (4)
+  - label: accept_ranges_and_206_consistent (3)
     section: § 14.3
     snippet: A server that does not support any kind of range request for the target resource MAY send
     cited_by:
     - file: lint-http-rules/src/rules/accept_ranges_and_206_consistent.rs
-      line: 171
+      line: 158
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 213
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 266
-  - label: accept_ranges_and_206_consistent (5)
+  - label: accept_ranges_and_206_consistent (4)
     section: § 14.3
     snippet: The "Accept-Ranges" field in a response indicates whether an upstream server supports range requests for the target resource.
     cited_by:
     - file: lint-http-rules/src/rules/accept_ranges_and_206_consistent.rs
-      line: 128
+      line: 122
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 190
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 142
     - file: lint-http-rules/src/rules/options_method_capabilities.rs
       line: 73
-  - label: accept_ranges_and_206_consistent (6)
+  - label: accept_ranges_and_206_consistent (5)
     section: § 14.3
     snippet: to advise the client not to attempt a range request on the same request path.  The range unit "none" is reserved for this purpose.
     cited_by:
     - file: lint-http-rules/src/rules/accept_ranges_and_206_consistent.rs
-      line: 172
+      line: 159
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 187
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 267
     - file: lint-http-rules/src/violations/accept_ranges.rs
-      line: 95
-  - label: what advertising a unit is for
-    section: § 14.3
-    snippet: to indicate that it supports byte range requests for that target resource, thereby encouraging its use by the client for future partial requests on the same request path.
+      line: 75
+  - label: accept_ranges_and_206_consistent (6)
+    section: § 14.4
+    snippet: The "Content-Range" header field is sent in a single part 206 (Partial Content) response to indicate the partial range of the selected representation enclosed as the message content, sent in each part of a multipart 206 response to indicate the range enclosed within each body part (Section 14.6), and sent in 416 (Range Not Satisfiable) responses to provide information about the selected representation.
     cited_by:
     - file: lint-http-rules/src/rules/accept_ranges_and_206_consistent.rs
-      line: 158
-    - file: lint-http-rules/src/violations/accept_ranges.rs
-      line: 68
-    - file: lint-http-rules/src/violations/accept_ranges.rs
-      line: 120
+      line: 144
+    - file: lint-http-rules/src/rules/range_request_and_caching.rs
+      line: 194
+    - file: lint-http-rules/src/violations/content_range.rs
+      line: 307
   - label: accept_ranges_and_206_consistent (7)
     section: § 15.3.7
     snippet: The 206 (Partial Content) status code indicates that the server is successfully fulfilling a range request for the target resource by transferring one or more parts of the selected representation.
     cited_by:
     - file: lint-http-rules/src/rules/accept_ranges_and_206_consistent.rs
-      line: 134
+      line: 128
     - file: lint-http-rules/src/rules/cache_coherence.rs
       line: 69
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
@@ -10603,6 +10597,16 @@ sources:
     - file: lint-http-rules/src/violations/status.rs
       line: 352
   - label: accept_ranges_on_partial_content
+    section: § 14
+    snippet: Range requests are an OPTIONAL feature of HTTP, designed so that recipients not implementing this feature (or not supporting it for the target resource) can respond as if it is a normal GET request without impacting interoperability.
+    cited_by:
+    - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
+      line: 204
+    - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
+      line: 179
+    - file: lint-http-rules/src/rules/range_header_syntax.rs
+      line: 182
+  - label: accept_ranges_on_partial_content (2)
     section: § 14.2
     snippet: A server MUST ignore a Range header field received with a request method that is unrecognized or for which range handling is not defined.
     cited_by:
@@ -10610,7 +10614,7 @@ sources:
       line: 178
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 605
-  - label: accept_ranges_on_partial_content (2)
+  - label: accept_ranges_on_partial_content (3)
     section: § 14.2
     snippet: An origin server MUST ignore a Range header field that contains a range unit it does not understand.
     cited_by:
@@ -10621,8 +10625,8 @@ sources:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
       line: 375
     - file: lint-http-rules/src/violations/accept_ranges.rs
-      line: 154
-  - label: accept_ranges_on_partial_content (3)
+      line: 134
+  - label: accept_ranges_on_partial_content (4)
     section: § 14.2
     snippet: If all of the preconditions are true, the server supports the Range header field for the target resource, the received Range field-value contains a valid ranges-specifier, and either the range-unit is not supported for that target resource or the ranges-specifier is unsatisfiable with respect to the selected representation, the server SHOULD send a 416 (Range Not Satisfiable) response.
     cited_by:
@@ -10630,7 +10634,7 @@ sources:
       line: 247
     - file: lint-http-rules/src/violations/status.rs
       line: 459
-  - label: accept_ranges_on_partial_content (4)
+  - label: accept_ranges_on_partial_content (5)
     section: § 14.2
     snippet: The "Range" header field on a GET request modifies the method semantics to request transfer of only one or more subranges of the selected representation data (Section 8.1), rather than the entire selected representation.
     cited_by:
@@ -10640,7 +10644,7 @@ sources:
       line: 131
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
       line: 255
-  - label: accept_ranges_on_partial_content (5)
+  - label: accept_ranges_on_partial_content (6)
     section: § 14.3
     snippet: Conversely, a client MUST NOT assume that receiving an Accept-Ranges field means that future range requests will return partial responses.
     cited_by:
@@ -10648,25 +10652,25 @@ sources:
       line: 270
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 304
-  - label: accept_ranges_on_partial_content (6)
+  - label: accept_ranges_on_partial_content (7)
     section: § 15.3.7
     snippet: A client MUST inspect a 206 response's Content-Type and Content-Range field(s) to determine what parts are enclosed and whether additional requests are needed.
     cited_by:
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 271
-  - label: accept_ranges_on_partial_content (7)
+  - label: accept_ranges_on_partial_content (8)
     section: § 15.5.17
     snippet: Thus, clients cannot depend on receiving a 416 (Range Not Satisfiable) response even when it is most appropriate.
     cited_by:
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 249
-  - label: accept_ranges_on_partial_content (8)
+  - label: accept_ranges_on_partial_content (9)
     section: § A
     snippet: Range = ranges-specifier
     cited_by:
     - file: lint-http-rules/src/rules/accept_ranges_on_partial_content.rs
       line: 40
-  - label: accept_ranges_on_partial_content (9)
+  - label: accept_ranges_on_partial_content (10)
     section: § A
     snippet: range-unit = token ranges-specifier = range-unit "=" range-set
     cited_by:
@@ -13245,7 +13249,7 @@ sources:
     - file: lint-http-rules/src/helpers/content_range.rs
       line: 86
     - file: lint-http-rules/src/rules/accept_ranges_and_206_consistent.rs
-      line: 189
+      line: 176
   - label: lint-http-rules/src/helpers/content_range.rs (2)
     section: § 14.1.1
     snippet: A valid ranges-specifier is "satisfiable" if it contains at least one range-spec that is satisfiable, as defined by the indicated range-unit.
@@ -14343,7 +14347,7 @@ sources:
     - file: lint-http-rules/src/helpers/same_request.rs
       line: 40
     - file: lint-http-rules/src/rules/accept_ranges_and_206_consistent.rs
-      line: 159
+      line: 146
     - file: lint-http-rules/src/rules/status_206_required_fields.rs
       line: 41
     - file: lint-http-rules/src/rules/vary_consistent.rs
@@ -15407,20 +15411,12 @@ sources:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
       line: 460
   - label: range_request_and_caching (4)
-    section: § 14.4
-    snippet: The "Content-Range" header field is sent in a single part 206 (Partial Content) response to indicate the partial range of the selected representation enclosed as the message content, sent in each part of a multipart 206 response to indicate the range enclosed within each body part (Section 14.6), and sent in 416 (Range Not Satisfiable) responses to provide information about the selected representation.
-    cited_by:
-    - file: lint-http-rules/src/rules/range_request_and_caching.rs
-      line: 194
-    - file: lint-http-rules/src/violations/content_range.rs
-      line: 307
-  - label: range_request_and_caching (5)
     section: § 14.6
     snippet: Despite the name, the "multipart/byteranges" media type is not limited to byte ranges.
     cited_by:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
       line: 197
-  - label: range_request_and_caching (6)
+  - label: range_request_and_caching (5)
     section: § 15.3.7.2
     snippet: To avoid confusion with single-part responses, a server MUST NOT generate a Content-Range header field in the HTTP header section of a multiple part response (this field will be sent in each part instead).
     cited_by:
@@ -15428,13 +15424,13 @@ sources:
       line: 195
     - file: lint-http-rules/src/violations/content_range.rs
       line: 280
-  - label: range_request_and_caching (7)
+  - label: range_request_and_caching (6)
     section: § 15.3.7.3
     snippet: A client that has received multiple partial responses to GET requests on a target resource MAY combine those responses into a larger continuous range if they share the same strong validator.
     cited_by:
     - file: lint-http-rules/src/rules/range_request_and_caching.rs
       line: 374
-  - label: range_request_and_caching (8)
+  - label: range_request_and_caching (7)
     section: § 15.3.7.3
     snippet: These ranges can only be safely combined if they all have in common the same strong validator (Section 8.8.1).
     cited_by:

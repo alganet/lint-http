@@ -10,11 +10,11 @@ SPDX-License-Identifier: ISC
 
 Advice about one field, and one contradiction. `Accept-Ranges` tells a client which range units a resource supports, and a 206 (Partial Content) response is proof that it supports at least one — so what the two say together is worth reading, even though almost none of it is required.
 
-**No `Accept-Ranges` on a 206** is reported as advice rather than as a violation. RFC 9110 §14.3 says a client "MAY generate range requests regardless of having received an Accept-Ranges field" and that the field "only provides advice for the sake of improving performance and reducing unnecessary network transfers"; §14 makes range requests an OPTIONAL feature of HTTP altogether. A server that omits the field is conforming, and this rule used to describe it as a SHOULD that no sentence supports. §15.3.7 does list the header fields a 206 MUST carry — Date, Cache-Control, ETag, Expires, Content-Location and Vary — and `Accept-Ranges` is not one of them. That list is `status_206_required_fields`'s reading; here it is quoted only to place `Accept-Ranges` outside it.
+**No `Accept-Ranges` on a 206** is not reported. The 206's `Content-Range` names the unit it was served in (RFC 9110 §14.4), so a client resuming the transfer already knows a unit the resource supports, which is all the field would have told it: RFC 9110 §14.3 says a client "MAY generate range requests regardless of having received an Accept-Ranges field", and a browser's download code reads a 206 carrying `Content-Range` as a resource that supports range requests. §15.3.7 does list the header fields a 206 MUST carry — Date, Cache-Control, ETag, Expires, Content-Location and Vary — and `Accept-Ranges` is not one of them. That list is `status_206_required_fields`'s reading.
 
 **`Accept-Ranges: none` on a 206** is the contradiction. The permission to send `none` is granted to "a server that does not support any kind of range request for the target resource", and a 206 is that server successfully fulfilling one. The range unit `none` is reserved for saying that. Beside a real unit it contradicts the field itself on any status, which `accept_ranges_values_valid` reports, so here it is reported when it stands alone.
 
-**A `Content-Range` unit the field does not advertise** sits on the same advisory footing as the first finding: a 206 is sent when the request's range unit is supported for the target resource (§14.2), so an advertisement that leaves that unit out is incomplete advice, not a violation.
+**A `Content-Range` unit the field does not advertise** is advice: a 206 is sent when the request's range unit is supported for the target resource (§14.2), so an advertisement that leaves that unit out is incomplete advice, not a violation.
 
 **The trailer section counts.** §14.3 permits `Accept-Ranges` in a trailer section — the rule reads both sections, so a response that advertises after its content is not reported for advertising nothing.
 
@@ -22,7 +22,6 @@ Advice about one field, and one contradiction. `Accept-Ranges` tells a client wh
 
 ## Violations
 
-- [accept_ranges_missing](../violations/accept_ranges_missing.md) — A partial response advertises no range units
 - [accept_ranges_none_conflicting](../violations/accept_ranges_none_conflicting.md) — Accept-Ranges says 'none' where range requests demonstrably work
 - [accept_ranges_unit_missing](../violations/accept_ranges_unit_missing.md) — A range unit in use is absent from what the response advertises
 
@@ -75,7 +74,7 @@ Content-Range: bytes 0-499/1234
 Accept-Ranges: none
 ```
 
-### ❌ Bad — advice: no field to resume from
+### ✅ Good — the `Content-Range` names the unit to resume in
 
 ```http
 HTTP/1.1 206 Partial Content

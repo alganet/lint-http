@@ -1182,10 +1182,6 @@ severity = "warn"
 # A range is requested outside what the resource advertised
 severity = "info"
 
-[violations.accept_ranges_missing]
-# A partial response advertises no range units
-severity = "info"
-
 [violations.accept_ranges_none_conflicting]
 # Accept-Ranges says 'none' where range requests demonstrably work
 severity = "warn"
