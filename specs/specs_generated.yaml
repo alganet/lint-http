@@ -11374,7 +11374,7 @@ sources:
     snippet: Metadata in the response header fields refer to the target resource and its selected representation after the requested action was applied.
     cited_by:
     - file: lint-http-rules/src/rules/content_encoding_and_type_consistent.rs
-      line: 281
+      line: 282
   - label: content_encoding_registered
     section: § 12.5.3
     snippet: codings = content-coding / "identity" / "*"
@@ -12212,7 +12212,7 @@ sources:
     - file: lint-http-rules/src/rules/compression_and_transfer_encoding_consistent.rs
       line: 238
     - file: lint-http-rules/src/rules/content_encoding_and_type_consistent.rs
-      line: 211
+      line: 212
     - file: lint-http-rules/src/rules/host_header.rs
       line: 261
     - file: lint-http-rules/src/rules/language_tag_syntax.rs
@@ -12770,7 +12770,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ranges_values_valid.rs
       line: 390
     - file: lint-http-rules/src/rules/content_encoding_and_type_consistent.rs
-      line: 209
+      line: 210
     - file: lint-http-rules/src/rules/language_tag_syntax.rs
       line: 262
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
@@ -12830,7 +12830,7 @@ sources:
     - file: lint-http-rules/src/rules/connection_header_tokens_valid.rs
       line: 93
     - file: lint-http-rules/src/rules/content_encoding_and_type_consistent.rs
-      line: 210
+      line: 211
     - file: lint-http-rules/src/rules/content_encoding_registered.rs
       line: 251
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
@@ -13140,7 +13140,7 @@ sources:
     - file: lint-http-rules/src/rules/compression_and_transfer_encoding_consistent.rs
       line: 183
     - file: lint-http-rules/src/rules/content_encoding_and_type_consistent.rs
-      line: 142
+      line: 143
     - file: lint-http-rules/src/rules/content_encoding_registered.rs
       line: 148
   - label: lint-http-rules/src/helpers/content_coding.rs (2)

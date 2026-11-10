@@ -32,8 +32,9 @@ pub struct ContentEncodingAndTypeConsistent;
 ///
 /// **The 304 half left with the entry it earned.** § 15.4.5 forbids
 /// *representation metadata*, which is a class of five fields and not this one,
-/// and a rule that reads `Content-Encoding` can answer for one member of it:
-/// the member no 304 in the wild sends. `status_304_representation_metadata`
+/// and a rule that reads `Content-Encoding` can answer for one member of it,
+/// which a 304 sends far less often than `Content-Type`, but does send.
+/// `status_304_representation_metadata`
 /// reads the class and declares
 /// [`STATUS_304_METADATA_FORBIDDEN`](crate::violations::status::STATUS_304_METADATA_FORBIDDEN).
 /// Keeping a second report site here would draw one entry twice on a 304
