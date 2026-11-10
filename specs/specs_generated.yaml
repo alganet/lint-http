@@ -16721,6 +16721,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/cache_control_present.rs
       line: 141
+    - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
+      line: 224
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 848
   - label: cache_validation_chain
@@ -16831,6 +16833,14 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_nonce_valid.rs
       line: 104
+  - label: etag_or_last_modified_present
+    section: § 5.2.2.4
+    snippet: The no-cache response directive, in its unqualified form (without an argument), indicates that the response MUST NOT be used to satisfy any other request without forwarding it for validation and receiving a successful response; see Section 4.3.
+    cited_by:
+    - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
+      line: 178
+    - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
+      line: 318
   - label: expires_and_cache_control_consistent
     section: § 4.2.1
     snippet: If the max-age response directive (Section 5.2.2.1) is present, use its value, or If the Expires response header field (Section 5.3) is present, use its value minus the value of the Date response header field
@@ -16844,12 +16854,6 @@ sources:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
       line: 395
   - label: expires_and_cache_control_consistent (3)
-    section: § 5.2.2.4
-    snippet: The no-cache response directive, in its unqualified form (without an argument), indicates that the response MUST NOT be used to satisfy any other request without forwarding it for validation and receiving a successful response; see Section 4.3.
-    cited_by:
-    - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 318
-  - label: expires_and_cache_control_consistent (4)
     section: § 5.3
     snippet: If a response includes a Cache-Control header field with the max-age directive (Section 5.2.2.1), a recipient MUST ignore the Expires header field.
     cited_by:
@@ -16859,7 +16863,7 @@ sources:
       line: 203
     - file: lint-http-rules/src/violations/expires.rs
       line: 111
-  - label: expires_and_cache_control_consistent (5)
+  - label: expires_and_cache_control_consistent (4)
     section: § 5.3
     snippet: In both these cases, the value in Expires is only intended for recipients that have not yet implemented the Cache-Control header field.
     cited_by:
@@ -16947,6 +16951,8 @@ sources:
       line: 635
     - file: lint-http-rules/src/rules/cache_coherence.rs
       line: 362
+    - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
+      line: 179
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
       line: 260
   - label: lint-http-rules/src/helpers/cache_control.rs (4)
