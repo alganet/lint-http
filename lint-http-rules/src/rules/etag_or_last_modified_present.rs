@@ -168,14 +168,39 @@ impl Rule for EtagOrLastModifiedPresent {
                 &tx.request.headers,
                 &resp.headers,
             ) {
+                // When the full refetch comes is the response's own: a bare
+                // `no-cache` sends every reuse to the origin however fresh the
+                // copy, and an explicit lifetime already spent on arrival makes
+                // it stale at once; with no validator to send, each of those
+                // validations is the whole response again. A response stating
+                // no lifetime is left to a heuristic a cache may or may not
+                // apply, so it keeps "once it is stale".
+                // cite(RFC 9111 § 5.2.2.4): "The no-cache response directive, in its unqualified form (without an argument), indicates that the response MUST NOT be used to satisfy any other request without forwarding it for validation and receiving a successful response; see Section 4.3."
+                // cite(RFC 9111 § 4.2): "response_is_fresh = (freshness_lifetime > current_age)"
+                let when =
+                    if crate::helpers::cache_control::has_unqualified(&resp.headers, "no-cache") {
+                        "a cache holding it must revalidate it before each reuse, as its no-cache \
+                     asks, and with no validator to send fetches it in full every time"
+                    } else if states_a_lifetime(&resp.headers)
+                        && !crate::helpers::cache_control::fresh_when_observed(
+                            &resp.headers,
+                            tx.departed(),
+                            tx.timestamp,
+                        )
+                    {
+                        "its stated lifetime was already spent when it arrived, so a cache holding \
+                     it fetches it in full on every reuse"
+                    } else {
+                        "a cache holding it fetches it in full again once it is stale"
+                    };
                 Some(ctx.report_with(
                     &VALIDATOR_MISSING,
-                    "Response 200 carries neither ETag nor Last-Modified, so no later request can \
-                     be conditional on it: a cache holding it fetches it in full again once it is \
-                     stale, and a client changing the resource cannot ask the server to refuse if \
-                     someone else changed it first; send either validator wherever its value can \
-                     be determined"
-                        .into(),
+                    format!(
+                        "Response 200 carries neither ETag nor Last-Modified, so no later request \
+                         can be conditional on it: {when}, and a client changing the resource \
+                         cannot ask the server to refuse if someone else changed it first; send \
+                         either validator wherever its value can be determined"
+                    ),
                 ))
             } else {
                 Some(ctx.report_with(
@@ -191,6 +216,17 @@ impl Rule for EtagOrLastModifiedPresent {
         };
         Vec::from_iter(finding())
     }
+}
+
+/// Whether the response states a freshness lifetime of its own, in
+/// `Cache-Control` or `Expires`, rather than leaving one to a cache's
+/// heuristic.
+// cite(RFC 9111 § 4.2.2): "Since origin servers do not always provide explicit expiration times, a cache MAY assign a heuristic expiration time when an explicit time is not specified, employing algorithms that use other field values (such as the Last-Modified time) to estimate a plausible expiration time."
+fn states_a_lifetime(headers: &hyper::HeaderMap) -> bool {
+    use crate::helpers::cache_control::delta_seconds;
+    delta_seconds(headers, "max-age").is_some()
+        || delta_seconds(headers, "s-maxage").is_some()
+        || headers.contains_key("expires")
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -308,6 +344,37 @@ mod tests {
             message.contains("cannot ask the server to refuse"),
             "{message}"
         );
+    }
+
+    /// When the full refetch comes is the response's own: every reuse under a
+    /// bare `no-cache`, every reuse once an explicit lifetime is spent (here on
+    /// arrival), and "once it is stale" where a lifetime remains or none is
+    /// stated, which leaves the heuristic to the cache.
+    #[rstest]
+    #[case(&[("cache-control", "no-cache")], "before each reuse")]
+    #[case(&[("cache-control", "max-age=3600, no-cache")], "before each reuse")]
+    #[case(&[("cache-control", "no-cache=\"set-cookie\", max-age=3600")], "once it is stale")]
+    #[case(&[("cache-control", "max-age=0")], "already spent when it arrived")]
+    #[case(&[("cache-control", "max-age=60"), ("age", "120")], "already spent when it arrived")]
+    #[case(&[("expires", "0")], "already spent when it arrived")]
+    #[case(&[("cache-control", "max-age=3600")], "once it is stale")]
+    #[case(&[], "once it is stale")]
+    fn the_refetch_comes_when_the_response_says(
+        #[case] response: &[(&str, &str)],
+        #[case] says: &str,
+    ) {
+        let tx = crate::test_helpers::make_test_transaction_with_response(200, response);
+        let message = crate::test_helpers::run_rule(
+            &EtagOrLastModifiedPresent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "etag_or_last_modified_present",
+            ]),
+        )
+        .expect("a finding")
+        .message;
+        assert!(message.contains(says), "{message}");
     }
 
     /// § 8.8.3 grants `ETag` the trailer section, so a response whose tag
