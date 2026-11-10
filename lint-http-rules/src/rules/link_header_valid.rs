@@ -1180,10 +1180,15 @@ fn ext_value_defects(param: &str, value: &str) -> Vec<Defect> {
 /// things to fix, and this returned at the first of them.
 ///
 /// **Three early returns stay, and they are not the same shape.** A member with
-/// no `<`, no `>`, an octet no `URI-Reference` admits, or something other than
-/// `;`-delimited parameters after its `>` has not written one parameter badly —
-/// it has failed to be a `link-value` at all, and there is no member left to
-/// read parameters out of. Inside the walk the parse is the same kind of gate
+/// no `<`, no `>`, or something other than `;`-delimited parameters after its
+/// `>` has not written one parameter badly — it has failed to be a
+/// `link-value` at all, and there is no member left to read parameters out
+/// of. A target holding an octet no `URI-Reference` admits is not one of
+/// them: the brackets still bound it, the parameters after it are delimited
+/// as written, and a recipient reads them — Chromium parses
+/// `< /images/cat.jpg>; rel=prefetch` as a prefetch. Returning there hid a
+/// duplicated `rel` or an unclosed quoted-string behind a space in the
+/// target, so the target's defect is reported and the walk goes on. Inside the walk the parse is the same kind of gate
 /// one parameter down: a segment that does not derive from `link-param` states
 /// one defect, and the checks below it want a name and a value it does not have.
 ///
@@ -1232,9 +1237,7 @@ fn link_value_defects(member: &str, is_response: bool) -> Vec<Defect> {
     };
     let (target, after) = rest.split_at(close);
 
-    if let Some(defect) = link_uri_reference_defect("target", target) {
-        return vec![defect];
-    }
+    let target_defect = link_uri_reference_defect("target", target);
 
     // `*( OWS ";" OWS link-param )` -- the repetition opens on a `;` and there
     // is no bracket around `link-param` inside it, so every `;` owes a
@@ -1243,20 +1246,24 @@ fn link_value_defects(member: &str, is_response: bool) -> Vec<Defect> {
     // for exactly the bracket this production does not have.
     let after = trim_ows(&after[1..]);
     if after.is_empty() {
-        return vec![missing_rel(member)];
+        return target_defect
+            .into_iter()
+            .chain([missing_rel(member)])
+            .collect();
     }
     let Some(params_src) = after.strip_prefix(';') else {
-        return vec![Defect::named(
+        return target_defect.into_iter().chain([Defect::named(
             &LINK_MEMBER_MALFORMED,
             format!(
                 "'{}' has '{}' after its '>', where the production admits only ';'-delimited parameters",
                 shown_in_finding(member),
                 shown_in_finding(after)
             ),
-        )];
+        )])
+        .collect();
     };
 
-    let mut out: Vec<Defect> = Vec::new();
+    let mut out: Vec<Defect> = target_defect.into_iter().collect();
     let mut seen: Vec<String> = Vec::new();
     // Read off the segments as written rather than off the parse, because the
     // requirement it answers is an absence claim. See the `rel` block after the
@@ -1993,6 +2000,30 @@ fn restricted_name_defect(name: &str, half: &str) -> Result<(), String> {
 mod tests {
     use super::*;
     use rstest::rstest;
+
+    /// A target holding an octet no `URI-Reference` admits is still bounded by
+    /// its brackets, and the parameters after it are read: a space in the
+    /// target used to hide a second `rel`, an unclosed quoted-string and an
+    /// empty parameter. The three structural failures still end the member.
+    #[rstest::rstest]
+    #[case("</a b>; rel=prefetch; rel=x", &["uri_character_forbidden", "link_rel_duplicated"])]
+    #[case("</a b>; title=\"x", &[
+            "uri_character_forbidden",
+            "quoted_string_delimiter_missing",
+            "link_rel_missing"
+        ])]
+    #[case("</a b>;; rel=prefetch", &["uri_character_forbidden", "link_param_empty"])]
+    #[case("</a%zz>; rel=prefetch; rel=x", &["percent_encoding_malformed", "link_rel_duplicated"])]
+    #[case("</a b>", &["uri_character_forbidden", "link_rel_missing"])]
+    #[case("</a b> x", &["uri_character_forbidden", "link_member_malformed"])]
+    #[case("</a b; rel=x", &["link_target_delimiter_missing"])]
+    fn a_target_defect_does_not_end_the_member(#[case] value: &str, #[case] ids: &[&str]) {
+        let found: Vec<&str> = validate_link(value, true)
+            .iter()
+            .map(|d| d.def.id)
+            .collect();
+        assert_eq!(found, ids, "{value}");
+    }
 
     /// Fixtures are octets rather than `&str` throughout, because two of the
     /// grammars this rule reads disagree about the octets above %x7E: `qdtext`
