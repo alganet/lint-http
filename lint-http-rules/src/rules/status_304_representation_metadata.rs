@@ -65,7 +65,7 @@ impl RuleMeta for Status304RepresentationMetadata {
     }
 
     fn description(&self) -> &'static str {
-        "A `304 (Not Modified)` exists to transfer as little as possible: the recipient already holds the representation, and RFC 9110 §15.4.5 lists the header fields the response owes — `Content-Location`, `Date`, `ETag`, `Vary`, `Cache-Control` and `Expires` — and then tells a sender not to generate *representation metadata* beyond them.\n\n**The prohibition is written against a class, and names no member of it.** §8.2 is where the class is defined and §8.3 to §8.7 enumerate it one field per subsection: `Content-Type`, `Content-Encoding`, `Content-Language`, `Content-Length` and `Content-Location`. This rule reads the first three.\n\n**The two it does not read are exempt by a sentence each, not by judgement.** `Content-Location` is on §15.4.5's own MUST list. `Content-Length` has an explicit MAY of its own in §8.6, where on a 304 it means the length of the `200` that was not sent; `no_body_for_1xx_204_304` documents the same carve-out from the other side.\n\n**One finding per field.** A response carrying `Content-Type` *and* `Content-Language` is two things to take off it, and each finding names the field and the value as written, so an operator can find the line.\n\n**The escape clause is read narrowly, and this is the rule's one judgement.** §15.4.5 permits metadata that \"exists for the purpose of guiding cache updates\", and its own example of that is a *validator* — `Last-Modified` where there is no `ETag`. A cache does update its stored header fields from a 304 (RFC 9111 §4.3.4), so a wide reading of the clause would permit every field and leave the SHOULD NOT with nothing to forbid. The narrow reading is taken: a field that describes the representation is the information transfer the status code was chosen to avoid, not a thing that guides the update.\n\n**Decided by the response, told by the entry it validates.** Whether to report is decided by the status code and a field beside it. What the finding says is read from the stored response the 304 validates, the newest earlier answer for this resource a cache could hold for the request, as later 304s updated it: a cache updates that response's fields from the 304 (RFC 9111 §3.2), so a value repeating the entry's changes nothing and costs its bytes, and one that differs, or that the entry lacked, relabels the stored content from then on. §3.2 lets a cache that stores processed content, as a browser does, keep its own `Content-Type` and `Content-Encoding`, and the finding says so for those two. Where no such answer was observed, it says what the status code is for."
+        "A `304 (Not Modified)` exists to transfer as little as possible: the recipient already holds the representation, and RFC 9110 §15.4.5 lists the header fields the response owes — `Content-Location`, `Date`, `ETag`, `Vary`, `Cache-Control` and `Expires` — and then tells a sender not to generate *representation metadata* beyond them.\n\n**The prohibition is written against a class, and names no member of it.** §8.2 is where the class is defined and §8.3 to §8.7 enumerate it one field per subsection: `Content-Type`, `Content-Encoding`, `Content-Language`, `Content-Length` and `Content-Location`. This rule reads the first three.\n\n**The two it does not read are exempt by a sentence each, not by judgement.** `Content-Location` is on §15.4.5's own MUST list. `Content-Length` has an explicit MAY of its own in §8.6, where on a 304 it means the length of the `200` that was not sent; `no_body_for_1xx_204_304` documents the same carve-out from the other side.\n\n**One finding per field.** A response carrying `Content-Type` *and* `Content-Language` is two things to take off it, and each finding names the field and the value as written, so an operator can find the line.\n\n**The escape clause is read narrowly, and this is the rule's one judgement.** §15.4.5 permits metadata that \"exists for the purpose of guiding cache updates\", and its own example of that is a *validator* — `Last-Modified` where there is no `ETag`. A cache does update its stored header fields from a 304 (RFC 9111 §4.3.4), so a wide reading of the clause would permit every field and leave the SHOULD NOT with nothing to forbid. The narrow reading is taken: a field that describes the representation is the information transfer the status code was chosen to avoid, not a thing that guides the update.\n\n**Decided by the response, told by the entry it validates.** Whether to report is decided by the status code and a field beside it. What the finding says is read from the stored response the 304 validates, the newest earlier answer for this resource a cache could hold for the request, as later 304s updated it, and only where the 304 selects that response for update by its validators (RFC 9111 §4.3.4): a strong `ETag` must be the stored one's, else no stored response is updated. A cache updates that response's fields from the 304 (RFC 9111 §3.2), so a value repeating the entry's changes nothing and costs its bytes, and one that differs, or that the entry lacked, relabels the stored content from then on. §3.2 lets a cache that stores processed content, as a browser does, keep its own `Content-Type` and `Content-Encoding`, and the finding says so for those two. Where no such answer was observed, it says what the status code is for."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -214,17 +214,18 @@ impl Rule for Status304RepresentationMetadata {
     }
 }
 
-/// The value the stored response this 304 validates holds for `name`, where an
-/// earlier answer the client had left one: `None` where none did, `Some(None)`
-/// where the entry carries no such field.
+/// The value the stored response this 304 updates holds for `name`, where an
+/// earlier answer the client had left one: `None` where none did, or where
+/// this 304 selects no stored response for update; `Some(None)` where the
+/// selected entry carries no such field.
 ///
-/// The walk is the one a cache's update leaves: newest first over the entries
-/// that could answer this request, a `304` carrying the field is the value it
-/// last wrote, a `304` without it changed nothing, and the full response that
-/// opened the entry ends the walk with what it carried. Read against the
-/// answers that had ended when this request left, so the entry is one the
-/// client certainly held.
-// cite(RFC 9111 § 4.3.4): "When a cache receives a 304 (Not Modified) response, it needs to identify stored responses that are suitable for updating with the new information provided, and then do so."
+/// The entry is the newest of § 4.3.4's initial set, the stored responses
+/// that could have been chosen for this request, as
+/// the 304s after it updated it, read against the answers that had ended when
+/// this request left, so it is one the client certainly held. A 304 updates it
+/// only where § 4.3.4 selects it, by validator ([`selects`]); one that selects
+/// it and carries the field writes the value the next is compared with.
+// cite(RFC 9111 § 4.3.4): "The initial set of stored responses to update are those that could have been chosen for that request -- i.e., those that meet the requirements in Section 4, except the last requirement to be fresh, able to be served stale, or just validated."
 // cite(RFC 9111 § 3.2): "When doing so, the cache MUST add each header field in the provided response to the stored response, replacing field values that are already present, with the following exceptions:"
 fn stored_value(
     history: &crate::transaction_history::TransactionHistory,
@@ -235,20 +236,58 @@ fn stored_value(
         &crate::http_transaction::RequestInfo,
     ) -> bool,
 ) -> Option<Option<String>> {
+    use crate::helpers::headers::combined_field_value_as_written;
+    use crate::helpers::validator::extract_validators_from_response;
     let had = history.complete_by(tx.departed_earliest());
+    let mut updates = Vec::new();
+    let mut entry = None;
     for (past, resp) in crate::helpers::stored_response::responses_since_invalidation(&had) {
         if !is_entry(past, &tx.request) {
             continue;
         }
-        let value = crate::helpers::headers::combined_field_value_as_written(&resp.headers, name);
-        if resp.status != 304 {
-            return Some(value);
-        }
-        if value.is_some() {
-            return Some(value);
+        if resp.status == 304 {
+            updates.push(resp);
+        } else {
+            entry = Some(resp);
+            break;
         }
     }
-    None
+    let entry = entry?;
+    let (mut etag, mut last_modified) = extract_validators_from_response(&entry.headers);
+    let mut value = combined_field_value_as_written(&entry.headers, name);
+    for update in updates.into_iter().rev() {
+        if !selects(&update.headers, etag.as_deref(), last_modified.as_deref()) {
+            continue;
+        }
+        let (new_etag, new_last_modified) = extract_validators_from_response(&update.headers);
+        etag = new_etag.or(etag);
+        last_modified = new_last_modified.or(last_modified);
+        value = combined_field_value_as_written(&update.headers, name).or(value);
+    }
+    let resp = tx.response.as_ref()?;
+    selects(&resp.headers, etag.as_deref(), last_modified.as_deref()).then_some(value)
+}
+
+/// Whether a 304 carrying `update` selects for update a stored response whose
+/// validators are `etag` and `last_modified`, as § 4.3.4 decides it: by a
+/// strong entity tag where the 304 carries one, else by the weak validators it
+/// carries, else only a stored response with no validator either.
+// cite(RFC 9111 § 4.3.4): "If the new response contains one or more "strong validators" (see Section 8.8.1 of [HTTP]), then each of those strong validators identifies a selected representation for update. All the stored responses in the initial set with one of those same strong validators are identified for update. If none of the initial set contains at least one of the same strong validators, then the cache MUST NOT use the new response to update any stored responses."
+// cite(RFC 9111 § 4.3.4): "If the new response contains no strong validators but does contain one or more "weak validators", and those validators correspond to one of the initial set's stored responses, then the most recent of those matching stored responses is identified for update."
+// cite(RFC 9111 § 4.3.4): "If the new response does not include any form of validator (such as where a client generates an If-Modified-Since request from a source other than the Last-Modified response header field), and there is only one stored response in the initial set, and that stored response also lacks a validator, then that stored response is identified for update."
+fn selects(update: &hyper::HeaderMap, etag: Option<&str>, last_modified: Option<&str>) -> bool {
+    use crate::helpers::validator::{extract_validators_from_response, normalize_etag};
+    let (new_etag, new_last_modified) = extract_validators_from_response(update);
+    match (new_etag.as_deref(), new_last_modified.as_deref()) {
+        // cite(RFC 9110 § 8.8.3.2): "two entity tags are equivalent if both are not weak and their opaque-tags match character-by-character."
+        (Some(tag), _) if !tag.starts_with("W/") => etag == Some(tag),
+        (None, None) => etag.is_none() && last_modified.is_none(),
+        (tag, date) => {
+            tag.zip(etag)
+                .is_some_and(|(new, old)| normalize_etag(new) == normalize_etag(old))
+                || date.is_some() && date == last_modified
+        }
+    }
 }
 
 /// [`stored_value`] where a cache that implements `must-understand` and one
@@ -481,12 +520,25 @@ mod tests {
     #[case::kept_by_one_kind_of_cache(&[(200, &[("content-type", "text/plain")][..]), (200, &[("cache-control", "no-store, must-understand"), ("content-type", "text/html")][..])][..], "text/html", "exists to transfer as little as possible")]
     #[case::both_kinds_agree(&[(200, &[("content-type", "text/html")][..]), (200, &[("cache-control", "max-age=60, must-understand"), ("content-type", "text/html")][..])][..], "text/html", "already says the same")]
     #[case::no_history(&[][..], "text/html", "exists to transfer as little as possible")]
+    #[case::another_strong_tag(&[(200, &[("etag", "\"a\""), ("content-type", "text/html")][..])][..], "text/html", "exists to transfer as little as possible")]
+    #[case::the_same_strong_tag(&[(200, &[("etag", "\"b\""), ("content-type", "text/plain")][..])][..], "text/html", "replaces it")]
+    #[case::a_304_selecting_nothing_updates_nothing(&[(200, &[("etag", "\"b\""), ("content-type", "text/plain")][..]), (304, &[("etag", "\"c\""), ("content-type", "text/html")][..])][..], "text/html", "replaces it")]
     fn the_finding_says_what_the_field_does_to_the_entry(
         #[case] earlier: &[(u16, &[(&str, &str)])],
         #[case] sent: &str,
         #[case] says: &str,
     ) {
-        let message = told_after(earlier, &[("content-type", sent)]);
+        // The 304 carries the tag `"b"` where an earlier answer was tagged,
+        // so the entry it selects is decided by that tag.
+        let tagged = earlier
+            .iter()
+            .any(|(_, fields)| fields.iter().any(|(n, _)| *n == "etag"));
+        let sent: Vec<(&str, &str)> = if tagged {
+            vec![("etag", "\"b\""), ("content-type", sent)]
+        } else {
+            vec![("content-type", sent)]
+        };
+        let message = told_after(earlier, &sent);
         assert!(message.contains(says), "{message}");
     }
 

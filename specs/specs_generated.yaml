@@ -14570,6 +14570,8 @@ sources:
       line: 172
     - file: lint-http-rules/src/rules/range_and_content_range_consistent.rs
       line: 771
+    - file: lint-http-rules/src/rules/status_304_representation_metadata.rs
+      line: 282
   - label: lint-http-rules/src/helpers/validator.rs (4)
     section: § 8.8.3.2
     snippet: two entity tags are equivalent if their opaque-tags match character-by-character, regardless of either or both being tagged as "weak".
@@ -17112,7 +17114,7 @@ sources:
     - file: lint-http-rules/src/rules/request_target_no_access_token.rs
       line: 148
     - file: lint-http-rules/src/rules/status_304_representation_metadata.rs
-      line: 260
+      line: 299
   - label: lint-http-rules/src/helpers/cache_control.rs (21)
     section: § 5.2.2.4
     snippet: The no-cache response directive, in its unqualified form (without an argument), indicates that the response MUST NOT be used to satisfy any other request without forwarding it for validation and receiving a successful response
@@ -17305,8 +17307,6 @@ sources:
       line: 389
     - file: lint-http-rules/src/rules/cache_validation_chain.rs
       line: 168
-    - file: lint-http-rules/src/rules/status_304_representation_metadata.rs
-      line: 227
   - label: lint-http-rules/src/helpers/stored_response.rs (18)
     section: § 4.4
     snippet: A "non-error response" is one with a 2xx (Successful) or 3xx (Redirection) status code.
@@ -17502,25 +17502,49 @@ sources:
     snippet: Caches in this situation MAY omit these header fields from updating stored responses on an exceptional basis but SHOULD limit such omission to those fields necessary to assure integrity of the stored response.
     cited_by:
     - file: lint-http-rules/src/rules/status_304_representation_metadata.rs
-      line: 275
+      line: 314
   - label: status_304_representation_metadata (2)
     section: § 3.2
     snippet: Updating that stored metadata with a different Content-Encoding header field would be problematic.
     cited_by:
     - file: lint-http-rules/src/rules/status_304_representation_metadata.rs
-      line: 276
+      line: 315
   - label: status_304_representation_metadata (3)
     section: § 3.2
     snippet: 'When doing so, the cache MUST add each header field in the provided response to the stored response, replacing field values that are already present, with the following exceptions:'
     cited_by:
     - file: lint-http-rules/src/rules/status_304_representation_metadata.rs
-      line: 228
+      line: 229
   - label: status_304_representation_metadata (4)
     section: § 3.2
     snippet: updating the Content-Type header field would not be workable in this case because any assumptions about the format made in parsing would now be invalid.
     cited_by:
     - file: lint-http-rules/src/rules/status_304_representation_metadata.rs
+      line: 316
+  - label: status_304_representation_metadata (5)
+    section: § 4.3.4
+    snippet: If the new response contains no strong validators but does contain one or more "weak validators", and those validators correspond to one of the initial set's stored responses, then the most recent of those matching stored responses is identified for update.
+    cited_by:
+    - file: lint-http-rules/src/rules/status_304_representation_metadata.rs
+      line: 276
+  - label: status_304_representation_metadata (6)
+    section: § 4.3.4
+    snippet: If the new response contains one or more "strong validators" (see Section 8.8.1 of [HTTP]), then each of those strong validators identifies a selected representation for update. All the stored responses in the initial set with one of those same strong validators are identified for update. If none of the initial set contains at least one of the same strong validators, then the cache MUST NOT use the new response to update any stored responses.
+    cited_by:
+    - file: lint-http-rules/src/rules/status_304_representation_metadata.rs
+      line: 275
+  - label: status_304_representation_metadata (7)
+    section: § 4.3.4
+    snippet: If the new response does not include any form of validator (such as where a client generates an If-Modified-Since request from a source other than the Last-Modified response header field), and there is only one stored response in the initial set, and that stored response also lacks a validator, then that stored response is identified for update.
+    cited_by:
+    - file: lint-http-rules/src/rules/status_304_representation_metadata.rs
       line: 277
+  - label: status_304_representation_metadata (8)
+    section: § 4.3.4
+    snippet: The initial set of stored responses to update are those that could have been chosen for that request -- i.e., those that meet the requirements in Section 4, except the last requirement to be fresh, able to be served stale, or just validated.
+    cited_by:
+    - file: lint-http-rules/src/rules/status_304_representation_metadata.rs
+      line: 228
   - label: status_and_caching_semantics
     section: § 3
     snippet: A cache MUST NOT store a response to a request unless
