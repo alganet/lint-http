@@ -1443,6 +1443,12 @@ pub static STATEFUL_RULES: &[(&dyn Rule, QueryType)] = &[
         &cache_validation_chain::CacheValidationChain,
         QueryType::ByResource,
     ),
+    // A 304's representation metadata is compared with the stored response it
+    // validates, which an earlier answer for this resource left.
+    (
+        &status_304_representation_metadata::Status304RepresentationMetadata,
+        QueryType::ByResource,
+    ),
     (
         &immutable_cache_never_stale::ImmutableCacheNeverStale,
         QueryType::ByResource,

@@ -713,16 +713,19 @@ defects! {
     /// MUST carry and asks a sender for nothing else, unless what it adds is
     /// there to guide a cache update.
     ///
-    /// **Read against the response alone**, which makes it the odd one in this
+    /// **Decided by the response alone**, which makes it the odd one in this
     /// subject: every other entry here compares a response with the request it
     /// answers or with an earlier message on the connection, and this one is
     /// decided by the status code and a field beside it. The subject is still
     /// the status — the field would be unremarkable under any other code — but
-    /// the evidence is in one message.
+    /// the evidence is in one message. What the finding *says* reads the stored
+    /// response the 304 validates, since a cache updates that response's fields
+    /// from it (RFC 9111 § 3.2).
     ///
-    /// `warn`, and the sentence is a SHOULD NOT: the response is readable, the
-    /// cache validation it exists for still works, and what is lost is the
-    /// economy the code was chosen for.
+    /// `warn`, and the sentence is a SHOULD NOT: the response is readable and
+    /// the cache validation it exists for still works. Where the value repeats
+    /// the stored one, what is lost is the economy the code was chosen for;
+    /// where it differs, a cache updating from it relabels what it holds.
     ///
     // cite(RFC 9110 § 15.4.5): "Since the goal of a 304 response is to minimize information transfer when the recipient already has one or more cached representations, a sender SHOULD NOT generate representation metadata other than the above listed fields unless said metadata exists for the purpose of guiding cache updates (e.g., Last-Modified might be useful if the response does not have an ETag field)."
     STATUS_304_METADATA_FORBIDDEN = {
