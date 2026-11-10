@@ -18,7 +18,7 @@ A `304 (Not Modified)` exists to transfer as little as possible: the recipient a
 
 **The escape clause is read narrowly, and this is the rule's one judgement.** §15.4.5 permits metadata that "exists for the purpose of guiding cache updates", and its own example of that is a *validator* — `Last-Modified` where there is no `ETag`. A cache does update its stored header fields from a 304 (RFC 9111 §4.3.4), so a wide reading of the clause would permit every field and leave the SHOULD NOT with nothing to forbid. The narrow reading is taken: a field that describes the representation is the information transfer the status code was chosen to avoid, not a thing that guides the update.
 
-**Read against the response alone.** Every other check about a 304 in this crate compares it with the request it answers or with an earlier message; this one is decided by the status code and a field beside it, which is why it is its own rule and not an arm of the conditional-request one.
+**Decided by the response, told by the entry it validates.** Whether to report is decided by the status code and a field beside it. What the finding says is read from the stored response the 304 validates, the newest earlier answer for this resource a cache could hold for the request, as later 304s updated it: a cache updates that response's fields from the 304 (RFC 9111 §3.2), so a value repeating the entry's changes nothing and costs its bytes, and one that differs, or that the entry lacked, relabels the stored content from then on. §3.2 lets a cache that stores processed content, as a browser does, keep its own `Content-Type` and `Content-Encoding`, and the finding says so for those two. Where no such answer was observed, it says what the status code is for.
 
 ## Violations
 
