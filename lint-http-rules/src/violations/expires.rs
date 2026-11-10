@@ -119,8 +119,8 @@ defects! {
     }
 
     /// An `Expires` that derives from no `HTTP-date`, in a field whose own
-    /// section has already settled what that means: every cache reads the
-    /// response as stale on arrival.
+    /// section has already settled what that means for a cache holding to it:
+    /// the response is stale on arrival.
     ///
     /// **Not [`HTTP_DATE_MALFORMED`](crate::violations::http_date::HTTP_DATE_MALFORMED),
     /// and § 5.3 is the whole of the difference.** That entry says the field
@@ -132,24 +132,31 @@ defects! {
     /// lifetime; what this reports is that the lifetime it states is zero.
     ///
     /// **Two populations, one finding, because one sentence is true of both.**
-    /// A server writing `0` or `-1` asked for stale-on-arrival and got it. A
-    /// server writing `Sun, 30 Aug 2026 00:27:20 UTC` asked for ten minutes and
-    /// got the same zero from every reader of this field, because nothing sends
-    /// a reader of `Expires` anywhere but the production — there is no § 5.1.1
-    /// here, no lenient algorithm of the kind RFC 6265 defines for a cookie
-    /// attribute spelled the same way, and so no
-    /// [`COOKIE_EXPIRES_MALFORMED`](crate::violations::cookie::COOKIE_EXPIRES_MALFORMED)
-    /// tier where the value works anyway. The message carries the value, which
-    /// is what tells a reader which of the two is in front of them.
+    /// A server writing `0` or `-1` asked for stale-on-arrival, and a cache
+    /// holding to § 5.3 gives it that. A server writing
+    /// `Sun, 30 Aug 2026 00:27:20 UTC` asked for ten minutes and gets the same
+    /// zero from such a cache, since § 5.3 sends a reader of `Expires` nowhere
+    /// but the production — there is no § 5.1.1 here, no lenient algorithm of
+    /// the kind RFC 6265 defines for a cookie attribute spelled the same way.
+    /// **Deployed caches are not all that cache.** Browsers parse dates
+    /// leniently and keep the `UTC` spelling fresh until the instant it names,
+    /// and Chromium's reads only `0` as past: any other value it cannot parse
+    /// is no `Expires` at all, and the response then states no expiry and may
+    /// be given a heuristic lifetime. So the finding says which reading the
+    /// value meets, and says "every cache" only where both agree. The message
+    /// carries the value, which is what tells a reader which of the two
+    /// populations is in front of them.
     ///
     /// **Who reads the field is the response's to say, and the message says
     /// it.** Beside `max-age` every cache that implements `Cache-Control` MUST
     /// ignore `Expires`, and beside `s-maxage` every shared one must, so there
     /// the zero reaches only the caches that are left. The finding stands,
     /// because they are the recipients § 5.3 writes the field for, the same
-    /// population [`EXPIRES_CONFLICTING`] is argued from. But "every cache reads
-    /// the response as already expired" is said only of a response that states
-    /// no lifetime of its own. A server writing the `UTC` spelling beside
+    /// population [`EXPIRES_CONFLICTING`] is argued from. Beside a bare
+    /// `no-cache` the field changes nothing either, since a cache reading the
+    /// directive revalidates every reuse. "Every cache reads the response as
+    /// already expired" is said only of a response that states no lifetime or
+    /// revalidation of its own, and whose value is `0` or an instant past. A server writing the `UTC` spelling beside
     /// `max-age=600` gives current caches their ten minutes and older ones none.
     ///
     /// `error`, and the keyword is RFC 9110 § 5.6.7's, not § 5.3's. § 5.3

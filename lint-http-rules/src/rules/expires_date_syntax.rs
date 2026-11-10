@@ -273,6 +273,21 @@ impl Rule for ExpiresDateSyntax {
                              the response, and one that does not reads it as already expired \
                              (RFC 9111 §5.3)"
                             )
+                        } else if crate::helpers::cache_control::has_unqualified(
+                            &resp.headers,
+                            "no-cache",
+                        ) {
+                            // Every reuse goes to the origin under a bare
+                            // `no-cache`, fresh or stale, so a cache reading the
+                            // directive revalidates whatever the field says: the
+                            // same "changes nothing" the max-age arm states.
+                            // cite(RFC 9111 § 5.2.2.4): "The no-cache response directive, in its unqualified form (without an argument), indicates that the response MUST NOT be used to satisfy any other request without forwarding it for validation and receiving a successful response; see Section 4.3."
+                            format!(
+                                "Expires '{value}' derives from no HTTP-date{note}; the response \
+                                 carries no-cache, so a cache that implements Cache-Control \
+                                 revalidates it before every reuse whatever the field says, and \
+                                 one that does not reads it as already expired (RFC 9111 §5.3)"
+                            )
                         } else if crate::helpers::cache_control::has(&resp.headers, "s-maxage") {
                             format!(
                             "Expires '{value}' derives from no HTTP-date{note}; the response carries \
@@ -362,7 +377,28 @@ fn what_an_unreadable_date_costs(
              still, may read a date from it: which one a client meets decides whether the stored \
              copy is reused, so write the date as an IMF-fixdate"
             .to_string(),
-        None => "so every cache reads the response as already expired (RFC 9111 §5.3)".to_string(),
+        // `0` is the value § 5.3 names, and the one deployed caches read as
+        // past too. Any other value naming no instant is one a cache may
+        // discard as unreadable instead, Chromium's among them, and then the
+        // response states no expiry: a status the heuristic may be applied to
+        // can be kept fresh by it, and any other gets no lifetime either way.
+        // cite(RFC 9111 § 4.2.2): "Since origin servers do not always provide explicit expiration times, a cache MAY assign a heuristic expiration time when an explicit time is not specified"
+        None if crate::helpers::headers::trim_ows(value) == "0" => {
+            "so every cache reads the response as already expired (RFC 9111 §5.3)".to_string()
+        }
+        None if crate::helpers::status::is_heuristically_cacheable(resp.status) => {
+            "so a cache holding to RFC 9111 §5.3 reads the response as already expired, while \
+             one that discards a value it cannot read, as Chromium's does any but '0', finds no \
+             expiry stated and may keep it fresh on a heuristic lifetime (RFC 9111 §4.2.2): \
+             write '0', or a date already past, to say expired to both"
+                .to_string()
+        }
+        None => format!(
+            "so no cache keeps it fresh: one holding to RFC 9111 §5.3 reads it as already \
+             expired, and one that discards a value it cannot read finds no expiry stated, which a \
+             {} cannot be given heuristically (RFC 9111 §4.2.2)",
+            resp.status
+        ),
     }
 }
 
@@ -477,7 +513,8 @@ mod tests {
     /// reader still gets from the value: a future instant some caches keep
     /// the response fresh until, a past one every cache reads as expired, a
     /// value written as a date browsers may still read, and one naming no
-    /// date at all, which every cache reads as expired.
+    /// date at all, which every cache reads as expired only when it is `0`:
+    /// a cache that discards any other unreadable value finds no expiry.
     #[rstest]
     #[case(
         "THU, 18 Aug 2050 02:01:18 GMT",
@@ -496,6 +533,15 @@ mod tests {
         "whose date parsing is more lenient still"
     )]
     #[case("0", "so every cache reads the response as already expired (RFC 9111")]
+    #[case(
+        " 0 ",
+        "so every cache reads the response as already expired (RFC 9111"
+    )]
+    // Any other value naming no instant is one a cache may discard as
+    // unreadable, Chromium's among them, and a 200 then has no expiry stated
+    // and may be kept fresh on a heuristic lifetime.
+    #[case("-1", "as Chromium's does any but '0', finds no expiry stated")]
+    #[case("banana", "may keep it fresh on a heuristic lifetime")]
     fn without_a_lifetime_the_cost_follows_what_is_still_readable(
         #[case] value: &str,
         #[case] says: &str,
@@ -505,6 +551,31 @@ mod tests {
         assert!(
             finding.message.contains(says),
             "{value:?}: {}",
+            finding.message
+        );
+    }
+
+    /// A status the heuristic may not be applied to gets no lifetime from a
+    /// discarded value either, so no cache keeps it fresh whichever way it
+    /// reads the field.
+    #[test]
+    fn a_status_no_heuristic_applies_to_is_kept_fresh_by_no_cache() {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(302, &[]);
+        tx.response.as_mut().expect("a response").headers =
+            crate::test_helpers::make_headers_from_pairs(&[("expires", "-1")]);
+        let finding = crate::test_helpers::run_rule(
+            &ExpiresDateSyntax,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["expires_date_syntax"]),
+        )
+        .expect("a finding");
+        assert!(
+            finding.message.contains("so no cache keeps it fresh")
+                && finding
+                    .message
+                    .contains("which a 302 cannot be given heuristically"),
+            "{}",
             finding.message
         );
     }
@@ -523,8 +594,10 @@ mod tests {
     #[case("private, max-age=0", "carries max-age")]
     #[case("public, s-maxage=600, max-age=60", "carries max-age")]
     #[case("public, s-maxage=600", "carries s-maxage")]
-    #[case("no-cache", "every cache reads")]
-    #[case("public", "every cache reads")]
+    // Under a bare `no-cache` a cache reading the directive revalidates
+    // every reuse, so the field changes nothing for it, as beside `max-age`.
+    #[case("no-cache", "carries no-cache")]
+    #[case("no-cache, must-revalidate", "carries no-cache")]
     // A cache implementing `Cache-Control` stores nothing beside `no-store`,
     // the anti-caching idiom's usual company; beside `max-age` too, the
     // `max-age` sentence is as true and is the one written.
