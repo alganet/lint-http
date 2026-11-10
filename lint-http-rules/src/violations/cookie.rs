@@ -1381,7 +1381,11 @@ defects! {
     /// format, names a day that does not exist (`31-Feb`), carries the leap
     /// second `rfc1123-date` stops short of, or names a year before 1601.
     /// § 5.1.1 fails to parse each, and § 5.2.1 then ignores the attribute, so
-    /// the cookie lasts for the session where the server wrote a lifetime.
+    /// the cookie lasts for the session where the server wrote a lifetime —
+    /// unless the line also carries a `Max-Age` § 5.2.2 reads, which § 5.3
+    /// takes the expiry from whatever `Expires` says. The finding then says
+    /// so: what is lost is the lifetime a user agent reading `Expires` alone
+    /// would have got, and the departure from § 4.1.1 is the same.
     ///
     /// **`_date_malformed`, beside a `_malformed` that names the other half.**
     /// [`COOKIE_EXPIRES_MALFORMED`] is a value outside `sane-cookie-date` that

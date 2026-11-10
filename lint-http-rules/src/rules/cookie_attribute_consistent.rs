@@ -674,6 +674,16 @@ impl CookieAttributeConsistent {
         }
 
         if attribute.is("Expires") {
+            // What an ignored `Expires` leaves the cookie with: the session,
+            // unless a `Max-Age` § 5.2.2 reads sets the expiry, which § 5.3
+            // takes from it whatever `Expires` said. Then what is lost is the
+            // lifetime only a user agent reading `Expires` alone would get.
+            // cite(RFC 6265 § 5.3): "with an attribute-name of "Expires" (and does not contain an attribute with an attribute-name of "Max-Age"):"
+            let kept = if max_age_decides {
+                "takes the expiry from the line's Max-Age, as it would have anyway"
+            } else {
+                "keeps the cookie for the session"
+            };
             let Some(value) = attribute.value else {
                 return Some(ctx.report_with(
                     &COOKIE_EXPIRES_MISSING,
@@ -734,7 +744,7 @@ impl CookieAttributeConsistent {
                     about(&format!(
                         "Set-Cookie attribute 'Expires' is an HTTP-date with a leap second, \
                          which § 5.1.1 refuses, so a user agent ignores the attribute and \
-                         keeps the cookie for the session: '{value}'"
+                         {kept}: '{value}'"
                     )),
                 ));
             };
@@ -760,7 +770,7 @@ impl CookieAttributeConsistent {
                         about(&format!(
                             "Set-Cookie attribute 'Expires' is an rfc1123-date whose year is \
                              before 1601, which § 5.1.1 refuses, so a user agent ignores the \
-                             attribute and keeps the cookie for the session: '{value}'"
+                             attribute and {kept}: '{value}'"
                         )),
                     ));
                 }
@@ -794,7 +804,7 @@ impl CookieAttributeConsistent {
                             about(&format!(
                                 "Set-Cookie attribute 'Expires' is an obsolete HTTP-date that \
                                  § 5.1.1 refuses, so a user agent ignores the attribute and \
-                                 keeps the cookie for the session: '{value}'"
+                                 {kept}: '{value}'"
                             )),
                         )
                     }
@@ -840,7 +850,7 @@ impl CookieAttributeConsistent {
                     about(&format!(
                         "Set-Cookie attribute 'Expires' is no date-time § 5.1.1 can find, \
                          since {}, so it fails to parse and a user agent ignores the attribute \
-                         and keeps the cookie for the session: '{value}'",
+                         and {kept}: '{value}'",
                         crate::http_date::rfc1123_date_fault(value)
                             .or_else(|| crate::http_date::calendar_fault(value))
                             .unwrap_or_else(|| "its parts name no instant".to_string())
@@ -1731,6 +1741,31 @@ mod tests {
             }
             None => assert!(message.contains("the same instant"), "{message}"),
         }
+    }
+
+    /// An `Expires` no user agent reads leaves the cookie for the session only
+    /// when nothing else sets its expiry: beside a `Max-Age` § 5.2.2 reads,
+    /// § 5.3 takes the expiry from that, and the finding says so. A `Max-Age`
+    /// that is itself ignored sets nothing, and the session sentence stands.
+    #[rstest]
+    #[case("Sat, 31 Feb 2026 00:00:00 GMT", "", true)]
+    #[case("Sat, 31 Feb 2026 00:00:00 GMT", "; Max-Age=60", false)]
+    #[case("Saturday, 31-Dec-16 23:59:60 GMT", "; Max-Age=60", false)]
+    #[case("Sat, 01 Jan 1600 00:00:00 GMT", "; Max-Age=60", false)]
+    #[case("Sat, 01 Jan 1600 00:00:00 GMT", "; Max-Age=soon", true)]
+    fn an_ignored_expires_beside_a_max_age_is_not_a_session_cookie(
+        #[case] expires: &str,
+        #[case] rest: &str,
+        #[case] session: bool,
+    ) {
+        let found: Vec<_> = all_set_cookie(&format!("n=1; Expires={expires}{rest}"))
+            .into_iter()
+            .filter(|v| v.violation == "cookie_expires_date_malformed")
+            .collect();
+        assert_eq!(found.len(), 1, "{found:?}");
+        let message = &found[0].message;
+        assert_eq!(message.contains("for the session"), session, "{message}");
+        assert_eq!(message.contains("line's Max-Age"), !session, "{message}");
     }
 
     /// The parsing algorithm's two length limits: a name and value past 4096
