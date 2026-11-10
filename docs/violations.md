@@ -22,7 +22,6 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [accept_patch_ignored](violations/accept_patch_ignored.md) — A PATCH sends a format the resource never advertised
 - [accept_patch_missing](violations/accept_patch_missing.md) — A response that should name the patch formats names none
 - [accept_ranges_ignored](violations/accept_ranges_ignored.md) — A range is requested outside what the resource advertised
-- [accept_ranges_missing](violations/accept_ranges_missing.md) — A partial response advertises no range units
 - [accept_ranges_none_conflicting](violations/accept_ranges_none_conflicting.md) — Accept-Ranges says 'none' where range requests demonstrably work
 - [accept_ranges_unit_missing](violations/accept_ranges_unit_missing.md) — A range unit in use is absent from what the response advertises
 - [accept_signature_member_invalid](violations/accept_signature_member_invalid.md) — An Accept-Signature member is not an Inner List of Strings

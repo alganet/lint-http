@@ -21,13 +21,9 @@
 //! both sections too. Each message names the section it was read from, as both
 //! already did.
 //!
-//! **`warn`, and the contrast with
-//! [`accept_ranges_missing`](crate::violations::accept_ranges::ACCEPT_RANGES_MISSING)
-//! is the argument.** That entry is `info` because nothing asks for the field
-//! at all — the finding is a suggestion with a sentence behind it. Here two
-//! SHOULDs ask, which is as close to a requirement as an advisory field gets,
-//! and the client is left unable to retry a request the server has just told it
-//! to change.
+//! **`warn`, because two SHOULDs ask for the field**, which is as close to a
+//! requirement as an advisory field gets, and the client is left unable to
+//! retry a request the server has just told it to change.
 
 use crate::lint::Severity;
 use crate::lint::Strength;
@@ -115,15 +111,6 @@ defects! {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::violations::accept_ranges::ACCEPT_RANGES_MISSING;
-
-    /// Two entries about a field that is not there, ranked apart by what asks
-    /// for it. Nothing asks for an `Accept-Ranges`; two sections ask for this
-    /// one. If the ranking ever collapses, this is where the argument was.
-    #[test]
-    fn a_should_outranks_a_suggestion() {
-        assert!(ACCEPT_RANGES_MISSING.default_severity < ACCEPT_PATCH_MISSING.default_severity);
-    }
 
     /// The entry names two sections on purpose, which is what keeps its
     /// findings uncited — a message governed by two sentences names its own.

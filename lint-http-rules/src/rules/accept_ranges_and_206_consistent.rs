@@ -5,8 +5,7 @@
 use crate::lint::Violation;
 use crate::rules::{Rule, RuleMeta};
 use crate::violations::accept_ranges::{
-    ACCEPT_RANGES_MISSING, ACCEPT_RANGES_NONE_CONFLICTING, ACCEPT_RANGES_UNIT_MISSING,
-    RFC_9110_14_2, RFC_9110_14_3,
+    ACCEPT_RANGES_NONE_CONFLICTING, ACCEPT_RANGES_UNIT_MISSING, RFC_9110_14_2, RFC_9110_14_3,
 };
 use crate::violations::ViolationDef;
 
@@ -15,18 +14,13 @@ pub struct AcceptRangesAnd206Consistent;
 /// Every finding this rule makes is `Accept-Ranges`' own, and none of it is
 /// this rule's alone.
 ///
-/// The three entries are ranked apart where the rule's one severity could not
-/// rank them: a response that advertises nothing and a response whose
-/// advertisement omits the unit it just used are both thin advice, and a
-/// response that says `none` while fulfilling a range request states the
-/// opposite of what it did. `accept_ranges_values_valid` reaches that middle
+/// The two entries are ranked apart where the rule's one severity could not
+/// rank them: a response whose advertisement omits the unit it just used is
+/// thin advice, and a response that says `none` while fulfilling a range
+/// request states the opposite of what it did. `accept_ranges_values_valid` reaches that middle
 /// entry from the field value instead of from the status code, which is what
 /// makes it one entry with two declarers rather than two.
-static DECLARED: &[&ViolationDef] = &[
-    &ACCEPT_RANGES_MISSING,
-    &ACCEPT_RANGES_NONE_CONFLICTING,
-    &ACCEPT_RANGES_UNIT_MISSING,
-];
+static DECLARED: &[&ViolationDef] = &[&ACCEPT_RANGES_NONE_CONFLICTING, &ACCEPT_RANGES_UNIT_MISSING];
 
 /// The specification references this rule declares, each named so a finding
 /// site can cite the one it enforces. `specifications()` below is built from
@@ -55,7 +49,7 @@ impl RuleMeta for AcceptRangesAnd206Consistent {
     }
 
     fn description(&self) -> &'static str {
-        "Advice about one field, and one contradiction. `Accept-Ranges` tells a client which range units a resource supports, and a 206 (Partial Content) response is proof that it supports at least one — so what the two say together is worth reading, even though almost none of it is required.\n\n**No `Accept-Ranges` on a 206** is reported as advice rather than as a violation. RFC 9110 §14.3 says a client \"MAY generate range requests regardless of having received an Accept-Ranges field\" and that the field \"only provides advice for the sake of improving performance and reducing unnecessary network transfers\"; §14 makes range requests an OPTIONAL feature of HTTP altogether. A server that omits the field is conforming, and this rule used to describe it as a SHOULD that no sentence supports. §15.3.7 does list the header fields a 206 MUST carry — Date, Cache-Control, ETag, Expires, Content-Location and Vary — and `Accept-Ranges` is not one of them. That list is `status_206_required_fields`'s reading; here it is quoted only to place `Accept-Ranges` outside it.\n\n**`Accept-Ranges: none` on a 206** is the contradiction. The permission to send `none` is granted to \"a server that does not support any kind of range request for the target resource\", and a 206 is that server successfully fulfilling one. The range unit `none` is reserved for saying that. Beside a real unit it contradicts the field itself on any status, which `accept_ranges_values_valid` reports, so here it is reported when it stands alone.\n\n**A `Content-Range` unit the field does not advertise** sits on the same advisory footing as the first finding: a 206 is sent when the request's range unit is supported for the target resource (§14.2), so an advertisement that leaves that unit out is incomplete advice, not a violation.\n\n**The trailer section counts.** §14.3 permits `Accept-Ranges` in a trailer section — the rule reads both sections, so a response that advertises after its content is not reported for advertising nothing.\n\n**Not this rule's findings.** Whether the value is a well-formed list of range units belongs to `accept_ranges_values_valid`; whether a 206 carries a `Content-Range` at all, and whether that value parses, belong to `range_and_content_range_consistent`. Where a field line cannot be read as range units — an octet outside US-ASCII, a character `token` excludes, a list with no elements — this rule declines rather than reporting the field a second time, and stays quiet about a unit it may not have seen. A value it cannot read is still counted as present: the message on the wire carries the field."
+        "Advice about one field, and one contradiction. `Accept-Ranges` tells a client which range units a resource supports, and a 206 (Partial Content) response is proof that it supports at least one — so what the two say together is worth reading, even though almost none of it is required.\n\n**No `Accept-Ranges` on a 206** is not reported. The 206's `Content-Range` names the unit it was served in (RFC 9110 §14.4), so a client resuming the transfer already knows a unit the resource supports, which is all the field would have told it: RFC 9110 §14.3 says a client \"MAY generate range requests regardless of having received an Accept-Ranges field\", and a browser's download code reads a 206 carrying `Content-Range` as a resource that supports range requests. §15.3.7 does list the header fields a 206 MUST carry — Date, Cache-Control, ETag, Expires, Content-Location and Vary — and `Accept-Ranges` is not one of them. That list is `status_206_required_fields`'s reading.\n\n**`Accept-Ranges: none` on a 206** is the contradiction. The permission to send `none` is granted to \"a server that does not support any kind of range request for the target resource\", and a 206 is that server successfully fulfilling one. The range unit `none` is reserved for saying that. Beside a real unit it contradicts the field itself on any status, which `accept_ranges_values_valid` reports, so here it is reported when it stands alone.\n\n**A `Content-Range` unit the field does not advertise** is advice: a 206 is sent when the request's range unit is supported for the target resource (§14.2), so an advertisement that leaves that unit out is incomplete advice, not a violation.\n\n**The trailer section counts.** §14.3 permits `Accept-Ranges` in a trailer section — the rule reads both sections, so a response that advertises after its content is not reported for advertising nothing.\n\n**Not this rule's findings.** Whether the value is a well-formed list of range units belongs to `accept_ranges_values_valid`; whether a 206 carries a `Content-Range` at all, and whether that value parses, belong to `range_and_content_range_consistent`. Where a field line cannot be read as range units — an octet outside US-ASCII, a character `token` excludes, a list with no elements — this rule declines rather than reporting the field a second time, and stays quiet about a unit it may not have seen. A value it cannot read is still counted as present: the message on the wire carries the field."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -94,8 +88,8 @@ impl RuleMeta for AcceptRangesAnd206Consistent {
                 snippet: "HTTP/1.1 206 Partial Content\nContent-Range: bytes 0-499/1234\nAccept-Ranges: none",
             },
             Example {
-                compliance: Compliance::NonCompliant,
-                label: Some("— advice: no field to resume from"),
+                compliance: Compliance::Compliant,
+                label: Some("— the `Content-Range` names the unit to resume in"),
                 snippet: "HTTP/1.1 206 Partial Content\nContent-Range: bytes 0-499/1234",
             },
             Example {
@@ -141,24 +135,17 @@ impl Rule for AcceptRangesAnd206Consistent {
             // the field's definition.
             let advertised = crate::helpers::accept_ranges::read_advertisement(resp);
 
-            // Advice, and the sentences that keep it advice. The field is worth
-            // sending -- it is what a client restarting this transfer would read --
-            // and no sentence asks for it, which is what the finding says. The
-            // quotation that settles it is the last one: §15.3.7 does say which
-            // fields a 206 MUST carry, names six of them, and `Accept-Ranges` is
-            // not among them.
+            // No field at all: the 206 has already said what the field would.
+            // Its `Content-Range` names the unit this very transfer was served
+            // in, so a client resuming it knows a unit the resource supports,
+            // and nothing asks the server to repeat it in `Accept-Ranges`:
+            // §15.3.7 lists the fields a 206 MUST carry, and this is not one.
             //
-            // **The cite below is used here only to exclude, and for a long time
-            // that was the only use it had anywhere.** Four rules quoted this
-            // sentence to say what is not on its list and none read the list;
-            // `status_206_required_fields` is the rule that reads it.
-            //
-            // cite(RFC 9110 § 14): "Range requests are an OPTIONAL feature of HTTP, designed so that recipients not implementing this feature (or not supporting it for the target resource) can respond as if it is a normal GET request without impacting interoperability."
+            // cite(RFC 9110 § 14.4): "The "Content-Range" header field is sent in a single part 206 (Partial Content) response to indicate the partial range of the selected representation enclosed as the message content, sent in each part of a multipart 206 response to indicate the range enclosed within each body part (Section 14.6), and sent in 416 (Range Not Satisfiable) responses to provide information about the selected representation."
             // cite(RFC 9110 § 14.3): "A client MAY generate range requests regardless of having received an Accept-Ranges field.  The information only provides advice for the sake of improving performance and reducing unnecessary network transfers."
-            // cite(RFC 9110 § 14.3): "to indicate that it supports byte range requests for that target resource, thereby encouraging its use by the client for future partial requests on the same request path."
             // cite(RFC 9110 § 15.3.7): "A server that generates a 206 response MUST generate the following header fields, in addition to those required in the subsections below, if the field would have been sent in a 200 (OK) response to the same request: Date, Cache-Control, ETag, Expires, Content-Location, and Vary."
             if !advertised.present {
-                return Some(ctx.report_with(&ACCEPT_RANGES_MISSING, "206 Partial Content response carries no Accept-Ranges field, so a client resuming this transfer has nothing telling it which range units the resource supports (advice: nothing requires the field)".into()));
+                return None;
             }
 
             // The permission to send `none` belongs to a server that supports no kind
@@ -261,12 +248,10 @@ mod tests {
         )
     }
 
-    /// The three findings and the ids they draw, so the ranking the subject
-    /// argues for is asserted somewhere a change would trip over it: two of
-    /// them are thin advice and one states the opposite of what the response
-    /// did.
+    /// The two findings and the ids they draw, so the ranking the subject
+    /// argues for is asserted somewhere a change would trip over it: one is
+    /// thin advice and one states the opposite of what the response did.
     #[rstest]
-    #[case::nothing_advertised(&[][..], "accept_ranges_missing")]
     #[case::none(&[("content-range", b"bytes 0-0/1".as_slice()), ("accept-ranges", b"none".as_slice())][..], "accept_ranges_none_conflicting")]
     #[case::unit_not_advertised(&[("content-range", b"bytes 0-0/1".as_slice()), ("accept-ranges", b"pages".as_slice())][..], "accept_ranges_unit_missing")]
     fn each_finding_names_its_own_entry(#[case] headers: &[(&str, &[u8])], #[case] id: &str) {
@@ -312,7 +297,7 @@ mod tests {
     #[case::not_a_206(200, &[][..], false)]
     #[case::advertised(206, &[("content-range", b"bytes 0-0/1".as_slice()), ("accept-ranges", b"bytes".as_slice())][..], false)]
     #[case::none(206, &[("content-range", b"bytes 0-0/1".as_slice()), ("accept-ranges", b"none".as_slice())][..], true)]
-    #[case::nothing_advertised(206, &[][..], true)]
+    #[case::nothing_advertised(206, &[("content-range", b"bytes 0-0/1".as_slice())][..], false)]
     #[case::unit_not_advertised(206, &[("content-range", b"bytes 0-0/1".as_slice()), ("accept-ranges", b"pages".as_slice())][..], true)]
     fn check_accept_ranges_and_206_cases(
         #[case] status: u16,
@@ -325,6 +310,19 @@ mod tests {
             expect_violation,
             "status={status} headers={headers:?} gave {found:?}"
         );
+    }
+
+    /// A 206 with no `Accept-Ranges` names its unit in `Content-Range`, in the
+    /// header section or in each part, so the client resuming it already knows
+    /// one the resource supports. The decline is explicit: an absent field
+    /// advertises no unit, and falling through would hand the same response to
+    /// the unit-missing finding instead.
+    #[rstest]
+    #[case::single_part(&[("content-range", b"bytes 0-499/1234".as_slice())][..])]
+    #[case::multipart(&[("content-type", b"multipart/byteranges; boundary=x".as_slice())][..])]
+    fn a_206_without_the_field_has_named_its_unit(#[case] headers: &[(&str, &[u8])]) {
+        let tx = response(206, headers, &[]);
+        assert!(judge(&tx).is_none(), "{:?}", judge(&tx));
     }
 
     /// § 14.1 says range unit names are case-insensitive, so the fold is the
