@@ -43,6 +43,7 @@ It also reports, at `info`, whitespace § 4.1.1's grammar does not print beside 
 - [cookie_expires_empty](../violations/cookie_expires_empty.md) — Set-Cookie Expires is written with no date after its '='
 - [cookie_expires_malformed](../violations/cookie_expires_malformed.md) — Set-Cookie Expires is readable but is not an rfc1123-date
 - [cookie_expires_missing](../violations/cookie_expires_missing.md) — Set-Cookie Expires attribute carries no value
+- [cookie_expires_zone_ignored](../violations/cookie_expires_zone_ignored.md) — Set-Cookie Expires names a zone a user agent discards
 - [cookie_extension_non_ascii_character_forbidden](../violations/cookie_extension_non_ascii_character_forbidden.md) — A Set-Cookie extension attribute holds a raw non-ASCII character
 - [cookie_flag_value_forbidden](../violations/cookie_flag_value_forbidden.md) — Set-Cookie writes a value on a flag attribute
 - [cookie_max_age_malformed](../violations/cookie_max_age_malformed.md) — Set-Cookie Max-Age is not a number a user agent will read
@@ -114,6 +115,12 @@ Set-Cookie: SID=1; SameSite=Lax ; Secure
 
 ```http
 Set-Cookie: SID=1; Path=/; Secure;
+```
+
+### ❌ Bad — a user agent reads the time as GMT and discards the zone, so the cookie expires an hour later than written
+
+```http
+Set-Cookie: SID=1; Path=/; Expires=Fri Dec 03 2027 09:12:28 GMT+0100 (Central European Standard Time)
 ```
 
 ### ❌ Bad — every user agent deletes the cookie, and § 4.1.1's numeral opens with a non-zero digit; an Expires in the past says it within the grammar

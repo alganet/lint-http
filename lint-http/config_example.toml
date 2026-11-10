@@ -2082,6 +2082,11 @@ severity = "info"
 # SHOULD obliges the sender, so this defaults to warn.
 severity = "warn"
 
+[violations.cookie_expires_zone_ignored]
+# Set-Cookie Expires names a zone a user agent discards
+# SHOULD obliges the sender, so this defaults to warn.
+severity = "warn"
+
 [violations.cookie_extension_non_ascii_character_forbidden]
 # A Set-Cookie extension attribute holds a raw non-ASCII character
 # SHOULD obliges the sender, so this defaults to warn.
