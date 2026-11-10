@@ -413,7 +413,7 @@ impl CookieAttributeConsistent {
         (!places.is_empty()).then(|| {
             format!(
                 "Set-Cookie writes whitespace RFC 6265 § 4.1.1's grammar does not print: {}; \
-                 § 5.2 strips it, so a user agent reads the line as though it were not there",
+                 § 5.2 strips it, so a user agent reads the line as though the whitespace were not there",
                 places.join(", ")
             )
         })
@@ -889,7 +889,7 @@ impl CookieAttributeConsistent {
                 about(&format!(
                     "Set-Cookie attribute '{written}' is RFC 2109's, which RFC 6265 moved to \
                      Historic: a user agent ignores an attribute it does not recognise, so the \
-                     cookie is set as though it were not there, and the attribute can be removed"
+                     cookie is set as though the attribute were not there, and it can be removed"
                 )),
             ));
         }
