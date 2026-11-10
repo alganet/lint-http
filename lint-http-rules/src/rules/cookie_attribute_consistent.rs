@@ -9,13 +9,14 @@ use crate::violations::cookie::{
     COOKIE_ATTRIBUTE_DUPLICATED, COOKIE_ATTRIBUTE_EMPTY, COOKIE_ATTRIBUTE_OBSOLETE,
     COOKIE_ATTRIBUTE_SEPARATOR_SPACE_MISSING, COOKIE_ATTRIBUTE_WHITESPACE_FORBIDDEN,
     COOKIE_DOMAIN_CONFLICTING, COOKIE_EXPIRES_DATE_MALFORMED, COOKIE_EXPIRES_EMPTY,
-    COOKIE_EXPIRES_MALFORMED, COOKIE_EXPIRES_MISSING, COOKIE_FLAG_VALUE_FORBIDDEN,
-    COOKIE_MAX_AGE_MALFORMED, COOKIE_MAX_AGE_MISSING, COOKIE_MAX_AGE_NUMERAL_MALFORMED,
-    COOKIE_NAME_CHARACTER_FORBIDDEN, COOKIE_NAME_DUPLICATED, COOKIE_NAME_EMPTY,
-    COOKIE_PAIR_EQUALS_MISSING, COOKIE_PAIR_MISSING, COOKIE_PARTITIONED_CONFLICTING,
-    COOKIE_PREFIX_CONFLICTING, COOKIE_SAME_SITE_INVALID, COOKIE_SAME_SITE_MISSING,
-    COOKIE_SECURE_CONFLICTING, COOKIE_SECURE_MISSING, COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1,
-    RFC_6265_4_1_1, RFC_6265_5_1_1, RFC_6265_5_2, RFC_6265_5_2_2, RFC_6265_5_2_3, SET_COOKIE_EMPTY,
+    COOKIE_EXPIRES_MALFORMED, COOKIE_EXPIRES_MISSING, COOKIE_EXPIRES_ZONE_IGNORED,
+    COOKIE_FLAG_VALUE_FORBIDDEN, COOKIE_MAX_AGE_MALFORMED, COOKIE_MAX_AGE_MISSING,
+    COOKIE_MAX_AGE_NUMERAL_MALFORMED, COOKIE_NAME_CHARACTER_FORBIDDEN, COOKIE_NAME_DUPLICATED,
+    COOKIE_NAME_EMPTY, COOKIE_PAIR_EQUALS_MISSING, COOKIE_PAIR_MISSING,
+    COOKIE_PARTITIONED_CONFLICTING, COOKIE_PREFIX_CONFLICTING, COOKIE_SAME_SITE_INVALID,
+    COOKIE_SAME_SITE_MISSING, COOKIE_SECURE_CONFLICTING, COOKIE_SECURE_MISSING,
+    COOKIE_VALUE_CHARACTER_FORBIDDEN, RFC_6265_1, RFC_6265_4_1_1, RFC_6265_5_1_1, RFC_6265_5_2,
+    RFC_6265_5_2_2, RFC_6265_5_2_3, SET_COOKIE_EMPTY,
 };
 use crate::violations::cookie::{
     DRAFT_CUTLER_HTTPBIS_PARTITIONED_COOKIES_01, DRAFT_IETF_HTTPBIS_RFC6265BIS,
@@ -94,6 +95,7 @@ static DECLARED: &[&ViolationDef] = &[
     &COOKIE_EXPIRES_MISSING,
     &COOKIE_EXPIRES_MALFORMED,
     &COOKIE_EXPIRES_DATE_MALFORMED,
+    &COOKIE_EXPIRES_ZONE_IGNORED,
     &COOKIE_EXPIRES_EMPTY,
     &COOKIE_NAME_EMPTY,
     &COOKIE_NAME_CHARACTER_FORBIDDEN,
@@ -165,13 +167,23 @@ impl CookieAttributeConsistent {
         let mut out = Vec::new();
         out.extend(self.cookie_pair_defect(pair, cookie, ctx));
 
+        // A `Max-Age` § 5.2.2 reads sets the expiry whatever `Expires` says,
+        // so what an `Expires` value costs is asked with it in view.
+        // cite(RFC 6265 § 5.3): "with an attribute-name of "Expires" (and does not contain an attribute with an attribute-name of "Max-Age"):"
+        let max_age_decides = crate::helpers::cookie::split_set_cookie(line).1.any(|a| {
+            a.is("Max-Age")
+                && a.value
+                    .and_then(crate::helpers::cookie::max_age_seconds)
+                    .is_some()
+        });
+
         let mut secure_present = false;
         let mut same_site: Option<String> = None;
         // Every attribute as written, under its folded name, so a name the
         // line gives twice is seen whatever case each occurrence is spelled in.
         let mut written: Vec<(String, Vec<String>)> = Vec::new();
         for attribute in attributes {
-            out.extend(self.attribute_defect(&attribute, cookie, ctx));
+            out.extend(self.attribute_defect(&attribute, cookie, max_age_decides, ctx));
             // cite(draft-ietf-httpbis-rfc6265bis § 5.6): "If the attribute-value is longer than 1024 octets, ignore the cookie-av string and return to Step 1 of this algorithm."
             if let Some(value) = attribute
                 .value
@@ -560,6 +572,7 @@ impl CookieAttributeConsistent {
         &self,
         attribute: &crate::helpers::cookie::Attribute<'_>,
         cookie: &str,
+        max_age_decides: bool,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Option<Violation> {
         let about = |sentence: &str| crate::helpers::cookie::about_cookie(cookie, sentence);
@@ -684,7 +697,9 @@ impl CookieAttributeConsistent {
             // id whose sentence is that the field names no instant — was untrue
             // while every user agent on the wire expired the cookie exactly when
             // the server meant, and `cookie_expires_malformed` is that narrower
-            // half. It is reached from the two defects that leave the value
+            // half — save the zone: § 5.1.1 reads past one, and takes the time
+            // as UTC, so a zone that is not Universal Time moves the expiry
+            // and is `cookie_expires_zone_ignored`. It is reached from the two defects that leave the value
             // something other than an `rfc1123-date` that § 5.1.1 still reads:
             // no format at all, and an obsolete one. The other two derive from
             // `rfc1123-date` or name nothing, so § 5.1.1 is not what is wrong
@@ -839,21 +854,54 @@ impl CookieAttributeConsistent {
                         // which is the same expiry and nothing else. A year
                         // past four digits has no rfc1123-date to write.
                         // cite(RFC 6265 § 4.1.1): "expires-av        = "Expires=" sane-cookie-date"
-                        let repair = if (1..=9999).contains(&chrono::Datelike::year(&at)) {
-                            format!(
-                                ": write '{}', the same instant",
-                                at.format("%a, %d %b %Y %H:%M:%S GMT")
-                            )
-                        } else {
-                            String::new()
-                        };
-                        ctx.report_with(
-                            &COOKIE_EXPIRES_MALFORMED,
-                            about(&format!(
-                                "Set-Cookie attribute 'Expires' is not an rfc1123-date, though \
-                                 § 5.1.1 reads it: '{value}'{repair}"
-                            )),
-                        )
+                        let rfc1123 = (1..=9999)
+                            .contains(&chrono::Datelike::year(&at))
+                            .then(|| at.format("%a, %d %b %Y %H:%M:%S GMT").to_string());
+                        // Unless the value names a zone that is not Universal
+                        // Time. A zone is no date-token § 5.1.1 reads, and
+                        // step 6 takes the time as UTC, so `+0100` or `EST` is
+                        // discarded and the cookie expires hours from the
+                        // instant its sender wrote: a conforming reader IS
+                        // affected, which is the one thing
+                        // `cookie_expires_malformed` argues its level from.
+                        // The spelling to send keeps the expiry a user agent
+                        // computes, and the operator is told it is not the
+                        // zone's. A `Max-Age` the line also carries sets the
+                        // expiry instead, and then the zone costs nothing.
+                        // cite(RFC 6265 § 5.1.1): "year, hour, minute, and second (in UTC) are the day-of-month-"
+                        match (rfc1123, zone_discarded(value)) {
+                            (Some(rfc1123), Some(zone)) if !max_age_decides => ctx.report_with(
+                                &COOKIE_EXPIRES_ZONE_IGNORED,
+                                about(&format!(
+                                    "Set-Cookie attribute 'Expires' is '{value}', and § 5.1.1 \
+                                     takes its time as GMT and discards '{zone}', so a user agent \
+                                     following it expires the cookie at '{rfc1123}', which is not \
+                                     the instant '{zone}' names: write the GMT time meant"
+                                )),
+                            ),
+                            (Some(rfc1123), Some(zone)) => ctx.report_with(
+                                &COOKIE_EXPIRES_MALFORMED,
+                                about(&format!(
+                                    "Set-Cookie attribute 'Expires' is not an rfc1123-date, though \
+                                     § 5.1.1 reads it: '{value}', as '{rfc1123}', discarding \
+                                     '{zone}'; the line's Max-Age sets the expiry instead, so the \
+                                     zone changes nothing: write the GMT time meant, or drop the \
+                                     attribute"
+                                )),
+                            ),
+                            (rfc1123, _) => {
+                                let repair = rfc1123
+                                    .map(|rfc1123| format!(": write '{rfc1123}', the same instant"))
+                                    .unwrap_or_default();
+                                ctx.report_with(
+                                    &COOKIE_EXPIRES_MALFORMED,
+                                    about(&format!(
+                                        "Set-Cookie attribute 'Expires' is not an rfc1123-date, \
+                                         though § 5.1.1 reads it: '{value}'{repair}"
+                                    )),
+                                )
+                            }
+                        }
                     } else {
                         ctx.report_with(
                             &COOKIE_EXPIRES_DATE_MALFORMED,
@@ -986,6 +1034,13 @@ impl RuleMeta for CookieAttributeConsistent {
                     "— every user agent ignores the empty attribute, and § 4.1.1 writes one after every ';'",
                 ),
                 snippet: "Set-Cookie: SID=1; Path=/; Secure;",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some(
+                    "— a user agent reads the time as GMT and discards the zone, so the cookie expires an hour later than written",
+                ),
+                snippet: "Set-Cookie: SID=1; Path=/; Expires=Fri Dec 03 2027 09:12:28 GMT+0100 (Central European Standard Time)",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -1291,6 +1346,39 @@ impl CookieAttributeConsistent {
     }
 }
 
+/// The zone an `Expires` names that is not Universal Time: an offset other
+/// than `+0000` (JavaScript's `GMT+0100` included), or one of the North
+/// American names. § 5.1.1 has no date-token for either, so the instant it
+/// computes is the time as written, in UTC, and not the one the zone names.
+// cite(RFC 5322 § 3.3): "zone            =   (FWS ( "+" / "-" ) 4DIGIT) / obs-zone"
+///
+/// Only these: RFC 5322 has a recipient read the single-letter military
+/// zones, and any other alphabetic zone (`CET`, `BST`), as `-0000`, which is
+/// Universal Time, so the GMT reading § 5.1.1 gives them is the reading that
+/// document gives them too.
+// cite(RFC 5322 § 4.3): "EST is semantically equivalent to -0500"
+// cite(RFC 5322 § 4.3): "they SHOULD all be considered equivalent to "-0000" unless there is out-of-band information confirming their meaning."
+// cite(RFC 5322 § 4.3): "Any such time zone whose meaning is not known SHOULD be considered equivalent to "-0000" unless there is out-of-band information confirming their meaning."
+fn zone_discarded(value: &str) -> Option<&str> {
+    const NAMED: [&str; 8] = ["EST", "EDT", "CST", "CDT", "MST", "MDT", "PST", "PDT"];
+    value
+        .split(|c: char| c.is_ascii_whitespace() || matches!(c, ',' | '(' | ')'))
+        .map(|token| {
+            token
+                .strip_prefix("GMT")
+                .or_else(|| token.strip_prefix("UTC"))
+                .filter(|offset| !offset.is_empty())
+                .unwrap_or(token)
+        })
+        .find(|token| {
+            let offset = token.len() == 5
+                && token.starts_with(['+', '-'])
+                && token[1..].bytes().all(|b| b.is_ascii_digit())
+                && &token[1..] != "0000";
+            offset || NAMED.iter().any(|zone| token.eq_ignore_ascii_case(zone))
+        })
+}
+
 /// Registers this rule into the engine's auto-collected catalogue.
 #[linkme::distributed_slice(crate::rules::REGISTERED_RULES)]
 static REGISTRATION: &dyn crate::rules::Rule = &CookieAttributeConsistent;
@@ -1567,6 +1655,82 @@ mod tests {
             .collect();
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(found[0].message.contains(repair), "{}", found[0].message);
+    }
+
+    /// A zone beside the time is discarded by § 5.1.1, which takes the time
+    /// as UTC: the expiry a user agent computes is not the instant the zone
+    /// names, so the value is no longer the one read as meant, unless the
+    /// line's `Max-Age` sets the expiry instead. A Universal Time zone,
+    /// written any way, keeps the plain repair.
+    #[rstest]
+    #[case(
+        "Fri Dec 03 2027 09:12:28 GMT+0100 (Central European Standard Time)",
+        "",
+        Some("+0100"),
+        "cookie_expires_zone_ignored"
+    )]
+    #[case(
+        "Fri, 03-Dec-2027 09:12:28 -0500",
+        "",
+        Some("-0500"),
+        "cookie_expires_zone_ignored"
+    )]
+    #[case(
+        "Fri, 03 Dec 2027 09:12:28 EST",
+        "",
+        Some("EST"),
+        "cookie_expires_zone_ignored"
+    )]
+    #[case(
+        "Fri, 03 Dec 2027 09:12:28 EST",
+        "; Max-Age=60",
+        Some("EST"),
+        "cookie_expires_malformed"
+    )]
+    #[case(
+        "Fri, 03 Dec 2027 09:12:28 EST",
+        "; Max-Age=soon",
+        Some("EST"),
+        "cookie_expires_zone_ignored"
+    )]
+    #[case("Fri, 03 Dec 2027 09:12:28 UTC", "", None, "cookie_expires_malformed")]
+    #[case(
+        "Fri, 03-Dec-2027 09:12:28 +0000",
+        "",
+        None,
+        "cookie_expires_malformed"
+    )]
+    #[case(
+        "Fri Dec 03 2027 09:12:28 GMT+0000 (Coordinated Universal Time)",
+        "",
+        None,
+        "cookie_expires_malformed"
+    )]
+    fn a_discarded_zone_moves_the_expiry(
+        #[case] expires: &str,
+        #[case] rest: &str,
+        #[case] zone: Option<&str>,
+        #[case] id: &str,
+    ) {
+        let found: Vec<_> = all_set_cookie(&format!("n=1; Expires={expires}{rest}"))
+            .into_iter()
+            .filter(|v| v.violation.starts_with("cookie_expires_"))
+            .collect();
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].violation, id, "{found:?}");
+        let message = &found[0].message;
+        assert!(
+            message.contains("'Fri, 03 Dec 2027 09:12:28 GMT'"),
+            "{message}"
+        );
+        match zone {
+            Some(zone) => {
+                assert!(message.contains("discard"), "{message}");
+                assert!(message.contains(&format!("'{zone}'")), "{message}");
+                assert!(!message.contains("the same instant"), "{message}");
+            }
+            None => assert!(message.contains("the same instant"), "{message}"),
+        }
     }
 
     /// The parsing algorithm's two length limits: a name and value past 4096

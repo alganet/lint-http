@@ -1322,7 +1322,12 @@ defects! {
     /// one, so `Sun, 30-Aug-2026 02:23:34 GMT` reads as the same instant the
     /// space-separated spelling does. It accepts a two-digit year. It never
     /// looks at the zone, so `UTC` where `GMT` was meant changes nothing. Every
-    /// value this entry names therefore expires when the server intended.
+    /// value this entry names therefore expires when the server intended —
+    /// which is why a zone that is *not* Universal Time is not here: step 6
+    /// takes the time as UTC, so `EST` or JavaScript's `GMT+0100` expires the
+    /// cookie hours from the instant written, and that is
+    /// [`COOKIE_EXPIRES_ZONE_IGNORED`]'s subject, unless the line's `Max-Age`
+    /// sets the expiry instead and the zone costs nothing.
     ///
     /// **That last sentence is a claim about the whole algorithm, and the
     /// algorithm aborts in two places rather than one.** Step 5 bounds each
@@ -1405,6 +1410,38 @@ defects! {
     COOKIE_EXPIRES_DATE_MALFORMED = {
         id: "cookie_expires_date_malformed",
         title: "Set-Cookie Expires is not a date a user agent will read",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_6265_4_1_1, RFC_6265_5_1_1],
+        strength: Strength::Should,
+    }
+
+    /// An `Expires` § 5.1.1 reads, at an instant other than the one written:
+    /// the value names a zone that is not Universal Time — an offset such as
+    /// `-0500`, JavaScript's `Date` spelling `GMT+0100 (Central European
+    /// Standard Time)`, or one of RFC 5322's North American names — and the
+    /// algorithm has no date-token for a zone. Step 6 takes the time as UTC,
+    /// so the cookie expires as many hours from the intended instant as the
+    /// zone is from GMT.
+    ///
+    /// **Split from [`COOKIE_EXPIRES_MALFORMED`], whose level is argued from
+    /// the recipient reading the value as meant.** That entry is `info`
+    /// because no conforming reader is affected; here every conforming reader
+    /// is, so the argument is not available, and the finding names the GMT
+    /// instant a user agent computes beside the zone it discarded. A line
+    /// whose `Max-Age` § 5.2.2 reads stays with that entry: § 5.3 then takes
+    /// the expiry from `Max-Age`, and the zone changes nothing.
+    ///
+    /// **`warn`, from § 4.1.1's SHOULD NOT**, level with
+    /// [`COOKIE_EXPIRES_DATE_MALFORMED`]: `rfc1123-date` writes only `GMT`,
+    /// and what the departure costs is the expiry the server wrote.
+    ///
+    // cite(RFC 6265 § 4.1.1): "Servers SHOULD NOT send Set-Cookie headers that fail to conform to the following grammar:"
+    // cite(RFC 6265 § 5.1.1): "year, hour, minute, and second (in UTC) are the day-of-month-"
+    // cite(RFC 5322 § 4.3): "EST is semantically equivalent to -0500"
+    COOKIE_EXPIRES_ZONE_IGNORED = {
+        id: "cookie_expires_zone_ignored",
+        title: "Set-Cookie Expires names a zone a user agent discards",
         message: "",
         default_severity: Severity::Warn,
         spec: &[RFC_6265_4_1_1, RFC_6265_5_1_1],
