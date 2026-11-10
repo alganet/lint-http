@@ -11944,7 +11944,7 @@ sources:
     snippet: Recipients of timestamp values are encouraged to be robust in parsing timestamps unless otherwise restricted by the field definition.
     cited_by:
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
-      line: 341
+      line: 356
     - file: lint-http-rules/src/violations/http_date.rs
       line: 309
   - label: extension_headers_registered
@@ -12358,7 +12358,7 @@ sources:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 946
     - file: lint-http-rules/src/violations/expires.rs
-      line: 174
+      line: 181
     - file: lint-http-rules/src/violations/http_date.rs
       line: 141
     - file: lint-http-rules/src/violations/http_date.rs
@@ -16892,6 +16892,8 @@ sources:
       line: 178
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
       line: 318
+    - file: lint-http-rules/src/rules/expires_date_syntax.rs
+      line: 284
   - label: expires_and_cache_control_consistent
     section: § 4.2.1
     snippet: If the max-age response directive (Section 5.2.2.1) is present, use its value, or If the Expires response header field (Section 5.3) is present, use its value minus the value of the Date response header field
@@ -16929,8 +16931,14 @@ sources:
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
       line: 153
     - file: lint-http-rules/src/violations/expires.rs
-      line: 173
+      line: 180
   - label: expires_date_syntax
+    section: § 4.2.2
+    snippet: Since origin servers do not always provide explicit expiration times, a cache MAY assign a heuristic expiration time when an explicit time is not specified
+    cited_by:
+    - file: lint-http-rules/src/rules/expires_date_syntax.rs
+      line: 385
+  - label: expires_date_syntax (2)
     section: § 5.3
     snippet: Likewise, if a response includes the s-maxage directive (Section 5.2.2.10), a shared cache recipient MUST ignore the Expires header field.
     cited_by:
@@ -17431,11 +17439,11 @@ sources:
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
       line: 162
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
-      line: 308
+      line: 323
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
-      line: 340
+      line: 355
     - file: lint-http-rules/src/violations/expires.rs
-      line: 175
+      line: 182
   - label: lint-http-rules/src/helpers/stored_response.rs (26)
     section: § 5.4
     snippet: The "Pragma" request header field was defined for HTTP/1.0 caches, so that clients could specify a "no-cache" request

@@ -2213,9 +2213,14 @@ enabled = "true"
     /// - `activate_storage_access_valid` reads the request's `Origin` as the
     ///   value the response's `allowed-origin` String is compared with; the one
     ///   finding is about the response's field.
+    /// - `expires_date_syntax` reads the request's `no-store` and the
+    ///   response's `no-cache`, two directives, as the reasons a cache does
+    ///   nothing with the response's `Expires`; the one finding is about that
+    ///   field, and neither section holds an `Expires` of the other's.
     const ONE_SECTION_IS_THE_OTHERS_INPUT: &[&str] = &[
         "activate_storage_access_valid",
         "authentication_failure_loop",
+        "expires_date_syntax",
     ];
 
     /// **A rule walking a list must be able to report every member.** The shape
