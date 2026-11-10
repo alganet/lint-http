@@ -252,7 +252,14 @@ fn stored_value(
             break;
         }
     }
-    let entry = entry?;
+    // A 304 stands in for a 200, so the entry it updates is a 200's. A 206 is
+    // stored as an incomplete 200 whose metadata is not the partial
+    // response's own (a `multipart/byteranges` type frames the parts), and
+    // any other status describes no representation the 304 could stand in
+    // for; either way the sentence about the stored value is not given.
+    // cite(RFC 9110 § 15.4.5): "The 304 (Not Modified) status code indicates that a conditional GET or HEAD request has been received and would have resulted in a 200 (OK) response if it were not for the fact that the condition evaluated to false."
+    // cite(RFC 9111 § 3.3): "Likewise, a 206 (Partial Content) response MAY be stored as if it were an incomplete 200 (OK) response."
+    let entry = entry.filter(|entry| entry.status == 200)?;
     let (mut etag, mut last_modified) = extract_validators_from_response(&entry.headers);
     let mut value = combined_field_value_as_written(&entry.headers, name);
     for update in updates.into_iter().rev() {
@@ -520,6 +527,7 @@ mod tests {
     #[case::kept_by_one_kind_of_cache(&[(200, &[("content-type", "text/plain")][..]), (200, &[("cache-control", "no-store, must-understand"), ("content-type", "text/html")][..])][..], "text/html", "exists to transfer as little as possible")]
     #[case::both_kinds_agree(&[(200, &[("content-type", "text/html")][..]), (200, &[("cache-control", "max-age=60, must-understand"), ("content-type", "text/html")][..])][..], "text/html", "already says the same")]
     #[case::no_history(&[][..], "text/html", "exists to transfer as little as possible")]
+    #[case::a_partial_answer(&[(206, &[("content-type", "multipart/byteranges; boundary=x")][..])][..], "text/html", "exists to transfer as little as possible")]
     #[case::another_strong_tag(&[(200, &[("etag", "\"a\""), ("content-type", "text/html")][..])][..], "text/html", "exists to transfer as little as possible")]
     #[case::the_same_strong_tag(&[(200, &[("etag", "\"b\""), ("content-type", "text/plain")][..])][..], "text/html", "replaces it")]
     #[case::a_304_selecting_nothing_updates_nothing(&[(200, &[("etag", "\"b\""), ("content-type", "text/plain")][..]), (304, &[("etag", "\"c\""), ("content-type", "text/html")][..])][..], "text/html", "replaces it")]
