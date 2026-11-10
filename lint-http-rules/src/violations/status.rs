@@ -1374,10 +1374,14 @@ defects! {
     ///
     /// `info`, on
     /// [`content_location_ambiguous`](crate::violations::content_location::CONTENT_LOCATION_AMBIGUOUS)'s
-    /// line: nothing a recipient does depends on the answer, since it reads
-    /// zero octets either way.
+    /// line: a recipient reads zero octets either way. The one that acts on the
+    /// difference is a browser navigating, which keeps the document it has on a
+    /// 204 and loads an empty one on this 200; for a frame navigated for the
+    /// first time, as the hidden frames that draw this mostly are, both leave a
+    /// blank page.
     ///
     // cite(RFC 9110 § 15.3.1): "If some aspect of the request indicates a preference for no content upon success, the origin server ought to send a 204 (No Content) response instead."
+    // cite(HTML Browsing the Web): "During navigation, servers can respond with 204 or 205 status codes or with `Content-Disposition: attachment` headers, which cause navigation to abort and the navigable to stay on its original active document."
     STATUS_200_AMBIGUOUS = {
         id: "status_200_ambiguous",
         title: "A 200 carries no content, where a 204 would say so on purpose",

@@ -1169,6 +1169,11 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
       line: 154
+  - label: status
+    snippet: 'During navigation, servers can respond with 204 or 205 status codes or with `Content-Disposition: attachment` headers, which cause navigation to abort and the navigable to stay on its original active document.'
+    cited_by:
+    - file: lint-http-rules/src/violations/status.rs
+      line: 1384
 - label: HTML Server-Sent Events
   url: https://html.spec.whatwg.org/multipage/server-sent-events.html
   type: text/html
@@ -8906,7 +8911,7 @@ sources:
     snippet: When used for this purpose, the "Link" header field MUST have a "rel" parameter whose value is "blocked-by".
     cited_by:
     - file: lint-http-rules/src/violations/status.rs
-      line: 1588
+      line: 1592
   - label: status_451_blocking_valid
     section: § 3
     snippet: 'Responses using this status code SHOULD include an explanation, in the response body, of the details of the legal demand: the party making it, the applicable legislation or regulation, and what classes of person and resource it applies to.'
@@ -8914,7 +8919,7 @@ sources:
     - file: lint-http-rules/src/rules/status_451_blocking_valid.rs
       line: 128
     - file: lint-http-rules/src/violations/status.rs
-      line: 1607
+      line: 1611
   - label: status_451_blocking_valid (2)
     section: § 4
     snippet: When an entity blocks access to a resource and returns status 451, it SHOULD include a "Link" HTTP header field [RFC5988] whose value is a URI reference [RFC3986] identifying itself.
@@ -8922,7 +8927,7 @@ sources:
     - file: lint-http-rules/src/rules/status_451_blocking_valid.rs
       line: 88
     - file: lint-http-rules/src/violations/status.rs
-      line: 1587
+      line: 1591
 - label: RFC 7763
   url: https://www.rfc-editor.org/rfc/rfc7763.html
   fragments:
@@ -10319,7 +10324,7 @@ sources:
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
       line: 129
     - file: lint-http-rules/src/violations/status.rs
-      line: 1404
+      line: 1408
   - label: accept_encoding_and_content_encoding_consistent (8)
     section: § 9.3.2
     snippet: The server SHOULD send the same header fields in response to a HEAD request as it would have sent if the request method had been GET.
@@ -12329,7 +12334,7 @@ sources:
     - file: lint-http-rules/src/rules/status_103_early_hints_before_final.rs
       line: 24
     - file: lint-http-rules/src/violations/status.rs
-      line: 1564
+      line: 1568
     - file: lint-http/src/proxy/upstream_h3.rs
       line: 456
   - label: lint-http-core/src/http_version.rs
@@ -14211,7 +14216,7 @@ sources:
     - file: lint-http-rules/src/rules/vary_and_content_encoding_consistent.rs
       line: 130
     - file: lint-http-rules/src/violations/status.rs
-      line: 1427
+      line: 1431
   - label: lint-http-rules/src/helpers/response_content.rs (2)
     section: § 15.3.7.1
     snippet: If a single part is being transferred, the server generating the 206 response MUST generate a Content-Range header field, describing what range of the selected representation is enclosed, and a content consisting of the range.
@@ -14407,7 +14412,7 @@ sources:
     - file: lint-http-rules/src/rules/status_1xx_vs_request_version.rs
       line: 11
     - file: lint-http-rules/src/violations/status.rs
-      line: 1538
+      line: 1542
     - file: lint-http/src/proxy/websocket/mod.rs
       line: 50
   - label: 3xx redirection class
@@ -14999,7 +15004,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 170
     - file: lint-http-rules/src/violations/status.rs
-      line: 1459
+      line: 1463
     - file: lint-http/src/proxy/websocket/handshake.rs
       line: 176
   - label: no_body_for_1xx_204_304 (2)
@@ -15033,7 +15038,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 250
     - file: lint-http-rules/src/violations/status.rs
-      line: 1482
+      line: 1486
   - label: no_connection_specific_fields
     section: § 7.6.1
     snippet: 'This includes but is not limited to:'
@@ -15963,7 +15968,7 @@ sources:
     - file: lint-http-rules/src/rules/status_200_vs_204_body_consistent.rs
       line: 34
     - file: lint-http-rules/src/violations/status.rs
-      line: 1380
+      line: 1383
   - label: status_200_vs_204_body_consistent (4)
     section: § 15.3.1
     snippet: The 200 (OK) status code indicates that the request has succeeded.
@@ -18033,7 +18038,7 @@ sources:
     - file: lint-http-rules/src/rules/no_body_for_1xx_204_304.rs
       line: 298
     - file: lint-http-rules/src/violations/status.rs
-      line: 1503
+      line: 1507
   - label: post_creates_resource
     section: § 3.3
     snippet: Otherwise, the target URI's combined path and query component is the request-target.
