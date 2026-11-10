@@ -187,9 +187,27 @@ impl ProductDefect {
         if check_product_list(spaced.as_bytes()).is_err() {
             return message;
         }
+        // The spaced repair keeps what the parentheses hold a comment, and a
+        // comment is no version: `Jetty (9.4.28)` names the product and no
+        // `product-version`, which is what the sentence says the run-together
+        // value loses. Where the parentheses hold one token that opens with a
+        // digit, the version form is offered beside it, since that is the
+        // place § 10.2.4 gives a version; a word like `(Ubuntu)` keeps the
+        // one repair.
+        // cite(RFC 9110 § 10.2.4): "Each product identifier consists of a name and optional version, as defined in Section 10.1.5."
+        let repair = match versioned(text.trim_matches([' ', '\t'])) {
+            Some(versioned) if self == Self::SeparatorMissingBeforeComment(Part::Name) => format!(
+                "write '{}' to give the product that version, or '{}' to keep it a comment",
+                crate::helpers::shown::shown_in_finding(&versioned),
+                crate::helpers::shown::shown_in_finding(&spaced),
+            ),
+            _ => format!(
+                "write '{}'",
+                crate::helpers::shown::shown_in_finding(&spaced)
+            ),
+        };
         format!(
-            "{message}: write '{}'{}",
-            crate::helpers::shown::shown_in_finding(&spaced),
+            "{message}: {repair}{}",
             self.read_as_one_word(text, &spaced)
         )
     }
@@ -226,6 +244,21 @@ impl ProductDefect {
             ),
         }
     }
+}
+
+/// `value` with its first `name(version)` word written `name/version`, when
+/// the parentheses hold one token opening with a digit and the result is a
+/// product list; `None` otherwise.
+fn versioned(value: &str) -> Option<String> {
+    let word = value.split([' ', '\t']).find(|w| w.contains('('))?;
+    let (name, rest) = word.split_once('(')?;
+    let version = rest.strip_suffix(')')?;
+    let is_token = |t: &str| !t.is_empty() && t.chars().all(crate::helpers::token::is_tchar);
+    if !is_token(name) || !is_token(version) || !version.starts_with(|c: char| c.is_ascii_digit()) {
+        return None;
+    }
+    let out = value.replacen(word, &format!("{name}/{version}"), 1);
+    check_product_list(out.as_bytes()).is_ok().then_some(out)
 }
 
 /// `value` with one SP before every comment that opens against an element and
@@ -405,7 +438,11 @@ mod tests {
     #[rstest::rstest]
     #[case::version_into_comment(
         "Jetty(9.4.28.v20200408)",
-        Some("write 'Jetty (9.4.28.v20200408)'")
+        Some("write 'Jetty/9.4.28.v20200408' to give the product that version, or 'Jetty (9.4.28.v20200408)' to keep it a comment")
+    )]
+    #[case::version_beside_another_product(
+        "Jetty(12.1.14) extra/1",
+        Some("write 'Jetty/12.1.14 extra/1' to give the product that version, or 'Jetty (12.1.14) extra/1' to keep it a comment")
     )]
     #[case::name_into_comment("nginx(Ubuntu)", Some("write 'nginx (Ubuntu)'"))]
     #[case::comment_into_product("a/1 (x)b/2", Some("write 'a/1 (x) b/2'"))]
