@@ -396,8 +396,8 @@ defects! {
     /// **Not `token_character_forbidden`, which is what a reader measuring the
     /// closing quote against `tchar` reported.** That entry names a value the
     /// `token` production cannot derive, and this value is not one: it is the
-    /// other alternative, well-formed, and readable by anything that reads the
-    /// field. Reporting it as a bad character sent an operator to a production
+    /// other alternative, well-formed, and one RFC 9111 § 5.2 has every
+    /// recipient accept. Reporting it as a bad character sent an operator to a production
     /// the value satisfies and told them nothing about the sentence it broke.
     ///
     /// **One entry for five sentences, where the two above are one entry each,
@@ -409,8 +409,12 @@ defects! {
     /// names the one section the directive in front of it was read against.
     ///
     /// **`error`, because the sentence is a MUST NOT and it binds the sender.**
-    /// The consequence is small — recipients are told to read both forms — but
-    /// the catalogue ranks a finding by the keyword as it binds the party that
+    /// Recipients are told to read both forms, and not all do: Chromium's
+    /// cache reads a response's `max-age` only as bare digits, so
+    /// `max-age="60"` is no `max-age` to it, and the lifetime comes from
+    /// `Expires` or its heuristic instead. The message says so where the
+    /// directive is a response's `max-age`, the one that reader consumes. The
+    /// catalogue ranks a finding by the keyword as it binds the party that
     /// wrote the value, and this one is written five times.
     ///
     // cite(RFC 9111 § 5.2.2.1): "This directive uses the token form of the argument syntax: e.g., 'max-age=5' not 'max-age="5"'. A sender MUST NOT generate the quoted-string form."
