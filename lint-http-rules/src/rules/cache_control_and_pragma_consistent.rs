@@ -196,9 +196,10 @@ impl Rule for CacheControlAndPragmaConsistent {
         // "use `Cache-Control` instead" told it to do what it does: there the
         // line can simply go, since every cache that implements the directives
         // reads them and none is required to read this — unless the line says
-        // `no-cache` and `Cache-Control` grants a lifetime, where a browser
-        // acting on the `Pragma` and a cache reading only `Cache-Control`
-        // disagree, and the sentence names both repairs. Without one, the
+        // `no-cache` and the response has a lifetime some cache reuses it
+        // for, where a browser acting on the `Pragma` and a cache that never
+        // reads it disagree, and the sentence names both repairs. Without
+        // `Cache-Control`, the
         // policy the field was reaching for belongs in `Cache-Control`. Both
         // values are shown as written, trimmed of OWS only, so an obs-text
         // octet at either end is in the sentence the operator reads.
@@ -212,23 +213,27 @@ impl Rule for CacheControlAndPragmaConsistent {
                 let pragma = crate::helpers::shown::shown_in_finding(
                     crate::helpers::headers::trim_ows(&pragma),
                 );
-                let message = match crate::helpers::headers::combined_field_value_as_written(
-                    &resp.headers,
-                    "cache-control",
+                let message = match (
+                    crate::helpers::headers::combined_field_value_as_written(
+                        &resp.headers,
+                        "cache-control",
+                    ),
+                    pragma_outlives_its_deprecation(&tx.request.headers, resp),
                 ) {
-                    Some(cc) if pragma_outlives_its_deprecation(&tx.request.headers, &resp.headers) => format!(
-                        "Response carries 'Pragma: {pragma}' beside 'Cache-Control: {}'; Pragma was defined for requests, its meaning in a response was never specified, and RFC 9111 § 5.4 deprecates it, but implementations still act on it: Chromium reads a response's Pragma: no-cache as Cache-Control: no-cache and revalidates this response on every use, while a cache reading only Cache-Control {} — write no-cache in Cache-Control if every use is to be revalidated, or delete the Pragma line if the lifetime is meant",
+                    (Some(cc), Some(reuse)) => format!(
+                        "Response carries 'Pragma: {pragma}' beside 'Cache-Control: {}'; Pragma was defined for requests, its meaning in a response was never specified, and RFC 9111 § 5.4 deprecates it, but implementations still act on it: Chromium reads a response's Pragma: no-cache as Cache-Control: no-cache and revalidates this response on every use, while {} — write no-cache in Cache-Control if every use is to be revalidated, or delete the Pragma line if the lifetime is meant",
                         crate::helpers::shown::shown_in_finding(crate::helpers::headers::trim_ows(&cc)),
-                        match crate::helpers::cache_control::delta_seconds(&resp.headers, "max-age") {
-                            Some(n) => format!("reuses it unvalidated for {n} seconds"),
-                            None => "may reuse it unvalidated for a heuristic lifetime".to_string(),
+                        match reuse {
+                            Reuse::MaxAge(n) => format!("a cache reading only Cache-Control reuses it unvalidated for {n} seconds"),
+                            Reuse::Expires(n) => format!("a cache that does not read the Pragma reuses it unvalidated for {n} seconds, the span from its Date to its Expires"),
+                            Reuse::Heuristic => "a cache reading only Cache-Control may reuse it unvalidated for a heuristic lifetime".to_string(),
                         }
                     ),
-                    Some(cc) => format!(
+                    (Some(cc), None) => format!(
                         "Response carries 'Pragma: {pragma}' beside 'Cache-Control: {}'; Pragma was defined for requests, its meaning in a response was never specified, and RFC 9111 § 5.4 deprecates it, while every cache that implements Cache-Control reads the directives beside it — the Pragma line can be removed",
                         crate::helpers::shown::shown_in_finding(crate::helpers::headers::trim_ows(&cc))
                     ),
-                    None => format!(
+                    (None, _) => format!(
                         "Response carries 'Pragma: {pragma}' and no Cache-Control; Pragma was defined for requests, its meaning in a response was never specified, and RFC 9111 § 5.4 deprecates it, so no cache is required to read it — state the caching policy in Cache-Control (for no-cache, 'Cache-Control: no-cache')"
                     ),
                 };
@@ -240,35 +245,88 @@ impl Rule for CacheControlAndPragmaConsistent {
     }
 }
 
-/// Whether removing a response's `Pragma` would change what a browser does:
-/// it says `no-cache`, and the `Cache-Control` beside it grants a lifetime
-/// above zero or leaves one to the heuristic, with neither `no-cache` nor
-/// a `no-store` that binds every cache (one beside `must-understand` binds
-/// only the caches that do not implement it, RFC 9111 § 5.2.2.3).
+/// How long a cache that never reads a response's `Pragma` reuses it
+/// unvalidated, where it reuses it at all.
+enum Reuse {
+    /// For the `max-age` the response states.
+    MaxAge(i64),
+    /// For the span from its `Date` to its `Expires`, which § 4.2.1 has a
+    /// cache read where `max-age` is absent.
+    Expires(i64),
+    /// For a lifetime of the cache's own choosing.
+    Heuristic,
+}
+
+/// Whether removing a response's `Pragma` would change what a browser does,
+/// and if so, what a cache that never reads the field does instead: the field
+/// says `no-cache`, and the response is one some cache reuses unvalidated,
+/// with neither `no-cache` nor a `no-store` that binds every cache (one beside
+/// `must-understand` binds only the caches that do not implement it, RFC 9111
+/// § 5.2.2.3).
 ///
 /// **The field's response meaning is the implementation's**, and Chromium's
 /// is `no-cache`, whatever `Cache-Control` grants (its freshness computation
 /// returns no lifetime for a response carrying `Pragma: no-cache`). So where
-/// `Cache-Control` already says `no-cache` or `no-store`, or `max-age=0`, the
-/// two agree and the line can go; where it grants a lifetime, a browser and a
-/// cache reading only `Cache-Control` disagree, and deleting the line is one
-/// of two repairs, not the only one. `immutable` is left out: Chromium lets it
+/// `Cache-Control` already says `no-cache` or `no-store`, the two agree and
+/// the line can go; where the response has a lifetime, a browser and a cache
+/// that ignores the field disagree, and deleting the line is one of two
+/// repairs, not the only one. `immutable` is left out: Chromium lets it
 /// override the `Pragma` behind a feature flag, and which way that flag stands
 /// is not the message's to say.
+///
+/// **The lifetime is § 4.2.1's, not `max-age` alone.** This used to ask only
+/// whether `max-age` was 0, and called every other response one a cache "may
+/// reuse for a heuristic lifetime"; but an `Expires` stands in for an absent
+/// `max-age`, and a cache uses a heuristic only where no explicit expiration
+/// time is present. A `private` response expiring at its own `Date` is stale
+/// to every cache, so the `Pragma` beside it changes nothing, and one expiring
+/// in an hour is reused for that hour, not for a heuristic. An `Expires` of
+/// `0` is past to every reader; any other value that does not parse is read
+/// as past by RFC 9111 § 5.3 and as absent by Chromium, and a cache doing the
+/// latter is the one the heuristic sentence describes. Where no lifetime is
+/// stated, a status no heuristic applies to is reused by no cache unless
+/// `public` says otherwise.
 // cite(MDN Pragma): "The HTTP Pragma header is an implementation-specific header that may have various effects along the request-response chain."
-fn pragma_outlives_its_deprecation(request: &hyper::HeaderMap, headers: &hyper::HeaderMap) -> bool {
+// cite(RFC 9111 § 4.2.1): "If the max-age response directive (Section 5.2.2.1) is present, use its value, or"
+// cite(RFC 9111 § 4.2.1): "If the Expires response header field (Section 5.3) is present, use its value minus the value of the Date response header field (using the time the message was received if it is not present, as per Section 6.6.1 of [HTTP]), or"
+// cite(RFC 9111 § 4.2.2): "Since origin servers do not always provide explicit expiration times, a cache MAY assign a heuristic expiration time when an explicit time is not specified, employing algorithms that use other field values (such as the Last-Modified time) to estimate a plausible expiration time."
+fn pragma_outlives_its_deprecation(
+    request: &hyper::HeaderMap,
+    response: &crate::http_transaction::ResponseInfo,
+) -> Option<Reuse> {
     use crate::helpers::cache_control::{delta_seconds, has, has_unqualified};
     use crate::helpers::stored_response::no_store_forbids_every_cache;
+    let headers = &response.headers;
     let says_no_cache = crate::helpers::headers::field_lines_as_written(headers, "pragma")
         .iter()
         .any(|line| {
             crate::helpers::list::list_members(line).any(|m| m.eq_ignore_ascii_case("no-cache"))
         });
-    says_no_cache
-        && !has_unqualified(headers, "no-cache")
-        && !no_store_forbids_every_cache(request, headers)
-        && !has(headers, "immutable")
-        && delta_seconds(headers, "max-age") != Some(0)
+    if !says_no_cache
+        || has_unqualified(headers, "no-cache")
+        || no_store_forbids_every_cache(request, headers)
+        || has(headers, "immutable")
+    {
+        return None;
+    }
+    if let Some(max_age) = delta_seconds(headers, "max-age") {
+        return (max_age > 0).then_some(Reuse::MaxAge(max_age));
+    }
+    if let Some(expires) = crate::http_date::header_timestamp(headers, "expires") {
+        // With no readable `Date` the span runs from the moment a cache
+        // received the message, which a reader of the message does not have;
+        // the response still has an explicit lifetime, so no heuristic.
+        let date = crate::http_date::header_timestamp(headers, "date")?;
+        let span = (expires - date).num_seconds();
+        return (span > 0).then_some(Reuse::Expires(span));
+    }
+    let expires_zero = crate::helpers::headers::field_lines_as_written(headers, "expires")
+        .iter()
+        .any(|line| crate::helpers::headers::trim_ows(line) == "0");
+    (!expires_zero
+        && (crate::helpers::status::is_heuristically_cacheable(response.status)
+            || has(headers, "public")))
+    .then_some(Reuse::Heuristic)
 }
 
 /// Whether a response's `Pragma` is the one RFC 6749 § 5.1 obliges an
@@ -642,6 +700,13 @@ mod tests {
     #[case(&[("pragma", "no-cache"), ("cache-control", "private")], "beside 'Cache-Control: private'", "may reuse it unvalidated for a heuristic lifetime")]
     #[case(&[("pragma", "no-cache"), ("cache-control", "no-cache=\"Set-Cookie\", max-age=60")], "beside 'Cache-Control: no-cache=\"Set-Cookie\", max-age=60'", "Chromium reads")]
     #[case(&[("pragma", "no-cache"), ("cache-control", "max-age=60, immutable")], "beside 'Cache-Control: max-age=60, immutable'", "can be removed")]
+    #[case(&[("pragma", "no-cache"), ("cache-control", "private"), ("date", "Sun, 30 Aug 2026 00:03:39 GMT"), ("expires", "Sun, 30 Aug 2026 00:03:39 GMT")], "beside 'Cache-Control: private'", "can be removed")]
+    #[case(&[("pragma", "no-cache"), ("cache-control", "private"), ("date", "Sun, 30 Aug 2026 00:03:39 GMT"), ("expires", "Thu, 19 Nov 1981 08:52:00 GMT")], "beside 'Cache-Control: private'", "can be removed")]
+    #[case(&[("pragma", "no-cache"), ("cache-control", "private"), ("date", "Sun, 30 Aug 2026 00:03:39 GMT"), ("expires", "Sun, 30 Aug 2026 01:03:39 GMT")], "beside 'Cache-Control: private'", "a cache that does not read the Pragma reuses it unvalidated for 3600 seconds, the span from its Date to its Expires")]
+    #[case(&[("pragma", "no-cache"), ("cache-control", "private"), ("expires", "Sun, 30 Aug 2026 01:03:39 GMT")], "beside 'Cache-Control: private'", "can be removed")]
+    #[case(&[("pragma", "no-cache"), ("cache-control", "private"), ("expires", "0")], "beside 'Cache-Control: private'", "can be removed")]
+    #[case(&[("pragma", "no-cache"), ("cache-control", "private"), ("expires", "-1")], "beside 'Cache-Control: private'", "may reuse it unvalidated for a heuristic lifetime")]
+    #[case(&[("pragma", "no-cache"), ("cache-control", "max-age=60"), ("date", "Sun, 30 Aug 2026 00:03:39 GMT"), ("expires", "Sun, 30 Aug 2026 00:03:39 GMT")], "beside 'Cache-Control: max-age=60'", "reuses it unvalidated for 60 seconds")]
     fn a_response_pragma_is_told_the_repair_its_cache_control_leaves(
         #[case] headers: &[(&str, &str)],
         #[case] beside: &str,
@@ -665,6 +730,32 @@ mod tests {
             "{}",
             v.message
         );
+    }
+
+    /// A response that states no lifetime is reused unvalidated only where
+    /// a heuristic applies to its status, or `public` grants one; elsewhere
+    /// no cache reuses it, and the `Pragma` beside it changes nothing.
+    #[rstest]
+    #[case(302, &[("pragma", "no-cache"), ("cache-control", "private")], "can be removed")]
+    #[case(302, &[("pragma", "no-cache"), ("cache-control", "public")], "may reuse it unvalidated for a heuristic lifetime")]
+    #[case(404, &[("pragma", "no-cache"), ("cache-control", "private")], "may reuse it unvalidated for a heuristic lifetime")]
+    #[case(500, &[("pragma", "no-cache"), ("cache-control", "max-age=60")], "reuses it unvalidated for 60 seconds")]
+    fn a_status_no_heuristic_applies_to_states_its_own_lifetime(
+        #[case] status: u16,
+        #[case] headers: &[(&str, &str)],
+        #[case] repair: &str,
+    ) {
+        let tx = crate::test_helpers::make_test_transaction_with_response(status, headers);
+        let v = crate::test_helpers::run_rule(
+            &CacheControlAndPragmaConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "cache_control_and_pragma_consistent",
+            ]),
+        )
+        .expect("a finding");
+        assert!(v.message.contains(repair), "{}", v.message);
     }
 
     /// An obs-text octet at the end of the value is in the sentence: %xA0 is
