@@ -549,11 +549,20 @@ fn delta_seconds_defect(name: &str, argument: &str, digits: &str, side: &str) ->
         true => String::new(),
         false => format!(", {name}={digits}"),
     };
+    // What the form costs, where a reader is known to refuse it. § 5.2 has a
+    // recipient accept both forms; Chromium's cache reads a response's
+    // `max-age` as bare digits only, so a quoted one is no lifetime to it.
+    let cost = if section == "5.2.2.1" {
+        "; recipients ought to accept both forms, but Chromium's cache reads only the token \
+         form, finds no max-age here, and takes the lifetime from Expires or its heuristic"
+    } else {
+        ""
+    };
     Some(Defect::named(
         &CACHE_CONTROL_ARGUMENT_QUOTED_FORM_FORBIDDEN,
         format!(
             "{name}={argument} writes the {name} argument in the quoted-string form; \
-             RFC 9111 § {section} has a sender generate the token form{token_form}"
+             RFC 9111 § {section} has a sender generate the token form{token_form}{cost}"
         ),
     ))
 }
@@ -1133,19 +1142,21 @@ mod tests {
     /// `max-age="60"` is the directive's own subsection, which has a sender
     /// write the token form — so the id is the subject's, the message names the
     /// section the directive in front of it was read against, and it names the
-    /// spelling that would have satisfied it.
+    /// spelling that would have satisfied it. A response's `max-age` also
+    /// names what the form costs at a reader that refuses it.
     #[rstest]
-    #[case::request_max_age("max-age=\"5\"", true, "5.2.1.1", "max-age=5")]
-    #[case::max_stale("max-stale=\"10\"", true, "5.2.1.2", "max-stale=10")]
-    #[case::min_fresh("min-fresh=\"20\"", true, "5.2.1.3", "min-fresh=20")]
-    #[case::response_max_age("max-age=\"5\"", false, "5.2.2.1", "max-age=5")]
-    #[case::s_maxage("s-maxage=\"10\"", false, "5.2.2.10", "s-maxage=10")]
-    #[case::case_of_the_name("Max-Age=\"5\"", false, "5.2.2.1", "Max-Age=5")]
+    #[case::request_max_age("max-age=\"5\"", true, "5.2.1.1", "max-age=5", false)]
+    #[case::max_stale("max-stale=\"10\"", true, "5.2.1.2", "max-stale=10", false)]
+    #[case::min_fresh("min-fresh=\"20\"", true, "5.2.1.3", "min-fresh=20", false)]
+    #[case::response_max_age("max-age=\"5\"", false, "5.2.2.1", "max-age=5", true)]
+    #[case::s_maxage("s-maxage=\"10\"", false, "5.2.2.10", "s-maxage=10", false)]
+    #[case::case_of_the_name("Max-Age=\"5\"", false, "5.2.2.1", "Max-Age=5", true)]
     fn a_quoted_delta_seconds_argument_is_a_form_the_directive_refuses(
         #[case] value: &str,
         #[case] request: bool,
         #[case] section: &str,
         #[case] token_form: &str,
+        #[case] costs_a_lifetime: bool,
     ) {
         let v = match request {
             true => judge(value),
@@ -1158,6 +1169,13 @@ mod tests {
         assert!(v.message.contains(value), "{}", v.message);
         assert!(v.message.contains(section), "{}", v.message);
         assert!(v.message.contains(token_form), "{}", v.message);
+        assert_eq!(
+            v.message
+                .contains("Chromium's cache reads only the token form, finds no max-age here"),
+            costs_a_lifetime,
+            "{}",
+            v.message
+        );
         assert!(!v.message.contains("invalid character"), "{}", v.message);
     }
 
