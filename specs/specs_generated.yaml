@@ -628,7 +628,7 @@ sources:
     snippet: An embedder policy value is one of three strings that controls the fetching of cross-origin resources without explicit permission from resource owners.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 326
+      line: 345
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 148
   - label: cross_origin_embedder_policy_valid (2)
@@ -644,7 +644,7 @@ sources:
     snippet: If parsedItem[1]["report-to"] exists and it is a string, then set policy's report-only reporting endpoint to parsedItem[1]["report-to"].
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 335
+      line: 354
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 252
   - label: cross_origin_embedder_policy_valid (4)
@@ -652,7 +652,7 @@ sources:
     snippet: If parsedItem[1]["report-to"] exists and it is a string, then set policy's reporting endpoint to parsedItem[1]["report-to"].
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 334
+      line: 353
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 251
   - label: cross_origin_embedder_policy_valid (5)
@@ -660,13 +660,13 @@ sources:
     snippet: Let parsedItem be the result of getting a structured field value with `Cross-Origin-Embedder-Policy` and "item" from response's header list.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 190
+      line: 208
   - label: cross_origin_embedder_policy_valid (6)
     section: § 7.1.4.1
     snippet: Set parsedItem to the result of getting a structured field value with `Cross-Origin-Embedder-Policy-Report-Only` and "item" from response's header list.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 200
+      line: 218
   - label: cross_origin_embedder_policy_valid (7)
     section: § 7.1.4.1
     snippet: The `Cross-Origin-Embedder-Policy` and `Cross-Origin-Embedder-Policy-Report-Only` HTTP response headers allow a server to declare an embedder policy for an environment settings object.
@@ -678,7 +678,7 @@ sources:
     snippet: The processing model fails open (by defaulting to "unsafe-none") in the presence of a header that cannot be parsed as a token.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 298
+      line: 317
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 147
   - label: cross_origin_embedder_policy_valid (9)
@@ -686,7 +686,7 @@ sources:
     snippet: The token may also have attached parameters; of these, the "report-to" parameter can have a string value that is the name of an appropriate endpoint.
     cited_by:
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 297
+      line: 316
     - file: lint-http-rules/src/violations/cross_origin.rs
       line: 250
   - label: cross_origin_opener_policy_valid
@@ -1177,6 +1177,18 @@ sources:
   url: https://html.spec.whatwg.org/multipage/browsing-the-web.html
   type: text/html
   fragments:
+  - label: cross_origin_embedder_policy_valid
+    section: § 7.4
+    snippet: During navigation, servers can respond with 204 or 205 status codes
+    cited_by:
+    - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
+      line: 167
+  - label: cross_origin_embedder_policy_valid (2)
+    section: § 7.4.5
+    snippet: Set responsePolicyContainer to the result of creating a policy container from a fetch response given response
+    cited_by:
+    - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
+      line: 166
   - label: cross_origin_opener_policy_valid
     section: § 7.4.5
     snippet: 'If navigable is a top-level traversable:'
@@ -20716,7 +20728,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_status_valid.rs
       line: 267
     - file: lint-http-rules/src/rules/cross_origin_embedder_policy_valid.rs
-      line: 214
+      line: 232
     - file: lint-http-rules/src/rules/cross_origin_opener_policy_valid.rs
       line: 232
     - file: lint-http-rules/src/rules/origin_isolated_header_valid.rs
