@@ -271,12 +271,18 @@ impl Rule for AcceptChValid {
                 }
                 _ => String::new(),
             };
+            // What it costs is not this member alone where the user agent is
+            // Chromium: its client-hints parser reads the field as a List of
+            // Tokens and returns no hint at all when any member is not one, so
+            // `Sec-CH-UA-Platform, "Sec-CH-UA-Model"` opts in to neither.
+            // Client Hints Infrastructure § 3.2 does not say which, so the
+            // sentence names both readings.
             out.push(ctx.report_with(
                 &ACCEPT_CH_MEMBER_INVALID,
                 format!(
                     "Accept-CH writes the {} {shown} as a member, where RFC 8942 \u{a7}3.1 has every member be a Token naming a hint{}{repair}",
                     kind.unwrap_or("item"),
-                    consequence(", so a user agent matching the members against the hints it knows opts in to nothing for this one"),
+                    consequence(", so a user agent matching the members against the hints it knows opts in to nothing for this one, and Chromium's, which drops the whole field when a member is no Token, opts in to none of the hints it names"),
                 ),
             ));
         }
@@ -463,7 +469,9 @@ mod tests {
         assert!(
             found
                 .iter()
-                .all(|v| v.message.contains("opts in to nothing for this one")),
+                .all(|v| v.message.contains("opts in to nothing for this one")
+                    && v.message
+                        .contains("Chromium's, which drops the whole field")),
             "{found:?}"
         );
     }
