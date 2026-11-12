@@ -552,9 +552,12 @@ fn delta_seconds_defect(name: &str, argument: &str, digits: &str, side: &str) ->
     // What the form costs, where a reader is known to refuse it. § 5.2 has a
     // recipient accept both forms; Chromium's cache reads a response's
     // `max-age` as bare digits only, so a quoted one is no lifetime to it.
+    // What it uses instead depends on the rest of the response (an `Expires`,
+    // a status a heuristic applies to, a `no-store` that ends the question),
+    // so the clause says what it finds, not what follows.
     let cost = if section == "5.2.2.1" {
         "; recipients ought to accept both forms, but Chromium's cache reads only the token \
-         form, finds no max-age here, and takes the lifetime from Expires or its heuristic"
+         form and finds no max-age here"
     } else {
         ""
     };
@@ -1171,7 +1174,7 @@ mod tests {
         assert!(v.message.contains(token_form), "{}", v.message);
         assert_eq!(
             v.message
-                .contains("Chromium's cache reads only the token form, finds no max-age here"),
+                .contains("Chromium's cache reads only the token form and finds no max-age here"),
             costs_a_lifetime,
             "{}",
             v.message
