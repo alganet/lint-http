@@ -457,11 +457,24 @@ fn max_age_findings(
             continue;
         }
         if let Some(c) = s.chars().find(|c| !c.is_ascii_digit()) {
+            // A negative number is the one value two readers part on: Fetch
+            // extracts it as failure and caches for five seconds, while
+            // Chromium's preflight cache reads the integer and caches nothing.
+            let negative = s.strip_prefix('-').is_some_and(|digits| {
+                !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())
+            });
+            let cost = if negative {
+                "; a preflight following Fetch cannot read it and caches its answer for the \
+                 5-second default, while Chromium's reads the negative number and caches \
+                 nothing"
+            } else {
+                PREFLIGHT_DEFAULT
+            };
             out.push(ctx.report_with(
                 &DELTA_SECONDS_CHARACTER_FORBIDDEN,
                 format!(
                     "Access-Control-Max-Age value '{}' is invalid: {} is no `DIGIT`, so the \
-                     value is not the `delta-seconds` the field is{PREFLIGHT_DEFAULT}",
+                     value is not the `delta-seconds` the field is{cost}",
                     crate::helpers::shown::shown_in_finding(s),
                     crate::helpers::shown::describe_char(c),
                 ),
@@ -631,15 +644,29 @@ mod tests {
     }
 
     /// A max-age a preflight cannot read is five seconds, and each sentence
-    /// says so.
+    /// says so; a negative number is also read by Chromium's preflight
+    /// cache, as nothing to cache, and that sentence says so too.
     #[rstest]
-    #[case::sign("-1")]
-    #[case::empty("")]
-    fn an_unreadable_max_age_says_it_is_the_five_second_default(#[case] value: &str) {
+    #[case::sign("-1", true)]
+    #[case::empty("", false)]
+    #[case::plus("+60", false)]
+    #[case::fraction("1.5", false)]
+    fn an_unreadable_max_age_says_it_is_the_five_second_default(
+        #[case] value: &str,
+        #[case] negative: bool,
+    ) {
         let found = run(&[("access-control-max-age", value)]);
         assert_eq!(found.len(), 1, "{value:?}: {found:?}");
         assert!(
             found[0].message.contains("5-second default"),
+            "{}",
+            found[0].message
+        );
+        assert_eq!(
+            found[0]
+                .message
+                .contains("Chromium's reads the negative number and caches nothing"),
+            negative,
             "{}",
             found[0].message
         );
