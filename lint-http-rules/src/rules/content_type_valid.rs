@@ -427,8 +427,12 @@ fn check_content_type(
 
     // A parameter named twice, its name folded: the grammar repeats freely and
     // RFC 6838 § 4.3 calls it an error. One finding per name, quoting both
-    // values, since which the recipient keeps is not written anywhere.
+    // values. Which one a recipient keeps is written for user agents: MIME
+    // Sniffing's parser sets a parameter only while it does not exist yet, so
+    // the first is kept, as Chromium's does; a reader filling a map keeps the
+    // last. This said no rule was written anywhere.
     // cite(RFC 6838 § 4.3): "It is an error for a specific parameter to be specified more than once."
+    // cite(MIME Sniffing § 4.4): "mimeType’s parameters[parameterName] does not exist"
     let mut named: Vec<(String, Vec<&str>)> = Vec::new();
     for p in crate::helpers::list::split_semicolons_respecting_quotes(parsed.params.unwrap_or("")) {
         let p = crate::helpers::headers::trim_ows(p);
@@ -449,7 +453,7 @@ fn check_content_type(
         out.push(ctx.by(party).report_with(
             &crate::violations::media_type::MEDIA_TYPE_PARAMETER_DUPLICATED,
             format!(
-                "Content-Type '{}' names the parameter '{name}' {} times ({}), and RFC 6838 \u{a7}4.3 calls a parameter specified more than once an error: no rule says which one a recipient keeps",
+                "Content-Type '{}' names the parameter '{name}' {} times ({}), and RFC 6838 \u{a7}4.3 calls a parameter specified more than once an error: a user agent keeps the first, as MIME Sniffing's parser does, and a reader that keeps the last may read it another way",
                 crate::helpers::shown::shown_in_finding(val),
                 written.len(),
                 written
@@ -678,6 +682,45 @@ mod tests {
             &cfg,
         );
         assert_eq!(v.is_some(), expect_violation, "{values:?} -> {v:?}");
+    }
+
+    /// A parameter named twice, its name folded, is one finding quoting
+    /// both, and says which a user agent keeps: MIME Sniffing's parser sets a
+    /// parameter only while it does not exist, so the first.
+    #[rstest]
+    #[case(
+        "text/html; charset=utf-8; charset=iso-8859-1",
+        "'charset=utf-8', 'charset=iso-8859-1'"
+    )]
+    #[case(
+        "text/html; charset=utf-8; Charset=utf-8",
+        "'charset=utf-8', 'Charset=utf-8'"
+    )]
+    fn a_parameter_named_twice_says_which_a_user_agent_keeps(
+        #[case] value: &str,
+        #[case] both: &str,
+    ) {
+        let tx = crate::test_helpers::make_test_transaction_with_response(
+            200,
+            &[("content-type", value)],
+        );
+        let found = crate::test_helpers::run_rule_all(
+            &ContentTypeValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["content_type_valid"]),
+        );
+        let v = found
+            .iter()
+            .find(|v| v.violation == "media_type_parameter_duplicated")
+            .expect("the duplicate");
+        assert!(v.message.contains(both), "{}", v.message);
+        assert!(
+            v.message.contains("a user agent keeps the first"),
+            "{}",
+            v.message
+        );
+        assert!(!v.message.contains("no rule says"), "{}", v.message);
     }
 
     /// What the repetition costs follows what the lines name: where every

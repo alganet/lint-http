@@ -303,8 +303,10 @@ defects! {
     /// wrote one twice is the one this reports.
     ///
     /// `warn`, with that sibling and for its reason: a recipient given two
-    /// `charset`s has no rule telling it which to decode by, and one keeping
-    /// the first and another the last read the content two ways.
+    /// `charset`s reads the content two ways depending on which it keeps. A
+    /// user agent keeps the first (MIME Sniffing's parser sets a parameter
+    /// only while it does not exist), and a reader filling a map keeps the
+    /// last.
     ///
     // cite(RFC 6838 § 4.3): "Parameter names are case-insensitive and no meaning is attached to the order in which they appear."
     // cite(RFC 6838 § 4.3): "It is an error for a specific parameter to be specified more than once."
