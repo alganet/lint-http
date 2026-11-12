@@ -152,7 +152,7 @@ sources:
     - file: lint-http-rules/src/rules/content_type_and_destination_consistent.rs
       line: 39
     - file: lint-http-rules/src/rules/content_type_valid.rs
-      line: 482
+      line: 497
   - label: content_type_and_destination_consistent (6)
     section: § 3.6
     snippet: If values[0] is an ASCII case-insensitive match for "nosniff", then return true.
@@ -192,13 +192,13 @@ sources:
     snippet: 'For each value of values:'
     cited_by:
     - file: lint-http-rules/src/rules/content_type_valid.rs
-      line: 481
+      line: 496
   - label: content_type_valid (2)
     section: § 3.5
     snippet: Otherwise, if mimeType’s parameters["charset"] does not exist, and charset is non-null, set mimeType’s parameters["charset"] to charset.
     cited_by:
     - file: lint-http-rules/src/rules/content_type_valid.rs
-      line: 483
+      line: 498
   - label: cors_response_header_syntax
     section: § 2.2.1
     snippet: To normalize a method, if it is a byte-case-insensitive match for `DELETE`, `GET`, `HEAD`, `OPTIONS`, `POST`, or `PUT`, byte-uppercase it.
@@ -1475,6 +1475,12 @@ sources:
     - file: lint-http-rules/src/rules/content_type_and_destination_consistent.rs
       line: 40
   - label: content_type_valid
+    section: § 4.4
+    snippet: If parameterValue is the empty string, then continue.
+    cited_by:
+    - file: lint-http-rules/src/rules/content_type_valid.rs
+      line: 457
+  - label: content_type_valid (2)
     section: § 4.4
     snippet: mimeType’s parameters[parameterName] does not exist
     cited_by:
