@@ -411,8 +411,8 @@ defects! {
     /// **`error`, because the sentence is a MUST NOT and it binds the sender.**
     /// Recipients are told to read both forms, and not all do: Chromium's
     /// cache reads a response's `max-age` only as bare digits, so
-    /// `max-age="60"` is no `max-age` to it, and the lifetime comes from
-    /// `Expires` or its heuristic instead. The message says so where the
+    /// `max-age="60"` is no `max-age` to it, and what it uses instead is
+    /// whatever else the response says. The message says so where the
     /// directive is a response's `max-age`, the one that reader consumes. The
     /// catalogue ranks a finding by the keyword as it binds the party that
     /// wrote the value, and this one is written five times.

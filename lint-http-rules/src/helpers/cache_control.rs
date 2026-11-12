@@ -84,9 +84,11 @@ impl<'a> Directive<'a> {
     /// **Read in either form, because this crate reads as a recipient.** The
     /// argument grammar offers `token / quoted-string`, and § 5.2 has a
     /// recipient accept both even where a sender was told to write one — so
-    /// `max-age="60"` is sixty seconds here, exactly as it is in every cache
-    /// downstream. Reading it as no lifetime at all made the freshness rules
-    /// describe a response nobody else saw. Whether the sender should have
+    /// `max-age="60"` is sixty seconds here, as it is in every cache that
+    /// follows § 5.2. Not in all of them: Chromium's reads only bare digits,
+    /// and `cache_control_directive_valid` says so. Reading it as no lifetime
+    /// at all made the freshness rules describe the response only that cache
+    /// saw. Whether the sender should have
     /// quoted it is `cache_control_directive_valid`'s question, not this one.
     // cite(RFC 9111 § 1.2.2, label: delta-seconds): "delta-seconds  = 1*DIGIT"
     // cite(RFC 9111 § 5.2): "For the directives defined below that define arguments, recipients ought to accept both forms, even if a specific form is required for generation."
