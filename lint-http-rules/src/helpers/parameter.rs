@@ -390,6 +390,25 @@ pub fn ext_value_language(val: &str) -> Option<&str> {
     (!language.is_empty()).then_some(language)
 }
 
+/// What a recipient built to RFC 8187 does with an `ext-value` in `charset`,
+/// a reserved encoding: the clause a finding against it ends with.
+///
+/// The document requires UTF-8 of a recipient and no other encoding, and then
+/// encourages ISO-8859-1 for legacy senders, since RFC 5987 had required it.
+/// This said such a recipient "decodes UTF-8 alone", which the encouragement
+/// beside the requirement does not support, and Chromium's decodes every
+/// legacy encoding in its filename table.
+// cite(RFC 8187 § 3.2, label: recipients): "Thus, recipients implementing this specification MUST support the "UTF-8" character encoding [RFC3629]."
+// cite(RFC 8187 § 3.2.2, label: ISO-8859-1): "for compatibility with legacy code, recipients are encouraged to support this encoding as well."
+pub fn reserved_charset_cost(charset: &str) -> &'static str {
+    if charset.eq_ignore_ascii_case("iso-8859-1") {
+        "a recipient built to that document must decode UTF-8 and is encouraged to decode \
+         ISO-8859-1 as well, so this one is read where that encouragement was taken"
+    } else {
+        "a recipient built to that document must decode UTF-8 and need decode nothing else"
+    }
+}
+
 /// The `charset` an `ext-value` names, when it is not `UTF-8`.
 ///
 /// The second of § 3.2.1's two claims about the value, and it is asked only of
@@ -451,6 +470,19 @@ pub fn ext_value_utf8_invalid(val: &str) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The clause a reserved encoding draws says what RFC 8187 has a
+    /// recipient do: UTF-8 required, ISO-8859-1 encouraged, nothing else.
+    #[rstest::rstest]
+    #[case("ISO-8859-1", "encouraged to decode ISO-8859-1")]
+    #[case("iso-8859-1", "encouraged to decode ISO-8859-1")]
+    #[case("windows-1252", "need decode nothing else")]
+    #[case("EUC-JP", "need decode nothing else")]
+    fn a_reserved_encoding_costs_what_the_document_says(#[case] charset: &str, #[case] said: &str) {
+        let cost = reserved_charset_cost(charset);
+        assert!(cost.contains(said), "{cost}");
+        assert!(!cost.contains("UTF-8 alone"), "{cost}");
+    }
 
     /// `transfer-parameter`: the name half refuses, then the value half, and
     /// `BWS` is reported before the value is read.

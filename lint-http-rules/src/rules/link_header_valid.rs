@@ -1147,11 +1147,11 @@ fn ext_value_defects(param: &str, value: &str) -> Vec<Defect> {
                     format!(
                         "writes {}='{}', naming the character encoding '{}', which \
                          RFC 8187 §3.2.1 reserves for future use and forbids a \
-                         producer to write; a recipient built to that document \
-                         decodes UTF-8 alone",
+                         producer to write; {}",
                         param,
                         shown_in_finding(value),
-                        shown_in_finding(charset)
+                        shown_in_finding(charset),
+                        crate::helpers::parameter::reserved_charset_cost(charset)
                     ),
                 ));
             }

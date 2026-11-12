@@ -494,8 +494,8 @@ fn parameter_defect(
                     "Digest {shown} sends username*='{v_shown}', naming \
                      the character encoding '{charset}', which RFC 8187 \
                      §3.2.1 reserves for future use and forbids a \
-                     producer to write; a recipient built to that \
-                     document decodes UTF-8 alone"
+                     producer to write; {}",
+                    crate::helpers::parameter::reserved_charset_cost(charset)
                 ),
             ));
         }
