@@ -450,10 +450,25 @@ fn check_content_type(
         }
     }
     for (name, written) in named.iter().filter(|(_, w)| w.len() > 1) {
+        // The one a user agent keeps: the first MIME Sniffing's parser sets,
+        // which passes over an unquoted value that is empty (`charset=`) —
+        // Chromium keeps `utf-8` from `charset=; charset=utf-8`. A quoted
+        // empty value is set like any other.
+        // cite(MIME Sniffing § 4.4): "If parameterValue is the empty string, then continue."
+        let kept = written
+            .iter()
+            .find(|w| {
+                w.split_once('=')
+                    .is_some_and(|(_, v)| !crate::helpers::headers::trim_ows(v).is_empty())
+            })
+            .map_or_else(
+                || "none of them".to_string(),
+                |w| format!("'{}'", crate::helpers::shown::shown_in_finding(w)),
+            );
         out.push(ctx.by(party).report_with(
             &crate::violations::media_type::MEDIA_TYPE_PARAMETER_DUPLICATED,
             format!(
-                "Content-Type '{}' names the parameter '{name}' {} times ({}), and RFC 6838 \u{a7}4.3 calls a parameter specified more than once an error: a user agent keeps the first, as MIME Sniffing's parser does, and a reader that keeps the last may read it another way",
+                "Content-Type '{}' names the parameter '{name}' {} times ({}), and RFC 6838 \u{a7}4.3 calls a parameter specified more than once an error: a user agent keeps {kept}, the first MIME Sniffing's parser accepts, and a reader that keeps the last may read it another way",
                 crate::helpers::shown::shown_in_finding(val),
                 written.len(),
                 written
@@ -700,6 +715,32 @@ mod tests {
         #[case] value: &str,
         #[case] both: &str,
     ) {
+        assert_kept(value, both, "keeps 'charset=utf-8'");
+    }
+
+    /// The kept one is the first MIME Sniffing's parser accepts: it passes
+    /// over an unquoted empty value (Chromium's table keeps `utf-8` from
+    /// `charset; charset=; charset=utf-8`), and keeps a quoted empty one.
+    #[rstest]
+    #[case(
+        "text/html; charset; charset=; charset=utf-8",
+        "'charset=', 'charset=utf-8'",
+        "keeps 'charset=utf-8'"
+    )]
+    #[case(
+        "text/html; charset=\"\"; charset=utf-8",
+        "'charset=\"\"', 'charset=utf-8'",
+        "keeps 'charset=\"\"'"
+    )]
+    fn the_kept_parameter_is_the_first_the_parser_accepts(
+        #[case] value: &str,
+        #[case] both: &str,
+        #[case] kept: &str,
+    ) {
+        assert_kept(value, both, kept);
+    }
+
+    fn assert_kept(value: &str, both: &str, kept: &str) {
         let tx = crate::test_helpers::make_test_transaction_with_response(
             200,
             &[("content-type", value)],
@@ -715,11 +756,7 @@ mod tests {
             .find(|v| v.violation == "media_type_parameter_duplicated")
             .expect("the duplicate");
         assert!(v.message.contains(both), "{}", v.message);
-        assert!(
-            v.message.contains("a user agent keeps the first"),
-            "{}",
-            v.message
-        );
+        assert!(v.message.contains(kept), "{}", v.message);
         assert!(!v.message.contains("no rule says"), "{}", v.message);
     }
 
