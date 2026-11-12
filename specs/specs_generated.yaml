@@ -2854,7 +2854,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
       line: 198
     - file: lint-http-rules/src/rules/critical_ch_valid.rs
-      line: 183
+      line: 187
     - file: lint-http-rules/src/violations/accept_ch.rs
       line: 139
   - label: critical_ch_valid
@@ -3280,7 +3280,7 @@ sources:
     snippet: Each token listed in the Critical-CH header SHOULD additionally be present in the Accept-CH and Vary response headers.
     cited_by:
     - file: lint-http-rules/src/rules/critical_ch_valid.rs
-      line: 196
+      line: 211
     - file: lint-http-rules/src/violations/critical_ch.rs
       line: 74
     - file: lint-http-rules/src/violations/critical_ch.rs
@@ -10089,7 +10089,7 @@ sources:
     - file: lint-http-rules/src/rules/accept_ch_valid.rs
       line: 160
     - file: lint-http-rules/src/rules/critical_ch_valid.rs
-      line: 202
+      line: 217
     - file: lint-http-rules/src/violations/accept_ch.rs
       line: 240
 - label: RFC 9000

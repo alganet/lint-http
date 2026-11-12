@@ -52,7 +52,7 @@ impl RuleMeta for CriticalChValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reads a response's `Critical-CH`, the hints its content depends on, against the same response's `Accept-CH` and `Vary`: the draft defining the field asks each hint it names to be in both.\n\n**The value is read first.** The draft's §3 has it be an sf-list whose members are Tokens, the sentence RFC 8942 §3.1 states for `Accept-CH`. A value that fails RFC 9651 parsing is discarded by a user agent, so it is reported once, under the structured-field entry for the failure, and its hints are not read; a member that parses as a String, an Inner List or a number is `critical_ch_member_invalid`, since no hint is found in it.\n\n**Missing from `Accept-CH`**, the hint is one a user agent does not send, so the retry `Critical-CH` exists to cause never happens. **Missing from `Vary`**, the response varies on a request field it does not name, and a cache serves the variant chosen for one client's hint to every other; a `Vary: *` names every field, and a response no cache may store (RFC 9111 §3: an OPTIONS answer, a `no-store`, a 403 stating no lifetime) is not asked, since it mixes no variants. Each is one finding per response, naming every hint it concerns. Over a plain `http` target to a host other than the user agent's own machine, RFC 8942 §3.1 has the opt-in ignored as well, so the `Accept-CH` finding's repair also says to serve the response over https. A user agent asks whether to retry only on the answer to a top-level navigation (Client Hints Infrastructure §3.3), so on the answer to a request whose `Sec-Fetch-Dest` names a subresource, a frame or a worker, each finding about the value or the opt-in says no browser reads the field there, in place of the retry it would cost, and the transport is not added to the repair; the `Vary` finding is a cache's and reads the same on any answer.\n\n**Only hints are read.** A member that is neither `save-data` nor a `sec-ch-` name is no client hints token, so no user agent sends it and neither absence costs anything; its `Accept-CH` copy is `accept_ch_member_ignored`'s. Names are compared without regard to case, and whether `Critical-CH` parses as a List is `structured_headers_valid`'s question."
+        "Reads a response's `Critical-CH`, the hints its content depends on, against the same response's `Accept-CH` and `Vary`: the draft defining the field asks each hint it names to be in both.\n\n**The value is read first.** The draft's §3 has it be an sf-list whose members are Tokens, the sentence RFC 8942 §3.1 states for `Accept-CH`. A value that fails RFC 9651 parsing is discarded by a user agent, so it is reported once, under the structured-field entry for the failure, and its hints are not read; a member that parses as a String, an Inner List or a number is `critical_ch_member_invalid`, since no hint is found in it.\n\n**Missing from `Accept-CH`**, the hint is one a user agent does not send, so the retry `Critical-CH` exists to cause never happens. **Missing from `Vary`**, the response varies on a request field it does not name, and a cache serves the variant chosen for one client's hint to every other; a `Vary: *` names every field, and a response no cache may store (RFC 9111 §3: an OPTIONS answer, a `no-store`, a 403 stating no lifetime) is not asked, since it mixes no variants. Each is one finding per response, naming every hint it concerns. Over a plain `http` target to a host other than the user agent's own machine, RFC 8942 §3.1 has the opt-in ignored as well, so the `Accept-CH` finding's repair also says to serve the response over https. A user agent asks whether to retry only on the answer to a top-level navigation (Client Hints Infrastructure §3.3), so on the answer to a request whose `Sec-Fetch-Dest` names a subresource, a frame or a worker, each finding about the value or the opt-in says no browser reads the field there, in place of the retry it would cost, and the transport is not added to the repair; the `Vary` finding is a cache's and reads the same on any answer.\n\n**Only hints are read.** A member that is neither `save-data` nor a `sec-ch-` name is no client hints token, so no user agent sends it and neither absence costs anything; its `Accept-CH` copy is `accept_ch_member_ignored`'s. The seven legacy names Chromium still decodes (`DPR`, `Width`, `Viewport-Width`, `Device-Memory`, `RTT`, `Downlink`, `ECT`) are the exception, and are read as hints. Names are compared without regard to case, and whether `Critical-CH` parses as a List is `structured_headers_valid`'s question."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -179,11 +179,26 @@ impl Rule for CriticalChValid {
         let vary = crate::helpers::vary::vary_nomination(&resp.headers);
 
         // Only hints: a member of neither client-hints-token shape is sent by
-        // no user agent, so neither absence costs anything for it.
+        // no user agent, so neither absence costs anything for it -- except
+        // the seven legacy names Chromium still decodes, for Critical-CH as
+        // for Accept-CH (`accept_ch_valid` reads them the same way). This
+        // said no user agent sends them, so `Critical-CH: DPR` with no `DPR`
+        // in Accept-CH lost the retry and drew nothing.
         // cite(Client Hints Infrastructure § 7.1): "A client hints token is a byte-lowercase representation of one of Save-Data"
+        const LEGACY: [&str; 7] = [
+            "dpr",
+            "width",
+            "viewport-width",
+            "device-memory",
+            "rtt",
+            "downlink",
+            "ect",
+        ];
         let hints: Vec<String> = hint_names(&critical)
             .into_iter()
-            .filter(|n| n == "save-data" || n.starts_with("sec-ch-"))
+            .filter(|n| {
+                n == "save-data" || n.starts_with("sec-ch-") || LEGACY.contains(&n.as_str())
+            })
             .collect();
         let listed = |missing: &[&String]| {
             missing
@@ -407,6 +422,10 @@ mod tests {
     #[case::no_accept_ch(&[("critical-ch", "Sec-CH-A"), ("vary", "Sec-CH-A")], &["critical_ch_accept_ch_missing"])]
     #[case::neither(&[("critical-ch", "Sec-CH-A")], &["critical_ch_accept_ch_missing", "critical_ch_vary_missing"])]
     #[case::no_hint(&[("critical-ch", "UA-Arch"), ("accept-ch", "UA-Arch")], &[])]
+    // A legacy name Chromium still decodes is a hint here too (A630).
+    #[case::legacy_dpr(&[("critical-ch", "DPR")], &["critical_ch_accept_ch_missing", "critical_ch_vary_missing"])]
+    #[case::legacy_both(&[("critical-ch", "DPR, ECT"), ("accept-ch", "DPR, ECT"), ("vary", "DPR, ECT")], &[])]
+    #[case::legacy_no_vary(&[("critical-ch", "Device-Memory"), ("accept-ch", "Device-Memory")], &["critical_ch_vary_missing"])]
     #[case::absent(&[("accept-ch", "Sec-CH-A")], &[])]
     #[case::not_storable(&[("critical-ch", "Sec-CH-A"), ("accept-ch", "Sec-CH-A"), ("cache-control", "no-store")], &[])]
     fn each_field_is_asked_for_each_hint(
