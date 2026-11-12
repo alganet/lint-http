@@ -4173,13 +4173,13 @@ sources:
     snippet: Many HTTP/1.0 cache implementations will treat an Expires value that is less than or equal to the response Date value as being equivalent to the Cache-Control response directive "no-cache".
     cited_by:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 367
+      line: 382
   - label: expires_and_cache_control_consistent (2)
     section: § 14.9.3
     snippet: This rule allows an origin server to provide, for a given response, a longer expiration time to an HTTP/1.1 (or later) cache than to an HTTP/1.0 cache.
     cited_by:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 286
+      line: 301
     - file: lint-http-rules/src/violations/expires.rs
       line: 110
   - label: lint-http-core/src/http_date.rs
@@ -16852,6 +16852,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/caching_directive_interaction.rs
       line: 222
+    - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
+      line: 249
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 641
   - label: caching_directive_interaction (2)
@@ -16901,7 +16903,7 @@ sources:
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
       line: 178
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 318
+      line: 333
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
       line: 284
   - label: expires_and_cache_control_consistent
@@ -16909,19 +16911,19 @@ sources:
     snippet: If the max-age response directive (Section 5.2.2.1) is present, use its value, or If the Expires response header field (Section 5.3) is present, use its value minus the value of the Date response header field
     cited_by:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 311
+      line: 326
   - label: expires_and_cache_control_consistent (2)
     section: § 4.2.3
     snippet: apparent_age = max(0, response_time - date_value)
     cited_by:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 395
+      line: 410
   - label: expires_and_cache_control_consistent (3)
     section: § 5.3
     snippet: If a response includes a Cache-Control header field with the max-age directive (Section 5.2.2.1), a recipient MUST ignore the Expires header field.
     cited_by:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 310
+      line: 325
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
       line: 203
     - file: lint-http-rules/src/violations/expires.rs
@@ -16931,7 +16933,7 @@ sources:
     snippet: In both these cases, the value in Expires is only intended for recipients that have not yet implemented the Cache-Control header field.
     cited_by:
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 366
+      line: 381
   - label: expires
     section: § 5.3
     snippet: The Expires field value is an HTTP-date timestamp, as defined in Section 5.6.7 of [HTTP].
@@ -16985,7 +16987,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 677
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 451
+      line: 466
     - file: lint-http-rules/src/violations/delta_seconds.rs
       line: 39
   - label: delta-seconds
@@ -17023,7 +17025,7 @@ sources:
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
       line: 179
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 260
+      line: 275
   - label: lint-http-rules/src/helpers/cache_control.rs (4)
     section: § 4.2.1
     snippet: If the max-age response directive (Section 5.2.2.1) is present, use its value, or If the Expires response header field (Section 5.3) is present, use its value minus the value of the Date response header field (using the time the message was received if it is not present, as per Section 6.6.1 of [HTTP]), or
@@ -17061,7 +17063,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 549
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 259
+      line: 274
     - file: lint-http-rules/src/rules/max_age_directive_valid.rs
       line: 196
   - label: lint-http-rules/src/helpers/cache_control.rs (9)
@@ -17179,7 +17181,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_validation_chain.rs
       line: 262
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 272
+      line: 287
     - file: lint-http-rules/src/rules/immutable_requires_freshness.rs
       line: 131
     - file: lint-http-rules/src/rules/no_store_enforced.rs
@@ -17217,7 +17219,7 @@ sources:
     - file: lint-http-rules/src/rules/caching_directive_interaction.rs
       line: 205
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 319
+      line: 334
     - file: lint-http-rules/src/rules/no_store_enforced.rs
       line: 245
     - file: lint-http-rules/src/rules/no_store_enforced.rs
@@ -17445,7 +17447,7 @@ sources:
     - file: lint-http-rules/src/rules/cache_control_present.rs
       line: 165
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
-      line: 285
+      line: 300
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
       line: 162
     - file: lint-http-rules/src/rules/expires_date_syntax.rs
