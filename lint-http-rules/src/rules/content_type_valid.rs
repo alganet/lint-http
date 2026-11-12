@@ -275,8 +275,14 @@ impl Rule for ContentTypeValid {
                         })
                         .collect::<Vec<_>>()
                         .join(", ");
+                    let consequence = match one_essence(&vals) {
+                        Some(essence) => format!(
+                            "Content-Type is a singleton field (RFC 9110 §8.3), though here every line names '{essence}', so a recipient keeping one member, the first or the last as Fetch's algorithm does, acts on that type, and one reading the recombined value as a single media-type finds it malformed: delete the extra line"
+                        ),
+                        None => "Content-Type is a singleton field (RFC 9110 §8.3) and recipients differ over which member wins, so the media type the peer acts on is not the one this message states".to_string(),
+                    };
                     found.push(ctx.by(party).report_with(&FIELD_LINE_DUPLICATED, format!(
-                            "The {} writes {} Content-Type field lines, which recombine into the one value '{}'; Content-Type is a singleton field (RFC 9110 §8.3) and recipients differ over which member wins, so the media type the peer acts on is not the one this message states",
+                            "The {} writes {} Content-Type field lines, which recombine into the one value '{}'; {consequence}",
                             which, vals.len(), joined
                         )));
                 }
@@ -455,6 +461,35 @@ fn check_content_type(
         ));
     }
     out
+}
+
+/// The essence every Content-Type line names, where they all parse and name
+/// the same one.
+///
+/// "Recipients differ over which member wins" is a cost only where the
+/// members differ. Fetch keeps the last line that parses (skipping `*/*`),
+/// and where its essence is the one before it carries the earlier `charset`
+/// into it; a recipient keeping the first gets the same type. So a response
+/// writing `application/javascript; charset=UTF-8` and `application/javascript`
+/// is read as JavaScript by both, and was told the type its peer acts on is
+/// not the one it states. Parameters are left out of the comparison: Fetch's
+/// note has them "safely ignored", the essence being what decides.
+// cite(Fetch § 3.5): "For each value of values:"
+// cite(Fetch § 3.5): "If temporaryMimeType is failure or its essence is "*/*", then continue."
+// cite(Fetch § 3.5): "Otherwise, if mimeType’s parameters["charset"] does not exist, and charset is non-null, set mimeType’s parameters["charset"] to charset."
+fn one_essence(vals: &[&hyper::header::HeaderValue]) -> Option<String> {
+    let mut essences = vals.iter().map(|hv| {
+        let line = crate::helpers::headers::field_line_as_written(hv);
+        let parsed = crate::helpers::media_type::parse_media_type(&line).ok()?;
+        let essence = format!("{}/{}", parsed.type_, parsed.subtype).to_ascii_lowercase();
+        (essence != "*/*"
+            && crate::helpers::media_type::media_type_parts_defects(&parsed).is_empty())
+        .then_some(essence)
+    });
+    let first = essences.next()??;
+    essences
+        .all(|e| e.as_deref() == Some(first.as_str()))
+        .then_some(first)
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -643,6 +678,42 @@ mod tests {
             &cfg,
         );
         assert_eq!(v.is_some(), expect_violation, "{values:?} -> {v:?}");
+    }
+
+    /// What the repetition costs follows what the lines name: where every
+    /// line names one essence, a recipient keeping either member acts on it
+    /// (Fetch keeps the last and carries an earlier charset into it), and
+    /// the sentence says so; where they differ, recipients differ. The first
+    /// row is read off a counted response.
+    #[rstest]
+    #[case(&["application/javascript; charset=UTF-8", "application/javascript"], Some("every line names 'application/javascript'"))]
+    #[case(&["text/html", "TEXT/HTML; charset=utf-8"], Some("every line names 'text/html'"))]
+    #[case(&["text/plain; charset=UTF-8", "application/javascript"], None)]
+    #[case(&["text/html", "*/*"], None)]
+    #[case(&["text/html", "text/"], None)]
+    fn a_repetition_names_its_cost_by_what_the_lines_name(
+        #[case] lines: &[&str],
+        #[case] agreed: Option<&str>,
+    ) {
+        let pairs: Vec<(&str, &str)> = lines.iter().map(|l| ("content-type", *l)).collect();
+        let tx = crate::test_helpers::make_test_transaction_with_response(200, &pairs);
+        let found = crate::test_helpers::run_rule_all(
+            &ContentTypeValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&["content_type_valid"]),
+        );
+        let message = &found[0].message;
+        match agreed {
+            Some(said) => {
+                assert!(message.contains(said), "{message}");
+                assert!(!message.contains("recipients differ"), "{message}");
+            }
+            None => assert!(
+                message.contains("recipients differ over which member wins"),
+                "{message}"
+            ),
+        }
     }
 
     /// A repetition does not withdraw the lines' own readings: a line whose
