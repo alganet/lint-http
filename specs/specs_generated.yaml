@@ -16625,7 +16625,7 @@ sources:
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 676
     - file: lint-http-rules/src/rules/caching_directive_interaction.rs
-      line: 244
+      line: 253
   - label: cache_coherence
     section: § 4
     snippet: When a stored response is used to satisfy a request without validation, a cache MUST generate an Age header field (Section 5.1), replacing any present in the response with a value equal to the stored response's current_age; see Section 4.2.3.
@@ -16892,15 +16892,33 @@ sources:
       line: 138
   - label: caching_directive_interaction
     section: § 4.2.1
+    snippet: If directives conflict (e.g., both max-age and no-cache are present), the most restrictive directive should be honored.
+    cited_by:
+    - file: lint-http-rules/src/rules/caching_directive_interaction.rs
+      line: 185
+  - label: caching_directive_interaction (2)
+    section: § 4.2.1
     snippet: 'When there is more than one value present for a given directive (e.g., two Expires header field lines or multiple Cache-Control: max-age directives), either the first occurrence should be used or the response should be considered stale.'
     cited_by:
     - file: lint-http-rules/src/rules/caching_directive_interaction.rs
-      line: 222
+      line: 231
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
       line: 250
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 641
-  - label: caching_directive_interaction (2)
+  - label: caching_directive_interaction (3)
+    section: § 5.2.2
+    snippet: A cache MUST obey the Cache-Control directives defined in this section.
+    cited_by:
+    - file: lint-http-rules/src/rules/caching_directive_interaction.rs
+      line: 193
+  - label: caching_directive_interaction (4)
+    section: § 5.2.2
+    snippet: This section defines cache response directives.
+    cited_by:
+    - file: lint-http-rules/src/rules/caching_directive_interaction.rs
+      line: 192
+  - label: caching_directive_interaction (5)
     section: § 5.2.2.7
     snippet: The unqualified private response directive indicates that a shared cache MUST NOT store the response (i.e., the response is intended for a single user).
     cited_by:
@@ -16916,7 +16934,7 @@ sources:
       line: 89
     - file: lint-http-rules/src/violations/cache_control.rs
       line: 736
-  - label: caching_directive_interaction (3)
+  - label: caching_directive_interaction (6)
     section: § 5.2.2.9
     snippet: The public response directive indicates that a cache MAY store the response even if it would otherwise be prohibited, subject to the constraints defined in Section 3.
     cited_by:
@@ -17261,7 +17279,7 @@ sources:
     - file: lint-http-rules/src/helpers/cache_control.rs
       line: 355
     - file: lint-http-rules/src/rules/caching_directive_interaction.rs
-      line: 205
+      line: 217
     - file: lint-http-rules/src/rules/expires_and_cache_control_consistent.rs
       line: 341
     - file: lint-http-rules/src/rules/no_store_enforced.rs

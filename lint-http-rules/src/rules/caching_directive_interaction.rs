@@ -178,8 +178,21 @@ impl Rule for CachingDirectiveInteraction {
             let private_unqualified = seen
                 .get("private")
                 .is_some_and(|vs| vs.iter().any(|v| v.is_none()));
-            if seen.contains_key("public") && private_unqualified {
-                out.push(ctx.by(party).report_with(&CACHE_CONTROL_STORAGE_CONFLICTING, "Cache-Control contains both 'public' (RFC 9111 \u{a7}5.2.2.9) and an unqualified 'private' (\u{a7}5.2.2.7): a shared cache MAY store the response and MUST NOT store it".into()));
+            // The sentence used to stop at the contradiction, and an operator
+            // reading it learned nothing they could act on: which directive
+            // wins, and which line to change. § 4.2.1 answers the first, so
+            // the finding says what a shared cache does and names both repairs.
+            // cite(RFC 9111 § 4.2.1): "If directives conflict (e.g., both max-age and no-cache are present), the most restrictive directive should be honored."
+            //
+            // **Only a response's pair.** `public` and `private` are response
+            // directives (§ 5.2.2); a request carrying them asks a cache for
+            // nothing, and the sentence below, about storing "the response",
+            // was false of it. A request's `no-store` is a request directive,
+            // but its `public` still is not, so that pair is a response's too.
+            // cite(RFC 9111 § 5.2.2): "This section defines cache response directives."
+            // cite(RFC 9111 § 5.2.2): "A cache MUST obey the Cache-Control directives defined in this section."
+            if response && seen.contains_key("public") && private_unqualified {
+                out.push(ctx.by(party).report_with(&CACHE_CONTROL_STORAGE_CONFLICTING, "Cache-Control contains both 'public' (RFC 9111 \u{a7}5.2.2.9) and an unqualified 'private' (\u{a7}5.2.2.7): a shared cache MAY store the response and MUST NOT store it, and \u{a7}4.2.1 has it honour the more restrictive, so no shared cache stores it and 'public' grants nothing: delete 'public' if the response is one user's, or 'private' if it is not".into()));
             }
             // `no-store` beside `public`. `public` grants storage to every cache
             // "even if it would otherwise be prohibited" and `no-store` prohibits it
@@ -200,15 +213,11 @@ impl Rule for CachingDirectiveInteraction {
             // caches that do not implement it, and has one that does ignore the
             // `no-store` when it understands the status code. To that cache the
             // `public` is live -- it is what § 3.5 asks of a response to a request
-            // carrying `Authorization` -- so neither directive is dead text. A
-            // request has no `must-understand` to read, so its pair stands.
+            // carrying `Authorization` -- so neither directive is dead text.
             // cite(RFC 9111 § 5.2.2.5): "The no-store response directive indicates that a cache MUST NOT store any part of either the immediate request or the response and MUST NOT use the response to satisfy any other request."
-            else if seen.contains_key("public")
-                && if response {
-                    crate::helpers::cache_control::no_store_binds_every_cache(hdrs)
-                } else {
-                    seen.contains_key("no-store")
-                }
+            else if response
+                && seen.contains_key("public")
+                && crate::helpers::cache_control::no_store_binds_every_cache(hdrs)
             {
                 out.push(ctx.by(party).report_with(&CACHE_CONTROL_STORAGE_CONFLICTING, "Cache-Control contains both 'no-store' (RFC 9111 \u{a7}5.2.2.5) and 'public' (\u{a7}5.2.2.9): every cache MUST NOT store the response and any cache MAY store it".into()));
             }
@@ -319,8 +328,10 @@ mod tests {
     /// out of it.
     #[rstest]
     #[case(",max-age=1", "")]
-    #[case("public, private", "cache_control_storage_conflicting")]
-    #[case("no-store, public", "cache_control_storage_conflicting")]
+    // `public` and `private` are response directives: in a request they ask
+    // a cache for nothing, so there is no disagreement about storing.
+    #[case("public, private", "")]
+    #[case("no-store, public", "")]
     // `private` is contained in `no-store`: the pair agrees about storing.
     #[case("no-store, private", "")]
     #[case("private, max-age=0, no-store, no-cache, must-revalidate", "")]
@@ -392,8 +403,10 @@ mod tests {
 
     #[rstest]
     #[case("public, max-age=3600", false)]
-    #[case("public, private", true)]
-    #[case("no-store, public", true)]
+    // `public` and `private` are response directives, so neither pair is a
+    // request's disagreement about storing.
+    #[case("public, private", false)]
+    #[case("no-store, public", false)]
     #[case("no-store, private", false)]
     #[case("no-cache, max-age=0", false)]
     #[case("no-cache, max-age=60", false)]
@@ -406,9 +419,8 @@ mod tests {
     #[case("public, private=\"Set-Cookie\"", false)]
     // An entirely empty Cache-Control value is a legal zero-element list, not an empty element.
     #[case("", false)]
-    // `must-understand` is a response directive: a request has none to read,
-    // so its `no-store` still contradicts `public`.
-    #[case("must-understand, no-store, public", true)]
+    // Nor beside `must-understand`, a response directive too.
+    #[case("must-understand, no-store, public", false)]
     fn request_cases(#[case] val: &str, #[case] expect_violation: bool) {
         let rule = CachingDirectiveInteraction;
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[
@@ -508,7 +520,14 @@ mod tests {
                 "cache-control",
                 HeaderValue::from_bytes(bytes).expect("a line"),
             );
-            tx.request.headers = hm;
+            tx.response = Some(crate::http_transaction::ResponseInfo {
+                status: 200,
+                version: "HTTP/1.1".into(),
+                headers: hm,
+                body_length: None,
+                body_interrupted: false,
+                trailers: None,
+            });
             crate::test_helpers::run_rule(
                 &rule,
                 &tx,
@@ -543,16 +562,10 @@ mod tests {
 
         assert_eq!(
             ids(&make_req("public, private, max-age=60, max-age=30")),
-            [
-                (
-                    "cache_control_storage_conflicting".to_string(),
-                    Some(Client)
-                ),
-                (
-                    "cache_control_freshness_conflicting".to_string(),
-                    Some(Client)
-                ),
-            ]
+            [(
+                "cache_control_freshness_conflicting".to_string(),
+                Some(Client)
+            )]
         );
 
         let mut tx = make_resp("no-store, public");
@@ -560,24 +573,42 @@ mod tests {
             crate::test_helpers::make_headers_from_pairs(&[("cache-control", "public, private")]);
         assert_eq!(
             ids(&tx),
-            [
-                (
-                    "cache_control_storage_conflicting".to_string(),
-                    Some(Client)
-                ),
-                (
-                    "cache_control_storage_conflicting".to_string(),
-                    Some(Server)
-                ),
-            ]
-        );
-
-        assert_eq!(
-            ids(&make_req("public, private, no-store")),
             [(
                 "cache_control_storage_conflicting".to_string(),
-                Some(Client)
+                Some(Server)
             )]
+        );
+
+        assert!(ids(&make_req("public, private, no-store")).is_empty());
+    }
+
+    /// The public/private finding says which wins and what to delete, since
+    /// "MAY store and MUST NOT store" alone left the operator nothing to act
+    /// on; § 4.2.1 has a cache honour the more restrictive.
+    #[test]
+    fn a_public_private_response_is_told_which_wins_and_what_to_delete() {
+        let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[
+            "caching_directive_interaction",
+        ]);
+        let found = crate::test_helpers::run_rule(
+            &CachingDirectiveInteraction,
+            &make_resp("public, max-age=60, private"),
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg,
+        )
+        .expect("the contradiction");
+        assert_eq!(found.violation, "cache_control_storage_conflicting");
+        assert!(
+            found.message.contains("no shared cache stores it"),
+            "{}",
+            found.message
+        );
+        assert!(
+            found
+                .message
+                .contains("delete 'public' if the response is one user's"),
+            "{}",
+            found.message
         );
     }
 
@@ -661,7 +692,14 @@ mod tests {
         let mut hm = hyper::HeaderMap::new();
         hm.append("cache-control", HeaderValue::from_static("no-store"));
         hm.append("cache-control", HeaderValue::from_static("public"));
-        tx.request.headers = hm;
+        tx.response = Some(crate::http_transaction::ResponseInfo {
+            status: 200,
+            version: "HTTP/1.1".into(),
+            headers: hm,
+            body_length: None,
+            body_interrupted: false,
+            trailers: None,
+        });
         let v = crate::test_helpers::run_rule(
             &rule,
             &tx,
