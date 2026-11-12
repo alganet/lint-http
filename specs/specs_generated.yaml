@@ -145,6 +145,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/content_type_and_destination_consistent.rs
       line: 39
+    - file: lint-http-rules/src/rules/content_type_valid.rs
+      line: 478
   - label: content_type_and_destination_consistent (6)
     section: § 3.6
     snippet: If values[0] is an ASCII case-insensitive match for "nosniff", then return true.
@@ -179,6 +181,18 @@ sources:
       line: 371
     - file: lint-http-rules/src/violations/content_type.rs
       line: 224
+  - label: content_type_valid
+    section: § 3.5
+    snippet: 'For each value of values:'
+    cited_by:
+    - file: lint-http-rules/src/rules/content_type_valid.rs
+      line: 477
+  - label: content_type_valid (2)
+    section: § 3.5
+    snippet: Otherwise, if mimeType’s parameters["charset"] does not exist, and charset is non-null, set mimeType’s parameters["charset"] to charset.
+    cited_by:
+    - file: lint-http-rules/src/rules/content_type_valid.rs
+      line: 479
   - label: cors_response_header_syntax
     section: § 2.2.1
     snippet: To normalize a method, if it is a byte-case-insensitive match for `DELETE`, `GET`, `HEAD`, `OPTIONS`, `POST`, or `PUT`, byte-uppercase it.
@@ -7863,7 +7877,7 @@ sources:
     snippet: It is an error for a specific parameter to be specified more than once.
     cited_by:
     - file: lint-http-rules/src/rules/content_type_valid.rs
-      line: 425
+      line: 431
     - file: lint-http-rules/src/violations/media_type.rs
       line: 310
   - label: link_header_valid
@@ -11582,7 +11596,7 @@ sources:
     - file: lint-http-rules/src/rules/content_type_present.rs
       line: 280
     - file: lint-http-rules/src/rules/content_type_valid.rs
-      line: 357
+      line: 363
     - file: lint-http-rules/src/rules/patch_partial_update.rs
       line: 200
     - file: lint-http-rules/src/rules/problem_details_structure_valid.rs
@@ -13676,7 +13690,7 @@ sources:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 358
     - file: lint-http-rules/src/rules/content_type_valid.rs
-      line: 293
+      line: 299
     - file: lint-http-rules/src/rules/media_type_suffix_valid.rs
       line: 328
     - file: lint-http-rules/src/rules/multipart_boundary_syntax.rs
