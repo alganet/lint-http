@@ -88,11 +88,12 @@ defects! {
     /// ISO-8859-1 and UTF-8; the requirement that replaced it names UTF-8
     /// alone, so a recipient built to the document now in force may decode
     /// nothing here — and the section's own note offers three ways of failing,
-    /// of which one is ignoring the parameter. A `filename*` in ISO-8859-1
-    /// therefore falls back to a plain `filename` where the field carries one
-    /// and to the recipient's default where it does not, exactly as a malformed
-    /// one does. The value is legal and the outcome is the same, which is the
-    /// argument for reporting it at all.
+    /// of which one is ignoring the parameter. The same document still
+    /// encourages ISO-8859-1 for legacy senders, and Chromium's decodes it and
+    /// the other legacy encodings it knows, so the loss is a recipient's that
+    /// took only the requirement: there a `filename*` falls back to a plain
+    /// `filename` where the field carries one and to the recipient's default
+    /// where it does not, exactly as a malformed one does.
     ///
     /// **A field whose definition still names RFC 5987 is held to its
     /// successor.** `Content-Disposition` (RFC 6266 § 4.1) and Digest's

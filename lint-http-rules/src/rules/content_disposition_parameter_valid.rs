@@ -499,8 +499,8 @@ fn parameter_defect(
                 format!(
                     "{hdr_name} filename* names the character encoding \
                      '{charset}', which RFC 8187 §3.2.1 reserves for future \
-                     use and forbids a producer to write; a recipient built \
-                     to that document decodes UTF-8 alone"
+                     use and forbids a producer to write; {}",
+                    crate::helpers::parameter::reserved_charset_cost(charset)
                 ),
             ));
         }
@@ -555,8 +555,8 @@ fn parameter_defect(
                         "{hdr_name} extended parameter '{name}' names the \
                          character encoding '{charset}', which RFC 8187 \
                          §3.2.1 reserves for future use and forbids a \
-                         producer to write; a recipient built to that \
-                         document decodes UTF-8 alone"
+                         producer to write; {}",
+                        crate::helpers::parameter::reserved_charset_cost(charset)
                     ),
                 ));
             }

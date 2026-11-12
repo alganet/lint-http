@@ -6640,7 +6640,7 @@ sources:
     snippet: Use UTF-8 as the encoding of the "filename*" parameter, when present, because at least one existing implementation only implements that encoding.
     cited_by:
     - file: lint-http-rules/src/violations/ext_value.rs
-      line: 106
+      line: 107
 - label: RFC 6335
   url: https://www.rfc-editor.org/rfc/rfc6335.html
   fragments:
@@ -9315,7 +9315,7 @@ sources:
     snippet: Extension character encodings (mime-charset) are reserved for future use.
     cited_by:
     - file: lint-http-rules/src/violations/ext_value.rs
-      line: 115
+      line: 116
   - label: ext_value
     section: § 3.2.1
     snippet: ext-value     = charset  "'" [ language ] "'" value-chars
@@ -9327,35 +9327,41 @@ sources:
     snippet: 'The encoding defined in this document is currently used in four different HTTP header fields:'
     cited_by:
     - file: lint-http-rules/src/violations/ext_value.rs
-      line: 105
+      line: 106
+  - label: recipients
+    section: § 3.2
+    snippet: Thus, recipients implementing this specification MUST support the "UTF-8" character encoding [RFC3629].
+    cited_by:
+    - file: lint-http-rules/src/helpers/parameter.rs
+      line: 401
   - label: encoded
     section: § 3.2.1
     snippet: Inside the value part, characters not contained in attr-char are encoded into an octet sequence using the specified character encoding.
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 421
+      line: 440
     - file: lint-http-rules/src/violations/ext_value.rs
-      line: 150
+      line: 151
   - label: folding
     section: § 3.2.1
     snippet: Note that both character encoding names and language tags are restricted to the US-ASCII coded character set and are matched case-insensitively
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 405
+      line: 424
     - file: lint-http-rules/src/violations/ext_value.rs
-      line: 116
+      line: 117
   - label: producers
     section: § 3.2.1
     snippet: Producers MUST use the "UTF-8" ([RFC3629]) character encoding.
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 404
+      line: 423
     - file: lint-http-rules/src/helpers/parameter.rs
-      line: 422
+      line: 441
     - file: lint-http-rules/src/violations/ext_value.rs
-      line: 114
+      line: 115
     - file: lint-http-rules/src/violations/ext_value.rs
-      line: 151
+      line: 152
   - label: lint-http-rules/src/helpers/parameter.rs
     section: § 3.2.1
     snippet: attr-char     = ALPHA / DIGIT / "!" / "#" / "$" / "&" / "+" / "-" / "." / "^" / "_" / "`" / "|" / "~" ; token except ( "*" / "'" / "%" )
@@ -9404,6 +9410,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/parameter.rs
       line: 299
+  - label: ISO-8859-1
+    section: § 3.2.2
+    snippet: for compatibility with legacy code, recipients are encouraged to support this encoding as well.
+    cited_by:
+    - file: lint-http-rules/src/helpers/parameter.rs
+      line: 402
 - label: RFC 8246
   url: https://www.rfc-editor.org/rfc/rfc8246.html
   fragments:
