@@ -217,9 +217,10 @@ impl Rule for ExpiresAndCacheControlConsistent {
             let mut cc_no_cache = false;
             let mut cc_no_store = false;
             let mut cc_private = false;
-            // The value read, and the argument as written for the sentence:
-            // § 1.2.2 reads a value past 2^31 as 2^31, and the operator has to
-            // find the one they wrote.
+            // The value read, and the argument as written: the reader clamps a
+            // value past 2^31 to 2^31, the shortest reading § 1.2.2 allows a
+            // cache, and the sentence that needs the longest one reads the
+            // digits again.
             let mut cc_max_age_read: Option<(i64, &str)> = None;
             // The joined value is held here because a directive borrows the
             // member it was parsed from, and it is read as octets so a bad
@@ -242,7 +243,6 @@ impl Rule for ExpiresAndCacheControlConsistent {
             }
             let cc_max_age = cc_max_age_read.map(|(seconds, _)| seconds);
             let max_age_as_written = cc_max_age_read.map_or("0", |(_, written)| written);
-            let read_as = clamp_clause(cc_max_age_read);
 
             if !cc_present {
                 return None;
@@ -395,8 +395,11 @@ impl Rule for ExpiresAndCacheControlConsistent {
                     // cite(RFC 9111 § 4.2.3): "apparent_age = max(0, response_time - date_value)"
                     let expected = date_ref + chrono::Duration::seconds(max_age);
                     let expected_after_age = date_ref + chrono::Duration::seconds(max_age - age);
+                    let longest =
+                        longest_reading_ends(date_ref, expected, max_age, max_age_as_written);
                     // Allow a small leeway (1 second) for formatting/rounding differences
-                    let later = (expires - expected).num_seconds() > 1;
+                    let later =
+                        longest.is_some_and(|longest| (expires - longest).num_seconds() > 1);
                     let on_neither = (expected - expires).num_seconds().abs() > 1
                         && (expected_after_age - expires).num_seconds().abs() > 1;
                     // Beside `private` the line is `Date`, which every future
@@ -412,17 +415,18 @@ impl Rule for ExpiresAndCacheControlConsistent {
                                 expires, max_age_as_written, as_written
                             )));
                     }
-                    if !cc_private && later {
+                    if let Some(expected) = longest.filter(|_| !cc_private && later) {
                         let spent = if age > 0 {
                             format!(
-                                ", and later still than the {expected_after_age} left once the Age: {age} it arrived with is taken off"
+                                ", and later still than the {} left once the Age: {age} it arrived with is taken off",
+                                expected - chrono::Duration::seconds(age)
                             )
                         } else {
                             String::new()
                         };
                         return Some(ctx.report_with(&EXPIRES_CONFLICTING, format!(
-                                "Expires {} is later than the {} that Date + max-age={}{} names{}, so a cache that reads only Expires keeps reusing the response after every cache reading the directive has stopped — write Expires no later than {} (RFC 9111 §5.3){}",
-                                expires, expected, max_age_as_written, read_as, spent, expected, as_written
+                                "Expires {} is later than the {} that Date + max-age={} names{}, so a cache that reads only Expires keeps reusing the response after every cache reading the directive has stopped — write Expires no later than {} (RFC 9111 §5.3){}",
+                                expires, expected, max_age_as_written, spent, expected, as_written
                             )));
                     }
                 }
@@ -434,18 +438,28 @@ impl Rule for ExpiresAndCacheControlConsistent {
     }
 }
 
-/// The clause a sentence quoting `max-age` as written adds when § 1.2.2 read
-/// it as something else.
+/// The instant at which every cache reading `max-age` has stopped reusing
+/// the response: `expected`, `Date` plus the value read, unless the reader
+/// clamped it.
+///
+/// "Every cache reading the directive has stopped" is said at the longest
+/// lifetime any of them reads, and that is the digits as written: § 1.2.2 has
+/// a cache clamp only a value it cannot represent, to 2^31 or to the largest
+/// it can, and one holding a 64-bit count keeps 9999999999999. Where no
+/// instant holds the digits there is no `Expires` later than them, and `None`
+/// says so.
 // cite(RFC 9111 § 1.2.2): "If a cache receives a delta-seconds value greater than the greatest integer it can represent, or if any of its subsequent calculations overflows, the cache MUST consider the value to be 2147483648"
-fn clamp_clause(max_age: Option<(i64, &str)>) -> &'static str {
-    match max_age {
-        Some((crate::helpers::cache_control::DELTA_SECONDS_CAP, written))
-            if written.trim_matches('"') != "2147483648" =>
-        {
-            ", which RFC 9111 §1.2.2 reads as 2147483648 seconds,"
-        }
-        _ => "",
+fn longest_reading_ends(
+    date: chrono::DateTime<chrono::Utc>,
+    expected: chrono::DateTime<chrono::Utc>,
+    max_age: i64,
+    written: &str,
+) -> Option<chrono::DateTime<chrono::Utc>> {
+    if max_age != crate::helpers::cache_control::DELTA_SECONDS_CAP {
+        return Some(expected);
     }
+    let digits = written.trim_matches('"').parse::<i64>().ok()?;
+    date.checked_add_signed(chrono::Duration::try_seconds(digits)?)
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -651,25 +665,42 @@ mod tests {
         assert!(!v.message.contains("non-fresh"), "{}", v.message);
     }
 
-    /// A lifetime past 2^31 is 2^31 (RFC 9111 § 1.2.2), so `Date + max-age`
-    /// is 68 years out, in 2094, and an `Expires` in 2100 is later than it —
-    /// and earlier than the digits as written. This panicked: thirteen digits
-    /// reach past the last instant a `DateTime` holds. The sentence quotes the
-    /// value as written, since the operator cannot find the clamp in their
-    /// configuration.
+    /// A lifetime past 2^31 is clamped only by a cache that cannot hold it
+    /// (RFC 9111 § 1.2.2); one that can keeps the digits, so "after every
+    /// cache reading the directive has stopped" is said only past `Date +` the
+    /// digits as written. Thirteen digits reach past the last instant a
+    /// `DateTime` holds (this panicked once), and an `Expires` in 2100 is
+    /// earlier than them: nothing is said. `max-age=3000000000` ends in 2121,
+    /// past the clamp's 2094: an `Expires` in 2100 is between the two readings
+    /// and draws nothing, one in 2200 is later than both and names the digits.
     #[rstest]
-    #[case("9999999999999")]
-    #[case("9223372036854775807")]
-    #[case("99999999999999999999")]
-    #[case("\"9999999999999\"")]
-    fn a_lifetime_past_the_clamp_is_read_as_the_clamp(#[case] max_age: &str) {
+    #[case("9999999999999", "Fri, 01 Jan 2100 00:00:00 GMT", None)]
+    #[case("9223372036854775807", "Fri, 01 Jan 2100 00:00:00 GMT", None)]
+    #[case("99999999999999999999", "Fri, 01 Jan 2100 00:00:00 GMT", None)]
+    #[case("\"9999999999999\"", "Fri, 01 Jan 2100 00:00:00 GMT", None)]
+    #[case("3000000000", "Fri, 01 Jan 2100 00:00:00 GMT", None)]
+    #[case(
+        "3000000000",
+        "Wed, 01 Jan 2200 00:00:00 GMT",
+        Some("later than the 2121-")
+    )]
+    #[case(
+        "2147483648",
+        "Wed, 01 Jan 2200 00:00:00 GMT",
+        Some("later than the 2094-")
+    )]
+    fn a_lifetime_past_the_clamp_is_the_digits_to_a_cache_that_holds_them(
+        #[case] max_age: &str,
+        #[case] expires: &str,
+        #[case] said: Option<&str>,
+    ) {
         let cc = format!("max-age={max_age}");
         let tx = make_test_transaction_with_response(
             200,
             &[
                 ("cache-control", cc.as_str()),
                 ("date", "Sat, 26 Sep 2026 10:00:00 GMT"),
-                ("expires", "Fri, 01 Jan 2100 00:00:00 GMT"),
+                ("expires", expires),
             ],
         );
         let cfg = crate::test_helpers::make_test_config_with_enabled_rules(&[
@@ -680,10 +711,16 @@ mod tests {
             &tx,
             &crate::transaction_history::TransactionHistory::empty(),
             &cfg,
-        )
-        .expect("2100 is later than the clamped lifetime");
-        assert!(v.message.contains(&cc), "{}", v.message);
-        assert!(v.message.contains("reads as 2147483648"), "{}", v.message);
+        );
+        match said {
+            None => assert!(v.is_none(), "{v:?}"),
+            Some(said) => {
+                let v = v.expect("an Expires later than every reading");
+                assert!(v.message.contains(&cc), "{}", v.message);
+                assert!(v.message.contains(said), "{}", v.message);
+                assert!(!v.message.contains("reads as 2147483648"), "{}", v.message);
+            }
+        }
     }
 
     /// `private` beside an `Expires` its own audience reads as already
