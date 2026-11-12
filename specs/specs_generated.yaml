@@ -146,7 +146,7 @@ sources:
     - file: lint-http-rules/src/rules/content_type_and_destination_consistent.rs
       line: 39
     - file: lint-http-rules/src/rules/content_type_valid.rs
-      line: 478
+      line: 482
   - label: content_type_and_destination_consistent (6)
     section: § 3.6
     snippet: If values[0] is an ASCII case-insensitive match for "nosniff", then return true.
@@ -186,13 +186,13 @@ sources:
     snippet: 'For each value of values:'
     cited_by:
     - file: lint-http-rules/src/rules/content_type_valid.rs
-      line: 477
+      line: 481
   - label: content_type_valid (2)
     section: § 3.5
     snippet: Otherwise, if mimeType’s parameters["charset"] does not exist, and charset is non-null, set mimeType’s parameters["charset"] to charset.
     cited_by:
     - file: lint-http-rules/src/rules/content_type_valid.rs
-      line: 479
+      line: 483
   - label: cors_response_header_syntax
     section: § 2.2.1
     snippet: To normalize a method, if it is a byte-case-insensitive match for `DELETE`, `GET`, `HEAD`, `OPTIONS`, `POST`, or `PUT`, byte-uppercase it.
@@ -1468,6 +1468,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/rules/content_type_and_destination_consistent.rs
       line: 40
+  - label: content_type_valid
+    section: § 4.4
+    snippet: mimeType’s parameters[parameterName] does not exist
+    cited_by:
+    - file: lint-http-rules/src/rules/content_type_valid.rs
+      line: 435
   - label: lint-http-rules/src/helpers/media_type.rs
     section: § 4.6
     snippet: 'A JavaScript MIME type is any MIME type whose essence is one of the following:'
@@ -7877,9 +7883,9 @@ sources:
     snippet: It is an error for a specific parameter to be specified more than once.
     cited_by:
     - file: lint-http-rules/src/rules/content_type_valid.rs
-      line: 431
+      line: 434
     - file: lint-http-rules/src/violations/media_type.rs
-      line: 310
+      line: 312
   - label: link_header_valid
     section: § 4.2
     snippet: 'Type and subtype names MUST conform to the following ABNF:'
@@ -7943,7 +7949,7 @@ sources:
     snippet: Parameter names are case-insensitive and no meaning is attached to the order in which they appear.
     cited_by:
     - file: lint-http-rules/src/violations/media_type.rs
-      line: 309
+      line: 311
   - label: media_type_suffix_valid
     section: § 4.2.8
     snippet: '"+suffix" constructs for as-yet unregistered structured syntaxes SHOULD NOT be used, given the possibility of conflicts with future suffix definitions.'
