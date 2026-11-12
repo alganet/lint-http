@@ -1365,8 +1365,9 @@ impl CookieAttributeConsistent {
 }
 
 /// The zone an `Expires` names that is not Universal Time: an offset other
-/// than `+0000` (JavaScript's `GMT+0100` included), or one of the North
-/// American names. § 5.1.1 has no date-token for either, so the instant it
+/// than zero, in RFC 5322's `+hhmm` (JavaScript's `GMT+0100` included),
+/// ISO 8601's `+hh:mm`, or the short `GMT-2` (see [`offset_off_utc`]), or
+/// one of the North American names. § 5.1.1 has no date-token for either, so the instant it
 /// computes is the time as written, in UTC, and not the one the zone names.
 // cite(RFC 5322 § 3.3): "zone            =   (FWS ( "+" / "-" ) 4DIGIT) / obs-zone"
 ///
@@ -1381,20 +1382,41 @@ fn zone_discarded(value: &str) -> Option<&str> {
     const NAMED: [&str; 8] = ["EST", "EDT", "CST", "CDT", "MST", "MDT", "PST", "PDT"];
     value
         .split(|c: char| c.is_ascii_whitespace() || matches!(c, ',' | '(' | ')'))
-        .map(|token| {
-            token
+        .find_map(|token| {
+            let prefixed = token
                 .strip_prefix("GMT")
                 .or_else(|| token.strip_prefix("UTC"))
-                .filter(|offset| !offset.is_empty())
-                .unwrap_or(token)
+                .filter(|offset| !offset.is_empty());
+            let offset = prefixed.unwrap_or(token);
+            let named =
+                prefixed.is_none() && NAMED.iter().any(|zone| offset.eq_ignore_ascii_case(zone));
+            (named || offset_off_utc(offset, prefixed.is_some())).then_some(offset)
         })
-        .find(|token| {
-            let offset = token.len() == 5
-                && token.starts_with(['+', '-'])
-                && token[1..].bytes().all(|b| b.is_ascii_digit())
-                && &token[1..] != "0000";
-            offset || NAMED.iter().any(|zone| token.eq_ignore_ascii_case(zone))
-        })
+}
+
+/// Whether `token` is a numeric offset from Universal Time other than zero:
+/// RFC 5322's `+hhmm`, or the `+hh:mm` ISO 8601 writes. Behind a `GMT` or
+/// `UTC` it may also be one or two digits of hours, `GMT-2` or `UTC+10`,
+/// which no grammar prints and every reader of the prefix reads as an
+/// offset; § 5.1.1 discards it all the same (Chromium's table keeps
+/// `21:01:22 GMT-2` at 21:01:22 GMT). A bare `-2` is left alone, since a
+/// date's own pieces may read that way.
+fn offset_off_utc(token: &str, prefixed: bool) -> bool {
+    let Some(digits) = token.strip_prefix(['+', '-']) else {
+        return false;
+    };
+    let (hours, minutes) = match digits.split_once(':') {
+        Some((h, m)) => (h, m),
+        None if digits.len() == 4 => digits.split_at(2),
+        None if prefixed && (1..=2).contains(&digits.len()) => (digits, "00"),
+        None => return false,
+    };
+    let numeric = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    hours.len() <= 2
+        && minutes.len() == 2
+        && numeric(hours)
+        && numeric(minutes)
+        && (hours.bytes().any(|b| b != b'0') || minutes.bytes().any(|b| b != b'0'))
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -1774,6 +1796,26 @@ mod tests {
         let message = &found[0].message;
         assert_eq!(message.contains("for the session"), session, "{message}");
         assert_eq!(message.contains("line's Max-Age"), !session, "{message}");
+    }
+
+    /// Which zones move the expiry: an offset from Universal Time in RFC
+    /// 5322's form or ISO 8601's, the short `GMT-2` a prefix makes an
+    /// offset, or a North American name; not a zero offset, a bare short
+    /// number, or a zone RFC 5322 reads as Universal Time.
+    #[rstest]
+    #[case("Sat, 15-Apr-17 21:01:22 GMT-0400", Some("-0400"))]
+    #[case("Sat, 15-Apr-17 21:01:22 GMT-2", Some("-2"))]
+    #[case("Sat, 15 Apr 2017 21:01:22 UTC+10", Some("+10"))]
+    #[case("Sat, 15 Apr 2017 21:01:22 +01:00", Some("+01:00"))]
+    #[case("Sat, 15 Apr 2017 21:01:22 GMT+05:30", Some("+05:30"))]
+    #[case("Sat, 15 Apr 2017 21:01:22 EDT", Some("EDT"))]
+    #[case("Sat, 15 Apr 2017 21:01:22 GMT+0", None)]
+    #[case("Sat, 15 Apr 2017 21:01:22 +00:00", None)]
+    #[case("Sat, 15 Apr 2017 21:01:22 -2", None)]
+    #[case("Sat, 15 Apr 2017 21:01:22 CET", None)]
+    #[case("Sat, 15-Apr-17 21:01:22 GMT", None)]
+    fn the_zones_that_move_an_expiry(#[case] value: &str, #[case] zone: Option<&str>) {
+        assert_eq!(zone_discarded(value), zone, "{value}");
     }
 
     /// A date § 5.1.1 refuses is ignored by a user agent *following it*,
