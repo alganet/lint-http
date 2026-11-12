@@ -49,7 +49,7 @@ impl RuleMeta for CrossOriginEmbedderPolicyValid {
     }
 
     fn description(&self) -> &'static str {
-        "This rule checks the `Cross-Origin-Embedder-Policy` response header value and ensures it uses one of the secure tokens that enable cross-origin isolation: **`require-corp`** or **`credentialless`**. `Cross-Origin-Embedder-Policy-Report-Only` is read the same way under the same entries, each finding naming its field. The value is a structured-field token, compared as written — a browser reading `Require-Corp` isolates nothing — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. A parameter given twice on the Item is reported too, since RFC 9651 §4.2.3.2 keeps the last and the first is dead text. A browser takes that endpoint only from a String, so `report-to=coep` beside a value that isolates loses the reports: on the enforcing header the policy still holds and its violations go unreported, and on the report-only header, whose reports are all it does, the header does nothing at all. On a subresource's answer, and over a plain `http` target on a host other than this machine, the endpoint costs nothing and the finding says no browser reads the header there. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `unsafe-none` is a valid COEP token per the specification, but it does not enable cross-origin isolation; this rule rejects it intentionally to encourage more secure configurations. That preference is not asked of a response to a plain `http` target on a host other than this machine: a user agent obtains no embedder policy for a non-secure context, so `require-corp` there isolates nothing either. Nor is it asked of a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a stylesheet or a `fetch()` call (`empty`) — which becomes no Document and no worker, so no browser reads the header on it; a value no browser could read is still reported there, and the message says the header has no reader instead of naming what the document gets. The rule applies to server responses."
+        "This rule checks the `Cross-Origin-Embedder-Policy` response header value and ensures it uses one of the secure tokens that enable cross-origin isolation: **`require-corp`** or **`credentialless`**. `Cross-Origin-Embedder-Policy-Report-Only` is read the same way under the same entries, each finding naming its field. The value is a structured-field token, compared as written — a browser reading `Require-Corp` isolates nothing — and it may carry parameters, of which HTML names `report-to` for a reporting endpoint. A parameter given twice on the Item is reported too, since RFC 9651 §4.2.3.2 keeps the last and the first is dead text. A browser takes that endpoint only from a String, so `report-to=coep` beside a value that isolates loses the reports: on the enforcing header the policy still holds and its violations go unreported, and on the report-only header, whose reports are all it does, the header does nothing at all. On a subresource's answer, and over a plain `http` target on a host other than this machine, the endpoint costs nothing and the finding says no browser reads the header there. The header must be a single value and must not contain comma-separated lists or multiple header fields. Note: `unsafe-none` is a valid COEP token per the specification, but it does not enable cross-origin isolation; this rule rejects it intentionally to encourage more secure configurations. That preference is not asked of a response to a plain `http` target on a host other than this machine: a user agent obtains no embedder policy for a non-secure context, so `require-corp` there isolates nothing either. Nor is it asked of a response to a subresource request — one whose `Sec-Fetch-Dest` names a script, an image, a stylesheet or a `fetch()` call (`empty`) — which becomes no Document and no worker, so no browser reads the header on it; a value no browser could read is still reported there, and the message says the header has no reader instead of naming what the document gets. Nor is it asked of a response a navigation passes through, a redirect carrying `Location` or a 204 or 205, since the document's policy is made from the response the navigation ends on. The rule applies to server responses."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -157,9 +157,27 @@ impl Rule for CrossOriginEmbedderPolicyValid {
             &tx.request.uri,
             &tx.request.headers,
         );
+        // A response the navigation passes through becomes no Document
+        // either: a redirect hands the navigation on, and the policy container
+        // a document is made with is created from the response it ends on; a
+        // 204 or 205 aborts it. So the preference for a value that isolates is
+        // not asked of them -- on twitter.com's 301 it told the redirect to
+        // write `require-corp`, which no document would have obtained.
+        // cite(HTML Browsing the Web § 7.4.5): "Set responsePolicyContainer to the result of creating a policy container from a fetch response given response"
+        // cite(HTML Browsing the Web § 7.4): "During navigation, servers can respond with 204 or 205 status codes"
+        let passed_through = matches!(resp.status, 204 | 205)
+            || ((300..400).contains(&resp.status) && resp.headers.contains_key("location"));
         let mut out: Vec<Violation> = [ENFORCED, REPORT_ONLY]
             .iter()
-            .filter_map(|field| field.finding(&resp.headers, subresource.as_deref(), insecure, ctx))
+            .filter_map(|field| {
+                field.finding(
+                    &resp.headers,
+                    subresource.as_deref(),
+                    insecure,
+                    passed_through,
+                    ctx,
+                )
+            })
             .collect();
         out.extend(
             [ENFORCED, REPORT_ONLY]
@@ -236,6 +254,7 @@ impl Field {
         headers: &hyper::HeaderMap,
         subresource: Option<&str>,
         insecure: bool,
+        passed_through: bool,
         ctx: &crate::rules::RuleContext<'_>,
     ) -> Option<Violation> {
         let shown = self.shown;
@@ -372,7 +391,7 @@ impl Field {
         // nothing, nor on a response to a subresource request, which no
         // environment is made from.
         if token == "unsafe-none" {
-            if subresource.is_some() || insecure {
+            if subresource.is_some() || insecure || passed_through {
                 return None;
             }
             return Some(ctx.report_with(
@@ -519,6 +538,45 @@ mod tests {
     }
 
     use crate::test_helpers::make_test_transaction;
+
+    /// A response the navigation passes through makes no Document, so the
+    /// preference for a value that isolates is not asked of it: a redirect
+    /// (the counted case is twitter.com's 301) or a 204/205. A 3xx with no
+    /// Location is the content itself, and a value no browser reads is still
+    /// reported on a redirect.
+    #[rstest]
+    #[case(301, true, "unsafe-none", &[])]
+    #[case(302, true, "unsafe-none", &[])]
+    #[case(204, false, "unsafe-none", &[])]
+    #[case(205, false, "unsafe-none", &[])]
+    #[case(300, false, "unsafe-none", &["cross_origin_embedder_policy_isolation_missing"])]
+    #[case(200, false, "unsafe-none", &["cross_origin_embedder_policy_isolation_missing"])]
+    #[case(301, true, "require_corp", &["cross_origin_embedder_policy_invalid"])]
+    fn a_response_the_navigation_passes_through_is_asked_no_preference(
+        #[case] status: u16,
+        #[case] location: bool,
+        #[case] value: &str,
+        #[case] expected: &[&str],
+    ) {
+        let mut headers = vec![("cross-origin-embedder-policy", value)];
+        if location {
+            headers.push(("location", "https://example/next"));
+        }
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(status, &headers);
+        tx.request.uri = "https://example/".into();
+        let found: Vec<String> = crate::test_helpers::run_rule_all(
+            &CrossOriginEmbedderPolicyValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "cross_origin_embedder_policy_valid",
+            ]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(found, expected, "{status} {value}");
+    }
 
     /// HTML reads the header as a structured-field Item and asks whether its
     /// token *is* one of the three strings, so a parameter beside a known
