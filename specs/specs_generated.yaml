@@ -5135,19 +5135,19 @@ sources:
     snippet: zone            =   (FWS ( "+" / "-" ) 4DIGIT) / obs-zone
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 1371
+      line: 1372
   - label: cookie_attribute_consistent (2)
     section: § 4.3
     snippet: Any such time zone whose meaning is not known SHOULD be considered equivalent to "-0000" unless there is out-of-band information confirming their meaning.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 1379
+      line: 1380
   - label: cookie_attribute_consistent (3)
     section: § 4.3
     snippet: EST is semantically equivalent to -0500
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 1377
+      line: 1378
     - file: lint-http-rules/src/violations/cookie.rs
       line: 1445
   - label: cookie_attribute_consistent (4)
@@ -5155,7 +5155,7 @@ sources:
     snippet: they SHOULD all be considered equivalent to "-0000" unless there is out-of-band information confirming their meaning.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 1378
+      line: 1379
   - label: from_header_email_syntax
     section: § 3.4.1
     snippet: It is therefore incumbent upon implementations to conform to the syntax of addresses for the context in which they are used.
