@@ -743,8 +743,8 @@ impl CookieAttributeConsistent {
                     &COOKIE_EXPIRES_DATE_MALFORMED,
                     about(&format!(
                         "Set-Cookie attribute 'Expires' is an HTTP-date with a leap second, \
-                         which § 5.1.1 refuses, so a user agent ignores the attribute and \
-                         {kept}: '{value}'"
+                         which § 5.1.1 refuses, so a user agent following it ignores the \
+                         attribute and {kept}: '{value}'"
                     )),
                 ));
             };
@@ -754,7 +754,13 @@ impl CookieAttributeConsistent {
             // the deletion a platform's earliest date writes — is the form
             // § 4.1.1 asked for. § 5.1.1 reads a year below 100 as one in
             // 1970-2069 and refuses one below 1601, and only the second is
-            // the attribute lost.
+            // the attribute lost -- to a user agent following § 5.1.1.
+            // Chromium's parser has no floor: `1600 April 15 21:01:22` is a
+            // date to it, saturated to its earliest time, so the cookie is
+            // expired at once rather than kept for the session. It also reads
+            // a five-digit year, which § 5.1.1's `2*4DIGIT` does not, so each
+            // "ignores the attribute" below names the user agent the section
+            // describes.
             //
             // cite(RFC 6265 § 4.1.1): "To avoid compatibility issues, servers SHOULD use the rfc1123-date format, which requires a four-digit year."
             // cite(RFC 6265 § 5.1.1): "the year-value is less than 1601,"
@@ -769,8 +775,10 @@ impl CookieAttributeConsistent {
                         &COOKIE_EXPIRES_DATE_MALFORMED,
                         about(&format!(
                             "Set-Cookie attribute 'Expires' is an rfc1123-date whose year is \
-                             before 1601, which § 5.1.1 refuses, so a user agent ignores the \
-                             attribute and {kept}: '{value}'"
+                             before 1601, which § 5.1.1 refuses, so a user agent following it \
+                             ignores the attribute and {kept}, while Chromium's, which sets no \
+                             such floor, reads a date long past and expires the cookie at once: \
+                             '{value}'"
                         )),
                     ));
                 }
@@ -803,8 +811,8 @@ impl CookieAttributeConsistent {
                             &COOKIE_EXPIRES_DATE_MALFORMED,
                             about(&format!(
                                 "Set-Cookie attribute 'Expires' is an obsolete HTTP-date that \
-                                 § 5.1.1 refuses, so a user agent ignores the attribute and \
-                                 {kept}: '{value}'"
+                                 § 5.1.1 refuses, so a user agent following it ignores the \
+                                 attribute and {kept}: '{value}'"
                             )),
                         )
                     }
@@ -849,8 +857,8 @@ impl CookieAttributeConsistent {
                     &COOKIE_EXPIRES_DATE_MALFORMED,
                     about(&format!(
                         "Set-Cookie attribute 'Expires' is no date-time § 5.1.1 can find, \
-                         since {}, so it fails to parse and a user agent ignores the attribute \
-                         and {kept}: '{value}'",
+                         since {}, so it fails to parse and a user agent following it ignores \
+                         the attribute and {kept}: '{value}'",
                         crate::http_date::rfc1123_date_fault(value)
                             .or_else(|| crate::http_date::calendar_fault(value))
                             .unwrap_or_else(|| "its parts name no instant".to_string())
@@ -916,7 +924,7 @@ impl CookieAttributeConsistent {
                         ctx.report_with(
                             &COOKIE_EXPIRES_DATE_MALFORMED,
                             about(&format!(
-                                "Set-Cookie attribute 'Expires' is not a valid HTTP-date: '{value}', and no date § 5.1.1 can find either, so a user agent ignores the attribute: the cookie gets no expiry from it"
+                                "Set-Cookie attribute 'Expires' is not a valid HTTP-date: '{value}', and no date § 5.1.1 can find either, so a user agent following it ignores the attribute: the cookie gets no expiry from it"
                             )),
                         )
                     }
@@ -1766,6 +1774,37 @@ mod tests {
         let message = &found[0].message;
         assert_eq!(message.contains("for the session"), session, "{message}");
         assert_eq!(message.contains("line's Max-Age"), !session, "{message}");
+    }
+
+    /// A date § 5.1.1 refuses is ignored by a user agent *following it*,
+    /// and the sentence says so: Chromium's parser sets no year floor and
+    /// reads a five-digit year, so "a user agent ignores the attribute" was
+    /// not true of every one. Below 1601 the sentence names what Chromium
+    /// does instead.
+    #[rstest]
+    #[case(
+        "Sat, 01 Jan 1600 00:00:00 GMT",
+        Some("Chromium's, which sets no such floor")
+    )]
+    #[case("Sat, 01 Jan 10000 00:00:00 GMT", None)]
+    #[case("Sat, 31 Feb 2026 00:00:00 GMT", None)]
+    fn a_refused_cookie_date_names_the_user_agent_that_refuses_it(
+        #[case] expires: &str,
+        #[case] chromium: Option<&str>,
+    ) {
+        let found: Vec<_> = all_set_cookie(&format!("n=1; Expires={expires}"))
+            .into_iter()
+            .filter(|v| v.violation == "cookie_expires_date_malformed")
+            .collect();
+        assert_eq!(found.len(), 1, "{found:?}");
+        let message = &found[0].message;
+        assert!(
+            message.contains("a user agent following it ignores"),
+            "{message}"
+        );
+        if let Some(chromium) = chromium {
+            assert!(message.contains(chromium), "{message}");
+        }
     }
 
     /// The parsing algorithm's two length limits: a name and value past 4096

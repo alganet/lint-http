@@ -5135,19 +5135,19 @@ sources:
     snippet: zone            =   (FWS ( "+" / "-" ) 4DIGIT) / obs-zone
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 1363
+      line: 1371
   - label: cookie_attribute_consistent (2)
     section: § 4.3
     snippet: Any such time zone whose meaning is not known SHOULD be considered equivalent to "-0000" unless there is out-of-band information confirming their meaning.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 1371
+      line: 1379
   - label: cookie_attribute_consistent (3)
     section: § 4.3
     snippet: EST is semantically equivalent to -0500
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 1369
+      line: 1377
     - file: lint-http-rules/src/violations/cookie.rs
       line: 1445
   - label: cookie_attribute_consistent (4)
@@ -5155,7 +5155,7 @@ sources:
     snippet: they SHOULD all be considered equivalent to "-0000" unless there is out-of-band information confirming their meaning.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 1370
+      line: 1378
   - label: from_header_email_syntax
     section: § 3.4.1
     snippet: It is therefore incumbent upon implementations to conform to the syntax of addresses for the context in which they are used.
@@ -5957,7 +5957,7 @@ sources:
     snippet: Change the status of [RFC2109] to Historic (it has already been obsoleted by [RFC2965]).
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 938
+      line: 946
     - file: lint-http-rules/src/violations/cookie.rs
       line: 435
     - file: lint-http-rules/src/violations/cookie.rs
@@ -5975,7 +5975,7 @@ sources:
     snippet: To avoid compatibility issues, servers SHOULD use the rfc1123-date format, which requires a four-digit year.
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 759
+      line: 765
   - label: cookie_attribute_consistent (4)
     section: § 4.1.1
     snippet: To maximize compatibility with user agents, servers SHOULD NOT produce two attributes with the same name in the same set-cookie-string.
@@ -5999,7 +5999,7 @@ sources:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
       line: 727
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 866
+      line: 874
     - file: lint-http-rules/src/violations/cookie.rs
       line: 1175
     - file: lint-http-rules/src/violations/cookie.rs
@@ -6017,7 +6017,7 @@ sources:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
       line: 570
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 957
+      line: 965
     - file: lint-http-rules/src/violations/cookie.rs
       line: 719
     - file: lint-http-rules/src/violations/cookie.rs
@@ -6057,7 +6057,7 @@ sources:
     snippet: Process each date-token sequentially in the order the date-tokens appear in the cookie-date
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 823
+      line: 831
   - label: cookie_attribute_consistent (11)
     section: § 5.1.1
     snippet: the second-value is greater than 59.
@@ -6069,13 +6069,13 @@ sources:
     snippet: the year-value is less than 1601,
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 760
+      line: 766
   - label: cookie_attribute_consistent (13)
     section: § 5.1.1
     snippet: year, hour, minute, and second (in UTC) are the day-of-month-
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 881
+      line: 889
     - file: lint-http-rules/src/violations/cookie.rs
       line: 1444
   - label: cookie_attribute_consistent (14)
@@ -6083,7 +6083,7 @@ sources:
     snippet: (Notice that attributes with unrecognized attribute-names are ignored.)
     cited_by:
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 939
+      line: 947
     - file: lint-http-rules/src/violations/cookie.rs
       line: 436
   - label: cookie_attribute_consistent (15)
@@ -6287,7 +6287,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 1506
     - file: lint-http-rules/src/rules/cookie_attribute_consistent.rs
-      line: 847
+      line: 855
     - file: lint-http-rules/src/violations/cookie.rs
       line: 1362
   - label: lint-http-rules/src/helpers/cookie.rs (6)
