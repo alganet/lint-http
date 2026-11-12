@@ -103,20 +103,27 @@ impl<'a> Directive<'a> {
     }
 }
 
-/// The value past which § 1.2.2 has a recipient read every `delta-seconds`.
+/// The value § 1.2.2 names for a `delta-seconds` a cache cannot represent.
 pub const DELTA_SECONDS_CAP: i64 = 2_147_483_648;
 
-/// A `delta-seconds` numeral as § 1.2.2 has a recipient read it: a value
-/// past 2^31 is 2^31, and so is one too wide for any integer type.
+/// A `delta-seconds` numeral at the shortest reading § 1.2.2 allows a cache:
+/// a value past 2^31 is 2^31, and so is one too wide for any integer type.
 ///
 /// **This is the reading every caller's arithmetic relies on.** The value used
 /// to be the numeral as written, up to an `i64`. Thirteen digits of seconds
 /// reach past the last instant a `DateTime` holds, so `Date + max-age` panicked
 /// on `max-age=9999999999999` beside an `Expires`. That took the whole run down
 /// on one response the grammar admits. Twenty digits failed `str::parse`, so
-/// the lifetime read as absent, where every cache reads it as 68 years. The
-/// clamp is the number the section names, and it holds any sum a caller makes
-/// of a few of them.
+/// the lifetime read as absent, where every cache reads it as at least 68
+/// years. The clamp is the number the section names, and it holds any sum a
+/// caller makes of a few of them.
+///
+/// **It is not every cache's reading.** § 1.2.2 clamps only a value the cache
+/// cannot represent, to 2^31 or to the greatest integer it conveniently can;
+/// Chromium's keeps 9223372036853 seconds as written. So a caller claiming
+/// something of every cache past the lifetime ("after every cache has
+/// stopped") reads the digits again; one claiming something within it ("still
+/// fresh") may use the clamp, since every other reading is longer.
 ///
 /// Negative values are returned as written, for the callers that report them.
 /// Anything else that is not DIGITs is `None`.
