@@ -198,10 +198,11 @@ impl Rule for ExpiresAndCacheControlConsistent {
             // what decides whether the message has to say the value is
             // unreadable; what the *sender* wrote is what decides whether the
             // two fields disagree, and this rule asks only the second. A zone
-            // token spelled `UTC` is refused by every recipient and names its
-            // instant to anyone reading it, so `Date` plus `max-age` landing on
-            // that same instant is one lifetime written twice — and reporting
-            // it as two was a verdict about the spelling.
+            // token spelled `UTC` is refused by a recipient keeping to § 5.6.7
+            // (Chromium's reads it, as it reads `EDT` and a missing zone) and
+            // names its instant to anyone reading it, so `Date` plus `max-age`
+            // landing on that same instant is one lifetime written twice — and
+            // reporting it as two was a verdict about the spelling.
             let readable_by_recipient: Option<DateTime<Utc>> =
                 crate::http_date::header_timestamp(&resp.headers, "expires");
             let expires_meant: Option<DateTime<Utc>> =
@@ -307,7 +308,13 @@ impl Rule for ExpiresAndCacheControlConsistent {
             // The octets go with it.
             let as_written = match readable_by_recipient {
                 Some(_) => String::new(),
-                None => format!(" — written '{expires_raw}', which no recipient parses"),
+                // Not "no recipient": the spellings that land here (`UTC`, an
+                // RFC 5322 zone, a weekday its date contradicts) are read by a
+                // lenient parser such as Chromium's, which takes a missing or
+                // unknown zone as GMT. What is true of every one is the grammar.
+                None => format!(
+                    " — written '{expires_raw}', which no HTTP-date production derives, so a recipient keeping to RFC 9110 §5.6.7 finds no instant in it and only a lenient one reads the time named"
+                ),
             };
 
             // The reference time is the origin's clock where it stated one, and
@@ -1221,9 +1228,11 @@ mod tests {
         Ok(())
     }
 
-    /// An instant recovered from a spelling nothing reads is not in the
-    /// response, and a reader who searches the response for it finds nothing.
-    /// The message carries the octets that are there.
+    /// An instant recovered from a spelling no HTTP-date production derives
+    /// is not in the response as written, and a reader who searches the
+    /// response for it finds nothing. The message carries the octets that are
+    /// there, and says who refuses them: a recipient keeping to § 5.6.7, not
+    /// every one, since Chromium's reads `UTC` as GMT.
     #[test]
     fn a_recovered_instant_is_reported_beside_the_octets_it_came_from() {
         let tx = make_test_transaction_with_response(
@@ -1249,6 +1258,13 @@ mod tests {
             "{}",
             v.message
         );
+        assert!(
+            v.message
+                .contains("a recipient keeping to RFC 9110 §5.6.7 finds no instant in it"),
+            "{}",
+            v.message
+        );
+        assert!(!v.message.contains("no recipient parses"), "{}", v.message);
 
         // A value the recipient does read needs no such note, and adding one
         // would say a readable field was unreadable.
@@ -1267,7 +1283,11 @@ mod tests {
             &cfg,
         )
         .expect("a finding");
-        assert!(!v.message.contains("no recipient parses"), "{}", v.message);
+        assert!(
+            !v.message.contains("no HTTP-date production derives"),
+            "{}",
+            v.message
+        );
     }
 
     #[test]
