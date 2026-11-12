@@ -289,12 +289,21 @@ impl Rule for AccessControlAllowCredentialsWhenOrigin {
 /// The three list fields whose `*` a credentialed request does not read as a
 /// wildcard, each with whether it is read from a preflight's answer and what a
 /// credentialed request loses.
+///
+/// **What it loses is bounded by the safelists.** The preflight asks the list
+/// only of the CORS-unsafe request-header names, so `Accept`, a safelisted
+/// `Content-Type` and the rest pass unnamed; and a CORS filtered response
+/// keeps the CORS-safelisted response-header names whatever the list says.
+/// The headers clause said "every request header the list does not name" and
+/// the expose clause "no response header the list does not name", and both
+/// lists have members a credentialed request keeps without being named.
+// cite(Fetch § 2.2.2): "A CORS-safelisted response-header name, given a list of header names list, is a header name that is a byte-case-insensitive match for one of"
 const WILDCARD_FIELDS: [(&str, &str, bool, &str); 3] = [
     (
         "access-control-allow-headers",
         "Access-Control-Allow-Headers",
         true,
-        "the preflight refuses every request header the list does not name",
+        "the preflight refuses every request header beyond the CORS-safelisted ones that the list does not name",
     ),
     (
         "access-control-allow-methods",
@@ -306,7 +315,7 @@ const WILDCARD_FIELDS: [(&str, &str, bool, &str); 3] = [
         "access-control-expose-headers",
         "Access-Control-Expose-Headers",
         false,
-        "no response header the list does not name is exposed",
+        "no response header beyond the CORS-safelisted ones is exposed unless the list names it",
     ),
 ];
 
@@ -444,6 +453,15 @@ mod tests {
         assert_eq!(found.len(), named.len(), "{found:?}");
         for (v, named) in found.iter().zip(named) {
             assert!(v.message.starts_with(named), "{}", v.message);
+            // What is lost stops at the safelists, which a credentialed
+            // request keeps unnamed (Fetch § 2.2.2, § 4.8).
+            if *named != "Access-Control-Allow-Methods" {
+                assert!(
+                    v.message.contains("beyond the CORS-safelisted ones"),
+                    "{}",
+                    v.message
+                );
+            }
         }
     }
 

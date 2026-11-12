@@ -15,6 +15,12 @@ sources:
     cited_by:
     - file: lint-http-rules/src/violations/access_control_allow_credentials.rs
       line: 192
+  - label: access_control_allow_credentials_when_origin
+    section: § 2.2.2
+    snippet: A CORS-safelisted response-header name, given a list of header names list, is a header name that is a byte-case-insensitive match for one of
+    cited_by:
+    - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
+      line: 300
   - label: the value the production generates
     section: § 3.3.4
     snippet: Access-Control-Allow-Credentials = %s"true" ; case-sensitive
@@ -42,7 +48,7 @@ sources:
     snippet: 'If a CORS check for request and response returns success and response’s status is an ok status, then:'
     cited_by:
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 322
+      line: 331
     - file: lint-http-rules/src/rules/json_content_valid.rs
       line: 50
   - label: access_control_allow_origin_valid
@@ -286,7 +292,7 @@ sources:
     - file: lint-http-rules/src/helpers/cookie.rs
       line: 1280
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
-      line: 323
+      line: 332
     - file: lint-http-rules/src/rules/json_content_valid.rs
       line: 49
   - label: lint-http-rules/src/helpers/cookie.rs (2)
