@@ -235,10 +235,25 @@ impl Rule for ExpiresAndCacheControlConsistent {
                 } else if directive.is("private") {
                     cc_private = true;
                 } else if directive.is("max-age") {
-                    cc_max_age_read = directive
-                        .delta_seconds()
-                        .zip(directive.argument)
-                        .or(cc_max_age_read);
+                    // Of several, the longest. Both arms below say something
+                    // of *every* cache reading the directive — stale on
+                    // arrival to every one, or every one stopped by a given
+                    // instant — and a cache may use the first occurrence, or
+                    // treat the response as stale, or (as some do) take the
+                    // last; every one of those readings is at most the
+                    // longest, so only the longest makes "every" true. This
+                    // kept the last, and `max-age=600, max-age=0` was called
+                    // stale on arrival to every cache while one using the
+                    // first, as Chromium's does, holds it for ten minutes.
+                    // That the values disagree is `caching_directive_interaction`'s.
+                    // cite(RFC 9111 § 4.2.1): "When there is more than one value present for a given directive (e.g., two Expires header field lines or multiple Cache-Control: max-age directives), either the first occurrence should be used or the response should be considered stale."
+                    cc_max_age_read = [
+                        directive.delta_seconds().zip(directive.argument),
+                        cc_max_age_read,
+                    ]
+                    .into_iter()
+                    .flatten()
+                    .max_by_key(|(seconds, _)| *seconds);
                 }
             }
             let cc_max_age = cc_max_age_read.map(|(seconds, _)| seconds);
@@ -719,6 +734,54 @@ mod tests {
                 assert!(v.message.contains(&cc), "{}", v.message);
                 assert!(v.message.contains(said), "{}", v.message);
                 assert!(!v.message.contains("reads as 2147483648"), "{}", v.message);
+            }
+        }
+    }
+
+    /// Of several `max-age` directives, the longest: a cache may take the
+    /// first, the last, or call the response stale, and "every cache" is
+    /// true only of the longest of those. Read off a counted response that
+    /// wrote `max-age=30, …, max-age=600` beside `Expires` = `Date` + 600.
+    #[rstest]
+    #[case(
+        "max-age=30, no-transform, max-age=600",
+        "Fri, 06 Nov 2026 22:28:46 GMT",
+        None
+    )]
+    #[case("max-age=600, max-age=30", "Fri, 06 Nov 2026 22:28:46 GMT", None)]
+    #[case("max-age=600, max-age=0", "Fri, 06 Nov 2026 22:28:46 GMT", None)]
+    #[case("max-age=0, max-age=600", "Fri, 06 Nov 2026 22:28:46 GMT", None)]
+    #[case(
+        "max-age=600, max-age=30",
+        "Fri, 06 Nov 2026 23:18:46 GMT",
+        Some("max-age=600 names")
+    )]
+    fn of_several_max_ages_every_cache_has_stopped_by_the_longest(
+        #[case] cc: &str,
+        #[case] expires: &str,
+        #[case] said: Option<&str>,
+    ) {
+        let tx = make_test_transaction_with_response(
+            200,
+            &[
+                ("cache-control", cc),
+                ("date", "Fri, 06 Nov 2026 22:18:46 GMT"),
+                ("expires", expires),
+            ],
+        );
+        let v = crate::test_helpers::run_rule(
+            &ExpiresAndCacheControlConsistent,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "expires_and_cache_control_consistent",
+            ]),
+        );
+        match said {
+            None => assert!(v.is_none(), "{v:?}"),
+            Some(said) => {
+                let v = v.expect("an Expires later than the longest");
+                assert!(v.message.contains(said), "{}", v.message);
             }
         }
     }
