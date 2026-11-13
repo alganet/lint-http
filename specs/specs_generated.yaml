@@ -964,7 +964,7 @@ sources:
     snippet: Servers should not use other JavaScript MIME types for JavaScript resources, and must not use non-JavaScript MIME types.
     cited_by:
     - file: lint-http-rules/src/rules/content_type_registered.rs
-      line: 188
+      line: 202
   - label: media_type
     section: § 4.12.1.2
     snippet: Servers should use text/javascript for JavaScript resources, in accordance with Updates to ECMAScript Media Types. Servers should not use other JavaScript MIME types for JavaScript resources, and must not use non-JavaScript MIME types.
@@ -7901,7 +7901,7 @@ sources:
     snippet: it specified a suffix (in that case, "+xml") to be appended to the base subtype name.
     cited_by:
     - file: lint-http-rules/src/rules/content_type_registered.rs
-      line: 243
+      line: 257
   - label: content_type_valid
     section: § 4.3
     snippet: It is an error for a specific parameter to be specified more than once.
@@ -14040,7 +14040,7 @@ sources:
     - file: lint-http-rules/src/rules/charset_present.rs
       line: 209
     - file: lint-http-rules/src/rules/content_type_registered.rs
-      line: 167
+      line: 181
     - file: lint-http-rules/src/rules/etag_or_last_modified_present.rs
       line: 125
     - file: lint-http-rules/src/rules/json_content_valid.rs
@@ -14089,6 +14089,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/media_type.rs
       line: 309
+    - file: lint-http-rules/src/rules/content_type_registered.rs
+      line: 171
   - label: lint-http-rules/src/helpers/parameter.rs
     section: § 5.6.3
     snippet: The BWS rule is used where the grammar allows optional whitespace only for historical reasons.  A sender MUST NOT generate BWS in messages.  A recipient MUST parse for such bad whitespace and remove it before interpreting the protocol element.
@@ -14766,7 +14768,7 @@ sources:
     - file: lint-http-rules/src/registries/media_types.rs
       line: 23
     - file: lint-http-rules/src/rules/content_type_registered.rs
-      line: 211
+      line: 225
     - file: lint-http-rules/src/violations/media_type.rs
       line: 169
   - label: lint-http-rules/src/registries/mod.rs
@@ -19849,7 +19851,7 @@ sources:
     snippet: The most widely supported media type in use is text/javascript; all others are considered historical and obsolete aliases of text/javascript.
     cited_by:
     - file: lint-http-rules/src/rules/content_type_registered.rs
-      line: 254
+      line: 268
   - label: lint-http-rules/src/helpers/media_type.rs
     section: § 6.1.1
     snippet: 'Deprecated alias names for this type: application/javascript, application/x-javascript, text/javascript1.0, text/javascript1.1, text/javascript1.2, text/javascript1.3, text/javascript1.4, text/javascript1.5, text/jscript, text/livescript'
