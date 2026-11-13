@@ -160,6 +160,20 @@ impl Rule for ContentTypeRegistered {
                     Ok(p) => p,
                     Err(_) => return None,
                 };
+                // The parse finds a slash and two non-empty halves and asks
+                // nothing of their characters, so `text/html, text/plain` --
+                // two types joined into one line -- arrives with the subtype
+                // `html, text/plain`. That is no media type, and the registry
+                // holds media types: asking it called the line unregistered,
+                // a repair (register it, or list it) no comma has. The halves
+                // are the syntax rules' finding, and this entry's definition
+                // is a pair whose tokens parse.
+                // cite(RFC 9110 § 8.3.1): "type       = token subtype    = token"
+                if crate::helpers::token::find_invalid_token_char(parsed.type_).is_some()
+                    || crate::helpers::token::find_invalid_token_char(parsed.subtype).is_some()
+                {
+                    return None;
+                }
                 // Folded to lowercase before every comparison below because the
                 // grammar's tokens are case-insensitive, so `TEXT/PLAIN` and
                 // `text/plain` must reach the same verdict. (The config values are
@@ -615,6 +629,42 @@ mod tests {
             &cfg,
         );
         assert!(v.is_none());
+    }
+
+    /// A type or subtype that is no `token` is no media type, so the registry
+    /// is not asked about it, in either section: two types joined into one
+    /// line, a stray octet in either half. A parameter's defect leaves the
+    /// pair itself well-formed, and an unregistered pair is still reported.
+    #[rstest]
+    #[case("text/html, text/plain", false)]
+    #[case("application/json, text/plain", false)]
+    #[case("te@xt/plain", false)]
+    #[case("application/foo bar+json", false)]
+    #[case("text/plain charset=UTF8", false)]
+    #[case("application/x-protobuf; a=b@", true)]
+    #[case("application/x-protobuf; a=\"b, c\"", true)]
+    fn a_pair_that_is_no_media_type_is_not_asked_of_the_registry(
+        #[case] ct: &str,
+        #[case] reported: bool,
+        #[values(false, true)] request: bool,
+    ) {
+        let cfg =
+            crate::test_helpers::make_test_config_with_enabled_rules(&["content_type_registered"]);
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        if request {
+            tx.request.headers =
+                crate::test_helpers::make_headers_from_pairs(&[("content-type", ct)]);
+        } else {
+            tx.response.as_mut().expect("a response").headers =
+                crate::test_helpers::make_headers_from_pairs(&[("content-type", ct)]);
+        }
+        let found = crate::test_helpers::run_rule_all(
+            &ContentTypeRegistered,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &cfg,
+        );
+        assert_eq!(found.len(), usize::from(reported), "{ct}: {found:?}");
     }
 
     #[test]
