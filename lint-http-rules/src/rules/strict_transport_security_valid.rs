@@ -749,7 +749,8 @@ fn directive_defect<'a>(
                     return Some((
                         token_character(c),
                         format!(
-                            "Strict-Transport-Security 'max-age' contains invalid character: {}{IGNORED_WHOLE}",
+                            "Strict-Transport-Security max-age value '{}' holds {}, which no token admits, and a directive-value is a token or a quoted-string{IGNORED_WHOLE}",
+                            crate::helpers::shown::shown_in_finding(vpart),
                             crate::helpers::shown::describe_char(c)
                         ),
                     ));
@@ -789,10 +790,10 @@ fn directive_defect<'a>(
             // canonical name is includeSubDomains, but accept case-insensitively
             // valueless per § 6.1.2, which states no keyword: asserting the
             // directive is its whole meaning, and the value is inert
-            if kv.next().is_some() {
+            if let Some(v) = kv.next() {
                 return Some((
                     &STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_FORBIDDEN,
-                    format!("Strict-Transport-Security 'includeSubDomains' is a valueless directive written with a value, which \u{a7}6.1.2's definition does not generate{IGNORED_WHOLE}, its subdomains included: write the name alone"),
+                    format!("Strict-Transport-Security '{}' is a valueless directive written {}, which \u{a7}6.1.2's definition does not generate{IGNORED_WHOLE}, its subdomains included: write the name alone", crate::helpers::shown::shown_in_finding(name), written_after_equals(v)),
                 ));
             }
         }
@@ -801,10 +802,10 @@ fn directive_defect<'a>(
         // other specifications". Its valueless form is convention, so no 6797 quote
         // governs this branch; it is validated like a known valueless directive.
         "preload" => {
-            if kv.next().is_some() {
+            if let Some(v) = kv.next() {
                 return Some((
                     &STRICT_TRANSPORT_SECURITY_DIRECTIVE_VALUE_FORBIDDEN,
-                    "Strict-Transport-Security 'preload' is a valueless directive written with a value, which no consumer of the preload convention reads".into(),
+                    format!("Strict-Transport-Security '{}' is a valueless directive written {}, which no consumer of the preload convention reads", crate::helpers::shown::shown_in_finding(name), written_after_equals(v)),
                 ));
             }
         }
@@ -831,13 +832,28 @@ fn directive_defect<'a>(
                         return Some((quoted_string_defect(defect), format!("Invalid quoted-string in Strict-Transport-Security directive value: {}{IGNORED_WHOLE}", defect.message(vpart))));
                     }
                 } else if let Some(c) = crate::helpers::token::find_invalid_token_char(vpart) {
-                    return Some((token_character(c), format!("Strict-Transport-Security directive '{}' value contains invalid character: {}{IGNORED_WHOLE}", crate::helpers::shown::shown_in_finding(name), crate::helpers::shown::describe_char(c))));
+                    return Some((token_character(c), format!("Strict-Transport-Security directive '{}' has the value '{}', which holds {}, which no token admits, and a directive-value is a token or a quoted-string{IGNORED_WHOLE}", crate::helpers::shown::shown_in_finding(name), crate::helpers::shown::shown_in_finding(vpart), crate::helpers::shown::describe_char(c))));
                 }
             }
         }
     }
 
     None
+}
+
+/// What follows a valueless directive's `=`, as a finding says it: the value
+/// as written, or that the `=` stands alone. `includeSubDomains=` carries no
+/// value, and "written with a value" sent its reader looking for one.
+fn written_after_equals(v: &str) -> String {
+    let v = crate::helpers::headers::trim_ows(v);
+    if v.is_empty() {
+        "with an '=' and nothing after it".to_string()
+    } else {
+        format!(
+            "with the value '{}'",
+            crate::helpers::shown::shown_in_finding(v)
+        )
+    }
 }
 
 /// Registers this rule into the engine's auto-collected catalogue.
@@ -1068,7 +1084,7 @@ mod tests {
     )]
     #[case::max_age_character(
         "max-age=1@2",
-        "'max-age' contains invalid",
+        "max-age value '1@2' holds '@'",
         "token_character_forbidden"
     )]
     #[case::max_age_not_a_number(
@@ -1095,17 +1111,17 @@ mod tests {
     )]
     #[case::include_subdomains_valued(
         "max-age=1; includeSubDomains=1",
-        "a valueless directive written with a value",
+        "'includeSubDomains' is a valueless directive written with the value '1'",
         "strict_transport_security_directive_value_forbidden"
     )]
     #[case::preload_valued(
         "max-age=1; preload=1",
-        "a valueless directive written with a value",
+        "'preload' is a valueless directive written with the value '1'",
         "strict_transport_security_directive_value_forbidden"
     )]
     #[case::value_character(
         "max-age=1; foo=b@r",
-        "value contains invalid",
+        "directive 'foo' has the value 'b@r'",
         "token_character_forbidden"
     )]
     #[case::unterminated_quote(
@@ -1624,6 +1640,65 @@ mod tests {
             &cfg,
         )
         .is_some());
+    }
+
+    /// A directive-value that is no token names the value and the octet, not
+    /// the directive alone: `max-age==20032` was "'max-age' contains invalid
+    /// character: '='", which read as a defect in the name, and
+    /// `max-age=100 includesubdomains` gave no hint the space sat between a
+    /// value and a directive it should have been ';' from.
+    #[rstest]
+    #[case("max-age==20032", "max-age value '=20032' holds '='")]
+    #[case(
+        "max-age=100 includesubdomains",
+        "max-age value '100 includesubdomains' holds ' '"
+    )]
+    #[case(
+        "max-age=100, max-age=200; includeSubdomains",
+        "max-age value '100, max-age=200' holds ','"
+    )]
+    #[case(
+        "max-age=1; bar=bad@val",
+        "directive 'bar' has the value 'bad@val', which holds '@'"
+    )]
+    fn a_value_that_is_no_token_is_named(#[case] value: &str, #[case] said: &str) {
+        let found = syntax_findings(value);
+        assert_eq!(found.len(), 1, "{value}: {found:?}");
+        assert!(
+            found[0].message.contains(said),
+            "{value}: {}",
+            found[0].message
+        );
+        assert!(
+            found[0].message.contains("which no token admits"),
+            "{}",
+            found[0].message
+        );
+    }
+
+    /// A valueless directive followed by an `=` alone is said to carry
+    /// nothing after it, and its name is quoted as written.
+    #[rstest]
+    #[case(
+        "max-age=1; includesubdomains=",
+        "'includesubdomains' is a valueless directive written with an '=' and nothing after it"
+    )]
+    #[case(
+        "max-age=1; preload= ",
+        "'preload' is a valueless directive written with an '=' and nothing after it"
+    )]
+    #[case(
+        "max-age=1; iNcLuDeSuBdoMaInS=x",
+        "'iNcLuDeSuBdoMaInS' is a valueless directive written with the value 'x'"
+    )]
+    fn a_valueless_directive_says_what_follows_its_equals(#[case] value: &str, #[case] said: &str) {
+        let found = syntax_findings(value);
+        assert_eq!(found.len(), 1, "{value}: {found:?}");
+        assert!(
+            found[0].message.contains(said),
+            "{value}: {}",
+            found[0].message
+        );
     }
 
     #[test]

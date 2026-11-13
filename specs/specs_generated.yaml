@@ -7854,7 +7854,7 @@ sources:
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
       line: 729
     - file: lint-http-rules/src/rules/strict_transport_security_valid.rs
-      line: 815
+      line: 816
     - file: lint-http-rules/src/violations/strict_transport_security.rs
       line: 190
   - label: strict_transport_security_valid (7)
