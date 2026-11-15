@@ -190,6 +190,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [content_security_policy_host_source_ambiguous](violations/content_security_policy_host_source_ambiguous.md) — A host-source is spelled like a nonce, hash or keyword source missing its quotes
 - [content_security_policy_nonce_duplicated](violations/content_security_policy_nonce_duplicated.md) — A CSP nonce repeats one an earlier response carried
 - [content_security_policy_nonce_length_invalid](violations/content_security_policy_nonce_length_invalid.md) — A CSP nonce is too short to hold 128 bits
+- [content_security_policy_none_ignored](violations/content_security_policy_none_ignored.md) — 'none' is written beside a source expression that allows something
 - [content_security_policy_report_to_malformed](violations/content_security_policy_report_to_malformed.md) — A report-to directive names no endpoint group, so violation reports go nowhere
 - [content_security_policy_source_delimiter_missing](violations/content_security_policy_source_delimiter_missing.md) — A nonce or hash source is written without its single quotes
 - [content_security_policy_source_empty](violations/content_security_policy_source_empty.md) — A quoted source expression is written with nothing in it
