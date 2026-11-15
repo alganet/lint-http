@@ -9,7 +9,7 @@ use crate::violations::content_security_policy::{
     CONTENT_SECURITY_POLICY_DIRECTIVE_DUPLICATED, CONTENT_SECURITY_POLICY_DIRECTIVE_EMPTY,
     CONTENT_SECURITY_POLICY_DIRECTIVE_NAME_CHARACTER_FORBIDDEN,
     CONTENT_SECURITY_POLICY_DIRECTIVE_OBSOLETE, CONTENT_SECURITY_POLICY_EMPTY,
-    CONTENT_SECURITY_POLICY_HOST_SOURCE_AMBIGUOUS,
+    CONTENT_SECURITY_POLICY_HOST_SOURCE_AMBIGUOUS, CONTENT_SECURITY_POLICY_NONE_IGNORED,
     CONTENT_SECURITY_POLICY_SOURCE_DELIMITER_MISSING, CONTENT_SECURITY_POLICY_SOURCE_EMPTY,
     CONTENT_SECURITY_POLICY_SOURCE_MALFORMED,
     CONTENT_SECURITY_POLICY_SOURCE_TRAILING_CHARACTER_FORBIDDEN, CSP3_2_2, CSP3_2_2_1, CSP3_2_3,
@@ -24,7 +24,7 @@ use crate::violations::ViolationDef;
 /// The policy and directive level of the field, which is what the rule reads
 /// before it reaches a source expression, and then the source expressions.
 ///
-/// Twelve entries. Three are the policy's and its directives': a header
+/// Of the entries, three are the policy's and its directives': a header
 /// enforcing nothing at all, a directive name a user agent will not recognise
 /// and therefore not apply, and a semicolon with no directive behind it. Five
 /// are a source expression a user agent parses as something else or drops --
@@ -35,7 +35,9 @@ use crate::violations::ViolationDef;
 /// whose finding is a reading of what the sender meant, and a source no
 /// alternative derives, whose `keyword-source` list other documents extend.
 /// The last two are the list's empty element, which every other `#` field's
-/// reader reports, and a `report-uri` carrying a userinfo.
+/// reader reports, and a `report-uri` carrying a userinfo. One is the list's
+/// own: a `'none'` beside an expression that allows something, which the
+/// grammar refuses and a user agent ignores, so the directive opens.
 static DECLARED: &[&ViolationDef] = &[
     &crate::violations::uri::URI_CHARACTER_FORBIDDEN,
     &crate::violations::uri::PERCENT_ENCODING_DIGITS_MISSING,
@@ -51,6 +53,7 @@ static DECLARED: &[&ViolationDef] = &[
     &CONTENT_SECURITY_POLICY_SOURCE_DELIMITER_MISSING,
     &CONTENT_SECURITY_POLICY_SOURCE_TRAILING_CHARACTER_FORBIDDEN,
     &CONTENT_SECURITY_POLICY_SOURCE_MALFORMED,
+    &CONTENT_SECURITY_POLICY_NONE_IGNORED,
     &CONTENT_SECURITY_POLICY_SOURCE_EMPTY,
     &CONTENT_SECURITY_POLICY_BASE64_VALUE_EMPTY,
     &CONTENT_SECURITY_POLICY_BASE64_VALUE_MALFORMED,
@@ -295,6 +298,13 @@ impl ContentSecurityPolicyValid {
             }
         }
 
+        if let Some(v) = none_beside(name, &values) {
+            out.push(ctx.report_with(
+                &CONTENT_SECURITY_POLICY_NONE_IGNORED,
+                v.message(shown, name),
+            ));
+        }
+
         out.extend(
             values
                 .into_iter()
@@ -502,6 +512,12 @@ impl ContentSecurityPolicyValid {
             if is_host_or_scheme_source(source) {
                 return None;
             }
+            if let Some(cut) = query_or_fragment_cut(source) {
+                return Some(ctx.report_with(
+                    &CONTENT_SECURITY_POLICY_SOURCE_MALFORMED,
+                    cut.message(shown, directive, source),
+                ));
+            }
             return Some(ctx.report_with(
                 &CONTENT_SECURITY_POLICY_SOURCE_MALFORMED,
                 format!(
@@ -590,6 +606,113 @@ pub(crate) fn nonces(line: &str) -> Vec<&str> {
         .collect()
 }
 
+/// A source list holding `'none'` and an expression that allows something.
+struct NoneBeside<'a> {
+    first: &'a str,
+    others: usize,
+}
+
+impl NoneBeside<'_> {
+    fn message(&self, shown: &str, directive: &str) -> String {
+        let first = crate::helpers::shown::shown_in_finding(self.first);
+        let beside = match self.others {
+            1 => format!("'{first}'"),
+            n => format!("{n} other source expressions, the first '{first}'"),
+        };
+        format!(
+            "{shown} directive '{directive}' writes 'none' beside {beside}: a source list is \
+             'none' alone or a list of source expressions, and 'none' has no effect beside \
+             another, so the directive allows what {they} name{s} rather than nothing",
+            they = if self.others == 1 { "it" } else { "they" },
+            s = if self.others == 1 { "s" } else { "" },
+        )
+    }
+}
+
+/// The `'none'` a source list holds beside an expression that allows
+/// something, in a directive whose value is a source list (`frame-ancestors`'
+/// list has the same two alternatives).
+///
+/// The keywords that only shape a violation report allow nothing, so a list
+/// of `'none'` and those still matches nothing, and a repeated `'none'` is
+/// still `'none'`.
+// cite(CSP3 § 6.4.2): "ancestor-source-list = ( ancestor-source *( required-ascii-whitespace ancestor-source) ) / "'none'""
+// cite(CSP3 § 1.3): "Reports generated for inline violations will contain a sample attribute if the relevant directive contains the 'report-sample' expression."
+// cite(CSP3 § 4.1.4): "If directive’s value contains the expression "'report-sha256'", set algorithm to "sha256"."
+fn none_beside<'a>(directive: &str, values: &[&'a str]) -> Option<NoneBeside<'a>> {
+    const REPORT_ONLY: [&str; 4] = [
+        "'report-sample'",
+        "'report-sha256'",
+        "'report-sha384'",
+        "'report-sha512'",
+    ];
+    if !takes_source_list(directive) || !values.iter().any(|v| v.eq_ignore_ascii_case("'none'")) {
+        return None;
+    }
+    let mut others = values.iter().copied().filter(|v| {
+        !v.eq_ignore_ascii_case("'none'") && !REPORT_ONLY.iter().any(|k| k.eq_ignore_ascii_case(v))
+    });
+    let first = others.next()?;
+    Some(NoneBeside {
+        first,
+        others: 1 + others.count(),
+    })
+}
+
+/// A host-source with a query or a fragment written after it.
+///
+/// `path-part` is `path-absolute`, which holds no `?` and no `#`, so the
+/// expression derives from nothing and CSP3's matching algorithm, whose last
+/// step answers "Does Not Match", matches nothing against it. Browsers do not
+/// all agree: Firefox drops everything from the `?` or `#` on and keeps the
+/// rest, and Chromium does so only when a path comes before it, reading
+/// `example.com?x` as a host holding a `?`. The finding says which reading is
+/// whose, because "matches nothing" was false in both for
+/// `https://example.com/app.js?v=2`.
+struct QueryOrFragmentCut<'a> {
+    kept: &'a str,
+    delimiter: char,
+    after_path: bool,
+}
+
+impl QueryOrFragmentCut<'_> {
+    fn message(&self, shown: &str, directive: &str, source: &str) -> String {
+        let source = crate::helpers::shown::shown_in_finding(source);
+        let kept = crate::helpers::shown::shown_in_finding(self.kept);
+        let c = crate::helpers::shown::describe_char(self.delimiter);
+        if self.after_path {
+            format!(
+                "'{source}' in {shown} directive '{directive}' derives from no source \
+                 expression: a path-part admits no {c}, so CSP3's matching algorithm \
+                 matches nothing against it, while Firefox and Chromium drop everything from \
+                 the {c} on and match '{kept}', which what followed the {c} does not narrow"
+            )
+        } else {
+            format!(
+                "'{source}' in {shown} directive '{directive}' derives from no source \
+                 expression: a host-source admits no {c}, so CSP3's matching algorithm and \
+                 Chromium match nothing against it, while Firefox drops everything from the \
+                 {c} on and matches '{kept}'"
+            )
+        }
+    }
+}
+
+fn query_or_fragment_cut(source: &str) -> Option<QueryOrFragmentCut<'_>> {
+    let at = source.find(['?', '#'])?;
+    let (kept, rest) = source.split_at(at);
+    // A scheme-source with a `?` after it is no host-source anyone keeps.
+    if kept.ends_with(':') || !is_host_or_scheme_source(kept) {
+        return None;
+    }
+    let after_scheme = kept.split_once("://").map_or(kept, |(_, rest)| rest);
+    Some(QueryOrFragmentCut {
+        kept,
+        delimiter: rest.chars().next()?,
+        after_path: after_scheme.contains('/'),
+    })
+}
+
 /// Whether `source` derives as a `host-source` or a `scheme-source`, the two
 /// alternatives an unquoted source can be.
 ///
@@ -620,9 +743,14 @@ fn is_host_or_scheme_source(source: &str) -> bool {
     // `"*"` alone, or labels after an optional `"*."`.
     // Not `helpers::domain`: RFC 1035's labels refuse an edge hyphen and a
     // length past 63, and `host-char` asks neither, so `nonce-` is a label.
+    // The bare `"*"` is asked of the host as written: asked after the `"*."`
+    // was taken off, `*.*` was the wildcard alone and passed, though the
+    // label after the `"*."` is `1*host-char` and `*` is none.
+    // cite(CSP3 § 2.3.1): "host-part = "*" / [ "*." ] 1*host-char *( "." 1*host-char ) [ "." ]"
+    let bare_wildcard = host == "*";
     let host = host.strip_prefix("*.").unwrap_or(host);
     let labels = host.strip_suffix('.').unwrap_or(host);
-    if host != "*"
+    if !bare_wildcard
         && labels.split('.').any(|label| {
             label.is_empty() || !label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
         })
@@ -663,7 +791,7 @@ impl RuleMeta for ContentSecurityPolicyValid {
     }
 
     fn description(&self) -> &'static str {
-        "Validate basic policy syntax in responses, in both fields § 3 delivers a policy in — `Content-Security-Policy` and `Content-Security-Policy-Report-Only`, whose § 3.1 and § 3.2 write the identical `1#serialized-policy`. The report-only field is the one it matters most to read: § 3.2 exists so a developer can watch a policy while *monitoring (but not enforcing)* its effects, so a directive the user agent cannot parse breaks nothing and is never noticed. Each finding names the field it read. This rule checks that the header value is UTF-8, not empty, directives are present and well-formed (directive names follow CSP's `directive-name = 1*( ALPHA / DIGIT / \"-\" )` grammar — narrower than the HTTP `token`), and common structural issues are flagged (unterminated single-quoted keywords, empty directives due to trailing semicolons, empty nonces/hashes). A nonce or hash written without its single quotes is read for what it is: `nonce-abc123` and `sha256-abc` are a `host-source` (CSP3 § 2.3.1's `host-char` is `ALPHA / DIGIT / \"-\"`) that a user agent matches against hosts, reported at `warn` as a source spelled like a nonce or hash, since no grammar is broken; one no source expression derives, such as `sha256-abc+def=`, is the grammar's finding. In a directive whose value is a source list, every source is read against CSP3's `source-expression`: a quoted word that is no keyword, nonce or hash (`'wasm-eval'` is the name a violation report gives, not a keyword) and an unquoted one that is no host-source or scheme-source (`exa'mple.com`) match nothing in a user agent, and are reported at `warn`, since `keyword-source` is a list other documents extend. A hash's digest is read against `base64-value`, as a nonce's is.\n\nA `report-uri` value is a URI reference rather than a source expression, and it is where a violation report is sent, so an `http` or `https` one carrying a userinfo is reported: RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in such a reference sent as a field value. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). One naming no host — `https:///csp` — is reported too, since RFC 9110 §4.2.1 and §4.2.2 forbid a sender to generate an `http` or `https` URI with an empty host identifier, and one naming no authority at all (`https:/csp`) fails the two schemes' own grammars. Each value is also read in the URI alphabet, as every other reference field's is: a character RFC 3986 §2 gives no place (`{`, `|`), a `%` not followed by two hex digits (§2.1), a square bracket anywhere but around an IP-literal host (§3.2.2), and a second `#` inside the fragment (§3.5).\n\nA `block-all-mixed-content` directive is reported at `info`: Mixed Content §6.1 retires it, since a user agent now blocks all mixed content it cannot upgrade, so the line changes nothing. `upgrade-insecure-requests`, which the same section keeps, is not.\n\nThe value grammars of the directives that take no source list (`sandbox`, `trusted-types`, `require-trusted-types-for`, `webrtc`) are not read."
+        "Validate basic policy syntax in responses, in both fields § 3 delivers a policy in — `Content-Security-Policy` and `Content-Security-Policy-Report-Only`, whose § 3.1 and § 3.2 write the identical `1#serialized-policy`. The report-only field is the one it matters most to read: § 3.2 exists so a developer can watch a policy while *monitoring (but not enforcing)* its effects, so a directive the user agent cannot parse breaks nothing and is never noticed. Each finding names the field it read. This rule checks that the header value is UTF-8, not empty, directives are present and well-formed (directive names follow CSP's `directive-name = 1*( ALPHA / DIGIT / \"-\" )` grammar — narrower than the HTTP `token`), and common structural issues are flagged (unterminated single-quoted keywords, empty directives due to trailing semicolons, empty nonces/hashes). A nonce or hash written without its single quotes is read for what it is: `nonce-abc123` and `sha256-abc` are a `host-source` (CSP3 § 2.3.1's `host-char` is `ALPHA / DIGIT / \"-\"`) that a user agent matches against hosts, reported at `warn` as a source spelled like a nonce or hash, since no grammar is broken; one no source expression derives, such as `sha256-abc+def=`, is the grammar's finding. In a directive whose value is a source list, every source is read against CSP3's `source-expression`: a quoted word that is no keyword, nonce or hash (`'wasm-eval'` is the name a violation report gives, not a keyword) and an unquoted one that is no host-source or scheme-source (`exa'mple.com`) match nothing in a user agent, and are reported at `warn`, since `keyword-source` is a list other documents extend. A hash's digest is read against `base64-value`, as a nonce's is. A `'none'` beside a source expression that allows something (`script-src 'none' https://cdn.example`) is reported: CSP3 § 2.3.1's source list is `'none'` alone or a list of source expressions, and § 6.7.2.7 gives `'none'` no effect beside another, so the directive allows what the others name. Beside only the keywords that shape a violation report (`'report-sample'`, `'report-sha256'`), the list still matches nothing and is not reported.\n\nA `report-uri` value is a URI reference rather than a source expression, and it is where a violation report is sent, so an `http` or `https` one carrying a userinfo is reported: RFC 9110 §4.2.4 forbids a sender to generate the subcomponent and its `@` in such a reference sent as a field value. The finding withholds whatever follows the userinfo's first colon (RFC 3986 §3.2.1). One naming no host — `https:///csp` — is reported too, since RFC 9110 §4.2.1 and §4.2.2 forbid a sender to generate an `http` or `https` URI with an empty host identifier, and one naming no authority at all (`https:/csp`) fails the two schemes' own grammars. Each value is also read in the URI alphabet, as every other reference field's is: a character RFC 3986 §2 gives no place (`{`, `|`), a `%` not followed by two hex digits (§2.1), a square bracket anywhere but around an IP-literal host (§3.2.2), and a second `#` inside the fragment (§3.5).\n\nA `block-all-mixed-content` directive is reported at `info`: Mixed Content §6.1 retires it, since a user agent now blocks all mixed content it cannot upgrade, so the line changes nothing. `upgrade-insecure-requests`, which the same section keeps, is not.\n\nThe value grammars of the directives that take no source list (`sandbox`, `trusted-types`, `require-trusted-types-for`, `webrtc`) are not read."
     }
 
     fn violations(&self) -> &'static [&'static ViolationDef] {
@@ -752,6 +880,11 @@ impl RuleMeta for ContentSecurityPolicyValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(the other field § 3 delivers a policy in, where nothing breaking is the point)"),
                 snippet: "HTTP/1.1 200 OK\nContent-Security-Policy-Report-Only: def@ult-src 'self'",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("('none' beside a source has no effect, so the CDN is allowed)"),
+                snippet: "HTTP/1.1 200 OK\nContent-Security-Policy: script-src 'none' https://cdn.example",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -1324,6 +1457,117 @@ mod tests {
             "{}",
             v.message
         );
+    }
+
+    fn findings_for(policy: &str) -> Vec<Violation> {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().unwrap().headers =
+            crate::test_helpers::make_headers_from_pairs(&[("content-security-policy", policy)]);
+        crate::test_helpers::run_rule_all(
+            &ContentSecurityPolicyValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &make_cfg(),
+        )
+    }
+
+    /// The label after a `"*."` is `1*host-char`, and `*` is none: `*.*`
+    /// passed as the bare wildcard (Firefox's CSP parser tests refuse
+    /// `*.*:*`, and so does Chromium's host reader). The bare `*`, the
+    /// wildcard before labels and a port wildcard still derive.
+    #[rstest]
+    #[case::two_wildcards("script-src *.*:*", true)]
+    #[case::two_wildcards_bare("img-src *.*", true)]
+    #[case::wildcard_inside("img-src https://*.*.example.com", true)]
+    #[case::bare("img-src *", false)]
+    #[case::bare_with_port("img-src *:*", false)]
+    #[case::wildcard_label("img-src https://*.example.com:*", false)]
+    fn a_wildcard_is_a_label_only_before_the_others(#[case] policy: &str, #[case] fires: bool) {
+        let ids: Vec<_> = findings_for(policy)
+            .iter()
+            .map(|v| v.violation.as_str().to_string())
+            .collect();
+        assert_eq!(
+            ids.iter()
+                .any(|id| id == "content_security_policy_source_malformed"),
+            fires,
+            "{policy:?}: {ids:?}"
+        );
+    }
+
+    /// `'none'` beside an expression that allows something has no effect, so
+    /// the directive allows what the others name (CSP3 § 6.7.2.7; Firefox's
+    /// CSP parser tests read `script-src 'none' test.com` as `test.com`).
+    /// Beside a report-only keyword, or repeated, it still matches nothing.
+    #[rstest]
+    #[case::host("script-src 'none' test.com", Some("writes 'none' beside 'test.com'"))]
+    #[case::after(
+        "default-src * https://bar.com 'none'",
+        Some("beside 2 other source expressions, the first '*'")
+    )]
+    #[case::inline(
+        "script-src 'NONE' 'unsafe-inline'",
+        Some("allows what it names rather than nothing")
+    )]
+    #[case::ancestors("frame-ancestors 'none' 'self'", Some("directive 'frame-ancestors'"))]
+    #[case::alone("script-src 'none'", None)]
+    #[case::repeated("script-src 'none' 'none' 'none'", None)]
+    #[case::report_sample("script-src 'report-sample' 'none'", None)]
+    #[case::report_hash("script-src-attr 'none' 'report-sha256'", None)]
+    #[case::not_a_source_list("sandbox 'none' allow-scripts", None)]
+    fn none_beside_a_source_that_allows_something(
+        #[case] policy: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let found = findings_for(policy);
+        let hit = found
+            .iter()
+            .find(|v| v.violation == "content_security_policy_none_ignored");
+        match expected {
+            Some(text) => {
+                let v = hit.unwrap_or_else(|| panic!("{policy:?}: {found:?}"));
+                assert!(v.message.contains(text), "{}", v.message);
+            }
+            None => assert!(hit.is_none(), "{policy:?}: {found:?}"),
+        }
+    }
+
+    /// A host-source with a query or fragment after it: the grammar has no
+    /// place for either, but "matches nothing" was false where a path comes
+    /// first, since Firefox and Chromium both drop what follows and match the
+    /// rest (Firefox's CSP parser tests keep `http://www.example.com/?foo` as
+    /// `http://www.example.com/`). Without a path only Firefox keeps it.
+    #[rstest]
+    #[case::query_after_path(
+        "script-src https://example.com/app.js?v=2",
+        "a path-part admits no '?', so CSP3's matching algorithm matches nothing against it, while Firefox and Chromium drop everything from the '?' on and match 'https://example.com/app.js'"
+    )]
+    #[case::fragment_after_root(
+        "script-src http://www.example.com/#foo",
+        "admits no '#', so CSP3's matching algorithm matches nothing against it, while Firefox and Chromium drop everything from the '#' on and match 'http://www.example.com/'"
+    )]
+    #[case::query_after_host(
+        "script-src http://www.example.com?foo=bar",
+        "a host-source admits no '?', so CSP3's matching algorithm and Chromium match nothing against it, while Firefox drops everything from the '?' on and matches 'http://www.example.com'"
+    )]
+    #[case::query_after_port(
+        "script-src http://www.example.com:8888?foo",
+        "and matches 'http://www.example.com:8888'"
+    )]
+    #[case::not_a_host_before_it(
+        "script-src exa'mple.com?x",
+        "it is neither a host-source nor a scheme-source, so a user agent matches nothing against it"
+    )]
+    fn a_query_or_fragment_says_whose_reading_drops_it(
+        #[case] policy: &str,
+        #[case] expected: &str,
+    ) {
+        let found = findings_for(policy);
+        let v = found
+            .iter()
+            .find(|v| v.violation == "content_security_policy_source_malformed")
+            .unwrap_or_else(|| panic!("{policy:?}: {found:?}"));
+        assert!(v.message.contains(expected), "{}", v.message);
     }
 
     /// A stray comma is an empty element of `1#serialized-policy`, which a

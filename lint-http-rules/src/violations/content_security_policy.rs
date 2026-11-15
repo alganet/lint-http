@@ -393,6 +393,28 @@ defects! {
                     it: `warn`, where the grammar convention says `error`.",
     }
 
+    /// `'none'` written beside a source expression that allows something:
+    /// `script-src 'none' https://cdn.example`.
+    ///
+    /// A source list is `'none'` alone or a list of source expressions, and
+    /// `'none'` is no `source-expression`, so the list derives from neither
+    /// alternative. A user agent matches the other expressions and ignores the
+    /// `'none'`: the directive allows what they name, where `'none'` says it
+    /// allows nothing. A list whose only other expressions shape a violation
+    /// report (`'report-sample'`, `'report-sha256'`) is not reported, since it
+    /// still matches nothing.
+    ///
+    // cite(CSP3 § 2.3.1): "serialized-source-list = ( source-expression *( required-ascii-whitespace source-expression ) ) / "'none'""
+    // cite(CSP3 § 6.7.2.7): "Note: The 'none' keyword has no effect when other source expressions are present."
+    CONTENT_SECURITY_POLICY_NONE_IGNORED = {
+        id: "content_security_policy_none_ignored",
+        title: "'none' is written beside a source expression that allows something",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[CSP3_2_3_1],
+        strength: Strength::Grammar,
+    }
+
     /// A quoted source expression with nothing between the quotes: `''`.
     ///
     /// Every quoted form the grammar has puts something inside the quotes — a

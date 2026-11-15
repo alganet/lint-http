@@ -1934,6 +1934,11 @@ severity = "error"
 # SHOULD obliges the sender, so this defaults to warn.
 severity = "warn"
 
+[violations.content_security_policy_none_ignored]
+# 'none' is written beside a source expression that allows something
+# GRAMMAR obliges the sender, so this defaults to error.
+severity = "error"
+
 [violations.content_security_policy_report_to_malformed]
 # A report-to directive names no endpoint group, so violation reports go nowhere
 # GRAMMAR obliges the sender, so this defaults to error.

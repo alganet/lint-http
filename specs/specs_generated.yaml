@@ -830,7 +830,7 @@ sources:
     snippet: 'For web developers and conformance checkers, its value ABNF is:'
     cited_by:
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 508
+      line: 530
   - label: content_security_policy_and_frame_options_consistent
     section: § 7.7
     snippet: The `X-Frame-Options` HTTP response header is a way of controlling whether and how a Document may be loaded inside of a child navigable.
@@ -1559,27 +1559,33 @@ sources:
     - file: lint-http-rules/src/violations/content_security_policy.rs
       line: 379
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 406
+      line: 428
   - label: frame-ancestors overrides X-Frame-Options
     section: § 6.4.2.2
     snippet: In order to allow backwards-compatible deployment, the frame-ancestors directive overrides the
     cited_by:
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 510
+      line: 532
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 543
+      line: 565
   - label: content_security_policy (3)
     section: § 6.5.2
     snippet: The report-to directive defines a reporting endpoint to which violation reports ought to be sent
     cited_by:
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 591
+      line: 613
   - label: content_security_policy (4)
+    section: § 6.7.2.7
+    snippet: 'Note: The ''none'' keyword has no effect when other source expressions are present.'
+    cited_by:
+    - file: lint-http-rules/src/violations/content_security_policy.rs
+      line: 408
+  - label: content_security_policy (5)
     section: § 7.1
     snippet: Nonces override the other restrictions present in the directive in which they’re delivered.
     cited_by:
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 625
+      line: 647
   - label: content_security_policy_and_frame_options_consistent
     section: § 6.4.2.1
     snippet: If § 6.7.2.7 Does url match source list in origin with redirect count? returns Does Not Match when executed upon origin, this directive’s value, self-origin, and 0, return "Blocked".
@@ -1723,7 +1729,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_nonce_valid.rs
       line: 132
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 624
+      line: 646
   - label: content_security_policy_nonce_valid (2)
     section: § 7.1
     snippet: The generated value SHOULD be at least 128 bits long (before encoding), and SHOULD be generated via a cryptographically secure random number generator in order to ensure that the value is difficult for an attacker to predict.
@@ -1731,7 +1737,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_nonce_valid.rs
       line: 167
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 649
+      line: 671
   - label: content_security_policy_report_to_named
     section: § 2.2.1
     snippet: Directive names are case-insensitive
@@ -1745,7 +1751,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_report_to_named.rs
       line: 186
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 592
+      line: 614
   - label: report-to grammar
     section: § 6.5.2
     snippet: directive-value = token
@@ -1753,79 +1759,91 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_report_to_named.rs
       line: 194
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 590
+      line: 612
   - label: content_security_policy_valid
+    section: § 1.3
+    snippet: Reports generated for inline violations will contain a sample attribute if the relevant directive contains the 'report-sample' expression.
+    cited_by:
+    - file: lint-http-rules/src/rules/content_security_policy_valid.rs
+      line: 640
+  - label: content_security_policy_valid (2)
     section: § 2.2.1
     snippet: If token is an empty string, or if token is not an ASCII string, continue.
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 880
-  - label: content_security_policy_valid (2)
+      line: 1013
+  - label: content_security_policy_valid (3)
     section: § 2.2.2
     snippet: For each token returned by extracting header list values given Content-Security-Policy and response’s header list
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 845
-  - label: content_security_policy_valid (3)
+      line: 978
+  - label: content_security_policy_valid (4)
     section: § 2.3
     snippet: Directive values may contain whitespace and VCHAR characters, ; excluding ";" and ",".
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 846
-  - label: content_security_policy_valid (4)
+      line: 979
+  - label: content_security_policy_valid (5)
     section: § 2.3
     snippet: directive-name = 1*( ALPHA / DIGIT / "-" )
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 238
+      line: 241
     - file: lint-http-rules/src/violations/content_security_policy.rs
       line: 198
-  - label: content_security_policy_valid (5)
+  - label: content_security_policy_valid (6)
     section: § 2.3
     snippet: hash-algorithm = "sha256" / "sha384" / "sha512"
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 90
+      line: 93
   - label: base64-value grammar
     section: § 2.3.1
     snippet: base64-value  = 1*( ALPHA / DIGIT / "+" / "/" / "-" / "_" )*2( "=" )
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 549
+      line: 565
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 431
+      line: 453
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 451
+      line: 473
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 650
-  - label: content_security_policy_valid (6)
+      line: 672
+  - label: content_security_policy_valid (7)
     section: § 2.3.1
     snippet: host-char   = ALPHA / DIGIT / "-"
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 484
+      line: 494
     - file: lint-http-rules/src/violations/content_security_policy.rs
       line: 349
-  - label: content_security_policy_valid (7)
+  - label: content_security_policy_valid (8)
     section: § 2.3.1
     snippet: host-part   = "*" / [ "*." ] 1*host-char *( "." 1*host-char ) [ "." ]
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 601
+      line: 724
     - file: lint-http-rules/src/violations/content_security_policy.rs
       line: 348
-  - label: content_security_policy_valid (8)
+  - label: content_security_policy_valid (9)
+    section: § 2.3.1
+    snippet: host-part = "*" / [ "*." ] 1*host-char *( "." 1*host-char ) [ "." ]
+    cited_by:
+    - file: lint-http-rules/src/rules/content_security_policy_valid.rs
+      line: 749
+  - label: content_security_policy_valid (10)
     section: § 2.3.1
     snippet: host-source = [ scheme-part "://" ] host-part [ ":" port-part ] [ path-part ]
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 600
+      line: 723
   - label: keyword-source
     section: § 2.3.1
     snippet: keyword-source = "'self'" / "'unsafe-inline'" / "'unsafe-eval'"
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 139
+      line: 142
     - file: lint-http-rules/src/violations/content_security_policy.rs
       line: 380
   - label: nonce-source grammar
@@ -1833,65 +1851,79 @@ sources:
     snippet: nonce-source  = "'nonce-" base64-value "'"
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 573
+      line: 589
     - file: lint-http-rules/src/violations/content_security_policy.rs
       line: 285
     - file: lint-http-rules/src/violations/content_security_policy.rs
       line: 314
-  - label: content_security_policy_valid (9)
+  - label: content_security_policy_valid (11)
     section: § 2.3.1
     snippet: path-part   = path-absolute (but not including ";" or ",")
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 603
-  - label: content_security_policy_valid (10)
+      line: 726
+  - label: content_security_policy_valid (12)
     section: § 2.3.1
     snippet: port-part   = 1*DIGIT / "*"
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 602
-  - label: content_security_policy_valid (11)
+      line: 725
+  - label: content_security_policy_valid (13)
     section: § 2.3.1
     snippet: scheme-source = scheme-part ":"
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 599
-  - label: content_security_policy_valid (12)
+      line: 722
+  - label: content_security_policy_valid (14)
     section: § 2.3.1
     snippet: serialized-source-list = ( source-expression *( required-ascii-whitespace source-expression ) ) / "'none'"
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 140
-  - label: content_security_policy_valid (13)
+      line: 143
+    - file: lint-http-rules/src/violations/content_security_policy.rs
+      line: 407
+  - label: content_security_policy_valid (15)
     section: § 3.2
     snippet: Content-Security-Policy-Report-Only = 1#serialized-policy
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 808
-  - label: content_security_policy_valid (14)
+      line: 941
+  - label: content_security_policy_valid (16)
+    section: § 4.1.4
+    snippet: If directive’s value contains the expression "'report-sha256'", set algorithm to "sha256".
+    cited_by:
+    - file: lint-http-rules/src/rules/content_security_policy_valid.rs
+      line: 641
+  - label: content_security_policy_valid (17)
     section: § 6.1.1
     snippet: directive-name = "child-src" directive-value = serialized-source-list
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 99
-  - label: content_security_policy_valid (15)
+      line: 102
+  - label: content_security_policy_valid (18)
+    section: § 6.4.2
+    snippet: ancestor-source-list = ( ancestor-source *( required-ascii-whitespace ancestor-source) ) / "'none'"
+    cited_by:
+    - file: lint-http-rules/src/rules/content_security_policy_valid.rs
+      line: 639
+  - label: content_security_policy_valid (19)
     section: § 6.4.2
     snippet: ancestor-source-list = ( ancestor-source *( required-ascii-whitespace ancestor-source) ) / "'none'" ancestor-source = scheme-source / host-source / "'self'"
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 124
-  - label: content_security_policy_valid (16)
+      line: 127
+  - label: content_security_policy_valid (20)
     section: § 6.5.1
     snippet: directive-value = uri-reference *( required-ascii-whitespace uri-reference )
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 266
-  - label: content_security_policy_valid (17)
+      line: 269
+  - label: content_security_policy_valid (21)
     section: § 6.7.3.2
     snippet: If expression is an ASCII case-insensitive match for the keyword-source "'unsafe-inline'", set allow all inline to true.
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 345
+      line: 355
   - label: lint-http-rules/src/helpers/framing.rs
     section: § 2.2
     snippet: a comma-delimited series of serialized CSPs
@@ -1901,7 +1933,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_report_to_named.rs
       line: 142
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 844
+      line: 977
   - label: lint-http-rules/src/helpers/framing.rs (2)
     section: § 2.2.1
     snippet: directive set contains a directive whose name is directive name
@@ -1919,7 +1951,7 @@ sources:
     - file: lint-http-rules/src/rules/content_security_policy_and_frame_options_consistent.rs
       line: 481
     - file: lint-http-rules/src/violations/content_security_policy.rs
-      line: 509
+      line: 531
   - label: mod
     snippet: However, for readability, these words do not appear in all uppercase letters in this specification.
     cited_by:
@@ -2324,7 +2356,7 @@ sources:
     snippet: It is now obsolete, because all mixed content is now blocked if it can’t be autoupgraded.
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 903
+      line: 1036
     - file: lint-http-rules/src/violations/content_security_policy.rs
       line: 258
 - label: Change Password URL
@@ -4390,7 +4422,7 @@ sources:
     snippet: path-absolute = "/" [ segment-nz *( "/" segment ) ]
     cited_by:
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 640
+      line: 768
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
       line: 307
   - label: lint-http-rules/src/helpers/authority.rs
@@ -4804,7 +4836,7 @@ sources:
     - file: lint-http-rules/src/helpers/scheme.rs
       line: 108
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 605
+      line: 728
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1812
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
@@ -4824,7 +4856,7 @@ sources:
     - file: lint-http-rules/src/helpers/uri.rs
       line: 73
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 641
+      line: 769
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
       line: 244
     - file: lint-http-rules/src/rules/well_known_uri_syntax.rs
@@ -5108,7 +5140,7 @@ sources:
     - file: lint-http-rules/src/helpers/validator.rs
       line: 183
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 161
+      line: 164
     - file: lint-http-rules/src/rules/no_connection_specific_fields.rs
       line: 277
     - file: lint-http-rules/src/rules/prefer_header_valid.rs
@@ -12934,7 +12966,7 @@ sources:
     - file: lint-http-rules/src/rules/content_encoding_registered.rs
       line: 251
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 857
+      line: 990
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 435
     - file: lint-http-rules/src/rules/language_tag_syntax.rs
@@ -13022,7 +13054,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 235
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 268
+      line: 271
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 526
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
@@ -13058,7 +13090,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 236
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 269
+      line: 272
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 527
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
@@ -13118,7 +13150,7 @@ sources:
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
       line: 281
     - file: lint-http-rules/src/rules/content_security_policy_valid.rs
-      line: 267
+      line: 270
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1098
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
