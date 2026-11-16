@@ -274,6 +274,7 @@ Entries are in id order, which groups them by subject: an id reads `<subject>[_<
 - [digest_algorithm_unregistered](violations/digest_algorithm_unregistered.md) — Digest field names an algorithm the IANA registry does not hold
 - [digest_challenge_algorithm_duplicated](violations/digest_challenge_algorithm_duplicated.md) — Two Digest challenges for one realm offer the same algorithm
 - [digest_challenge_parameter_invalid](violations/digest_challenge_parameter_invalid.md) — A Digest challenge parameter carries a value RFC 7616 does not give it
+- [digest_challenge_qop_missing](violations/digest_challenge_qop_missing.md) — A Digest challenge offers no qop
 - [digest_challenge_quoting_invalid](violations/digest_challenge_quoting_invalid.md) — A Digest challenge parameter is written in the syntax its definition refuses
 - [digest_credentials_challenge_missing](violations/digest_credentials_challenge_missing.md) — Digest credentials name a nonce no observed challenge offered
 - [digest_credentials_nc_invalid](violations/digest_credentials_nc_invalid.md) — A Digest nonce-count is not the number the exchange calls for
