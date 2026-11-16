@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-//! The IANA "Media Types" registry, as last updated on 2026-10-22.
+//! The IANA "Media Types" registry, as last updated on 2026-11-10.
 //!
 //! Every `type/subtype` its top-level tables list, folded to lowercase and sorted.
 //!
@@ -759,6 +759,7 @@ pub(super) const NAMES: &[&str] = &[
     "application/vnd.bbf.usp.error",
     "application/vnd.bbf.usp.msg",
     "application/vnd.bbf.usp.msg+json",
+    "application/vnd.bcg.trustdeclaration",
     "application/vnd.bekitzur-stech+json",
     "application/vnd.belightsoft.lhzd+zip",
     "application/vnd.belightsoft.lhzl+zip",
@@ -1089,7 +1090,9 @@ pub(super) const NAMES: &[&str] = &[
     "application/vnd.ibm.modcap",
     "application/vnd.ibm.rights-management",
     "application/vnd.ibm.secure-container",
+    "application/vnd.ibus+json",
     "application/vnd.iccprofile",
+    "application/vnd.idop+zip",
     "application/vnd.ieee.1905",
     "application/vnd.igloader",
     "application/vnd.imagemeter.folder+zip",
@@ -1147,6 +1150,7 @@ pub(super) const NAMES: &[&str] = &[
     "application/vnd.jisp",
     "application/vnd.joost.joda-archive",
     "application/vnd.jsk.isdn-ngn",
+    "application/vnd.jupiter.jdx+json",
     "application/vnd.jupyter",
     "application/vnd.kahootz",
     "application/vnd.kde.karbon",
@@ -1300,6 +1304,8 @@ pub(super) const NAMES: &[&str] = &[
     "application/vnd.nervana",
     "application/vnd.netfpx",
     "application/vnd.neurolanguage.nlu",
+    "application/vnd.ngdtuanh.abook+zip",
+    "application/vnd.ngdtuanh.abookproj+zip",
     "application/vnd.nila.protobuf-bundle+zip",
     "application/vnd.nimn",
     "application/vnd.nintendo.nitro.rom",
@@ -1523,6 +1529,7 @@ pub(super) const NAMES: &[&str] = &[
     "application/vnd.patientecommsdoc",
     "application/vnd.pawaafile",
     "application/vnd.pcos",
+    "application/vnd.pebblestream.psosf+zip",
     "application/vnd.penguin-pn.theuip",
     "application/vnd.pg.format",
     "application/vnd.pg.osasli",
@@ -1555,6 +1562,7 @@ pub(super) const NAMES: &[&str] = &[
     "application/vnd.pwg-xhtml-print+xml",
     "application/vnd.pyon+json",
     "application/vnd.qualcomm.brew-app-res",
+    "application/vnd.quantumsequrity.qnsqy",
     "application/vnd.quarantainenet",
     "application/vnd.quark.quarkxpress",
     "application/vnd.quobject-quoxdocument",
@@ -2079,6 +2087,7 @@ pub(super) const NAMES: &[&str] = &[
     "image/vnd.fujixerox.edmics-mmr",
     "image/vnd.fujixerox.edmics-rlc",
     "image/vnd.globalgraphics.pgb",
+    "image/vnd.imgformats.ssimf",
     "image/vnd.microsoft.icon",
     "image/vnd.mix",
     "image/vnd.mozilla.apng",
@@ -2159,6 +2168,7 @@ pub(super) const NAMES: &[&str] = &[
     "model/vnd.opengex",
     "model/vnd.parasolid.transmit.binary",
     "model/vnd.parasolid.transmit.text",
+    "model/vnd.pygrassreal.py3s",
     "model/vnd.pytha.pyox",
     "model/vnd.rosette.annotated-data-model",
     "model/vnd.sap.vds",
@@ -2224,6 +2234,7 @@ pub(super) const NAMES: &[&str] = &[
     "text/prs.lines.tag",
     "text/prs.mtsv",
     "text/prs.prop.logic",
+    "text/prs.rowih",
     "text/prs.texi",
     "text/qml",
     "text/raptorfec",
@@ -2260,6 +2271,7 @@ pub(super) const NAMES: &[&str] = &[
     "text/vnd.ficlab.flt",
     "text/vnd.fly",
     "text/vnd.fmi.flexstor",
+    "text/vnd.geml",
     "text/vnd.gist.mx",
     "text/vnd.gml",
     "text/vnd.godot.gdscript",
