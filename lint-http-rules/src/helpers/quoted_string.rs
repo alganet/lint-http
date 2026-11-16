@@ -309,9 +309,7 @@ pub fn validate_quoted_string(val: &str) -> Result<(), String> {
 /// its own message is built instead of carrying a `String` it would have to
 /// splice.
 pub fn check_quoted_string(val: &str) -> Result<(), QuotedStringDefect> {
-    let Some(inner) = quoted_string_interior(val) else {
-        return Err(no_interior(val));
-    };
+    let inner = closed_interior(val)?;
     for step in quoted_string_interior_chars(inner) {
         step?;
     }
@@ -372,9 +370,7 @@ pub fn quoted_string_inner_trimmed_is_empty(val: &str) -> Result<bool, QuotedStr
 /// `quoted_string_*` def the variant maps to instead of one id for every way a
 /// value failed to be quoted.
 pub fn unescape_quoted_string(val: &str) -> Result<String, QuotedStringDefect> {
-    let Some(inner) = quoted_string_interior(val) else {
-        return Err(no_interior(val));
-    };
+    let inner = closed_interior(val)?;
     let mut out = String::with_capacity(inner.len());
     for step in quoted_string_interior_chars(inner) {
         out.push(step?);
@@ -394,9 +390,10 @@ pub fn unescape_quoted_string(val: &str) -> Result<String, QuotedStringDefect> {
 /// answered first. With no closing DQUOTE at all, or no DQUOTE to open one,
 /// nothing closed and the value is `NotQuoted`.
 ///
-/// A value that does end in an unescaped DQUOTE never reaches this: that
-/// DQUOTE is read as the closing one, so a DQUOTE before it is inside the
-/// string and the walk names it
+/// A value that does end in an unescaped DQUOTE reaches this only when
+/// [`closed_interior`] found whitespace after an earlier one; otherwise that
+/// final DQUOTE is read as the closing one, so a DQUOTE before it is inside
+/// the string and the walk names it
 /// [`UnescapedQuote`](QuotedStringDefect::UnescapedQuote).
 fn no_interior(val: &str) -> QuotedStringDefect {
     let Some(end) = quoted_string_end(val) else {
@@ -408,6 +405,29 @@ fn no_interior(val: &str) -> QuotedStringDefect {
     match val[end + 1..].chars().next() {
         Some(c) => QuotedStringDefect::TrailingCharacter(c),
         None => QuotedStringDefect::NotQuoted,
+    }
+}
+
+/// The interior of a value that is one whole `quoted-string`, or why it is
+/// not: [`quoted_string_interior`] when the value's final DQUOTE closes it,
+/// and [`no_interior`]'s answer otherwise.
+///
+/// **A DQUOTE followed by whitespace closed the string, whatever the value
+/// ends in.** `realm="a" charset="UTF-8"` is two parameters with their comma
+/// left out, and reading its final DQUOTE as the close put the space and the
+/// second parameter inside the first: an unescaped DQUOTE, whose sender was
+/// told to escape it into a realm of `a" charset="UTF-8`. The same value with
+/// `charset=UTF-8` was already read as a space after the close, so the
+/// reading of one parameter turned on the spelling of the next. Whitespace is
+/// where a separator went missing, and the close before it is the one every
+/// recipient reads; `"a"b"`, with nothing between the two, keeps its final
+/// DQUOTE as the close.
+fn closed_interior(val: &str) -> Result<&str, QuotedStringDefect> {
+    let space_after_close = quoted_string_end(val)
+        .is_some_and(|end| matches!(val.as_bytes().get(end + 1), Some(b' ' | b'\t')));
+    match quoted_string_interior(val) {
+        Some(inner) if !space_after_close => Ok(inner),
+        _ => Err(no_interior(val)),
     }
 }
 
@@ -749,6 +769,18 @@ mod tests {
             // A defect inside comes first in the value and is answered first.
             ("\"a\u{1}\"x", Some(QuotedStringDefect::ControlCharacter)),
             ("\"a\"b\"", Some(QuotedStringDefect::UnescapedQuote)),
+            // Whitespace after a DQUOTE: that one closed, and a second
+            // parameter followed with its separator left out.
+            (
+                "\"r\" nonce=\"n\"",
+                Some(QuotedStringDefect::TrailingCharacter(' ')),
+            ),
+            (
+                "\"a\"\tb\"",
+                Some(QuotedStringDefect::TrailingCharacter('\t')),
+            ),
+            // An escaped DQUOTE before the space closes nothing.
+            ("\"a\\\" b\"", None),
             ("\"a\u{1}\"", Some(QuotedStringDefect::ControlCharacter)),
             // The final DQUOTE is escaped by the backslash before it, so the
             // value never closes — NotQuoted, not a trailing escape.

@@ -255,6 +255,33 @@ mod tests {
         assert_eq!(found, ids, "{value}");
     }
 
+    /// Two parameters with their comma left out: the first quoted value
+    /// closed before the space, whatever the second is spelled, and nothing
+    /// asks its sender to escape a quote.
+    #[rstest]
+    #[case::second_quoted("Basic realm=\"a\" charset=\"UTF-8\"")]
+    #[case::second_bare("Basic realm=\"a\" charset=UTF-8")]
+    #[case::digest_nonce_opaque("Digest realm=\"r\", nonce=\"n\" opaque=\"o\", qop=\"auth\"")]
+    fn a_missing_comma_follows_the_close(#[case] value: &str) {
+        let tx = make_resp(value);
+        let found: Vec<_> = crate::test_helpers::run_rule_all(
+            &WwwAuthenticateChallengeSyntax,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "www_authenticate_challenge_syntax",
+            ]),
+        )
+        .into_iter()
+        .map(|v| v.violation)
+        .collect();
+        assert_eq!(
+            found,
+            ["quoted_string_trailing_character_forbidden"],
+            "{value}"
+        );
+    }
+
     #[rstest]
     #[case("Basic realm=\"example\"", false)]
     #[case("Bearer realm=\"example\", error=\"invalid_token\"", false)]
