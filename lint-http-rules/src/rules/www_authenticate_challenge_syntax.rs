@@ -1318,4 +1318,50 @@ mod tests {
             ]
         );
     }
+
+    /// A token value whose space is followed by another `name=`: quoting it
+    /// alone would fold the second parameter into the first value, so the
+    /// sentence names the comma too. Where nothing after the space is shaped
+    /// like a parameter, quoting is the one repair.
+    #[rstest]
+    #[case::second_param(
+        "Basic realm=r charset=UTF-8",
+        "; what follows the space reads as a second auth-param, 'charset=UTF-8', with no comma before it: write realm=r, charset=UTF-8, or realm=\"r charset=UTF-8\" if the space belongs to the value"
+    )]
+    #[case::second_param_quoted(
+        "Basic unknown_token=foobar realm=\"test_realm\"",
+        "with no comma before it: write unknown_token=foobar, realm="
+    )]
+    #[case::words(
+        "Basic realm=My Realm",
+        "; the quoted-string form admits it: write realm=\"My Realm\""
+    )]
+    #[case::equals_not_after_a_token(
+        "Basic realm=a b@c=d",
+        "; the quoted-string form admits it: write realm=\"a b@c=d\""
+    )]
+    fn a_space_before_a_second_parameter_names_the_comma(#[case] value: &str, #[case] tail: &str) {
+        // `tail` is a part of the sentence the case must contain.
+        let all = crate::test_helpers::run_rule_all(
+            &WwwAuthenticateChallengeSyntax,
+            &crate::test_helpers::make_test_transaction_with_response(
+                401,
+                &[("www-authenticate", value)],
+            ),
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "www_authenticate_challenge_syntax",
+            ]),
+        );
+        let found: Vec<_> = all
+            .iter()
+            .filter(|v| v.violation == "auth_param_value_character_forbidden")
+            .collect();
+        assert_eq!(found.len(), 1, "{value}: {all:?}");
+        assert!(
+            found[0].message.contains(tail),
+            "{value}: {}",
+            found[0].message
+        );
+    }
 }
