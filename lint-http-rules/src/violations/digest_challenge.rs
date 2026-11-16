@@ -140,6 +140,28 @@ defects! {
         spec: &[RFC_7616_3_3],
         strength: Strength::Unstated,
     }
+
+    /// A Digest challenge with no `qop`: `Digest realm="r", nonce="n"`, or
+    /// `Digest` alone.
+    ///
+    /// RFC 2617 left `qop` optional only to stay compatible with RFC 2069,
+    /// and RFC 7616 drops that compatibility: § 3.3 has every implementation
+    /// use the parameter, and § 3.4.1 defines the response only over a
+    /// `qop`, a client nonce and a nonce count. A client answering a challenge
+    /// without one can only compute RFC 2069's response, which has neither.
+    ///
+    /// `error`, from the server's MUST: the parameter is § 3.3's, the section
+    /// about what the server sends.
+    ///
+    // cite(RFC 7616 § 3.3): "This parameter MUST be used by all implementations."
+    DIGEST_CHALLENGE_QOP_MISSING = {
+        id: "digest_challenge_qop_missing",
+        title: "A Digest challenge offers no qop",
+        message: "",
+        default_severity: Severity::Error,
+        spec: &[RFC_7616_3_3],
+        strength: Strength::Must,
+    }
 }
 
 #[cfg(test)]

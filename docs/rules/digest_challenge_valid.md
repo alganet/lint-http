@@ -18,12 +18,15 @@ Reports a `Digest` challenge that writes one of its parameters in the syntax RFC
 
 **And three values.** §3.3 also says `charset`'s only allowed value is "UTF-8" and that `userhash` is "true" or "false"; a value outside those is reported at `warn`, compared without regard to case. `domain` is a space-separated list of URIs, and each is read in the URI alphabet, as every other reference field's value is (RFC 3986 §2, §2.1, §3.2.2 and §3.5).
 
+**And one absence.** §3.3 says of `qop` that "This parameter MUST be used by all implementations": RFC 2617 left it optional only for RFC 2069's sake, and RFC 7616 drops that compatibility, so a Digest challenge with no `qop`, or `Digest` alone, is reported. A client answering one can only compute RFC 2069's response, with no client nonce and no nonce count.
+
 **A parameter written with nothing after its `=` is not read here either.** It has no spelling to correct, and `auth_param_value_empty` already names it, so `nonce=` draws that finding and not this one beside it.
 
 ## Violations
 
 - [digest_challenge_algorithm_duplicated](../violations/digest_challenge_algorithm_duplicated.md) — Two Digest challenges for one realm offer the same algorithm
 - [digest_challenge_parameter_invalid](../violations/digest_challenge_parameter_invalid.md) — A Digest challenge parameter carries a value RFC 7616 does not give it
+- [digest_challenge_qop_missing](../violations/digest_challenge_qop_missing.md) — A Digest challenge offers no qop
 - [digest_challenge_quoting_invalid](../violations/digest_challenge_quoting_invalid.md) — A Digest challenge parameter is written in the syntax its definition refuses
 - [percent_encoding_digits_missing](../violations/percent_encoding_digits_missing.md) — Percent-encoding stops before its two hexadecimal digits
 - [percent_encoding_malformed](../violations/percent_encoding_malformed.md) — Percent-encoding is not two hexadecimal digits
@@ -60,7 +63,7 @@ WWW-Authenticate: Digest realm="users", nonce="abc", qop="auth", stale=false, al
 
 ```http
 HTTP/1.1 401 Unauthorized
-WWW-Authenticate: Digest realm="users", nonce=abc
+WWW-Authenticate: Digest realm="users", nonce=abc, qop="auth"
 ```
 
 ### ❌ Bad (qop is quoted in a challenge and unquoted in credentials)
@@ -74,28 +77,35 @@ WWW-Authenticate: Digest realm="users", nonce="abc", qop=auth
 
 ```http
 HTTP/1.1 401 Unauthorized
-WWW-Authenticate: Digest realm="users", nonce="abc", stale="true"
+WWW-Authenticate: Digest realm="users", nonce="abc", qop="auth", stale="true"
 ```
 
 ### ❌ Bad (two challenges for one realm, both MD5 by default: § 3.7 gives each its own algorithm)
 
 ```http
 HTTP/1.1 401 Unauthorized
-WWW-Authenticate: Digest realm="users", nonce="a"
-WWW-Authenticate: Digest realm="users", nonce="b"
+WWW-Authenticate: Digest realm="users", nonce="a", qop="auth"
+WWW-Authenticate: Digest realm="users", nonce="b", qop="auth"
+```
+
+### ❌ Bad (no qop: RFC 7616 has every implementation use it)
+
+```http
+HTTP/1.1 401 Unauthorized
+WWW-Authenticate: Digest realm="users", nonce="abc"
 ```
 
 ### ❌ Bad (charset's only allowed value is UTF-8)
 
 ```http
 HTTP/1.1 401 Unauthorized
-WWW-Authenticate: Digest realm="users", nonce="abc", charset=ISO-8859-1
+WWW-Authenticate: Digest realm="users", nonce="abc", qop="auth", charset=ISO-8859-1
 ```
 
 ### ✅ Good (one realm, an algorithm per challenge, most preferred first)
 
 ```http
 HTTP/1.1 401 Unauthorized
-WWW-Authenticate: Digest realm="users", nonce="a", algorithm=SHA-256
-WWW-Authenticate: Digest realm="users", nonce="b", algorithm=MD5
+WWW-Authenticate: Digest realm="users", nonce="a", qop="auth", algorithm=SHA-256
+WWW-Authenticate: Digest realm="users", nonce="b", qop="auth", algorithm=MD5
 ```

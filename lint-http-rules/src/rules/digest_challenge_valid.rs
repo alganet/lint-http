@@ -17,6 +17,7 @@ static DECLARED: &[&ViolationDef] = &[
     &DIGEST_CHALLENGE_QUOTING_INVALID,
     &DIGEST_CHALLENGE_ALGORITHM_DUPLICATED,
     &crate::violations::digest_challenge::DIGEST_CHALLENGE_PARAMETER_INVALID,
+    &crate::violations::digest_challenge::DIGEST_CHALLENGE_QOP_MISSING,
     &crate::violations::uri::URI_CHARACTER_FORBIDDEN,
     &crate::violations::uri::PERCENT_ENCODING_DIGITS_MISSING,
     &crate::violations::uri::PERCENT_ENCODING_MALFORMED,
@@ -50,12 +51,10 @@ const MUST_NOT_QUOTE: &[&str] = &["stale", "algorithm"];
 /// one realm with one algorithm are reported and two realms each offering MD5
 /// are not.
 ///
-/// **Otherwise only the quoting.** § 3.3 says a good deal more about a challenge — that
-/// `charset` admits one value, that `userhash` admits two, that `domain` is a
-/// space-separated list of URIs — and none of it is read here. Those are
-/// further entries on this subject rather than this rule's silence being an
-/// argument that they do not exist; `description()` says so, because a rule
-/// named after a section is read as answering for it.
+/// **And what § 3.3 says of four parameters**: that every implementation
+/// uses `qop`, that `charset` admits one value, that `userhash` admits two,
+/// and that `domain` is a space-separated list of URIs. `description()` names
+/// each, because a rule named after a section is read as answering for it.
 pub struct DigestChallengeValid;
 
 impl RuleMeta for DigestChallengeValid {
@@ -69,7 +68,7 @@ impl RuleMeta for DigestChallengeValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a `Digest` challenge that writes one of its parameters in the syntax RFC 7616 §3.3 refuses for it. The section closes with two sentences: \"For historical reasons, a sender MUST only generate the quoted string syntax values for the following parameters: realm, domain, nonce, opaque, and qop\", and \"For historical reasons, a sender MUST NOT generate the quoted string syntax values for the following parameters: stale and algorithm\".\n\n**The lists are the challenge's, not the credential's.** §3.4 writes the same pair of sentences about what a client sends back, over a different set of names — and `qop` is on the opposite side of each: a server must quote it, a client must not. `digest_auth_valid` enforces §3.4 over `Authorization` and `Proxy-Authorization`; this rule enforces §3.3 over `WWW-Authenticate` and `Proxy-Authenticate`, and neither answers for the other.\n\n**Both spellings derive from the grammar**, which is why this is a rule and not a parse error: §11.2's `auth-param` offers `token / quoted-string` for every value, and RFC 7616 removes the choice per parameter for reasons it states outright. What it costs a sender is that recipients of these parameters were deployed against one spelling each.\n\n**And §3.7's MUST over the challenges beside each other**: \"If the server responds with multiple challenges, then each one of these challenges MUST use a different digest algorithm.\" It is read per realm, because RFC 9110 §11.5 lets one response challenge for several realms with one scheme: two Digest challenges for one realm naming one algorithm (an absent `algorithm` is MD5) are reported, as true under either reading, and two realms each offering MD5 are not. Realms and algorithm names are compared as written.\n\n**And three values.** §3.3 also says `charset`'s only allowed value is \"UTF-8\" and that `userhash` is \"true\" or \"false\"; a value outside those is reported at `warn`, compared without regard to case. `domain` is a space-separated list of URIs, and each is read in the URI alphabet, as every other reference field's value is (RFC 3986 §2, §2.1, §3.2.2 and §3.5).\n\n**A parameter written with nothing after its `=` is not read here either.** It has no spelling to correct, and `auth_param_value_empty` already names it, so `nonce=` draws that finding and not this one beside it."
+        "Reports a `Digest` challenge that writes one of its parameters in the syntax RFC 7616 §3.3 refuses for it. The section closes with two sentences: \"For historical reasons, a sender MUST only generate the quoted string syntax values for the following parameters: realm, domain, nonce, opaque, and qop\", and \"For historical reasons, a sender MUST NOT generate the quoted string syntax values for the following parameters: stale and algorithm\".\n\n**The lists are the challenge's, not the credential's.** §3.4 writes the same pair of sentences about what a client sends back, over a different set of names — and `qop` is on the opposite side of each: a server must quote it, a client must not. `digest_auth_valid` enforces §3.4 over `Authorization` and `Proxy-Authorization`; this rule enforces §3.3 over `WWW-Authenticate` and `Proxy-Authenticate`, and neither answers for the other.\n\n**Both spellings derive from the grammar**, which is why this is a rule and not a parse error: §11.2's `auth-param` offers `token / quoted-string` for every value, and RFC 7616 removes the choice per parameter for reasons it states outright. What it costs a sender is that recipients of these parameters were deployed against one spelling each.\n\n**And §3.7's MUST over the challenges beside each other**: \"If the server responds with multiple challenges, then each one of these challenges MUST use a different digest algorithm.\" It is read per realm, because RFC 9110 §11.5 lets one response challenge for several realms with one scheme: two Digest challenges for one realm naming one algorithm (an absent `algorithm` is MD5) are reported, as true under either reading, and two realms each offering MD5 are not. Realms and algorithm names are compared as written.\n\n**And three values.** §3.3 also says `charset`'s only allowed value is \"UTF-8\" and that `userhash` is \"true\" or \"false\"; a value outside those is reported at `warn`, compared without regard to case. `domain` is a space-separated list of URIs, and each is read in the URI alphabet, as every other reference field's value is (RFC 3986 §2, §2.1, §3.2.2 and §3.5).\n\n**And one absence.** §3.3 says of `qop` that \"This parameter MUST be used by all implementations\": RFC 2617 left it optional only for RFC 2069's sake, and RFC 7616 drops that compatibility, so a Digest challenge with no `qop`, or `Digest` alone, is reported. A client answering one can only compute RFC 2069's response, with no client nonce and no nonce count.\n\n**A parameter written with nothing after its `=` is not read here either.** It has no spelling to correct, and `auth_param_value_empty` already names it, so `nonce=` draws that finding and not this one beside it."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -106,7 +105,7 @@ impl RuleMeta for DigestChallengeValid {
             Example {
                 compliance: Compliance::NonCompliant,
                 label: Some("(a nonce the section admits only as a quoted-string)"),
-                snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Digest realm=\"users\", nonce=abc",
+                snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Digest realm=\"users\", nonce=abc, qop=\"auth\"",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -116,22 +115,27 @@ impl RuleMeta for DigestChallengeValid {
             Example {
                 compliance: Compliance::NonCompliant,
                 label: Some("(and the list pointing the other way)"),
-                snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Digest realm=\"users\", nonce=\"abc\", stale=\"true\"",
+                snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Digest realm=\"users\", nonce=\"abc\", qop=\"auth\", stale=\"true\"",
             },
             Example {
                 compliance: Compliance::NonCompliant,
                 label: Some("(two challenges for one realm, both MD5 by default: § 3.7 gives each its own algorithm)"),
-                snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Digest realm=\"users\", nonce=\"a\"\nWWW-Authenticate: Digest realm=\"users\", nonce=\"b\"",
+                snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Digest realm=\"users\", nonce=\"a\", qop=\"auth\"\nWWW-Authenticate: Digest realm=\"users\", nonce=\"b\", qop=\"auth\"",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(no qop: RFC 7616 has every implementation use it)"),
+                snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Digest realm=\"users\", nonce=\"abc\"",
             },
             Example {
                 compliance: Compliance::NonCompliant,
                 label: Some("(charset's only allowed value is UTF-8)"),
-                snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Digest realm=\"users\", nonce=\"abc\", charset=ISO-8859-1",
+                snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Digest realm=\"users\", nonce=\"abc\", qop=\"auth\", charset=ISO-8859-1",
             },
             Example {
                 compliance: Compliance::Compliant,
                 label: Some("(one realm, an algorithm per challenge, most preferred first)"),
-                snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Digest realm=\"users\", nonce=\"a\", algorithm=SHA-256\nWWW-Authenticate: Digest realm=\"users\", nonce=\"b\", algorithm=MD5",
+                snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Digest realm=\"users\", nonce=\"a\", qop=\"auth\", algorithm=SHA-256\nWWW-Authenticate: Digest realm=\"users\", nonce=\"b\", qop=\"auth\", algorithm=MD5",
             },
         ]
     }
@@ -183,17 +187,26 @@ impl Rule for DigestChallengeValid {
                 if !scheme.eq_ignore_ascii_case("digest") {
                     continue;
                 }
-                let Some(rest) = tail else { continue };
-                // A parameter list that will not parse is the framework's to
-                // report, for the same reason the grouping above is.
                 // A malformed member is the framework reader's finding; the
                 // members beside it are graded here as they would be alone.
-                let (params, _) = crate::helpers::auth::parse_auth_params(rest);
+                // `Digest` with nothing after it has no parameters at all.
+                let params = tail
+                    .map(|rest| crate::helpers::auth::parse_auth_params(rest).0)
+                    .unwrap_or_default();
+                if !params.contains_key("qop") {
+                    out.push(ctx.by_server().report_with(
+                        &crate::violations::digest_challenge::DIGEST_CHALLENGE_QOP_MISSING,
+                        format!(
+                            "{} offers a Digest challenge with no qop, and RFC 7616 \u{a7}3.3 has every implementation use it (\"This parameter MUST be used by all implementations\"): \u{a7}3.4.1 defines a response only over a qop, a client nonce and a nonce count, so a client answering this challenge can only compute RFC 2069's response, which has neither \u{2014} write qop=\"auth\"",
+                            field.shown,
+                        ),
+                    ));
+                }
                 // A realm is case-sensitive (RFC 9110 § 11.5) and an absent
                 // algorithm is MD5 (RFC 7616 § 3.3); both are compared as
                 // written, which is the comparison true under any reading of
-                // the name's case. A challenge with no realm is the framework's
-                // to report and names no protection space to compare.
+                // the name's case. A challenge with no realm names no
+                // protection space to compare.
                 // cite(RFC 7616 § 3.3): "If this is not present, it is assumed to be "MD5"."
                 if let Some(realm) = params.get("realm") {
                     let unquote = |v: &str| {
@@ -388,13 +401,13 @@ mod tests {
 
     /// § 3.3's three values: `charset`, `userhash`, and the URIs of `domain`.
     #[rstest]
-    #[case::charset(r#"Digest realm="r", nonce="n", charset=ISO-8859-1"#, &["digest_challenge_parameter_invalid"])]
-    #[case::charset_utf8(r#"Digest realm="r", nonce="n", charset=UTF-8"#, &[])]
-    #[case::charset_lowercase(r#"Digest realm="r", nonce="n", charset=utf-8"#, &[])]
-    #[case::userhash(r#"Digest realm="r", nonce="n", userhash=maybe"#, &["digest_challenge_parameter_invalid"])]
-    #[case::userhash_true(r#"Digest realm="r", nonce="n", userhash=true"#, &[])]
-    #[case::domain_space_uri(r#"Digest realm="r", nonce="n", domain="/a /b{1}""#, &["uri_character_forbidden"])]
-    #[case::domain_fine(r#"Digest realm="r", nonce="n", domain="/a https://e.example/b""#, &[])]
+    #[case::charset(r#"Digest realm="r", nonce="n", qop="auth", charset=ISO-8859-1"#, &["digest_challenge_parameter_invalid"])]
+    #[case::charset_utf8(r#"Digest realm="r", nonce="n", qop="auth", charset=UTF-8"#, &[])]
+    #[case::charset_lowercase(r#"Digest realm="r", nonce="n", qop="auth", charset=utf-8"#, &[])]
+    #[case::userhash(r#"Digest realm="r", nonce="n", qop="auth", userhash=maybe"#, &["digest_challenge_parameter_invalid"])]
+    #[case::userhash_true(r#"Digest realm="r", nonce="n", qop="auth", userhash=true"#, &[])]
+    #[case::domain_space_uri(r#"Digest realm="r", nonce="n", qop="auth", domain="/a /b{1}""#, &["uri_character_forbidden"])]
+    #[case::domain_fine(r#"Digest realm="r", nonce="n", qop="auth", domain="/a https://e.example/b""#, &[])]
     fn the_three_values_section_3_3_gives(#[case] value: &str, #[case] ids: &[&str]) {
         let found: Vec<_> = judge(401, "www-authenticate", value)
             .into_iter()
@@ -406,14 +419,14 @@ mod tests {
     /// The two lists of § 3.3, and the parameter that sits on the opposite one
     /// in § 3.4.
     #[rstest]
-    #[case(r#"Digest realm="r", nonce=abc"#, 1)]
-    #[case(r#"Digest realm=r, nonce="n""#, 1)]
-    #[case(r#"Digest realm="r", nonce="n", opaque=xyz"#, 1)]
+    #[case(r#"Digest realm="r", nonce=abc, qop="auth""#, 1)]
+    #[case(r#"Digest realm=r, nonce="n", qop="auth""#, 1)]
+    #[case(r#"Digest realm="r", nonce="n", qop="auth", opaque=xyz"#, 1)]
     // `qop` is quoted in a challenge and unquoted in a credential, which is the
     // whole reason this is a second entry from `digest_credentials_quoting_invalid`.
     #[case(r#"Digest realm="r", nonce="n", qop=auth"#, 1)]
-    #[case(r#"Digest realm="r", nonce="n", stale="true""#, 1)]
-    #[case(r#"Digest realm="r", nonce="n", algorithm="MD5""#, 1)]
+    #[case(r#"Digest realm="r", nonce="n", qop="auth", stale="true""#, 1)]
+    #[case(r#"Digest realm="r", nonce="n", qop="auth", algorithm="MD5""#, 1)]
     // Every parameter on the side its own list puts it.
     #[case(
         r#"Digest realm="r", nonce="n", qop="auth", stale=false, algorithm=SHA-256"#,
@@ -421,19 +434,22 @@ mod tests {
     )]
     // A parameter on neither list is judged by neither: § 3.3 names seven and
     // says nothing about the spelling of anything else.
-    #[case(r#"Digest realm="r", nonce="n", charset=UTF-8, userhash="true""#, 0)]
+    #[case(
+        r#"Digest realm="r", nonce="n", qop="auth", charset=UTF-8, userhash="true""#,
+        0
+    )]
     // Another scheme's challenge is another document's.
     #[case(r#"Basic realm=r"#, 0)]
     // A member the framework refuses is its reader's finding, and does not
     // withdraw this one: the parse used to answer the whole challenge with
     // the first refused member, so the `nonce` beside it went unread.
-    #[case(r#"Digest realm="r", nonce=abc, =x"#, 1)]
-    #[case(r#"Digest realm="r", b@d=1, nonce=abc"#, 1)]
+    #[case(r#"Digest realm="r", nonce=abc, qop="auth", =x"#, 1)]
+    #[case(r#"Digest realm="r", b@d=1, nonce=abc, qop="auth""#, 1)]
     // An empty value has no spelling: `auth_param_value_empty` names it, and
     // calling it unquoted as well was two findings for one repair.
-    #[case(r#"Digest realm="r", nonce=, algorithm=SHA-256"#, 0)]
+    #[case(r#"Digest realm="r", nonce=, qop="auth", algorithm=SHA-256"#, 0)]
     #[case(r#"Digest realm=, nonce="n", qop=, opaque=, domain="#, 0)]
-    #[case(r#"Digest realm="r", nonce=, opaque=xyz"#, 1)]
+    #[case(r#"Digest realm="r", nonce=, qop="auth", opaque=xyz"#, 1)]
     fn the_two_lists_are_read_over_a_digest_challenge(
         #[case] value: &str,
         #[case] expected: usize,
@@ -451,24 +467,33 @@ mod tests {
     /// § 3.7's one algorithm per challenge, read per realm: an absent
     /// `algorithm` is MD5, and realms and names are compared as written.
     #[rstest]
-    #[case::both_md5_by_default(r#"Digest realm="r", nonce="a", Digest realm="r", nonce="b""#, 1)]
-    #[case::md5_named_and_by_default(
-        r#"Digest realm="r", nonce="a", algorithm=MD5, Digest realm="r", nonce="b""#,
+    #[case::both_md5_by_default(
+        r#"Digest realm="r", nonce="a", qop="auth", Digest realm="r", nonce="b", qop="auth""#,
         1
     )]
-    #[case::sha256_twice(r#"Digest realm="r", nonce="a", algorithm=SHA-256, Digest realm="r", nonce="b", algorithm=SHA-256"#, 1)]
+    #[case::md5_named_and_by_default(
+        r#"Digest realm="r", nonce="a", qop="auth", algorithm=MD5, Digest realm="r", nonce="b", qop="auth""#,
+        1
+    )]
+    #[case::sha256_twice(r#"Digest realm="r", nonce="a", qop="auth", algorithm=SHA-256, Digest realm="r", nonce="b", qop="auth", algorithm=SHA-256"#, 1)]
     #[case::three_md5_is_two(
-        r#"Digest realm="r", nonce="a", Digest realm="r", nonce="b", Digest realm="r", nonce="c""#,
+        r#"Digest realm="r", nonce="a", qop="auth", Digest realm="r", nonce="b", qop="auth", Digest realm="r", nonce="c", qop="auth""#,
         2
     )]
-    #[case::two_algorithms(r#"Digest realm="r", nonce="a", algorithm=SHA-256, Digest realm="r", nonce="b", algorithm=MD5"#, 0)]
-    #[case::two_realms(r#"Digest realm="a", nonce="a", Digest realm="b", nonce="b""#, 0)]
-    #[case::realm_case_differs(r#"Digest realm="R", nonce="a", Digest realm="r", nonce="b""#, 0)]
-    #[case::name_case_differs(
-        r#"Digest realm="r", nonce="a", algorithm=MD5, Digest realm="r", nonce="b", algorithm=md5"#,
+    #[case::two_algorithms(r#"Digest realm="r", nonce="a", qop="auth", algorithm=SHA-256, Digest realm="r", nonce="b", qop="auth", algorithm=MD5"#, 0)]
+    #[case::two_realms(
+        r#"Digest realm="a", nonce="a", qop="auth", Digest realm="b", nonce="b", qop="auth""#,
         0
     )]
-    #[case::another_scheme(r#"Digest realm="r", nonce="a", Basic realm="r""#, 0)]
+    #[case::realm_case_differs(
+        r#"Digest realm="R", nonce="a", qop="auth", Digest realm="r", nonce="b", qop="auth""#,
+        0
+    )]
+    #[case::name_case_differs(
+        r#"Digest realm="r", nonce="a", qop="auth", algorithm=MD5, Digest realm="r", nonce="b", qop="auth", algorithm=md5"#,
+        0
+    )]
+    #[case::another_scheme(r#"Digest realm="r", nonce="a", qop="auth", Basic realm="r""#, 0)]
     fn each_challenge_for_a_realm_offers_its_own_algorithm(#[case] value: &str, #[case] n: usize) {
         let v = judge(401, "www-authenticate", value);
         let dup: Vec<_> = v
@@ -479,13 +504,61 @@ mod tests {
         assert_eq!(v.len(), dup.len(), "{value}: nothing else is wrong: {v:?}");
     }
 
+    /// § 3.3's `qop`, which every implementation uses: absent from a
+    /// challenge, written, or written empty (that one is the framework
+    /// reader's `auth_param_value_empty`).
+    #[rstest]
+    #[case::bare_scheme(401, "www-authenticate", "Digest", 1)]
+    #[case::no_qop(401, "www-authenticate", r#"Digest realm="r", nonce="n""#, 1)]
+    #[case::proxy(407, "proxy-authenticate", r#"Digest realm="r", nonce="n""#, 1)]
+    #[case::one_of_two(
+        401,
+        "www-authenticate",
+        r#"Digest realm="a", nonce="n", qop="auth", Digest realm="b", nonce="n""#,
+        1
+    )]
+    #[case::uppercase_name(
+        401,
+        "www-authenticate",
+        r#"Digest realm="r", nonce="n", QOP="auth""#,
+        0
+    )]
+    #[case::written(
+        401,
+        "www-authenticate",
+        r#"Digest realm="r", nonce="n", qop="auth-int""#,
+        0
+    )]
+    #[case::written_empty(401, "www-authenticate", r#"Digest realm="r", nonce="n", qop="#, 0)]
+    #[case::another_scheme(401, "www-authenticate", r#"Basic realm="r""#, 0)]
+    fn a_challenge_owes_its_qop(
+        #[case] status: u16,
+        #[case] field: &str,
+        #[case] value: &str,
+        #[case] n: usize,
+    ) {
+        let v = judge(status, field, value);
+        let missing: Vec<_> = v
+            .iter()
+            .filter(|v| v.violation == "digest_challenge_qop_missing")
+            .collect();
+        assert_eq!(missing.len(), n, "{value}: {v:?}");
+        assert_eq!(v.len(), n, "{value}: nothing else is wrong: {v:?}");
+    }
+
     #[test]
     fn a_second_field_line_is_a_second_challenge_of_the_field() {
         let mut tx = crate::test_helpers::make_test_transaction_with_response(407, &[]);
         tx.response.as_mut().expect("a response").headers =
             crate::test_helpers::make_headers_from_pairs(&[
-                ("proxy-authenticate", r#"Digest realm="p", nonce="a""#),
-                ("proxy-authenticate", r#"Digest realm="p", nonce="b""#),
+                (
+                    "proxy-authenticate",
+                    r#"Digest realm="p", nonce="a", qop="auth""#,
+                ),
+                (
+                    "proxy-authenticate",
+                    r#"Digest realm="p", nonce="b", qop="auth""#,
+                ),
             ]);
         let v = crate::test_helpers::run_rule_all(
             &DigestChallengeValid,
@@ -502,7 +575,7 @@ mod tests {
         let v = judge(
             401,
             "www-authenticate",
-            r#"Digest realm=r, nonce=n, stale="true""#,
+            r#"Digest realm=r, nonce=n, qop="auth", stale="true""#,
         );
         assert_eq!(v.len(), 3, "{v:?}");
     }
@@ -512,7 +585,11 @@ mod tests {
     /// field in the reader would have left the other unread.
     #[test]
     fn the_proxy_field_carries_the_same_challenge() {
-        let v = judge(407, "proxy-authenticate", r#"Digest realm="r", nonce=abc"#);
+        let v = judge(
+            407,
+            "proxy-authenticate",
+            r#"Digest realm="r", nonce=abc, qop="auth""#,
+        );
         assert_eq!(v.len(), 1, "{v:?}");
         assert!(v[0].message.contains("Proxy-Authenticate"));
     }
@@ -526,7 +603,7 @@ mod tests {
         let v = judge(
             401,
             "www-authenticate",
-            r#"Digest realm="r", nonce="n", stale="true""#,
+            r#"Digest realm="r", nonce="n", qop="auth", stale="true""#,
         );
         let m = &v[0].message;
         assert!(m.contains("holding 'true'"), "{m}");
@@ -541,7 +618,11 @@ mod tests {
     /// one says it is unquoted and stops, and calls it no `token`.
     #[test]
     fn an_unquoted_value_is_given_a_repair_only_when_quoting_is_the_repair() {
-        let v = judge(401, "www-authenticate", r#"Digest realm=abc, nonce="n""#);
+        let v = judge(
+            401,
+            "www-authenticate",
+            r#"Digest realm=abc, nonce="n", qop="auth""#,
+        );
         let m = &v[0].message;
         assert!(m.contains("as the token 'abc'"), "{m}");
         assert!(m.contains(r#"write realm="abc" instead"#), "{m}");
@@ -550,7 +631,7 @@ mod tests {
             let v = judge(
                 401,
                 "www-authenticate",
-                &format!(r#"Digest realm={realm}, nonce="n""#),
+                &format!(r#"Digest realm={realm}, nonce="n", qop="auth""#),
             );
             let quoting: Vec<_> = v
                 .iter()
