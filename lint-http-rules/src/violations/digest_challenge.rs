@@ -162,6 +162,29 @@ defects! {
         spec: &[RFC_7616_3_3],
         strength: Strength::Must,
     }
+
+    /// A Digest challenge naming an algorithm the IANA "Hash Algorithms for
+    /// HTTP Digest Authentication" registry does not list, alone or as its
+    /// "-sess" variant: `algorithm=SHA-512`, `algorithm=awezum`.
+    ///
+    /// § 3.3 has a client that does not understand the algorithm ignore the
+    /// challenge and take another one if the response offers one, so a
+    /// challenge naming an algorithm no registration defines is one a client
+    /// built to the document passes over.
+    ///
+    /// `warn`, and `Unstated`: the SHOULD binds the recipient to ignore, which
+    /// is no fault of the sender by its keyword; what the sender loses is the
+    /// challenge.
+    ///
+    // cite(RFC 7616 § 3.3): "If the algorithm is not understood, the challenge SHOULD be ignored (and a different one used, if there is more than one)."
+    DIGEST_CHALLENGE_ALGORITHM_UNREGISTERED = {
+        id: "digest_challenge_algorithm_unregistered",
+        title: "A Digest challenge names an algorithm the registry does not list",
+        message: "",
+        default_severity: Severity::Warn,
+        spec: &[RFC_7616_3_3],
+        strength: Strength::Unstated,
+    }
 }
 
 #[cfg(test)]

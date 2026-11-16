@@ -2322,6 +2322,10 @@ severity = "warn"
 # MUST obliges the sender, so this defaults to error.
 severity = "error"
 
+[violations.digest_challenge_algorithm_unregistered]
+# A Digest challenge names an algorithm the registry does not list
+severity = "warn"
+
 [violations.digest_challenge_parameter_invalid]
 # A Digest challenge parameter carries a value RFC 7616 does not give it
 severity = "warn"

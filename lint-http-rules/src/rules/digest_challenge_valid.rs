@@ -18,6 +18,7 @@ static DECLARED: &[&ViolationDef] = &[
     &DIGEST_CHALLENGE_ALGORITHM_DUPLICATED,
     &crate::violations::digest_challenge::DIGEST_CHALLENGE_PARAMETER_INVALID,
     &crate::violations::digest_challenge::DIGEST_CHALLENGE_QOP_MISSING,
+    &crate::violations::digest_challenge::DIGEST_CHALLENGE_ALGORITHM_UNREGISTERED,
     &crate::violations::uri::URI_CHARACTER_FORBIDDEN,
     &crate::violations::uri::PERCENT_ENCODING_DIGITS_MISSING,
     &crate::violations::uri::PERCENT_ENCODING_MALFORMED,
@@ -51,9 +52,10 @@ const MUST_NOT_QUOTE: &[&str] = &["stale", "algorithm"];
 /// one realm with one algorithm are reported and two realms each offering MD5
 /// are not.
 ///
-/// **And what § 3.3 says of four parameters**: that every implementation
-/// uses `qop`, that `charset` admits one value, that `userhash` admits two,
-/// and that `domain` is a space-separated list of URIs. `description()` names
+/// **And what § 3.3 says of five parameters**: that every implementation
+/// uses `qop`, that an `algorithm` not understood loses the challenge, that
+/// `charset` admits one value, that `userhash` admits two, and that `domain`
+/// is a space-separated list of URIs. `description()` names
 /// each, because a rule named after a section is read as answering for it.
 pub struct DigestChallengeValid;
 
@@ -68,7 +70,7 @@ impl RuleMeta for DigestChallengeValid {
     }
 
     fn description(&self) -> &'static str {
-        "Reports a `Digest` challenge that writes one of its parameters in the syntax RFC 7616 §3.3 refuses for it. The section closes with two sentences: \"For historical reasons, a sender MUST only generate the quoted string syntax values for the following parameters: realm, domain, nonce, opaque, and qop\", and \"For historical reasons, a sender MUST NOT generate the quoted string syntax values for the following parameters: stale and algorithm\".\n\n**The lists are the challenge's, not the credential's.** §3.4 writes the same pair of sentences about what a client sends back, over a different set of names — and `qop` is on the opposite side of each: a server must quote it, a client must not. `digest_auth_valid` enforces §3.4 over `Authorization` and `Proxy-Authorization`; this rule enforces §3.3 over `WWW-Authenticate` and `Proxy-Authenticate`, and neither answers for the other.\n\n**Both spellings derive from the grammar**, which is why this is a rule and not a parse error: §11.2's `auth-param` offers `token / quoted-string` for every value, and RFC 7616 removes the choice per parameter for reasons it states outright. What it costs a sender is that recipients of these parameters were deployed against one spelling each.\n\n**And §3.7's MUST over the challenges beside each other**: \"If the server responds with multiple challenges, then each one of these challenges MUST use a different digest algorithm.\" It is read per realm, because RFC 9110 §11.5 lets one response challenge for several realms with one scheme: two Digest challenges for one realm naming one algorithm (an absent `algorithm` is MD5) are reported, as true under either reading, and two realms each offering MD5 are not. Realms and algorithm names are compared as written.\n\n**And three values.** §3.3 also says `charset`'s only allowed value is \"UTF-8\" and that `userhash` is \"true\" or \"false\"; a value outside those is reported at `warn`, compared without regard to case. `domain` is a space-separated list of URIs, and each is read in the URI alphabet, as every other reference field's value is (RFC 3986 §2, §2.1, §3.2.2 and §3.5).\n\n**And one absence.** §3.3 says of `qop` that \"This parameter MUST be used by all implementations\": RFC 2617 left it optional only for RFC 2069's sake, and RFC 7616 drops that compatibility, so a Digest challenge with no `qop`, or `Digest` alone, is reported. A client answering one can only compute RFC 2069's response, with no client nonce and no nonce count.\n\n**A parameter written with nothing after its `=` is not read here either.** It has no spelling to correct, and `auth_param_value_empty` already names it, so `nonce=` draws that finding and not this one beside it."
+        "Reports a `Digest` challenge that writes one of its parameters in the syntax RFC 7616 §3.3 refuses for it. The section closes with two sentences: \"For historical reasons, a sender MUST only generate the quoted string syntax values for the following parameters: realm, domain, nonce, opaque, and qop\", and \"For historical reasons, a sender MUST NOT generate the quoted string syntax values for the following parameters: stale and algorithm\".\n\n**The lists are the challenge's, not the credential's.** §3.4 writes the same pair of sentences about what a client sends back, over a different set of names — and `qop` is on the opposite side of each: a server must quote it, a client must not. `digest_auth_valid` enforces §3.4 over `Authorization` and `Proxy-Authorization`; this rule enforces §3.3 over `WWW-Authenticate` and `Proxy-Authenticate`, and neither answers for the other.\n\n**Both spellings derive from the grammar**, which is why this is a rule and not a parse error: §11.2's `auth-param` offers `token / quoted-string` for every value, and RFC 7616 removes the choice per parameter for reasons it states outright. What it costs a sender is that recipients of these parameters were deployed against one spelling each.\n\n**And §3.7's MUST over the challenges beside each other**: \"If the server responds with multiple challenges, then each one of these challenges MUST use a different digest algorithm.\" It is read per realm, because RFC 9110 §11.5 lets one response challenge for several realms with one scheme: two Digest challenges for one realm naming one algorithm (an absent `algorithm` is MD5) are reported, as true under either reading, and two realms each offering MD5 are not. Realms and algorithm names are compared as written.\n\n**And three values.** §3.3 also says `charset`'s only allowed value is \"UTF-8\" and that `userhash` is \"true\" or \"false\"; a value outside those is reported at `warn`, compared without regard to case. `domain` is a space-separated list of URIs, and each is read in the URI alphabet, as every other reference field's value is (RFC 3986 §2, §2.1, §3.2.2 and §3.5).\n\n**And one name.** An `algorithm` the IANA Hash Algorithms for HTTP Digest Authentication registry does not list, alone or as its `-sess` variant (§6.1), is reported at `warn`: §3.3 has a client that does not understand it ignore the challenge. Names are compared without regard to case, since RFC 7616 says nothing of it.\n\n**And one absence.** §3.3 says of `qop` that \"This parameter MUST be used by all implementations\": RFC 2617 left it optional only for RFC 2069's sake, and RFC 7616 drops that compatibility, so a Digest challenge with no `qop`, or `Digest` alone, is reported. A client answering one can only compute RFC 2069's response, with no client nonce and no nonce count.\n\n**A parameter written with nothing after its `=` is not read here either.** It has no spelling to correct, and `auth_param_value_empty` already names it, so `nonce=` draws that finding and not this one beside it."
     }
 
     fn specifications(&self) -> &'static [crate::rules::SpecRef] {
@@ -126,6 +128,11 @@ impl RuleMeta for DigestChallengeValid {
                 compliance: Compliance::NonCompliant,
                 label: Some("(no qop: RFC 7616 has every implementation use it)"),
                 snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Digest realm=\"users\", nonce=\"abc\"",
+            },
+            Example {
+                compliance: Compliance::NonCompliant,
+                label: Some("(an algorithm the registry does not list: a client ignores the challenge)"),
+                snippet: "HTTP/1.1 401 Unauthorized\nWWW-Authenticate: Digest realm=\"users\", nonce=\"abc\", qop=\"auth\", algorithm=SHA-512",
             },
             Example {
                 compliance: Compliance::NonCompliant,
@@ -324,11 +331,43 @@ impl Rule for DigestChallengeValid {
                         ));
                     }
                 }
+                if let Some(f) = algorithm_unregistered(field.shown, &params, ctx) {
+                    out.push(f);
+                }
                 out.extend(value_findings(field.shown, &params, ctx));
             }
         }
         out
     }
+}
+
+/// An `algorithm` the registry does not list, alone or as its "-sess"
+/// variant, read from its interior where it was quoted: the quoting is
+/// [`DIGEST_CHALLENGE_QUOTING_INVALID`]'s, and the name is the same name
+/// either way. An empty value names nothing and is the framework reader's.
+// cite(RFC 7616 § 3.3): "If the algorithm is not understood, the challenge SHOULD be ignored (and a different one used, if there is more than one)."
+fn algorithm_unregistered(
+    shown: &str,
+    params: &std::collections::HashMap<String, String>,
+    ctx: &crate::rules::RuleContext<'_>,
+) -> Option<Violation> {
+    let written = params.get("algorithm").filter(|a| !a.is_empty())?;
+    let name = if written.starts_with('"') {
+        crate::helpers::quoted_string::unescape_quoted_string(written)
+            .unwrap_or_else(|_| written.clone())
+    } else {
+        written.clone()
+    };
+    if crate::registries::digest_auth_algorithm_registered(&name) {
+        return None;
+    }
+    Some(ctx.by_server().report_with(
+        &crate::violations::digest_challenge::DIGEST_CHALLENGE_ALGORITHM_UNREGISTERED,
+        format!(
+            "{shown} offers a Digest challenge with the algorithm '{}', which the IANA Hash Algorithms for HTTP Digest Authentication registry lists neither alone nor as a -sess variant, and RFC 7616 \u{a7}3.3 has a client that does not understand an algorithm ignore the challenge (\"If the algorithm is not understood, the challenge SHOULD be ignored (and a different one used, if there is more than one)\")",
+            crate::helpers::shown::shown_in_finding(&name),
+        ),
+    ))
 }
 
 /// What § 3.3 says each of three parameters' values may be: `charset` one,
@@ -544,6 +583,24 @@ mod tests {
             .collect();
         assert_eq!(missing.len(), n, "{value}: {v:?}");
         assert_eq!(v.len(), n, "{value}: nothing else is wrong: {v:?}");
+    }
+
+    /// § 3.3's algorithm, asked of the registry (§ 6.1) with its "-sess"
+    /// variant and without regard to case; a quoted name is the same name.
+    #[rstest]
+    #[case::unknown(r#"Digest realm="r", nonce="n", qop="auth", algorithm=awezum"#, &["digest_challenge_algorithm_unregistered"])]
+    #[case::sha512(r#"Digest realm="r", nonce="n", qop="auth", algorithm=SHA-512"#, &["digest_challenge_algorithm_unregistered"])]
+    #[case::quoted_unknown(r#"Digest realm="r", nonce="n", qop="auth", algorithm="awezum""#, &["digest_challenge_quoting_invalid", "digest_challenge_algorithm_unregistered"])]
+    #[case::sha512_256_sess(r#"Digest realm="r", nonce="n", qop="auth", algorithm=SHA-512-256-sess"#, &[])]
+    #[case::lowercase(r#"Digest realm="r", nonce="n", qop="auth", algorithm=md5-sess"#, &[])]
+    #[case::absent_is_md5(r#"Digest realm="r", nonce="n", qop="auth""#, &[])]
+    #[case::empty(r#"Digest realm="r", nonce="n", qop="auth", algorithm="#, &[])]
+    fn an_algorithm_is_the_registrys(#[case] value: &str, #[case] ids: &[&str]) {
+        let found: Vec<_> = judge(401, "www-authenticate", value)
+            .into_iter()
+            .map(|v| v.violation)
+            .collect();
+        assert_eq!(found, ids, "{value}");
     }
 
     #[test]
