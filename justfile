@@ -208,6 +208,11 @@ genregistries:
             f"// cite({cite[0]}): \"{cite[1]}\"",
         ]
 
+    # Every file `write` wrote, formatted at the end: a list naming them by
+    # hand left the next registry's file unformatted, and the next run of
+    # `just fmt` rewrote it.
+    WRITTEN = []
+
     # `groups` is one `(CONST, names, floor)` per list the file carries.
     def write(stem, title, index, sources, what, cite, groups):
         consts = []
@@ -224,6 +229,7 @@ genregistries:
             lines += ([""] if i else []) + [f"pub(super) const {const}: &[&str] = &["]
             lines += [f"    \"{n}\"," for n in names] + ["];"]
         (OUT / f"{stem}.rs").write_text("\n".join(lines + [""]))
+        WRITTEN.append(OUT / f"{stem}.rs")
         print(f"{stem}.rs: " + ", ".join(f"{len(names)} {const}" for const, names in consts))
 
     TYPES = ["application", "audio", "font", "haptics", "image", "message", "model", "multipart", "text", "video"]
@@ -351,6 +357,7 @@ genregistries:
     lines += ["pub(super) const PHRASES: &[(u16, &str)] = &["]
     lines += [f"    ({code}, \"{phrase}\")," for code, phrase in sorted(phrases.items())] + ["];"]
     (OUT / "status_phrases.rs").write_text("\n".join(lines + [""]))
+    WRITTEN.append(OUT / "status_phrases.rs")
     print(f"status_phrases.rs: {len(phrases)} PHRASES")
 
     # The Encoding Standard's label table, which is no IANA registry: a user
@@ -396,9 +403,10 @@ genregistries:
         "pub(super) const LABELS: &[(&str, &str)] = &[",
     ] + [f"    (\"{label}\", \"{labels[label]}\")," for label in sorted(labels)] + ["];"]
     (OUT / "encoding_labels.rs").write_text("\n".join(lines + [""]))
+    WRITTEN.append(OUT / "encoding_labels.rs")
     print(f"encoding_labels.rs: {len(labels)} LABELS")
 
-    subprocess.run(["rustfmt", "--edition", "2021"] + [str(OUT / f"{s}.rs") for s in ("media_types", "charsets", "auth_schemes", "structured_types", "field_statuses", "status_phrases", "encoding_labels", "digest_algorithms")], check=True)
+    subprocess.run(["rustfmt", "--edition", "2021"] + [str(p) for p in WRITTEN], check=True)
 
 # The workspace still builds on the oldest Rust it claims to support.
 #
