@@ -1305,7 +1305,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 675
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 488
+      line: 510
     - file: lint-http-rules/src/violations/uri.rs
       line: 618
   - label: lint-http-rules/src/helpers/authority.rs (2)
@@ -1343,7 +1343,7 @@ sources:
     - file: lint-http-rules/src/helpers/origin.rs
       line: 420
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 487
+      line: 509
     - file: lint-http-rules/src/violations/origin.rs
       line: 157
     - file: lint-http-rules/src/violations/uri.rs
@@ -4526,7 +4526,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1857
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 401
+      line: 423
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
       line: 397
     - file: lint-http-rules/src/rules/request_uri_percent_encoding_valid.rs
@@ -4942,7 +4942,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1024
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 415
+      line: 437
   - label: location_header_uri_valid
     section: § 4.1
     snippet: URI-reference = URI / relative-ref
@@ -4954,7 +4954,7 @@ sources:
     snippet: The most frequent examples of same-document references are relative references that are empty or include only the number sign ("#") separator followed by a fragment identifier.
     cited_by:
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 357
+      line: 379
     - file: lint-http-rules/src/rules/referer_uri_valid.rs
       line: 332
   - label: oauth2_code_flow
@@ -13182,7 +13182,7 @@ sources:
     - file: lint-http-rules/src/rules/link_header_valid.rs
       line: 1098
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 542
+      line: 570
     - file: lint-http-rules/src/rules/refresh_header_syntax.rs
       line: 525
     - file: lint-http-rules/src/rules/report_to_groups_valid.rs
@@ -13992,7 +13992,7 @@ sources:
     - file: lint-http-rules/src/rules/host_and_authority_consistent.rs
       line: 360
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 342
+      line: 364
     - file: lint-http-rules/src/rules/max_forwards_numeric.rs
       line: 180
     - file: lint-http-rules/src/rules/redirect_chain_valid.rs
@@ -14954,13 +14954,13 @@ sources:
     snippet: A Location field value cannot allow a list of members because the comma list separator is a valid data character within a URI-reference.
     cited_by:
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 320
+      line: 334
   - label: location_header_uri_valid (2)
     section: § 10.2.2
     snippet: If an invalid message is sent with multiple Location field lines, a recipient along the path might combine those field lines into one value.
     cited_by:
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 321
+      line: 335
   - label: Location grammar
     section: § 10.2.2
     snippet: Location = URI-reference
@@ -14972,13 +14972,13 @@ sources:
     snippet: because URIs can include commas, it is not possible to reliably distinguish between a single value that includes a comma from two values
     cited_by:
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 322
+      line: 336
   - label: location_header_uri_valid (4)
     section: § 5.5
     snippet: Fields that expect to contain a comma within a member, such as within an HTTP-date or URI-reference element, ought to be defined with delimiters around that element to distinguish any comma within that data from potential list separators.
     cited_by:
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
-      line: 319
+      line: 333
   - label: location_on_redirect_present
     section: § 10.2.2
     snippet: For 201 (Created) responses, the Location value refers to the primary resource created by the request.

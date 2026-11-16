@@ -300,6 +300,20 @@ impl Rule for LocationHeaderUriValid {
         let joined = combined_field_value_as_written(&resp.headers, "location");
         let lines = resp.headers.get_all("location").iter().count();
 
+        // The lines that carry a reference. An empty line beside one is still
+        // a second field line, but it joins nothing: the combine leaves it
+        // out, so what a recipient joining the lines reads is the other line
+        // whole, and the comma that makes the join a reference to neither
+        // resource is not there.
+        let filled: Vec<String> = {
+            let mut seen: Vec<String> = Vec::new();
+            for line in crate::helpers::headers::field_lines_as_written(&resp.headers, "location") {
+                if !trim_ows(&line).is_empty() && !seen.contains(&line) {
+                    seen.push(line);
+                }
+            }
+            seen
+        };
         let repeated = joined.as_ref().filter(|_| lines > 1).map(|value| {
                 // `Location = URI-reference` has no `#(...)` alternative, so § 5.3's
                 // exception does not apply and one message carries at most one field
@@ -320,8 +334,16 @@ impl Rule for LocationHeaderUriValid {
                 // cite(RFC 9110 § 10.2.2): "A Location field value cannot allow a list of members because the comma list separator is a valid data character within a URI-reference."
                 // cite(RFC 9110 § 10.2.2): "If an invalid message is sent with multiple Location field lines, a recipient along the path might combine those field lines into one value."
                 // cite(RFC 9110 § 16.3.2.2): "because URIs can include commas, it is not possible to reliably distinguish between a single value that includes a comma from two values"
+                let consequence = match filled.len() {
+                    0 => "Every line is empty, so each is a same-document reference resolving to the target URI itself".to_string(),
+                    1 => format!(
+                        "Every other line is empty: a recipient joining the lines reads '{}', and one reading a single line as written may meet an empty reference, which resolves to the target URI itself",
+                        shown_in_finding(trim_ows(&filled[0]))
+                    ),
+                    _ => "The comma a recipient joins them with is a valid data character inside a URI-reference, so the combined value is a well-formed reference to neither resource (RFC 9110 \u{a7}10.2.2)".to_string(),
+                };
                 ctx.report_with(&FIELD_LINE_DUPLICATED, format!(
-                    "{}. The comma a recipient joins them with is a valid data character inside a URI-reference, so the combined value is a well-formed reference to neither resource (RFC 9110 §10.2.2)",
+                    "{}. {consequence}",
                     crate::helpers::headers::singleton_field_preamble(
                         "Location",
                         lines,
@@ -525,6 +547,12 @@ impl Rule for LocationHeaderUriValid {
             out.push(repeated);
             let mut read: Vec<String> = Vec::new();
             for line in crate::helpers::headers::field_lines_as_written(&resp.headers, "location") {
+                // An empty line beside a reference is the repetition's to name,
+                // which says what it costs; called the field's empty value, it
+                // contradicted the value the repetition names.
+                if !filled.is_empty() && trim_ows(&line).is_empty() {
+                    continue;
+                }
                 if !read.contains(&line) {
                     out.extend(finding(&line));
                     read.push(line);
@@ -645,6 +673,50 @@ mod tests {
 
     /// The repetition is one finding and each distinct line is still read: a
     /// malformed first line beside a good one draws its own finding.
+    /// An empty line beside a reference joins nothing, so the repetition
+    /// names the reference a combining recipient reads and the empty line it
+    /// left out, and no second finding calls the field empty.
+    #[rstest::rstest]
+    #[case::empty_first(&["", "http://bar/"], "Every other line is empty: a recipient joining the lines reads 'http://bar/'")]
+    #[case::empty_last(&["http://bar/", " "], "Every other line is empty: a recipient joining the lines reads 'http://bar/'")]
+    #[case::all_empty(&["", ""], "Every line is empty")]
+    fn an_empty_line_beside_a_reference_joins_nothing(#[case] lines: &[&str], #[case] said: &str) {
+        let pairs: Vec<(&str, &str)> = lines.iter().map(|l| ("location", *l)).collect();
+        let tx = crate::test_helpers::make_test_transaction_with_response(301, &pairs);
+        let found = crate::test_helpers::run_rule_all(
+            &LocationHeaderUriValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "location_header_uri_valid",
+            ]),
+        );
+        let dup: Vec<_> = found
+            .iter()
+            .filter(|v| v.violation == "field_line_duplicated")
+            .collect();
+        assert_eq!(dup.len(), 1, "{lines:?}: {found:?}");
+        assert!(
+            dup[0].message.contains(said),
+            "{lines:?}: {}",
+            dup[0].message
+        );
+        assert!(
+            !dup[0].message.contains("neither resource"),
+            "{}",
+            dup[0].message
+        );
+        let empty = found
+            .iter()
+            .filter(|v| v.violation == "location_empty")
+            .count();
+        assert_eq!(
+            empty,
+            usize::from(lines.iter().all(|l| l.trim().is_empty())),
+            "{lines:?}: {found:?}"
+        );
+    }
+
     #[test]
     fn a_repeated_field_is_still_read_line_by_line() {
         let ids = |lines: &[&str]| -> Vec<String> {
