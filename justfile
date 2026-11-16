@@ -315,6 +315,18 @@ genregistries:
           ("RFC 9530 § 5", "An initial set of algorithms will be registered with IANA in the \"Hash Algorithms for HTTP Digest Fields\" registry; see Section 7.2."),
           [("ACTIVE", algorithms["active"], 2), ("PROVISIONAL", algorithms["provisional"], 0), ("DEPRECATED", algorithms["deprecated"], 6)])
 
+    # The Digest authentication scheme's algorithm names, which are another
+    # registry in the same category as the digest fields' keys: RFC 7616
+    # § 6.1 lists the hash, and the "-sess" form of each is its variant, not
+    # a row of its own.
+    hashes = [r["Hash Algorithm"].strip().lower()
+              for r in rows("http-dig-alg/hash-alg.csv", "Hash Algorithm,Digest Size,Reference")]
+    write("digest_auth_algorithms", "Hash Algorithms for HTTP Digest Authentication", "http-dig-alg/http-dig-alg.xhtml",
+          ["http-dig-alg/hash-alg.csv"],
+          "Every hash algorithm name",
+          ("RFC 7616 § 6.1", "This registry lists the hash algorithms that can be used in HTTP Digest Authentication."),
+          [("NAMES", hashes, 3)])
+
     # The status code registry's Description column, which is the phrase it
     # recommends for each code: kept as written, since a phrase is compared as
     # a whole and not as a name. A range is unassigned, "(Unused)" recommends

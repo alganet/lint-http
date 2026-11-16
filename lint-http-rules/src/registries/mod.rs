@@ -37,6 +37,10 @@
 //! algorithm by the Dictionary key the four fields write it with, so a key the
 //! registry does not hold names no algorithm a recipient knows.
 //!
+//! **And the hash algorithms the Digest authentication scheme names**, a
+//! second registry in the same category: RFC 7616 § 6.1 lists each hash once
+//! and gives every one a "-sess" variant that is not a row of its own.
+//!
 //! **One table here is not IANA's.** The Encoding Standard's table of labels
 //! is what a user agent decodes by, so a charset name the registry does not
 //! hold may still name an encoding to every browser: `utf8` gets UTF-8.
@@ -44,6 +48,7 @@
 mod auth_schemes;
 mod charsets;
 mod digest_algorithms;
+mod digest_auth_algorithms;
 mod encoding_labels;
 mod field_statuses;
 mod media_types;
@@ -141,6 +146,20 @@ pub fn digest_algorithm_registered(key: &str) -> bool {
 /// RFC 9530 § 5 forbids in a potentially adversarial setting.
 pub fn digest_algorithm_deprecated(key: &str) -> bool {
     digest_algorithms::DEPRECATED.binary_search(&key).is_ok()
+}
+
+/// Whether the Hash Algorithms for HTTP Digest Authentication registry lists
+/// `name`, or `name` is the "-sess" variant of an algorithm it lists.
+///
+/// **Matched without regard to case.** RFC 7616 writes the names in capitals
+/// and says nothing of their case, so a name is unregistered here only when no
+/// casing of it is listed; a recipient comparing exactly may still refuse
+/// `md5`, which this does not claim either way.
+// cite(RFC 7616 § 6.1): "Each one of the algorithms defined in the registry might have a "-sess" variant, e.g., MD5-sess, SHA-256-sess, etc."
+pub fn digest_auth_algorithm_registered(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    let hash = name.strip_suffix("-sess").unwrap_or(&name);
+    holds(digest_auth_algorithms::NAMES, hash)
 }
 
 /// The three `field_type`s RFC 9651 § 4.2 parses a field value as.
@@ -257,6 +276,7 @@ mod tests {
     #[case::digest_active(digest_algorithms::ACTIVE)]
     #[case::digest_provisional(digest_algorithms::PROVISIONAL)]
     #[case::digest_deprecated(digest_algorithms::DEPRECATED)]
+    #[case::digest_auth(digest_auth_algorithms::NAMES)]
     fn a_snapshot_is_folded_sorted_and_unique(#[case] names: &[&str]) {
         for pair in names.windows(2) {
             assert!(
@@ -434,5 +454,24 @@ mod tests {
     #[case("X-Requested-With", None)] // not registered
     fn field_statuses_are_the_registrys(#[case] name: &str, #[case] expected: Option<FieldStatus>) {
         assert_eq!(field_status(name), expected);
+    }
+
+    /// The three names RFC 7616 § 6.1 registers, each with its "-sess"
+    /// variant, under any casing; one suffix and no more.
+    #[rstest]
+    #[case("MD5", true)]
+    #[case("md5", true)]
+    #[case("MD5-sess", true)]
+    #[case("SHA-256", true)]
+    #[case("SHA-256-SESS", true)]
+    #[case("SHA-512-256", true)]
+    #[case("SHA-512-256-sess", true)]
+    #[case("SHA-512", false)]
+    #[case("awezum", false)]
+    #[case("-sess", false)]
+    #[case("MD5-sess-sess", false)]
+    #[case("", false)]
+    fn digest_auth_algorithms_are_the_registrys(#[case] name: &str, #[case] expected: bool) {
+        assert_eq!(digest_auth_algorithm_registered(name), expected);
     }
 }

@@ -2288,6 +2288,7 @@ mod tests {
         "cross_origin_embedder_policy_report_to_malformed",
         "cross_origin_opener_policy_report_to_malformed",
         "date_missing",
+        "digest_challenge_algorithm_unregistered",
         "domain_label_character_forbidden",
         "domain_label_edge_hyphen_forbidden",
         "domain_label_empty",

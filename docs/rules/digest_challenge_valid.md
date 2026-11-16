@@ -18,6 +18,8 @@ Reports a `Digest` challenge that writes one of its parameters in the syntax RFC
 
 **And three values.** §3.3 also says `charset`'s only allowed value is "UTF-8" and that `userhash` is "true" or "false"; a value outside those is reported at `warn`, compared without regard to case. `domain` is a space-separated list of URIs, and each is read in the URI alphabet, as every other reference field's value is (RFC 3986 §2, §2.1, §3.2.2 and §3.5).
 
+**And one name.** An `algorithm` the IANA Hash Algorithms for HTTP Digest Authentication registry does not list, alone or as its `-sess` variant (§6.1), is reported at `warn`: §3.3 has a client that does not understand it ignore the challenge. Names are compared without regard to case, since RFC 7616 says nothing of it.
+
 **And one absence.** §3.3 says of `qop` that "This parameter MUST be used by all implementations": RFC 2617 left it optional only for RFC 2069's sake, and RFC 7616 drops that compatibility, so a Digest challenge with no `qop`, or `Digest` alone, is reported. A client answering one can only compute RFC 2069's response, with no client nonce and no nonce count.
 
 **A parameter written with nothing after its `=` is not read here either.** It has no spelling to correct, and `auth_param_value_empty` already names it, so `nonce=` draws that finding and not this one beside it.
@@ -25,6 +27,7 @@ Reports a `Digest` challenge that writes one of its parameters in the syntax RFC
 ## Violations
 
 - [digest_challenge_algorithm_duplicated](../violations/digest_challenge_algorithm_duplicated.md) — Two Digest challenges for one realm offer the same algorithm
+- [digest_challenge_algorithm_unregistered](../violations/digest_challenge_algorithm_unregistered.md) — A Digest challenge names an algorithm the registry does not list
 - [digest_challenge_parameter_invalid](../violations/digest_challenge_parameter_invalid.md) — A Digest challenge parameter carries a value RFC 7616 does not give it
 - [digest_challenge_qop_missing](../violations/digest_challenge_qop_missing.md) — A Digest challenge offers no qop
 - [digest_challenge_quoting_invalid](../violations/digest_challenge_quoting_invalid.md) — A Digest challenge parameter is written in the syntax its definition refuses
@@ -93,6 +96,13 @@ WWW-Authenticate: Digest realm="users", nonce="b", qop="auth"
 ```http
 HTTP/1.1 401 Unauthorized
 WWW-Authenticate: Digest realm="users", nonce="abc"
+```
+
+### ❌ Bad (an algorithm the registry does not list: a client ignores the challenge)
+
+```http
+HTTP/1.1 401 Unauthorized
+WWW-Authenticate: Digest realm="users", nonce="abc", qop="auth", algorithm=SHA-512
 ```
 
 ### ❌ Bad (charset's only allowed value is UTF-8)
