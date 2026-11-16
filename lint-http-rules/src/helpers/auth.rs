@@ -645,13 +645,25 @@ impl AuthDefect<'_> {
                 // The repair is the other alternative of the same production,
                 // where one admits the character.
                 // cite(RFC 9110 § 11.2): "auth-param     = token BWS "=" BWS ( token / quoted-string )"
-                match crate::helpers::quoted_string::as_quoted_string(value) {
-                    Some(quoted) => format!(
+                match (
+                    second_param_after_space(value),
+                    crate::helpers::quoted_string::as_quoted_string(value),
+                ) {
+                    (Some((first, rest)), Some(quoted)) => format!(
+                        "; what follows the space reads as a second auth-param, '{}', with no comma before it: write {}={}, {}, or {}={} if the space belongs to the value",
+                        crate::helpers::shown::shown_in_finding(rest),
+                        crate::helpers::shown::shown_in_finding(name),
+                        crate::helpers::shown::shown_in_finding(first),
+                        crate::helpers::shown::shown_in_finding(rest),
+                        crate::helpers::shown::shown_in_finding(name),
+                        crate::helpers::shown::shown_in_finding(&quoted)
+                    ),
+                    (_, Some(quoted)) => format!(
                         "; the quoted-string form admits it: write {}={}",
                         crate::helpers::shown::shown_in_finding(name),
                         crate::helpers::shown::shown_in_finding(&quoted)
                     ),
-                    None => ", and no quoted-string admits it either: remove it".to_string(),
+                    (_, None) => ", and no quoted-string admits it either: remove it".to_string(),
                 }
             ),
             Self::ParameterQuotedValue {
@@ -677,6 +689,29 @@ impl AuthDefect<'_> {
             ),
         }
     }
+}
+
+/// The value before its first whitespace, and what follows it, where what
+/// follows reads as another `auth-param`: a `token`, optional whitespace, and
+/// an `=`.
+///
+/// **Two parameters with their comma left out read as one value with a space
+/// in it.** `realm=r charset=UTF-8` is a token value holding a space, and
+/// quoting it, the repair for `realm=My Realm`, writes a realm of
+/// `r charset=UTF-8` where the sender wrote a charset. Where the text after
+/// the space is shaped like a parameter, the finding names both repairs.
+// cite(RFC 9110 § 11.2): "auth-param     = token BWS "=" BWS ( token / quoted-string )"
+fn second_param_after_space(value: &str) -> Option<(&str, &str)> {
+    let cut = value.find([' ', '\t'])?;
+    let (first, rest) = (
+        &value[..cut],
+        crate::helpers::headers::trim_ows(&value[cut..]),
+    );
+    let (name, _) = rest.split_once('=')?;
+    let name = crate::helpers::headers::trim_ows(name);
+    let is_token =
+        !name.is_empty() && crate::helpers::token::find_invalid_token_char(name).is_none();
+    (!first.is_empty() && is_token).then_some((first, rest))
 }
 
 /// How many `"="` close a value that derives from `token68`, or `None` where
