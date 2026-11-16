@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: ISC
 
-//! The IANA "HTTP Field Name" registry, as last updated on 2026-10-09.
+//! The IANA "HTTP Field Name" registry, as last updated on 2026-11-02.
 //!
 //! Every field name whose Structured Type column names a `field_type`, one list per type, folded to lowercase and sorted.
 //!
