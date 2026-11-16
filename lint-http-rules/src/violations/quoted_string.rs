@@ -66,7 +66,9 @@ defects! {
     }
 
     /// A whole `quoted-string`, closed before the value ends, with text after
-    /// it: `realm="x"y`, `charset="utf-8"x`.
+    /// it: `realm="x"y`, `charset="utf-8"x`, and `realm="a" charset="UTF-8"`,
+    /// a second parameter whose separator was left out. A DQUOTE followed by
+    /// whitespace is the close even where the value ends in another DQUOTE.
     ///
     /// **Both delimiters are there**, so the defect is not
     /// [`QUOTED_STRING_DELIMITER_MISSING`], which was reported here and told
@@ -129,6 +131,12 @@ defects! {
     /// value early and everything after it derives from nothing — which is why
     /// this is the defect most likely to change what a recipient reads rather
     /// than merely to be refused.
+    ///
+    /// **Only a DQUOTE with no whitespace after it.** `"a"b"` reads its final
+    /// DQUOTE as the close and the one before it as inside; `"a" b="c"` is
+    /// a string closed before a space and the parameter written after it,
+    /// [`QUOTED_STRING_TRAILING_CHARACTER_FORBIDDEN`], whose sender left out a
+    /// separator and has no quote to escape.
     ///
     // cite(RFC 9110 § 5.6.4): "qdtext         = HTAB / SP / %x21 / %x23-5B / %x5D-7E / obs-text"
     QUOTED_STRING_QUOTE_ESCAPE_MISSING = {

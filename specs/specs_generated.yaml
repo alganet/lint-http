@@ -4168,7 +4168,7 @@ sources:
     snippet: quoted-string  = ( <"> *(qdtext) <"> )
     cited_by:
     - file: lint-http-rules/src/helpers/quoted_string.rs
-      line: 463
+      line: 483
     - file: lint-http-rules/src/rules/keep_alive_header_valid.rs
       line: 720
   - label: problem_details_structure_valid
@@ -4277,13 +4277,13 @@ sources:
     snippet: TEXT           = <any OCTET except CTLs, but including LWS>
     cited_by:
     - file: lint-http-rules/src/helpers/quoted_string.rs
-      line: 462
+      line: 482
   - label: lint-http-rules/src/helpers/quoted_string.rs (2)
     section: § 2.2
     snippet: quoted-string  = ( <"> *(qdtext | quoted-pair ) <"> )
     cited_by:
     - file: lint-http-rules/src/helpers/quoted_string.rs
-      line: 459
+      line: 479
   - label: problem_details_structure_valid
     section: § 6.1.1
     snippet: '| "408" ; Section 10.4.9: Request Time-out'
@@ -13842,9 +13842,9 @@ sources:
     - file: lint-http-rules/src/violations/quoted_string.rs
       line: 58
     - file: lint-http-rules/src/violations/quoted_string.rs
-      line: 88
+      line: 90
     - file: lint-http-rules/src/violations/quoted_string.rs
-      line: 117
+      line: 119
   - label: lint-http-rules/src/helpers/headers.rs (10)
     section: § 6.5
     snippet: Fields (Section 5) that are located within a "trailer section" are referred to as "trailer fields"
@@ -13888,7 +13888,7 @@ sources:
     - file: lint-http-rules/src/helpers/quoted_string.rs
       line: 237
     - file: lint-http-rules/src/helpers/quoted_string.rs
-      line: 422
+      line: 442
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 658
     - file: lint-http-rules/src/rules/link_header_valid.rs
@@ -14246,7 +14246,7 @@ sources:
     - file: lint-http-rules/src/helpers/quoted_string.rs
       line: 236
     - file: lint-http-rules/src/helpers/quoted_string.rs
-      line: 421
+      line: 441
     - file: lint-http-rules/src/rules/forwarded_header_valid.rs
       line: 126
     - file: lint-http-rules/src/rules/transfer_coding_registered.rs
@@ -14254,9 +14254,9 @@ sources:
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 871
     - file: lint-http-rules/src/violations/quoted_string.rs
-      line: 133
+      line: 141
     - file: lint-http-rules/src/violations/quoted_string.rs
-      line: 150
+      line: 158
   - label: qvalue grammar
     section: § 12.4.2
     snippet: qvalue = ( "0" [ "." 0*3DIGIT ] ) / ( "1" [ "." 0*3("0") ] )
