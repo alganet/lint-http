@@ -186,65 +186,73 @@ impl Rule for ContentDispositionTokenValid {
         let mut out = Vec::new();
         {
             // Helper to validate a single Content-Disposition header value
-            let check_value =
-                |hdr_name: &str, val: &str, party: crate::lint::Party| -> Option<Violation> {
-                    // Trim whitespace and split off parameters
-                    // The disposition-type is mandatory and the parameters are not, so an
-                    // empty field value satisfies no part of the production.
-                    // cite(RFC 6266 § 4.1): "content-disposition = "Content-Disposition" ":" disposition-type *( ";" disposition-parm )"
-                    // `trim_ows` and not `str::trim`: the value arrives one `char`
-                    // per octet, so U+00A0 in it is the octet %xA0 — `obs-text`,
-                    // which is whitespace in no document and which the Unicode-aware
-                    // trim would remove before any check saw it.
-                    let s = trim_ows(val);
-                    if s.is_empty() {
-                        return Some(ctx.by(party).report_with(
+            let check_value = |hdr_name: &str,
+                               val: &str,
+                               party: crate::lint::Party|
+             -> Option<Violation> {
+                // Trim whitespace and split off parameters
+                // The disposition-type is mandatory and the parameters are not, so an
+                // empty field value satisfies no part of the production.
+                // cite(RFC 6266 § 4.1): "content-disposition = "Content-Disposition" ":" disposition-type *( ";" disposition-parm )"
+                // `trim_ows` and not `str::trim`: the value arrives one `char`
+                // per octet, so U+00A0 in it is the octet %xA0 — `obs-text`,
+                // which is whitespace in no document and which the Unicode-aware
+                // trim would remove before any check saw it.
+                let s = trim_ows(val);
+                if s.is_empty() {
+                    return Some(ctx.by(party).report_with(
                             &TOKEN_EMPTY,
-                            format!("{} header value must not be empty", hdr_name),
-                        ));
-                    }
-
-                    // Everything before the first ";" is the disposition-type. Trimming
-                    // is not tidiness: the grammar's whitespace is implied rather than
-                    // written, so `attachment ; filename=…` is a conforming spelling.
-                    // cite(RFC 6266 § 4.1): "Note that due to the rules for implied linear whitespace (Section 2.1 of [RFC2616]), OPTIONAL whitespace can appear between words (token or quoted-string) and separator characters."
-                    let dispo = trim_ows(s.split(';').next().unwrap());
-                    // cite(RFC 6266 § 4.1): "disposition-type = "inline" | "attachment" | disp-ext-type"
-                    // The same id as the branch above, said differently: a value
-                    // that is nothing and a value opening on its first `;` are two
-                    // spellings of one missing `disposition-type`, and `token` is
-                    // `1*tchar` for both.
-                    if dispo.is_empty() {
-                        return Some(ctx.by(party).report_with(
-                            &TOKEN_EMPTY,
-                            format!("{} header disposition-type must not be empty", hdr_name),
-                        ));
-                    }
-
-                    // The rule's whole purpose, and it had been uncited. Only the third
-                    // alternative constrains characters, and it is what a value other
-                    // than "inline"/"attachment" must satisfy; `token` itself is the
-                    // shared helper's to define. Nothing checks the value against a list
-                    // of known types, because there is no such list to check against —
-                    // an unrecognized type is conforming and has defined handling.
-                    // cite(RFC 6266 § 4.1): "disp-ext-type       = token"
-                    // cite(RFC 6266 § 4.2): "Unknown or unhandled disposition types SHOULD be handled by recipients the same way as "attachment" (see also [RFC2183], Section 2.8)."
-                    if let Some(c) = crate::helpers::token::find_invalid_token_char(dispo) {
-                        // Named as the octet rather than printed as a character: an
-                        // `obs-text` octet written through would be mojibake in the
-                        // finding, and a control octet would be nothing at all.
-                        return Some(ctx.by(party).report_with(
-                            token_character(c),
                             format!(
-                                "{} disposition-type contains {}, which is not a tchar",
-                                hdr_name,
-                                describe_char(c)
+                                "{} is written with no value, where RFC 6266 \u{a7}4.1 opens the field with a disposition-type ('inline', 'attachment' or an extension token): write the type the response means, or drop the line",
+                                hdr_name
                             ),
                         ));
-                    }
+                }
 
-                    None
-                };
+                // Everything before the first ";" is the disposition-type. Trimming
+                // is not tidiness: the grammar's whitespace is implied rather than
+                // written, so `attachment ; filename=…` is a conforming spelling.
+                // cite(RFC 6266 § 4.1): "Note that due to the rules for implied linear whitespace (Section 2.1 of [RFC2616]), OPTIONAL whitespace can appear between words (token or quoted-string) and separator characters."
+                let dispo = trim_ows(s.split(';').next().unwrap());
+                // cite(RFC 6266 § 4.1): "disposition-type = "inline" | "attachment" | disp-ext-type"
+                // The same id as the branch above, said differently: a value
+                // that is nothing and a value opening on its first `;` are two
+                // spellings of one missing `disposition-type`, and `token` is
+                // `1*tchar` for both.
+                if dispo.is_empty() {
+                    return Some(ctx.by(party).report_with(
+                            &TOKEN_EMPTY,
+                            format!(
+                                "{} opens with ';' and no disposition-type before it, where RFC 6266 \u{a7}4.1 has the parameters follow one ('inline', 'attachment' or an extension token): write the type before the first ';'",
+                                hdr_name
+                            ),
+                        ));
+                }
+
+                // The rule's whole purpose, and it had been uncited. Only the third
+                // alternative constrains characters, and it is what a value other
+                // than "inline"/"attachment" must satisfy; `token` itself is the
+                // shared helper's to define. Nothing checks the value against a list
+                // of known types, because there is no such list to check against —
+                // an unrecognized type is conforming and has defined handling.
+                // cite(RFC 6266 § 4.1): "disp-ext-type       = token"
+                // cite(RFC 6266 § 4.2): "Unknown or unhandled disposition types SHOULD be handled by recipients the same way as "attachment" (see also [RFC2183], Section 2.8)."
+                if let Some(c) = crate::helpers::token::find_invalid_token_char(dispo) {
+                    // Named as the octet rather than printed as a character: an
+                    // `obs-text` octet written through would be mojibake in the
+                    // finding, and a control octet would be nothing at all.
+                    return Some(ctx.by(party).report_with(
+                        token_character(c),
+                        format!(
+                            "{} disposition-type contains {}, which is not a tchar",
+                            hdr_name,
+                            describe_char(c)
+                        ),
+                    ));
+                }
+
+                None
+            };
 
             // One message's worth of Content-Disposition field lines. The §5.3
             // prohibition is scoped to a message and spans both of its field
@@ -415,6 +423,36 @@ mod tests {
         )
         .unwrap_or_else(|| panic!("expected a finding for {value:?}"));
         assert_eq!(finding.violation, violation, "for {value:?}");
+    }
+
+    /// The two missing-type sentences name the production and the repair, as
+    /// the other empty-value findings in the catalogue do: "must not be empty"
+    /// told an operator neither what the field opens with nor what to write.
+    #[rstest]
+    #[case::empty_value("", "write the type the response means, or drop the line")]
+    #[case::no_type_before_semicolon("; filename=\"a\"", "write the type before the first ';'")]
+    fn a_missing_type_names_the_production_and_the_repair(
+        #[case] value: &str,
+        #[case] repair: &str,
+    ) {
+        let mut tx = crate::test_helpers::make_test_transaction_with_response(200, &[]);
+        tx.response.as_mut().unwrap().headers =
+            crate::test_helpers::make_headers_from_pairs(&[("content-disposition", value)]);
+        let finding = crate::test_helpers::run_rule(
+            &ContentDispositionTokenValid,
+            &tx,
+            &crate::transaction_history::TransactionHistory::empty(),
+            &crate::test_helpers::make_test_config_with_enabled_rules(&[
+                "content_disposition_token_valid",
+            ]),
+        )
+        .unwrap_or_else(|| panic!("expected a finding for {value:?}"));
+        assert!(
+            finding.message.contains("disposition-type"),
+            "{}",
+            finding.message
+        );
+        assert!(finding.message.ends_with(repair), "{}", finding.message);
     }
 
     /// A `disp-ext-type` is a `token` and so is a `Vary` member, and RFC 6266
