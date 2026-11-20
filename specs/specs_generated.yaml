@@ -6626,9 +6626,9 @@ sources:
     - file: lint-http-rules/src/rules/content_disposition_parameter_valid.rs
       line: 227
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
-      line: 194
+      line: 196
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
-      line: 286
+      line: 294
     - file: lint-http-rules/src/violations/content_disposition.rs
       line: 94
   - label: content_disposition_parameter_valid (2)
@@ -6660,31 +6660,31 @@ sources:
     snippet: Note that due to the rules for implied linear whitespace (Section 2.1 of [RFC2616]), OPTIONAL whitespace can appear between words (token or quoted-string) and separator characters.
     cited_by:
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
-      line: 210
+      line: 215
   - label: content_disposition_token_valid (4)
     section: § 4.1
     snippet: disp-ext-type       = token
     cited_by:
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
-      line: 230
+      line: 238
   - label: content_disposition_token_valid (5)
     section: § 4.1
     snippet: disposition-type = "inline" | "attachment" | disp-ext-type
     cited_by:
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
-      line: 212
+      line: 217
   - label: content_disposition_token_valid (6)
     section: § 4.2
     snippet: Unknown or unhandled disposition types SHOULD be handled by recipients the same way as "attachment" (see also [RFC2183], Section 2.8).
     cited_by:
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
-      line: 231
+      line: 239
   - label: content_disposition_token_valid (7)
     section: § 4.3
     snippet: The parameters "filename" and "filename*" differ only in that "filename*" uses the encoding defined in [RFC5987], allowing the use of characters not present in the ISO-8859-1 character set ([ISO-8859-1]).
     cited_by:
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
-      line: 318
+      line: 326
   - label: ext_value
     section: § D
     snippet: Use UTF-8 as the encoding of the "filename*" parameter, when present, because at least one existing implementation only implements that encoding.
@@ -13738,7 +13738,7 @@ sources:
     - file: lint-http-rules/src/rules/conditional_headers_consistent.rs
       line: 202
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
-      line: 288
+      line: 296
     - file: lint-http-rules/src/rules/content_length_valid.rs
       line: 128
     - file: lint-http-rules/src/rules/content_type_valid.rs
@@ -13814,7 +13814,7 @@ sources:
     - file: lint-http-rules/src/helpers/headers.rs
       line: 508
     - file: lint-http-rules/src/rules/content_disposition_token_valid.rs
-      line: 287
+      line: 295
     - file: lint-http-rules/src/rules/singleton_fields_not_repeated.rs
       line: 564
   - label: lint-http-rules/src/helpers/headers.rs (7)
