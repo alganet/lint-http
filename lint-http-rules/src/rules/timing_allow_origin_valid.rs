@@ -258,8 +258,10 @@ impl Rule for TimingAllowOriginValid {
                     let shown = crate::helpers::shown::shown_in_finding(m);
                     // Only where the reader found no serialized origin at all:
                     // a path or a port has a reason of its own to name.
-                    let message = if defect == crate::helpers::origin::OriginDefect::NotSerialized
-                        && crate::helpers::origin::writes_the_wildcard_inside(m)
+                    let message = if matches!(
+                        defect,
+                        crate::helpers::origin::OriginDefect::NotSerialized(_)
+                    ) && crate::helpers::origin::writes_the_wildcard_inside(m)
                     {
                         format!(
                             "Timing-Allow-Origin member '{shown}' writes the wildcard `*` inside a member: the TAO check compares each member with `*` and then with the requesting origin, so `*` stands for every origin only as a whole member, and a pattern such as this matches no origin at all"
