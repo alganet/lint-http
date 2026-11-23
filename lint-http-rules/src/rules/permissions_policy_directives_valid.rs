@@ -474,30 +474,74 @@ fn ignored_items(list: &str, feature: &str) -> Verdict {
         .strip_prefix('(')
         .and_then(|rest| rest.rfind(')').map(|at| &rest[..at]))
         .unwrap_or("");
-    let dropped: Vec<&str> = split_spaces_outside_quotes(inner)
+    let items: Vec<&str> = split_spaces_outside_quotes(inner)
         .into_iter()
         .map(|item| split_item(item).0)
+        .collect();
+    let dropped: Vec<&str> = items
+        .iter()
+        .copied()
         .filter(|bare| {
             !bare.is_empty() && !bare.starts_with('"') && *bare != "self" && *bare != "*"
         })
         .collect();
-    if dropped.is_empty() {
-        return Verdict::Enforced;
-    }
-    Verdict::ItemsIgnored(
-        &crate::violations::permissions_policy::PERMISSIONS_POLICY_ALLOWLIST_ITEM_IGNORED,
+    // A String is permitted only for what it holds: § 5.2's form is "a String
+    // containing the ASCII permissions-source-expression", and § 9.2 appends
+    // an element to the allowlist only if it is one. So `""`, `"*://a.example"`
+    // and `"https://foo.*.example"` are dropped as a Token is -- each a grant
+    // the sender wrote and the policy does not make.
+    // cite(Permissions Policy § 9.2): "If element is a valid permissions-source-expression, append element to allowlist’s expressions."
+    let strings: Vec<&str> = items
+        .iter()
+        .copied()
+        .filter(|bare| {
+            bare.len() >= 2
+                && bare.starts_with('"')
+                && bare.ends_with('"')
+                && !crate::helpers::source_expression::is_host_or_scheme_source(
+                    &bare[1..bare.len() - 1]
+                        .replace("\\\"", "\"")
+                        .replace("\\\\", "\\"),
+                )
+        })
+        .collect();
+    let listed = |found: &[&str]| {
+        found
+            .iter()
+            .map(|d| format!("'{d}'"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let tokens = (!dropped.is_empty()).then(|| {
         format!(
             "member '{}' has {} in its allowlist, which a recipient drops, processing the rest: \
              § 5.2 permits a string, the token '*' or the token 'self' inside the list, so an \
              origin is written as a string, as \"https://a.example\"",
             feature,
-            dropped
-                .iter()
-                .map(|d| format!("'{d}'"))
+            listed(&dropped)
+        )
+    });
+    let sources = (!strings.is_empty()).then(|| {
+        format!(
+            "member '{}' has {} in its allowlist, which no permissions-source-expression \
+             derives, so a recipient drops it, processing the rest: the string holds a \
+             scheme-source or a host-source, whose host takes `*` only as its whole first \
+             label, as \"https://*.a.example\"",
+            feature,
+            listed(&strings)
+        )
+    });
+    match (tokens, sources) {
+        (None, None) => Verdict::Enforced,
+        (tokens, sources) => Verdict::ItemsIgnored(
+            &crate::violations::permissions_policy::PERMISSIONS_POLICY_ALLOWLIST_ITEM_IGNORED,
+            tokens
+                .into_iter()
+                .chain(sources)
                 .collect::<Vec<_>>()
-                .join(", ")
+                .join("; "),
         ),
-    )
+    }
 }
 
 /// Judge the Member Value: is it one of the forms § 5.2 permits?
@@ -902,6 +946,31 @@ mod tests {
             );
         }
         Ok(())
+    }
+
+    /// A String in an allowlist's Inner List is kept only if it holds a
+    /// scheme-source or a host-source; one that does not is dropped as a
+    /// Token is, and an origin written with its path's `/` is kept.
+    #[rstest]
+    #[case("fullscreen=(\"\")", true)]
+    #[case("fullscreen=(\"*://example.com\")", true)]
+    #[case("fullscreen=(\"https://foo.*.example.com\")", true)]
+    #[case("fullscreen=(\"https://*.*.example.com\")", true)]
+    #[case("fullscreen=(self \"data:///bad-origin\")", true)]
+    #[case(
+        "fullscreen=(\"https://example.net/\" \"https://example.org/\")",
+        false
+    )]
+    #[case("fullscreen=(\"https://*.example.com\")", false)]
+    #[case("fullscreen=(\"https:\")", false)]
+    #[case("payment=(self \"badorigin\")", false)]
+    fn a_string_no_source_expression_derives_is_dropped(#[case] hdr: &str, #[case] dropped: bool) {
+        let ids = ids_for(hdr);
+        assert_eq!(
+            ids.contains(&"permissions_policy_allowlist_item_ignored"),
+            dropped,
+            "{hdr}: {ids:?}"
+        );
     }
 
     /// A `report-to` that is not a Token costs the reports and not the policy,

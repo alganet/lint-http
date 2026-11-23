@@ -137,15 +137,18 @@ defects! {
 
     /// An item inside an allowlist's Inner List that is none of the forms
     /// § 5.2 permits there: `geolocation=(self 42)`, `(self example)`, a
-    /// Boolean, a Date. The member stands and the item is dropped, so an
-    /// origin written as a Token where a String belongs is an origin the
-    /// policy does not grant.
+    /// Boolean, a Date, or a String holding no permissions-source-expression
+    /// (`""`, `"*://a.example"`, `"https://foo.*.a.example"`). The member
+    /// stands and the item is dropped, so an origin written as a Token where a
+    /// String belongs, or written as a String no scheme-source or host-source
+    /// derives, is an origin the policy does not grant.
     ///
     /// `info`, and `Unstated`. What it costs is one item of an allowlist the
     /// browser otherwise enforces, which narrows the grant rather than
     /// widening it; `permissions_policy_allowlist_invalid` costs the
     /// directive and is `warn`.
     ///
+    // cite(Permissions Policy § 9.2): "If element is a valid permissions-source-expression, append element to allowlist’s expressions."
     // cite(Permissions Policy § 5.2): "Any other items inside of an Inner List will be ignored by the processing steps, and the Member Value will be processed as if they were not present."
     PERMISSIONS_POLICY_ALLOWLIST_ITEM_IGNORED = {
         id: "permissions_policy_allowlist_item_ignored",
