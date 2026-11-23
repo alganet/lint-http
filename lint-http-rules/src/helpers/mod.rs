@@ -122,6 +122,7 @@ pub mod rule_config;
 pub mod same_request;
 pub mod scheme;
 pub mod shown;
+pub mod source_expression;
 pub mod status;
 pub mod stored_response;
 pub mod structured_fields;

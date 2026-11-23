@@ -496,7 +496,7 @@ impl ContentSecurityPolicyValid {
             if let Some(keyword) = KEYWORD_SOURCES
                 .iter()
                 .find(|keyword| keyword.eq_ignore_ascii_case(&quoted))
-                .filter(|_| is_host_or_scheme_source(source))
+                .filter(|_| crate::helpers::source_expression::is_host_or_scheme_source(source))
             {
                 let shown_source = crate::helpers::shown::shown_in_finding(source);
                 return Some(ctx.report_with(
@@ -509,7 +509,7 @@ impl ContentSecurityPolicyValid {
                     ),
                 ));
             }
-            if is_host_or_scheme_source(source) {
+            if crate::helpers::source_expression::is_host_or_scheme_source(source) {
                 return None;
             }
             if let Some(cut) = query_or_fragment_cut(source) {
@@ -530,7 +530,7 @@ impl ContentSecurityPolicyValid {
         };
         let kind = if prefix == "nonce-" { "nonce" } else { "hash" };
         let shown_source = crate::helpers::shown::shown_in_finding(source);
-        if is_host_or_scheme_source(source) {
+        if crate::helpers::source_expression::is_host_or_scheme_source(source) {
             let value = if source.len() == prefix.len() {
                 " and its value"
             } else {
@@ -702,7 +702,7 @@ fn query_or_fragment_cut(source: &str) -> Option<QueryOrFragmentCut<'_>> {
     let at = source.find(['?', '#'])?;
     let (kept, rest) = source.split_at(at);
     // A scheme-source with a `?` after it is no host-source anyone keeps.
-    if kept.ends_with(':') || !is_host_or_scheme_source(kept) {
+    if kept.ends_with(':') || !crate::helpers::source_expression::is_host_or_scheme_source(kept) {
         return None;
     }
     let after_scheme = kept.split_once("://").map_or(kept, |(_, rest)| rest);
@@ -711,73 +711,6 @@ fn query_or_fragment_cut(source: &str) -> Option<QueryOrFragmentCut<'_>> {
         delimiter: rest.chars().next()?,
         after_path: after_scheme.contains('/'),
     })
-}
-
-/// Whether `source` derives as a `host-source` or a `scheme-source`, the two
-/// alternatives an unquoted source can be.
-///
-/// Asked of every unquoted source in a source list, so the `host-part`'s
-/// `"*"` and `"*."` openings are read as well as its labels, and a path is
-/// read for the characters `path-absolute` admits.
-// cite(CSP3 § 2.3.1): "scheme-source = scheme-part ":""
-// cite(CSP3 § 2.3.1): "host-source = [ scheme-part "://" ] host-part [ ":" port-part ] [ path-part ]"
-// cite(CSP3 § 2.3.1): "host-part   = "*" / [ "*." ] 1*host-char *( "." 1*host-char ) [ "." ]"
-// cite(CSP3 § 2.3.1): "port-part   = 1*DIGIT / "*""
-// cite(CSP3 § 2.3.1): "path-part   = path-absolute (but not including ";" or ",")"
-fn is_host_or_scheme_source(source: &str) -> bool {
-    // cite(RFC 3986 § 3.1): "scheme      = ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )"
-    let is_scheme = |s: &str| {
-        let mut chars = s.chars();
-        chars.next().is_some_and(|c| c.is_ascii_alphabetic())
-            && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
-    };
-    if source.strip_suffix(':').is_some_and(is_scheme) {
-        return true;
-    }
-    let rest = match source.split_once("://") {
-        Some((scheme, rest)) if is_scheme(scheme) => rest,
-        _ => source,
-    };
-    let end = rest.find([':', '/']).unwrap_or(rest.len());
-    let (host, mut rest) = rest.split_at(end);
-    // `"*"` alone, or labels after an optional `"*."`.
-    // Not `helpers::domain`: RFC 1035's labels refuse an edge hyphen and a
-    // length past 63, and `host-char` asks neither, so `nonce-` is a label.
-    // The bare `"*"` is asked of the host as written: asked after the `"*."`
-    // was taken off, `*.*` was the wildcard alone and passed, though the
-    // label after the `"*."` is `1*host-char` and `*` is none.
-    // cite(CSP3 § 2.3.1): "host-part = "*" / [ "*." ] 1*host-char *( "." 1*host-char ) [ "." ]"
-    let bare_wildcard = host == "*";
-    let host = host.strip_prefix("*.").unwrap_or(host);
-    let labels = host.strip_suffix('.').unwrap_or(host);
-    if !bare_wildcard
-        && labels.split('.').any(|label| {
-            label.is_empty() || !label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
-        })
-    {
-        return false;
-    }
-    if let Some(after) = rest.strip_prefix(':') {
-        let end = after.find('/').unwrap_or(after.len());
-        let port = &after[..end];
-        if port != "*" && (port.is_empty() || !port.chars().all(|c| c.is_ascii_digit())) {
-            return false;
-        }
-        rest = &after[end..];
-    }
-    // cite(RFC 3986 § 3.3): "path-absolute = "/" [ segment-nz *( "/" segment ) ]"
-    // cite(RFC 3986 § 3.3): "pchar         = unreserved / pct-encoded / sub-delims / ":" / "@""
-    rest.is_empty()
-        || (rest.starts_with('/')
-            && !rest.starts_with("//")
-            && crate::helpers::percent_encoding::percent_encoding_defect(rest).is_none()
-            && rest.chars().all(|c| {
-                c != ';'
-                    && c != ','
-                    && (crate::helpers::uri::is_unreserved(c)
-                        || crate::helpers::uri::is_sub_delim(c)
-                        || matches!(c, ':' | '@' | '/' | '%'))
-            }))
 }
 
 impl RuleMeta for ContentSecurityPolicyValid {
