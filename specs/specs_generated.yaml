@@ -4265,7 +4265,7 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 190
     - file: lint-http-core/src/http_date.rs
-      line: 804
+      line: 829
   - label: lint-http-core/src/http_date.rs (2)
     section: § 3.3.1
     snippet: date1        = 2DIGIT SP month SP 4DIGIT
@@ -5243,9 +5243,9 @@ sources:
     - file: lint-http-core/src/http_date.rs
       line: 209
     - file: lint-http-core/src/http_date.rs
-      line: 792
+      line: 817
     - file: lint-http-core/src/http_date.rs
-      line: 875
+      line: 900
     - file: lint-http-rules/src/violations/http_date.rs
       line: 252
   - label: lint-http-core/src/http_date.rs (2)
@@ -5253,7 +5253,7 @@ sources:
     snippet: the numeric day-of-month MUST be between 1 and the number of days allowed for the specified month (in the specified year), the time-of-day MUST be in the range 00:00:00 through 23:59:60
     cited_by:
     - file: lint-http-core/src/http_date.rs
-      line: 791
+      line: 816
     - file: lint-http-rules/src/violations/http_date.rs
       line: 251
   - label: lint-http-core/src/http_date.rs (3)

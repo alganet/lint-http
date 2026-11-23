@@ -660,6 +660,18 @@ pub fn imf_fixdate_departure(s: &str) -> Option<String> {
         return Some("whitespace surrounds it, which the production does not write".into());
     }
     let digits = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
+    // Each piece below is cut at one SP, so a second SP leaves an empty piece,
+    // and quoting it says nothing: the departure is the run of spaces, named
+    // after the piece it follows.
+    let spaces_after = |rest: &str, piece: &str| {
+        let more = rest.bytes().take_while(|&b| b == b' ').count();
+        (more > 0).then(|| {
+            format!(
+                "'{piece}' is followed by {} spaces, where IMF-fixdate writes one",
+                more + 1
+            )
+        })
+    };
     if digits(s.trim_start_matches(['-', '+'])) {
         return Some(
             "it is a number, where IMF-fixdate writes a date such as 'Thu, 01 Jan 1970 00:00:00 GMT'"
@@ -691,6 +703,9 @@ pub fn imf_fixdate_departure(s: &str) -> Option<String> {
     let Some(rest) = rest.strip_prefix(", ") else {
         return Some("the day name is not followed by ', ', as IMF-fixdate writes it".into());
     };
+    if let Some(why) = spaces_after(rest, &format!("{word},")) {
+        return Some(why);
+    }
     let day: String = rest.chars().take_while(char::is_ascii_digit).collect();
     match day.len() {
         2 => {}
@@ -713,6 +728,9 @@ pub fn imf_fixdate_departure(s: &str) -> Option<String> {
             &rest[..rest.len().min(1)]
         ));
     };
+    if let Some(why) = spaces_after(rest, &day) {
+        return Some(why);
+    }
     let month: String = rest
         .chars()
         .take_while(|c| c.is_ascii_alphabetic())
@@ -736,6 +754,9 @@ pub fn imf_fixdate_departure(s: &str) -> Option<String> {
             &rest[..rest.len().min(1)]
         ));
     };
+    if let Some(why) = spaces_after(rest, &month) {
+        return Some(why);
+    }
     let year: String = rest.chars().take_while(char::is_ascii_digit).collect();
     if year.len() != 4 {
         return Some(format!(
@@ -746,6 +767,9 @@ pub fn imf_fixdate_departure(s: &str) -> Option<String> {
     let Some(rest) = rest[4..].strip_prefix(' ') else {
         return Some("the year is not followed by a space and the time".into());
     };
+    if let Some(why) = spaces_after(rest, &year) {
+        return Some(why);
+    }
     let time = rest.split(' ').next().unwrap_or(rest);
     let t = time.as_bytes();
     if !(t.len() == 8
@@ -757,6 +781,7 @@ pub fn imf_fixdate_departure(s: &str) -> Option<String> {
     }
     let zone = &rest[8..];
     match zone.strip_prefix(' ') {
+        Some(z) if z.starts_with(' ') => spaces_after(z, time),
         Some("GMT") => None,
         Some(z) if z.starts_with("GMT") => {
             Some(format!("'{}' follows 'GMT', where the date ends", &z[3..]))
@@ -925,6 +950,14 @@ mod tests {
     )]
     #[case("Thu, 01 Jan 1970 00:00:00", "it ends at the time")]
     #[case("Thu, 01 Jan 1970 00:00:00 +0000", "its zone is '+0000'")]
+    #[case(
+        "Sun,    06 Nov 1994 08:49:37 GMT",
+        "'Sun,' is followed by 4 spaces, where IMF-fixdate writes one"
+    )]
+    #[case("Sun, 06  Nov 1994 08:49:37 GMT", "'06' is followed by 2 spaces")]
+    #[case("Sun, 06 Nov   1994 08:49:37 GMT", "'Nov' is followed by 3 spaces")]
+    #[case("Sun, 06 Nov 1994  08:49:37 GMT", "'1994' is followed by 2 spaces")]
+    #[case("Sun, 06 Nov 1994 08:49:37  GMT", "'08:49:37' is followed by 2 spaces")]
     #[case("tomorrow", "it opens with 'tomorrow'")]
     #[case(
         "10/09/2026 21:39:11",
