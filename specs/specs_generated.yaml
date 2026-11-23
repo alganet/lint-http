@@ -350,13 +350,13 @@ sources:
     snippet: The origin serialization defined here is more constrained than [RFC3986]’s grammar in two substantial ways.
     cited_by:
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 323
+      line: 336
   - label: lint-http-rules/src/helpers/origin.rs (2)
     section: § 3.2
     snippet: This supplants the definition in The Web Origin Concept
     cited_by:
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 318
+      line: 331
     - file: lint-http-rules/src/violations/origin.rs
       line: 115
   - label: lint-http-rules/src/helpers/origin.rs (3)
@@ -364,13 +364,13 @@ sources:
     snippet: serialized-origin = serialized-scheme "://" serialized-host [ ":" serialized-port ]
     cited_by:
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 317
+      line: 330
   - label: lint-http-rules/src/helpers/origin.rs (4)
     section: § 4.10
     snippet: If request’s credentials mode is not "include" and origin is `*`, then return success.
     cited_by:
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 339
+      line: 352
     - file: lint-http-rules/src/rules/access_control_allow_credentials_when_origin.rs
       line: 172
     - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
@@ -384,7 +384,7 @@ sources:
     snippet: If values contains "*", then return success.
     cited_by:
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 340
+      line: 353
   - label: lint-http-rules/src/helpers/response_tainting.rs
     section: § 3.2
     snippet: If request’s response tainting is "cors" or request’s mode is either "websocket" or "webtransport", then append (`Origin`, serializedOrigin) to request’s header list.
@@ -551,7 +551,7 @@ sources:
     snippet: If values contains the result of serializing a request origin with request, then return success.
     cited_by:
     - file: lint-http-rules/src/rules/timing_allow_origin_valid.rs
-      line: 283
+      line: 285
     - file: lint-http-rules/src/violations/timing_allow_origin.rs
       line: 68
   - label: vary
@@ -1341,7 +1341,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 596
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 420
+      line: 433
     - file: lint-http-rules/src/rules/location_header_uri_valid.rs
       line: 509
     - file: lint-http-rules/src/violations/origin.rs
@@ -2185,13 +2185,13 @@ sources:
     snippet: Timing-Allow-Origin = 1#( origin-or-null / wildcard )
     cited_by:
     - file: lint-http-rules/src/rules/timing_allow_origin_valid.rs
-      line: 294
+      line: 296
   - label: timing_allow_origin_valid (2)
     section: § 3.5.1
     snippet: If the timing allow check algorithm fails for a cross-origin resource, the entry will be an opaque entry.
     cited_by:
     - file: lint-http-rules/src/rules/timing_allow_origin_valid.rs
-      line: 284
+      line: 286
     - file: lint-http-rules/src/violations/timing_allow_origin.rs
       line: 69
   - label: timing_allow_origin_valid (3)
@@ -4448,7 +4448,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 860
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 402
+      line: 415
   - label: lint-http-rules/src/helpers/authority.rs (3)
     section: § 3.2.1
     snippet: Applications should not render as clear text any data after the first colon (":") character found within a userinfo subcomponent unless the data after the colon is the empty string (indicating no password).
@@ -4580,7 +4580,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 1094
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 240
+      line: 253
     - file: lint-http-rules/src/rules/alt_svc_header_syntax.rs
       line: 376
     - file: lint-http-rules/src/rules/via_header_syntax.rs
@@ -4654,7 +4654,7 @@ sources:
     snippet: A URI is composed from a limited set of characters consisting of digits, letters, and a few graphic symbols.
     cited_by:
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 182
+      line: 195
     - file: lint-http-rules/src/helpers/uri.rs
       line: 48
     - file: lint-http-rules/src/rules/content_location_and_uri_consistent.rs
@@ -6735,7 +6735,7 @@ sources:
     snippet: Let uri-host be the host component of the URI, converted to lower case (using the i;ascii-casemap collation defined in [RFC4790]).
     cited_by:
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 237
+      line: 250
     - file: lint-http-rules/src/rules/access_control_allow_origin_valid.rs
       line: 389
   - label: lint-http-rules/src/helpers/origin.rs (2)
@@ -6743,19 +6743,19 @@ sources:
     snippet: Let uri-scheme be the scheme component of the URI, converted to lowercase.
     cited_by:
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 236
+      line: 249
   - label: lint-http-rules/src/helpers/origin.rs (3)
     section: § 6.2
     snippet: If the origin is not a scheme/host/port triple, then return the string
     cited_by:
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 233
+      line: 246
   - label: lint-http-rules/src/helpers/origin.rs (4)
     section: § 6.2
     snippet: 'If the port part of the origin triple is different from the default port for the protocol given by the scheme part of the origin triple:'
     cited_by:
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 235
+      line: 248
     - file: lint-http-rules/src/rules/origin_matching_for_cors.rs
       line: 349
   - label: lint-http-rules/src/helpers/origin.rs (5)
@@ -6763,13 +6763,13 @@ sources:
     snippet: Otherwise, let result be the scheme part of the origin triple.
     cited_by:
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 234
+      line: 247
   - label: lint-http-rules/src/helpers/origin.rs (6)
     section: § 7.1
     snippet: origin-list-or-null = %x6E %x75 %x6C %x6C / origin-list
     cited_by:
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 146
+      line: 159
     - file: lint-http-rules/src/violations/origin.rs
       line: 30
   - label: lint-http-rules/src/helpers/origin.rs (7)
@@ -6777,9 +6777,9 @@ sources:
     snippet: serialized-origin = scheme "://" host [ ":" port ]
     cited_by:
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 153
+      line: 166
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 319
+      line: 332
     - file: lint-http-rules/src/violations/origin.rs
       line: 81
   - label: lint-http-rules/src/helpers/request_target.rs
@@ -10668,7 +10668,7 @@ sources:
     - file: lint-http-rules/src/rules/preference_applied_header_valid.rs
       line: 298
     - file: lint-http-rules/src/rules/timing_allow_origin_valid.rs
-      line: 295
+      line: 297
     - file: lint-http-rules/src/rules/warning_header_syntax.rs
       line: 507
     - file: lint-http-rules/src/violations/list.rs
@@ -13100,7 +13100,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 1095
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 238
+      line: 251
   - label: lint-http-rules/src/helpers/authority.rs (3)
     section: § 4.2.1
     snippet: http-URI = "http" "://" authority path-abempty [ "?" query ]
@@ -13136,7 +13136,7 @@ sources:
     - file: lint-http-rules/src/helpers/authority.rs
       line: 1096
     - file: lint-http-rules/src/helpers/origin.rs
-      line: 239
+      line: 252
   - label: lint-http-rules/src/helpers/authority.rs (6)
     section: § 4.2.3
     snippet: 'Characters other than those in the "reserved" set are equivalent to their percent-encoded octets: the normal form is to not encode them (see Sections 2.1 and 2.2 of [URI]).'

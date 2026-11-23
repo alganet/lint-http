@@ -112,10 +112,14 @@ pub enum OriginDefect<'a> {
     /// and the variant carries the digits so the finding can name them.
     PortInvalid(&'a str),
     /// Neither `null` nor anything a `serialized-origin` generates: no `://`
-    /// at all, or an authority the shared predicate refuses. **Deriving from
-    /// none of my alternatives is what the catalogue cannot name**, which is why
-    /// this variant carries no id and the two callers word it themselves.
-    NotSerialized,
+    /// at all (`None`), or an authority the shared predicate refuses, carried
+    /// as the text after the `://` (`Some`). **Deriving from none of my
+    /// alternatives is what the catalogue cannot name**, which is why this
+    /// variant carries no id; what it carries is which part of the value to
+    /// look at, since "not a valid serialized origin" read the same for
+    /// `example.com`, `_`, `https://` and `https://example.com:`, and told the
+    /// reader of none of them what to write.
+    NotSerialized(Option<&'a str>),
 }
 
 impl OriginDefect<'_> {
@@ -131,7 +135,16 @@ impl OriginDefect<'_> {
             Self::PortInvalid(port) => format!(
                 "Origin names port {port}, which no origin has: a URL's port is a 16-bit unsigned integer"
             ),
-            Self::NotSerialized => "Origin is not a valid serialized origin".to_string(),
+            Self::NotSerialized(None) => {
+                "Origin has no `scheme://`, which a serialized origin opens with, as in 'https://example.com'"
+                    .to_string()
+            }
+            Self::NotSerialized(Some("")) => {
+                "Origin ends at its `://`, where a serialized origin writes its host".to_string()
+            }
+            Self::NotSerialized(Some(after)) => format!(
+                "Origin writes '{after}' after its `://`, which is no `host [ \":\" port ]`: a serialized origin writes a host and, after a ':', the digits of a port, and nothing else"
+            ),
         }
     }
 }
@@ -191,11 +204,11 @@ pub fn validate_origin_value(s: &str) -> Result<(), OriginDefect<'_>> {
         // string do not need to handle multiple error forms.
         return read_serialized_origin(s_trim).map_err(|refusal| match refusal {
             Some(port) => OriginDefect::PortInvalid(port),
-            None => OriginDefect::NotSerialized,
+            None => OriginDefect::NotSerialized(Some(after)),
         });
     }
 
-    Err(OriginDefect::NotSerialized)
+    Err(OriginDefect::NotSerialized(None))
 }
 
 /// The ascii-serialization of the origin a field value names, or `None` where
@@ -524,7 +537,7 @@ mod tests {
         for after in ["https://example.com?x=1", "https://example.com#frag"] {
             assert_eq!(
                 validate_origin_value(after).expect_err("neither alternative"),
-                OriginDefect::NotSerialized,
+                OriginDefect::NotSerialized(Some(&after["https://".len()..])),
                 "for {after}"
             );
         }
@@ -561,10 +574,19 @@ mod tests {
     #[case("https://example.com:123456", Err(OriginDefect::PortInvalid("123456")))]
     #[case("https://example.com:65535", Ok(()))]
     #[case("https://example.com:0", Ok(()))]
-    #[case("https://example.com:", Err(OriginDefect::NotSerialized))]
-    #[case("https://example.com:+443", Err(OriginDefect::NotSerialized))]
-    #[case("https://example.com:9x", Err(OriginDefect::NotSerialized))]
-    #[case("https://:99999", Err(OriginDefect::NotSerialized))]
+    #[case(
+        "https://example.com:",
+        Err(OriginDefect::NotSerialized(Some("example.com:")))
+    )]
+    #[case(
+        "https://example.com:+443",
+        Err(OriginDefect::NotSerialized(Some("example.com:+443")))
+    )]
+    #[case(
+        "https://example.com:9x",
+        Err(OriginDefect::NotSerialized(Some("example.com:9x")))
+    )]
+    #[case("https://:99999", Err(OriginDefect::NotSerialized(Some(":99999"))))]
     #[case("https://example.com:99999/p", Err(OriginDefect::PathPresent))]
     fn a_port_too_wide_is_named(
         #[case] value: &str,
@@ -605,9 +627,31 @@ mod tests {
         // An authority the shared predicate refuses is the same verdict as no
         // `://` at all: the value derives from neither alternative, and that is
         // one variant rather than a specialized sentence per way of failing.
+        // What the variant carries is where to look.
         let m = validate_origin_value("http://").expect_err("an origin needs a host");
-        assert_eq!(m, OriginDefect::NotSerialized);
-        assert!(m.message().contains("not a valid serialized origin"));
+        assert_eq!(m, OriginDefect::NotSerialized(Some("")));
+        assert!(m.message().contains("ends at its `://`"));
+    }
+
+    /// The sentence names the part of the value that is not an origin's, so
+    /// two values refused for different reasons do not read the same.
+    #[rstest]
+    #[case("example.com", "has no `scheme://`")]
+    #[case("_", "has no `scheme://`")]
+    #[case("//example.com", "has no `scheme://`")]
+    #[case("https://", "ends at its `://`")]
+    #[case("https://example.com:", "writes 'example.com:' after its `://`")]
+    #[case(
+        "https://user@example.com",
+        "writes 'user@example.com' after its `://`"
+    )]
+    fn a_value_that_is_no_origin_says_which_part(#[case] value: &str, #[case] expected: &str) {
+        let defect = validate_origin_value(value).expect_err("no origin");
+        assert!(
+            defect.message().contains(expected),
+            "{value}: {}",
+            defect.message()
+        );
     }
 
     #[test]

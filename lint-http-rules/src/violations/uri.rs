@@ -668,9 +668,9 @@ pub fn origin_production_defect(defect: OriginDefect<'_>) -> Option<&'static Vio
     match defect {
         OriginDefect::Scheme(defect) => Some(scheme_name(defect)),
         OriginDefect::Character(_) => Some(&URI_CHARACTER_FORBIDDEN),
-        OriginDefect::PathPresent | OriginDefect::PortInvalid(_) | OriginDefect::NotSerialized => {
-            None
-        }
+        OriginDefect::PathPresent
+        | OriginDefect::PortInvalid(_)
+        | OriginDefect::NotSerialized(_) => None,
     }
 }
 
