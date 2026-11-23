@@ -639,13 +639,27 @@ fn judge_parameters(parts: &[&str], feature: &str) -> Verdict {
         }
 
         let Some(eq) = find_char_outside_quotes(parameter, '=') else {
-            // A bare parameter name, which is the Boolean true — a value this
-            // field says nothing about, so only the key grammar is asked.
+            // A bare parameter name, which is the Boolean true. For every name
+            // but one that is a value this field says nothing about, so only
+            // the key grammar is asked. The one is `report-to`: § 9.2 reads it
+            // only if it is a Token, and true is not one, so the directive is
+            // enforced and reports nowhere -- what `report-to=7` costs.
+            // cite(RFC 9651 § 4.2.3.2): "Let param_value be Boolean true."
             if !is_valid_sf_key(parameter) {
                 return Verdict::FieldDiscarded(
                     &STRUCTURED_FIELD_KEY_MALFORMED,
                     format!("invalid bare parameter '{}' for '{}'", parameter, feature),
                 );
+            }
+            if parameter == "report-to" {
+                ignored.get_or_insert_with(|| {
+                    format!(
+                        "parameter 'report-to' for '{}' has no value, which is the Boolean true \
+                         and not a Token, so no reports are sent for it; write the endpoint's \
+                         name after it, as report-to=endpoint",
+                        feature
+                    )
+                });
             }
             continue;
         };
@@ -896,6 +910,7 @@ mod tests {
     /// allowlist that is applied exactly as written.
     #[rstest]
     #[case("geolocation=(self);report-to=\"endpoint\"", true)]
+    #[case("geolocation=(self);report-to", true)]
     #[case("geolocation=SELF", false)]
     fn the_sentence_names_what_the_value_costs(
         #[case] hdr: &str,

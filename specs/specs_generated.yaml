@@ -2437,7 +2437,7 @@ sources:
     snippet: The Member Names must be Tokens.
     cited_by:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 737
+      line: 751
     - file: lint-http-rules/src/violations/permissions_policy.rs
       line: 29
   - label: permissions_policy_directives_valid (4)
@@ -2453,7 +2453,7 @@ sources:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 248
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 692
+      line: 706
 - label: P3P
   url: https://www.w3.org/TR/P3P/
   type: text/html
@@ -20508,7 +20508,7 @@ sources:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 369
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 1181
+      line: 1196
     - file: lint-http-rules/src/rules/priority_header_syntax.rs
       line: 346
     - file: lint-http-rules/src/rules/sec_ch_ua_valid.rs
@@ -20616,7 +20616,7 @@ sources:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 540
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 1137
+      line: 1152
   - label: lint-http-rules/src/helpers/structured_fields.rs (23)
     section: § 4.2.1.2
     snippet: 'If the first character of input_string is ")":'
@@ -20632,7 +20632,7 @@ sources:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 546
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 1210
+      line: 1225
   - label: lint-http-rules/src/helpers/structured_fields.rs (25)
     section: § 4.2.1.2
     snippet: Let item be the result of running Parsing an Item (Section 4.2.3) with input_string.
@@ -20714,7 +20714,7 @@ sources:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 360
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 1155
+      line: 1170
   - label: lint-http-rules/src/helpers/structured_fields.rs (37)
     section: § 4.2.2
     snippet: Let value be Boolean true.
@@ -20829,6 +20829,8 @@ sources:
     cited_by:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 1292
+    - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
+      line: 647
   - label: lint-http-rules/src/helpers/structured_fields.rs (49)
     section: § 4.2.3.2
     snippet: Let param_value be the result of running Parsing a Bare Item (Section 4.2.3.1) with input_string.
@@ -20836,7 +20838,7 @@ sources:
     - file: lint-http-rules/src/helpers/structured_fields.rs
       line: 1278
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 707
+      line: 721
   - label: lint-http-rules/src/helpers/structured_fields.rs (50)
     section: § 4.2.3.3
     snippet: If the first character of input_string is not lcalpha or "*", fail parsing.
@@ -20848,7 +20850,7 @@ sources:
     - file: lint-http-rules/src/registries/mod.rs
       line: 134
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 660
+      line: 674
   - label: lint-http-rules/src/helpers/structured_fields.rs (51)
     section: § 4.2.3.3
     snippet: If the first character of input_string is not one of lcalpha, DIGIT, "_", "-", ".", or "*", return output_string.
@@ -21028,7 +21030,7 @@ sources:
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
       line: 589
     - file: lint-http-rules/src/rules/permissions_policy_directives_valid.rs
-      line: 738
+      line: 752
   - label: priority_header_syntax
     section: § 3.3.1
     snippet: While it is possible to serialize Integers with leading zeros (e.g., "0002", "-01") and signed zero ("-0"), these distinctions may not be preserved by implementations.
